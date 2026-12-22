@@ -292,3 +292,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Subordinate и coordinated clause composition
 
 `engine/syntax-clause-composition.js` строит подчинённые и сочинённые предложения из рекурсивных clause parses, сохраняя source offsets, semantic roles и token coverage. Относительные придаточные остаются в отдельном relative parser.
+
+
+## Typo correction lexicon
+
+`engine/typo-lexicon.js` загружает локальные словари, строит SymSpell/frequency/morphology indexes и сохраняет ambiguous lexical readings. Morphology engine подключается лениво; downstream pipeline по-прежнему получает только исправленный текст.

@@ -752,3 +752,16 @@
 | Coordination | тот же модуль | Разбор AND/OR sentence coordination и сохранение branch alternatives |
 | Parse accounting | тот же модуль | Объединение consumed/unconsumed indexes, roles, scores и partial status |
 | Совместимость | `engine/syntax-clause-parser` | Сохраняет общий parse contract и порядок relative → subordinate → coordination → simple |
+
+
+### IN-41 — лексический индекс и morphology metadata typo correction
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Word normalization | `engine/typo-lexicon` | Единая нормализация для dictionary lookup и candidate indexes |
+| SymSpell signatures | тот же модуль | Генерация delete signatures и bounded edit distance |
+| Frequency index | тот же модуль | Построение frequency map и delete index из локального словаря |
+| Project vocabulary | тот же модуль | Загрузка project dictionary, productive forms и explicit exceptions |
+| Morphology index | тот же модуль | Регистрация lexical readings, feature overrides и ambiguous features |
+| Morphology inference | тот же модуль | Infer verb/noun features и agreement scores для correction ranking |
+| Совместимость | `engine/typo-correction` | Сохраняет dictionary/morphology APIs и corrected-text output |

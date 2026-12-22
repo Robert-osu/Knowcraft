@@ -921,3 +921,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки subordinate-first/final split, AND/OR composition и full token coverage; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение clause composition не измеряет полноту синтаксического покрытия.
+
+
+## Package C.61 — лексический индекс typo correction
+
+**Статус:** dictionary loading, SymSpell index и morphology metadata выделены в `typo-lexicon.js`.
+
+- Перенесены normalize/delete signatures/edit distance и построение frequency/delete indexes.
+- Перенесена загрузка frequency dictionary и project typo dictionary через same-origin URLs с cache/error handling.
+- Перенесены productive noun/verb forms, project exceptions, lexical feature overrides и morphology index.
+- Перенесены verb/noun feature inference, ambiguity preservation и morphological agreement score.
+- Morphology engine передаётся через getter callback, чтобы сохранить lazy runtime availability; fetcher/diagnostics передаются явно.
+- `typo-correction` сохраняет прежние функции и corrected text result contract; исходная строка остаётся входом correction, исправленная строка — единственным downstream текстом.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки dictionary load, project forms, morphology readings, ambiguous features и edit distance; browser/runtime dictionary fetch не проверялись.
+- Общий процент переноса не назначается: выделение lexicon/index не измеряет качество исправления сообщений.

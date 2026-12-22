@@ -257,6 +257,49 @@ test("Комплекс проводит последовательный диа�
   assert.deepEqual(JSON.parse(JSON.stringify(inference.verificationRequirements)), ["независимое наблюдение"]);
   assert.equal(inference.alternativeGroup, "cause-group");
 
+  const independentFactParts = ["fact-one", "fact-two"].map((factId, index) => ({
+    id: "part-" + index,
+    kind: "grounded-proposition",
+    role: index === 0 ? "primary" : "supporting",
+    proposition: {
+      kind: "relation-proposition",
+      predicate: "is_a",
+      subject: { text: index === 0 ? "Я" : "Комплекс" },
+      object: { text: "виртуальный помощник", grammaticalCase: "nominative" },
+      polarity: "positive",
+      factId
+    },
+    factIds: [factId],
+    epistemicStatus: "verified"
+  }));
+  const independentRealization = await root.knowledgeService.realizePlannedAnswer({
+    knowledgeAnswer: {
+      questionType: "logical-proof",
+      answerPlan: { type: "logical-proof", deferredRealization: true, proofTree: null },
+      factProvenance: ["fact-one", "fact-two"]
+    }
+  }, "Что известно?", {}, {
+    schema: "knowcraft.communicative-content-plan",
+    version: 1,
+    content: {
+      propositionTree: null,
+      thought: { status: "fact-grounded", parts: independentFactParts },
+      discoursePlan: {
+        segments: independentFactParts.map((part, index) => ({
+          partId: part.id, order: index, factIds: part.factIds
+        }))
+      }
+    },
+    grounding: { status: "verified", factIds: ["fact-one", "fact-two"] },
+    contextPolicy: { mayPresentAsFact: true }
+  });
+  assert.equal(independentRealization?.generationMethod,
+    "post-plan-gf-rgl-independent-thought-realization");
+  assert.deepEqual(JSON.parse(JSON.stringify(independentRealization.factProvenance)),
+    ["fact-one", "fact-two"]);
+  assert.equal(independentRealization.validation.reason,
+    "independent-verified-facts-realized-without-asserting-unproven-logical-relations");
+
 
 
   // Observe real retrieval results without replacing the production service.

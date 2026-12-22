@@ -328,6 +328,44 @@ test("Комплекс проводит последовательный диа�
   assert.match(measurementRealization.text, /1,25/u);
   assert.match(measurementRealization.text, /кВт/u);
 
+  const liveWorldSnapshot = {
+    ready: true,
+    mapRevision: 77,
+    counts: { rocks: 2, crystals: 3 }
+  };
+  const liveWorldQuestion = {
+    source: { text: "Сколько скал и кристаллов сейчас?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const liveWorldAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: ["KnowcraftGameAgent.getVisibleResources"],
+    answerPlan: {
+      type: "live-world-snapshot",
+      deferredRealization: true,
+      snapshot: liveWorldSnapshot
+    }
+  };
+  const liveWorldContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    liveWorldQuestion, {}, {
+      knowledgeAnswer: liveWorldAnswer,
+      knowledgeEvidence: { decision: "answer" }
+    }
+  );
+  assert.equal(liveWorldContentPlan.content.kind, "verified-runtime-snapshot");
+  assert.equal(liveWorldContentPlan.content.thought.parts.length, 2);
+  const liveWorldRealization = await root.knowledgeService.realizePlannedAnswer({
+    knowledgeAnswer: liveWorldAnswer
+  }, "Сколько скал и кристаллов сейчас?", {}, liveWorldContentPlan);
+  assert.equal(liveWorldRealization?.generationMethod,
+    "post-plan-gf-rgl-live-world-quantity-realization");
+  assert.match(liveWorldRealization.text, /скал/u);
+  assert.match(liveWorldRealization.text, /кристалл/u);
+  assert.equal(liveWorldRealization.validation.status, "runtime-grounded");
+  assert.equal(liveWorldRealization.validation.snapshotRevision, 77);
+
   // An inference without provenance must not be promoted into a hypothesis
   // in either the epistemic assessment or the constructed thought.
   const unsupportedInference = root.responsePlanner.plan({

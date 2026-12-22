@@ -250,7 +250,6 @@
     isLiveViewCountQuestion,
     buildUnverifiedCandidate,
     rememberAnswer,
-    verificationDialogue,
     pendingAnswerState: {
       get value() { return pendingUnverifiedAnswer; },
       set value(value) { pendingUnverifiedAnswer = value; }
@@ -296,20 +295,6 @@
     }
     return threadId;
   }
-
-  window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
-    const detail = event.detail || {};
-    if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-    const message = String(detail.message || "неизвестная ошибка");
-    updateDiagnostic({
-      stage: "semantic-analysis-error",
-      semanticAnalysisError: message
-    });
-    respond("Не удалось выполнить текущий этап семантического анализа: " + message);
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
-      detail: { requestId: detail.requestId ?? null }
-    }));
-  });
 
   function isLiveViewCountQuestion(value) {
     const text=String(value||"").toLocaleLowerCase("ru").replace(/ё/g,"е");

@@ -9,7 +9,6 @@
     respond,
     updateDiagnostic,
     diagnosticReporter,
-    verificationDialogue,
     intentDispatcher,
     discourseHandler,
     knowledgeResponseHandler,
@@ -206,7 +205,21 @@
         }
       }
 
-      async function handleSingleQuestion(event) {
+      window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
+    const detail = event.detail || {};
+    if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
+    const message = String(detail.message || "неизвестная ошибка");
+    updateDiagnostic({
+    stage: "semantic-analysis-error",
+    semanticAnalysisError: message
+    });
+    respond("Не удалось выполнить текущий этап семантического анализа: " + message);
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
+    detail: { requestId: detail.requestId ?? null }
+    }));
+    });
+
+    async function handleSingleQuestion(event) {
         const receivedText = String(event.detail?.text ?? "").trim();
         if (!receivedText) return;
     

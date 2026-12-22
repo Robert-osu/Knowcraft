@@ -157,8 +157,8 @@ test("Комплекс проводит реальную реплику чере
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
-  // Observe real retrieval results without replacing the knowledge service:
-  // every request still executes the production search and answer pipeline.
+  // Observe real retrieval results without replacing the knowledge service;
+  // knowledge questions still use the production search and answer pipeline.
   const retrievalResults = [];
   const originalKnowledgeService = root.knowledgeService;
   root.knowledgeService = new Proxy(originalKnowledgeService, {

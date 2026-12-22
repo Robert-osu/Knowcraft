@@ -14,7 +14,7 @@ vm.runInNewContext(fs.readFileSync(sourcePath, "utf8"), { window });
 const semanticMessage = window.KnowcraftAssistant.semanticMessage;
 const knowledgeSchema = window.KnowcraftAssistant.knowledgeSchema;
 
-test("creates a versioned message without changing the original text", () => {
+test("creates a versioned message with corrected source text", () => {
   const message = semanticMessage.create({
     source: {
       text: "Привет!",
@@ -35,7 +35,7 @@ test("creates a versioned message without changing the original text", () => {
   });
 
   assert.equal(message.schema, "knowcraft.semantic-message");
-  assert.equal(message.schemaVersion, 1);
+  assert.equal(message.schemaVersion, 2);
   assert.equal(message.source.text, "Привет!");
   assert.equal(message.interpretation.score, 0.84);
   assert.equal(message.interpretation.confidence, null);

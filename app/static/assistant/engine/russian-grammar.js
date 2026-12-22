@@ -857,12 +857,24 @@ function mkDet(lemma, options = {}) {
     });
   }
 
-  function mkComplN3(noun, firstNP) {
-    if (noun?.category !== "N3" || firstNP?.category !== "NP") return null;
+  function mkComplN3(noun, firstNP, secondNP = null) {
+    if (noun?.category !== "N3" || firstNP?.category !== "NP"
+      || secondNP != null && secondNP.category !== "NP") return null;
+    const firstComplement = Object.freeze({ frame: noun.complements[0], phrase: firstNP });
+    if (secondNP) {
+      return node("CN", {
+        head: noun.head,
+        modifiers: Object.freeze([]),
+        relationalComplements: Object.freeze([
+          firstComplement,
+          Object.freeze({ frame: noun.complements[1], phrase: secondNP })
+        ])
+      });
+    }
     return node("N2", {
       head: noun.head,
       complement: noun.complements[1],
-      relationalComplements: Object.freeze([Object.freeze({ frame: noun.complements[0], phrase: firstNP })])
+      relationalComplements: Object.freeze([firstComplement])
     });
   }
 

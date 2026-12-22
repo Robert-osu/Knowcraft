@@ -251,8 +251,11 @@ function bindTaskPrompt(turn, act) {
     const normalized = normalize(question);
     if (!/(?<![\p{L}\p{N}_])(?:ел|ела|обедал|обедала|питался|питалась|кушал|кушала)(?![\p{L}\p{N}_])/u.test(normalized)
       || !/(?<![\p{L}\p{N}_])я(?![\p{L}\p{N}_])/u.test(normalized)) return null;
-    const requestedDate = /(?<![\p{L}\p{N}_])позавчера(?![\p{L}\p{N}_])/u.test(normalized) ? parseRelativeDate("позавчера")
-      : /(?<![\p{L}\p{N}_])вчера(?![\p{L}\p{N}_])/u.test(normalized) ? parseRelativeDate("вчера") : null;
+    const requestedTimeExpression = normalized.match(
+      /(?<![\p{L}\p{N}_])(позавчера|вчера|сегодня)(?![\p{L}\p{N}_])/u
+    )?.[1] || null;
+    const referenceAt = turns.length ? turns[turns.length - 1].createdAt : null;
+    const requestedDate = requestedTimeExpression ? parseRelativeDate(requestedTimeExpression, referenceAt) : null;
     const tokens = normalized.split(" ").filter(word => !new Set(["питался","питалась","ел","ела","обедал","обедала","кушал","кушала","ли","я","вчера","сегодня","позавчера","что","чем","на","обед"]).has(word));
     const stem = word => word.replace(/(?:ом|ем|ой|ей|ами|ями|ах|ях|ов|ев|а|я|у|ю|е|ы)$/u, "");
     const candidates = [...personalEvents.values()].filter(event => {

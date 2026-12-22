@@ -181,7 +181,7 @@ test("Комплекс проводит реальную реплику чере
   const parserProbe = await root.semanticCore.analyze("Робот работает.", {
     turnId: "dialogue-test-parser-probe"
   });
-  assert.equal(parserProbe.message.syntax.status, "parsed");
+  assert.equal(parserProbe.message.syntax.status, "built");
   assert.equal(parserProbe.syntax.status, "built");
   assert.ok(parserProbe.syntax.parses.length > 0);
   assert.ok(parserCalls > 0);

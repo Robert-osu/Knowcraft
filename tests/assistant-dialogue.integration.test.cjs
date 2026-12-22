@@ -7,7 +7,7 @@ const test = require("node:test");
 const vm = require("node:vm");
 const { webcrypto } = require("node:crypto");
 
-test("Комплекс проводит реальную реплику через корректор, морфологию, парсер, semantic-core и генератор ответа", async () => {
+test("Комплекс проводит последовательный диалог обычного игрока через полный языковой и ответный конвейер", async () => {
   class EventHub {
     constructor() { this.listeners = new Map(); }
     addEventListener(type, listener, options = {}) {
@@ -360,6 +360,7 @@ test("Комплекс проводит реальную реплику чере
     const previousResponseCount = responses.length;
     const previousCorrectedCount = correctedMessages.length;
     const previousParserCalls = parserCalls;
+    const previousAssistantResponse = root.conversationMemory.getContext().lastAssistant?.text || null;
     window.dispatchEvent(new TestCustomEvent("knowcraft:assistant-query", {
       detail: { text }
     }));
@@ -379,6 +380,16 @@ test("Комплекс проводит реальную реплику чере
     assert.ok(responses.at(-1).trim().length > 0);
     assert.equal(thinkingStates.at(-1), false,
       "индикатор обработки должен выключаться после каждого хода");
+    const memoryAfterTurn = root.conversationMemory.getContext();
+    assert.equal(memoryAfterTurn.lastUserMessage, correctedMessages.at(-1).text,
+      "последняя реплика игрока должна попасть в память диалога");
+    if (previousAssistantResponse) {
+      assert.ok(memoryAfterTurn.recent.some(turn =>
+        turn.role === "assistant" && turn.text === previousAssistantResponse
+      ), "предыдущий ответ Комплекса должен сохраняться к следующему ходу");
+    }
+    assert.equal(memoryAfterTurn.lastAssistant?.text, responses.at(-1),
+      "новый ответ Комплекса должен стать последним ходом памяти");
     return {
       analysis: semanticAnalyses.at(-1),
       response: responses.at(-1),
@@ -387,9 +398,9 @@ test("Комплекс проводит реальную реплику чере
     };
   }
 
-  // A normal new player first asks who the assistant is and what it can do.
-  // These are real assistant-query turns: exact verified knowledge entries
-  // must be retrieved, semantically planned and turned into player-facing text.
+  // One ordinary player's onboarding conversation. Every next question follows
+  // naturally from the previous answer; the previous assistant turn must remain
+  // in conversation memory while the next real query is being processed.
   const roleQuestion = await exchange("Что ты делаешь?", 2);
   const retrievedEntryId = result => result.retrieval?.entry?.id
     || result.retrieval?.knowledgeAnswer?.answerPlan?.sourceEntryId
@@ -400,30 +411,43 @@ test("Комплекс проводит реальную реплику чере
   assert.equal(roleQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
   assert.ok(roleQuestion.response.trim().length > 0);
 
-  // The player then asks a practical gameplay question. The answer must come
-  // from the verified mining guide, not from a canned conversational reply.
-  const miningQuestion = await exchange("Как добывать ресурсы?", 3);
+  const onboardingQuestion = await exchange("А как ты помогаешь освоиться в Knowcraft?", 3);
+  assert.equal(onboardingQuestion.analysis.discourse.speechAct, "Question");
+  assert.equal(onboardingQuestion.analysis.intent.action, "retrieve_knowledge");
+  assert.equal(retrievedEntryId(onboardingQuestion), "assistant-role");
+  assert.equal(onboardingQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
+
+  const firstStepQuestion = await exchange("С чего начать?", 4);
+  assert.equal(firstStepQuestion.analysis.discourse.speechAct, "Question");
+  assert.equal(firstStepQuestion.analysis.intent.action, "retrieve_knowledge");
+  assert.equal(retrievedEntryId(firstStepQuestion), "player-capabilities");
+  assert.match(firstStepQuestion.response, /сканир|территор|нажми E/iu);
+
+  // The player follows the concrete suggestion from the previous answer.
+  const scanQuestion = await exchange("Как сканировать территорию?", 5);
+  assert.equal(scanQuestion.analysis.discourse.speechAct, "Question");
+  assert.equal(scanQuestion.analysis.intent.action, "retrieve_knowledge");
+  assert.equal(retrievedEntryId(scanQuestion), "scan");
+  assert.equal(scanQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
+
+  const miningQuestion = await exchange("Как добывать кристаллы?", 6);
   assert.equal(miningQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(miningQuestion.analysis.intent.action, "retrieve_knowledge");
-  assert.equal(retrievedEntryId(miningQuestion), "mining-basics");
+  assert.equal(retrievedEntryId(miningQuestion), "crystal-mining");
   assert.equal(miningQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
-  assert.match(miningQuestion.response, /Z|3 секунды/iu);
 
-  const movementQuestion = await exchange("Какие клавиши отвечают за движение?", 4);
+  const movementQuestion = await exchange("Как двигать робота?", 7);
   assert.equal(movementQuestion.analysis.discourse.speechAct, "Question");
   assert.equal(movementQuestion.analysis.intent.action, "retrieve_knowledge");
   assert.equal(retrievedEntryId(movementQuestion), "movement");
   assert.equal(movementQuestion.retrieval?.knowledgeEvidence?.decision, "answer");
   assert.match(movementQuestion.response, /W|A|S|D/iu);
 
-  // Reciprocal social acts must work after a substantive exchange, not only
-  // when the conversation is empty.
-  const gratitude = await exchange("Спасибо!", 5);
-  assert.equal(gratitude.analysis.source.text, "Спасибо!");
+  const gratitude = await exchange("Спасибо, теперь понятнее!", 8);
   assert.equal(gratitude.analysis.discourse.speechAct, "Gratitude");
   assert.equal(gratitude.analysis.intent.action, "generate_communicative_response");
 
-  const farewell = await exchange("Пока!", 6);
+  const farewell = await exchange("Ладно, до встречи!", 9);
   assert.equal(farewell.analysis.discourse.speechAct, "Farewell");
   assert.equal(farewell.analysis.intent.action, "generate_communicative_response");
 
@@ -433,7 +457,7 @@ test("Комплекс проводит реальную реплику чере
     subject: "навыки робота",
     items: ["скорость", "автономность"]
   });
-  const ambiguousReference = await exchange("А он?", 7);
+  const ambiguousReference = await exchange("А он?", 10);
   assert.equal(ambiguousReference.analysis.discourse.speechAct, "Question");
   assert.equal(ambiguousReference.analysis.message.context.resolution.status, "ambiguous");
   assert.ok(ambiguousReference.analysis.message.meaning.unresolved.some(item =>
@@ -468,7 +492,7 @@ test("Комплекс проводит реальную реплику чере
   const finalDialogue = root.conversationMemory.getContext();
   assert.equal(finalDialogue.lastUserMessage, "А он?");
   assert.equal(finalDialogue.lastAssistant.text, ambiguousReference.response);
-  assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 7);
-  assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 7);
-  assert.deepEqual(completionIds, [1, 2, 3, 4, 5, 6, 7]);
+  assert.ok(finalDialogue.recent.filter(turn => turn.role === "user").length >= 8);
+  assert.ok(finalDialogue.recent.filter(turn => turn.role === "assistant").length >= 8);
+  assert.deepEqual(completionIds, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });

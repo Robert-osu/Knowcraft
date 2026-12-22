@@ -818,39 +818,6 @@
             alternativeResearchQuestionCount: alternativeResearchPlan.reduce((sum, plan) => sum + plan.questions.length, 0)
           }
         };
-        const linkedFacts = selected.map(item => item.text + ".");
-        const primaryLink = links[0] || null;
-        const linkText = primaryLink?.sharedConcept
-          ? "Связь между утверждениями здесь структурная: " + primaryLink.interpretation
-            + " («" + primaryLink.sharedConcept + "»); это само по себе не доказывает причинность или логическое следование."
-          : "";
-        const causalCountPhrase = verifiedCausalCount === 1
-          ? "одна явно записанная причинная связь"
-          : verifiedCausalCount > 1 && verifiedCausalCount < 5
-            ? verifiedCausalCount + " явно записанные причинные связи"
-            : verifiedCausalCount + " явно записанных причинных связей";
-        const causalText = verifiedCausalCount
-          ? " В найденных сведениях есть " + causalCountPhrase
-            + " с проверенными фактами событий."
-          : incompleteCausalCount
-            ? " Найдено причинное отношение, но подтверждающие факты самих событий неполны."
-            : "";
-        const argumentSummary = [];
-        if (argumentation.summary.supportCount) argumentSummary.push(
-          "есть " + argumentation.summary.supportCount + " явная связь поддержки"
-        );
-        if (argumentation.summary.refutationCount) argumentSummary.push(
-          "есть " + argumentation.summary.refutationCount + " явная связь опровержения"
-        );
-        if (argumentation.summary.contradictionCount) argumentSummary.push(
-          "обнаружено " + argumentation.summary.contradictionCount + " явное противоречие"
-        );
-        if (argumentation.summary.competingValueCount) argumentSummary.push(
-          "есть " + argumentation.summary.competingValueCount + " пары конкурирующих значений"
-        );
-        const argumentSignal = argumentSummary.length
-          ? " В графе есть явные связи поддержки или опровержения."
-          : "";
         return {
           strategy: "cross-entry-verified-fact-chain",
           focus: [...selectedEntries.keys()],
@@ -875,29 +842,18 @@
 
       const selected = adjacent[0];
       const atomicFacts = Array.isArray(selected.entry.atomicFacts) ? selected.entry.atomicFacts : [];
-      const realizedFacts = [];
-      for (const fact of atomicFacts) {
-        if (realizedFacts.length >= 3) break;
-        if (!fact?.id || !fact.subject || !fact.object || !fact.predicate) continue;
-        const realized = await realizeRecord({ entry: selected.entry, fact });
-        if (realized) realizedFacts.push(realized);
-      }
-      if (realizedFacts.length) {
+      const candidateFacts = atomicFacts.filter(fact =>
+        fact?.id && fact.subject && fact.object && fact.predicate
+      ).slice(0, 3);
+      if (candidateFacts.length) {
         return {
           strategy: "adjacent-verified-fact-chain",
           focus: [selected.entry.id],
           sourceEntryIds: [selected.entry.id],
-          sourceFactIds: realizedFacts.map(item => item.fact.id),
+          sourceFactIds: candidateFacts.map(fact => fact.id),
           epistemicStatus: "verified-adjacent-context"
         };
       }
-      const suggestions = adjacent.map(({ entry }) => {
-        const subject = String(entry.facts?.name || entry.facts?.subject || entry.topic || "этой темы").trim();
-        const example = (entry.questions || []).find(value => String(value || "").trim());
-        return example
-          ? "«" + subject + "» (например, «" + String(example).trim() + "»)"
-          : "«" + subject + "»";
-      });
       return {
         strategy: "adjacent-verified-knowledge",
         focus: adjacent.map(item => item.entry.id),

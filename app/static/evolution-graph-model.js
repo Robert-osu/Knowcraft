@@ -216,5 +216,19 @@ export function validateGraph(graph) {
     }
   }
 
+  if (!errors.some((error) => error.code === "cycle")) {
+    const levels = getNodeLevels(graph);
+    for (const edge of graph.edges) {
+      const sourceLevel = edge.from === ROOT_NODE_ID ? 0 : levels.get(edge.from);
+      const targetLevel = levels.get(edge.to);
+      if (
+        (sourceLevel === null && targetLevel !== null) ||
+        (sourceLevel !== null && targetLevel !== null && targetLevel <= sourceLevel)
+      ) {
+        errors.push({ code: "invalid_level", edge });
+      }
+    }
+  }
+
   return { valid: errors.length === 0, errors };
 }

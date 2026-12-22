@@ -491,6 +491,54 @@ test("Комплекс проводит последовательный диа�
   assert.equal(realizedHypothesis.epistemicStatus, "hypothesis");
   assert.equal(realizedHypothesis.validation.status, "hypothesis");
 
+  const secondAlternativeProposition = {
+    ...hypothesisProposition,
+    object: { id: "assistant-role-alt", name: "игровой помощник" },
+    factId: "derived-hypothesis-alt"
+  };
+  const alternativeHypothesisPlan = {
+    ...deferredHypothesisPlan,
+    content: {
+      thought: {
+        status: "epistemic-grounded",
+        parts: [],
+        inferences: [
+          {
+            id: "inference-0", status: "hypothesis",
+            basisFactIds: ["verified-premise", "verified-rule"],
+            derivedFactId: "derived-hypothesis",
+            proposition: hypothesisProposition,
+            alternativeGroup: "assistant-role"
+          },
+          {
+            id: "inference-1", status: "hypothesis",
+            basisFactIds: ["verified-premise-alt", "verified-rule-alt"],
+            derivedFactId: "derived-hypothesis-alt",
+            proposition: secondAlternativeProposition,
+            alternativeGroup: "assistant-role"
+          }
+        ]
+      },
+      discoursePlan: {
+        epistemicSegments: [
+          { id: "inference-0", inferenceId: "inference-0", kind: "hypothesis",
+            factIds: ["verified-premise", "verified-rule"] },
+          { id: "inference-1", inferenceId: "inference-1", kind: "hypothesis",
+            factIds: ["verified-premise-alt", "verified-rule-alt"] }
+        ]
+      }
+    },
+    grounding: {
+      status: "hypothesis-grounded",
+      factIds: ["verified-premise", "verified-rule", "verified-premise-alt", "verified-rule-alt"]
+    }
+  };
+  const realizedAlternatives = await root.utterancePlanner.realizeCommunicativePlan(
+    alternativeHypothesisPlan
+  );
+  assert.match(realizedAlternatives.text, /^Есть несколько альтернативных гипотез:/u);
+  assert.equal(realizedAlternatives.validation.inferenceIds.length, 2);
+
 
 
   // Observe real retrieval results without replacing the production service.

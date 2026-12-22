@@ -42,6 +42,23 @@ function requireNode(graph, id) {
   return node;
 }
 
+function pairMembers(graph, pairId) {
+  return graph.nodes.filter((node) => node.pairId === pairId);
+}
+
+function targetMembers(graph, targetId) {
+  const paired = pairMembers(graph, targetId);
+  if (paired.length) return paired;
+  const node = graph.nodes.find((item) => item.id === targetId);
+  if (!node) return [];
+  return node.pairId ? pairMembers(graph, node.pairId) : [node];
+}
+
+function canonicalTargetId(graph, targetId) {
+  const node = graph.nodes.find((item) => item.id === targetId);
+  return node?.pairId || targetId;
+}
+
 function hasPath(graph, startId, targetId) {
   const pending = [startId];
   const visited = new Set();
@@ -50,8 +67,9 @@ function hasPath(graph, startId, targetId) {
     if (current === targetId) return true;
     if (visited.has(current)) continue;
     visited.add(current);
+    const sources = pairMembers(graph, current).map((node) => node.id);
     for (const edge of graph.edges) {
-      if (edge.from === current) pending.push(edge.to);
+      if (edge.from === current || sources.includes(edge.from)) pending.push(edge.to);
     }
   }
   return false;
@@ -78,12 +96,15 @@ export function connectNodes(graph, fromId, toId, rootBranch = null) {
   if (fromId === toId) {
     throw new GraphModelError("self_connection", "Нельзя соединить узел с самим собой.");
   }
-  const target = requireNode(graph, toId);
+  const targets = targetMembers(graph, toId);
+  if (!targets.length) throw new GraphModelError("node_not_found", "Целевой узел или пара не найдены.");
+  const target = targets[0];
+  const targetId = canonicalTargetId(graph, toId);
   if (fromId === ROOT_NODE_ID) {
     if (rootBranch !== null && rootBranch !== target.branch) {
       throw new GraphModelError("root_port_branch_mismatch", "Выход корня можно соединить только с соответствующей веткой.");
     }
-    if (graph.edges.some((edge) => edge.from === ROOT_NODE_ID && graph.nodes.find((node) => node.id === edge.to)?.branch === target.branch)) {
+    if (graph.edges.some((edge) => edge.from === ROOT_NODE_ID && targetMembers(graph, edge.to)[0]?.branch === target.branch)) {
       throw new GraphModelError("root_output_occupied", "Выход корня для этой ветки уже занят.");
     }
   } else {
@@ -93,21 +114,24 @@ export function connectNodes(graph, fromId, toId, rootBranch = null) {
     }
   }
 
-  if (graph.edges.some((edge) => edge.from === fromId && edge.to === toId)) {
+  if (graph.edges.some((edge) => edge.from === fromId && edge.to === targetId)) {
     throw new GraphModelError("duplicate_edge", "Такая связь уже существует.");
   }
-  if (hasPath(graph, toId, fromId)) {
+  if (hasPath(graph, targetId, fromId)) {
     throw new GraphModelError("cycle", "Связь создаст цикл и поэтому запрещена.");
   }
 
   const levels = getNodeLevels(graph);
   const sourceLevel = fromId === ROOT_NODE_ID ? 0 : levels.get(fromId);
-  const targetLevel = levels.get(toId);
+  const targetLevel = targets.reduce((level, node) => {
+    const value = levels.get(node.id);
+    return value === null ? null : Math.max(level ?? 0, value ?? 0);
+  }, 0);
   if (sourceLevel === null && targetLevel !== null) {
     throw new GraphModelError("invalid_level", "Нельзя вести связь из недостижимого узла в существующую часть графа.");
   }
 
-  const edge = { from: fromId, to: toId };
+  const edge = { from: fromId, to: targetId };
   graph.edges.push(edge);
   return edge;
 }
@@ -126,7 +150,10 @@ export function removeNode(graph, nodeId) {
   const index = graph.nodes.findIndex((node) => node.id === nodeId);
   if (index < 0) return false;
   graph.nodes.splice(index, 1);
-  graph.edges = graph.edges.filter((edge) => edge.from !== nodeId && edge.to !== nodeId);
+  const remainingPair = node.pairId && graph.nodes.some((item) => item.pairId === node.pairId);
+  graph.edges = graph.edges.filter((edge) =>
+    edge.from !== nodeId && edge.to !== nodeId && !(edge.to === node.pairId && !remainingPair)
+  );
   return true;
 }
 
@@ -142,9 +169,10 @@ export function getNodeLevels(graph) {
   const outgoing = new Map([[ROOT_NODE_ID, []], ...graph.nodes.map((node) => [node.id, []])]);
 
   for (const edge of graph.edges) {
-    if (!nodeIds.has(edge.to) || !indegree.has(edge.from)) continue;
-    indegree.set(edge.to, indegree.get(edge.to) + 1);
-    outgoing.get(edge.from).push(edge.to);
+    const targets = targetMembers(graph, edge.to);
+    if (!targets.length || !indegree.has(edge.from)) continue;
+    for (const target of targets) indegree.set(target.id, indegree.get(target.id) + 1);
+    outgoing.get(edge.from).push(...targets.map((target) => target.id));
   }
 
   const queue = [ROOT_NODE_ID, ...graph.nodes
@@ -201,7 +229,8 @@ export function validateGraph(graph) {
     if (edgeKeys.has(key)) errors.push({ code: "duplicate_edge", edge });
     edgeKeys.add(key);
 
-    const target = graph.nodes.find((node) => node.id === edge.to);
+    const targets = targetMembers(graph, edge.to);
+    const target = targets[0];
     const source = edge.from === ROOT_NODE_ID
       ? null
       : graph.nodes.find((node) => node.id === edge.from);
@@ -246,7 +275,10 @@ export function validateGraph(graph) {
     const levels = getNodeLevels(graph);
     for (const edge of graph.edges) {
       const sourceLevel = edge.from === ROOT_NODE_ID ? 0 : levels.get(edge.from);
-      const targetLevel = levels.get(edge.to);
+      const targetLevel = targetMembers(graph, edge.to).reduce((level, node) => {
+        const value = levels.get(node.id);
+        return value === null ? null : Math.max(level ?? 0, value ?? 0);
+      }, 0);
       if (sourceLevel === null && targetLevel !== null) {
         errors.push({ code: "invalid_level", edge });
       }

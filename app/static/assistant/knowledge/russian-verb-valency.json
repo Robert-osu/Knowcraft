@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 8,
+  "version": 9,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -423,6 +423,17 @@
       "category": "V",
       "aspect": "perfective",
       "complements": []
+    },
+    {
+      "lemma": "сохранить",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
     }
   ]
 }

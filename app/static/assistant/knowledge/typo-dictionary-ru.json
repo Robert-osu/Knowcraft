@@ -1698,7 +1698,11 @@
           }
         }
       },
-      "reflexive": false
+      "reflexive": false,
+      "agentAction": {
+        "action": "navigate",
+        "capability": "movement"
+      }
     },
     {
       "lemma": "добыть",
@@ -5244,6 +5248,10 @@
             "plural": "сохраните"
           }
         }
+      },
+      "agentAction": {
+        "action": "save_location",
+        "capability": "location-memory"
       }
     },
     {

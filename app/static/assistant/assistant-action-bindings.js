@@ -1,27 +1,29 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-
   root.createActionBindings = function createActionBindings({
-    root: assistant,
-    window: browserWindow,
-    intentDispatcher,
-    respond,
-    turnController,
-    updateDiagnostic
+    root: assistant, window: browserWindow, intentDispatcher, respond, turnController, updateDiagnostic
   }) {
     assistant.commandExecutor = assistant.commandExecutor || browserWindow.KnowcraftAssistant.commandExecutor;
     const commandExecutor = assistant.commandExecutor.create({
       respond,
       onInterrupted() {
         turnController.invalidate();
-        updateDiagnostic({
-          stage: "action-interrupted-by-player",
-          responseDecision: "no-realization"
-        });
+        updateDiagnostic({ stage: "action-interrupted-by-player", responseDecision: "no-realization" });
       }
     });
-
+    function planActionOutcome(intent, context, outcome) {
+      const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome) || null;
+      if (plan && context.semanticMessage?.outcomes) {
+        const actionOutcome = context.semanticMessage.outcomes.actions?.find(item => item.id === intent.id);
+        if (actionOutcome) actionOutcome.status = outcome.completed ? "completed" : outcome.accepted ? "accepted" : "rejected";
+        context.semanticMessage.outcomes.communication = {
+          act: plan.act || (outcome.completed ? "confirm-action-completion" : "acknowledge-command"),
+          status: "completed"
+        };
+      }
+      return plan;
+    }
     intentDispatcher.register("stop_current_action", async (_intent, context) => {
       const gameAgent = browserWindow.KnowcraftGameAgent;
       if (context.isCurrentRequest?.(context.requestId) === false) return { cancelled: false, reason: "stale-request" };
@@ -30,9 +32,7 @@
         return { cancelled: false, reason: "agent-unavailable" };
       }
       const status = gameAgent.getStatus?.() || {};
-      const hadActiveTask = commandExecutor.hasActiveTask()
-        || Boolean(status.activeTask)
-        || Number(status.queuedTasks || 0) > 0;
+      const hadActiveTask = commandExecutor.hasActiveTask() || Boolean(status.activeTask) || Number(status.queuedTasks || 0) > 0;
       try {
         await commandExecutor.cancel(gameAgent);
         if (context.isCurrentRequest?.(context.requestId) === false) return { cancelled: true, stale: true };
@@ -52,31 +52,24 @@
       }
     }, { label: "остановка текущего действия", minimumCertainty: "high" });
 
-    intentDispatcher.register("mine", (intent, context) => commandExecutor.execute(
-      {
-        action: "mine",
-        args: intent.execution?.args || {}
-      },
-      browserWindow.KnowcraftGameAgent,
-      context.requestId,
-      {
-        compoundPart: false,
-        isCurrentRequest: context.isCurrentRequest,
-        planResponse: outcome => {
-          const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome) || null;
-          if (plan && context.semanticMessage?.outcomes) {
-            const actionOutcome = context.semanticMessage.outcomes.actions?.find(item => item.id === intent.id);
-            if (actionOutcome) actionOutcome.status = "accepted";
-            context.semanticMessage.outcomes.communication = {
-              act: plan.act || "acknowledge-command",
-              status: "completed"
-            };
-          }
-          return plan;
+    const labels = {
+      mine: "добыча ближайшего ресурса",
+      move_to: "перемещение к координатам",
+      go_to_location: "переход к сохранённой точке",
+      save_location: "сохранение текущей точки"
+    };
+    for (const action of Object.keys(labels)) {
+      intentDispatcher.register(action, (intent, context) => commandExecutor.execute(
+        { action, args: intent.execution?.args || {} },
+        browserWindow.KnowcraftGameAgent,
+        context.requestId,
+        {
+          compoundPart: false,
+          isCurrentRequest: context.isCurrentRequest,
+          planResponse: outcome => planActionOutcome(intent, context, outcome)
         }
-      }
-    ), { label: "добыча ближайшего ресурса", minimumCertainty: "high" });
-
+      ), { label: labels[action], minimumCertainty: "high" });
+    }
     return commandExecutor;
   };
 })();

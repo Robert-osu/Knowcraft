@@ -207,72 +207,83 @@
 
 
   function planActionOutcome(intent, execution = {}, context = {}) {
-    if (intent?.action !== "mine" || execution.accepted !== true) return null;
-    const types = [...new Set(execution.command?.args?.types || intent.execution?.args?.types || [])]
-      .filter(type => type === "crystal" || type === "rock");
-    const alreadyActive = execution.alreadyActive === true;
+    if (execution.accepted !== true) {
+      return {
+        schema: "knowcraft.communicative-content-plan", version: 1,
+        communicativeGoal: "report-action-failure", responseAct: "report-action-failure",
+        sourceSpeechAct: "Directive",
+        intent: { id: intent?.id || null, action: intent?.action || null },
+        content: { kind: "action-state", action: intent?.action || null, state: "rejected" },
+        grounding: { status: "live-runtime", source: "agent-runtime" },
+        contextPolicy: { mayPresentAsFact: true, requiresUncertaintyFraming: false }
+      };
+    }
+    const action = intent?.action || null;
     const taskId = execution.task?.taskId ?? null;
-    const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
+    if (action === "mine") {
+      const types = [...new Set(execution.command?.args?.types || intent.execution?.args?.types || [])]
+        .filter(type => type === "crystal" || type === "rock");
+      const alreadyActive = execution.alreadyActive === true;
+      const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
+      return {
+        schema: "knowcraft.communicative-content-plan", version: 1,
+        communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",
+        responseAct: alreadyActive ? "report-action-status" : "acknowledge-command",
+        sourceSpeechAct: "Directive",
+        intent: { id: intent.id || null, action, taskId },
+        context: {
+          topic: context.topic || "game-action:mining",
+          hasDialogueHistory: Boolean(context.recent?.length),
+          previousAssistantAct: context.lastAssistant?.act || null
+        },
+        content: {
+          kind: "action-state", action,
+          state: alreadyActive ? "already-active" : "accepted",
+          target, resourceTypes: types, taskId,
+          proposition: {
+            kind: "verbal-proposition",
+            predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
+            subject: { name: "я", agreement: { person: 1, number: "singular", gender: "feminine" } },
+            verb: { lemma: "добывать", aspect: "imperfective" },
+            object: { name: target === "crystal" ? "кристалл" : target === "rock" ? "скала" : "ресурс" },
+            features: { tense: alreadyActive ? "present" : "future", mood: "indicative", polarity: "positive" },
+            semanticRoles: { agent: "assistant", action, patient: target }
+          }
+        },
+        grounding: { status: "live-runtime", source: "agent-runtime", taskId },
+        contextPolicy: { mayPresentAsFact: true, requiresUncertaintyFraming: false, requiresLiveStateValidation: true }
+      };
+    }
+    if (!["move_to", "go_to_location", "save_location"].includes(action)) return null;
+    const completed = execution.completed === true;
+    const args = execution.command?.args || intent.execution?.args || {};
+    const saving = action === "save_location";
+    const target = saving ? String(args.name || "точку")
+      : action === "go_to_location" ? String(args.name || "сохранённую точку") : "указанную точку";
+    const proposition = {
+      kind: "verbal-proposition",
+      subject: { name: "я", agreement: { person: 1, number: "singular", gender: "feminine" } },
+      verb: saving ? { lemma: "сохранить", aspect: "perfective" }
+        : { lemma: "перемещаться", aspect: "imperfective" },
+      features: { tense: saving || completed ? "past" : "future", mood: "indicative", polarity: "positive" }
+    };
+    if (saving) proposition.object = {
+      role: "object", value: { name: target, agreement: { indeclinable: true } }
+    };
     return {
-      schema: "knowcraft.communicative-content-plan",
-      version: 1,
-      communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",
-      responseAct: alreadyActive ? "report-action-status" : "acknowledge-command",
+      schema: "knowcraft.communicative-content-plan", version: 1,
+      communicativeGoal: completed ? "confirm-action-completion" : "acknowledge-action-request",
+      responseAct: completed ? "confirm-action-completion" : "acknowledge-command",
       sourceSpeechAct: "Directive",
-      intent: {
-        id: intent.id || null,
-        action: "mine",
-        taskId
-      },
+      intent: { id: intent.id || null, action, taskId },
       context: {
-        topic: context.topic || "game-action:mining",
+        topic: "game-action:" + action,
         hasDialogueHistory: Boolean(context.recent?.length),
         previousAssistantAct: context.lastAssistant?.act || null
       },
-      content: {
-        kind: "action-state",
-        action: "mine",
-        state: alreadyActive ? "already-active" : "accepted",
-        target,
-        resourceTypes: types,
-        taskId,
-        proposition: {
-          kind: "verbal-proposition",
-          predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
-          subject: {
-            name: "я",
-            agreement: { person: 1, number: "singular", gender: "feminine" }
-          },
-          verb: {
-            lemma: "добывать",
-            aspect: "imperfective"
-          },
-          object: {
-            name: target === "crystal" ? "кристалл"
-              : target === "rock" ? "скала" : "ресурс"
-          },
-          features: {
-            tense: alreadyActive ? "present" : "future",
-            mood: "indicative",
-            polarity: "positive"
-          },
-          semanticRoles: {
-            agent: "assistant",
-            action: "mine",
-            patient: target
-          }
-        }
-      },
-      grounding: {
-        status: "live-runtime",
-        source: "agent-runtime",
-        taskId
-      },
-      contextPolicy: {
-        mayPresentAsFact: true,
-        requiresUncertaintyFraming: false,
-        requiresLiveStateValidation: true
-      }
+      content: { kind: "action-state", action, state: completed ? "completed" : "accepted", target, taskId, proposition },
+      grounding: { status: "live-runtime", source: "agent-runtime", taskId },
+      contextPolicy: { mayPresentAsFact: true, requiresUncertaintyFraming: false, requiresLiveStateValidation: true }
     };
   }
 

@@ -404,6 +404,51 @@
         "устойчивость к среде",
         "защита от среды"
       ]
+    },
+    {
+      "id": "move_to",
+      "name": "Перемещение к координатам",
+      "type": "action",
+      "parent": "movement",
+      "command_action": "move_to",
+      "description": "Переместить робота к указанным целочисленным координатам мира.",
+      "required_arguments": [
+        {
+          "role": "destination",
+          "required": true,
+          "shape": "integer-coordinate-pair"
+        }
+      ]
+    },
+    {
+      "id": "go_to_location",
+      "name": "Переход к сохранённой точке",
+      "type": "action",
+      "parent": "movement",
+      "command_action": "go_to_location",
+      "description": "Переместить робота к ранее сохранённой именованной точке.",
+      "required_arguments": [
+        {
+          "role": "location",
+          "required": true,
+          "shape": "saved-location-name"
+        }
+      ]
+    },
+    {
+      "id": "save_location",
+      "name": "Сохранение текущей точки",
+      "type": "action",
+      "parent": "game_system",
+      "command_action": "save_location",
+      "description": "Сохранить текущие координаты робота под заданным именем.",
+      "required_arguments": [
+        {
+          "role": "name",
+          "required": true,
+          "shape": "location-name"
+        }
+      ]
     }
   ],
   "speech_acts": {

@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 34;
+  const VERSION = 35;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -124,7 +124,7 @@
 
   async function loadGameConcepts() {
     if (!gameConceptsPromise) {
-      gameConceptsPromise = fetch("/static/assistant/knowledge/game-concepts.json?v=semantic-frames-1", {
+      gameConceptsPromise = fetch("/static/assistant/knowledge/game-concepts.json?v=agent-actions-1", {
         credentials: "same-origin",
         cache: "force-cache"
       }).then(async response => {
@@ -267,6 +267,103 @@
       target: gameAction.target || "nearest",
       resourceTypes,
       resolution: { method: "explicit-lexical-binding", lemma: candidate.lemma }
+    };
+  }
+
+
+  async function detectAgentDirective(tokens, correctedText) {
+    if (!Array.isArray(tokens) || !tokens.length) return null;
+    const first = tokens[0];
+    const imperativeCandidates = first.candidates.filter(candidate =>
+      candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+    if (imperativeCandidates.length !== 1) return null;
+
+    const verb = imperativeCandidates[0];
+    const lexical = await root.morphologyEngine.getLexicalEntry(verb.lemma, "verb");
+    const descriptor = lexical?.agentAction;
+    if (!descriptor || !["navigate", "save_location"].includes(descriptor.action)) return null;
+
+    const concepts = await loadGameConcepts();
+    const normalizeName = value => String(value || "").trim()
+      .replace(/[.!?？！…]+$/u, "").replace(/\s+/gu, " ").slice(0, 40);
+    const tail = String(correctedText || "").slice(first.span.end).trim()
+      .replace(/[.!?？！…]+$/u, "").trim();
+    let action = descriptor.action;
+    let args = {};
+    let argumentsList = [];
+    let requiredArguments = [];
+    let missingArguments = [];
+    let construction = "lexically-licensed-agent-imperative";
+
+    if (descriptor.action === "navigate") {
+      const coordinates = tail.match(/^(?:в\s+)?(-?\d+)\s+(-?\d+)$/u);
+      if (coordinates) {
+        const x = Number(coordinates[1]), y = Number(coordinates[2]);
+        if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
+        action = "move_to";
+        args = { x, y };
+        argumentsList = [{ role: "destination", value: { x, y }, source: "corrected-coordinate-phrase" }];
+        construction = "imperative.navigation.coordinates";
+      } else if (/^домой$/u.test(tail)) {
+        action = "go_to_location";
+        args = { name: "дом" };
+        argumentsList = [{ role: "location", value: "дом", source: "lexical-home-adverb" }];
+        construction = "imperative.navigation.saved-home";
+      } else {
+        const destination = tail.match(/^(?:к|в)\s+(.+)$/u);
+        if (destination) {
+          const phrase = normalizeName(destination[1]);
+          if (!phrase) return null;
+          const remainingTokens = tokens.filter(token => token.span.start >= first.span.end);
+          const lastToken = remainingTokens[remainingTokens.length - 1];
+          const nounCandidates = (lastToken?.candidates || []).filter(candidate => candidate.partOfSpeech === "noun");
+          const name = remainingTokens.length === 1 && nounCandidates.length === 1
+            ? nounCandidates[0].lemma : phrase;
+          action = "go_to_location";
+          args = { name };
+          argumentsList = [{ role: "location", value: name, source: "corrected-prepositional-phrase" }];
+          construction = "imperative.navigation.saved-location";
+        } else {
+          action = "move_to";
+          requiredArguments = [{ role: "destination", required: true }];
+          missingArguments = [...requiredArguments];
+          construction = "imperative.navigation.awaiting-destination";
+        }
+      }
+    } else if (descriptor.action === "save_location") {
+      const named = tail.match(/^(?:(?:это|эту|этот)\s+)?(?:(?:место|точку|позицию)\s+)?(?:как|под\s+именем)\s+(.+)$/u);
+      const name = normalizeName(named?.[1]);
+      if (name) {
+        args = { name };
+        argumentsList = [{ role: "name", value: name, source: "corrected-name-phrase" }];
+        construction = "imperative.location.save-named";
+      } else {
+        requiredArguments = [{ role: "name", required: true }];
+        missingArguments = [...requiredArguments];
+        construction = "imperative.location.save-awaiting-name";
+      }
+    }
+
+    const concept = concepts.find(item => item.type === "action" && item.command_action === action);
+    if (!concept) return null;
+    const expected = Array.isArray(concept.required_arguments) ? concept.required_arguments : [];
+    if (requiredArguments.length && !expected.some(item => item.role === requiredArguments[0].role)) return null;
+    return {
+      lemma: verb.lemma,
+      surface: first.surface,
+      sourceSpan: { ...first.span },
+      action,
+      args,
+      arguments: argumentsList,
+      requiredArguments,
+      missingArguments,
+      status: missingArguments.length ? "incomplete" : "resolved",
+      resolution: {
+        method: "lexical-agent-action-and-typed-arguments",
+        lexicalAction: descriptor.action,
+        conceptId: concept.id,
+        construction
+      }
     };
   }
 
@@ -452,11 +549,17 @@
     }
 
     if (gameDirective) {
+      const isMining = gameDirective.action === "mine";
+      const requiredArguments = gameDirective.requiredArguments || [];
+      const missingArguments = gameDirective.missingArguments || [];
+      const executionArgs = isMining
+        ? { types: [...gameDirective.resourceTypes] }
+        : { ...(gameDirective.args || {}) };
       return {
         schema: "knowcraft.intent",
         version: 1,
-        id: "directive:" + gameDirective.lemma,
-        status: "resolved",
+        id: isMining ? "directive:" + gameDirective.lemma : "directive:agent-action:" + gameDirective.action,
+        status: gameDirective.status || (missingArguments.length ? "incomplete" : "resolved"),
         action: gameDirective.action,
         predicate: {
           lemma: gameDirective.lemma,
@@ -465,22 +568,28 @@
           surface: gameDirective.surface,
           sourceSpan: { ...gameDirective.sourceSpan }
         },
-        arguments: [{ role: "target", value: gameDirective.target }],
-        requiredArguments: [],
-        missingArguments: [],
+        arguments: isMining
+          ? [{ role: "target", value: gameDirective.target }]
+          : (gameDirective.arguments || []),
+        requiredArguments,
+        missingArguments,
         execution: {
           action: gameDirective.action,
-          args: { types: [...gameDirective.resourceTypes] }
+          args: executionArgs
         },
         grammar: {
           status: "partial",
           category: null,
-          construction: gameDirective.resolution?.method === "semantic-frame" ? "semantic-frame-licensed-game-imperative" : "licensed-standalone-game-imperative"
+          construction: gameDirective.resolution?.construction
+            || (gameDirective.resolution?.method === "semantic-frame"
+              ? "semantic-frame-licensed-game-imperative"
+              : "licensed-standalone-game-imperative")
         },
         semanticResolution: gameDirective.resolution || null,
         certainty: {
           level: "high",
-          reasons: [gameDirective.resolution?.method === "semantic-frame" ? "semantic-frame-match" : "explicit-lexical-game-action"]
+          reasons: [gameDirective.resolution?.method === "semantic-frame"
+            ? "semantic-frame-match" : "explicit-lexical-game-action"]
         }
       };
     }
@@ -1289,7 +1398,7 @@
       : standaloneCommunicativeAct?.communicative?.responseActs?.includes("reciprocal-farewell")
         ? "Farewell" : null;
     const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
-    const gameDirective = stopDirective ? null : await detectStandaloneGameDirective(tokens);
+    const gameDirective = stopDirective ? null : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(tokens, text);
 
     const interrogativeWords = new Set([
       "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",

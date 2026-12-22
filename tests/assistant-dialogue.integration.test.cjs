@@ -296,6 +296,17 @@ test("Комплекс проводит последовательный диа�
         hypotheses: [{
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "verified-rule-with-unverified-conclusion",
+          subjectNodeId: "subject-1",
+          predicate: "causes",
+          objectNodeId: "object-1",
+          proposition: {
+            kind: "relation-proposition",
+            predicate: "causes",
+            subject: { id: "subject-1", name: "причина" },
+            object: { id: "object-1", name: "следствие" },
+            polarity: "positive",
+            factId: "derived-hypothesis-only"
+          },
           basisFactIds: ["premise-1", "rule-1"],
           ruleFactId: "rule-1",
           ruleFactVerified: true,
@@ -442,6 +453,9 @@ test("Комплекс проводит последовательный диа�
       hypotheses: [{
         text: "Я — виртуальный помощник.",
         inferenceType: "verified-rule-with-unverified-conclusion",
+        subjectNodeId: "assistant",
+        predicate: "is_a",
+        objectNodeId: "assistant-role",
         basisFactIds: ["verified-premise", "verified-rule"],
         ruleFactId: "verified-rule",
         ruleFactVerified: true,
@@ -463,6 +477,9 @@ test("Комплекс проводит последовательный диа�
         inferences: [{
           id: "inference-0",
           status: "hypothesis",
+          subjectNodeId: "assistant",
+          predicate: "is_a",
+          objectNodeId: "assistant-role",
           basisFactIds: ["verified-premise", "verified-rule"],
           ruleFactId: "verified-rule",
           ruleFactVerified: true,

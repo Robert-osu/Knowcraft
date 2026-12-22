@@ -657,97 +657,50 @@
     if (proposition?.kind !== "verbal-proposition") return null;
     const grammar = root.russianGrammar;
     if (proposition.infinitiveComplement) {
-      const fail = reason => {
-        console.error("[Knowcraft utterance] infinitive action realization failed:", reason);
-        return null;
-      };
       const syntax = root.syntaxGenerator;
-      const morphology = root.morphologyEngine;
-      if (!grammar || !syntax || !morphology) return fail("missing-grammar-runtime");
-      const mainVerbRecord = await grammar.getVerb(proposition.verb?.lemma);
-      if (!mainVerbRecord) return fail("main-verb-not-found");
-      const mainVerb = mainVerbRecord.category === "V"
-        ? mainVerbRecord : mainVerbRecord.verb || mainVerbRecord;
-      const recipientFrame = mainVerbRecord.complements?.find(frame =>
-        frame.role === "recipient"
-      ) || { case: "dative", role: "recipient" };
-      const mainVV = grammar.mkV2V(mainVerb, recipientFrame);
+      if (!grammar || !syntax) return null;
+      const mainVerb = await grammar.getVerb(proposition.verb?.lemma);
+      const recipientFrame = mainVerb?.complements?.find(frame => frame.role === "recipient")
+        || { case: "dative", role: "recipient" };
       const suppliedRecipient = proposition.complements?.find(item => item.role === "recipient");
       const recipientValue = suppliedRecipient?.value || suppliedRecipient;
       const recipient = recipientValue
         ? await realizeConcept(recipientValue, recipientFrame.case || "dative") : null;
-      if (!mainVV) return fail("main-v2v-construction-failed");
-      if (!recipient) return fail("recipient-np-realization-failed");
-
-      const action = proposition.infinitiveComplement;
-      const actionVerb = await grammar.getVerb(action.verb?.lemma);
-      if (!actionVerb) return fail("infinitive-verb-not-found");
-      const actionFrames = Array.isArray(actionVerb.complements) ? actionVerb.complements : [];
-      const actionComplements = Array.isArray(action.complements) ? action.complements : [];
-      if (actionFrames.length > actionComplements.length) return fail("missing-action-valency-complement");
-      const realizedComplements = [];
-      for (let index = 0; index < actionFrames.length; index += 1) {
-        const source = actionComplements[index];
-        if (!Array.isArray(source?.phrase) || !source.phrase.length) return fail("missing-action-complement-phrase-" + index);
-        const phrase = await morphology.realizePhrase?.(source.phrase);
-        if (!phrase) return fail("action-complement-morphology-failed-" + index);
-        const grammaticalCase = actionFrames[index].case || "accusative";
-        const complement = fallbackNP(phrase, grammaticalCase, {
-          person: 3, number: "singular", gender: "masculine", alreadyInflected: true
-        });
-        if (!complement) return fail("action-complement-np-failed-" + index);
-        realizedComplements.push(complement);
-      }
-      const adverbials = [];
-      for (const source of actionComplements.slice(actionFrames.length)) {
-        if (!source.preposition || !Array.isArray(source.phrase) || !source.phrase.length) return fail("unsupported-extra-action-complement");
-        const phrase = await morphology.realizePhrase?.(source.phrase);
-        if (!phrase) return fail("extra-action-complement-morphology-failed");
-        const grammaticalCase = source.phrase.find(part => part.features?.case)?.features.case
-          || "prepositional";
-        const complement = fallbackNP(phrase, grammaticalCase, {
-          person: 3, number: "singular", gender: "masculine", alreadyInflected: true
-        });
-        const preposition = grammar.mkPrep(source.preposition, grammaticalCase);
-        const pp = complement && preposition && grammar.mkPP(preposition, complement);
-        if (!pp) return fail("extra-action-complement-pp-failed");
-        adverbials.push(pp);
-      }
-      const infinitiveVP = grammar.mkVP(actionVerb, realizedComplements, {
-        mood: "infinitive",
-        adverbials
-      });
+      const actionPhrase = await root.factRealizer?.realizeAction?.(
+        proposition.infinitiveComplement
+      );
+      const actionAdverb = actionPhrase ? grammar.mkAdv(actionPhrase) : null;
+      if (!mainVerb || !recipient || !actionAdverb) return null;
       const subject = await realizeConcept(
         proposition.subject, proposition.subject.grammaticalCase || "nominative"
       );
-      const vp = infinitiveVP && grammar.mkVP(mainVV, [recipient, infinitiveVP], {
+      const vp = grammar.mkVP(mainVerb, [recipient], {
         tense: "present",
         mood: "indicative",
-        polarity: "positive"
+        polarity: "positive",
+        adverbials: [actionAdverb]
       });
       const clause = subject && vp && grammar.mkCl(subject, vp, {
         punctuation: proposition.punctuation || "."
       });
       const structure = clause && grammar.mkS(clause);
-      if (!structure) return fail("main-infinitive-clause-construction-failed");
+      if (!structure) return null;
       const realized = String(await syntax.realizeStructure(structure) || "").trim();
-      if (!realized) return fail("gf-rgl-syntax-realization-failed");
+      if (!realized) return null;
       return {
         text: realized.charAt(0).toLocaleUpperCase("ru") + realized.slice(1).replace(/[.!?]+$/u, "") + ".",
         generated: true,
-        generationMethod: "gf-rgl-typed-infinitive-action-proposition",
+        generationMethod: "gf-rgl-typed-action-proposition",
         communicativePlan: plan,
         validation: {
           status: "typed-syntax-realized",
           propositionKind: proposition.kind,
           predicate: proposition.verb.lemma,
-          infinitive: action.verb.lemma,
-          factId: proposition.factId || null,
-          actionComplementCount: realizedComplements.length + adverbials.length
+          infinitive: proposition.infinitiveComplement.verb.lemma,
+          factId: proposition.factId || null
         }
       };
     }
-    const syntax = root.syntaxGenerator;
     if (!grammar || !syntax || !proposition.verb?.lemma || !proposition.subject) return null;
 
     const verb = await grammar.getVerb(proposition.verb.lemma);

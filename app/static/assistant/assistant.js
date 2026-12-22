@@ -196,9 +196,10 @@
   root.getDiagnosticReport = function getDiagnosticReport() {
     const moduleNames = [
       "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher", "syntaxGenerator",
-      "morphologyEngine", "gfRglAdapter", "commandExecutor"
+      "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
     ];
     const missingModules = moduleNames.filter(name => !root[name]);
+    if (typeof root.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
     const latest = latestDiagnostic || {};
     const analysis = latest.semanticAnalysis || null;
     const lexical = analysis?.lexical || {};
@@ -219,8 +220,15 @@
       syntax: analysis.syntax ? {
         status: analysis.syntax.status,
         reason: analysis.syntax.reason || undefined,
+        category: analysis.syntax.category || null,
+        construction: analysis.syntax.construction || null,
         predicate: analysis.syntax.predicate?.lemma || undefined,
-        object: analysis.syntax.object?.lemma || undefined
+        object: analysis.syntax.object?.lemma || undefined,
+        parser: analysis.message?.syntax?.parser || null,
+        parseCount: analysis.message?.syntax?.parses?.length || 0,
+        semanticRoles: analysis.message?.syntax?.semanticRoles || [],
+        diagnostics: analysis.message?.syntax?.diagnostics || analysis.syntax.diagnostics || [],
+        unconsumedTokenIndexes: analysis.message?.syntax?.unconsumedTokenIndexes || []
       } : null,
       speechAct: analysis.discourse?.speechAct || null
     } : null;

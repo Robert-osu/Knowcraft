@@ -59,7 +59,8 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 }
 .icon-button { width: 36px; padding: 0; font-size: 18px; }
 .primary-button { color: #fff; background: #5369dc; border-color: #5369dc; }
-.editor-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; height: calc(100vh - 68px); min-height: 0; }
+.editor-layout { display: grid; grid-template-columns: minmax(0, 1fr); height: calc(100vh - 68px); min-height: 0; }
+.editor-layout.has-selection { grid-template-columns: minmax(0, 1fr) 300px; }
 .graph-workspace { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .canvas-toolbar {
   z-index: 2;
@@ -136,7 +137,8 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .square-lane .branch-dot { background: var(--editor-orange); }
 .branch-lane p { max-width: 250px; margin: 24px auto 0; color: #9aa4b3; font-size: 11px; line-height: 1.55; text-align: center; }
 .canvas-footnote { padding: 10px 18px; color: #8a95a6; background: #fff; border-top: 1px solid var(--editor-border); font-size: 10px; }
-.properties-panel { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--editor-border); background: var(--editor-surface); }
+.properties-panel { display: none; flex-direction: column; min-width: 0; border-left: 1px solid var(--editor-border); background: var(--editor-surface); }
+.editor-layout.has-selection .properties-panel { display: flex; }
 .panel-heading { padding: 22px 20px 17px; border-bottom: 1px solid var(--editor-border); }
 .panel-heading h2 { margin: 5px 0 0; font-size: 17px; }
 .properties-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; padding: 28px; color: var(--editor-muted); text-align: center; }
@@ -219,7 +221,7 @@ button:disabled { cursor: not-allowed; opacity: .52; }
 .editor-dialog label { color: #657186; font-size: 11px; font-weight: 700; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 @media (max-width: 800px) {
-  .properties-panel { display: flex; position: absolute; z-index: 4; right: 0; bottom: 0; width: min(300px, 85vw); max-height: 55%; border: 1px solid var(--editor-border); box-shadow: 0 0 30px rgba(25,35,55,.12); }
+  .editor-layout.has-selection .properties-panel { display: flex; position: absolute; z-index: 4; right: 0; bottom: 0; width: min(300px, 85vw); max-height: 55%; border: 1px solid var(--editor-border); box-shadow: 0 0 30px rgba(25,35,55,.12); }
   .graph-scene { width: 1200px; }
 }
 

@@ -385,7 +385,9 @@ import {
         <button class="connection-handle conditional-output" data-outcome="no" type="button" aria-label="Начать связь по условию Нет"><span>Нет</span></button>
       </article>`;
     }
+    const hasIncoming = graph.edges.some(edge => edge.to === (node.pairId || node.id) && edge.from !== ROOT_NODE_ID);
     return `<article class="graph-node card-node ${node.pairId ? "pair-slot-node " : ""}${branchClass}${selectedId === node.id ? " is-selected" : ""}" data-node-id="${esc(node.id)}">
+      ${!node.pairId && hasIncoming ? '<span class="connection-input" aria-hidden="true"></span>' : ""}
       <button class="node-main" type="button"><span class="node-type">КАРТОЧКА ${node.pairId ? "· ПАРА" : ""}</span><strong>${esc(title)}</strong><small>${esc(card?.description || node.description || "Карточка ещё не выбрана")}</small></button>
       <button class="node-library-action" type="button" data-open-library="${esc(node.id)}">${card ? "Изменить карточку" : "＋ Выбрать карточку"}</button>
       <button class="connection-handle" type="button" aria-label="Начать связь от узла"></button>

@@ -535,7 +535,10 @@
       kind: "grounded-proposition",
       role: index === 0 ? "primary" : "supporting",
       proposition,
-      factIds: [proposition.factId],
+      factIds: [...new Set([
+        proposition.factId,
+        ...(Array.isArray(proposition.supportFactIds) ? proposition.supportFactIds : [])
+      ].filter(Boolean))],
       epistemicStatus: "verified"
     }));
     const proofFactIds = collectTypedTreeFactIds(propositionTree);

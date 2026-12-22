@@ -235,6 +235,14 @@ test("Комплекс проводит последовательный диа�
           subjectNodeId: "subject-1",
           predicate: "causes",
           objectNodeId: "object-1",
+          proposition: {
+            kind: "relation-proposition",
+            predicate: "causes",
+            subject: { id: "subject-1", name: "причина" },
+            object: { id: "object-1", name: "следствие" },
+            polarity: "positive",
+            factId: "derived-1"
+          },
           basisFactIds: ["premise-1", "rule-1"],
           ruleFactId: "rule-1",
           derivedFactId: "derived-1",
@@ -257,6 +265,9 @@ test("Комплекс проводит последовательный диа�
   assert.equal(inference.subjectNodeId, "subject-1");
   assert.equal(inference.predicate, "causes");
   assert.equal(inference.objectNodeId, "object-1");
+  assert.equal(inference.proposition.kind, "relation-proposition");
+  assert.equal(inference.proposition.factId, "derived-1");
+  assert.equal(inference.proposition.predicate, "causes");
   assert.equal(inference.ruleFactId, "rule-1");
   assert.equal(inference.derivedFactId, "derived-1");
   assert.equal(inference.derivationId, "derivation-1");

@@ -82,6 +82,14 @@ test("level calculation supports branching and converging paths", () => {
   assert.equal(levels.get("square-a"), null);
 });
 
+test("validation catches imported same-level connections", () => {
+  const graph = fixture();
+  connectNodes(graph, ROOT_NODE_ID, "round-a");
+  connectNodes(graph, ROOT_NODE_ID, "round-b");
+  graph.edges.push({ from: "round-a", to: "round-b" });
+  assert.equal(validateGraph(graph).errors.some(error => error.code === "invalid_level"), true);
+});
+
 test("removing a node removes all of its incident edges", () => {
   const graph = fixture();
   connectNodes(graph, ROOT_NODE_ID, "round-a");

@@ -206,17 +206,17 @@
       }
 
       window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
-    const detail = event.detail || {};
-    if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-    const message = String(detail.message || "неизвестная ошибка");
-    updateDiagnostic({
-    stage: "semantic-analysis-error",
-    semanticAnalysisError: message
-    });
-    respond("Не удалось выполнить текущий этап семантического анализа: " + message);
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
-    detail: { requestId: detail.requestId ?? null }
-    }));
+      const detail = event.detail || {};
+      if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
+      const message = String(detail.message || "неизвестная ошибка");
+      updateDiagnostic({
+        stage: "semantic-analysis-error",
+        semanticAnalysisError: message
+      });
+      respond("Не удалось выполнить текущий этап семантического анализа: " + message);
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
+        detail: { requestId: detail.requestId ?? null }
+      }));
     });
 
     async function handleSingleQuestion(event) {

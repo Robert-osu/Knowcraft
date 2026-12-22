@@ -2617,7 +2617,9 @@
           checkedAssertions: uniqueFacts.length
         },
         graphEvidence: {
-          subjectNodeId: selectedHypothesisGroup.subject.id,
+          subjectNodeId: selectedHypotheses[0]?.subjectNodeId
+            || selectedFacts[0]?.subject?.id
+            || null,
           questionIntent: questionIntent?.id || null,
           primaryFactIds: selectedFacts.map(fact => fact.id),
           supportingFactIds: composition.supportingFactIds,

@@ -312,7 +312,49 @@
     return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value);
   }
 
-  function buildKnowledgePartsAnswer() { return null; }
+  function buildKnowledgePartsAnswer(_question, entry, knowledge) {
+    const sourceIds = Array.isArray(entry?.knowledgeSources) ? entry.knowledgeSources : [];
+    if (!sourceIds.length || !Array.isArray(knowledge?.entries)) return null;
+    const entries = new Map(knowledge.entries.map(item => [item.id, item]));
+    const sourceParts = [];
+    for (const sourceId of sourceIds) {
+      const source = entries.get(sourceId);
+      if (!source || source.verification?.status !== "verified"
+        || !Array.isArray(source.knowledgeParts) || !source.knowledgeParts.length) return null;
+      for (let index = 0; index < source.knowledgeParts.length; index += 1) {
+        const part = source.knowledgeParts[index];
+        const text = String(part?.text || "").trim();
+        if (part?.status !== "known" || !text) continue;
+        sourceParts.push({ sourceEntryId: source.id, partIndex: index, text });
+      }
+    }
+    if (!sourceParts.length) return null;
+    return {
+      text: sourceParts.map(part => part.text).join(" "),
+      generated: true,
+      generationMethod: "verified-source-knowledge-parts",
+      questionType: "knowledge-parts",
+      sourceEntryId: entry.id,
+      knownParts: sourceParts.length,
+      unknownParts: 0,
+      partial: false,
+      answerPlan: {
+        status: "verified",
+        sourceParts: sourceParts.map(part => ({
+          sourceEntryId: part.sourceEntryId,
+          partIndex: part.partIndex,
+          text: part.text
+        }))
+      },
+      factProvenance: sourceParts.map(part =>
+        part.sourceEntryId + ":knowledgeParts:" + part.partIndex),
+      validation: {
+        status: "verified",
+        reason: "composed-only-from-verified-source-knowledge-parts",
+        checkedAssertions: sourceParts.length
+      }
+    };
+  }
 
   async function realizeStructuredPhrase(spec) {
     if (!spec) return "";
@@ -494,7 +536,9 @@
     };
   }
 
-  async function buildFactAnswer(question, entry) {
+  async function buildFactAnswer(question, entry, knowledge) {
+    const partsAnswer = buildKnowledgePartsAnswer(question, entry, knowledge);
+    if (partsAnswer) return partsAnswer;
     const atomicAnswer = buildAtomicFactAnswer(question, entry);
     if (atomicAnswer) return atomicAnswer;
     const facts = entry?.facts;
@@ -781,5 +825,5 @@
     return "Я пока не знаю ответа на этот вопрос.";
   }
 
-  root.factRealizer = Object.freeze({ buildFactAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, realizePhrase, buildKnowledgeGapAnswer });
+  root.factRealizer = Object.freeze({ buildFactAnswer, buildKnowledgePartsAnswer, buildLiveWorldAnswer, buildUnverifiedCandidate, frameEpistemicClaim, realizePhrase, buildKnowledgeGapAnswer });
 })();

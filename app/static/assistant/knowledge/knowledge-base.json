@@ -773,7 +773,6 @@
         "опыт",
         "эволюция"
       ],
-      "answer": "Если не знаешь, с чего начать, исследуй территорию: останови робота и нажми E, чтобы просканировать окрестности. Затем найди скалу или кристалл и добудь его клавишей Z, повернувшись к объекту. За действия робот получает опыт и развивается. Можешь поручить мне найти и добыть ближайший ресурс или провести робота к координатам. Если у тебя есть конкретная цель, скажи её — я подскажу следующий шаг.",
       "concept_refs": [
         "robot",
         "rock_destruction",
@@ -785,8 +784,13 @@
       ],
       "verification": {
         "status": "unverified",
-        "reason": "Нет достаточного подтверждения реализации в текущем коде."
-      }
+        "reason": "Overview is assembled at retrieval time only from individually verified source entries; the overview itself is not promoted to verified."
+      },
+      "knowledgeSources": [
+        "scan",
+        "mining-basics",
+        "movement"
+      ]
     },
     {
       "id": "mining-basics",

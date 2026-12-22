@@ -550,7 +550,29 @@
       return { valid: false, reason: "missing-validation-evidence" };
     }
     if (answer.questionType === "knowledge-parts") {
-      if (entry?.verification?.status !== "verified" || answer.sourceEntryId !== entry.id) {
+      if (answer.sourceEntryId !== entry?.id) {
+        return { valid: false, reason: "knowledge-parts-source-entry-mismatch" };
+      }
+      if (answer.generationMethod === "verified-source-knowledge-parts") {
+        const sourceParts = answer.answerPlan?.sourceParts || [];
+        const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
+        const sourceEntries = new Map((knowledge?.entries || []).map(item => [item.id, item]));
+        const expected = sourceParts.map(part => {
+          const source = sourceEntries.get(part.sourceEntryId);
+          const item = source?.knowledgeParts?.[part.partIndex];
+          return source?.verification?.status === "verified" && item?.status === "known"
+            && String(item.text || "").trim() === part.text
+            ? part.sourceEntryId + ":knowledgeParts:" + part.partIndex : null;
+        });
+        if (!expected.length || expected.some(id => !id)
+          || provenance.length !== expected.length
+          || expected.some((id, index) => provenance[index] !== id)
+          || validation.checkedAssertions !== expected.length) {
+          return { valid: false, reason: "verified-source-knowledge-parts-provenance-invalid" };
+        }
+        return { valid: true, reason: "verified-source-knowledge-parts" };
+      }
+      if (entry?.verification?.status !== "verified") {
         return { valid: false, reason: "knowledge-parts-source-not-verified" };
       }
       const expected = (entry.knowledgeParts || [])
@@ -2887,7 +2909,7 @@
           method: "direct-count-content-planning"
         };
       }
-      const countAnswer=await buildFactAnswer(question,countEntry);
+      const countAnswer=await buildFactAnswer(question,countEntry,knowledge);
       if(countAnswer){
         countAnswer.generationMethod = "fact-realizer-verified-facts";
         const validation=validateGeneratedAnswer(countAnswer,knowledge,countEntry);
@@ -3000,6 +3022,30 @@
       }
     }
     if (!result) return null;
+    if (result.entry && result.entry.verification?.status !== "verified") {
+      const sourcedAnswer = await root.factRealizer?.buildKnowledgePartsAnswer?.(
+        question, result.entry, knowledge
+      );
+      if (sourcedAnswer) {
+        const validation = validateGeneratedAnswer(sourcedAnswer, knowledge, result.entry);
+        if (validation.valid) {
+          return {
+            ...result,
+            knowledgeAnswer: {
+              ...sourcedAnswer,
+              validation: { ...sourcedAnswer.validation, ...validation }
+            },
+            knowledgeEvidence: {
+              decision: "answer",
+              confidence: 0.9,
+              reason: "answer-composed-from-verified-source-entries",
+              level: "high"
+            },
+            method: "verified-source-knowledge-composition"
+          };
+        }
+      }
+    }
     const evidence = assessKnowledgeEvidence(result);
     if (context.deferRealization === true && result.entry.verification?.status === "verified"
       && evidence.decision === "answer") {
@@ -3024,7 +3070,7 @@
       };
     }
     let answer = result.entry.verification?.status === "verified"
-      ? await buildFactAnswer(question, result.entry)
+      ? await buildFactAnswer(question, result.entry, knowledge)
       : null;
     if (answer?.generated) answer.generationMethod = "fact-realizer-verified-facts";
     if (!answer || !String(answer.text || "").trim()) {

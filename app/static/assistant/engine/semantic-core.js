@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 22;
+  const VERSION = 23;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -1026,7 +1026,15 @@
     const words = tokens.map(token => token.normalized);
     const first = words[0] || "";
     const opening = words.slice(0, 2).join(" ");
-    const markerAct = previousAssistant && !stopDirective && !gameDirective && !imperativeSyntax
+    // A leading marker is not the whole utterance. Do not discard the
+    // substantive remainder of "нет, я думаю..." or "да, где..." as an
+    // acknowledgement. Multiword markers are licensed only as complete turns.
+    const standaloneMarker = words.length === 1
+      || (words.length === 2 && ["то есть", "а именно", "между прочим",
+        "сменим тему", "другая тема", "а дальше", "и дальше", "а еще",
+        "и еще", "а потом", "и потом"].includes(opening));
+    const markerAct = previousAssistant && standaloneMarker && !isQuestion
+      && !stopDirective && !gameDirective && !imperativeSyntax
       ? (["нет", "неверно", "неправильно"].includes(first) ? "Objection"
         : ["да", "верно", "точно", "именно", "согласен", "согласна", "согласны"].includes(first)
           ? "Agreement"

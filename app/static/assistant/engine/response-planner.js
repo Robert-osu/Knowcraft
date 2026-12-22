@@ -27,12 +27,18 @@
     const conflicts = Array.isArray(plan.conflicts) ? plan.conflicts : [];
     const knownParts = Number.isFinite(answer.knownParts) ? answer.knownParts : 0;
     const unknownParts = Number.isFinite(answer.unknownParts) ? answer.unknownParts : 0;
-    const statuses = assertions.map(item => item.epistemicStatus || item.status
-      || (answer.validation?.status === "verified" && item.factId && provenance.includes(item.factId)
-        ? "verified" : "unknown"));
+    const statuses = assertions.map(item => {
+      if (!item.factId || !provenance.includes(item.factId)) return "unknown";
+      return item.epistemicStatus || item.status
+        || (answer.validation?.status === "verified" ? "verified" : "unknown");
+    });
+    const validConflicts = conflicts.filter(item => {
+      const factIds = uniqueIds(item.factIds || [item.leftFactId, item.rightFactId]);
+      return factIds.length > 0 && factIds.every(id => provenance.includes(id));
+    });
     const supported = statuses.some(status => status === "supported");
     const attributed = statuses.some(status => status === "attributed");
-    const conflicting = statuses.some(status => status === "conflicting") || conflicts.length > 0;
+    const conflicting = statuses.some(status => status === "conflicting") || validConflicts.length > 0;
     const verified = statuses.some(status => status === "verified");
     const validHypotheses = hypotheses.filter(item => {
       const basis = uniqueIds(item.basisFactIds);
@@ -44,14 +50,14 @@
       && provenance.length > 0 && answer.text);
     const hasAttributedGrounding = Boolean((attributed || answer.epistemicStatus === "attributed")
       && provenance.length > 0 && answer.text);
-    const hasConflictGrounding = Boolean((conflicting || answer.epistemicStatus === "conflicting")
-      && provenance.length > 0 && conflicts.length > 0 && answer.text);
+    const hasConflictGrounding = Boolean(validConflicts.length > 0
+      && provenance.length > 0 && answer.text);
     const hasHypothesisGrounding = Boolean(validHypotheses.length && answer.text
       && validHypotheses.every(item => item.basisFactIds.every(id => provenance.includes(id))));
     const status = conflicting ? "conflicting"
       : hasHypothesisGrounding ? "hypothesis"
         : attributed ? "attributed" : supported ? "supported"
-          : answer.epistemicStatus || (verified ? "verified" : "unknown");
+          : verified ? "verified" : "unknown";
     return {
       status,
       provenance,

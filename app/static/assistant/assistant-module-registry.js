@@ -6,7 +6,8 @@
   const modules = [
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
     ["morphology-engine", "engine/morphology-engine.js?v=lexicon-93", "language"],
-    ["russian-grammar", "engine/russian-grammar.js?v=causal-valency-3", "grammar"],
+    ["russian-grammar-names", "engine/grammar/russian-names.js?v=russian-names-1", "grammar"],
+    ["russian-grammar", "engine/russian-grammar.js?v=causal-valency-4", "grammar"],
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-generator-49", "grammar"],
     ["utterance-planner", "engine/utterance-planner.js?v=dialogue-context-1", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=agent-action-realization-1", "dialogue"],

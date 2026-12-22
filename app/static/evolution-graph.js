@@ -1,4 +1,5 @@
 import { createGraphRenderer } from "./evolution-graph-renderer.js";
+import { createLibraryDataController } from "./evolution-graph-library-data.js";
 import { createGraphLayout } from "./evolution-graph-layout.js";
 import {
   BRANCHES, ROOT_NODE_IDS, getRootNodeId, isRootNodeId, normalizeGraph, createInitialGraph, createNode, connectNodes,
@@ -20,8 +21,6 @@ import {
   const createForm = $("create-form");
   const libraryDialog = $("library-dialog");
   const libraryCardList = $("library-card-list");
-  let libraryData = null;
-  let libraryPairs = new Map();
   let activeLibraryNodeId = null;
   let activeCollection = "common";
   let activeCategory = "all";
@@ -227,9 +226,11 @@ import {
 
   function computeLayout() { graphLayout.compute(graph, activeBranch); }
 
-  function getLibraryCard(cardId) {
-    return libraryData?.cards?.find(card => card.id === cardId) || null;
-  }
+  const libraryDataController = createLibraryDataController({ getGraph: () => graph });
+  const getLibraryData = () => libraryDataController.getData();
+  const getLibraryPairs = () => libraryDataController.getPairs();
+  function getLibraryCard(cardId) { return libraryDataController.getCard(cardId); }
+  function loadLibrary() { return libraryDataController.load(); }
 
   const graphRenderer = createGraphRenderer({
     getGraph: () => graph,
@@ -254,14 +255,14 @@ import {
     const incoming = graph.edges.filter(edge => edge.to === (node.pairId || node.id));
     const outgoing = graph.edges.filter(edge => edge.from === node.id);
     const card = node.cardId ? getLibraryCard(node.cardId) : null;
-    const categoryName = libraryData?.categories?.find(item => item.id === card?.category)?.name || card?.category || "";
+    const categoryName = getLibraryData()?.categories?.find(item => item.id === card?.category)?.name || card?.category || "";
     const cardDetails = card ? `<div class="property-card-details">
       <h3>Описание</h3><p>${esc(card.description)}</p>
       <h3>Категория</h3><p>${esc(categoryName)}</p>
       <h3>Механики</h3><ul>${(card.mechanics || []).map(item => `<li>${esc(item)}</li>`).join("") || "<li>Не указаны</li>"}</ul>
       <h3>Эффекты</h3><p>${(card.effects || []).map(esc).join(", ") || "Не заданы"}</p>
       <h3>Предпосылки</h3><ul>${(card.prerequisites || []).map(id => `<li>${esc(getLibraryCard(id)?.name || id)}</li>`).join("") || "<li>Нет</li>"}</ul>
-      ${libraryPairs.has(card.id) ? `<h3>Парная альтернатива</h3><p>${esc(getLibraryCard(libraryPairs.get(card.id))?.name || libraryPairs.get(card.id))}</p>` : ""}
+      ${getLibraryPairs().has(card.id) ? `<h3>Парная альтернатива</h3><p>${esc(getLibraryCard(getLibraryPairs().get(card.id))?.name || getLibraryPairs().get(card.id))}</p>` : ""}
     </div>` : node.cardId ? `<div class="property-card-details"><h3>Описание</h3><p>${esc(node.description || "Описание не сохранено")}</p><p>Дополнительные данные карточки недоступны: библиотека не загружена.</p></div>` : "";
     properties.innerHTML = `<div class="property-form">
       <span class="property-branch ${node.branch}">${BRANCHES[node.branch].label}</span>
@@ -604,42 +605,8 @@ import {
       saveGraph();
     }
   });
-  function collectionFor(card) {
-    const forms = card.compatible_forms || [];
-    if (forms.includes("any") || (forms.includes("round") && forms.includes("square"))) return "common";
-    if (forms.includes("round")) return "round";
-    if (forms.includes("square")) return "square";
-    return "common";
-  }
-
-  async function loadLibrary() {
-    if (libraryData) return libraryData;
-    const response = await fetch("/static/worlds/2d/evolution/library/index.json", { cache: "no-store" });
-    if (!response.ok) throw new Error("Не удалось загрузить библиотеку карточек.");
-    const data = await response.json();
-    if (!Array.isArray(data.cards) || !Array.isArray(data.categories)) throw new Error("Файл библиотеки имеет неверный формат.");
-    libraryData = data;
-    libraryPairs = new Map();
-    for (const pair of data.pairing?.pairs || []) {
-      if (pair.card_ids?.length === 2) {
-        libraryPairs.set(pair.card_ids[0], pair.card_ids[1]);
-        libraryPairs.set(pair.card_ids[1], pair.card_ids[0]);
-      }
-    }
-    return libraryData;
-  }
-
   function activeLibraryNode() {
     return graph.nodes.find(node => node.id === activeLibraryNodeId && node.type === "card") || null;
-  }
-
-  function cardIsCompatible(card, branch) {
-    const forms = card.compatible_forms || [];
-    return forms.includes("any") || forms.includes(branch) || (forms.includes("round") && forms.includes("square"));
-  }
-
-  function usedCardNode(cardId, branch, excludedIds = []) {
-    return graph.nodes.find(node => node.branch === branch && node.cardId === cardId && !excludedIds.includes(node.id)) || null;
   }
 
   function renderLibrary() {
@@ -653,14 +620,14 @@ import {
     const categorySelect = $("library-category");
     if (categorySelect.options.length === 1) {
       const knownCategories = new Set();
-      for (const category of libraryData.categories) {
+      for (const category of getLibraryData().categories) {
         const option = document.createElement("option");
         option.value = category.id;
         option.textContent = category.name;
         categorySelect.append(option);
         knownCategories.add(category.id);
       }
-      const unlistedCategories = [...new Set(libraryData.cards.map(card => card.category).filter(id => id && !knownCategories.has(id)))];
+      const unlistedCategories = [...new Set(getLibraryData().cards.map(card => card.category).filter(id => id && !knownCategories.has(id)))];
       for (const categoryId of unlistedCategories) {
         const option = document.createElement("option");
         option.value = categoryId;
@@ -671,25 +638,25 @@ import {
     categorySelect.value = activeCategory;
     $("library-dependent").checked = dependentOnly;
     const sibling = node.pairId ? graph.nodes.find(item => item.pairId === node.pairId && item.id !== node.id) : null;
-    const visible = libraryData.cards.filter(card =>
-      collectionFor(card) === activeCollection &&
-      cardIsCompatible(card, node.branch) &&
+    const visible = getLibraryData().cards.filter(card =>
+      libraryDataController.collectionFor(card) === activeCollection &&
+      libraryDataController.isCompatible(card, node.branch) &&
       (activeCategory === "all" || card.category === activeCategory) &&
       (!dependentOnly || (card.prerequisites || []).length > 0)
     );
-    $("library-result-count").textContent = `Карточек: ${visible.length} из ${libraryData.cards.length}`;
+    $("library-result-count").textContent = `Карточек: ${visible.length} из ${getLibraryData().cards.length}`;
     if (!visible.length) {
       libraryCardList.innerHTML = `<div class="library-empty">В этой коллекции пока нет карточек, подходящих для выбранной ветки и фильтров.</div>`;
       return;
     }
     libraryCardList.innerHTML = visible.map(card => {
-      const category = libraryData.categories.find(item => item.id === card.category)?.name || card.category || "Без категории";
-      const used = usedCardNode(card.id, node.branch, [node.id]);
+      const category = getLibraryData().categories.find(item => item.id === card.category)?.name || card.category || "Без категории";
+      const used = libraryDataController.findUsedNode(card.id, node.branch, [node.id]);
       const alreadySelected = node.cardId === card.id;
-      const pairedId = libraryPairs.get(card.id);
+      const pairedId = getLibraryPairs().get(card.id);
       const pairedCard = pairedId ? getLibraryCard(pairedId) : null;
-      const pairedCompatible = pairedCard && cardIsCompatible(pairedCard, node.branch);
-      const pairedUsed = pairedCard ? usedCardNode(pairedCard.id, node.branch, [node.id, ...(sibling ? [sibling.id] : [])]) : null;
+      const pairedCompatible = pairedCard && libraryDataController.isCompatible(pairedCard, node.branch);
+      const pairedUsed = pairedCard ? libraryDataController.findUsedNode(pairedCard.id, node.branch, [node.id, ...(sibling ? [sibling.id] : [])]) : null;
       const pairButtonDisabled = !pairedCard || !pairedCompatible || !sibling || Boolean(used || pairedUsed);
       const pairLabel = !pairedCard ? "Нет парной карточки" : !pairedCompatible ? "Пара несовместима с формой" : pairedUsed ? "Вторая карточка уже используется" : sibling?.cardId && sibling.cardId !== pairedCard.id ? "Заменить и установить пару" : "Установить обе карточки";
       const usage = used ? "Уже используется в этой ветке" : alreadySelected ? "Уже установлена в этом слоте" : "Свободна в этой ветке";
@@ -722,35 +689,29 @@ import {
     }
   }
 
-  function assignLibraryCard(node, card) {
-    node.cardId = card.id;
-    node.title = card.name;
-    node.description = card.description || "";
-  }
-
   function selectLibraryCard(cardId, withPair) {
     const node = activeLibraryNode();
     const card = getLibraryCard(cardId);
     if (!node || !card) return;
-    if (!cardIsCompatible(card, node.branch)) {
+    if (!libraryDataController.isCompatible(card, node.branch)) {
       alert("Эта карточка несовместима с выбранной формой робота.");
       return;
     }
     const sibling = node.pairId ? graph.nodes.find(item => item.pairId === node.pairId && item.id !== node.id) : null;
     const excluded = [node.id, ...(withPair && sibling ? [sibling.id] : [])];
-    if (usedCardNode(card.id, node.branch, excluded)) {
+    if (libraryDataController.findUsedNode(card.id, node.branch, excluded)) {
       alert("Эта карточка уже используется в выбранной ветке.");
       return;
     }
     let pairedCard = null;
     if (withPair) {
       if (!sibling) { alert("У этого узла не найдена вторая карточка пары."); return; }
-      pairedCard = getLibraryCard(libraryPairs.get(card.id));
-      if (!pairedCard || !cardIsCompatible(pairedCard, node.branch)) {
+      pairedCard = getLibraryCard(getLibraryPairs().get(card.id));
+      if (!pairedCard || !libraryDataController.isCompatible(pairedCard, node.branch)) {
         alert("Парная карточка несовместима с выбранной формой робота.");
         return;
       }
-      if (usedCardNode(pairedCard.id, node.branch, excluded)) {
+      if (libraryDataController.findUsedNode(pairedCard.id, node.branch, excluded)) {
         alert("Парная карточка уже используется в другой части этой ветки.");
         return;
       }
@@ -758,8 +719,8 @@ import {
         if (!confirm(`Во втором слоте уже установлена карточка «${getLibraryCard(sibling.cardId)?.name || sibling.title}». Заменить её парной карточкой «${pairedCard.name}»?`)) return;
       }
     }
-    assignLibraryCard(node, card);
-    if (withPair && sibling && pairedCard) assignLibraryCard(sibling, pairedCard);
+    libraryDataController.assignCard(node, card);
+    if (withPair && sibling && pairedCard) libraryDataController.assignCard(sibling, pairedCard);
     markChanged();
     libraryDialog.close();
     render();

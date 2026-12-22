@@ -728,6 +728,47 @@ test("Комплекс проводит последовательный диа�
     limitation: "Диагностический аудит не доказывает автономность свободного диалога; наличие плана и готовой строки недостаточно."
   };
   assert.ok(autonomyAuditSummary.completed > 0);
+
+  // Command safety: malformed autonomous actions must not cancel a valid task.
+  // This exercises the production command executor with a minimal game-agent bridge.
+  const commandExecutor = root.commandExecutor.create();
+  let cancellationCount = 0;
+  let submittedTasks = [];
+  const gameAgentProbe = {
+    async cancel() { cancellationCount += 1; return { cancelled: true }; },
+    submitTask(action, args) {
+      const task = { taskId: "command-safety-" + (submittedTasks.length + 1), action, args };
+      submittedTasks.push(task);
+      return task;
+    },
+    getStatus() { return {}; }
+  };
+  const commandContext = {
+    isCurrentRequest: () => true
+  };
+  const invalidMiningCommand = await commandExecutor.execute({
+    action: "mine", args: { types: ["plasma"] }
+  }, gameAgentProbe, 101, commandContext);
+  assert.deepEqual(JSON.parse(JSON.stringify(invalidMiningCommand)), {
+    accepted: false, reason: "invalid-mining-resource-types"
+  });
+  assert.equal(cancellationCount, 0,
+    "некорректная команда добычи не должна отменять текущую задачу");
+  assert.equal(submittedTasks.length, 0,
+    "некорректная команда добычи не должна отправляться игровому агенту");
+
+  await commandExecutor.execute({
+    action: "mine", args: { types: ["crystal"] }
+  }, gameAgentProbe, 102, commandContext);
+  assert.equal(cancellationCount, 1,
+    "валидная новая команда добычи должна заменить предыдущую задачу");
+  assert.equal(submittedTasks.length, 1);
+  assert.equal(submittedTasks[0].action, "mine");
+  assert.deepEqual(submittedTasks[0].args, { types: ["crystal"] });
+  assert.equal(commandExecutor.hasActiveTask(), true,
+    "исполнитель должен отслеживать принятую задачу");
+  commandExecutor.destroy();
+
   console.log("[AUTONOMY_AUDIT] " + JSON.stringify(autonomyAuditSummary));
 
 });

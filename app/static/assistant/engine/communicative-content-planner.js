@@ -506,7 +506,7 @@
           factId,
           predicate: isConclusion ? (proposition.predicate || proposition.label || null) : null,
           subject: isConclusion ? proposition.subject || null : null,
-          object: isConclusion ? proposition.object || proposition.value ?? null : null,
+          object: isConclusion ? (proposition.object || (proposition.value ?? null)) : null,
           structure: isConclusion && proposition.epistemicStatus === "inferred"
             ? "derived-measurement-conclusion" : isRule ? "verified-rule" : "verified-entry-proposition",
           epistemicStatus: isConclusion

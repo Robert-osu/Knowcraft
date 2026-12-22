@@ -948,6 +948,30 @@
       answer: null
     });
 
+    // Clarify grounded alternatives before knowledge retrieval or execution.
+    // A coverage gap alone is not ambiguity; only explicit competing readings
+    // or a recognized unresolved dialogue reference require clarification.
+    const unresolvedMeaning = analysis.message?.meaning?.unresolved || [];
+    const ambiguousReference = unresolvedMeaning.find(item => item.type === "dialogue-reference");
+    const competingRoles = unresolvedMeaning.find(item => item.type === "competing-core-role-assignments");
+    if (!analysis.causalClaim && (ambiguousReference || competingRoles)) {
+      const candidates = Array.isArray(ambiguousReference?.candidates)
+        ? ambiguousReference.candidates.filter(value => typeof value === "string" && value.trim()) : [];
+      const question = ambiguousReference
+        ? candidates.length > 1
+          ? "Уточни, пожалуйста, о чём именно ты говоришь: " + candidates.join(" или ") + "?"
+          : "Уточни, пожалуйста, на что ты ссылаешься."
+        : "Уточни, пожалуйста, кто выполняет действие и на что оно направлено.";
+      updateDiagnostic({ stage: "semantic-clarification", clarification: {
+        reason: ambiguousReference ? "unresolved-dialogue-reference" : "competing-core-roles",
+        alternatives: unresolvedMeaning
+      } });
+      if (detail.requestId == null || detail.requestId === requestId) {
+        respond(question, { act: "question", topic: analysis.message?.context?.topic || null });
+      }
+      return;
+    }
+
     if (analysis.causalClaim) {
       try {
         const storedClaim = await root.knowledgeService.recordExplicitCausalClaim(

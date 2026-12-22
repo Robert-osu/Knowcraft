@@ -574,3 +574,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки склонения `робот` и `новый`; браузерный runtime не проверялся.
 - Общий процент переноса не назначается: выделение nominal morphology не измеряет полноту русского словоизменения.
+
+
+## Package C.38 — глагольная морфология и производные формы
+
+**Статус:** построение глагольных форм по principal parts и производных глагольных категорий выделено в `morphology-verbs.js`.
+
+- Перенесены разбор reflexive forms, восстановление past stems, principal-part conjugation и специальные GF conjugation classes.
+- Перенесены правила present/past/future/imperative с учётом aspect, person, number, gender, reflexivity и explicit lexical overrides.
+- Перенесены verb stress schemas, active/passive participles, gerunds и производные формы.
+- Фабрика получает нормализацию, допустимые падежные константы и nominal adjective inflector явно; сигнатуры и возвращаемые строки форм сохранены.
+- `morphology-engine` продолжает использовать verb module для form generation, lexical analysis и публичных derive/inflect methods.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки present form и active-present participle для лексически описанного глагола; браузерный runtime не проверялся.
+- Общий процент переноса не назначается: выделение verb morphology не измеряет полноту глагольной системы.

@@ -177,3 +177,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Именное и адъективное словоизменение
 
 `engine/morphology-nominal.js` владеет склонением существительных и прилагательных, включая stress schemas, stem alternations, minor cases и степени сравнения. Морфологический движок передаёт ему общие падежные константы и нормализацию; внешние сигнатуры остаются прежними.
+
+
+## Глагольная морфология
+
+`engine/morphology-verbs.js` строит русские глагольные формы по principal parts и явным GF special classes, применяет stress metadata и формирует производные participles/gerunds. Он получает nominal adjective inflector как зависимость; общий morphology engine сохраняет прежний API.

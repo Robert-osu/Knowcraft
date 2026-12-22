@@ -478,3 +478,14 @@
 | Падежно-числовые формы | тот же модуль | Склонение существительных по роду, классу, одушевлённости и ограничениям числа |
 | Прилагательные | тот же модуль | Полные/краткие формы, степени сравнения, род/число/падеж/одушевлённость |
 | Совместимость | `engine/morphology-engine` | Сохраняет noun/adjective inflection и прежние form/inflect signatures |
+
+
+### IN-19 — глагольная морфология и производные формы
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Principal parts | `engine/morphology-verbs` | Построение present/past/imperative по лексически заданным principal parts и типу спряжения |
+| Специальные классы | тот же модуль | Явные GF special conjugation templates без вывода класса только по написанию |
+| Стрессовые схемы | тот же модуль | Разбор и применение verb stress metadata при выборе форм |
+| Производные формы | тот же модуль | Active/passive participles, gerunds и производные глагольные формы |
+| Совместимость | `engine/morphology-engine` | Сохраняет verb/deriveVerbMorphology/inflectDerivedVerbForm и public stress-schema methods |

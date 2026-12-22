@@ -322,3 +322,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Response epistemic и argumentation analysis
 
 `response-epistemic-analysis.js` определяет статусы оснований, provenance и качество свидетельств. `response-argumentation-analysis.js` проверяет карты аргументации и строит краткое описание доказательств, гипотез и пробелов.
+
+
+## Structured knowledge-gap analysis
+
+`engine/knowledge-gap-analysis.js` строит диагностику неизвестных слов/семантических неоднозначностей, ищет смежные verified facts и формирует argumentation/research metadata. Он не генерирует пользовательский текст и использует corrected semantic analysis.

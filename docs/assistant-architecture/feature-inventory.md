@@ -836,3 +836,16 @@
 | Hypothesis separation | тот же модуль | Отличие hypothesis nodes от verified claim nodes |
 | Concise description | тот же модуль | Сборка краткого объяснения structure/limitations/gaps |
 | Совместимость | `engine/response-planner` | Сохраняет analyzeArgumentationMap/describeArgumentation result shape |
+
+
+### IN-49 — structured knowledge-gap analysis
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Unknown lexical items | `engine/knowledge-gap-analysis` | Диагностика неизвестных token surfaces из corrected semantic analysis |
+| Semantic ambiguities | тот же модуль | Отличие multiple morphology readings от explicitly unresolved semantic alternatives |
+| Missing intent arguments | тот же модуль | Формирование missing-argument diagnostics без повторной классификации исходного текста |
+| Adjacent verified knowledge | тот же модуль | Поиск смежных verified entries по topic/content overlap |
+| Evidence/argumentation graph | тот же модуль | Связи support/refutation/conflict/causal/alternative между verified facts |
+| Gap research plan | тот же модуль | Сборка research questions/requirements/search metadata без генерации пользовательского ответа |
+| Совместимость | `engine/conversational-response-generator` | Сохраняет generateKnowledgeGap structured result |

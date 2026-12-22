@@ -1030,3 +1030,16 @@
 ### Integration correction after C.67
 
 - `uniqueIds` is now injected into both response epistemic and argumentation analysis factories; both modules share the planner's canonical ID normalization rather than relying on an outer lexical binding.
+
+
+## Package C.69 — structured knowledge-gap analysis
+
+- Перенесены unknown lexical items, explicit semantic ambiguities и missing intent arguments из semantic analysis.
+- Перенесён topic/content overlap для поиска смежных verified knowledge entries.
+- Перенесены relation semantics, verified fact chains, source-entry links, competing values, explicit evidence links, causal proof contracts и alternative explanations.
+- Перенесены argumentation graph nodes/edges, thesis candidate assessment, support/refutation/counterargument roles и gap-directed research questions/requirements.
+- Модуль использует `analysis.source.text` и семантические поля analysis; raw user text не используется как обход corrected-text pipeline.
+- Utterance planner и relation semantics передаются через getter callbacks; модуль возвращает только structured diagnostics/research metadata, не пользовательский текст.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки unknown/ambiguous/incomplete/fallback gap branches; full graph/backend path не запускался.
+- Общий процент переноса не назначается: выделение gap analysis не измеряет полноту knowledge retrieval.

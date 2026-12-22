@@ -18,7 +18,7 @@
 | Слой | Ответственность | Основные модули |
 |---|---|---|
 | Ввод и коррекция | Исправление текста и разбиение составных запросов | `typo-correction`, `compound-query` |
-| Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
+| Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
 | Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `fact-inference`, `logic-engine` |
@@ -70,3 +70,8 @@
 ## Выделенная подсистема сложных и подчинённых предложений
 
 Файл `engine/grammar/russian-clauses.js` владеет инвентарями подчинительных союзов и межклаузальных отношений, построением `AdvCl`, а также интерпретацией временных, условных, причинных, уступительных, целевых, сравнительных и следственных связей. Он получает общие конструкторы узлов и нормализацию через фабрику; не создаёт параллельный механизм грамматических признаков. Основное ядро повторно экспортирует прежние конструкторы и функции через `russianGrammar`, поэтому существующие потребители сохраняют прежний API.
+
+
+## Выделенная подсистема координации
+
+Файл `engine/grammar/russian-coordination.js` владеет общим контрактом списков однородных компонентов, нормализацией/валидацией союзов, форматированием координации и конструкторами для NP, VP, S, RS, Adv, AdV, IAdv, CN, Det и AP. Фабрика получает общие `node` и `mergeFeatures`; основная русская грамматика сохраняет прежние имена и публичные точки входа, а генератор и GF/RGL-адаптер продолжают пользоваться прежним API.

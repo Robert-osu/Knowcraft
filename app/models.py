@@ -142,3 +142,13 @@ class GameAchievementReward(Base):
     achievement_id: Mapped[str] = mapped_column(String(120), primary_key=True)
     xp_awarded: Mapped[int] = mapped_column(Integer, nullable=False)
     awarded_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+class EvolutionGraphDocument(Base):
+    __tablename__ = "evolution_graph_documents"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, default="Новый граф")
+    graph_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+

@@ -21,7 +21,7 @@
 | Языковая основа | Лексика, морфология, грамматические структуры и их реализация | `morphology-engine`, `grammar/russian-names`, `grammar/russian-numerals`, `grammar/russian-verbs`, `grammar/russian-clauses`, `grammar/russian-coordination`, `grammar/russian-interrogative-relative`, `russian-grammar`, `syntax-parser`, `syntax-generator` |
 | Семантика | Разбор исправленного текста, смысловые роли, SemanticMessage и намерение | `semantic-core`, `semantic-message` |
 | Маршрутизация и выполнение | Выбор зарегистрированного обработчика и исполнение игрового действия | `intent-dispatcher`, `command-executor`, `assistant-action-bindings` |
-| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `fact-inference`, `logic-engine` |
+| Знания и рассуждение | Онтология, схема знаний, поиск, вывод и происхождение свидетельств | `ontology-loader`, `knowledge-schema`, `knowledge-service`, `knowledge-logic`, `fact-inference`, `logic-engine` |
 | Диалог и планирование | Память, контекст, планирование содержания и речевого высказывания | `conversation-memory`, `dialogue-knowledge`, `utterance-planner`, `communicative-content-planner` |
 | Ответ | Планирование и языковая реализация ответа | `response-planner`, `fact-realizer`, `response-realizer`, `conversational-response-generator` |
 | Runtime и координация | Жизненный цикл запроса, обработчики и общая сессия | `assistant-conversation-turn-runtime`, `assistant-session-coordinator` |
@@ -87,3 +87,8 @@
 `engine/grammar/russian-grammar-core.js` владеет едиными категориями грамматических узлов, падежами, нормализацией лексических значений и проверкой/объединением грамматических признаков. Все предметные грамматические фабрики получают общие примитивы через внедрение зависимостей; они не создают собственные копии реестров категорий или правил признаков.
 
 `engine/grammar/russian-verb-phrases.js` владеет базовым конструктором VP: проверкой валентностных рамок и категорий комплементов, согласованием признаков и присоединением обстоятельств. Глагольная, предложенческая и вопросительно-относительная подсистемы используют один и тот же `mkVP`, который основной фасад повторно экспортирует через `russianGrammar`.
+
+
+## Логическое ядро работы со знаниями
+
+`engine/knowledge-logic.js` отвечает за логический разбор составных вопросов, построение и оценку доказательных деревьев, извлечение идентификаторов фактов и применение подтверждённых правил к найденным данным. Он получает операции поиска и реализации через явные зависимости от `knowledge-service`; не владеет базой знаний и не меняет происхождение фактов. Гипотезы остаются гипотезами до отдельной проверки.

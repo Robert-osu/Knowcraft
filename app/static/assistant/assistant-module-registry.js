@@ -39,6 +39,7 @@
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
+    ["knowledge-logic", "engine/knowledge-logic.js?v=knowledge-logic-1", "knowledge"],
     ["fact-realizer", "engine/fact-realizer.js?v=concept-comparison-removed-1", "response"],
     ["conversational-response-generator", "engine/conversational-response-generator.js?v=semantic-integration-3", "response"],
     ["response-realizer", "engine/response-realizer.js?v=response-realizer-1", "response"],

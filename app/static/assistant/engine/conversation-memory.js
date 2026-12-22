@@ -222,8 +222,8 @@ function bindTaskPrompt(turn, act) {
     const base = recordedAt && !Number.isNaN(Date.parse(recordedAt)) ? new Date(recordedAt) : new Date();
     const date = new Date(base.getFullYear(), base.getMonth(), base.getDate());
     const normalized = normalize(value);
-    if (/\bпозавчера\b/u.test(normalized)) date.setDate(date.getDate() - 2);
-    else if (/\bвчера\b/u.test(normalized)) date.setDate(date.getDate() - 1);
+    if (/(?<![\p{L}\p{N}_])позавчера(?![\p{L}\p{N}_])/u.test(normalized)) date.setDate(date.getDate() - 2);
+    else if (/(?<![\p{L}\p{N}_])вчера(?![\p{L}\p{N}_])/u.test(normalized)) date.setDate(date.getDate() - 1);
     return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
   }
   function extractPersonalEvents(text, sourceTurn, recordedAt = null) {
@@ -249,12 +249,12 @@ function bindTaskPrompt(turn, act) {
   }
   function recallPersonalEvent(question) {
     const normalized = normalize(question);
-    if (!/\b(?:ел|ела|обедал|обедала|питался|питалась|кушал|кушала)\b/u.test(normalized)
-      || !/\bя\b/u.test(normalized)) return null;
-    const requestedDate = /\bпозавчера\b/u.test(normalized) ? parseRelativeDate("позавчера")
-      : /\bвчера\b/u.test(normalized) ? parseRelativeDate("вчера") : null;
+    if (!/(?<![\p{L}\p{N}_])(?:ел|ела|обедал|обедала|питался|питалась|кушал|кушала)(?![\p{L}\p{N}_])/u.test(normalized)
+      || !/(?<![\p{L}\p{N}_])я(?![\p{L}\p{N}_])/u.test(normalized)) return null;
+    const requestedDate = /(?<![\p{L}\p{N}_])позавчера(?![\p{L}\p{N}_])/u.test(normalized) ? parseRelativeDate("позавчера")
+      : /(?<![\p{L}\p{N}_])вчера(?![\p{L}\p{N}_])/u.test(normalized) ? parseRelativeDate("вчера") : null;
     const tokens = normalized.split(" ").filter(word => !new Set(["питался","питалась","ел","ела","обедал","обедала","кушал","кушала","ли","я","вчера","сегодня","позавчера","что","чем","на","обед"]).has(word));
-    const stem = word => word.replace(/(?:ом|ем|ой|ей|ами|ями|ах|ях|ов|ев|а|я|у|ю|е|ы|и)$/u, "");
+    const stem = word => word.replace(/(?:ом|ем|ой|ей|ами|ями|ах|ях|ов|ев|а|я|у|ю|е|ы)$/u, "");
     const candidates = [...personalEvents.values()].filter(event => {
       if (requestedDate && event.occurredOn !== requestedDate) return false;
       const objectWords = normalize(event.object).split(" ").map(stem).filter(word => word.length > 2);

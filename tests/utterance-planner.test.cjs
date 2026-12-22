@@ -42,6 +42,7 @@ const lexicon = {
   система: { lemma: "система", partOfSpeech: "noun", gender: "feminine", nounClass: "feminine-a" }
 };
 const window = {
+  dispatchEvent() { return true; },
   KnowcraftAssistant: {
     morphologyEngine: {
       async getLexicalEntry(lemma) { return lexicon[String(lemma).toLocaleLowerCase("ru")] || null; },
@@ -118,8 +119,10 @@ const window = {
     loadGameOntology: async () => ontology
   }
 };
+class TestEvent { constructor(type) { this.type = type; } }
 const context = {
   window,
+  Event: TestEvent,
   fetch: async () => ({ ok: true, json: async () => valency })
 };
 for (const file of [

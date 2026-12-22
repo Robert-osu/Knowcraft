@@ -29,7 +29,11 @@ test("Комплекс проводит реальную реплику чере
     }
   }
 
-  class TestCustomEvent {
+  class TestEvent {
+    constructor(type) { this.type = type; this.detail = {}; }
+  }
+
+  class TestCustomEvent extends TestEvent {
     constructor(type, options = {}) {
       this.type = type;
       this.detail = options.detail || {};
@@ -90,6 +94,7 @@ test("Комплекс проводит реальную реплику чере
     window,
     document,
     localStorage,
+    Event: TestEvent,
     CustomEvent: TestCustomEvent,
     fetch: repositoryFetch,
     console: quietConsole,

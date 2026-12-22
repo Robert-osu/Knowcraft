@@ -17,8 +17,7 @@ const knowledgeSchema = window.KnowcraftAssistant.knowledgeSchema;
 test("creates a versioned message without changing the original text", () => {
   const message = semanticMessage.create({
     source: {
-      originalText: "Превет!",
-      correctedText: "Привет!",
+      text: "Привет!",
       corrections: [{ from: "Превет", to: "Привет" }]
     },
     interpretation: {
@@ -37,8 +36,7 @@ test("creates a versioned message without changing the original text", () => {
 
   assert.equal(message.schema, "knowcraft.semantic-message");
   assert.equal(message.schemaVersion, 1);
-  assert.equal(message.source.originalText, "Превет!");
-  assert.equal(message.source.correctedText, "Привет!");
+  assert.equal(message.source.text, "Привет!");
   assert.equal(message.interpretation.score, 0.84);
   assert.equal(message.interpretation.confidence, null);
   assert.equal(message.context.topic, "Knowcraft");
@@ -48,14 +46,14 @@ test("creates a versioned message without changing the original text", () => {
 
 test("does not accept an empty original message", () => {
   assert.throws(
-    () => semanticMessage.create({ source: { originalText: "   " } }),
-    error => error?.name === "TypeError" && /originalText/.test(error.message)
+    () => semanticMessage.create({ source: { text: "   " } }),
+    error => error?.name === "TypeError" && /source.text/.test(error.message)
   );
 });
 
 test("rejects confidence values outside the normalized range", () => {
   const message = semanticMessage.normalize({
-    source: { originalText: "Проверка" },
+    source: { text: "Проверка" },
     interpretation: { confidence: 1.2 }
   });
   const result = semanticMessage.validate(message);
@@ -64,7 +62,7 @@ test("rejects confidence values outside the normalized range", () => {
 });
 
 test("initializes missing semantic collections as empty arrays", () => {
-  const message = semanticMessage.create({ source: { originalText: "Привет" } });
+  const message = semanticMessage.create({ source: { text: "Привет" } });
   for (const key of ["entities", "concepts", "relations", "claims", "unresolved"]) {
     assert.equal(Array.isArray(message.meaning[key]), true);
     assert.equal(message.meaning[key].length, 0);
@@ -194,7 +192,7 @@ test("marks interrogative relation candidates as queries, not assertions", () =>
 test("attaches source provenance to every extracted claim", () => {
   const message = semanticMessage.create({
     source: {
-      originalText: "Knowcraft является проект.",
+      text: "Knowcraft является проект.",
       provenance: {
         origin: "conversation", speaker: "user",
         turnId: "request-17", recordedAt: "2026-12-20T10:00:00.000Z"
@@ -215,7 +213,7 @@ test("attaches source provenance to every extracted claim", () => {
 
 test("keeps dialogue resolution separate from the original user message", () => {
   const message = semanticMessage.create({
-    source: { originalText: "А почему?", correctedText: "А почему?" },
+    source: { text: "А почему?" },
     context: {
       resolution: {
         status: "resolved",
@@ -226,8 +224,7 @@ test("keeps dialogue resolution separate from the original user message", () => 
     }
   });
 
-  assert.equal(message.source.originalText, "А почему?");
-  assert.equal(message.source.correctedText, "А почему?");
+  assert.equal(message.source.text, "А почему?");
   assert.equal(message.context.resolution.status, "resolved");
   assert.equal(message.context.resolution.references[0].entity, "добыча");
   assert.equal(semanticMessage.validate(message).valid, true);

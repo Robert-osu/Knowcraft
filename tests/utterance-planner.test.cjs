@@ -335,7 +335,11 @@ async function run() {
   assert.equal(await grammar.realizeNP(twoRobots), "два робота");
   assert.equal(await grammar.realizeNP(fiveRobots), "пять роботов");
   assert.equal(twoRobots.agreement.number, "plural");
-  assert.equal(grammar.mkNum(11), null);
+  const eleven = grammar.mkNum(11);
+  assert.equal(eleven.category, "Num");
+  assert.equal(eleven.value, 11);
+  assert.equal(eleven.number, "plural");
+  assert.equal(eleven.surface, "одиннадцать");
 
   const badArity = grammar.mkVP(grammarVerb, []);
   assert.equal(badArity, null);

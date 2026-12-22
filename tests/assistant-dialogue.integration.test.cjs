@@ -35,7 +35,7 @@ test("Комплекс проводит реальную реплику чере
 
   class TestCustomEvent extends TestEvent {
     constructor(type, options = {}) {
-      this.type = type;
+      super(type);
       this.detail = options.detail || {};
     }
   }

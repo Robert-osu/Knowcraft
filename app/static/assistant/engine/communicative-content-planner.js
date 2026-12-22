@@ -674,8 +674,9 @@
         factIds: proofFactIds
       } : null,
       relations: collectTypedRelations(propositionTree),
-      inferences: validHypotheses
-        .map((item, index) => ({
+      inferences: [
+        ...validHypotheses
+          .map((item, index) => ({
           id: "inference-" + index,
           statement: typeof item.text === "string" ? item.text : null,
           type: item.inferenceType || "unspecified",
@@ -701,6 +702,22 @@
             ? item.verificationRequirements : [],
           alternativeGroup: item.alternativeGroup || null
         })),
+        ...(verifiedEntrySelection?.propositions || [])
+          .filter(item => item.epistemicStatus === "inferred")
+          .map(item => ({
+            id: "derived-" + item.factId,
+            statement: null,
+            type: item.inferenceType || "verified-numeric-rule",
+            proposition: item,
+            status: "derived",
+            basisFactIds: item.supportFactIds || [],
+            ruleFactId: item.ruleFactId || null,
+            ruleFactVerified: true,
+            ruleFactSource: "preloaded-knowledge",
+            derivedFactId: item.factId,
+            formula: item.formula || null
+          }))
+      ],
       conflicts: validConflicts
         .map((item, index) => ({
           ...item,

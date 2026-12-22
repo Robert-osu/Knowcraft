@@ -476,7 +476,7 @@
         factId: proposition.factId,
         predicate: "quantity",
         value: proposition.value,
-        epistemicStatus: "verified",
+        epistemicStatus: "observed",
         source: runtimeSelection.source,
         sourceChannel: runtimeSelection.source.channel,
         sourceType: runtimeSelection.source.kind,
@@ -557,7 +557,7 @@
         proposition.factId,
         ...(Array.isArray(proposition.supportFactIds) ? proposition.supportFactIds : [])
       ].filter(Boolean))],
-      epistemicStatus: "verified"
+      epistemicStatus: proposition.epistemicStatus || "verified"
     }));
     const proofFactIds = collectTypedTreeFactIds(propositionTree);
     const ruleSourceByFact = new Map(validHypotheses
@@ -638,6 +638,7 @@
         ...(hasConflicts ? ["conflicting-evidence"] : []),
         ...(hasHypotheses
           ? ["inferences-are-hypotheses-until-conclusion-is-verified"] : []),
+        ...(runtimeSelection ? ["live-runtime-observation"] : []),
         ...(!propositionTree && thoughtParts.length > 1
           ? ["no-proven-logical-relation-between-facts"] : [])
       ]
@@ -795,7 +796,8 @@
             : hasHypotheses ? "hypothesis"
               : epistemicCounts.attributed ? "attributed"
                 : epistemicCounts.supported ? "supported"
-                  : verifiedClaimCount ? "verified" : (answer.epistemicStatus || "unknown"),
+                  : verifiedClaimCount ? "verified"
+                    : runtimeSelection ? "observed" : (answer.epistemicStatus || "unknown"),
         epistemicCounts,
         hypotheses: hasHypotheses ? validHypotheses.map(item => ({
           inferenceType: item.inferenceType || null,
@@ -818,8 +820,9 @@
         status: unverified ? "unverified"
           : hasConflicts ? "conflicted"
             : hasHypotheses ? "hypothesis-grounded"
-              : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
-                : factIds.length ? "referenced-only" : "not-available",
+              : runtimeSelection ? "runtime-observed"
+                : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
+                  : factIds.length ? "referenced-only" : "not-available",
         factIds,
         provenance: provenance.slice(),
         validation: answer.validation || null

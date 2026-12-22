@@ -202,6 +202,14 @@ test("Комплекс проводит последовательный диа�
   );
   assert.equal(assistantContentPlan.content.thought.status, "fact-grounded");
   assert.equal(assistantContentPlan.content.thought.parts.length, 2);
+  const atomicPartRealizations = await Promise.all(
+    assistantContentPlan.content.thought.parts.map(part =>
+      root.utterancePlanner.realizeProposition(part.proposition, assistantContentPlan)
+    )
+  );
+  assert.ok(atomicPartRealizations.every(item => item?.text),
+    "каждый атомарный факт должен реализоваться через GF/RGL: "
+      + JSON.stringify(atomicPartRealizations));
   const assistantRealization = await root.knowledgeService.realizePlannedAnswer({
     entry: assistantEntry,
     knowledgeAnswer: deferredEntryAnswer

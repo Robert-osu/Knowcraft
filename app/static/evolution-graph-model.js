@@ -93,6 +93,16 @@ export function connectNodes(graph, fromId, toId) {
     throw new GraphModelError("cycle", "Связь создаст цикл и поэтому запрещена.");
   }
 
+  const levels = getNodeLevels(graph);
+  const sourceLevel = fromId === ROOT_NODE_ID ? 0 : levels.get(fromId);
+  const targetLevel = levels.get(toId);
+  if (sourceLevel === null && targetLevel !== null) {
+    throw new GraphModelError("invalid_level", "Нельзя вести связь из недостижимого узла в существующую часть графа.");
+  }
+  if (sourceLevel !== null && targetLevel !== null && targetLevel <= sourceLevel) {
+    throw new GraphModelError("invalid_level", "Связи должны идти только на следующий или более глубокий уровень.");
+  }
+
   const edge = { from: fromId, to: toId };
   graph.edges.push(edge);
   return edge;

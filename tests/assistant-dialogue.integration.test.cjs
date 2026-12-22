@@ -1665,8 +1665,8 @@ test("Комплекс проводит последовательный диа�
       || realizedHypothesis || realizedConflict || assistantRealization
       || nameRealization || creatorRealization || projectTypeRealization
       || assistantHelpRealization || broadHelpRealization || sourceKnowledgeRealization
-      || countRealization || measurementRealization || liveWorldRealization
-      ? "implemented_for_verified_entry_facts_creators_help_counts_measurements_source_composition_live_observations_hypotheses_and_conflicts" : "partial",
+      || countRealization || measurementRealization || derivedMeasurementRealization || liveWorldRealization
+      ? "implemented_for_verified_entry_facts_creators_help_counts_stored_and_derived_measurements_source_composition_live_observations_hypotheses_and_conflicts" : "partial",
     epistemicSelfEvaluation: knowledgeContentPlan?.grounding
       && typeof knowledgeContentPlan?.contextPolicy?.requiresUncertaintyFraming === "boolean"
       && hypothesisOnlyThought?.grounding?.status === "hypothesis-grounded"
@@ -1736,6 +1736,7 @@ test("Комплекс проводит последовательный диа�
       || status === "implemented_for_verified_entry_facts_creators_counts_measurements_live_observations_hypotheses_and_conflicts"
       || status === "implemented_for_verified_entry_facts_creators_help_counts_measurements_live_observations_hypotheses_and_conflicts"
       || status === "implemented_for_verified_entry_facts_creators_help_counts_measurements_source_composition_live_observations_hypotheses_and_conflicts"
+      || status === "implemented_for_verified_entry_facts_creators_help_counts_stored_and_derived_measurements_source_composition_live_observations_hypotheses_and_conflicts"
       || status === "implemented_for_grounded_knowledge"
       || status === "implemented_for_grounded_hypotheses_and_conflicts"
       || status === "implemented_for_knowledge_plans").length,

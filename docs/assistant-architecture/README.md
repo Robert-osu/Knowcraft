@@ -242,3 +242,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Ядро sentence parsing
 
 `engine/syntax-sentence-parser.js` строит синтаксические альтернативы из готового LexicalLattice: NP candidates, wh constructions, finite verbs, agreement и valency frames. Он не исправляет текст, не определяет intent и не выполняет команды.
+
+
+## Retrieval knowledge graph
+
+`engine/knowledge-graph-retrieval.js` получает и расширяет результаты существующего локального knowledge graph endpoint, сохраняет происхождение запросов и marginal evidence gain. Исследовательские направления — эвристика поиска, не подтверждение гипотезы; новые внешние источники не подключаются.

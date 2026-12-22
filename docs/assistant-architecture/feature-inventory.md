@@ -629,3 +629,15 @@
 | Subject/VP combinations | тот же модуль | Сопоставление finite verb readings, agreement и valency frames |
 | Parse ranking | тот же модуль | Сохранение нескольких лучших альтернатив, score, roles и token coverage |
 | Совместимость | `engine/syntax-parser` | Сохраняет parseSingle и публичный syntaxParser.parse contract |
+
+
+### IN-31 — retrieval внутреннего knowledge graph
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Первичный graph query | `engine/knowledge-graph-retrieval` | Запрос локального graph endpoint с ограничением depth/limit и исключением unverified entries |
+| Evidence facets | тот же модуль | Дозапрос источников, происхождения, методов, дат и подтверждающих/опровергающих свидетельств |
+| Research directions | тот же модуль | Приоритизация альтернативных объяснений и причинного контекста по уже полученным evidence signals |
+| Marginal gain | тот же модуль | Учет новых fact/relation/node IDs и ранняя остановка при нулевом приросте |
+| Provenance trace | тот же модуль | Сохранение query stages, seed nodes, discovered IDs и research status |
+| Совместимость | `engine/knowledge-graph-reasoning` | Сохраняет retrieveGraphCandidates и прежний result/research shape |

@@ -760,3 +760,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка полного S-V parse с synthetic subject и сохранением ролей/coverage; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение sentence parser не измеряет полноту синтаксического покрытия.
+
+
+## Package C.51 — retrieval внутреннего knowledge graph
+
+**Статус:** первичный и итеративный retrieval graph evidence выделен в `knowledge-graph-retrieval.js`.
+
+- Перенесён первичный запрос существующего локального endpoint с сохранением limit/depth/include_unverified policy.
+- Перенесены evidence-facets запросы и исследовательские направления alternative explanations / causal context, приоритет которых является search heuristic, а не оценкой истинности.
+- Перенесены merge/dedup по node/fact/relation IDs, подсчёт marginal gain и ранняя остановка при отсутствии новых данных.
+- Перенесена полная трассировка query stages, seed nodes, discovered IDs, ошибок и stop reasons.
+- Fetcher, degraded reporting и diagnostics передаются явно; внешний web/publication access не добавлялся.
+- `knowledge-graph-reasoning` сохраняет прежний retrieveGraphCandidates facade и result shape.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверка primary query, dedup/research trace и нулевого marginal gain; browser/backend не проверялись.
+- Общий процент переноса не назначается: выделение retrieval не измеряет полноту graph coverage.

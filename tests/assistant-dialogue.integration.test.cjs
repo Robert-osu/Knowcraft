@@ -559,7 +559,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(derivedMeasurementRealization.validation.status, "derived");
   assert.match(derivedMeasurementRealization.text, /По расчёту/u);
   assert.match(derivedMeasurementRealization.text, /5/u);
-  assert.match(derivedMeasurementRealization.text, /Общий объём/u);
+  assert.match(derivedMeasurementRealization.text, /общий объём/u);
   const derivedMeasurementDecision = root.responsePlanner.plan({
     knowledgeEvidence: { decision: "unknown", reason: "derived-numeric-fact" },
     knowledgeAnswer: derivedMeasurementRealization

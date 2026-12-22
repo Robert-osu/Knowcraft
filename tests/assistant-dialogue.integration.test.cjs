@@ -552,6 +552,72 @@ test("Комплекс проводит последовательный диа�
   assert.match(realizedAlternatives.text, /^Есть несколько альтернативных гипотез:/u);
   assert.equal(realizedAlternatives.validation.inferenceIds.length, 2);
 
+  const conflictingClaims = [
+    {
+      factId: "conflict-fact-one",
+      proposition: {
+        kind: "relation-proposition", predicate: "is_a",
+        subject: { id: "assistant", name: "Я" },
+        object: { id: "virtual-assistant", name: "виртуальный помощник" },
+        polarity: "positive", factId: "conflict-fact-one"
+      }
+    },
+    {
+      factId: "conflict-fact-two",
+      proposition: {
+        kind: "relation-proposition", predicate: "is_a",
+        subject: { id: "assistant", name: "Я" },
+        object: { id: "game-assistant", name: "игровой помощник" },
+        polarity: "positive", factId: "conflict-fact-two"
+      }
+    }
+  ];
+  const conflictAnswer = {
+    text: "",
+    generated: true,
+    questionType: "conflicting-evidence",
+    epistemicStatus: "conflicting",
+    factProvenance: ["conflict-fact-one", "conflict-fact-two"],
+    answerPlan: {
+      type: "conflicting-evidence",
+      deferredRealization: true,
+      conflicts: [{
+        id: "conflict-0",
+        subjectNodeId: "assistant",
+        predicate: "is_a",
+        factIds: ["conflict-fact-one", "conflict-fact-two"],
+        values: ["виртуальный помощник", "игровой помощник"],
+        claims: conflictingClaims
+      }]
+    },
+    validation: { status: "conflicted" }
+  };
+  const conflictAnalysis = {
+    source: { text: "Кто такой Комплекс?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const conflictPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    conflictAnalysis, {}, { knowledgeAnswer: conflictAnswer }
+  );
+  assert.equal(conflictPlan.grounding.status, "conflicted");
+  assert.equal(conflictPlan.contextPolicy.mayPresentAsFact, false);
+  const conflictDecision = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "unknown", reason: "conflicting-verified-graph-facts" },
+    knowledgeAnswer: conflictAnswer
+  }, { communicativePlan: conflictPlan });
+  assert.equal(conflictDecision.decision, "realize");
+  const realizedConflict = await root.knowledgeService.realizePlannedAnswer({
+    knowledgeAnswer: conflictAnswer
+  }, "Кто такой Комплекс?", {}, conflictPlan);
+  assert.equal(realizedConflict?.generationMethod,
+    "post-plan-gf-rgl-grounded-conflict-realization");
+  assert.match(realizedConflict.text, /^Есть противоречивые сведения:/u);
+  assert.equal(realizedConflict.epistemicStatus, "conflicting");
+  assert.equal(realizedConflict.validation.status, "conflicted");
+  assert.deepEqual(JSON.parse(JSON.stringify(realizedConflict.factProvenance)),
+    ["conflict-fact-one", "conflict-fact-two"]);
+
 
 
   // Observe real retrieval results without replacing the production service.

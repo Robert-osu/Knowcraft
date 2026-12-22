@@ -90,6 +90,11 @@ def standalone_game():
     return FileResponse(BASE_DIR / "static" / "game.html")
 
 
+@app.get("/evolution-graph", include_in_schema=False)
+def evolution_graph_editor():
+    return FileResponse(BASE_DIR / "static" / "evolution-graph.html")
+
+
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(BASE_DIR / "static" / "game.html")

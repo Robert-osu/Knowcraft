@@ -42,6 +42,10 @@ test("Комплекс проводит последовательный диа�
 
   const projectRoot = path.resolve(__dirname, "..");
   const window = new EventHub();
+  // Browser code reads the secure random source from window.crypto. Exposing
+  // crypto only on the VM global leaves window.crypto undefined and makes
+  // ordinary knowledge turns fail while creating their argumentation thread.
+  window.crypto = webcrypto;
   const storage = new Map();
   const localStorage = {
     getItem: key => storage.has(key) ? storage.get(key) : null,

@@ -6,7 +6,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 23;
+  const VERSION = 24;
 
   function buildLexicalNode(reading, lexical) {
     const grammar = root.russianGrammar;
@@ -959,6 +959,27 @@
         status: candidates.length === 1 ? "resolved" : candidates.length ? "alternatives" : "unresolved"
       });
     }
+    // Equal-scoring parses may disagree about who acts on whom. Keep that
+    // distinction separate from mere morphological alternatives.
+    const semanticAmbiguities = [];
+    if (fullParses.length && bestParses.length > 1) {
+      const coreRoles = new Set(["subject", "predicate", "object", "wh-subject", "wh-object"]);
+      const signatures = new Map();
+      for (const parse of bestParses) {
+        const roles = (parse.roles || []).filter(role => coreRoles.has(role.role))
+          .map(role => ({ role: role.role, start: role.tokenStart, end: role.tokenEnd,
+            lemma: role.lemma || null }))
+          .sort((a, b) => a.role.localeCompare(b.role) || a.start - b.start);
+        if (!roles.some(role => role.role === "predicate")) continue;
+        const signature = JSON.stringify(roles);
+        if (!signatures.has(signature)) signatures.set(signature, roles);
+      }
+      if (signatures.size > 1) semanticAmbiguities.push({
+        type: "competing-core-role-assignments",
+        status: "unresolved",
+        alternatives: [...signatures.values()]
+      });
+    }
     const parsedStructure = bestParses.length ? {
       status: fullParses.length ? "built" : "partial",
       scope: "sentence-parser", construction: "sentence." + (bestParses[0].tree?.category || "unknown"),
@@ -1269,7 +1290,7 @@
       discourse,
       intent: contextualIntent,
       // Parser coverage and lexical alternatives are diagnostics, not user errors.
-      semanticAmbiguities: [],
+      semanticAmbiguities,
       resolution,
       contextResolution: { reference, unresolvedReferences },
       causalClaim

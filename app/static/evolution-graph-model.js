@@ -1,0 +1,213 @@
+export const GRAPH_SCHEMA_VERSION = 1;
+export const ROOT_NODE_ID = "root";
+export const BRANCHES = Object.freeze({
+  round: Object.freeze({ id: "branch:round", label: "Круглый робот", color: "blue" }),
+  square: Object.freeze({ id: "branch:square", label: "Квадратный робот", color: "orange" }),
+});
+
+export class GraphModelError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = "GraphModelError";
+    this.code = code;
+  }
+}
+
+export function createInitialGraph() {
+  return {
+    schemaVersion: GRAPH_SCHEMA_VERSION,
+    root: {
+      id: ROOT_NODE_ID,
+      type: "root",
+      title: "Выбор робота",
+      fixed: true,
+    },
+    branches: Object.fromEntries(
+      Object.entries(BRANCHES).map(([key, branch]) => [key, { ...branch }]),
+    ),
+    nodes: [],
+    edges: [],
+  };
+}
+
+function requireBranch(branch) {
+  if (!Object.hasOwn(BRANCHES, branch)) {
+    throw new GraphModelError("unknown_branch", "Неизвестная ветка робота.");
+  }
+}
+
+function requireNode(graph, id) {
+  const node = graph.nodes.find((item) => item.id === id);
+  if (!node) throw new GraphModelError("node_not_found", "Узел не найден.");
+  return node;
+}
+
+function hasPath(graph, startId, targetId) {
+  const pending = [startId];
+  const visited = new Set();
+  while (pending.length) {
+    const current = pending.pop();
+    if (current === targetId) return true;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    for (const edge of graph.edges) {
+      if (edge.from === current) pending.push(edge.to);
+    }
+  }
+  return false;
+}
+
+export function createNode(graph, { id, type = "card", branch, title = "" } = {}) {
+  requireBranch(branch);
+  if (!["card", "conditional"].includes(type)) {
+    throw new GraphModelError("invalid_node_type", "Недопустимый тип узла.");
+  }
+  if (typeof id !== "string" || !id.trim()) {
+    throw new GraphModelError("invalid_node_id", "У узла должен быть непустой идентификатор.");
+  }
+  if (id === ROOT_NODE_ID || graph.nodes.some((node) => node.id === id)) {
+    throw new GraphModelError("duplicate_node", "Узел с таким идентификатором уже существует.");
+  }
+
+  const node = { id, type, branch, title: String(title), condition: "" };
+  graph.nodes.push(node);
+  return node;
+}
+
+export function connectNodes(graph, fromId, toId) {
+  if (fromId === toId) {
+    throw new GraphModelError("self_connection", "Нельзя соединить узел с самим собой.");
+  }
+  const target = requireNode(graph, toId);
+  let sourceBranch = null;
+
+  if (fromId !== ROOT_NODE_ID) {
+    const source = requireNode(graph, fromId);
+    sourceBranch = source.branch;
+    if (source.branch !== target.branch) {
+      throw new GraphModelError("cross_branch", "Связи между ветками роботов запрещены.");
+    }
+  }
+
+  if (graph.edges.some((edge) => edge.from === fromId && edge.to === toId)) {
+    throw new GraphModelError("duplicate_edge", "Такая связь уже существует.");
+  }
+  if (hasPath(graph, toId, fromId)) {
+    throw new GraphModelError("cycle", "Связь создаст цикл и поэтому запрещена.");
+  }
+
+  const edge = { from: fromId, to: toId };
+  graph.edges.push(edge);
+  return edge;
+}
+
+export function removeEdge(graph, fromId, toId) {
+  const index = graph.edges.findIndex((edge) => edge.from === fromId && edge.to === toId);
+  if (index < 0) return false;
+  graph.edges.splice(index, 1);
+  return true;
+}
+
+export function removeNode(graph, nodeId) {
+  if (nodeId === ROOT_NODE_ID) {
+    throw new GraphModelError("fixed_root", "Корневой узел нельзя удалить.");
+  }
+  const index = graph.nodes.findIndex((node) => node.id === nodeId);
+  if (index < 0) return false;
+  graph.nodes.splice(index, 1);
+  graph.edges = graph.edges.filter((edge) => edge.from !== nodeId && edge.to !== nodeId);
+  return true;
+}
+
+/**
+ * Returns the longest distance from the fixed root.
+ * Unreachable nodes have a null level; the layout layer may place them in
+ * a separate temporary row until they become reachable.
+ */
+export function getNodeLevels(graph) {
+  const levels = new Map();
+  const queue = [];
+
+  for (const edge of graph.edges) {
+    if (edge.from === ROOT_NODE_ID) {
+      levels.set(edge.to, Math.max(levels.get(edge.to) ?? 0, 1));
+      queue.push(edge.to);
+    }
+  }
+
+  while (queue.length) {
+    const current = queue.shift();
+    const currentLevel = levels.get(current);
+    for (const edge of graph.edges) {
+      if (edge.from !== current) continue;
+      const nextLevel = currentLevel + 1;
+      if (nextLevel > (levels.get(edge.to) ?? 0)) {
+        levels.set(edge.to, nextLevel);
+        queue.push(edge.to);
+      }
+    }
+  }
+
+  return new Map(graph.nodes.map((node) => [node.id, levels.get(node.id) ?? null]));
+}
+
+export function validateGraph(graph) {
+  const errors = [];
+  const ids = new Set();
+
+  for (const node of graph.nodes) {
+    if (!node.id || ids.has(node.id) || node.id === ROOT_NODE_ID) {
+      errors.push({ code: "duplicate_node", nodeId: node.id ?? null });
+    }
+    ids.add(node.id);
+    if (!Object.hasOwn(BRANCHES, node.branch)) {
+      errors.push({ code: "unknown_branch", nodeId: node.id });
+    }
+    if (!["card", "conditional"].includes(node.type)) {
+      errors.push({ code: "invalid_node_type", nodeId: node.id });
+    }
+  }
+
+  const edgeKeys = new Set();
+  for (const edge of graph.edges) {
+    const key = `${edge.from}\u0000${edge.to}`;
+    if (edgeKeys.has(key)) errors.push({ code: "duplicate_edge", edge });
+    edgeKeys.add(key);
+
+    const target = graph.nodes.find((node) => node.id === edge.to);
+    const source = edge.from === ROOT_NODE_ID
+      ? null
+      : graph.nodes.find((node) => node.id === edge.from);
+
+    if (!target || (edge.from !== ROOT_NODE_ID && !source)) {
+      errors.push({ code: "missing_endpoint", edge });
+      continue;
+    }
+    if (source && source.branch !== target.branch) {
+      errors.push({ code: "cross_branch", edge });
+    }
+  }
+
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(id) {
+    if (visiting.has(id)) return true;
+    if (visited.has(id)) return false;
+    visiting.add(id);
+    for (const edge of graph.edges) {
+      if (edge.from === id && visit(edge.to)) return true;
+    }
+    visiting.delete(id);
+    visited.add(id);
+    return false;
+  }
+  if (visit(ROOT_NODE_ID)) errors.push({ code: "cycle" });
+  for (const node of graph.nodes) {
+    if (!visited.has(node.id) && visit(node.id)) {
+      errors.push({ code: "cycle" });
+      break;
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}

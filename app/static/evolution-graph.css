@@ -220,3 +220,47 @@ button:disabled { cursor: not-allowed; opacity: .52; }
   .properties-panel { display: flex; position: absolute; z-index: 4; right: 0; bottom: 0; width: min(300px, 85vw); max-height: 55%; border: 1px solid var(--editor-border); box-shadow: 0 0 30px rgba(25,35,55,.12); }
   .graph-scene { width: 1200px; }
 }
+
+/* Evolution library picker */
+.library-dialog { width:min(980px,calc(100vw - 32px)); max-width:980px; max-height:min(88vh,900px); padding:0; border:1px solid var(--editor-border); border-radius:16px; color:var(--editor-text); box-shadow:0 24px 80px rgba(20,35,60,.24); }
+.library-dialog::backdrop { background:rgba(25,35,55,.42); backdrop-filter:blur(3px); }
+.library-dialog-shell { display:flex; flex-direction:column; max-height:min(88vh,900px); }
+.library-dialog-header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; padding:22px 24px 16px; border-bottom:1px solid var(--editor-border); }
+.library-dialog-header h2 { margin:5px 0 3px; font-size:19px; }
+.library-dialog-header p { margin:0; color:var(--editor-muted); font-size:11px; }
+.library-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:14px 24px; border-bottom:1px solid var(--editor-border); }
+.library-tabs { display:flex; gap:4px; padding:3px; border-radius:9px; background:#f0f3f8; }
+.library-tabs button { padding:7px 11px; border:0; border-radius:7px; background:transparent; color:#68758a; font:inherit; font-size:11px; cursor:pointer; }
+.library-tabs button.is-active { background:#fff; color:#34415a; box-shadow:0 1px 4px rgba(30,45,70,.12); }
+.library-category-filter { display:flex; align-items:center; gap:8px; margin-left:auto; color:var(--editor-muted); font-size:11px; }
+.library-category-filter select { min-width:170px; padding:8px; border:1px solid var(--editor-border); border-radius:8px; color:var(--editor-text); background:#fff; font:inherit; font-size:11px; }
+.dependent-filter { display:flex; align-items:center; gap:6px; color:var(--editor-muted); font-size:11px; white-space:nowrap; }
+.library-result-count { padding:10px 24px 0; color:var(--editor-muted); font-size:10px; }
+.library-card-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; overflow:auto; padding:14px 24px 24px; }
+.library-card { display:flex; flex-direction:column; gap:9px; min-width:0; padding:13px; border:1px solid var(--editor-border); border-radius:11px; background:#fff; }
+.library-card.is-used { background:#f7f8fa; }
+.library-card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+.library-card-heading strong { font-size:12px; line-height:1.4; }
+.library-card-category { color:#778397; font-size:9px; white-space:nowrap; }
+.library-card-description { margin:0; color:#647187; font-size:10px; line-height:1.5; }
+.library-card-meta { display:flex; flex-wrap:wrap; gap:5px; }
+.library-chip { padding:3px 6px; border-radius:5px; background:#f0f3f8; color:#6c788c; font-size:9px; }
+.library-chip.used { background:#fff1e9; color:#a45b2c; }
+.library-card-pair { padding:8px; border-radius:7px; background:#f5f7fb; color:#67748a; font-size:10px; line-height:1.45; }
+.library-card-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:auto; }
+.library-card-actions button { padding:7px 9px; border:1px solid var(--editor-border); border-radius:7px; background:#fff; color:#46546a; font:inherit; font-size:10px; cursor:pointer; }
+.library-card-actions button.primary { border-color:#5369dc; background:#5369dc; color:#fff; }
+.library-card-actions button:disabled { opacity:.45; cursor:not-allowed; }
+.library-empty { grid-column:1/-1; padding:35px 18px; color:var(--editor-muted); text-align:center; font-size:12px; }
+.node-library-action { position:absolute; right:10px; bottom:9px; z-index:3; padding:4px 7px; border:1px solid #e2e7ef; border-radius:6px; background:#f8faff; color:#5369a7; font:inherit; font-size:9px; cursor:pointer; }
+.node-main { padding-bottom:35px; }
+.property-card-details { display:flex; flex-direction:column; gap:8px; margin:6px 0 10px; }
+.property-card-details h3 { margin:7px 0 0; color:#536078; font-size:10px; }
+.property-card-details p, .property-card-details li { margin:0; color:#6d788b; font-size:10px; line-height:1.45; }
+.property-card-details ul { margin:0; padding-left:16px; }
+@media(max-width:680px) {
+  .library-card-list { grid-template-columns:1fr; padding:12px; }
+  .library-dialog-header,.library-toolbar { padding-left:14px; padding-right:14px; }
+  .library-category-filter { margin-left:0; }
+  .library-category-filter select { min-width:140px; }
+}

@@ -1,6 +1,7 @@
 import { createGraphInteractionController } from "./evolution-graph-interactions.js";
 import { createGraphCreationController } from "./evolution-graph-creation.js";
 import { createGraphLibraryController } from "./evolution-graph-library.js";
+import { createGraphValidationController } from "./evolution-graph-validation.js";
 import { createGraphPropertiesController } from "./evolution-graph-properties.js";
 import { createGraphRenderer } from "./evolution-graph-renderer.js";
 import { createLibraryDataController } from "./evolution-graph-library-data.js";
@@ -194,27 +195,12 @@ import {
     GraphModelError,
   });
 
-  $("check-graph").addEventListener("click", () => {
-    const result = validateGraph(graph);
-    const issues = [...result.errors];
-    for (const node of graph.nodes) {
-      if (getNodeLevels(graph).get(node.id) === null) {
-        issues.push({ code: "unreachable", nodeId: node.id });
-      }
-      if (node.type === "conditional" && !node.condition.trim()) issues.push({ code: "missing_condition", nodeId: node.id });
-    }
-    const pairs = new Map();
-    for (const node of graph.nodes.filter(item => item.pairId)) pairs.set(node.pairId, (pairs.get(node.pairId) || 0) + 1);
-    for (const [pairId, count] of pairs) if (count !== 2) issues.push({ code: "incomplete_pair", pairId });
-    const cardUsage = new Map();
-    for (const node of graph.nodes.filter(item => item.cardId)) {
-      const key = `${node.branch}:${node.cardId}`;
-      if (cardUsage.has(key)) issues.push({ code: "duplicate_card_in_branch", nodeId: node.id });
-      else cardUsage.set(key, node.id);
-    }
-    if (!issues.length) alert("Проверка завершена: ошибок не обнаружено.");
-    else alert("Проверка завершена. Найдено замечаний: " + issues.length + "\n" + issues.map(item => item.code).join("\n"));
+  const graphValidationController = createGraphValidationController({
+    getGraph: () => graph,
+    getNodeLevels,
+    validateGraph,
   });
+  $("check-graph").addEventListener("click", () => graphValidationController.showReport());
 
   $("fullscreen").addEventListener("click", async () => {
     try {

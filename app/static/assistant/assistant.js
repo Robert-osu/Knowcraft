@@ -1541,32 +1541,15 @@
     return;
   }
 
-  function respondOutsideCollector(text, options = {}) {
-    const collector = responseCollector;
-    responseCollector = null;
-    try {
-      respond(text, options);
-    } finally {
-      responseCollector = collector;
-    }
-  }
-
-  function respondForTask(taskRequestId, text, options = {}) {
-    if (taskRequestId != null && taskRequestId === requestId
-      && responseCollector?.requestId === taskRequestId) {
-      respond(text, options);
-    } else {
-      respondOutsideCollector(text, options);
-    }
-  }
-
   root.commandExecutor = root.commandExecutor || window.KnowcraftAssistant.commandExecutor;
   const commandExecutor = root.commandExecutor.create({
     respond,
-    respondForTask,
     onInterrupted() {
       requestId += 1;
-      respondOutsideCollector("Отменила своё действие — ты перехватил управление роботом.");
+      updateDiagnostic({
+        stage: "action-interrupted-by-player",
+        responseDecision: "no-realization"
+      });
     }
   });
 

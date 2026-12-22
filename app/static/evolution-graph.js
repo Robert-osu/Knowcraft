@@ -365,7 +365,7 @@ import {
           if (item.group.members.some(node => node.pairId)) {
             for (const node of item.group.members) {
               const slotOffset = (node.pairSlot ?? 0) === 0 ? -104.5 : 104.5;
-              layout.set(node.id, { x: groupX + slotOffset, y: 160 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: item.group.width });
+              layout.set(node.id, { x: groupX + slotOffset, y: 330 + (row.level - 1) * levelSpacing, level: row.level, groupX, groupWidth: item.group.width });
             }
           } else {
             const node = item.group.members[0];

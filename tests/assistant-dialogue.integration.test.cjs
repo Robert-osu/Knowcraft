@@ -495,6 +495,72 @@ test("Комплекс проводит последовательный диа�
   assert.match(measurementRealization.text, /1,25/u);
   assert.match(measurementRealization.text, /кВт/u);
 
+  const derivedMeasurementEntry = {
+    id: "robot-derived-measurement-entry",
+    verification: { status: "verified" },
+    facts: {
+      name: "робот",
+      numericProperties: {
+        base: { key: "base", value: 2, label: "Базовое значение" },
+        extra: { key: "extra", value: 3, label: "Добавочное значение" }
+      },
+      derivedProperties: {
+        total: {
+          key: "total",
+          label: "Общий объём",
+          formula: "sum",
+          inputs: ["base", "extra"],
+          unit: "ед."
+        }
+      }
+    }
+  };
+  const derivedMeasurementQuestion = {
+    source: { text: "Каков общий объём?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const derivedMeasurementAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [derivedMeasurementEntry.id],
+    answerPlan: {
+      type: "verified-entry",
+      deferredRealization: true,
+      sourceEntryId: derivedMeasurementEntry.id
+    },
+    validation: { status: "verified" }
+  };
+  const derivedMeasurementPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    derivedMeasurementQuestion, {}, {
+      entry: derivedMeasurementEntry, knowledgeAnswer: derivedMeasurementAnswer
+    }
+  );
+  assert.equal(derivedMeasurementPlan.content.answerPlanType,
+    "verified-entry-derived-measurement");
+  assert.equal(derivedMeasurementPlan.grounding.status, "derived");
+  assert.equal(derivedMeasurementPlan.contextPolicy.mayPresentAsFact, false);
+  assert.ok(derivedMeasurementPlan.content.thought.parts.every(
+    part => part.epistemicStatus === "inferred"
+  ));
+  const derivedMeasurementRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: derivedMeasurementEntry,
+    knowledgeAnswer: derivedMeasurementAnswer
+  }, "Каков общий объём?", { entries: [derivedMeasurementEntry] }, derivedMeasurementPlan);
+  assert.equal(derivedMeasurementRealization?.epistemicStatus, "derived");
+  assert.equal(derivedMeasurementRealization.validation.status, "derived");
+  assert.match(derivedMeasurementRealization.text, /По расчёту/u);
+  assert.match(derivedMeasurementRealization.text, /5/u);
+  assert.match(derivedMeasurementRealization.text, /Общий объём/u);
+  const derivedMeasurementDecision = root.responsePlanner.plan({
+    knowledgeEvidence: { decision: "unknown", reason: "derived-numeric-fact" },
+    knowledgeAnswer: derivedMeasurementRealization
+  }, { communicativePlan: derivedMeasurementPlan });
+  assert.equal(derivedMeasurementDecision.epistemicStatus, "derived");
+  assert.equal(derivedMeasurementDecision.epistemicAssessment.requiresUncertaintyFraming, false);
+  assert.equal(derivedMeasurementDecision.answerText, derivedMeasurementRealization.text);
+
+
   const liveWorldSnapshot = {
     ready: true,
     mapRevision: 77,

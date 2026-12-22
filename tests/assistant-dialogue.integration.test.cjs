@@ -178,6 +178,7 @@ test("Комплекс проводит последовательный диа�
       knownParts: 1,
       unknownParts: 0,
       answerPlan: {
+        conflicts: [{ factIds: ["fact-not-in-provenance"], reason: "unsupported-conflict" }],
         hypotheses: [{
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "abductive",
@@ -187,6 +188,8 @@ test("Комплекс проводит последовательный диа�
     }
   });
   assert.equal(unsupportedInference.epistemicAssessment.validHypothesisCount, 0);
+  assert.notEqual(unsupportedInference.epistemicStatus, "conflicting",
+    "конфликт без подтверждённых ссылок на факты не должен менять эпистемический статус");
   assert.equal(unsupportedInference.answerText, "Результат получен.",
     "гипотеза без фактов-оснований не должна менять уверенность формулировки");
   const unsupportedThought = root.communicativeContentPlanner.planKnowledgeResponse({
@@ -197,6 +200,7 @@ test("Комплекс проводит последовательный диа�
     knowledgeAnswer: {
       factProvenance: ["fact-known"],
       answerPlan: {
+        conflicts: [{ factIds: ["fact-not-in-provenance"], reason: "unsupported-conflict" }],
         hypotheses: [{
           text: "Это могло произойти из-за сбоя.",
           inferenceType: "abductive",
@@ -209,6 +213,8 @@ test("Комплекс проводит последовательный диа�
   assert.equal(unsupportedThought.content.hypotheses.length, 0);
   assert.equal(unsupportedThought.content.thought.inferences.length, 0,
     "необоснованные гипотезы не должны попадать в мыслительный план");
+  assert.equal(unsupportedThought.content.thought.conflicts.length, 0,
+    "конфликты без подтверждённых фактов не должны попадать в мыслительный план");
   const groundedThought = root.communicativeContentPlanner.planKnowledgeResponse({
     source: { text: "Почему это произошло?" },
     discourse: { speechAct: "Question" },

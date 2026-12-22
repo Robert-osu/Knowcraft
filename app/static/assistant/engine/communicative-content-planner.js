@@ -479,10 +479,37 @@
             : propositionTree.kind === "negation-proposition" ? "negation" : "proof",
         factIds: proofFactIds
       }] : [],
+      inferences: (Array.isArray(answerPlan.hypotheses) ? answerPlan.hypotheses : [])
+        .filter(item => Array.isArray(item.basisFactIds)
+          && item.basisFactIds.length > 0
+          && item.basisFactIds.every(id => provenance.includes(id)))
+        .map(item => ({
+          statement: typeof item.text === "string" ? item.text : null,
+          type: item.inferenceType || "unspecified",
+          status: "hypothesis",
+          basisFactIds: [...new Set(item.basisFactIds)],
+          ruleFactId: item.ruleFactId || null,
+          derivedFactId: item.derivedFactId || null,
+          conditions: Array.isArray(item.conditions) ? item.conditions : [],
+          exceptions: Array.isArray(item.exceptions) ? item.exceptions : [],
+          limitations: Array.isArray(item.limitations) ? item.limitations : [],
+          verificationQuestion: item.verificationQuestion || null,
+          verificationRequirements: Array.isArray(item.verificationRequirements)
+            ? item.verificationRequirements : [],
+          alternativeGroup: item.alternativeGroup || null
+        })),
+      conflicts: (Array.isArray(answerPlan.conflicts) ? answerPlan.conflicts : [])
+        .map(item => ({
+          factIds: Array.isArray(item.factIds) ? item.factIds : [],
+          values: Array.isArray(item.values) ? item.values : [],
+          reason: item.reason || "incompatible-claims"
+        })),
       conclusion: propositionTree || (thoughtParts.length === 1 ? thoughtParts[0].proposition : null),
       limitations: [
         ...(answer.unknownParts > 0 ? ["incomplete-evidence"] : []),
         ...(hasConflicts ? ["conflicting-evidence"] : []),
+        ...(Array.isArray(answerPlan.hypotheses) && answerPlan.hypotheses.length
+          ? ["inferences-are-hypotheses-until-conclusion-is-verified"] : []),
         ...(!propositionTree && thoughtParts.length > 1
           ? ["no-proven-logical-relation-between-facts"] : [])
       ]

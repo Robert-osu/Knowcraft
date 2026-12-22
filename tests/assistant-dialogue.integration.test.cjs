@@ -205,12 +205,22 @@ test("Комплекс проводит последовательный диа�
 
   // Instrument the real parser without replacing its implementation.
   let parserCalls = 0;
+  let lastParserObservation = null;
   const realParse = root.syntaxParser.parse.bind(root.syntaxParser);
   root.syntaxParser = Object.freeze({
     ...root.syntaxParser,
-    parse(...args) {
+    async parse(...args) {
       parserCalls += 1;
-      return realParse(...args);
+      const result = await realParse(...args);
+      lastParserObservation = {
+        tokens: args[0]?.tokens?.map(token => ({ surface: token.surface, normalized: token.normalized,
+          candidates: token.candidates?.map(candidate => ({ lemma: candidate.lemma,
+            partOfSpeech: candidate.partOfSpeech, features: candidate.features })) })),
+        result: { status: result?.status, diagnostics: result?.diagnostics,
+          parses: result?.parses?.map(item => ({ id: item.id, roles: item.roles,
+            consumedTokenIndexes: item.consumedTokenIndexes, unconsumedTokenIndexes: item.unconsumedTokenIndexes })) }
+      };
+      return result;
     }
   });
 
@@ -238,7 +248,8 @@ test("Комплекс проводит последовательный диа�
   assert.equal(doingQuestionProbe.syntax.status, "built",
     "вопрос с вынесенным объектом «что» должен разбираться: " + JSON.stringify({
       lexical: doingQuestionProbe.lexical?.tokens,
-      syntax: doingQuestionProbe.syntax
+      syntax: doingQuestionProbe.syntax,
+      parser: lastParserObservation
     }));
 
   // A vocative name is discourse address, not an unknown argument that should

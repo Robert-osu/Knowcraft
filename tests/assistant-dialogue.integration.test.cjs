@@ -218,6 +218,28 @@ test("Комплекс проводит последовательный диа�
   assert.equal(assistantRealization?.generationMethod,
     "post-plan-gf-rgl-verified-entry-fact-realization");
   assert.match(assistantRealization.text, /виртуальный помощник/u);
+
+  const assistantHelpQuestion = {
+    source: { text: "Как ты помогаешь освоиться в Knowcraft?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const assistantHelpPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    assistantHelpQuestion, {}, {
+      entry: assistantEntry, knowledgeAnswer: deferredEntryAnswer
+    }
+  );
+  assert.equal(assistantHelpPlan.content.answerPlanType, "verified-entry-help");
+  const assistantHelpRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: assistantEntry,
+    knowledgeAnswer: deferredEntryAnswer
+  }, "Как ты помогаешь освоиться в Knowcraft?", knowledgeBase, assistantHelpPlan);
+  assert.equal(assistantHelpRealization?.generationMethod,
+    "post-plan-gf-rgl-verified-entry-fact-realization");
+  assert.match(assistantHelpRealization.text, /помогаю/u);
+  assert.match(assistantHelpRealization.text, /игрокам/u);
+  assert.match(assistantHelpRealization.text, /освоиться/u);
+
   assert.equal(assistantRealization.validation.status, "verified");
   assert.deepEqual(
     JSON.parse(JSON.stringify(assistantRealization.factProvenance)),

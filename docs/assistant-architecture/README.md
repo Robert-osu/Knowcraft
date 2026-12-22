@@ -222,3 +222,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Лексическая реализация концептов
 
 `engine/utterance-concept-realizer.js` разрешает lexical readings и строит GF/RGL noun phrases с модификаторами, purpose phrases и согласованием. Fallback не подменяет требуемый падеж неизменённой поверхностью без явного разрешения.
+
+
+## Реализация отношений и сравнений
+
+`engine/utterance-relation-realizer.js` преобразует relation metadata в GF/RGL sentence plans, согласует падежи аргументов и реализует relations/meaning/comparisons через syntaxGenerator. Relation semantics и game ontology подключаются через существующие providers; произвольные fallback-шаблоны не добавляются.

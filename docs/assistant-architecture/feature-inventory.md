@@ -581,3 +581,15 @@
 | Concept realization | тот же модуль | Построение noun/adjective/modifier/purpose phrases через GF/RGL constructors |
 | NP conversion | тот же модуль | Приведение string/CN/concept objects к NP с проверкой grammatical case |
 | Совместимость | `engine/utterance-planner` | Сохраняет realizeConcept и внутренний toNP/resolveLexeme contract |
+
+
+### IN-27 — реализация отношений и сравнений
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Relation config | `engine/utterance-relation-realizer` | Загрузка декларативных relation semantics через существующий provider |
+| Sentence plan | тот же модуль | Преобразование relation syntax kinds в GF/RGL clause/sentence constructors |
+| Relation realization | тот же модуль | Согласование subject/object cases и surface realization через syntaxGenerator |
+| Meaning realization | тот же модуль | Преобразование relation meaning payload в sentence plans |
+| Concept comparison | тот же модуль | Сопоставление properties и realization comparison output |
+| Совместимость | `engine/utterance-planner` | Сохраняет buildSentencePlan/realizeRelation/realizeMeaning/realizeConceptComparison |

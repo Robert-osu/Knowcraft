@@ -702,3 +702,17 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки lexical resolution, noun + adjective phrase и fallback case restrictions; browser runtime не проверялся.
 - Общий процент переноса не назначается: выделение concept realizer не измеряет полноту surface realization.
+
+
+## Package C.47 — реализация отношений и сравнений
+
+**Статус:** relation sentence planning, surface realization и concept comparison выделены в `utterance-relation-realizer.js`.
+
+- Перенесены загрузка relation config, интерпретация syntax kinds (copula/relational noun/verb frame) и построение GF/RGL sentence plans.
+- Перенесены согласование subject/object падежей, lexical lookup relational nouns и реализация предложений через syntaxGenerator.
+- Перенесено построение meaning sentences и concept comparisons по общим properties без генерации неподтверждённых различий.
+- Зависимости на russianGrammar, morphologyEngine, syntaxGenerator, relation semantics provider, game ontology provider и concept NP converter передаются явно.
+- `utterance-planner` сохраняет прежние публичные методы и использует relation module как фасад.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки copula sentence plan, relation realization и meaning realization; browser runtime не проверялся.
+- Общий процент переноса не назначается: выделение relation realization не измеряет полноту GF/RGL coverage.

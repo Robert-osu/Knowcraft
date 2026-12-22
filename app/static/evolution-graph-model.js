@@ -60,7 +60,7 @@ export function normalizeGraph(graph) {
 }
 
 // Build indexes once per operation instead of repeatedly scanning nodes/edges.
-function createIndexes(graph) {
+function createIndexes(graph, includeEdgeIndexes = true) {
   const nodesById = new Map();
   const nodesByPair = new Map();
   const membersByTarget = new Map();
@@ -79,13 +79,15 @@ function createIndexes(graph) {
   for (const [pairId, members] of nodesByPair) membersByTarget.set(pairId, members);
   const outgoing = new Map();
   const incoming = new Map();
-  for (const edge of graph.edges) {
-    if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
-    outgoing.get(edge.from).push(edge);
-    if (!incoming.has(edge.to)) incoming.set(edge.to, []);
-    incoming.get(edge.to).push(edge);
+  if (includeEdgeIndexes) {
+    for (const edge of graph.edges) {
+      if (!outgoing.has(edge.from)) outgoing.set(edge.from, []);
+      outgoing.get(edge.from).push(edge);
+      if (!incoming.has(edge.to)) incoming.set(edge.to, []);
+      incoming.get(edge.to).push(edge);
+    }
   }
-  return { nodesById, nodesByPair, membersByTarget, rootBranchById, outgoing, incoming };
+  return { nodesById, membersByTarget, rootBranchById, outgoing, incoming };
 }
 
 function targetMembers(index, targetId) {
@@ -96,7 +98,7 @@ function groupIdForNode(index, nodeId) {
   return index.nodesById.get(nodeId)?.pairId || nodeId;
 }
 
-function buildGroupAdjacency(graph, index = createIndexes(graph)) {
+function buildGroupAdjacency(graph, index = createIndexes(graph, false)) {
   const adjacency = new Map();
   for (const node of graph.nodes) {
     const groupId = node.pairId || node.id;
@@ -233,7 +235,7 @@ export function removeNode(graph, nodeId) {
 
 /** Returns the longest distance from each branch root; unreachable nodes are null. */
 export function getNodeLevels(graph) {
-  const index = createIndexes(graph);
+  const index = createIndexes(graph, false);
   const adjacency = new Map();
   const indegree = new Map();
   const rootIds = Object.values(ROOT_NODE_IDS);
@@ -288,7 +290,7 @@ export function getNodeLevels(graph) {
 export function validateGraph(graph) {
   const errors = [];
   const ids = new Set();
-  const index = createIndexes(graph);
+  const index = createIndexes(graph, false);
   for (const node of graph.nodes) {
     if (!node.id || ids.has(node.id) || isRootNodeId(node.id)) {
       errors.push({ code: "duplicate_node", nodeId: node.id ?? null });

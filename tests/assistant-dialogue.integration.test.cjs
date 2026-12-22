@@ -225,6 +225,19 @@ test("Комплекс проводит реальную реплику чере
   assert.ok(zeroCopulaLocationQuestion.syntax.roles.some(role => role.role === "interrogative-adverb"));
   assert.ok(zeroCopulaLocationQuestion.syntax.roles.some(role => role.role === "subject"));
 
+  // Interrogative determiners form part of the questioned subject NP.
+  const whDeterminerQuestion = await root.semanticCore.analyze("Какой робот работает?", {
+    turnId: "dialogue-test-wh-determiner-subject"
+  });
+  assert.equal(whDeterminerQuestion.discourse.speechAct, "Question");
+  assert.equal(whDeterminerQuestion.syntax.status, "built");
+  assert.equal(whDeterminerQuestion.syntax.category, "QS");
+  assert.ok(whDeterminerQuestion.syntax.roles.some(role => role.role === "wh-subject"
+    && role.headLemma === "робот"));
+  assert.ok(whDeterminerQuestion.syntax.roles.some(role => role.role === "predicate"
+    && role.lemma === "работать"));
+  assert.equal(whDeterminerQuestion.intent.action, "retrieve_knowledge");
+
   const correctedMessages = [];
   const semanticAnalyses = [];
   const responses = [];

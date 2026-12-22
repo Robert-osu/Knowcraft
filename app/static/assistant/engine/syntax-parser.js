@@ -578,8 +578,12 @@
     // A leading wh-expression licenses an interrogative clause even when
     // the user omits the final question mark. Polar questions still require
     // punctuation because Russian declaratives share their word order.
+    const hasWhDeterminerPrefix = candidateSets[0]?.some(reading =>
+      reading.partOfSpeech === "adjective"
+      && ["какой", "который"].includes(normalize(reading.lemma))
+      && reading.features?.case === "nominative");
     const hasWhPrefix = Boolean(PREPOSITIONAL_WH[first + " " + second]
-      || WH_ADVERBS.has(first) || WH_PRONOUNS[first]);
+      || WH_ADVERBS.has(first) || WH_PRONOUNS[first] || hasWhDeterminerPrefix);
     if (!questionMark && !hasWhPrefix) return null;
     const readingIdentity = reading => [reading?.lemma||"",...Object.keys(reading?.features||{}).sort()
       .map(key=>key+":"+String(reading.features[key]))].join("|");
@@ -749,6 +753,69 @@
       return finishWhParses(results,"wh-question-partial");
     }
     const wh = WH_PRONOUNS[first];
+    if (!wh && hasWhDeterminerPrefix) {
+      const results = [], seen = new Set();
+      const determinerReadings = candidateSets[0].filter(reading =>
+        reading.partOfSpeech === "adjective"
+        && ["какой", "который"].includes(normalize(reading.lemma))
+        && reading.features?.case === "nominative");
+      for (const determinerReading of determinerReadings) {
+        for (const subjectPhrase of nps.filter(np => np.start === 0
+          && np.grammaticalCase === "nominative" && np.tree?.cn?.head)) {
+          const sourceCN = subjectPhrase.tree.cn;
+          const modifiers = (sourceCN.modifiers || []).filter(modifier =>
+            normalize(modifier.lemma) !== normalize(determinerReading.lemma));
+          const commonNoun = grammar.mkCN(sourceCN.head, modifiers);
+          const quantifier = grammar.mkIQuant(determinerReading.lemma, {
+            gender: subjectPhrase.gender, number: subjectPhrase.number
+          });
+          const numeral = subjectPhrase.number === "plural" ? grammar.mkNumPl() : grammar.mkNumSg();
+          const interrogativeDeterminer = quantifier && numeral
+            ? grammar.mkIDet(quantifier, numeral) : null;
+          const interrogativeSubject = interrogativeDeterminer && commonNoun
+            ? grammar.mkIdetCN(interrogativeDeterminer, commonNoun) : null;
+          if (!interrogativeSubject) continue;
+          for (let verbIndex = subjectPhrase.end + 1; verbIndex < tokens.length; verbIndex++) {
+            for (const reading of candidateSets[verbIndex]) {
+              if (!finiteVerbReading(reading)) continue;
+              const vpResults = await parseVerbFrames(reading, verbIndex, lattice, tokens,
+                candidateSets, nps, null, grammar, morphology, options);
+              for (let candidateIndex = 0; candidateIndex < vpResults.length; candidateIndex++) {
+                const vpResult = vpResults[candidateIndex];
+                const question = grammar.mkQuestVP(interrogativeSubject, vpResult.tree);
+                const tense = tenseAndPolarity(reading.features);
+                const tree = question && tense
+                  ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
+                if (!tree) continue;
+                const consumed = new Set([0, ...Array.from(
+                  { length: subjectPhrase.end }, (_, offset) => offset + 1
+                ), ...vpResult.consumed]);
+                const ordered = [...consumed].sort((a, b) => a - b);
+                const unconsumed = tokens.map((_, index) => index)
+                  .filter(index => !consumed.has(index));
+                const key = normalize(determinerReading.lemma) + "|" + readingIdentity(reading)
+                  + "|" + verbIndex + "|" + subjectPhrase.end + "|" + ordered.join(",");
+                if (seen.has(key)) continue;
+                seen.add(key);
+                const surface = await root.syntaxGenerator?.realizeStructure?.(tree);
+                results.push({
+                  id: "wh-determiner-subject-" + first + "-" + verbIndex + "-" + candidateIndex,
+                  score: consumed.size / tokens.length, tree, surface: surface || null,
+                  roles: [
+                    { role: "wh-subject", tokenStart: 0, tokenEnd: subjectPhrase.end,
+                      lemma: determinerReading.lemma, headLemma: sourceCN.head.lemma },
+                    { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex,
+                      lemma: reading.lemma }
+                  ],
+                  consumedTokenIndexes: ordered, unconsumedTokenIndexes: unconsumed
+                });
+              }
+            }
+          }
+        }
+      }
+      return finishWhParses(results, "wh-determiner-subject-partial");
+    }
     if (!wh) {
       const results=[],seen=new Set();
       const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));

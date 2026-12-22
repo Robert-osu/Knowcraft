@@ -654,6 +654,10 @@
     const thought = plan.content?.thought;
     const discourse = plan.content?.discoursePlan;
     if (thought?.parts?.length && discourse?.segments?.length) {
+      // Do not realize only the factual subset when the discourse plan also
+      // contains hypotheses or conflicts that this surface path cannot yet
+      // express. A partial utterance would silently change the epistemic claim.
+      if (Array.isArray(discourse.epistemicSegments) && discourse.epistemicSegments.length) return null;
       const parts = new Map(thought.parts.map(part => [part.id, part]));
       const realized = [];
       for (const segment of discourse.segments) {

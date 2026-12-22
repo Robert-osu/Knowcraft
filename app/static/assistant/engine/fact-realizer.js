@@ -330,6 +330,7 @@
           partial: unknownParts > 0,
           answerPlan: {
             type: "verified-source-knowledge-parts",
+            deferredRealization: true,
             status: "verified",
             sourceParts: knownParts.map(item => ({
               sourceEntryId: entry.id,
@@ -381,6 +382,7 @@
       partial: false,
       answerPlan: {
         type: "verified-source-knowledge-parts",
+        deferredRealization: true,
         status: "verified",
         sourceParts: sourceParts.map(part => ({
           sourceEntryId: part.sourceEntryId,

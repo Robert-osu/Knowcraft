@@ -858,7 +858,6 @@
         "добыча",
         "ресурсы"
       ],
-      "answer": "Пока не могу дать проверенную инструкцию по добыче кристаллов. Механика добычи в коде существует, но точные условия для этого объекта нужно отдельно подтвердить.",
       "concept_refs": [
         "rock_destruction",
         "mining",
@@ -867,8 +866,14 @@
       ],
       "verification": {
         "status": "unverified",
-        "reason": "В записи нет точных условий взаимодействия и подтверждённой инструкции для игрока."
-      }
+        "reason": "The crystal-specific entry remains unverified. The general mining instruction is composed only for the exact how-to question from the independently verified mining-basics entry."
+      },
+      "knowledgeSources": [
+        "mining-basics"
+      ],
+      "knowledgeSourceQuestions": [
+        "Как добывать кристаллы?"
+      ]
     },
     {
       "id": "movement",

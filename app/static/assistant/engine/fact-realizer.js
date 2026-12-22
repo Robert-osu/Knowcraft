@@ -312,9 +312,17 @@
     return new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 3 }).format(value);
   }
 
-  function buildKnowledgePartsAnswer(_question, entry, knowledge) {
+  function buildKnowledgePartsAnswer(question, entry, knowledge) {
     const sourceIds = Array.isArray(entry?.knowledgeSources) ? entry.knowledgeSources : [];
     if (!sourceIds.length || !Array.isArray(knowledge?.entries)) return null;
+    const allowedQuestions = Array.isArray(entry.knowledgeSourceQuestions)
+      ? entry.knowledgeSourceQuestions : null;
+    if (allowedQuestions) {
+      const normalizeQuestion = value => String(value || "").toLocaleLowerCase("ru")
+        .replace(/ё/g, "е").replace(/[?!.,;:]+/gu, "").replace(/\s+/g, " ").trim();
+      const normalizedQuestion = normalizeQuestion(question);
+      if (!allowedQuestions.some(value => normalizeQuestion(value) === normalizedQuestion)) return null;
+    }
     const entries = new Map(knowledge.entries.map(item => [item.id, item]));
     const sourceParts = [];
     for (const sourceId of sourceIds) {

@@ -656,8 +656,8 @@
     }
     if (proposition?.kind !== "verbal-proposition") return null;
     const grammar = root.russianGrammar;
+    const syntax = root.syntaxGenerator;
     if (proposition.infinitiveComplement) {
-      const syntax = root.syntaxGenerator;
       if (!grammar || !syntax) return null;
       const mainVerb = await grammar.getVerb(proposition.verb?.lemma);
       const recipientFrame = mainVerb?.complements?.find(frame => frame.role === "recipient")

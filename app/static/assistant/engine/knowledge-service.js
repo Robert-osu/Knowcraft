@@ -3488,11 +3488,20 @@
         const selection = root.factRealizer?.selectVerifiedEntryPropositions?.(
           question, result.entry
         );
+        const expectedPropositions = Array.isArray(selection?.propositions)
+          ? selection.propositions : [];
+        const actualPropositions = parts.map(part => part.proposition);
+        const propositionsMatch = expectedPropositions.length === actualPropositions.length
+          && expectedPropositions.every(expected => {
+            const actual = actualPropositions.find(item => item?.factId === expected.factId);
+            return Boolean(actual) && JSON.stringify(actual) === JSON.stringify(expected);
+          });
         const isDerivedMeasurement = selection?.kind === "verified-entry-derived-measurement";
         const expectedGroundingStatus = isDerivedMeasurement ? "derived" : "verified";
         const expectedMayPresentAsFact = !isDerivedMeasurement;
         if (thought?.status !== "fact-grounded"
           || !selection
+          || !propositionsMatch
           || selection.factIds.length !== selectedFactIds.length
           || selection.factIds.some(id => !selectedFactIds.includes(id))
           || !parts.length

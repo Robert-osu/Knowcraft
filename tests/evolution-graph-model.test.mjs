@@ -62,18 +62,10 @@ test("cycles, duplicate links and self-links are rejected", () => {
 test("connections cannot go to the same or an earlier reachable level", () => {
   const graph = fixture();
   connectNodes(graph, ROOT_NODE_ID, "round-a");
-  connectNodes(graph, "round-a", "round-b");
+  connectNodes(graph, ROOT_NODE_ID, "round-b");
   assert.throws(
-    () => connectNodes(graph, "round-b", "round-a"),
-    (error) => error instanceof GraphModelError && error.code === "cycle",
-  );
-  assert.throws(
-    () => connectNodes(graph, "round-a", "round-a"),
-    (error) => error instanceof GraphModelError && error.code === "self_connection",
-  );
-  assert.throws(
-    () => connectNodes(graph, "round-b", "round-a"),
-    (error) => error instanceof GraphModelError && error.code === "cycle",
+    () => connectNodes(graph, "round-a", "round-b"),
+    (error) => error instanceof GraphModelError && error.code === "invalid_level",
   );
 });
 

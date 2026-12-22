@@ -765,3 +765,16 @@
 | Morphology index | тот же модуль | Регистрация lexical readings, feature overrides и ambiguous features |
 | Morphology inference | тот же модуль | Infer verb/noun features и agreement scores для correction ranking |
 | Совместимость | `engine/typo-correction` | Сохраняет dictionary/morphology APIs и corrected-text output |
+
+
+### IN-42 — typo candidate scoring и ranking
+
+| Подфункция | Владелец | Контракт и граница |
+|---|---|---|
+| Edit/keyboard evidence | `engine/typo-candidate-ranking` | Transposition/omission/duplication/adjacent-key scoring |
+| Morphology scoring | тот же модуль | Suffix, morphology reading, agreement и verb/noun feature scoring |
+| Grammar context | тот же модуль | Government/preposition, adjective agreement, transparent context window |
+| Phrase context | тот же модуль | Collocation/context patterns с запретом imperative promotion после modal verbs |
+| Candidate collection | тот же модуль | SymSpell delete-index candidate retrieval и protected token checks |
+| Ranking | тот же модуль | Frequency/edit/morphology/phrase score, confidence margin и no-change preference |
+| Совместимость | `engine/typo-correction` | Сохраняет correctWord/rankCandidates APIs |

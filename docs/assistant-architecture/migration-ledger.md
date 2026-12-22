@@ -936,3 +936,18 @@
 - Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
 - Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки dictionary load, project forms, morphology readings, ambiguous features и edit distance; browser/runtime dictionary fetch не проверялись.
 - Общий процент переноса не назначается: выделение lexicon/index не измеряет качество исправления сообщений.
+
+
+## Package C.62 — typo candidate scoring и ranking
+
+**Статус:** контекстное ранжирование typo candidates выделено в `typo-candidate-ranking.js`.
+
+- Перенесены keyboard adjacency, transposition, omission, duplication и edit evidence.
+- Перенесены morphology/suffix, noun/adjective agreement, verb person/number, preposition government и phrase context scoring.
+- Перенесены protected token checks, SymSpell candidate collection, candidate ranking и confidence margin.
+- Сохранено предпочтение unchanged spelling и запрет превращения infinitive после modal verb в imperative.
+- Morphology/analyze adapters и diagnostics передаются callbacks; модуль не определяет semantic intent и не авторизует действия.
+- `typo-correction` сохраняет correctWord/rankCandidates APIs.
+- Обновлены реестр, cache-busting, версия загрузчика и архитектурная документация.
+- Тестовые файлы не добавлялись. Выполнены синтаксическая проверка и in-memory проверки candidate retrieval, keyboard/edit evidence, morphology/context scoring и protected token guard; full text correction проверяется следующим пакетом.
+- Общий процент переноса не назначается: локальное ranking не измеряет end-to-end correction accuracy.

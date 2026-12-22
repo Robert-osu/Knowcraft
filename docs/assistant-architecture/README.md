@@ -297,3 +297,8 @@ engine/knowledge-research.js владеет регистрацией причи�
 ## Typo correction lexicon
 
 `engine/typo-lexicon.js` загружает локальные словари, строит SymSpell/frequency/morphology indexes и сохраняет ambiguous lexical readings. Morphology engine подключается лениво; downstream pipeline по-прежнему получает только исправленный текст.
+
+
+## Typo candidate ranking
+
+`engine/typo-candidate-ranking.js` оценивает typo candidates по edit/keyboard evidence, morphology, agreement, preposition government и phrase context. Неизменённый вариант остаётся допустимым, а correction не может превращать infinitive после modal verb в imperative.

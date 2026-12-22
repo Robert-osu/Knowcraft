@@ -244,11 +244,11 @@ test("Комплекс проводит последовательный диа�
   assert.equal(inference.derivationId, "derivation-1");
   assert.equal(inference.verificationPromptId, "prompt-1");
   assert.equal(inference.mechanism, "Правило связывает причину и следствие.");
-  assert.deepEqual(inference.conditions, ["условие A"]);
-  assert.deepEqual(inference.exceptions, ["исключение B"]);
-  assert.deepEqual(inference.limitations, ["заключение отдельно не проверено"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(inference.conditions)), ["условие A"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(inference.exceptions)), ["исключение B"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(inference.limitations)), ["заключение отдельно не проверено"]);
   assert.equal(inference.verificationQuestion, "Есть ли подтверждение?");
-  assert.deepEqual(inference.verificationRequirements, ["независимое наблюдение"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(inference.verificationRequirements)), ["независимое наблюдение"]);
   assert.equal(inference.alternativeGroup, "cause-group");
 
 

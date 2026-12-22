@@ -445,96 +445,22 @@
     return null;
   }
 
-  const PREPOSITION_GOVERNMENT = Object.freeze({
-    "в":["accusative","prepositional"],"во":["accusative","prepositional"],
-    "на":["accusative","prepositional"],
-    "с":["genitive","instrumental"],"со":["genitive","instrumental"],
-    "за":["accusative","instrumental"],"под":["accusative","instrumental"],
-    "над":["instrumental"],"перед":["instrumental"],"передо":["instrumental"],"между":["instrumental"],
-    "к":["dative"],"ко":["dative"],"благодаря":["dative"],"согласно":["dative"],"вопреки":["dative"],"навстречу":["dative"],
-    "из":["genitive"],"изо":["genitive"],"от":["genitive"],"ото":["genitive"],"до":["genitive"],"без":["genitive"],"безо":["genitive"],"для":["genitive"],"у":["genitive"],"около":["genitive"],"вокруг":["genitive"],"вдоль":["genitive"],"среди":["genitive"],"после":["genitive"],"ради":["genitive"],"в течение":["genitive"],"за исключением":["genitive"],"с помощью":["genitive"],"посредством":["genitive"],"ввиду":["genitive"],"вследствие":["genitive"],"вместо":["genitive"],"взамен":["genitive"],"из-за":["genitive"],"из-под":["genitive"],"поперёк":["genitive"],"сверх":["genitive"],"вне":["genitive"],"внутри":["genitive"],
-    "через":["accusative"],"про":["accusative"],"несмотря на":["accusative"],
-    "по":["dative","prepositional"],"при":["prepositional"],"о":["prepositional"],"об":["prepositional"],"обо":["accusative","prepositional"]
-  });
-  function getPrepositionCases(text) {
-    const cases=PREPOSITION_GOVERNMENT[normalize(text)];
-    return cases?Object.freeze(cases.slice()):null;
-  }
-
-  function mkPrep(text, grammaticalCase) {
-    if (!text) return null;
-    const normalized=normalize(text), allowed=PREPOSITION_GOVERNMENT[normalized]||null;
-    let selected=grammaticalCase;
-    if(selected==null){
-      if(!allowed||allowed.length!==1)return null;
-      selected=allowed[0];
-    } else selected=validCase(selected);
-    if(allowed&&!allowed.includes(selected))return null;
-    return node("Prep", { text: String(text), grammaticalCase:selected, allowedCases:allowed?Object.freeze(allowed.slice()):null });
-  }
-
-  function mkPP(preposition, phrase) {
-    if (preposition?.category !== "Prep" || phrase?.category !== "NP") return null;
-    return node("PP", { preposition, phrase });
-  }
-
-  function inflectPronounAfterPreposition(np, phrase, grammaticalCase) {
-    const lemma = np?.pronoun?.lemma;
-    const forms = {
-      он: { genitive: "него", accusative: "него", dative: "нему", instrumental: "ним", prepositional: "нём" },
-      она: { genitive: "неё", accusative: "неё", dative: "ней", instrumental: "нею", prepositional: "ней" },
-      оно: { genitive: "него", accusative: "него", dative: "нему", instrumental: "ним", prepositional: "нём" },
-      они: { genitive: "них", accusative: "них", dative: "ним", instrumental: "ними", prepositional: "них" }
-    };
-    return forms[lemma]?.[grammaticalCase] || phrase;
-  }
-  function selectPrepositionForm(preposition, governedPhrase) {
-    const variants = {
-      "с": [/^(?:мной|мною|всеми|всех|всей|всем|вторника|льдом|льда|рта|дня|сна)(?:\s|$)/u, "со"],
-      "к": [/^мне(?:\s|$)/u, "ко"],
-      "в": [/^(?:мне|всех|всем|всё|вторник)(?:\s|$)/u, "во"],
-      "из": [/^(?:всех|всего|всей)(?:\s|$)/u, "изо"],
-      "под": [/^(?:мной|мною|льдом|льда)(?:\s|$)/u, "подо"],
-      "над": [/^(?:мной|мною)(?:\s|$)/u, "надо"],
-      "от": [/^всех(?:\s|$)/u, "ото"],
-      "перед": [/^(?:мной|мною)(?:\s|$)/u, "передо"],
-      "без": [/^всех(?:\s|$)/u, "безо"]
-    };
-    const rule = variants[preposition];
-    if(rule&&rule[0].test(governedPhrase))return rule[1];
-    if(preposition==="о"){
-      if(/^(?:мне|всём|всех)(?:\s|$)/u.test(governedPhrase))return "обо";
-      if(/^[аеёиоуыэюя]/u.test(normalize(governedPhrase)))return "об";
-    }
-    return preposition;
-  }
-  async function realizePP(pp) {
-    if (pp?.category !== "PP") return null;
-    const grammaticalCase = pp.preposition.grammaticalCase;
-    const phrase = await realizeNP(pp.phrase, grammaticalCase);
-    const governed = phrase ? inflectPronounAfterPreposition(pp.phrase, phrase, grammaticalCase) : null;
-    if (!governed) return null;
-    const preposition = selectPrepositionForm(pp.preposition.text, governed);
-    return [pp.phrase?.negativePolarity ? "ни" : "", preposition, governed].filter(Boolean).join(" ");
-  }
-
   function mkInterj(text) {
     if (!text) return null;
     return node("Interj", { text: String(text) });
   }
 
-  function mkAdv(text) {
-    if (!text) return null;
-    return node("Adv", { text: String(text) });
-  }
-
-  function mkAdV(text) {
-    if (!text) return null;
-    return node("AdV", { text: String(text) });
-  }
-
   const grammarClauses = root.createRussianGrammarClauses({ node, normalize });
   const { mkAdvCl, resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, resolveComparisonRelation, resolveResultRelation, interpretAdverbialClause } = grammarClauses;
+  const grammarAdverbials = root.createRussianGrammarAdverbials({
+    node, normalize, validCase, realizeNP, interpretAdverbialClause
+  });
+  const {
+    getPrepositionCases, mkPrep, mkPP, realizePP, mkAdv, mkAdV,
+    mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
+    mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
+  } = grammarAdverbials;
+
 
   function mkGerund(verb, options = {}) {
     const sourcePhrase = verb?.category === "VP" ? verb : null;
@@ -608,33 +534,6 @@
     return mkComplSlash(slash, reflexiveObject);
   }
 
-  function mkAdvVP(vp, adverb, options = {}) {
-    if (vp?.category !== "VP" || !["Adv", "PP", "AdvCl", "Gerund"].includes(adverb?.category)) return null;
-    const item = adverb.category === "AdvCl" ? interpretAdverbialClause(adverb, vp.features) : adverb;
-    return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), item]) });
-  }
-  function mkExtAdvVP(vp, adverb) {
-    if (vp?.category !== "VP" || !["Adv", "PP", "AdvCl"].includes(adverb?.category)) return null;
-    const interpreted = adverb.category === "AdvCl" ? interpretAdverbialClause(adverb, vp.features) : adverb;
-    return node("VP", { ...vp, adverbials: Object.freeze([...(vp.adverbials || []), Object.freeze({ ...interpreted, extended: true })]) });
-  }
-  function mkAdVVP(adverb, vp) {
-    if (adverb?.category !== "AdV" || vp?.category !== "VP") return null;
-    return node("VP", { ...vp, adverbials: Object.freeze([Object.freeze({ category: "Adv", text: adverb.text, scope: "preverbal" }), ...(vp.adverbials || [])]) });
-  }
-  function mkAdvVPSlash(slash, adverb) {
-    if (slash?.category !== "VPSlash" || !["Adv", "PP"].includes(adverb?.category)) return null;
-    return node("VPSlash", { ...slash, adverbials: Object.freeze([...(slash.adverbials || []), adverb]) });
-  }
-  function mkAdVVPSlash(adverb, slash) {
-    if (adverb?.category !== "AdV" || slash?.category !== "VPSlash") return null;
-    return node("VPSlash", { ...slash, adverbials: Object.freeze([Object.freeze({ category: "Adv", text: adverb.text, scope: "preverbal" }), ...(slash.adverbials || [])]) });
-  }
-  function mkCompAdv(adverb) {
-    return adverb?.category === "Adv"
-      ? node("Comp", { complement: adverb, copula: "explicit", complementKind: "adverb" })
-      : null;
-  }
   function mkUseCopula() {
     return node("VP", {
       verb: mkV("быть"),
@@ -896,11 +795,6 @@
     const features = mergeFeatures(predicate.features, { mood: "imperative", polarity: options.polarity || "positive" });
     return features ? node("Imp", { predicate: { ...predicate, features }, number: options.number || "singular" }) : null;
   }
-  function mkAdvImp(adverb, imperative) {
-    if (!["Adv", "PP"].includes(adverb?.category) || imperative?.category !== "Imp") return null;
-    return node("Imp", { ...imperative, adverb });
-  }
-
   function mkPredSCVP(sentenceComplement, predicate) {
     if (sentenceComplement?.category !== "SC" || predicate?.category !== "VP") return null;
     return mkCl(sentenceComplement, predicate);
@@ -918,25 +812,6 @@
   }
 
   
-  function mkAdvS(adverb, sentence, options = false) {
-    if (!["Adv", "PP", "AdvCl"].includes(adverb?.category) || sentence?.category !== "S") return null;
-    const config = typeof options === "boolean" ? { extended: options } : options || {};
-    const position = config.position || "initial";
-    if (!["initial", "final"].includes(position)) return null;
-    const matrixFeatures=sentence.clause?.features||{};
-    const interpreted=adverb.category==="AdvCl"?interpretAdverbialClause(adverb,matrixFeatures):adverb;
-    const condition=interpreted.conditionalInterpretation;
-    if(condition){
-      const protasis=interpreted.sentence?.clause?.features||{};
-      if(!condition.expectedApodosis.includes(matrixFeatures.mood)||protasis.mood!=="indicative"
-        ||(condition.expectedProtasis.tense!=="context-dependent"&&protasis.tense!==condition.expectedProtasis.tense))return null;
-    }
-    return node("S",{...sentence,sentenceModifiers:Object.freeze([...(sentence.sentenceModifiers||[]),{
-      adverb:interpreted,extended:interpreted.category==="AdvCl"||Boolean(config.extended),position
-    }])});
-  }
-  function mkExtAdvS(adverb, sentence) { return mkAdvS(adverb, sentence, { extended: true }); }
-
   function mkSSubjS(first,subordinator,second) {
     if(first?.category!=="S"||subordinator?.category!=="Subj"||second?.category!=="S"||!String(subordinator.text||"").trim())return null;
     return node("S",{...first,subordinateClause:Object.freeze({sentence:second,subordinator:subordinator.text})});
@@ -946,10 +821,6 @@
   function mkSlashVP(subject, slash) {
     if (subject?.category !== "NP" || slash?.category !== "VPSlash") return null;
     return node("ClSlash", { subject, slash, predicate: null });
-  }
-  function mkAdvSlash(clauseSlash, adverb) {
-    if (clauseSlash?.category !== "ClSlash" || !["Adv", "PP"].includes(adverb?.category)) return null;
-    return node("ClSlash", { ...clauseSlash, adverbials: Object.freeze([...(clauseSlash.adverbials || []), adverb]) });
   }
   function mkSlashPrep(clause, preposition) {
     if (clause?.category !== "Cl" || preposition?.category !== "Prep" || clause.subject?.category !== "NP" || clause.predicate?.category !== "VP") return null;
@@ -1310,15 +1181,14 @@
     loadNounValencyLexicon,
     getVerb,
     getRelationalNoun,
-    mkN, mkPron, mkACard, mkPN, mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname, mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkPrep, mkPP, mkAdv, mkAdV,
-    mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkAdnCAdv, mkComp,
-    mkStructuralWord, mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkGerund, mkV, mkV2, mkV3, mkVV, mkModalVP, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkConjAP, mkCl, mkS, mkImpVP, mkAdvImp, mkPredSCVP, mkUseCl, mkUseQCl, mkAdvS, mkExtAdvS, mkSSubjS, mkRelS, mkSlashVP, mkAdvSlash, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
+    mkN, mkPron, mkACard, mkPN, mkGN, mkSN, mkLN, mkGivenName, mkMaleSurname, mkFemaleSurname, mkPlSurname, mkFullName, mkUseLN, mkPlainLN, mkInLN, mkAdjLN, mkUsePN, mkUsePron, mkDet, mkDetCN, mkDetNP, mkDetCNNP, mkQuant, mkPredet, mkDetQuant, mkDetQuantOrd, mkIndefArt, mkDefArt, mkPossPron, mkPredetNP, mkNum, mkNumeralConstructor, mkNumSg, mkNumPl, mkNumCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl, mkCard, mkOrd, mkNumCN, mkN2, mkN3, mkUseN2, mkUse2N3, mkUse3N3, mkCN, mkComplN2, mkComplN3, mkAdjCN, mkAdvCN, mkSentCN, mkApposCN, mkPossNP, mkPartNP, mkMassNP, mkAdvNP, mkExtAdvNP, mkPPartNP, mkRelNP, mkCountNP, mkAdjDAP, mkDetDAP, mkQuantityNP, mkModCN, mkParticiple, mkRP, mkRCl, mkRelCN, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkNP, mkConjNP, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjCN, mkConjDet, mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA, mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP, mkPositAdvAdj, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj, mkAdnCAdv, mkComp,
+    getPrepositionCases, mkPrep, mkPP, realizePP, mkAdv, mkAdV, mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv, mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash, mkStructuralWord, mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedQS, mkEmbedVP, mkGerund, mkV, mkV2, mkV3, mkVV, mkModalVP, mkVS, mkVQ, mkVA, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkV2V, mkV2S, mkV2Q, mkV2A, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkPassV2, mkReflVP, mkUseComp, mkUseCopula, mkVP, mkCoordinationBase, mkCoordinationCons, mkConjVP, mkConjS, mkConjRS, mkConjAdv, mkConjAdV, mkConjIAdv, mkConjNP, mkConjCN, mkConjDet, mkConjAP, mkCl, mkS, mkImpVP, mkPredSCVP, mkUseCl, mkUseQCl, mkSSubjS, mkRelS, mkSlashVP, mkSlashPrep, mkSlashVS, mkUseSlash, mkIP, realizeIP, mkIAdv, realizeIAdv, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP, mkQCl, mkQS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkAdvCl,
     validateGerundControl,
     resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, interpretAdverbialClause,
     resolveComparisonRelation, resolveResultRelation,
     mkTense, mkAnteriority, mkTTAnt, mkPolarity, mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv, mkExistNP, mkExistIP, mkExistNPAdv, mkExistIPAdv, mkProgrVP, mkImpPl1, mkImpP3, mkSelfAdvVP, mkSelfAdVVP, mkSelfNP,
     mkInterj, mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv, mkUttVP, mkUttCN, mkUttCard, mkUttAP, mkUttInterj, mkNoPConj, mkPConjConj, mkNoVoc, mkVocNP, mkPhrUtt, mkTEmpty, mkTFullStop, mkTQuestMark, mkTExclMark,
-    realizeNP, realizePP
+    realizeNP, 
   });
   window.dispatchEvent(new Event("knowcraft:russian-grammar-ready"));
 })();

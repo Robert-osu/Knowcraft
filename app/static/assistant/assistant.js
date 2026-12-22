@@ -962,7 +962,23 @@
     await offerNextVerificationPrompt(result);
   }
 
-  window.addEventListener("knowcraft:assistant-semantic-analysis", async event => {
+  window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
+    Promise.resolve(processSemanticAnalysis(event))
+      .catch(error => {
+        console.error("[Knowcraft assistant] Semantic analysis handler failed:", error);
+        const detail = event.detail || {};
+        if (detail.requestId == null || detail.requestId === requestId) {
+          respond("Не удалось завершить обработку сообщения: " + String(error?.message || error));
+        }
+      })
+      .finally(() => {
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
+          detail: { requestId: event.detail?.requestId ?? null }
+        }));
+      });
+  });
+
+  async function processSemanticAnalysis(event) {
     const detail = event.detail || {};
     if (detail.requestId != null && detail.requestId !== requestId) return;
     const analysis = detail.analysis;
@@ -1111,7 +1127,7 @@
       });
       respond("Не удалось передать намерение обработчику. Подробности записаны в консоль.");
     }
-  });
+  }
 
   window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
     const detail = event.detail || {};
@@ -1122,6 +1138,9 @@
       semanticAnalysisError: message
     });
     respond("Не удалось выполнить текущий этап семантического анализа: " + message);
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-turn-complete", {
+      detail: { requestId: detail.requestId ?? null }
+    }));
   });
 
   function isLiveViewCountQuestion(value) {
@@ -1508,6 +1527,14 @@
       corrections: correction.corrections || [],
       handoff: "knowcraft:assistant-corrected-message"
     });
+    const analysisCompleted = new Promise(resolve => {
+      const onComplete = completionEvent => {
+        if (completionEvent.detail?.requestId !== currentRequest) return;
+        window.removeEventListener("knowcraft:assistant-turn-complete", onComplete);
+        resolve();
+      };
+      window.addEventListener("knowcraft:assistant-turn-complete", onComplete);
+    });
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-corrected-message", {
       detail: {
         text: understoodQuestion,
@@ -1516,6 +1543,9 @@
         receivedAt
       }
     }));
+    // Keep compound-question collectors alive until the semantic route has
+    // finished producing its response for this corrected part.
+    await analysisCompleted;
     return;
   }
 

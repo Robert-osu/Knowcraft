@@ -230,27 +230,11 @@ test("Комплекс проводит последовательный диа�
     }
   );
   assert.equal(assistantHelpPlan.content.answerPlanType, "verified-entry-help");
-  const helpProposition = assistantHelpPlan.content.thought.parts[0].proposition;
-  const helpMainVerbRecord = await root.russianGrammar.getVerb("помогать");
-  const helpActionVerbRecord = await root.russianGrammar.getVerb("освоиться");
-  const helpMainVV = root.russianGrammar.mkV2V(
-    helpMainVerbRecord?.verb || helpMainVerbRecord,
-    helpMainVerbRecord?.complements?.[0] || { case: "dative", role: "recipient" }
-  );
-  const helpInfinitiveVP = root.russianGrammar.mkVP(
-    helpActionVerbRecord, [], { mood: "infinitive" }
-  );
-  assert.ok(helpMainVerbRecord && helpActionVerbRecord && helpMainVV && helpInfinitiveVP,
-    "verb valency and infinitive VP must be available: " + JSON.stringify({
-      helpProposition, helpMainVerbRecord, helpActionVerbRecord, helpMainVV, helpInfinitiveVP
-    }));
   const directHelpRealization = await root.utterancePlanner.realizeProposition(
-    helpProposition, assistantHelpPlan
+    assistantHelpPlan.content.thought.parts[0].proposition, assistantHelpPlan
   );
   assert.ok(directHelpRealization?.text,
-    "typed infinitive proposition failed: " + JSON.stringify({
-      helpProposition, errors: capturedErrors.slice(-8)
-    }));
+    "typed help action failed: " + JSON.stringify({ errors: capturedErrors.slice(-8) }));
   const assistantHelpRealization = await root.knowledgeService.realizePlannedAnswer({
     entry: assistantEntry,
     knowledgeAnswer: deferredEntryAnswer

@@ -471,7 +471,8 @@
       schema: "knowcraft.thought",
       version: 1,
       goal: "answer-information-request",
-      status: propositionTree ? "proof-grounded" : thoughtParts.length ? "fact-grounded" : "insufficient-grounding",
+      status: propositionTree ? "proof-grounded" : thoughtParts.length ? "fact-grounded"
+        : (hasHypotheses || hasConflicts) ? "epistemic-grounded" : "insufficient-grounding",
       question: {
         speechAct: analysis.discourse.speechAct,
         predicate: analysis.intent.predicate || null,

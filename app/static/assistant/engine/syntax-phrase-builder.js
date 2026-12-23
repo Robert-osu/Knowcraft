@@ -436,6 +436,17 @@
             if(adverb){adverbials.push(adverb);consumed.add(index);}
             continue;
           }
+          const instrumentalCandidate=nps.filter(np=>np.start===index&&np.grammaticalCase==="instrumental"
+            &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(tokenIndex=>consumed.has(tokenIndex)))
+            .sort((left,right)=>right.score-left.score)[0];
+          if(instrumentalCandidate&&!grammar.matchesParticipleAgent(instrumentalCandidate.tree)){
+            const instrumentalAdv=grammar.mkInstrumentalAdv(instrumentalCandidate.tree);
+            if(instrumentalAdv){
+              adverbials.push(instrumentalAdv);
+              for(let tokenIndex=instrumentalCandidate.start;tokenIndex<=instrumentalCandidate.end;tokenIndex++)consumed.add(tokenIndex);
+              continue;
+            }
+          }
           if(!grammar.getPrepositionCases(surface)?.length)continue;
           const choices=nps.filter(np=>np.start===index+1
             &&grammar.matchesPreposition(surface,np.grammaticalCase)

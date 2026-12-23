@@ -68,7 +68,7 @@
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
-    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-47", "semantic"],
+    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-48", "semantic"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
@@ -101,7 +101,7 @@
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-2", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-3", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-2", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-4", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-5", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-5", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
@@ -128,12 +128,6 @@
       src: "/static/assistant/engine/embedding-worker.js",
       owner: "semantic-search.js",
       loading: "по требованию при запуске семантического поиска"
-    },
-    {
-      id: "dialog-manager",
-      src: "/static/assistant/engine/dialog-manager.js",
-      owner: null,
-      loading: "не включён в основной порядок; публичный контракт и потребители требуют сверки"
     },
   ];
 

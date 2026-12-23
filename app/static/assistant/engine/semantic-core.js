@@ -94,7 +94,10 @@
 
     await root.morphologyEngine.loadLexicon();
     const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
-    const tokens = await buildTokens(lexicalAnalysis);\n    const dialogueIntent = semanticDialogueIntents.resolve({ text, tokens });\n\n    const semanticSyntax = await semanticSyntaxIntegration.resolve(
+    const tokens = await buildTokens(lexicalAnalysis);
+    const dialogueIntent = semanticDialogueIntents.resolve({ text, tokens });
+
+    const semanticSyntax = await semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, root.conversationMemory?.getContext?.() || {}
     );
     const {
@@ -109,8 +112,18 @@
       imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
       previousAssistant, latestTurn, pendingPrompt, pendingPromptResponse, topicReturn, intent
     } = discourseAnalysis;
+    const intentForDialogue = dialogueIntent.type === "assistant_capabilities_request"
+      ? {
+          ...intent,
+          id: "dialogue:assistant-capabilities",
+          status: "resolved",
+          action: "generate_communicative_response",
+          predicate: { lemma: "describe", partOfSpeech: "dialogue-act" },
+          missingArguments: []
+        }
+      : intent;
     const dialogueResolution = await semanticDialogueResolution.resolve({
-      text, intent, context, pendingPromptResponse, pendingPrompt, tokens, discourse, options
+      text, intent: intentForDialogue, context, pendingPromptResponse, pendingPrompt, tokens, discourse, options
     });
     const {
       contextualIntent, reference, unresolvedReferences, pendingTask, taskResolution
@@ -148,6 +161,7 @@
       syntax: syntaxResult,
       discourse,
       intent: contextualIntent,
+      dialogueIntent,
       taskResolution,
       // Parser coverage and lexical alternatives are diagnostics, not user errors.
       semanticAmbiguities,

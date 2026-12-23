@@ -275,7 +275,7 @@
                     &&(frame.preposition||frame.category==="PP"
                       ||!grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length)
                     &&!overlaps(np,base.start,base.end)
-                    &&!assignment.blocked.has(np.start))
+                    &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(index=>assignment.blocked.has(index)))
                     .sort((left,right)=>left.start-right.start||right.score-left.score);
                   for(const candidate of candidates){
                     let phrase=candidate.tree,prepText=null;

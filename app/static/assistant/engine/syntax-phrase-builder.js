@@ -167,7 +167,9 @@
               if (reading.partOfSpeech !== "verb" || features.form !== "participle" || features.short) continue;
               const verb = await buildVerb(reading.lemma, grammar, morphology, features);
               if (!verb) continue;
-              const frames = verb.complements || [];
+              const frames = (verb.complements || []).filter(frame =>
+                !(features.participleForm?.startsWith("passive") && frame?.case === "accusative")
+              );
               const dependentOptions = [];
               for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
                 const frame = frames[frameIndex];
@@ -196,7 +198,8 @@
                   selected = { phrase, start: candidate.start - (prepText ? 1 : 0), end: candidate.end };
                   break;
                 }
-                if (selected) dependentOptions.push(selected);
+                if (!selected) break;
+                dependentOptions.push(selected);
               }
               const participle = grammar.mkParticiple(verb, {
                 form: features.participleForm,

@@ -68,10 +68,10 @@
       return {segments,trailingParticipleComma};
     }
 
-    function antecedentAgreementMatches(np,{number="singular",gender=null,genders=null,grammaticalCase=null,animate=null}={}) {
+    function antecedentAgreementMatches(np,{number=null,gender=null,genders=null,grammaticalCase=null,animate=null}={}) {
       if(np?.category!=="NP")return false;
       const agreement=np.agreement||{};
-      if((agreement.number||"singular")!==number)return false;
+      if(number&&(agreement.number||"singular")!==number)return false;
       const allowedGenders=genders||(gender?[gender]:[]);
       if(number!=="plural"&&allowedGenders.length&&agreement.gender&&!allowedGenders.includes(agreement.gender))return false;
       if(grammaticalCase==="accusative"&&typeof animate==="boolean"&&Boolean(np.animate)!==animate)return false;

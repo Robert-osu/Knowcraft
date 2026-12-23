@@ -140,9 +140,12 @@
       };
     }
     const tokens = analysis?.lexical?.tokens || [];
-    if (tokens.length !== 1) return null;
-    const incoming = tokens[0].candidates?.find(candidate =>
-      candidate.partOfSpeech === "interjection");
+    // A greeting may include punctuation and a vocative ("Привет, Комплекс!").
+    // The discourse analyzer already establishes the greeting act; locate its
+    // lexical interjection anywhere in the token sequence instead of requiring
+    // a one-token utterance.
+    const incoming = tokens.flatMap(token => token.candidates || [])
+      .find(candidate => candidate.partOfSpeech === "interjection");
     if (!incoming) return null;
 
     const morphology = root.morphologyEngine;

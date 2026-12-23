@@ -41,7 +41,7 @@
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-communicative-realizer-1", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-1", "dialogue"],
-    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-knowledge-response-1", "dialogue"],
+    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-2-vocative-greetings", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-1", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-3", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-candidate-ranking-3", "input"],

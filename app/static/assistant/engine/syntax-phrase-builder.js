@@ -163,8 +163,8 @@
                             for (const agent of [null, ...agentCandidates]) {
                               const blocked = new Set(assignment.blocked);
                               if (agent) for (let tokenIndex = agent.start; tokenIndex <= agent.end; tokenIndex++) blocked.add(tokenIndex);
-                              const adjuncts = collectParticipleAdverbials(tokens, candidateSets, availablePhrases,
-                                grammar, blocked, index + 1, headIndex - 1);
+                              for (const adjuncts of collectParticipleAdverbials(tokens, candidateSets, availablePhrases,
+                                grammar, blocked, index + 1, headIndex - 1)) {
                               const modifier = grammar.mkParticiple(participleVerb, {
                                 form: participleForm, short: false,
                                 agreement: { case: grammaticalCase, number, gender },
@@ -173,6 +173,7 @@
                                 ...(agent ? { agent: agent.tree } : {})
                               });
                               if (modifier) modifierOptions.push(modifier);
+                              }
                               if (modifierOptions.length >= maxModifierVariants) break;
                             }
                             if (modifierOptions.length >= maxModifierVariants) break;
@@ -326,7 +327,7 @@
               for(let tokenIndex=base.start;tokenIndex<=base.end;tokenIndex++)blocked.add(tokenIndex);
               for(const item of dependentOptions)for(let tokenIndex=item.start;tokenIndex<=item.end;tokenIndex++)blocked.add(tokenIndex);
               if(agent)for(let tokenIndex=agent.start;tokenIndex<=agent.end;tokenIndex++)blocked.add(tokenIndex);
-              const adjuncts=collectParticipleAdverbials(tokens,candidateSets,basePhrases,grammar,blocked,participleIndex+1);
+              for(const adjuncts of collectParticipleAdverbials(tokens,candidateSets,basePhrases,grammar,blocked,participleIndex+1)){
               const participle = grammar.mkParticiple(verb, {
                 form: features.participleForm,
                 short: false,
@@ -353,6 +354,7 @@
                 participleIndex, agentIndex: agent?.start ?? null
               });
               attachedCount++;
+              }
               }
               }
             }

@@ -183,6 +183,8 @@
                 const requiredCase = frame.case || (frame.category === "PP" ? "prepositional" : "accusative");
                 const candidates = basePhrases.filter(np => np.start > participleIndex
                   && np.grammaticalCase === requiredCase
+                  && (frame.preposition || frame.category === "PP"
+                    || !grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length)
                   && !overlaps(np, base.start, base.end)
                   && !dependentOptions.some(item => overlaps(np, item.start, item.end)))
                   .sort((left, right) => left.start - right.start || right.score - left.score);
@@ -209,6 +211,7 @@
               }
               const agentCandidates = features.participleForm?.startsWith("passive")
                 ? basePhrases.filter(np => np.grammaticalCase === "instrumental"
+                  && !grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length
                   && Math.abs(np.start - participleIndex) <= 4
                   && !overlaps(np, base.start, base.end)
                   && !dependentOptions.some(item => overlaps(np, item.start, item.end)))

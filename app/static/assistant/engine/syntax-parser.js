@@ -20,21 +20,11 @@
     "вы": ["вы", ["nominative"]], "вас": ["вы", ["genitive", "accusative"]], "вам": ["вы", ["dative"]], "вами": ["вы", ["instrumental"]],
     "они": ["они", ["nominative"]], "их": ["они", ["genitive", "accusative"]], "им": ["они", ["dative"]], "ими": ["они", ["instrumental"]]
   });
-  const PREPOSITIONS = Object.freeze({
-    "в": ["accusative", "prepositional"], "во": ["accusative", "prepositional"],
-    "на": ["accusative", "prepositional"], "к": ["dative"], "ко": ["dative"],
-    "с": ["genitive", "instrumental"], "со": ["genitive", "instrumental"],
-    "из": ["genitive"], "изо": ["genitive"], "от": ["genitive"], "до": ["genitive"],
-    "у": ["genitive"], "для": ["genitive"], "без": ["genitive"], "около": ["genitive"],
-    "о": ["prepositional"], "об": ["prepositional"], "обо": ["accusative", "prepositional"], "за": ["accusative", "instrumental"],
-    "при": ["prepositional"], "по": ["dative", "prepositional"], "над": ["instrumental"],
-    "под": ["instrumental", "accusative"], "перед": ["instrumental"], "между": ["instrumental"]
-  });
   const ADVERBS = new Set(["сегодня", "вчера", "завтра", "здесь", "там", "туда", "оттуда", "сейчас", "теперь", "потом", "быстро", "медленно", "хорошо", "плохо", "вместе", "дома", "снова", "уже", "еще", "очень", "почти", "часто", "редко", "всегда", "никогда", "тоже", "также"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
 
   const syntaxPhraseBuilder = root.SyntaxPhraseBuilder?.create({
-    normalize, CASES, PRONOUN_FORMS, PREPOSITIONS, ADVERBS
+    normalize, CASES, PRONOUN_FORMS, ADVERBS
   });
   if (!syntaxPhraseBuilder) throw new Error("Syntax phrase builder module is unavailable.");
   const agreementScore = (subject, features) => root.russianGrammar?.scoreSubjectPredicateAgreement(

@@ -50,29 +50,18 @@
     let assistantCloseButton = null;
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
-    let assistantAnimationEnabled = false;
-    let assistantSpeechActive = false;
-    let assistantSpeechHasProgress = false;
-    let assistantSpeechProgress = 0;
+    let assistantPresentation = null;
     let assistantHolderPositionChanged = false;
-    let assistantAnimationElapsed = 0;
-    let assistantAnimationLastTime = null;
-    let assistantAnimationRaf = 0;
-    let assistantMessageCharacters = [];
-    const assistantAnimationDuration = 5000;
-    const assistantTypingInterval = 36;
     const assistantHolderOriginalPosition = holder.style.position;
     const assistantColumns = 6;
     const assistantFrameCount = 60;
 
     function renderAssistantFrame(frame) {
-      if (!assistantSprite) return;
-      const safeFrame = Math.max(0, Math.min(assistantFrameCount - 1, frame));
-      const column = safeFrame % assistantColumns;
-      const row = Math.floor(safeFrame / assistantColumns);
-      const x = (column / (assistantColumns - 1)) * 100;
-      const y = (row / 9) * 100;
-      assistantSprite.style.backgroundPosition = `${x}% ${y}%`;
+      assistantPresentation?.setFrame(frame);
+    }
+
+    function syncAssistantAnimation() {
+      assistantPresentation?.sync();
     }
 
     function setAssistantDialogVisible(visible) {
@@ -84,12 +73,7 @@
     function setAssistantThinking(thinking) {
       if (!assistantDialogText) return;
       if (thinking) {
-        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
-        assistantAnimationRaf = 0;
-        assistantAnimationLastTime = null;
-        assistantAnimationElapsed = 0;
-        assistantAnimationEnabled = false;
-        assistantMessageCharacters = [];
+        assistantPresentation?.stop();
         assistantDialogText.classList.add("is-thinking");
         assistantDialogText.replaceChildren(document.createTextNode("Думаю"));
         const dots = document.createElement("span");
@@ -147,164 +131,19 @@
       }
     }
 
-    function syncAssistantAnimation() {
-      if (!assistantSprite) return;
-      const shouldPause = Boolean(
-        !assistantAnimationEnabled || assistantWidget?.hidden || document.hidden || !assistantWorldActive
-      );
-      assistantSprite.classList.toggle("is-paused", shouldPause);
-
-      if (shouldPause) {
-        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
-        assistantAnimationRaf = 0;
-        assistantAnimationLastTime = null;
-        return;
-      }
-      if (!assistantAnimationRaf) {
-        assistantAnimationRaf = requestAnimationFrame(advanceAssistantSequence);
-      }
-    }
-
-    function advanceAssistantSequence(timestamp) {
-      assistantAnimationRaf = 0;
-      if (
-        !assistantAnimationEnabled ||
-        assistantWidget?.hidden ||
-        document.hidden ||
-        !assistantWorldActive
-      ) {
-        assistantAnimationLastTime = null;
-        return;
-      }
-
-      if (assistantAnimationLastTime === null) assistantAnimationLastTime = timestamp;
-      const delta = Math.max(0, timestamp - assistantAnimationLastTime);
-      assistantAnimationLastTime = timestamp;
-      assistantAnimationElapsed += delta;
-
-      const visibleCharacters = assistantSpeechActive
-        ? (assistantSpeechHasProgress
-          ? Math.floor(assistantMessageCharacters.length * assistantSpeechProgress)
-          : 0)
-        : Math.min(
-          assistantMessageCharacters.length,
-          Math.floor(assistantAnimationElapsed / assistantTypingInterval)
-        );
-      assistantDialogText.textContent = assistantMessageCharacters.slice(0, visibleCharacters).join("");
-      assistantDialogText.scrollTop = assistantDialogText.scrollHeight;
-
-      if (visibleCharacters >= assistantMessageCharacters.length && !assistantSpeechActive) {
-        renderAssistantFrame(assistantFrameCount - 1);
-        assistantAnimationEnabled = false;
-        assistantAnimationLastTime = null;
-        assistantSprite.classList.add("is-paused");
-        return;
-      }
-
-      const cycleProgress = (assistantAnimationElapsed % assistantAnimationDuration) / assistantAnimationDuration;
-      const frame = Math.floor(cycleProgress * assistantFrameCount);
-      renderAssistantFrame(frame);
-      assistantAnimationRaf = requestAnimationFrame(advanceAssistantSequence);
-    }
-
-    function setAssistantAnimationEnabled(enabled) {
-      assistantAnimationEnabled = Boolean(enabled);
-      syncAssistantAnimation();
-    }
-
     function handleAssistantAnimationToggle(event) {
       if (typeof event.detail?.enabled === "boolean") {
-        setAssistantAnimationEnabled(event.detail.enabled);
+        assistantPresentation?.setAnimationEnabled(event.detail.enabled);
       }
-    }
-
-    function setAssistantMessage(message, visible = true) {
-      if (!assistantDialog || !assistantDialogText) return;
-      assistantDialogText.classList.remove("is-thinking");
-      const fullText = String(message ?? "");
-      assistantMessageCharacters = Array.from(fullText);
-      if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
-      assistantAnimationRaf = 0;
-      assistantAnimationLastTime = null;
-      assistantAnimationElapsed = 0;
-      assistantAnimationEnabled = false;
-      const shouldShowDialog = Boolean(visible && fullText.trim());
-      setAssistantDialogVisible(shouldShowDialog);
-
-      if (!shouldShowDialog) {
-        assistantDialogText.textContent = "";
-        renderAssistantFrame(0);
-        syncAssistantAnimation();
-        return;
-      }
-
-      assistantDialogText.textContent = "";
-      renderAssistantFrame(0);
-      // Wait for the audio element's "playing" event before animating the sprite.
-      syncAssistantAnimation();
-    }
-
-    function handleAssistantSpeechStart() {
-      assistantSpeechActive = true;
-      assistantSpeechHasProgress = false;
-      assistantSpeechProgress = 0;
-      if (assistantMessageCharacters.length) {
-        assistantAnimationEnabled = true;
-        syncAssistantAnimation();
-      }
-    }
-
-    function handleAssistantSpeechProgress(event) {
-      const progress = Number(event.detail?.progress);
-      if (!assistantSpeechActive || !Number.isFinite(progress)) return;
-      assistantSpeechHasProgress = true;
-      assistantSpeechProgress = Math.max(0, Math.min(1, progress));
-    }
-
-    function handleAssistantSpeechEnd(event) {
-      assistantSpeechActive = false;
-      if (event.detail?.cancelled) {
-        assistantSpeechHasProgress = false;
-        assistantSpeechProgress = 0;
-        assistantAnimationEnabled = false;
-        assistantAnimationLastTime = null;
-        syncAssistantAnimation();
-        return;
-      }
-
-      if (event.detail?.error) {
-        assistantSpeechHasProgress = false;
-        assistantSpeechProgress = 0;
-        assistantAnimationElapsed = 0;
-        assistantAnimationEnabled = assistantMessageCharacters.length > 0;
-        syncAssistantAnimation();
-        return;
-      }
-
-      assistantSpeechHasProgress = true;
-      assistantSpeechProgress = 1;
-      if (assistantDialogText) {
-        assistantDialogText.textContent = assistantMessageCharacters.join("");
-        assistantDialogText.scrollTop = assistantDialogText.scrollHeight;
-      }
-      assistantAnimationEnabled = false;
-      assistantAnimationLastTime = null;
-      if (assistantSprite) {
-        renderAssistantFrame(assistantFrameCount - 1);
-        assistantSprite.classList.add("is-paused");
-      }
-      syncAssistantAnimation();
     }
 
     function handleAssistantMessage(event) {
       if (typeof event.detail?.text === "string") {
-        setAssistantMessage(event.detail.text, event.detail.visible !== false);
+        assistantDialogText?.classList.remove("is-thinking");
+        setAssistantDialogVisible(event.detail.visible !== false && Boolean(event.detail.text.trim()));
       } else if (typeof event.detail?.visible === "boolean" && assistantDialogGroup) {
         setAssistantDialogVisible(event.detail.visible);
-        if (!event.detail.visible) {
-          assistantAnimationEnabled = false;
-          syncAssistantAnimation();
-        }
+        if (!event.detail.visible) assistantPresentation?.stop();
       }
     }
 
@@ -875,7 +714,7 @@
           if (option.id === "repeat") {
             // The initial greeting may not have been stored yet.
             // Repeating an empty message must never hide the dialog.
-            const previousMessage = assistantMessageCharacters.join("").trim();
+            const previousMessage = assistantPresentation?.getText?.().trim() || "";
             window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
               detail: { text: previousMessage || "Привет! Я рядом, если понадобится помощь." }
             }));
@@ -1000,12 +839,9 @@
       assistantCloseButton.title = "Закрыть диалог";
       assistantCloseButton.addEventListener("click", () => {
         setAssistantDialogVisible(false);
-        assistantAnimationEnabled = false;
+        assistantPresentation?.stop();
         if (assistantThoughtPollTimer) window.clearInterval(assistantThoughtPollTimer);
         assistantThoughtPollTimer = 0;
-        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
-        assistantAnimationRaf = 0;
-        assistantAnimationLastTime = null;
         renderAssistantFrame(assistantFrameCount - 1);
         syncAssistantAnimation();
       });
@@ -1041,13 +877,23 @@
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
       holder.append(assistantWidget);
+      const createPresentation = window.KnowcraftAssistantPresentation?.create;
+      if (typeof createPresentation !== "function") {
+        throw new Error("Не загружен координатор анимации Комплекса.");
+      }
+      assistantPresentation = createPresentation({
+        textElement: assistantDialogText,
+        spriteElement: assistantSprite,
+        frameCount: assistantFrameCount,
+        columns: assistantColumns,
+        duration: 5000,
+        typingInterval: 36,
+        isVisible: () => Boolean(assistantWidget && !assistantWidget.hidden && !document.hidden && assistantWorldActive)
+      });
       syncAssistantAnimation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
       window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
-      window.addEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
-      window.addEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
-      window.addEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       loadAssistantThoughtResults();
       assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 2500);
@@ -1720,10 +1566,8 @@
         window.removeEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
         window.removeEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
         window.removeEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
-        assistantAnimationEnabled = false;
-        if (assistantAnimationRaf) cancelAnimationFrame(assistantAnimationRaf);
-        assistantAnimationRaf = 0;
-        assistantAnimationLastTime = null;
+        assistantPresentation?.destroy();
+        assistantPresentation = null;
         assistantWidget?.remove();
         assistantSpriteStyle?.remove();
         if (assistantHolderPositionChanged && holder.style.position === "relative") {

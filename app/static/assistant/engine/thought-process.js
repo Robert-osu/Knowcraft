@@ -6,7 +6,7 @@
     "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis", "relation-scope-review",
     "cross-source-comparison", "cross-source-association", "source-convergence-analysis",
     "explanatory-model-building", "counterexample-search", "alternative-explanation-generation",
-    "explanatory-model-revision"];
+    "explanatory-model-revision", "research-question-generation", "inquiry-prioritization"];
   function process(input = {}) {
     const claims = Array.isArray(input.claims) ? input.claims.slice(0, 64) : [];
     if (!root.ThoughtMethodRegistry || !root.ThoughtEvaluation || !root.KnowledgeConsolidation) {
@@ -15,13 +15,19 @@
     const methods = root.ThoughtMethodRegistry.createMethods();
     const context = { claims, provenance: input.provenance || {}, previousThoughts: Array.isArray(input.previousThoughts) ? input.previousThoughts : [] };
     const candidates = [];
-    for (const name of METHODS) {
+    for (const name of METHODS.filter(item => item !== "inquiry-prioritization")) {
       const method = methods[name];
       if (typeof method !== "function") continue;
       const result = method(context);
       if (Array.isArray(result)) candidates.push(...result.filter(Boolean));
     }
-    const evaluated = candidates.map(record => root.ThoughtEvaluation.evaluate(record, claims));
+    const prioritized = methods["inquiry-prioritization"]?.({ ...context, candidates }) || [];
+    const inquiryIds = new Set(prioritized.map(item => item.id));
+    const prepared = candidates.filter(item => item.kind !== "inquiry-question" || !inquiryIds.has(item.id));
+    prepared.push(...prioritized);
+    const evaluated = prepared.map(record => root.ThoughtEvaluation.evaluate(record, claims));
+    evaluated.sort((a, b) => (b.inquiry_priority ?? -1) - (a.inquiry_priority ?? -1)
+      || b.quality_score - a.quality_score);
     const records = root.KnowledgeConsolidation.consolidate(evaluated, 40);
     return {
       schema: "knowcraft.thought-process.v1",

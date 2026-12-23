@@ -48,6 +48,11 @@ class BookThoughtRecord(BaseModel):
     revision_status: str = Field(default="", max_length=40)
     new_fact_ids: list[str] = Field(default_factory=list, max_length=20)
     counterexample_fact_ids: list[str] = Field(default_factory=list, max_length=20)
+    inquiry_priority: float = Field(default=-1.0, ge=-1.0, le=1.0)
+    priority_factors: dict = Field(default_factory=dict)
+    target_channels: list[str] = Field(default_factory=list, max_length=3)
+    target_fact_ids: list[str] = Field(default_factory=list, max_length=20)
+    question_type: str = Field(default="", max_length=80)
 
 
 class BookAnalysisSubmission(BaseModel):
@@ -435,13 +440,14 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                            "relation-scope-review", "cross-source-comparison",
                            "cross-source-association", "source-convergence-analysis",
                            "explanatory-model-building", "counterexample-search",
-                           "alternative-explanation-generation", "explanatory-model-revision"}
+                           "alternative-explanation-generation", "explanatory-model-revision",
+                           "research-question-generation", "inquiry-prioritization"}
         allowed_kinds = {"interpretation", "association", "open-question", "hypothesis",
                          "thought-experiment", "synthesis", "inference-candidate", "analogy",
                          "knowledge-gap", "scope-check", "cross-source-comparison",
                          "cross-source-association", "source-convergence", "explanatory-model",
                          "counterexample-candidate", "alternative-explanation",
-                         "model-revision"}
+                         "model-revision", "inquiry-question"}
         thought_path = ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")
         try:
             thought_data = json.loads(thought_path.read_text(encoding="utf-8")) if thought_path.exists() else {
@@ -487,6 +493,11 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                 "revision_status": thought.revision_status,
                 "new_fact_ids": thought.new_fact_ids,
                 "counterexample_fact_ids": thought.counterexample_fact_ids,
+                "inquiry_priority": thought.inquiry_priority,
+                "priority_factors": thought.priority_factors,
+                "target_channels": thought.target_channels,
+                "target_fact_ids": thought.target_fact_ids,
+                "question_type": thought.question_type,
                 "quality_score": quality_score,
                 "quality_score_meaning": "traceability_and_structure_not_truth",
                 "retained": quality_score >= 0.55,

@@ -332,6 +332,89 @@
         }
         return output;
       },
+      "research-question-generation"({ claims, previousThoughts = [] }) {
+        const output = [];
+        const priorModels = previousThoughts.filter(item =>
+          item.method === "explanatory-model-building" && item.kind === "explanatory-model");
+        for (const model of priorModels.slice(-8)) {
+          const components = Array.isArray(model.model_components) ? model.model_components : [];
+          const factIds = components.map(item => item.fact_id).filter(Boolean);
+          const channels = [...new Set(components.map(item => item.channel).filter(Boolean))];
+          const terms = components.flatMap(item => [item.subject, item.object])
+            .map(value => normalize(value).toLocaleLowerCase("ru")).filter(Boolean);
+          const related = claims.filter(item => terms.includes(normalize(item.subject).toLocaleLowerCase("ru"))
+            || terms.includes(normalize(item.object).toLocaleLowerCase("ru")));
+          const sourceClaims = related.length ? related.slice(0, 8) : claims.filter(item =>
+            components.some(component => normalize(component.predicate).toLocaleLowerCase("ru")
+              === normalize(item.predicate).toLocaleLowerCase("ru"))).slice(0, 8);
+          if (!sourceClaims.length) continue;
+          const modelLabel = normalize(model.content).slice(0, 220);
+          const question = "Какие условия, ограничения или промежуточные механизмы необходимы, чтобы объяснительная модель «"
+            + modelLabel + "» действительно работала? Какие наблюдения могли бы показать границы её применимости?";
+          output.push(artifact("research-question-generation", "inquiry-question", "open-question",
+            question, sourceClaims, "Вопрос выведен из явно сохранённой модели и направлен на проверку её области применимости.",
+            [String(model.id || "")], {
+              question_type: "model-scope-and-mechanism",
+              model_signature: String(model.model_signature || ""),
+              target_channels: channels,
+              target_fact_ids: [...new Set([...factIds, ...related.map(item => item.fact_id).filter(Boolean)])].slice(0, 20)
+            }));
+        }
+        const unresolved = previousThoughts.filter(item =>
+          ["knowledge-gap", "counterexample-candidate", "model-revision", "scope-check"].includes(item.kind));
+        for (const thought of unresolved.slice(-8)) {
+          const related = claims.filter(item => (thought.source_indexes || []).includes(item.sentence_index)
+            || (thought.provenance?.source_fact_ids || []).includes(item.fact_id)
+            || (thought.new_fact_ids || []).includes(item.fact_id)
+            || (thought.counterexample_fact_ids || []).includes(item.fact_id));
+          if (!related.length) continue;
+          const kind = thought.kind === "counterexample-candidate" ? "counterexample-follow-up"
+            : thought.kind === "model-revision" ? "model-revision-follow-up" : "knowledge-gap-follow-up";
+          output.push(artifact("research-question-generation", "inquiry-question", "open-question",
+            "Какое дополнительное наблюдение или уточнение позволит разрешить вопрос: «"
+              + normalize(thought.content).slice(0, 300) + "»? Нужно определить условия, при которых возможные объяснения различаются.",
+            related.slice(0, 6), "Вопрос продолжает ранее зафиксированную нерешённую мысль и связан с исходными утверждениями.",
+            [String(thought.id || "")], {
+              question_type: kind,
+              target_channels: [...new Set(related.map(item => item.source?.channel).filter(Boolean))],
+              target_fact_ids: related.map(item => item.fact_id).filter(Boolean).slice(0, 20)
+            }));
+          if (output.length >= 12) break;
+        }
+        return output.slice(0, 12);
+      },
+      "inquiry-prioritization"({ claims, candidates = [] }) {
+        const questions = candidates.filter(item => item?.kind === "inquiry-question");
+        const claimById = new Map(claims.filter(item => item.fact_id).map(item => [item.fact_id, item]));
+        const ranked = questions.map(item => {
+          const ids = Array.isArray(item.target_fact_ids) ? item.target_fact_ids : [];
+          const linked = ids.map(id => claimById.get(id)).filter(Boolean);
+          const channels = new Set(linked.map(claim => claim.source?.channel).filter(Boolean));
+          const relatedConcepts = new Set(linked.flatMap(claim => [claim.subject, claim.object])
+            .map(value => normalize(value).toLocaleLowerCase("ru")).filter(Boolean));
+          const hasCounterexample = /контрпример|разные значения|расхожд/u.test(item.content);
+          const hasRevision = item.question_type === "model-revision-follow-up";
+          const coverage = Math.min(1, relatedConcepts.size / 5);
+          const diversity = Math.min(1, channels.size / 3);
+          const evidenceAvailability = linked.length ? Math.min(1, linked.length / 4) : 0;
+          const impact = hasRevision || hasCounterexample || item.question_type === "model-scope-and-mechanism" ? 1 : 0.65;
+          const score = Math.min(1, 0.35 * impact + 0.25 * evidenceAvailability
+            + 0.20 * diversity + 0.20 * coverage);
+          return {
+            ...item,
+            inquiry_priority: Number(score.toFixed(3)),
+            priority_factors: {
+              potential_model_impact: Number(impact.toFixed(2)),
+              available_evidence: Number(evidenceAvailability.toFixed(2)),
+              source_diversity: Number(diversity.toFixed(2)),
+              concept_coverage: Number(coverage.toFixed(2))
+            },
+            target_channels: [...new Set([...(item.target_channels || []), ...channels])],
+            target_fact_ids: [...new Set(ids)].slice(0, 20)
+          };
+        });
+        return ranked.sort((a, b) => b.inquiry_priority - a.inquiry_priority);
+      },
       reflection({ claims, previousThoughts = [] }) {
         const output = claims.slice(0, 3).map(claim => artifact("reflection", "open-question", "open-question",
           "Открытый вопрос к утверждению «" + claim.subject + " — " + claim.predicate + " — "

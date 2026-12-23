@@ -4,6 +4,19 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
   function createRussianGrammarAdjectives({ node, normalize, validCase, mkNP }) {
+      function matchesAdjectiveAgreement(reading, grammaticalCase, number, gender) {
+        const variants = Array.isArray(reading?.features?.variants) && reading.features.variants.length
+          ? reading.features.variants : [reading?.features || {}];
+        return variants.some(features => {
+          const cases = Array.isArray(features.cases) ? features.cases : features.case ? [features.case] : [];
+          if (cases.length && !cases.includes(grammaticalCase)) return false;
+          const numbers = Array.isArray(features.numbers) ? features.numbers : features.number ? [features.number] : [];
+          if (numbers.length && !numbers.includes(number)) return false;
+          const genders = Array.isArray(features.genders) ? features.genders : features.gender ? [features.gender] : [];
+          if (genders.length && number !== "plural" && !genders.includes(gender)) return false;
+          return true;
+        });
+      }
       function mkA(lemma) {
       return lemma ? node("A", { lemma: normalize(lemma) }) : null;
     }
@@ -109,7 +122,7 @@
   
 
     return Object.freeze({
-      mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA,
+      matchesAdjectiveAgreement, mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA,
       mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP,
       mkPositAdvAdj, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj,
       mkAdnCAdv, mkComp

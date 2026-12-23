@@ -11,7 +11,7 @@
         if (complements.some((item, index) => {
           const frame = frames[index], expected = frame.category || "NP";
           if (item?.category !== expected && !(["IP", "RP"].includes(item?.category) && expected === "NP")) return true;
-          if (expected === "NP" && item?.caseExplicit && item.grammaticalCase !== frame.case) return true;
+          if (expected === "NP" && frame.case && item?.caseExplicit && item.grammaticalCase !== frame.case) return true;
           return false;
         })) return null;
         const lexicalVerb = verb.category === "V" ? verb : verb.verb;

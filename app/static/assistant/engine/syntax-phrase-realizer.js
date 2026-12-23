@@ -240,6 +240,12 @@
           if(!text)return null;
           dependents.push(text);
         }
+        if(participle.agent){
+          if(typeof grammar?.matchesParticipleAgent!=="function"||!grammar.matchesParticipleAgent(participle.agent))return null;
+          const agent=await grammar.realizeNP(participle.agent,"instrumental");
+          if(!agent)return null;
+          dependents.push(agent);
+        }
         return [base,...dependents].join(" ");
       }
     

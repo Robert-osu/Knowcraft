@@ -31,7 +31,7 @@
       adverbials: Object.freeze(adverbials.slice()),
       extended: Boolean(extended),
       short: Boolean(options.short),
-      features: normalizeFeatures({ voice: form.startsWith("active") ? "active" : "passive" })
+      features: normalizeFeatures({ ...(options.agreement || {}), voice: form.startsWith("active") ? "active" : "passive" })
     });
   }
   function mkGerund(verb, options = {}) {

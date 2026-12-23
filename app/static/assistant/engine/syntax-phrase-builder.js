@@ -239,7 +239,7 @@
         // The parser only finds lexical spans and arguments; agreement and
         // government remain owned by the grammar.
         const basePhrases = result.slice();
-        const participleLimit = Math.max(1, Math.min(8, Number(options.maxParticipleCandidates) || 4));
+        const participleLimit = Math.max(1, Math.min(24, Number(options.maxParticipleCandidates) || 12));
         for (const base of basePhrases) {
           let attachedCount = 0;
           const headIndex = base.headIndex ?? base.end;
@@ -260,39 +260,46 @@
               const frames = (verb.complements || []).filter(frame =>
                 !(features.participleForm?.startsWith("passive") && frame?.case === "accusative")
               );
-              const dependentOptions = [];
+              let dependentAssignments=[{items:[],blocked:new Set()}];
               for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
                 const frame = frames[frameIndex];
                 if (!["NP", "PP"].includes(frame.category || "NP")) continue;
                 const requiredCase = frame.case || (frame.category === "PP" ? "prepositional" : "accusative");
-                const candidates = basePhrases.filter(np => np.start > participleIndex
-                  && np.grammaticalCase === requiredCase
-                  && (frame.preposition || frame.category === "PP"
-                    || !grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length)
-                  && !overlaps(np, base.start, base.end)
-                  && !dependentOptions.some(item => overlaps(np, item.start, item.end)))
-                  .sort((left, right) => left.start - right.start || right.score - left.score);
-                let selected = null;
-                for (const candidate of candidates) {
-                  let phrase = candidate.tree, prepText = null;
-                  if (frame.preposition || frame.category === "PP") {
-                    const prepIndex = candidate.start - 1;
-                    prepText = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
-                    const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition])
-                      .filter(Boolean).map(normalize);
-                    if (prepIndex <= participleIndex || !grammar.matchesPreposition(prepText, requiredCase)
-                      || (expected.length && !grammar.matchesPrepositionForm(expected, prepText))) continue;
-                    const prep = grammar.mkPrep(String(tokens[prepIndex]?.surface || prepText), requiredCase);
-                    phrase = prep && grammar.mkPP(prep, candidate.tree);
-                    if (!phrase) continue;
+                const nextAssignments=[];
+                for(const assignment of dependentAssignments){
+                  // Preserve a partial reading as well as every compatible
+                  // complement; the final GF constructor validates each branch.
+                  nextAssignments.push(assignment);
+                  const candidates=basePhrases.filter(np=>np.start>participleIndex
+                    &&np.grammaticalCase===requiredCase
+                    &&(frame.preposition||frame.category==="PP"
+                      ||!grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length)
+                    &&!overlaps(np,base.start,base.end)
+                    &&!assignment.blocked.has(np.start))
+                    .sort((left,right)=>left.start-right.start||right.score-left.score);
+                  for(const candidate of candidates){
+                    let phrase=candidate.tree,prepText=null;
+                    if(frame.preposition||frame.category==="PP"){
+                      const prepIndex=candidate.start-1;
+                      prepText=normalize(tokens[prepIndex]?.normalized||tokens[prepIndex]?.surface);
+                      const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
+                      if(prepIndex<=participleIndex||!grammar.matchesPreposition(prepText,requiredCase)
+                        ||(expected.length&&!grammar.matchesPrepositionForm(expected,prepText)))continue;
+                      const prep=grammar.mkPrep(String(tokens[prepIndex]?.surface||prepText),requiredCase);
+                      phrase=prep&&grammar.mkPP(prep,candidate.tree);
+                      if(!phrase)continue;
+                    }
+                    if(!grammar.matchesVerbComplementFrame(frame,phrase?.category==="PP"?phrase.phrase:phrase,prepText))continue;
+                    const item={phrase,start:candidate.start-(prepText?1:0),end:candidate.end};
+                    const blocked=new Set(assignment.blocked);
+                    for(let tokenIndex=item.start;tokenIndex<=item.end;tokenIndex++)blocked.add(tokenIndex);
+                    nextAssignments.push({items:[...assignment.items,item],blocked});
                   }
-                  if (!grammar.matchesVerbComplementFrame(frame, phrase?.category === "PP" ? phrase.phrase : phrase, prepText)) continue;
-                  selected = { phrase, start: candidate.start - (prepText ? 1 : 0), end: candidate.end };
-                  break;
                 }
-                if (!selected) break;
-                dependentOptions.push(selected);
+                dependentAssignments=nextAssignments.slice(-48);
               }
+              for(const assignment of dependentAssignments){
+                const dependentOptions=assignment.items;
               const agentCandidates = features.participleForm?.startsWith("passive")
                 ? basePhrases.filter(np => np.grammaticalCase === "instrumental"
                   && !grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length
@@ -302,7 +309,8 @@
                   .sort((left,right)=>Math.abs(left.start-participleIndex)-Math.abs(right.start-participleIndex)
                     ||right.score-left.score)
                 : [];
-              const agent = agentCandidates.find(candidate => grammar.matchesParticipleAgent(candidate.tree));
+              const agents = [null, ...agentCandidates.filter(candidate => grammar.matchesParticipleAgent(candidate.tree))];
+              for (const agent of agents) {
               const blocked=new Set([participleIndex]);
               for(let tokenIndex=base.start;tokenIndex<=base.end;tokenIndex++)blocked.add(tokenIndex);
               for(const item of dependentOptions)for(let tokenIndex=item.start;tokenIndex<=item.end;tokenIndex++)blocked.add(tokenIndex);
@@ -334,6 +342,8 @@
                 participleIndex, agentIndex: agent?.start ?? null
               });
               attachedCount++;
+              }
+              }
             }
           }
         }

@@ -118,7 +118,9 @@
                   np.start <= auxiliary.index && np.end >= auxiliary.index
                 )))
                 .map(np => ({ ...np, agreement: agreementScore(np, {
-                  tense: construction.tense === "past" ? "past" : "present",
+                  // Short participles are morphologically past even when the
+                  // Russian copula is omitted in the present tense.
+                  tense: "past",
                   number: features.number || auxiliaryNumber,
                   gender: features.gender || auxiliaryGender
                 }) }))

@@ -1,12 +1,38 @@
 (() => {
   "use strict";
+
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const MAX_SENTENCE_LENGTH = 420;
-  const IDLE_DELAY_MS = 1200;
+  const MAX_SENTENCES_PER_SLICE = 5;
+  const SLICE_PAUSE_MS = 8000;
+  const DIALOGUE_PAUSE_MS = 30000;
   const EMPTY_LIBRARY_DELAY_MS = 60000;
   const ERROR_RETRY_DELAY_MS = 30000;
-  let running = false, timer = null, cyclePromise = null;
-  let lastStatus = { state: "idle", bookId: null, processed: 0, claims: 0, error: null };
+  const WAIT_POLL_MS = 1000;
+
+  let running = false;
+  let timer = null;
+  let cyclePromise = null;
+  let dialoguePauseUntil = 0;
+  let currentChunk = null;
+  let currentBookId = null;
+  let currentSentenceIndex = 0;
+  let currentPropositions = [];
+  let currentParsedCount = 0;
+  let currentSentences = [];
+  let currentChunkMeta = null;
+  let currentChunkInFlight = false;
+
+  let lastStatus = {
+    state: "idle", bookId: null, processed: 0, claims: 0, error: null
+  };
+
+  function publishStatus(state, extra = {}) {
+    lastStatus = { ...lastStatus, ...extra, state };
+    window.dispatchEvent(new CustomEvent("knowcraft:book-learning-status", {
+      detail: { ...lastStatus, running }
+    }));
+  }
 
   function schedule(delay) {
     if (!running) return;
@@ -24,7 +50,8 @@
     } else {
       parts = text.split(/(?<=[.!?…])\s+(?=[А-ЯЁ«"—])/u).map(item => item.trim());
     }
-    return parts.filter(part => part.length >= 20 && part.length <= MAX_SENTENCE_LENGTH).slice(0, 200);
+    return parts.filter(part => part.length >= 20 && part.length <= MAX_SENTENCE_LENGTH)
+      .slice(0, 200);
   }
 
   function extractRelations(analysis, sentence, sentenceIndex) {
@@ -47,6 +74,27 @@
       }));
   }
 
+  function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  function isPaused() {
+    return document.visibilityState === "hidden" || Date.now() < dialoguePauseUntil;
+  }
+
+  async function waitUntilAvailable() {
+    while (running && isPaused()) {
+      publishStatus(document.visibilityState === "hidden" ? "paused-hidden" : "paused-dialogue");
+      await wait(WAIT_POLL_MS);
+    }
+    return running;
+  }
+
+  function pauseForDialogue() {
+    dialoguePauseUntil = Date.now() + DIALOGUE_PAUSE_MS;
+    if (running && !cyclePromise) schedule(DIALOGUE_PAUSE_MS);
+  }
+
   async function submitChunk(bookId, payload) {
     const response = await fetch("/api/assistant/library/books/" + encodeURIComponent(bookId) + "/analysis", {
       method: "POST", credentials: "same-origin",
@@ -59,80 +107,193 @@
     return response.json();
   }
 
-  async function processBook(book) {
-    const chunk = await root.agentAwareness.readNextBookChunk(book.id);
-    if (chunk.finished) return submitChunk(book.id, {
-      cursor: chunk.cursor, next_cursor: chunk.cursor, finished: true,
-      sentences_seen: 0, sentences_parsed: 0, propositions: []
-    });
-    const sentences = splitSentences(chunk.chunk), propositions = [];
-    let parsedCount = 0;
-    for (let index = 0; index < sentences.length; index += 1) {
-      if (!running) return null;
-      const sentence = sentences[index];
-      try {
-        const analysis = await root.semanticCore.analyzeKnowledgeSentence(sentence, {
-          origin: "pre-entered-knowledge", speaker: "book",
-          turnId: book.id + ":" + chunk.cursor + ":" + index,
-          recordedAt: new Date().toISOString()
-        });
-        const relations = extractRelations(analysis, sentence, index);
-        if (relations.length) { parsedCount += 1; propositions.push(...relations); }
-      } catch (error) {
-        console.warn("[Knowcraft book learning] Sentence skipped after semantic analysis failure:", error);
+  function resetChunk() {
+    currentChunk = null;
+    currentBookId = null;
+    currentSentenceIndex = 0;
+    currentPropositions = [];
+    currentParsedCount = 0;
+    currentSentences = [];
+    currentChunkMeta = null;
+    currentChunkInFlight = false;
+  }
+
+  async function processNextSlice() {
+    if (!currentChunk || currentChunkInFlight) return null;
+    currentChunkInFlight = true;
+    try {
+      const end = Math.min(
+        currentSentenceIndex + MAX_SENTENCES_PER_SLICE,
+        currentSentences.length
+      );
+      while (currentSentenceIndex < end) {
+        if (!await waitUntilAvailable()) return null;
+        const index = currentSentenceIndex;
+        const sentence = currentSentences[index];
+        try {
+          const analysis = await root.semanticCore.analyzeKnowledgeSentence(sentence, {
+            origin: "pre-entered-knowledge", speaker: "book",
+            turnId: currentBookId + ":" + currentChunkMeta.cursor + ":" + index,
+            recordedAt: new Date().toISOString()
+          });
+          const relations = extractRelations(analysis, sentence, index);
+          if (relations.length) {
+            currentParsedCount += 1;
+            currentPropositions.push(...relations);
+          }
+        } catch (error) {
+          console.warn("[Knowcraft book learning] Sentence skipped after semantic analysis failure:", error);
+        }
+        currentSentenceIndex = index + 1;
       }
+
+      if (currentSentenceIndex < currentSentences.length) {
+        publishStatus("reading", {
+          bookId: currentBookId,
+          processed: currentSentenceIndex,
+          claims: currentPropositions.length,
+          error: null
+        });
+        await wait(SLICE_PAUSE_MS);
+        return { pending: true };
+      }
+
+      if (!await waitUntilAvailable()) return null;
+      const saved = await submitChunk(currentBookId, {
+        cursor: currentChunkMeta.cursor,
+        next_cursor: currentChunkMeta.next_cursor,
+        finished: false,
+        sentences_seen: currentSentences.length,
+        sentences_parsed: currentParsedCount,
+        propositions: currentPropositions.slice(0, 64)
+      });
+      const result = {
+        ...saved,
+        sentences_seen: currentSentences.length,
+        sentences_parsed: currentParsedCount
+      };
+      resetChunk();
+      return result;
+    } finally {
+      currentChunkInFlight = false;
     }
-    const saved = await submitChunk(book.id, {
-      cursor: chunk.cursor, next_cursor: chunk.next_cursor, finished: false,
-      sentences_seen: sentences.length, sentences_parsed: parsedCount,
-      propositions: propositions.slice(0, 64)
-    });
-    return { ...saved, sentences_seen: sentences.length, sentences_parsed: parsedCount };
+  }
+
+  async function prepareChunk(book) {
+    const chunk = await root.agentAwareness.readNextBookChunk(book.id);
+    if (chunk.finished) {
+      return submitChunk(book.id, {
+        cursor: chunk.cursor, next_cursor: chunk.cursor, finished: true,
+        sentences_seen: 0, sentences_parsed: 0, propositions: []
+      });
+    }
+    currentBookId = book.id;
+    currentChunk = chunk;
+    currentChunkMeta = { cursor: chunk.cursor, next_cursor: chunk.next_cursor };
+    currentSentences = splitSentences(chunk.chunk);
+    currentSentenceIndex = 0;
+    currentPropositions = [];
+    currentParsedCount = 0;
+    return null;
   }
 
   async function runCycle() {
     if (!running || cyclePromise) return;
     cyclePromise = (async () => {
       try {
+        if (!await waitUntilAvailable()) return;
         if (!root.agentAwareness?.listLibraryBooks || !root.semanticCore?.analyzeKnowledgeSentence) {
           throw new Error("Автономное чтение ожидает загрузки semantic core и API библиотеки.");
         }
-        const library = await root.agentAwareness.listLibraryBooks();
-        const books = Array.isArray(library.books) ? library.books : [];
-        const nextBook = books.find(book => book.status !== "completed");
-        if (!nextBook) {
-          lastStatus = { state: books.length ? "completed" : "empty", bookId: null,
-            processed: books.length, claims: 0, error: null };
-          window.dispatchEvent(new CustomEvent("knowcraft:book-learning-status", { detail: lastStatus }));
-          schedule(EMPTY_LIBRARY_DELAY_MS);
+        if (!currentChunk) {
+          const library = await root.agentAwareness.listLibraryBooks();
+          const books = Array.isArray(library.books) ? library.books : [];
+          const nextBook = books.find(book => book.status !== "completed");
+          if (!nextBook) {
+            publishStatus(books.length ? "completed" : "empty", {
+              bookId: null, processed: books.length, claims: 0, error: null
+            });
+            schedule(EMPTY_LIBRARY_DELAY_MS);
+            return;
+          }
+          publishStatus("reading", {
+            bookId: nextBook.id, processed: 0, claims: 0, error: null
+          });
+          const completed = await prepareChunk(nextBook);
+          if (completed) {
+            publishStatus("completed", {
+              bookId: nextBook.id, processed: 0,
+              claims: completed.claims_created || 0, error: null
+            });
+            schedule(SLICE_PAUSE_MS);
+            return;
+          }
+        }
+
+        if (!await waitUntilAvailable()) return;
+        const result = await processNextSlice();
+        if (!running || !result) return;
+        if (result.pending) {
+          schedule(0);
           return;
         }
-        lastStatus = { state: "reading", bookId: nextBook.id, processed: 0, claims: 0, error: null };
-        window.dispatchEvent(new CustomEvent("knowcraft:book-learning-status", { detail: lastStatus }));
-        const result = await processBook(nextBook);
-        if (!result || !running) return;
-        lastStatus = { state: result.finished ? "completed" : "reading",
-          bookId: nextBook.id, processed: result.sentences_seen || 0,
-          claims: result.claims_created || 0, error: null };
+        publishStatus(result.finished ? "completed" : "reading", {
+          bookId: currentBookId || lastStatus.bookId,
+          processed: result.sentences_seen || 0,
+          claims: result.claims_created || 0,
+          error: null
+        });
         window.dispatchEvent(new CustomEvent("knowcraft:book-learning-progress", {
-          detail: { bookId: nextBook.id, result, status: lastStatus }
+          detail: { bookId: lastStatus.bookId, result, status: { ...lastStatus } }
         }));
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", {
-          detail: { reason: "book-learning", bookId: nextBook.id }
+          detail: { reason: "book-learning", bookId: lastStatus.bookId }
         }));
-        schedule(IDLE_DELAY_MS);
+        schedule(SLICE_PAUSE_MS);
       } catch (error) {
-        lastStatus = { ...lastStatus, state: "error", error: String(error?.message || error) };
+        publishStatus("error", { error: String(error?.message || error) });
         console.warn("[Knowcraft book learning] Reading cycle failed:", error);
-        window.dispatchEvent(new CustomEvent("knowcraft:book-learning-status", { detail: lastStatus }));
         schedule(ERROR_RETRY_DELAY_MS);
-      } finally { cyclePromise = null; }
+      } finally {
+        cyclePromise = null;
+      }
     })();
     return cyclePromise;
   }
 
-  function start() { if (running) return false; running = true; schedule(0); return true; }
-  function stop() { running = false; clearTimeout(timer); timer = null; return true; }
-  root.bookLearning = Object.freeze({ start, stop, getStatus: () => ({ ...lastStatus, running }) });
+  function onVisibilityChange() {
+    if (document.visibilityState === "visible" && running) schedule(0);
+  }
+
+  function start() {
+    if (running) return false;
+    running = true;
+    schedule(0);
+    return true;
+  }
+
+  function stop() {
+    running = false;
+    clearTimeout(timer);
+    timer = null;
+    publishStatus("stopped");
+    return true;
+  }
+
+  window.addEventListener("knowcraft:assistant-corrected-message", pauseForDialogue);
+  window.addEventListener("knowcraft:assistant-semantic-analysis", pauseForDialogue);
+  document.addEventListener("visibilitychange", onVisibilityChange);
+
+  root.bookLearning = Object.freeze({
+    start,
+    stop,
+    getStatus: () => ({
+      ...lastStatus,
+      running,
+      paused: isPaused(),
+      currentSentence: currentSentenceIndex,
+      totalSentences: currentSentences.length
+    })
+  });
   start();
 })();

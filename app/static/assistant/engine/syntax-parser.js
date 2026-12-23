@@ -81,7 +81,7 @@
   const { parseWhQuestion } = syntaxQuestionParser;
 
   const syntaxSentenceParser = root.SyntaxSentenceParser?.create({
-    tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,
+    tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,
     selectTenseName,parseWhQuestion,getGrammar:()=>root.russianGrammar,
     getMorphology:()=>root.morphologyEngine,
     realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree),normalize

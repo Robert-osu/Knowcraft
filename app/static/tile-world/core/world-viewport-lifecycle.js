@@ -240,7 +240,7 @@
 
       assistantDialogText.textContent = "";
       renderAssistantFrame(0);
-      assistantAnimationEnabled = true;
+      // Wait for the audio element's "playing" event before animating the sprite.
       syncAssistantAnimation();
     }
 
@@ -785,7 +785,9 @@
       assistantSprite.style.backgroundColor = "transparent";
       const openAssistantDialog = () => {
         if (!assistantDialogGroup || !assistantDialogGroup.hidden) return;
-        setAssistantMessage("Привет! Я рядом, если понадобится помощь.");
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+          detail: { text: "Привет! Я рядом, если понадобится помощь." }
+        }));
       };
       assistantSprite.addEventListener("click", openAssistantDialog);
       assistantSprite.addEventListener("keydown", (event) => {
@@ -874,14 +876,18 @@
             // The initial greeting may not have been stored yet.
             // Repeating an empty message must never hide the dialog.
             const previousMessage = assistantMessageCharacters.join("").trim();
-            setAssistantMessage(previousMessage || "Привет! Я рядом, если понадобится помощь.");
+            window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+              detail: { text: previousMessage || "Привет! Я рядом, если понадобится помощь." }
+            }));
             return;
           }
           const replies = {
             "more-details": "Конечно! Я могу объяснить, как всё устроено, и показать важные детали. С чего начнём?",
             help: "Давай разберёмся вместе. Опиши, что именно вызывает вопросы, и я помогу найти решение.",
           };
-          setAssistantMessage(replies[option.id] || "Я здесь, если понадобится помощь.");
+          window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+            detail: { text: replies[option.id] || "Я здесь, если понадобится помощь." }
+          }));
           window.dispatchEvent(new CustomEvent("knowcraft:assistant-choice", {
             detail: { id: option.id, label: option.label, index }
           }));

@@ -99,7 +99,7 @@
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=action-state-2", "execution"],
-    ["tts-client", "engine/tts-client.js?v=server-tts-client-1", "speech"],
+    ["tts-client", "engine/tts-client.js?v=server-tts-client-2", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-2", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-4", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-2", "integration"],

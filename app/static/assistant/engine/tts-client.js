@@ -58,7 +58,6 @@
     const current = sequence;
     const controller = new AbortController();
     activeController = controller;
-    dispatch("start");
     try {
       const response = await fetch("/api/tts/synthesize", {
         method: "POST",
@@ -78,8 +77,13 @@
       const audio = new Audio(activeUrl);
       activeAudio = audio;
       audio.preload = "auto";
+      let speechStarted = false;
       audio.onplaying = () => {
         if (current !== sequence) return;
+        if (!speechStarted) {
+          speechStarted = true;
+          dispatch("start");
+        }
         startProgressUpdates(audio, current);
       };
       audio.onpause = () => stopProgressUpdates();

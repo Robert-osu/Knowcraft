@@ -502,5 +502,6 @@ def delete_book(book_id: str):
     data = read_metadata(book_id)
     (ASSISTANT_LIBRARY_DIR / data["stored_filename"]).unlink(missing_ok=True)
     metadata_path(book_id).unlink(missing_ok=True)
+    (ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")).unlink(missing_ok=True)
     return {"deleted": book_id}
     return {"deleted": book_id}

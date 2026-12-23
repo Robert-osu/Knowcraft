@@ -64,6 +64,16 @@
       assistantPresentation?.sync();
     }
 
+    function setAssistantAnimationEnabled(enabled) {
+      assistantPresentation?.setAnimationEnabled(Boolean(enabled));
+    }
+
+    function setAssistantMessage(message, visible = true) {
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+        detail: { text: String(message ?? ""), visible: Boolean(visible) }
+      }));
+    }
+
     function setAssistantDialogVisible(visible) {
       const isVisible = Boolean(visible);
       if (assistantDialogGroup) assistantDialogGroup.hidden = !isVisible;
@@ -1555,9 +1565,6 @@
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
-        window.removeEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
-        window.removeEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);
-        window.removeEventListener("knowcraft:assistant-speech-end", handleAssistantSpeechEnd);
         assistantPresentation?.destroy();
         assistantPresentation = null;
         assistantWidget?.remove();

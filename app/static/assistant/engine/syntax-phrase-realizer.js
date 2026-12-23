@@ -50,6 +50,10 @@
             }
             if (!form) return null;
             parts.push(form);
+          } else if (member.category === "Participle" && member.short) {
+            const form = await realizeParticiple(member, agreement, grammaticalCase);
+            if (!form) return null;
+            parts.push(form);
           } else if (["A", "A2"].includes(member.category)) {
             let form=await morphology?.inflect?.(member.lemma,{
               partOfSpeech:"adjective",...features,

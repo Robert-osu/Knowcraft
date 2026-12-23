@@ -72,8 +72,9 @@
       async function parse(lattice, options = {}) {
         if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) return parseSingle(lattice, options);
         const clauseDepth = Math.max(0, Number(options._clauseDepth) || 0);
-        if (clauseDepth >= 3) return parseSingle(lattice, options);
-        const nestedOptions = { ...options, _clauseDepth: clauseDepth + 1 };
+        const maxClauseDepth = Math.max(1, Math.min(12, Number(options.maxClauseDepth) || 8));
+        if (clauseDepth >= maxClauseDepth) return parseSingle(lattice, options);
+        const nestedOptions = { ...options, _clauseDepth: clauseDepth + 1, maxClauseDepth };
         const tokens = lattice.tokens;
         const words=tokens.map(token=>normalize(token.normalized||token.surface));
         const grammar=getGrammar();

@@ -100,7 +100,8 @@
     ["knowledge-gap-analysis", "engine/knowledge-gap-analysis.js?v=knowledge-gap-analysis-1", "response"],
     ["conversational-response-generator", "engine/conversational-response-generator.js?v=knowledge-gap-analysis-1", "response"],
     ["response-realizer", "engine/response-realizer.js?v=response-realizer-1", "response"],
-    ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-6-agent-awareness", "knowledge"],
+    ["knowledge-graph-curation", "engine/knowledge-graph-curation.js?v=knowledge-graph-curation-1", "knowledge"],
+    ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-7-curation", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
@@ -127,7 +128,7 @@
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",
-    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "commandExecutor", "bookLearning", "thoughtProcess"
+    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "commandExecutor", "bookLearning", "thoughtProcess", "knowledgeGraphCuration"
   ];
 
   // Эти скрипты входят в систему, но имеют собственный жизненный цикл загрузки.
@@ -190,6 +191,7 @@
       ["thought-evaluation", "knowledge-consolidation"],
       ["knowledge-consolidation", "thought-process"],
       ["thought-process", "book-learning"],
+      ["knowledge-graph-curation", "knowledge-service"],
       ["conversation-memory", "semantic-core"],
       ["social-communication-model", "social-situation-model"],
       ["social-situation-model", "communicative-content-planner"]

@@ -33,6 +33,18 @@
     version: 1,
     methods: METHODS.slice(),
     process,
+    async reviewKnowledgeGraph(limit = 1000) {
+      if (typeof root.knowledgeService?.previewGraphCuration !== "function") {
+        throw new Error("Knowledge Graph Curation is not available.");
+      }
+      return root.knowledgeService.previewGraphCuration(limit);
+    },
+    async applySafeGraphCleanup(maxNodes = 500) {
+      if (typeof root.knowledgeService?.applySafeGraphCuration !== "function") {
+        throw new Error("Knowledge Graph Curation is not available.");
+      }
+      return root.knowledgeService.applySafeGraphCuration(maxNodes);
+    },
     async loadBookMemory(bookId, limit = 200) {
       if (!/^[a-f0-9]{32}$/.test(String(bookId || ""))) return [];
       const response = await fetch("/api/assistant/library/books/" + encodeURIComponent(bookId)

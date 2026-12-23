@@ -20,6 +20,7 @@ from .database import get_db
 from .dialogue_scheduler import router as dialogue_router, run_thought_scheduler
 from .flashcards import router as flashcards_router
 from .knowledge_graph import router as knowledge_graph_router
+from .knowledge_graph_curation import router as knowledge_graph_curation_router
 from .assistant_library import router as assistant_library_router
 from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
@@ -54,6 +55,7 @@ app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
 app.include_router(knowledge_graph_router)
+app.include_router(knowledge_graph_curation_router)
 app.include_router(assistant_library_router)
 app.include_router(dialogue_router)
 

@@ -298,6 +298,8 @@
   root.knowledgeService = Object.freeze({
     recordExplicitCausalClaim,
     loadKnowledge,
+    previewGraphCuration: (...args) => root.knowledgeGraphCuration.preview(...args),
+    applySafeGraphCuration: (...args) => root.knowledgeGraphCuration.applySafe(...args),
     loadVerifiedLogicalRules,
     matchRelationalRule,
     claimNextVerificationPrompt,

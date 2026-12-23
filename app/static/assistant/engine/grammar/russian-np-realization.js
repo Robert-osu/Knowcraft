@@ -118,7 +118,11 @@
       for (const modifier of np.postModifiers || []) {
         const text = modifier.category === "PP" ? await realizePP(modifier)
           : modifier.category === "Participle" ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
-          : modifier.category === "Adv" ? modifier.text : null;
+          : modifier.category === "RelativeClauseModifier"
+            ? await root.syntaxGenerator?.realizeRelativeClause(modifier.clause, {
+              ...(np.agreement || {}), animacy: np.animate ? "animate" : "inanimate", case: targetCase
+            })
+            : modifier.category === "Adv" ? modifier.text : null;
         if (!text) return null;
         result += (modifier.extended ? ", " : " ") + text;
       }

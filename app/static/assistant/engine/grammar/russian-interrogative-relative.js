@@ -17,7 +17,11 @@
     const value = normalize(text);
     return INTERROGATIVE_ADVERBS.has(value) ? node("IAdv", { text: value }) : null;
   }
-function mkRelNP(nounPhrase, relativeClause) {
+function createRelativeClauseModifier(relativeClause) {
+    return Object.freeze({ category: "RelativeClauseModifier", clause: relativeClause, extended: true });
+  }
+
+  function mkRelNP(nounPhrase, relativeClause) {
     if (nounPhrase?.category !== "NP" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
     const expected = relativeClause.relativeAgreement || null;
     if (expected) {
@@ -30,19 +34,15 @@ function mkRelNP(nounPhrase, relativeClause) {
         && typeof nounPhrase.animate === "boolean"
         && relativeClause.relativeAnimate !== nounPhrase.animate) return null;
     }
+    const modifier = createRelativeClauseModifier(relativeClause);
     if (nounPhrase.cn?.category === "CN") {
-      const modifier = Object.freeze({
-        category: "RelativeClauseModifier",
-        clause: relativeClause,
-        extended: true
-      });
       const cn = Object.freeze({
         ...nounPhrase.cn,
         postModifiers: Object.freeze([...(nounPhrase.cn.postModifiers || []), modifier])
       });
       return node("NP", { ...nounPhrase, cn });
     }
-    return node("NP", { ...nounPhrase, relativeClauses: Object.freeze([...(nounPhrase.relativeClauses || []), relativeClause]) });
+    return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), modifier]) });
   }
 
 
@@ -78,7 +78,8 @@ function mkRCl(subject, predicate, options = {}) {
 
 function mkRelCN(noun, relativeClause) {
     if (noun?.category !== "CN" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
-    return node("CN", { ...noun, relativeClauses: Object.freeze([...(noun.relativeClauses || []), relativeClause]) });
+    const modifier = createRelativeClauseModifier(relativeClause);
+    return node("CN", { ...noun, postModifiers: Object.freeze([...(noun.postModifiers || []), modifier]) });
   }
 
 

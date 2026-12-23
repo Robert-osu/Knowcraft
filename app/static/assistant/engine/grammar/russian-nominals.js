@@ -336,11 +336,28 @@
         });
       }
     
-      function nominalModifiersAgree(cn, grammaticalCase, number, gender) {
+      function relativeClauseModifierAgrees(modifier, number, gender, animate) {
+        if (modifier?.category !== "RelativeClauseModifier") return true;
+        const clause = modifier.clause || {};
+        const expected = clause.relativeAgreement || null;
+        if (!expected) return true;
+        if (expected.number && number && expected.number !== number) return false;
+        if ((expected.number || number || "singular") === "singular"
+          && expected.gender && gender && expected.gender !== gender) return false;
+        if (clause.relativeCase === "accusative"
+          && typeof clause.relativeAnimate === "boolean"
+          && typeof animate === "boolean"
+          && clause.relativeAnimate !== animate) return false;
+        return true;
+      }
+
+      function nominalModifiersAgree(cn, grammaticalCase, number, gender, animate) {
+        const postModifiers = cn?.postModifiers || [];
+        const participles = postModifiers.filter(item => item?.category === "Participle");
+        if (participles.some(participle => participle.short)) return false;
+        if (!postModifiers.every(modifier => relativeClauseModifierAgrees(modifier, number, gender, animate))) return false;
         if (typeof matchesNominalModifierAgreement !== "function") return true;
         const adjectives = cn?.modifiers || [];
-        const participles = (cn?.postModifiers || []).filter(item => item?.category === "Participle");
-        if (participles.some(participle => participle.short)) return false;
         return [...adjectives, ...participles].every(modifier =>
           matchesNominalModifierAgreement({ features: modifier.features || {} }, grammaticalCase, number, gender)
         );
@@ -361,8 +378,8 @@
           if (!agreement) return null;
           const number = agreement.number || "singular";
           const gender = agreement.gender || source.cn?.head?.gender || "masculine";
-          if (!nominalModifiersAgree(source.cn, grammaticalCase, number, gender)
-            || !nominalModifiersAgree({ postModifiers: source.postModifiers || [] }, grammaticalCase, number, gender)) return null;
+          if (!nominalModifiersAgree(source.cn, grammaticalCase, number, gender, options.animate ?? source.animate)
+            || !nominalModifiersAgree({ postModifiers: source.postModifiers || [] }, grammaticalCase, number, gender, options.animate ?? source.animate)) return null;
           return node("NP", {
             ...source,
             agreement,
@@ -386,7 +403,7 @@
         const grammaticalCase = validCase(options.grammaticalCase || source?.grammaticalCase || "nominative");
         const number = agreement.number || source?.agreement?.number || source?.determiner?.agreement?.number || source?.numeral?.number || source?.number || "singular";
         const gender = agreement.gender || head?.gender || source?.gender || "masculine";
-        if (cn && !nominalModifiersAgree(cn, grammaticalCase, number, gender)) return null;
+        if (cn && !nominalModifiersAgree(cn, grammaticalCase, number, gender, options.animate ?? source?.animate ?? (agreement.animacy ? agreement.animacy === 'animate' : head?.animacy === 'animate'))) return null;
         return node("NP", {
           cn,
           pronoun,

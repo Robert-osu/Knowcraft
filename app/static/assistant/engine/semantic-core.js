@@ -42,7 +42,7 @@
     semanticMessageFactory: root.semanticMessage,
     grammarMetadata: {
       source: root.gfRglAdapter.source,
-      adapterVersion: root.gfRglAdapter.version,
+      adapterVersion: String(root.gfRglAdapter.version),
       coverageLoaded: () => Boolean(root.gfRglCoverage)
     },
     syntaxParserVersion: root.syntaxParser?.version ?? null

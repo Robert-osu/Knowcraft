@@ -108,7 +108,8 @@
           const standaloneMarker = words.length === 1
             || (words.length === 2 && ["то есть", "а именно", "между прочим",
               "сменим тему", "другая тема", "а дальше", "и дальше", "а еще",
-              "и еще", "а потом", "и потом"].includes(opening));
+              "и еще", "а потом", "и потом", "это так", "все верно",
+              "не подтверждаю"].includes(opening));
           const correctedTextKey = String(text || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
           const explicitCorrection = /^(?:(?:нет|не так)[, ]+)?(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|точнее|вернее|поправка)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const explicitTopicChange = /^(?:давай сменим тему|сменим тему|перейдем к|перейдём к|другая тема)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
@@ -126,9 +127,11 @@
                 || ["сменим тему", "другая тема"].includes(opening) ? "TopicChange"
               : explicitContinuation || (["а", "и"].includes(first) && ["дальше", "еще", "потом"].includes(words[1]))
                 || ["дальше", "продолжай", "продолжи", "еще"].includes(first) ? "Continuation"
-              : ["да", "верно", "точно", "именно", "согласен", "согласна", "согласны"].includes(first)
+              : ["да", "верно", "точно", "именно", "согласен", "согласна", "согласны",
+                  "подтверждаю"].includes(first) || opening === "это так" || opening === "все верно"
                 ? "Agreement"
-              : ["нет", "неверно", "неправильно"].includes(first) || explicitObjection
+              : ["нет", "неверно", "неправильно", "неправда", "ошибка"].includes(first)
+                  || opening === "не подтверждаю" || explicitObjection
                 ? "Objection"
               : ["понятно", "хорошо", "ладно", "ок", "окей"].includes(first)
                 ? "Acknowledgement"

@@ -170,22 +170,11 @@ root.createVerificationDialogue = function createVerificationDialogue({
         return assessment;
       }
     
-      function classifyVerificationReply(value) {
-        const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
-        if (!text || text.length > 3000 || /[?？]$/.test(text)) return null;
-        if (/^(?:да|верно|точно|именно|подтверждаю|это так|все верно)(?:$|[, .!])/u.test(text)) return "supports";
-        if (/^(?:нет|неверно|не так|неправда|не подтверждаю|это не так|ошибка)(?:$|[, .!])/u.test(text)) return "refutes";
-        if (/(?:^|[\s,])(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)(?:$|[\s,.!?])/u.test(text)) return "unclear";
-        return null;
-      }
-    
-      async function handlePendingVerificationReply(value) {
+      async function handlePendingVerificationReply(value, dialogueIntent = null) {
         if (!pendingVerificationPrompt) return false;
         const text = String(value || "").trim();
-        const normalized = text.toLocaleLowerCase("ru").replace(/ё/g, "е")
-          .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
         const prompt = pendingVerificationPrompt;
-        if (/^(?:пропустить|не хочу отвечать|позже|отмена)$/u.test(normalized)) {
+        if (dialogueIntent?.verificationReply === "verification_prompt_skip") {
           pendingVerificationPrompt = null;
           try {
             await root.knowledgeService.skipVerificationPrompt(prompt.id);
@@ -199,7 +188,12 @@ root.createVerificationDialogue = function createVerificationDialogue({
         const requirementAssessment = assessVerificationRequirements(requirements, text);
         const hasRequirementMatch = Object.values(requirementAssessment)
           .some(item => item.status !== "unknown");
-        const stance = classifyVerificationReply(text) || (hasRequirementMatch ? "unclear" : null);
+        const semanticStance = {
+          verification_prompt_supports: "supports",
+          verification_prompt_refutes: "refutes",
+          verification_prompt_unclear: "unclear"
+        }[dialogueIntent?.verificationReply] || null;
+        const stance = semanticStance || (hasRequirementMatch ? "unclear" : null);
         if (!stance) {
           // Do not misattribute a new question, command, or unrelated message to the pending check.
           pendingVerificationPrompt = null;

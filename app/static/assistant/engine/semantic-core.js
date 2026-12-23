@@ -95,8 +95,6 @@
     await root.morphologyEngine.loadLexicon();
     const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
     const tokens = await buildTokens(lexicalAnalysis);
-    const dialogueIntent = semanticDialogueIntents.resolve({ text, tokens });
-
     const semanticSyntax = await semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, root.conversationMemory?.getContext?.() || {}
     );
@@ -112,6 +110,7 @@
       imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
       previousAssistant, latestTurn, pendingPrompt, pendingPromptResponse, topicReturn, intent
     } = discourseAnalysis;
+    const dialogueIntent = semanticDialogueIntents.resolve({ text, tokens, discourse });
     const intentForDialogue = dialogueIntent.type === "assistant_capabilities_request"
       ? {
           ...intent,

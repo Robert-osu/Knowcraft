@@ -63,7 +63,7 @@
         // Resolve pending dialogue prompts before ordinary semantic routing.
         // The semantic source is the corrected canonical user utterance.
         const correctedReply = analysis.source?.text || "";
-        if (await verificationDialogue.handlePendingVerificationReply(correctedReply)) return;
+        if (await verificationDialogue.handlePendingVerificationReply(correctedReply, analysis.dialogueIntent)) return;
         if (await knowledgeResponseHandler.handlePendingUnverifiedReply(correctedReply, detail)) return;
         updateDiagnostic({
           stage: "semantic-analysis-complete",

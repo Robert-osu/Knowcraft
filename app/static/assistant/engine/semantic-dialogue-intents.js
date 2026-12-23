@@ -40,12 +40,20 @@
       || (hasHelpVerb && /^(?:а )?(?:чем|с чем|в чем)(?: .*)?$/u.test(text));
   }
 
-  function resolve({ text, tokens = [] } = {}) {
+  function resolve({ text, tokens = [], discourse = null } = {}) {
     const summaryRequest = isConversationSummaryRequest(text);
     const capabilitiesRequest = !summaryRequest && matchesAssistantCapabilitiesRequest(text, tokens);
+    const normalized = normalize(text);
+    const verificationSkip = /^(?:пропустить|не хочу отвечать|позже|отмена)$/.test(normalized);
+    const verificationUnclear = /(?:^| )(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)(?:$| )/.test(normalized);
+    const verificationReply = verificationSkip ? "verification_prompt_skip"
+      : discourse?.speechAct === "Agreement" ? "verification_prompt_supports"
+      : discourse?.speechAct === "Objection" ? "verification_prompt_refutes"
+      : verificationUnclear ? "verification_prompt_unclear" : null;
     return Object.freeze({
       type: summaryRequest ? "conversation_summary_request"
         : capabilitiesRequest ? "assistant_capabilities_request" : null,
+      verificationReply,
       substantive: isSubstantiveConversationMessage(text)
     });
   }

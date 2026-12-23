@@ -131,12 +131,6 @@
       }
     }
 
-    function handleAssistantAnimationToggle(event) {
-      if (typeof event.detail?.enabled === "boolean") {
-        assistantPresentation?.setAnimationEnabled(event.detail.enabled);
-      }
-    }
-
     function handleAssistantMessage(event) {
       if (typeof event.detail?.text === "string") {
         assistantDialogText?.classList.remove("is-thinking");
@@ -892,7 +886,6 @@
       });
       syncAssistantAnimation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
-      window.addEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       loadAssistantThoughtResults();
@@ -1561,7 +1554,6 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
-        window.removeEventListener("knowcraft:assistant-animation", handleAssistantAnimationToggle);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
         window.removeEventListener("knowcraft:assistant-speech-start", handleAssistantSpeechStart);
         window.removeEventListener("knowcraft:assistant-speech-progress", handleAssistantSpeechProgress);

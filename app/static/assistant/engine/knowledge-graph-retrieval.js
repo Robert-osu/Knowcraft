@@ -17,7 +17,7 @@
               const response = await fetcher("/api/knowledge-graph/query", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ query, limit: 60, depth: 2, include_unverified: false })
+                body: JSON.stringify({ query, limit: 60, depth: 2, include_unverified: true })
               });
               if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
               return response.json();

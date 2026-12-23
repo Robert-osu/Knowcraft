@@ -247,7 +247,7 @@ def update_progress(book_id: str, payload: ReadingProgress):
 
 @router.post("/books/{book_id}/analysis")
 def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Session = Depends(get_db)):
-    """Persist parser-grounded book claims as unverified, source-attributed graph candidates."""
+    """Persist parser-grounded book claims as source-attributed knowledge without treating parsing as truth verification."""
     data = read_metadata(book_id)
     if payload.sentences_parsed > payload.sentences_seen:
         raise HTTPException(status_code=422, detail="Число разобранных предложений не может превышать общее число.")
@@ -335,7 +335,7 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
         }
         context = {
             "record_type": "assertion",
-            "textual_status": "source_assertion_unverified",
+            "textual_status": "source_assertion",
             "fictionality": "unknown",
             "analysis_method": "semantic-core-gf-rgl",
             "analysis_status": "parsed_relation_candidate",
@@ -344,7 +344,7 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
             "limits": [
                 "semantic_parse_is_not_truth_verification",
                 "book_content_may_be_fictional_or_speculative",
-                "independent_source_required_for_factual_verification",
+                "source_origin_must_be_preserved",
             ],
         }
         fact = GraphFact(
@@ -355,7 +355,7 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                 "value": object_name,
                 "polarity": "positive",
             }),
-            status="unverified", confidence=0.0,
+            status="unknown", confidence=0.0,
             source_json=dump_json(source), context_json=dump_json(context),
             recorded_at=now_iso(),
         )
@@ -377,10 +377,10 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
             observed_at=now_iso(), recorded_at=now_iso(),
         )
         db.add(evidence)
-        record_revision(db, "fact", logical_key, "add_unverified_book_assertion", {
+        record_revision(db, "fact", logical_key, "add_source_attributed_book_assertion", {
             "fact_id": fact_id, "subject": subject_name, "predicate": predicate,
             "object": object_name, "source": source, "context": context,
-            "status": "unverified", "confidence": 0.0,
+            "status": "unknown", "confidence": 0.0,
         }, "book_learning")
         record_revision(db, "evidence", logical_key, "add_pending_book_evidence", {
             "fact_id": fact_id, "source": source, "assessment_status": "pending",

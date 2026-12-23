@@ -1,6 +1,6 @@
 /*
  * Построение финального graph candidate answer.
- * Отбирает verified facts, разрешает question intent, проверяет гипотезы,
+ * Использует факты разных эпистемических статусов, сохраняя происхождение,
  * строит proof/argumentation maps и сохраняет provenance ответа.
  */
 (() => {
@@ -28,7 +28,7 @@
             const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
             const matched = new Set(retrieval.matchedNodeIds || []);
             const facts = graph.facts.filter(fact =>
-              fact.status === "verified" && fact.subject?.id && fact.object?.id
+              fact.status !== "retired" && fact.subject?.id && fact.object?.id
               && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
             );
             if (!facts.length) return null;
@@ -53,9 +53,10 @@
             } catch (error) {
               reportWarning("[Knowcraft assistant] Relation semantics unavailable:", error);
             }
-            const causalAnswer = buildExplicitCausalAnswer(
+            const causalAnswer = facts.every(fact => fact.status === "verified")
+              ? buildExplicitCausalAnswer(
               context.questionText || question, graph, facts, nodes, matched, relationRegistry, context
-            );
+            ) : null;
             if (causalAnswer) return causalAnswer;
         
             const questionSelection = await selectFactsForQuestion(
@@ -86,7 +87,7 @@
               && typeof item.proposition.object?.name === "string" && item.proposition.object.name.trim()
               && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
               && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
-                || graph.facts.some(fact => fact.id === id && fact.status === "verified")
+                || graph.facts.some(fact => fact.id === id && fact.status !== "retired")
                 || (id === item.ruleFactId && item.ruleFactVerified === true))
               && (!item.ruleFactId || (item.ruleFactVerified === true
                 && item.basisFactIds.includes(item.ruleFactId)))
@@ -195,14 +196,14 @@
               return {
                 entry: null,
                 knowledgeAnswer: {
-                  text: partialClauses.join(" "),
+                  text: "В сохранённых источниках есть такие сведения (их достоверность отдельно не установлена): " + partialClauses.join(" "),
                   generated: true,
                   generationMethod: "graph-grounded-partial-answer",
                   questionType: questionIntent?.id || "partial-knowledge",
                   knownParts: partialFacts.length,
                   unknownParts: 1,
                   partial: true,
-                  epistemicStatus: "supported",
+                  epistemicStatus: "source-attributed",
                   answerPlan: {
                     type: "partial-graph-assertions",
                     assertions: partialFacts.map(fact => ({
@@ -210,16 +211,17 @@
                       predicate: fact.predicate,
                       subjectNodeId: fact.subject.id,
                       objectNodeId: fact.object.id,
-                      epistemicStatus: "verified",
-                      role: "known-context"
+                      epistemicStatus: fact.status || "unknown",
+                      source: fact.source || null,
+                      role: "source-context"
                     })),
                     unresolvedQuestionIntent: questionIntent?.id || null,
                     deferredRealization: false
                   },
                   factProvenance: partialFactIds,
                   validation: {
-                    status: "verified",
-                    reason: "partial-answer-contains-only-directly-matched-verified-graph-facts",
+                    status: "source-grounded",
+                    reason: "partial-answer-contains-directly-matched-source-attributed-graph-facts",
                     checkedAssertions: partialFactIds.length
                   }
                 },
@@ -329,7 +331,7 @@
             const assertionRoles = {};
             if (context.deferRealization === true) {
               for (const fact of answerFacts) {
-                if (!fact?.id || fact.status !== "verified") continue;
+                if (!fact?.id || fact.status === "retired") continue;
                 used.push(fact);
                 assertionRoles[fact.id] = composition.roles[fact.id] || "primary";
               }
@@ -352,16 +354,18 @@
             if ((!context.deferRealization && !clauses.length) || !used.length) return null;
         
             const uniqueFacts = [...new Map(used.map(fact => [fact.id, fact])).values()];
+            const allSelectedFactsVerified = uniqueFacts.every(fact => fact.status === "verified");
             const proofTree = {
               type: "and",
-              truth: "true",
-              reason: "all-selected-source-facts-are-verified",
+              truth: allSelectedFactsVerified ? "true" : "unknown",
+              reason: allSelectedFactsVerified ? "all-selected-source-facts-are-verified"
+                : "source-claims-available-without-truth-verification",
               relevant_children: uniqueFacts.map((_, index) => index),
               children: uniqueFacts.map(fact => ({
                 type: "atom",
                 fact_id: fact.id,
-                truth: "true",
-                reason: "verified-graph-fact",
+                truth: fact.status === "verified" ? "true" : "unknown",
+                reason: fact.status === "verified" ? "verified-graph-fact" : "source-attributed-claim",
                 evidence: {
                   fact_id: fact.id,
                   subject: fact.subject,
@@ -374,7 +378,7 @@
                 }
               }))
             };
-            const logicalComposition = context.deferRealization === true
+            const logicalComposition = context.deferRealization === true || !allSelectedFactsVerified
               ? null
               : await responseRealizer?.realizeLogicalProof(
                 proofTree,
@@ -392,7 +396,10 @@
             const distinctConclusions = new Set(selectedHypothesisGroup.map(item => item.objectNodeId));
             const selectedHypotheses = selectedHypothesisGroup.slice(0, 3);
             const hypothesisBasisIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
-            const verifiedAnswerText = logicalComposition?.text || clauses.join(" ");
+            const sourceAnswerText = clauses.join(" ");
+            const epistemicPrefix = allSelectedFactsVerified ? ""
+              : "В сохранённых источниках есть такие сведения (их достоверность отдельно не установлена): ";
+            const verifiedAnswerText = logicalComposition?.text || (sourceAnswerText ? epistemicPrefix + sourceAnswerText : "");
             const competingAlternatives = selectedHypotheses.length > 1 && distinctConclusions.size > 1;
             const verificationPlan = buildHypothesisVerificationPlan(selectedHypotheses);
             const hypothesisText = selectedHypotheses.length
@@ -433,7 +440,8 @@
                 knownParts: uniqueFacts.length,
                 unknownParts: selectedHypotheses.length ? 1 : 0,
                 partial: selectedHypotheses.length > 0,
-                epistemicStatus: selectedHypotheses.length ? "hypothesis" : "verified",
+                epistemicStatus: selectedHypotheses.length ? "hypothesis"
+                  : allSelectedFactsVerified ? "verified" : "source-attributed",
                 answerPlan: {
                   ...(logicalComposition?.answerPlan || {}),
                   type: "logical-proof",
@@ -459,6 +467,8 @@
                   realizationMode: "fact-composition",
                   assertions: uniqueFacts.map(fact => ({
                     factId: fact.id,
+                    epistemicStatus: fact.status || "unknown",
+                    source: fact.source || null,
                     predicate: fact.predicate,
                     subjectNodeId: fact.subject.id,
                     objectNodeId: fact.object.id,
@@ -469,7 +479,7 @@
                 },
                 factProvenance: answerProvenance,
                 validation: {
-                  status: "verified",
+                  status: allSelectedFactsVerified ? "verified" : "source-grounded",
                   reason: selectedHypotheses.length
                     ? "verified-facts-with-separately-labeled-rule-grounded-hypotheses"
                     : "logical-conjunction-grounded-in-current-verified-graph-facts",
@@ -488,14 +498,11 @@
               knowledgeEvidence: {
                 // Reliability score is an optional confidence estimate, not a gate for
                 // using a logically true proof grounded in verified graph facts.
-                decision: context.deferRealization === true
-                  ? (proofTree.truth === "true" && uniqueFacts.length ? "answer" : "unknown")
-                  : (logicalComposition?.answerPlan?.truth === "true"
-                    && logicalComposition?.validation?.status === "proof-tree-grounded" ? "answer" : "unknown"),
+                decision: uniqueFacts.length ? "answer" : "unknown",
                 confidence: logicalComposition?.reliability?.score ?? null,
                 reason: questionIntent
-                  ? "verified-graph-proof-realized-for-question-intent"
-                  : "verified-graph-proof-realized",
+                  ? "source-attributed-graph-knowledge-for-question-intent"
+                  : "source-attributed-graph-knowledge",
                 level: logicalComposition?.reliability?.reliability_label || "unknown"
               },
               method: "knowledge-graph-compositional-generation",

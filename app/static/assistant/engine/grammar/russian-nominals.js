@@ -284,15 +284,16 @@
       function mkPPartNP(nounPhrase, transitiveVerb, options = {}) {
         const sourceVerb = transitiveVerb?.category === "VP" ? transitiveVerb.verb : transitiveVerb;
         if (nounPhrase?.category !== "NP" || sourceVerb?.category !== "V2") return null;
+        const agreement = options.agreement || {
+          case: nounPhrase.grammaticalCase || "nominative",
+          number: nounPhrase.agreement?.number || "singular",
+          gender: nounPhrase.agreement?.gender || nounPhrase.cn?.head?.gender || "masculine"
+        };
         const participle = mkParticiple(transitiveVerb, {
-          ...options, form: "passive-past", short: true, extended: false,
-          agreement: options.agreement || {
-            case: nounPhrase.grammaticalCase || "nominative",
-            number: nounPhrase.agreement?.number || "singular",
-            gender: nounPhrase.agreement?.gender || nounPhrase.cn?.head?.gender || "masculine"
-          }
+          ...options, form: "passive-past", short: true, extended: false, agreement
         });
-        if (!participle) return null;
+        if (!participle || !nominalModifiersAgree({ postModifiers: [participle] },
+          agreement.case, agreement.number, agreement.gender)) return null;
         return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), participle]) });
       }
         function mkCountNP(determiner, nounPhrase) {

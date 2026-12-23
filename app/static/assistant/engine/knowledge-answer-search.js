@@ -11,10 +11,22 @@
     getSearchKnowledgeSemantically,getSearchKnowledge
   }={}) {
     if(!services||typeof services.parseQuestionLogic!=="function"
+      ||typeof services.countLogicAtoms!=="function"
       ||typeof services.resolveQuestionLogic!=="function"
+      ||typeof services.collectProofFactIds!=="function"
+      ||typeof services.retrieveFormulaCandidates!=="function"
+      ||typeof services.realizeLogicAtom!=="function"
+      ||typeof services.applyVerifiedRulesToRetrievedFacts!=="function"
       ||typeof services.buildFactAnswer!=="function"
+      ||typeof services.buildTopicSuggestions!=="function"
+      ||typeof services.buildConceptComparison!=="function"
       ||typeof services.validateGeneratedAnswer!=="function"
+      ||typeof services.retrieveGraphCandidates!=="function"
       ||typeof services.buildGraphCandidateAnswer!=="function"
+      ||typeof services.buildArgumentationMap!=="function"
+      ||typeof services.assessKnowledgeEvidence!=="function"
+      ||typeof services.reportDegraded!=="function"
+      ||typeof services.loadRelationSemantics!=="function"
       ||typeof fetcher!=="function"||typeof clearFactReliabilityCache!=="function"
       ||typeof getFactRealizer!=="function"||typeof getResponseRealizer!=="function"
       ||typeof getSearchKnowledgeSemantically!=="function"||typeof getSearchKnowledge!=="function") {
@@ -24,7 +36,8 @@
       parseQuestionLogic,countLogicAtoms,resolveQuestionLogic,collectProofFactIds,
       retrieveFormulaCandidates,realizeLogicAtom,applyVerifiedRulesToRetrievedFacts,
       buildFactAnswer,buildTopicSuggestions,buildConceptComparison,validateGeneratedAnswer,
-      buildGraphCandidateAnswer,assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
+      buildGraphCandidateAnswer,retrieveGraphCandidates,buildArgumentationMap,
+      assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
     } = services;
 
           function findCountQuestionEntries(question, knowledge) {

@@ -58,7 +58,8 @@
   function matchesParticipleAgent(agent) {
     return agent?.category === "NP"
       && agent.caseExplicit === true
-      && agent.grammaticalCase === "instrumental";
+      && agent.grammaticalCase === "instrumental"
+      && agent.animate === true;
   }
   function matchesShortParticipleAgreement(participle, agreement = {}) {
     if (participle?.category !== "Participle" || !participle.short) return false;

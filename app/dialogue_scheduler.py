@@ -593,7 +593,11 @@ def _tracked_background_step(action_type: str, goal: str, step):
         if action_type == "dialogue-inbox":
             with SessionLocal() as check_db:
                 pending = check_db.scalar(select(DialogueInbox.id).where(DialogueInbox.state == "pending").limit(1))
-            if pending is None:
+                recoverable = check_db.scalar(select(AssistantActivity.id).where(
+                    AssistantActivity.action_type == action_type,
+                    AssistantActivity.initiator == "scheduler",
+                    AssistantActivity.status == "running").limit(1))
+            if pending is None and recoverable is None:
                 return True
         stamp = now_iso()
         if not state["activity_id"]:

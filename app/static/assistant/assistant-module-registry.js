@@ -93,7 +93,7 @@
     ["knowledge-gap-analysis", "engine/knowledge-gap-analysis.js?v=knowledge-gap-analysis-1", "response"],
     ["conversational-response-generator", "engine/conversational-response-generator.js?v=knowledge-gap-analysis-1", "response"],
     ["response-realizer", "engine/response-realizer.js?v=response-realizer-1", "response"],
-    ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-4", "knowledge"],
+    ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-5", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],

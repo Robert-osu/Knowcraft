@@ -272,7 +272,8 @@
     retrieveGraphCandidates,
     buildGraphCandidateAnswer,
     loadRelationSemantics,
-    reportDegraded
+    reportDegraded,
+    clearFactReliabilityCache
   });
   const {
     buildFactAnswer,

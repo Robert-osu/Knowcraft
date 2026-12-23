@@ -19,6 +19,91 @@
     });
   }
 
+  function buildUserContribution(analysis, speechAct, currentEventId) {
+    const message = analysis?.message || null;
+    const meaning = message?.meaning || {};
+    const sourceText = message?.source?.text || analysis?.source?.text || null;
+    const claims = Array.isArray(meaning.claims) ? meaning.claims : [];
+    const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
+    const entities = Array.isArray(meaning.entities) ? meaning.entities : [];
+    const unresolved = Array.isArray(meaning.unresolved) ? meaning.unresolved : [];
+    const hasMeaning = claims.length > 0 || relations.length > 0 || entities.length > 0;
+    const stance = speechAct === "Agreement" ? "agreement"
+      : speechAct === "Objection" ? "challenge"
+        : speechAct === "Correction" ? "correction"
+          : speechAct === "Clarification" ? "clarification"
+            : speechAct === "Continuation" ? "continuation"
+              : speechAct === "Statement" ? "assertion" : "contribution";
+    return {
+      kind: "attributed-dialogue-contribution",
+      id: String(currentEventId),
+      stance,
+      sourceText,
+      semanticStatus: hasMeaning ? "parsed-candidate" : "text-only",
+      claims: claims.map((claim, index) => ({
+        id: claim.id || String(currentEventId) + ":claim:" + index,
+        content: claim,
+        epistemicStatus: "user-asserted",
+        provenance: claim.provenance || {
+          channel: "dialogue", sourceId: String(currentEventId), recordType: "observation"
+        }
+      })),
+      relations: relations.map(relation => ({ ...relation, epistemicStatus: "user-asserted" })),
+      entities: entities.map(entity => ({ ...entity })),
+      unresolved: unresolved.map(item => ({ ...item })),
+      constraints: [
+        "attribute-content-to-user",
+        "do-not-promote-user-claims-to-verified-facts",
+        "preserve-unresolved-meaning",
+        "do-not-infer-unspoken-premises"
+      ],
+      provenance: {
+        channel: "dialogue", sourceId: String(currentEventId), recordType: "observation"
+      }
+    };
+  }
+
+  function buildReasoningSequence(speechAct, contribution, dialogueMove, pendingPrompt, pendingTask) {
+    const steps = [];
+    if (contribution) steps.push({
+      step: steps.length + 1, kind: "interpret-user-contribution",
+      action: "preserve-attributed-semantic-content",
+      stance: contribution.stance, sourceId: contribution.id,
+      status: contribution.semanticStatus,
+      provenance: contribution.provenance
+    });
+    if (pendingPrompt && dialogueMove?.move === "answer-to-prompt") steps.push({
+      step: steps.length + 1, kind: "resolve-dialogue-obligation",
+      action: "recognize-prompt-response",
+      targetId: pendingPrompt.id || dialogueMove.promptId || null,
+      status: "context-linked",
+      provenance: { channel: "dialogue", sourceId: String(pendingPrompt.id || "pending-prompt"), recordType: "inference" }
+    });
+    if (pendingTask) steps.push({
+      step: steps.length + 1, kind: "maintain-task-continuity",
+      action: "check-task-state-and-arguments",
+      targetId: pendingTask.id || null,
+      status: pendingTask.status || "active",
+      provenance: { channel: "dialogue", sourceId: String(pendingTask.id || "pending-task"), recordType: "observation" }
+    });
+    const responseAction = ({
+      Agreement: "record-agreement-without-treating-it-as-proof",
+      Objection: "reassess-challenged-claim-against-evidence",
+      Correction: "reconcile-corrected-content-with-prior-turn",
+      Clarification: "integrate-only-explicitly-added-detail",
+      Continuation: "extend-recorded-topic-with-current-content",
+      Statement: "acknowledge-and-ground-current-contribution"
+    })[speechAct];
+    if (responseAction) steps.push({
+      step: steps.length + 1, kind: "dialogue-reasoning",
+      action: responseAction,
+      sourceId: contribution?.id || null,
+      status: "planned",
+      provenance: { channel: "dialogue", sourceId: contribution?.id || "current-dialogue-turn", recordType: "inference" }
+    });
+    return steps;
+  }
+
   function build({ analysis, context = {}, dialogueMove = null, socialInference = null } = {}) {
     const speechAct = analysis?.discourse?.speechAct || null;
     const move = dialogueMove?.move || "unresolved";
@@ -26,6 +111,10 @@
     const pendingTask = context?.pendingTask || null;
     const topic = dialogueMove?.topic || context?.topic || null;
     const conflicts = [];
+    const currentEventId = context?.turnId || context?.currentTurnId
+      || analysis?.message?.id
+      || (Number.isFinite(context?.currentTurnTimestamp) ? "turn-" + context.currentTurnTimestamp : "unassigned-current-turn");
+    const contribution = buildUserContribution(analysis, speechAct, currentEventId);
 
     if (socialInference?.status === "ambiguous") {
       conflicts.push({
@@ -53,9 +142,6 @@
     }
 
     const history = compactHistory(context?.recent, topic);
-    const currentEventId = context?.turnId || context?.currentTurnId
-      || analysis?.message?.id
-      || (Number.isFinite(context?.currentTurnTimestamp) ? "turn-" + context.currentTurnTimestamp : "unassigned-current-turn");
     const currentEvent = {
       id: String(currentEventId),
       type: "utterance",
@@ -89,12 +175,9 @@
       provenance: { channel: "dialogue", sourceId: String(pendingTask.id), recordType: "observation" }
     });
 
-    const actionSequence = [];
-    if (move === "answer-to-prompt" && pendingPrompt) actionSequence.push({
-      step: 1, kind: "resolve-dialogue-obligation", action: "recognize-prompt-response",
-      targetId: pendingPrompt.id || dialogueMove?.promptId || null, status: "context-linked",
-      provenance: { channel: "dialogue", sourceId: String(pendingPrompt.id || "pending-prompt"), recordType: "inference" }
-    });
+    const actionSequence = buildReasoningSequence(
+      speechAct, contribution, dialogueMove, pendingPrompt, pendingTask
+    );
     if (socialInference?.status === "matched") actionSequence.push({
       step: actionSequence.length + 1, kind: "communicative-response",
       action: socialInference.action, goal: socialInference.goal, responseAct: socialInference.responseAct,
@@ -157,7 +240,7 @@
         } : null,
         previousAssistantAct: context?.lastAssistant?.act || null
       },
-      actionSequence, expectations, constraints, conflicts, provenance
+      contribution, actionSequence, expectations, constraints, conflicts, provenance
     };
   }
 

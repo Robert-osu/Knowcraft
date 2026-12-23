@@ -77,6 +77,42 @@
   });
   if (!knowledgeResponse) throw new Error("Communicative knowledge response module is unavailable.");
   const { planKnowledgeResponse } = knowledgeResponse;
+  function buildResponseComposition(socialSituation, socialInference, speechAct) {
+    const contribution = socialSituation?.contribution || null;
+    const actionSequence = Array.isArray(socialSituation?.actionSequence)
+      ? socialSituation.actionSequence : [];
+    if (!contribution && !actionSequence.length) return null;
+    return {
+      schema: "knowcraft.dialogue-response-composition",
+      version: 1,
+      status: socialSituation?.status || "underspecified",
+      communicativeGoal: socialInference?.goal || null,
+      responseAct: socialInference?.responseAct || null,
+      sourceSpeechAct: speechAct || null,
+      contribution,
+      reasoningSteps: actionSequence.filter(step => step.kind !== "communicative-response"),
+      selectedSocialRule: socialInference?.status === "matched" ? {
+        id: socialInference.ruleId,
+        action: socialInference.action,
+        rationale: socialInference.rationale,
+        provenance: socialInference.provenance
+      } : null,
+      surfaceRealization: {
+        policy: "realize-only-grounded-content",
+        requiresSemanticEvidence: true,
+        preserveUserAttribution: true,
+        unresolvedMeaning: "request-clarification-or-preserve-ambiguity",
+        doNotInventFacts: true,
+        doNotInferMotives: true
+      },
+      provenance: [
+        ...(contribution?.provenance ? [contribution.provenance] : []),
+        ...(socialInference?.status === "matched" && socialInference.provenance
+          ? [{ ...socialInference.provenance, recordType: "rule" }] : [])
+      ]
+    };
+  }
+
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     const dialogueMove = resolveDialogueMove(analysis, context);
@@ -119,6 +155,7 @@
         socialInference,
         socialSituation,
         actionSequence: socialSituation.actionSequence,
+        responseComposition: buildResponseComposition(socialSituation, socialInference, speechAct),
         sourceSpeechAct: speechAct,
         context: {
           hasDialogueHistory: Boolean(context?.lastAssistant
@@ -189,6 +226,7 @@
       socialInference,
       socialSituation,
       actionSequence: socialSituation.actionSequence,
+      responseComposition: buildResponseComposition(socialSituation, socialInference, analysis.discourse.speechAct),
       sourceSpeechAct: analysis.discourse.speechAct,
       context: {
         hasDialogueHistory: Boolean(context?.lastAssistant

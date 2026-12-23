@@ -56,10 +56,12 @@
     });
   }
   function matchesParticipleAgent(agent) {
+    const personalAgentPronoun = agent?.pronoun?.category === "Pron"
+      && ["я","ты","он","она","мы","вы","они","кто"].includes(agent.pronoun.lemma);
     return agent?.category === "NP"
       && agent.caseExplicit === true
       && agent.grammaticalCase === "instrumental"
-      && agent.animate === true;
+      && (agent.animate === true || personalAgentPronoun);
   }
   function matchesShortParticipleAgreement(participle, agreement = {}) {
     if (participle?.category !== "Participle" || !participle.short) return false;

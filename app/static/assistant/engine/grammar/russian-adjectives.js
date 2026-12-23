@@ -4,7 +4,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
   function createRussianGrammarAdjectives({ node, normalize, validCase, mkNP, matchesNounComplementFrame }) {
-      function matchesNominalModifierAgreement(reading, grammaticalCase, number, gender) {
+      function matchesNominalModifierAgreement(reading, grammaticalCase, number, gender, animate = null) {
         const variants = Array.isArray(reading?.features?.variants) && reading.features.variants.length
           ? reading.features.variants : [reading?.features || {}];
         return variants.some(features => {
@@ -14,11 +14,16 @@
           if (numbers.length && !numbers.includes(number)) return false;
           const genders = Array.isArray(features.genders) ? features.genders : features.gender ? [features.gender] : [];
           if (genders.length && number !== "plural" && !genders.includes(gender)) return false;
+          if (grammaticalCase === "accusative" && typeof animate === "boolean") {
+            const animacies = Array.isArray(features.animacies) ? features.animacies
+              : typeof features.animate === "boolean" ? [features.animate] : [];
+            if (animacies.length && !animacies.includes(animate)) return false;
+          }
           return true;
         });
       }
-      function matchesAdjectiveAgreement(reading, grammaticalCase, number, gender) {
-        return matchesNominalModifierAgreement(reading, grammaticalCase, number, gender);
+      function matchesAdjectiveAgreement(reading, grammaticalCase, number, gender, animate = null) {
+        return matchesNominalModifierAgreement(reading, grammaticalCase, number, gender, animate);
       }
       function mkA(lemma, options = {}) {
       return lemma ? node("A", { lemma: normalize(lemma), features: options.features ? Object.freeze({ ...options.features }) : null }) : null;

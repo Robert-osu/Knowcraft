@@ -76,7 +76,7 @@
                 let modifierPaths = [{ modifiers: [], start: headIndex }];
                 for (let index = headIndex - 1; index >= 0; index--) {
                   const adjectiveReadings = candidateSets[index].filter(item => item.partOfSpeech === "adjective"
-                    && grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender));
+                    && grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender, animate));
                   if (!adjectiveReadings.length) break;
                   const nextPaths = [];
                   for (const path of modifierPaths) {
@@ -171,6 +171,9 @@
               if (attachedCount >= participleLimit) break;
               const features = reading?.features || {};
               if (reading.partOfSpeech !== "verb" || features.form !== "participle" || features.short) continue;
+              // Validate the surface participle bundle before attaching it to an NP.
+              if (!grammar.matchesAdjectiveAgreement(reading, base.grammaticalCase,
+                base.number, base.gender, base.animate)) continue;
               const verb = await buildVerb(reading.lemma, grammar, morphology, features);
               if (!verb) continue;
               const frames = (verb.complements || []).filter(frame =>
@@ -635,7 +638,7 @@
             for(const adjectiveIndex of adjectiveIndexes){
               const adjectiveReadings=candidateSets[adjectiveIndex].filter(item=>item.partOfSpeech==="adjective"
                 &&(!subject||grammar.matchesAdjectiveAgreement(item,item.features?.case||"nominative",
-                  subject.number||"singular",subject.gender||"masculine")));
+                  subject.number||"singular",subject.gender||"masculine",subject.animate)));
               for(const adjective of adjectiveReadings){
                 const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
                 if (!ap) continue;

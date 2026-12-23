@@ -5,3 +5,4 @@ fsrs>=6.3,<7.0
 python-multipart>=0.0.9,<1.0
 zstandard>=0.22,<1.0
 genanki>=0.13.1,<0.14
+pypdf>=5,<7

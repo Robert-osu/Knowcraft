@@ -334,6 +334,31 @@
     return proposals.delete(String(proposalId || ""));
   }
 
+  async function listLibraryBooks() {
+    const response = await fetch("/api/assistant/library/books", { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Не удалось получить библиотеку Комплекса.");
+    return response.json();
+  }
+
+  async function readNextBookChunk(bookId) {
+    const response = await fetch("/api/assistant/library/books/" + encodeURIComponent(bookId) + "/next", { credentials: "same-origin" });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || "Не удалось прочитать следующий фрагмент книги.");
+    }
+    return response.json();
+  }
+
+  async function saveBookProgress(bookId, cursor, notes = []) {
+    const response = await fetch("/api/assistant/library/books/" + encodeURIComponent(bookId) + "/progress", {
+      method: "PUT", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cursor, notes })
+    });
+    if (!response.ok) throw new Error("Не удалось сохранить прогресс чтения.");
+    return response.json();
+  }
+
   function getAgentKnowledge() {
     return {
       baseline: [
@@ -412,6 +437,9 @@
     buildRuntimeObservationEntry,
     augmentKnowledge,
     getAgentKnowledge,
+    listLibraryBooks,
+    readNextBookChunk,
+    saveBookProgress,
     addKnowledge,
     reflect,
     getThoughts: () => thoughts.slice(),

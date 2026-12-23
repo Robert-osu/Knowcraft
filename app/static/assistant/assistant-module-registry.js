@@ -71,7 +71,7 @@
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
-    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-6", "knowledge"],
+    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-7-book-library-api", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-53", "semantic"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],

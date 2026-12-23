@@ -5,8 +5,12 @@ import hashlib, json, re, uuid, zipfile
 from pathlib import Path
 from datetime import datetime, timezone
 from xml.etree import ElementTree
-from fastapi import APIRouter, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .database import get_db
+from .knowledge_graph import GraphEvidence, GraphFact, GraphNode, dump_json, now_iso, record_revision
 from .storage import ASSISTANT_LIBRARY_DIR
 
 router = APIRouter(prefix="/api/assistant/library", tags=["assistant-library"])
@@ -17,6 +21,24 @@ ALLOWED_EXTENSIONS = {".epub", ".pdf", ".txt"}
 class ReadingProgress(BaseModel):
     cursor: int = Field(ge=0)
     notes: list[str] = Field(default_factory=list, max_length=100)
+
+
+class BookProposition(BaseModel):
+    subject: str = Field(min_length=2, max_length=180)
+    predicate: str = Field(min_length=2, max_length=120)
+    object: str = Field(min_length=2, max_length=180)
+    excerpt: str = Field(min_length=8, max_length=420)
+    sentence_index: int = Field(ge=0, le=500)
+    parser_version: str = Field(default="unknown", max_length=40)
+
+
+class BookAnalysisSubmission(BaseModel):
+    cursor: int = Field(ge=0)
+    next_cursor: int = Field(ge=0)
+    finished: bool = False
+    sentences_seen: int = Field(default=0, ge=0, le=200)
+    sentences_parsed: int = Field(default=0, ge=0, le=200)
+    propositions: list[BookProposition] = Field(default_factory=list, max_length=64)
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -120,7 +142,7 @@ def make_chunks(text):
 
 def public_book(data):
     keys = ("id", "title", "filename", "format", "size_bytes", "sha256", "uploaded_at",
-            "reading_cursor", "chunk_count", "status", "notes")
+            "reading_cursor", "chunk_count", "status", "notes", "learning")
     return {key: data.get(key) for key in keys}
 
 def discover_dropped_books():
@@ -221,6 +243,167 @@ def update_progress(book_id: str, payload: ReadingProgress):
     data["status"] = "completed" if data.get("chunk_count") is not None and payload.cursor >= data["chunk_count"] else "reading"
     metadata_path(book_id).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return public_book(data)
+
+
+@router.post("/books/{book_id}/analysis")
+def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Session = Depends(get_db)):
+    """Persist parser-grounded book claims as unverified, source-attributed graph candidates."""
+    data = read_metadata(book_id)
+    if payload.sentences_parsed > payload.sentences_seen:
+        raise HTTPException(status_code=422, detail="Число разобранных предложений не может превышать общее число.")
+    if any(item.sentence_index >= payload.sentences_seen for item in payload.propositions):
+        raise HTTPException(status_code=422, detail="Индекс предложения выходит за пределы обработанного фрагмента.")
+    current_cursor = int(data.get("reading_cursor") or 0)
+    if payload.cursor < current_cursor:
+        return {"duplicate": True, "book": public_book(data), "claims_created": 0}
+    if payload.cursor > current_cursor:
+        raise HTTPException(status_code=409, detail="Позиция чтения устарела; перечитай текущий фрагмент.")
+    if payload.finished:
+        if payload.next_cursor < payload.cursor:
+            raise HTTPException(status_code=422, detail="Некорректная позиция завершения чтения.")
+        data["reading_cursor"] = payload.next_cursor
+        data["status"] = "completed"
+        learning = data.setdefault("learning", {})
+        learning["completed"] = True
+        learning["completed_at"] = now_iso()
+        metadata_path(book_id).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        return {"duplicate": False, "book": public_book(data), "claims_created": 0, "finished": True}
+    if payload.next_cursor != payload.cursor + 1:
+        raise HTTPException(status_code=422, detail="Следующий курсор должен указывать на один обработанный фрагмент.")
+
+    filename = str(data.get("filename") or data.get("stored_filename") or book_id)
+    title = str(data.get("title") or Path(filename).stem)
+    source_base = {
+        "type": "book-text-assertion",
+        "origin": "pre-entered-knowledge",
+        "channel": "pre-entered-knowledge",
+        "source_type": "book",
+        "book_id": book_id,
+        "title": title,
+        "filename": filename,
+        "chunk_index": payload.cursor,
+    }
+    created = 0
+    duplicates = 0
+    for index, proposition in enumerate(payload.propositions):
+        subject_name = " ".join(proposition.subject.split()).strip()
+        predicate = " ".join(proposition.predicate.split()).strip()
+        object_name = " ".join(proposition.object.split()).strip()
+        if not subject_name or not predicate or not object_name:
+            continue
+
+        def ensure_concept(name: str) -> GraphNode:
+            node_id = "book-concept:" + hashlib.sha256(name.casefold().encode("utf-8")).hexdigest()
+            node = db.get(GraphNode, node_id)
+            if node is None:
+                timestamp = now_iso()
+                node = GraphNode(
+                    id=node_id, node_type="concept", name=name,
+                    aliases_json="[]",
+                    metadata_json=dump_json({
+                        "managed_by": "book-learning",
+                        "provenance_channel": "pre-entered-knowledge",
+                    }),
+                    created_at=timestamp, updated_at=timestamp,
+                )
+                db.add(node)
+                db.flush()
+                record_revision(db, "node", node_id, "create_book_concept", {
+                    "name": name, "node_type": "concept",
+                    "provenance_channel": "pre-entered-knowledge",
+                }, "book_learning")
+            return node
+
+        subject_node = ensure_concept(subject_name)
+        object_node = ensure_concept(object_name)
+        logical_key = f"book:{book_id}:{payload.cursor}:{proposition.sentence_index}:{index}"
+        existing = db.scalar(select(GraphFact).where(
+            GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+        ).limit(1))
+        if existing is not None:
+            duplicates += 1
+            continue
+        fact_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "knowcraft:" + logical_key))
+        source = {
+            **source_base,
+            "author": None,
+            "record_type": "assertion",
+            "sentence_index": proposition.sentence_index,
+            "excerpt": proposition.excerpt,
+            "parser": "KnowcraftSemanticCore/GF-RGL",
+            "parser_version": proposition.parser_version,
+        }
+        context = {
+            "record_type": "assertion",
+            "textual_status": "source_assertion_unverified",
+            "fictionality": "unknown",
+            "analysis_method": "semantic-core-gf-rgl",
+            "analysis_status": "parsed_relation_candidate",
+            "source_excerpt": proposition.excerpt,
+            "dependencies": [],
+            "limits": [
+                "semantic_parse_is_not_truth_verification",
+                "book_content_may_be_fictional_or_speculative",
+                "independent_source_required_for_factual_verification",
+            ],
+        }
+        fact = GraphFact(
+            id=fact_id, logical_key=logical_key, subject_id=subject_node.id,
+            predicate=predicate,
+            value_json=dump_json({
+                "object_node_id": object_node.id,
+                "value": object_name,
+                "polarity": "positive",
+            }),
+            status="unverified", confidence=0.0,
+            source_json=dump_json(source), context_json=dump_json(context),
+            recorded_at=now_iso(),
+        )
+        db.add(fact)
+        db.flush()
+        evidence = GraphEvidence(
+            fact_id=fact_id, stance="supports", strength=0.0,
+            independence_group="book:" + book_id,
+            assessment_status="pending",
+            source_json=dump_json(source),
+            details_json=dump_json({
+                "excerpt": proposition.excerpt,
+                "collection_method": "semantic-core-gf-rgl-parse",
+                "verification_note": (
+                    "This evidence establishes that the book contains this statement; "
+                    "it does not establish that the statement is true."
+                ),
+            }),
+            observed_at=now_iso(), recorded_at=now_iso(),
+        )
+        db.add(evidence)
+        record_revision(db, "fact", logical_key, "add_unverified_book_assertion", {
+            "fact_id": fact_id, "subject": subject_name, "predicate": predicate,
+            "object": object_name, "source": source, "context": context,
+            "status": "unverified", "confidence": 0.0,
+        }, "book_learning")
+        record_revision(db, "evidence", logical_key, "add_pending_book_evidence", {
+            "fact_id": fact_id, "source": source, "assessment_status": "pending",
+            "note": "Book text is traceable source material, not independent truth verification.",
+        }, "book_learning")
+        created += 1
+
+    db.commit()
+    learning = data.setdefault("learning", {})
+    learning["chunks_processed"] = int(learning.get("chunks_processed") or 0) + 1
+    learning["sentences_seen"] = int(learning.get("sentences_seen") or 0) + payload.sentences_seen
+    learning["sentences_parsed"] = int(learning.get("sentences_parsed") or 0) + payload.sentences_parsed
+    learning["claims_created"] = int(learning.get("claims_created") or 0) + created
+    learning["claims_duplicate"] = int(learning.get("claims_duplicate") or 0) + duplicates
+    learning["last_processed_at"] = now_iso()
+    data["reading_cursor"] = payload.next_cursor
+    data["status"] = "reading"
+    metadata_path(book_id).write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return {
+        "duplicate": False, "book": public_book(data), "claims_created": created,
+        "claims_duplicate": duplicates, "sentences_seen": payload.sentences_seen,
+        "sentences_parsed": payload.sentences_parsed,
+    }
 
 @router.delete("/books/{book_id}")
 def delete_book(book_id: str):

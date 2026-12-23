@@ -42,10 +42,10 @@
               text,
               corrections: Array.isArray(options.corrections) ? options.corrections : [],
               provenance: {
-                origin: "conversation",
-                speaker: "user",
-                turnId: options.turnId || null,
-                recordedAt: options.receivedAt || null
+                origin: options.provenance?.origin || "conversation",
+                speaker: options.provenance?.speaker || "user",
+                turnId: options.provenance?.turnId || options.turnId || null,
+                recordedAt: options.provenance?.recordedAt || options.receivedAt || null
               }
             },
             grammar: {

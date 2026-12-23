@@ -72,7 +72,8 @@
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
     ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-7-book-library-api", "knowledge"],
-    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-53", "semantic"],
+    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-54-book-isolation", "semantic"],
+    ["book-learning", "engine/book-learning.js?v=book-learning-1-autonomous-cycle", "knowledge"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
@@ -122,7 +123,7 @@
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",
-    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "commandExecutor"
+    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "commandExecutor", "bookLearning"
   ];
 
   // Эти скрипты входят в систему, но имеют собственный жизненный цикл загрузки.
@@ -180,6 +181,7 @@
       ["semantic-message-builder", "semantic-core"],
       ["conversation-memory", "agent-awareness"],
       ["agent-awareness", "knowledge-service"],
+      ["semantic-core", "book-learning"],
       ["conversation-memory", "semantic-core"],
       ["social-communication-model", "social-situation-model"],
       ["social-situation-model", "communicative-content-planner"]

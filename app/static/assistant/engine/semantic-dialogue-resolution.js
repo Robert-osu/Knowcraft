@@ -14,7 +14,8 @@
     async function resolve({text,intent,context,pendingPromptResponse,pendingPrompt,tokens,discourse,options={}}={}) {
           // Resolve only references supported by recorded dialogue; never turn a
           // contextual guess into a game command or a verified fact.
-          const followUp = conversationMemory?.resolveFollowUp?.(text) || null;
+          const followUp = options.isolatedKnowledgeAnalysis
+            ? null : (conversationMemory?.resolveFollowUp?.(text) || null);
           const reference = followUp?.resolvedReference || null;
           const unresolvedReferences = followUp?.unresolvedReferences || [];
           // A contextual ellipsis becomes an explicit semantic argument only when
@@ -53,7 +54,7 @@
               : intent;
       
           // Resolve one prompted slot against the original task, including action selectional constraints.
-          const pendingTask = context.pendingTask || null;
+          const pendingTask = options.isolatedKnowledgeAnalysis ? null : (context.pendingTask || null);
           let taskResolution = null;
           const taskPromptMatches = Boolean(pendingPromptResponse && pendingTask
             && pendingTask.status === "awaiting-argument"

@@ -95,8 +95,10 @@
     await root.morphologyEngine.loadLexicon();
     const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
     const tokens = await buildTokens(lexicalAnalysis);
+    const dialogueContext = options.isolatedKnowledgeAnalysis
+      ? {} : (root.conversationMemory?.getContext?.() || {});
     const semanticSyntax = await semanticSyntaxIntegration.resolve(
-      lexicalAnalysis, tokens, text, root.conversationMemory?.getContext?.() || {}
+      lexicalAnalysis, tokens, text, dialogueContext
     );
     const {
       parsedSyntax, parses, bestParses, contextualParseResolution, syntaxRoles,
@@ -104,7 +106,8 @@
     } = semanticSyntax;
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
     const discourseAnalysis = await semanticDiscourseAnalysis.analyze({
-      tokens, text, bestParses, parsedStructure, causalClaim
+      tokens, text, bestParses, parsedStructure, causalClaim,
+      isolatedKnowledgeAnalysis: options.isolatedKnowledgeAnalysis === true
     });
     const {
       imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
@@ -122,7 +125,11 @@
         }
       : intent;
     const dialogueResolution = await semanticDialogueResolution.resolve({
-      text, intent: intentForDialogue, context, pendingPromptResponse, pendingPrompt, tokens, discourse, options
+      text, intent: intentForDialogue,
+      context: options.isolatedKnowledgeAnalysis ? {} : context,
+      pendingPromptResponse: options.isolatedKnowledgeAnalysis ? null : pendingPromptResponse,
+      pendingPrompt: options.isolatedKnowledgeAnalysis ? null : pendingPrompt,
+      tokens, discourse, options
     });
     const {
       contextualIntent, reference, unresolvedReferences, pendingTask, taskResolution
@@ -135,9 +142,11 @@
       standaloneSpeechAct, options, text
     });
     const { relatedTurns, syntaxResult, semanticMessage } = semanticMessageBuild;
-    semanticDialogueResolution.commitPromptResponse({
-      pendingPromptResponse, pendingPrompt, latestTurn, discourse
-    });
+    if (!options.isolatedKnowledgeAnalysis) {
+      semanticDialogueResolution.commitPromptResponse({
+        pendingPromptResponse, pendingPrompt, latestTurn, discourse
+      });
+    }
 
     const result = {
       schema: "knowcraft.semantic-analysis",
@@ -178,6 +187,17 @@
     schema: "knowcraft.semantic-core",
     version: VERSION,
     analyze,
+    analyzeKnowledgeSentence: (text, provenance = {}) => analyze(text, {
+      includeLattice: false,
+      isolatedKnowledgeAnalysis: true,
+      provenance: {
+        origin: "pre-entered-knowledge",
+        speaker: "book",
+        turnId: null,
+        recordedAt: new Date().toISOString(),
+        ...provenance
+      }
+    }),
     buildLexicalNode
   });
 

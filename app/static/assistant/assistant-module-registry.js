@@ -57,7 +57,7 @@
     ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-1", "grammar"],
     ["syntax-clause-composition", "engine/syntax-clause-composition.js?v=syntax-clause-composition-1", "grammar"],
     ["syntax-clause-parser", "engine/syntax-clause-parser.js?v=syntax-clause-composition-1", "grammar"],
-    ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=syntax-sentence-parser-4", "grammar"],
+    ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=syntax-sentence-parser-5", "grammar"],
     ["syntax-parser", "engine/syntax-parser.js?v=active-sentence-parser-13", "grammar"],
     ["semantic-intent-resolver", "engine/semantic-intent-resolver.js?v=semantic-intent-resolver-1", "semantic"],
     ["semantic-causal-claims", "engine/semantic-causal-claims.js?v=semantic-causal-claims-1", "semantic"],

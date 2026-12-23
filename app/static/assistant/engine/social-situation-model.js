@@ -1,0 +1,142 @@
+/* Structured social situation composition for dialogue-aware response planning. */
+(() => {
+  "use strict";
+  const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  const allowedChannels = new Set(["pre-entered-knowledge", "dialogue", "game-observation"]);
+
+  function compactHistory(recent, topic) {
+    return (Array.isArray(recent) ? recent.slice(-8) : []).map((turn, index) => {
+      const timestamp = Number.isFinite(turn?.timestamp) ? turn.timestamp : null;
+      const sourceId = turn?.id || (timestamp == null ? "recent-turn-" + index : "turn-" + timestamp);
+      return {
+        id: String(sourceId),
+        role: turn?.role === "assistant" ? "assistant" : turn?.role === "user" ? "user" : "unknown",
+        timestamp,
+        topic: turn?.topic || topic || null,
+        speechAct: turn?.speechAct || turn?.act || null,
+        provenance: { channel: "dialogue", sourceId: String(sourceId), recordType: "observation" }
+      };
+    });
+  }
+
+  function build({ analysis, context = {}, dialogueMove = null, socialInference = null } = {}) {
+    const speechAct = analysis?.discourse?.speechAct || null;
+    const move = dialogueMove?.move || "unresolved";
+    const pendingPrompt = context?.pendingPrompt || null;
+    const pendingTask = context?.pendingTask || null;
+    const topic = dialogueMove?.topic || context?.topic || null;
+    const conflicts = [];
+
+    if (socialInference?.status === "ambiguous") {
+      conflicts.push({
+        type: "equally-ranked-social-rules",
+        ruleIds: Array.isArray(socialInference.candidateRuleIds) ? socialInference.candidateRuleIds.slice() : []
+      });
+    }
+    if (socialInference?.status === "matched"
+      && (!socialInference.ruleId || !socialInference.action || !socialInference.responseAct)) {
+      conflicts.push({ type: "incomplete-rule-consequence" });
+    }
+    if (move === "answer-to-prompt") {
+      if (!pendingPrompt) conflicts.push({ type: "answer-without-pending-prompt" });
+      else if (dialogueMove?.promptId && pendingPrompt.id
+        && dialogueMove.promptId !== pendingPrompt.id) {
+        conflicts.push({ type: "pending-prompt-reference-mismatch" });
+      }
+    }
+    if (move === "resume-prior-topic" && !topic) {
+      conflicts.push({ type: "topic-resumption-without-grounded-topic" });
+    }
+    if (pendingTask?.status === "awaiting-argument" && move === "answer-to-prompt"
+      && pendingPrompt?.taskId && pendingTask.id && pendingPrompt.taskId !== pendingTask.id) {
+      conflicts.push({ type: "pending-task-reference-mismatch" });
+    }
+
+    const history = compactHistory(context?.recent, topic);
+    const currentEventId = context?.turnId
+      || (Number.isFinite(context?.currentTurnTimestamp) ? "turn-" + context.currentTurnTimestamp : "current-user-turn");
+    const currentEvent = {
+      id: String(currentEventId),
+      type: "utterance",
+      actor: "user",
+      speechAct,
+      dialogueMove: move,
+      topic,
+      linkedPromptId: move === "answer-to-prompt" ? pendingPrompt?.id || dialogueMove?.promptId || null : null,
+      linkedTaskId: pendingTask?.id || null,
+      provenance: { channel: "dialogue", sourceId: String(currentEventId), recordType: "observation" }
+    };
+
+    const relations = [];
+    if (currentEvent.linkedPromptId) relations.push({
+      type: "answers", from: currentEvent.id, to: String(currentEvent.linkedPromptId),
+      provenance: { channel: "dialogue", sourceId: String(currentEvent.linkedPromptId), recordType: "observation" }
+    });
+    if (move === "resume-prior-topic" && dialogueMove?.sourceTurn) relations.push({
+      type: "resumes-topic-from", from: currentEvent.id, to: String(dialogueMove.sourceTurn),
+      provenance: { channel: "dialogue", sourceId: String(dialogueMove.sourceTurn), recordType: "observation" }
+    });
+    if (pendingTask?.id) relations.push({
+      type: "continues-task", from: currentEvent.id, to: String(pendingTask.id),
+      provenance: { channel: "dialogue", sourceId: String(pendingTask.id), recordType: "observation" }
+    });
+
+    const actionSequence = [];
+    if (move === "answer-to-prompt" && pendingPrompt) actionSequence.push({
+      step: 1, kind: "resolve-dialogue-obligation", action: "recognize-prompt-response",
+      targetId: pendingPrompt.id || dialogueMove?.promptId || null, status: "context-linked",
+      provenance: { channel: "dialogue", sourceId: String(pendingPrompt.id || "pending-prompt"), recordType: "inference" }
+    });
+    if (socialInference?.status === "matched") actionSequence.push({
+      step: actionSequence.length + 1, kind: "communicative-response",
+      action: socialInference.action, goal: socialInference.goal, responseAct: socialInference.responseAct,
+      ruleIds: [socialInference.ruleId], status: "selected",
+      provenance: {
+        channel: socialInference.provenance?.channel || "pre-entered-knowledge",
+        sourceId: socialInference.provenance?.sourceId || socialInference.ruleId,
+        recordType: "inference"
+      }
+    });
+
+    const constraints = [];
+    if (pendingPrompt && move !== "answer-to-prompt") constraints.push({
+      type: "preserve-pending-prompt", targetId: pendingPrompt.id || null
+    });
+    if (move === "answer-to-prompt") constraints.push({ type: "do-not-infer-unprovided-answer-content" });
+    if (move === "repair-prior-content") constraints.push({ type: "re-evaluate-corrected-content" });
+    if (move === "process-clarification") constraints.push({ type: "integrate-only-supported-detail" });
+    if (move === "resume-prior-topic") constraints.push({ type: "use-recorded-topic-reference" });
+    constraints.push({ type: "do-not-infer-unobserved-motives" });
+
+    const provenance = [
+      { channel: "dialogue", sourceId: String(currentEventId), recordType: "observation" },
+      ...(socialInference?.status === "matched" ? [{
+        channel: socialInference.provenance?.channel || "pre-entered-knowledge",
+        sourceId: socialInference.provenance?.sourceId || socialInference.ruleId, recordType: "rule"
+      }] : [])
+    ].filter(item => allowedChannels.has(item.channel));
+
+    return {
+      schema: "knowcraft.social-situation", version: 1,
+      status: conflicts.length ? "conflicted" : socialInference?.status === "matched" ? "resolved" : "underspecified",
+      participants: [{ id: "user", role: "interlocutor" }, { id: "assistant", role: "respondent" }],
+      currentEvent, history, relations,
+      state: {
+        topic,
+        pendingPrompt: pendingPrompt ? {
+          id: pendingPrompt.id || null, type: pendingPrompt.type || "question",
+          expectedResponse: pendingPrompt.expectedResponse || "free-form",
+          status: move === "answer-to-prompt" ? "response-received" : "awaiting-response"
+        } : null,
+        pendingTask: pendingTask ? {
+          id: pendingTask.id || null, status: pendingTask.status || "active",
+          action: pendingTask.action || pendingTask.intent?.action || null
+        } : null,
+        previousAssistantAct: context?.lastAssistant?.act || null
+      },
+      actionSequence, constraints, conflicts, provenance
+    };
+  }
+
+  root.socialSituationModel = Object.freeze({ schema: "knowcraft.social-situation-model", version: 1, build });
+})();

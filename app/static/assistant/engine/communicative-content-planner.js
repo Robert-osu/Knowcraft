@@ -65,6 +65,11 @@
     };
   }
 
+  const socialSituationModel = root.socialSituationModel;
+  if (!socialSituationModel || typeof socialSituationModel.build !== "function") {
+    throw new Error("Social situation model is unavailable.");
+  }
+
   const knowledgeResponse = root.CommunicativeKnowledgeResponse?.create({
     resolveDialogueMove,
     proofTree: root.CommunicativeProofTree,
@@ -78,6 +83,10 @@
     const socialInference = await root.socialCommunicationModel?.infer?.({
       speechAct, context, dialogueMove
     });
+    const socialSituation = socialSituationModel.build({
+      analysis, context, dialogueMove, socialInference
+    });
+    if (socialSituation.status === "conflicted") return null;
     if (speechAct !== "Greeting") {
       const responseAct = socialInference?.status === "matched"
         ? socialInference.responseAct : null;
@@ -108,6 +117,8 @@
         communicativeGoal: socialInference.goal,
         responseAct,
         socialInference,
+        socialSituation,
+        actionSequence: socialSituation.actionSequence,
         sourceSpeechAct: speechAct,
         context: {
           hasDialogueHistory: Boolean(context?.lastAssistant
@@ -176,6 +187,8 @@
       communicativeGoal: socialInference.goal,
       responseAct: socialInference.responseAct,
       socialInference,
+      socialSituation,
+      actionSequence: socialSituation.actionSequence,
       sourceSpeechAct: analysis.discourse.speechAct,
       context: {
         hasDialogueHistory: Boolean(context?.lastAssistant

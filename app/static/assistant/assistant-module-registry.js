@@ -42,7 +42,8 @@
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-1", "dialogue"],
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-2-context-conditions", "dialogue"],
-    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-3-social-rules", "dialogue"],
+    ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-1", "dialogue"],
+    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-4-social-situation", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-1", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-3", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-candidate-ranking-3", "input"],
@@ -116,7 +117,7 @@
   const requiredApis = [
     "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
     "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
-    "utterancePlanner", "socialCommunicationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
+    "utterancePlanner", "socialCommunicationModel", "socialSituationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",
@@ -177,7 +178,8 @@
       ["semantic-dialogue-intents", "semantic-core"],
       ["semantic-message-builder", "semantic-core"],
       ["conversation-memory", "semantic-core"],
-      ["social-communication-model", "communicative-content-planner"]
+      ["social-communication-model", "social-situation-model"],
+      ["social-situation-model", "communicative-content-planner"]
     ];
     for (const [dependency, consumer] of dependencies) {
       if (!positions.has(dependency) || !positions.has(consumer) || positions.get(dependency) >= positions.get(consumer)) {

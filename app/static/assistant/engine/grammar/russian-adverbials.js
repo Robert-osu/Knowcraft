@@ -93,6 +93,11 @@
         if (!text) return null;
         return node("Adv", { text: String(text) });
       }
+      function mkInstrumentalAdv(phrase) {
+        if(phrase?.category!=="NP"||phrase.caseExplicit!==true
+          ||phrase.grammaticalCase!=="instrumental"||phrase.animate===true)return null;
+        return node("Adv",{derivation:"instrumental-means",phrase});
+      }
     
       function mkAdV(text) {
         if (!text) return null;
@@ -160,7 +165,7 @@
       }
     
     return Object.freeze({
-      getPrepositionCases, matchesPreposition, matchesPrepositionForm, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
+      getPrepositionCases, matchesPreposition, matchesPrepositionForm, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkInstrumentalAdv, mkAdV,
       mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
       mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
     });

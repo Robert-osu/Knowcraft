@@ -242,8 +242,10 @@
     if (predicate.category === "ConjVP" && !subject) return null;
     if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
     if (subject?.category === "NP" && scoreSubjectPredicateAgreement(subject, { ...(predicate?.features || {}), ...(options.features || {}) }) <= -1) return null;
-    const predicativeParticiple = predicate.category === "Comp" && predicate.complement?.category === "AP"
-      ? (predicate.complement.members || []).find(item => item?.category === "Participle" && item.short)
+    const predicativeComplement = predicate.category === "Comp" ? predicate.complement
+      : predicate.category === "VP" && predicate.copularComplement ? predicate.complements?.[0] : null;
+    const predicativeParticiple = predicativeComplement?.category === "AP"
+      ? (predicativeComplement.members || []).find(item => item?.category === "Participle" && item.short)
       : null;
     if (predicativeParticiple && (typeof matchesShortParticipleAgreement !== "function"
       || !matchesShortParticipleAgreement(predicativeParticiple, subject?.agreement || {}))) return null;

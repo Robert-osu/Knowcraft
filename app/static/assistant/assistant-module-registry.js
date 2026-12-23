@@ -130,18 +130,6 @@
       loading: "по требованию при запуске семантического поиска"
     },
     {
-      id: "intent-classifier",
-      src: "/static/assistant/engine/intent-classifier.js",
-      owner: null,
-      loading: "исключён: определение намерения выполняет semantic-core"
-    },
-    {
-      id: "command-router",
-      src: "/static/assistant/engine/command-router.js",
-      owner: null,
-      loading: "исключён: маршрутизация выполняется intent-dispatcher"
-    },
-    {
       id: "dialog-manager",
       src: "/static/assistant/engine/dialog-manager.js",
       owner: null,

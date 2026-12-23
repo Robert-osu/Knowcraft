@@ -5,8 +5,8 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createSyntaxSentenceParser({tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,selectTenseName,parseWhQuestion,getGrammar,getMorphology,realizeStructure,normalize}={}) {
-    const required=[tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,selectTenseName,parseWhQuestion,getGrammar,getMorphology,normalize];
+  function createSyntaxSentenceParser({tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,realizeStructure,normalize}={}) {
+    const required=[tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,normalize];
     if(required.some(value=>typeof value!=="function")||typeof realizeStructure!=="function") throw new Error("Syntax sentence parser dependencies are incomplete.");
 
       async function parseSingle(lattice, options = {}) {
@@ -127,12 +127,48 @@
                 .filter(np => np.agreement > -1)
                 .sort((left, right) => right.agreement - left.agreement || right.score - left.score);
               for (const subject of subjects.slice(0, Math.max(1, Math.min(12, Number(options.maxSubjectCandidates) || 12)))) {
+                const baseBlocked=new Set([participleIndex]);
+                for(let index=subject.start;index<=subject.end;index++)baseBlocked.add(index);
+                if(auxiliary)baseBlocked.add(auxiliary.index);
+                const dependents=[],dependentSpans=[];
+                const dependentFrames=(verb.complements||[]).filter(frame=>
+                  !(features.participleForm?.startsWith("passive")&&frame?.case==="accusative"));
+                for(const frame of dependentFrames){
+                  if(!["NP","PP",undefined].includes(frame.category||"NP"))continue;
+                  const requiredCase=frame.case||(frame.category==="PP"?"prepositional":"accusative");
+                  const candidates=nps.filter(np=>np.grammaticalCase===requiredCase
+                    &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(index=>baseBlocked.has(index)))
+                    .sort((left,right)=>Math.abs(left.start-participleIndex)-Math.abs(right.start-participleIndex)||right.score-left.score);
+                  let selected=null;
+                  for(const candidate of candidates){
+                    const prepIndex=candidate.start-1;
+                    const requiresPreposition=Boolean(frame.preposition)||frame.category==="PP";
+                    const prepText=requiresPreposition?normalize(tokens[prepIndex]?.normalized||tokens[prepIndex]?.surface):null;
+                    let phrase=candidate.tree;
+                    if(requiresPreposition){
+                      const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean);
+                      if(prepIndex<0||!grammar.matchesPreposition(prepText,requiredCase)
+                        ||(expected.length&&!grammar.matchesPrepositionForm(expected,prepText)))continue;
+                      const prep=grammar.mkPrep(String(tokens[prepIndex]?.surface||prepText),requiredCase);
+                      phrase=prep&&grammar.mkPP(prep,candidate.tree);
+                    }
+                    if(!phrase||!grammar.matchesVerbComplementFrame(frame,phrase.category==="PP"?phrase.phrase:phrase,prepText))continue;
+                    selected={candidate,phrase,prepIndex,requiresPreposition};break;
+                  }
+                  if(selected){
+                    dependents.push(selected.phrase);
+                    dependentSpans.push({start:selected.requiresPreposition?selected.prepIndex:selected.candidate.start,end:selected.candidate.end});
+                    if(selected.requiresPreposition)baseBlocked.add(selected.prepIndex);
+                    for(let index=selected.candidate.start;index<=selected.candidate.end;index++)baseBlocked.add(index);
+                  }
+                }
+                const adjuncts=collectParticipleAdverbials(tokens,candidateSets,nps,grammar,baseBlocked);
+                const blockedAfterAdjuncts=new Set(adjuncts.consumed);
                 const agentCandidates = reading.features?.participleForm?.startsWith("passive")
                   ? nps.filter(np => np.grammaticalCase === "instrumental"
                     && grammar.matchesParticipleAgent(np.tree)
                     && Math.abs(np.start - participleIndex) <= 4
-                    && !(np.start <= subject.end && np.end >= subject.start)
-                    && (!auxiliary || !(np.start <= auxiliary.index && np.end >= auxiliary.index)))
+                    && !Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(index=>blockedAfterAdjuncts.has(index)))
                     .sort((left, right) => Math.abs(left.start - participleIndex) - Math.abs(right.start - participleIndex)
                       || right.score - left.score)
                   : [];
@@ -142,6 +178,8 @@
                     form: features.participleForm,
                     short: true,
                     agreement: { number: features.number, gender: features.gender },
+                    dependents,
+                    adverbials: adjuncts.adverbials,
                     ...(agent ? { agent: agent.tree } : {})
                   });
                   const ap = participle && grammar.mkAP(participle);
@@ -155,9 +193,7 @@
                   const polarity = grammar.mkPolarity("PPos");
                   const tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
                   if (!tree) continue;
-                  const consumed = new Set([participleIndex]);
-                  for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
-                  if (auxiliary) consumed.add(auxiliary.index);
+                  const consumed = new Set(blockedAfterAdjuncts);
                   if (agent) for (let index = agent.start; index <= agent.end; index++) consumed.add(index);
                   const surface = await realizeStructure?.(tree);
                   const coverage = consumed.size / tokens.length;
@@ -172,6 +208,8 @@
                         lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
                       ...(auxiliary ? [{ role: "auxiliary", tokenStart: auxiliary.index, tokenEnd: auxiliary.index, lemma: "быть" }] : []),
                       { role: "predicative-participle", tokenStart: participleIndex, tokenEnd: participleIndex, lemma: reading.lemma },
+                      ...dependentSpans.map(span=>({role:"participle-complement",tokenStart:span.start,tokenEnd:span.end})),
+                      ...[...adjuncts.consumed].filter(index=>!baseBlocked.has(index)).map(index=>({role:"participle-adverbial",tokenStart:index,tokenEnd:index})),
                       ...(agent ? [{ role: "passive-agent", tokenStart: agent.start, tokenEnd: agent.end,
                         lemma: agent.tree.cn?.head?.lemma || agent.tree.pronoun?.lemma || null }] : [])
                     ],

@@ -143,7 +143,17 @@
           }
       return {contextualIntent,reference,unresolvedReferences,pendingTask,taskResolution};
     }
-    return Object.freeze({resolve});
+    // Commit only after the semantic message has been built successfully.
+    function commitPromptResponse({pendingPromptResponse,pendingPrompt,latestTurn,discourse}) {
+      if (pendingPromptResponse) {
+        conversationMemory.resolvePendingPrompt?.({
+          promptTimestamp: pendingPrompt.turnTimestamp,
+          responseTurn: latestTurn?.timestamp,
+          relation: discourse.contextRelation
+        });
+      }
+    }
+    return Object.freeze({resolve,commitPromptResponse});
   }
   root.SemanticDialogueResolution = Object.freeze({create:createSemanticDialogueResolution});
 })();

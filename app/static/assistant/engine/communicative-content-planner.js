@@ -75,23 +75,12 @@
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     const dialogueMove = resolveDialogueMove(analysis, context);
-    const responseActs = {
-      Gratitude: "gratitude-response",
-      Farewell: "reciprocal-farewell",
-      Statement: "acknowledgement-response",
-      Agreement: "agreement-response",
-      Acknowledgement: "acknowledgement-response",
-      Objection: "objection-response",
-      Correction: "correction-response",
-      Clarification: "clarification-response",
-      TopicChange: "topic-change-response",
-      Continuation: "continuation-response"
-    };
+    const socialInference = await root.socialCommunicationModel?.infer?.({
+      speechAct, context, dialogueMove
+    });
     if (speechAct !== "Greeting") {
-      const responseAct = dialogueMove.move === "answer-to-prompt"
-        ? (speechAct === "Agreement" ? "agreement-response" : "acknowledgement-response")
-        : dialogueMove.move === "resume-prior-topic" ? "topic-change-response"
-          : responseActs[speechAct];
+      const responseAct = socialInference?.status === "matched"
+        ? socialInference.responseAct : null;
       if (!responseAct) return null;
       const tokens = analysis?.lexical?.tokens || [];
       const incoming = tokens.flatMap(token => token.candidates || [])
@@ -116,8 +105,9 @@
       return {
         schema: "knowcraft.communicative-content-plan",
         version: 1,
-        communicativeGoal: "maintain-dialogue-coherence",
+        communicativeGoal: socialInference.goal,
         responseAct,
+        socialInference,
         sourceSpeechAct: speechAct,
         context: {
           hasDialogueHistory: Boolean(context?.lastAssistant
@@ -146,7 +136,7 @@
     // a one-token utterance.
     const incoming = tokens.flatMap(token => token.candidates || [])
       .find(candidate => candidate.partOfSpeech === "interjection");
-    if (!incoming) return null;
+    if (!incoming || socialInference?.status !== "matched") return null;
 
     const morphology = root.morphologyEngine;
     if (typeof morphology?.getLexicalEntries !== "function"
@@ -183,8 +173,9 @@
     return {
       schema: "knowcraft.communicative-content-plan",
       version: 1,
-      communicativeGoal: "maintain-social-contact",
-      responseAct: "reciprocal-greeting",
+      communicativeGoal: socialInference.goal,
+      responseAct: socialInference.responseAct,
+      socialInference,
       sourceSpeechAct: analysis.discourse.speechAct,
       context: {
         hasDialogueHistory: Boolean(context?.lastAssistant

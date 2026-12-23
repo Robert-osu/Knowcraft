@@ -1,0 +1,292 @@
+{
+  "schema": "knowcraft.social-communication-rules",
+  "version": 1,
+  "language": "ru",
+  "description": "Начальные закономерности взаимного человеческого общения. Это типичные социальные ожидания, а не безусловные универсальные законы.",
+  "provenance": {
+    "channel": "pre-entered-knowledge",
+    "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+    "recordType": "rule",
+    "author": "Knowcraft"
+  },
+  "rules": [
+    {
+      "id": "greeting-reciprocity",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Greeting"
+        ]
+      },
+      "goal": "maintain-social-contact",
+      "action": "reciprocate-greeting",
+      "responseAct": "reciprocal-greeting",
+      "rationale": "При начале встречи приветствие обычно получает ответное приветствие.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "gratitude-acknowledgement",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Gratitude"
+        ]
+      },
+      "goal": "acknowledge-social-benefit",
+      "action": "acknowledge-gratitude",
+      "responseAct": "gratitude-response",
+      "rationale": "Благодарность обычно принимают или кратко подтверждают.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "farewell-reciprocity",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Farewell"
+        ]
+      },
+      "goal": "close-social-contact",
+      "action": "reciprocate-farewell",
+      "responseAct": "reciprocal-farewell",
+      "rationale": "При завершении общения обычно отвечают прощанием.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "statement-answer-to-prompt",
+      "priority": 30,
+      "when": {
+        "speechActs": [
+          "Statement"
+        ],
+        "dialogueMoves": [
+          "answer-to-prompt"
+        ]
+      },
+      "goal": "acknowledge-user-answer",
+      "action": "accept-prompt-response",
+      "responseAct": "acknowledgement-response",
+      "rationale": "Сообщение после вопроса Комплекса может быть ответом на этот вопрос.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "agreement-answer-to-prompt",
+      "priority": 30,
+      "when": {
+        "speechActs": [
+          "Agreement"
+        ],
+        "dialogueMoves": [
+          "answer-to-prompt"
+        ]
+      },
+      "goal": "acknowledge-agreement",
+      "action": "accept-prompt-agreement",
+      "responseAct": "agreement-response",
+      "rationale": "Согласие в ответ на вопрос подтверждает позицию собеседника.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "return-to-prior-topic",
+      "priority": 40,
+      "when": {
+        "speechActs": [
+          "Statement",
+          "Agreement",
+          "Acknowledgement",
+          "Continuation"
+        ],
+        "dialogueMoves": [
+          "resume-prior-topic"
+        ]
+      },
+      "goal": "restore-topic-continuity",
+      "action": "resume-prior-topic",
+      "responseAct": "topic-change-response",
+      "rationale": "Явное возвращение к прежней теме важнее обычной реакции на речевой акт.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "statement-acknowledgement",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Statement"
+        ]
+      },
+      "goal": "maintain-dialogue-coherence",
+      "action": "acknowledge-statement",
+      "responseAct": "acknowledgement-response",
+      "rationale": "На сообщение собеседника уместно отреагировать, не приписывая ему неподтверждённых намерений.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "agreement-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Agreement"
+        ]
+      },
+      "goal": "recognize-shared-position",
+      "action": "acknowledge-agreement",
+      "responseAct": "agreement-response",
+      "rationale": "Согласие можно подтвердить ответной реакцией.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "acknowledgement-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Acknowledgement"
+        ]
+      },
+      "goal": "maintain-dialogue-coherence",
+      "action": "acknowledge-acknowledgement",
+      "responseAct": "acknowledgement-response",
+      "rationale": "Короткое подтверждение поддерживает согласованность обмена репликами.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "objection-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Objection"
+        ]
+      },
+      "goal": "recognize-disagreement",
+      "action": "acknowledge-objection",
+      "responseAct": "objection-response",
+      "rationale": "Возражение требует признать наличие разногласия, а не игнорировать его.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "correction-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Correction"
+        ]
+      },
+      "goal": "repair-shared-understanding",
+      "action": "acknowledge-correction",
+      "responseAct": "correction-response",
+      "rationale": "Исправление собеседника требует пересмотреть прежнее понимание.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "clarification-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Clarification"
+        ]
+      },
+      "goal": "integrate-new-detail",
+      "action": "integrate-clarification",
+      "responseAct": "clarification-response",
+      "rationale": "Уточнение добавляет сведения к уже обсуждаемому содержанию.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "topic-change-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "TopicChange"
+        ]
+      },
+      "goal": "follow-topic-change",
+      "action": "follow-new-topic",
+      "responseAct": "topic-change-response",
+      "rationale": "При смене темы следует переключить внимание на новую тему.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    },
+    {
+      "id": "continuation-response",
+      "priority": 10,
+      "when": {
+        "speechActs": [
+          "Continuation"
+        ]
+      },
+      "goal": "support-ongoing-topic",
+      "action": "continue-current-topic",
+      "responseAct": "continuation-response",
+      "rationale": "Продолжение реплики следует соотнести с уже обсуждаемой темой.",
+      "provenance": {
+        "channel": "pre-entered-knowledge",
+        "sourceId": "knowcraft:baseline-social-communication-ru-v1",
+        "recordType": "rule",
+        "author": "Knowcraft"
+      }
+    }
+  ]
+}

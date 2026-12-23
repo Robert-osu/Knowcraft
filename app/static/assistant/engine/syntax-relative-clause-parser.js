@@ -35,6 +35,38 @@
       return null;
     }
 
+    // Общий сборщик упорядоченных сегментов относительной цепочки.
+    // Разбор каждого сегмента остаётся типизированным в соответствующей ветви.
+    function collectRelativeSegments(tokens,words,firstMarkerIndex,isMarker,{trailingParticiple=false}={}) {
+      const segments=[];
+      if(firstMarkerIndex<0||firstMarkerIndex>=tokens.length||typeof isMarker!=="function"){
+        return {segments,trailingParticipleComma:-1};
+      }
+      let markerIndex=firstMarkerIndex,segmentStart=firstMarkerIndex+1,commaBefore=firstMarkerIndex-1;
+      for(let index=segmentStart;index<tokens.length-1;index++){
+        if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
+          &&isMarker(words[index+1])){
+          segments.push({markerIndex,pronounIndex:markerIndex,segmentStart,segmentEnd:index,commaBefore});
+          markerIndex=index+1;segmentStart=index+2;commaBefore=index;index++;
+        }
+      }
+      let trailingParticipleComma=-1;
+      if(trailingParticiple){
+        for(let index=segmentStart;index<tokens.length-1;index++){
+          if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
+            &&isFullParticipleAt(tokens,index+1)){
+            trailingParticipleComma=index;break;
+          }
+        }
+      }
+      segments.push({
+        markerIndex,pronounIndex:markerIndex,segmentStart,
+        segmentEnd:trailingParticipleComma>=0?trailingParticipleComma:tokens.length,
+        commaBefore
+      });
+      return {segments,trailingParticipleComma};
+    }
+
     async function attachTrailingParticiples({tokens,mainParse,target,baseNP,startIndex,grammar,options}) {
       if(startIndex<0||typeof nounPhrases!=="function"||typeof getMorphology!=="function")return null;
       const morphology=getMorphology();
@@ -127,16 +159,8 @@
                     ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
                 const mainTree=mainParse?.tree,mainVP=mainTree?.clause?.predicate,target=findTarget(mainTree);
                 if(target){
-                  const segments=[];
-                  let pronounIndex=relativeCommaIndex+1,segmentStart=relativeCommaIndex+2,commaBefore=relativeCommaIndex;
-                  for(let index=segmentStart;index<tokens.length-1;index++){
-                    if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
-                      &&relativeObjectForms.has(words[index+1])){
-                      segments.push({pronounIndex,segmentStart,segmentEnd:index,commaBefore});
-                      pronounIndex=index+1;segmentStart=index+2;commaBefore=index;index++;
-                    }
-                  }
-                  segments.push({pronounIndex,segmentStart,segmentEnd:tokens.length,commaBefore});
+                  const {segments}=collectRelativeSegments(tokens,words,relativeCommaIndex+1,
+                    word=>relativeObjectForms.has(word));
                   const maxRelativeClauses=Math.max(1,Math.min(4,Number(options.maxRelativeClauses)||3));
                   let enriched=target.np,attached=0;
                   const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
@@ -250,18 +274,9 @@
                 "когда":"time","почему":"reason","зачем":"reason","как":"manner"
               };
               const isRelativeChainMarker=word=>Boolean(relativeAdverbTypes[word]||relativeObjectForms.has(word));
-              const relativeSegments=[];
-              if(relativeCommaIndex>0&&isRelativeChainMarker(words[relativeCommaIndex+1])){
-                let markerIndex=relativeCommaIndex+1,segmentStart=markerIndex+1,commaBefore=relativeCommaIndex;
-                for(let index=segmentStart;index<tokens.length-1;index++){
-                  if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
-                    &&isRelativeChainMarker(words[index+1])){
-                    relativeSegments.push({markerIndex,segmentStart,segmentEnd:index,commaBefore});
-                    markerIndex=index+1;segmentStart=index+2;commaBefore=index;index++;
-                  }
-                }
-                relativeSegments.push({markerIndex,segmentStart,segmentEnd:tokens.length,commaBefore});
-              }
+              const relativeSegments=relativeCommaIndex>0
+                ?collectRelativeSegments(tokens,words,relativeCommaIndex+1,isRelativeChainMarker).segments
+                :[];
               if(relativeSegments.length&&(relativeAdverbTypes[words[relativeCommaIndex+1]]||hasRelativeAdverbialSegment)){
                 const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
                 const mainResult=await parse(mainLattice,nestedOptions);
@@ -450,22 +465,8 @@
                 const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
                 const mainResult=await parse(mainLattice,nestedOptions);
                 const mainParses=(mainResult?.parses||[]).filter(candidate=>candidate.tree?.category==="S");
-                const segments=[];
-                let pronounIndex=relativeCommaIndex+1,segmentStart=relativeCommaIndex+2,commaBefore=relativeCommaIndex;
-                for(let index=segmentStart;index<tokens.length-1;index++){
-                  if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
-                    &&isRelativeChainMarker(words[index+1])){
-                    segments.push({pronounIndex,segmentStart,segmentEnd:index,commaBefore});
-                    pronounIndex=index+1;segmentStart=index+2;commaBefore=index;index++;
-                  }
-                }
-                let trailingParticipleComma=-1;
-                for(let index=segmentStart;index<tokens.length-1;index++){
-                  if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
-                    &&isFullParticipleAt(tokens,index+1)){trailingParticipleComma=index;break;}
-                }
-                segments.push({pronounIndex,segmentStart,
-                  segmentEnd:trailingParticipleComma>=0?trailingParticipleComma:tokens.length,commaBefore});
+                const {segments,trailingParticipleComma}=collectRelativeSegments(tokens,words,
+                  relativeCommaIndex+1,isRelativeChainMarker,{trailingParticiple:true});
                 const maxRelativeClauses=Math.max(1,Math.min(6,Number(options.maxRelativeClauses)||4));
                 const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
                 const alternatives=[];

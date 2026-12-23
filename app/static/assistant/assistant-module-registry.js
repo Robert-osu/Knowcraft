@@ -5,7 +5,7 @@
   // Порядок регистрации скриптов не подменяет runtime-контракты между ними.
   const modules = [
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
-    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-1", "language"],
+    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-2-dialogue-vocabulary", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
     ["morphology-verbs", "engine/morphology-verbs.js?v=morphology-verbs-1", "language"],
     ["morphology-form-generator", "engine/morphology-form-generator.js?v=morphology-form-generator-2", "language"],

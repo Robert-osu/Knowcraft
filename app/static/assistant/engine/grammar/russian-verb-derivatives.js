@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  root.createRussianGrammarVerbDerivatives = ({ node, normalize, normalizeFeatures }) => {
+  root.createRussianGrammarVerbDerivatives = ({ node, normalize, normalizeFeatures, matchesVerbComplementFrame }) => {
     function mkParticiple(verb, options = {}) {
     const sourcePhrase = verb?.category === "VP" ? verb : null;
     const verbFrame = sourcePhrase?.verb || verb;
@@ -11,10 +11,23 @@
     if (!lexicalVerb || !allowed.has(form)) return null;
     const frameComplements = verbFrame?.complements || [];
     const phraseComplements = sourcePhrase?.complements || [];
-    const inheritedComplements = phraseComplements.filter((item, index) =>
-      !(form.startsWith("passive") && frameComplements[index]?.case === "accusative")
+    const inheritedEntries = phraseComplements.map((phrase, index) => ({ phrase, frame: frameComplements[index] }))
+      .filter(({ frame }) => !(form.startsWith("passive") && frame?.case === "accusative"));
+    const additionalDependents = options.dependents || [];
+    const remainingFrames = frameComplements.filter((frame, index) =>
+      !(form.startsWith("passive") && frame?.case === "accusative") && !phraseComplements[index]
     );
-    const dependents = [...inheritedComplements, ...(options.dependents || [])];
+    function matchesDependent(frame, phrase) {
+      if (typeof matchesVerbComplementFrame !== "function") return false;
+      const preposition = phrase?.category === "PP" ? phrase.preposition?.text : null;
+      const complement = phrase?.category === "PP" ? phrase.phrase : phrase;
+      return matchesVerbComplementFrame(frame, complement, preposition);
+    }
+    if (inheritedEntries.some(({ frame, phrase }) => !frame || !matchesDependent(frame, phrase))
+      || additionalDependents.some((phrase, index) => !remainingFrames[index]
+        || !matchesDependent(remainingFrames[index], phrase))) return null;
+    const inheritedComplements = inheritedEntries.map(({ phrase }) => phrase);
+    const dependents = [...inheritedComplements, ...additionalDependents];
     const adverbials = [...(sourcePhrase?.adverbials || []), ...(options.adverbials || [])];
     if (dependents.some(item => !["NP", "PP", "Adv"].includes(item?.category))
       || adverbials.some(item => !["Adv", "PP"].includes(item?.category))) return null;

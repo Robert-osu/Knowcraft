@@ -7,7 +7,7 @@
 
   root.createRussianGrammarNominals = function createRussianGrammarNominals({
     node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES,
-    getPrepositionCases, matchesPrepositionForm
+    getPrepositionCases, matchesPrepositionForm, matchesNominalModifierAgreement, matchesNounComplementFrame: sharedNounComplementFrame
   }) {
     if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
       throw new TypeError("Russian nominal grammar dependencies are incomplete.");
@@ -120,6 +120,7 @@
       }
     
       function matchesNounComplementFrame(frame, phrase) {
+        if (typeof sharedNounComplementFrame === "function") return sharedNounComplementFrame(frame, phrase);
         if (!frame?.case || !phrase) return false;
         const prepositional = Boolean(frame.preposition);
         if (prepositional) {
@@ -283,7 +284,14 @@
       function mkPPartNP(nounPhrase, transitiveVerb, options = {}) {
         const sourceVerb = transitiveVerb?.category === "VP" ? transitiveVerb.verb : transitiveVerb;
         if (nounPhrase?.category !== "NP" || sourceVerb?.category !== "V2") return null;
-        const participle = mkParticiple(transitiveVerb, { ...options, form: "passive-past", short: true, extended: false });
+        const participle = mkParticiple(transitiveVerb, {
+          ...options, form: "passive-past", short: true, extended: false,
+          agreement: options.agreement || {
+            case: nounPhrase.grammaticalCase || "nominative",
+            number: nounPhrase.agreement?.number || "singular",
+            gender: nounPhrase.agreement?.gender || nounPhrase.cn?.head?.gender || "masculine"
+          }
+        });
         if (!participle) return null;
         return node("NP", { ...nounPhrase, postModifiers: Object.freeze([...(nounPhrase.postModifiers || []), participle]) });
       }
@@ -325,6 +333,15 @@
         });
       }
     
+      function nominalModifiersAgree(cn, grammaticalCase, number, gender) {
+        if (typeof matchesNominalModifierAgreement !== "function") return true;
+        const adjectives = cn?.modifiers || [];
+        const participles = (cn?.postModifiers || []).filter(item => item?.category === "Participle");
+        return [...adjectives, ...participles].every(modifier =>
+          matchesNominalModifierAgreement({ features: modifier.features || {} }, grammaticalCase, number, gender)
+        );
+      }
+
       function mkNP(source, options = {}) {
         if (source?.category === "PN") return mkUsePN(source);
         if (source?.category === "NP") {
@@ -338,6 +355,10 @@
           if (!inherited) return null;
           const agreement = mergeFeatures(source.agreement, inherited);
           if (!agreement) return null;
+          const number = agreement.number || "singular";
+          const gender = agreement.gender || source.cn?.head?.gender || "masculine";
+          if (!nominalModifiersAgree(source.cn, grammaticalCase, number, gender)
+            || !nominalModifiersAgree({ postModifiers: source.postModifiers || [] }, grammaticalCase, number, gender)) return null;
           return node("NP", {
             ...source,
             agreement,
@@ -358,13 +379,16 @@
         });
         if (!suppliedFeatures) return null;
         const agreement = suppliedFeatures;
+        const grammaticalCase = validCase(options.grammaticalCase || source?.grammaticalCase || "nominative");
         const number = agreement.number || source?.agreement?.number || source?.determiner?.agreement?.number || source?.numeral?.number || source?.number || "singular";
+        const gender = agreement.gender || head?.gender || source?.gender || "masculine";
+        if (cn && !nominalModifiersAgree(cn, grammaticalCase, number, gender)) return null;
         return node("NP", {
           cn,
           pronoun,
           parts: Array.isArray(source?.parts) ? source.parts : null,
           text: typeof source === "string" ? source : (typeof source?.text === "string" ? source.text : null),
-          grammaticalCase: validCase(options.grammaticalCase || source?.grammaticalCase || "nominative"),
+          grammaticalCase,
           caseExplicit: Boolean(options.grammaticalCase || source?.grammaticalCase || options.features?.case || options.agreement?.case),
           agreement: mergeFeatures(agreement, {
             person: agreement.person || pronoun?.person || 3,

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 9,
+  "version": 10,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -428,6 +428,50 @@
       "lemma": "сохранить",
       "category": "V2",
       "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "рассматривать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "учитывать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "принимать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "продолжать",
+      "category": "V2",
+      "aspect": "imperfective",
       "complements": [
         {
           "role": "object",

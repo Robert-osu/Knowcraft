@@ -19,6 +19,17 @@
   }
 function mkRelNP(nounPhrase, relativeClause) {
     if (nounPhrase?.category !== "NP" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
+    const expected = relativeClause.relativeAgreement || null;
+    if (expected) {
+      const actual = nounPhrase.agreement || {};
+      if (expected.number && actual.number && expected.number !== actual.number) return null;
+      if ((expected.number || actual.number || "singular") === "singular"
+        && expected.gender && actual.gender && expected.gender !== actual.gender) return null;
+      if (relativeClause.relativeCase === "accusative"
+        && typeof relativeClause.relativeAnimate === "boolean"
+        && typeof nounPhrase.animate === "boolean"
+        && relativeClause.relativeAnimate !== nounPhrase.animate) return null;
+    }
     return node("NP", { ...nounPhrase, relativeClauses: Object.freeze([...(nounPhrase.relativeClauses || []), relativeClause]) });
   }
 
@@ -45,6 +56,9 @@ function mkRCl(subject, predicate, options = {}) {
       adverb:kind==="relative-adverbial"?adverb:null,
       preposition:kind==="relative-object"?(options.preposition||null):null,
       antecedentType,
+      relativeAgreement:kind==="relative-object"?(options.relativeAgreement||null):null,
+      relativeCase:kind==="relative-object"?(options.relativeCase||null):null,
+      relativeAnimate:kind==="relative-object"?(options.relativeAnimate??null):null,
       relativeMarker:kind==="relative-adverbial"?adverb:"который"
     });
   }

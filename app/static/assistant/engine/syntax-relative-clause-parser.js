@@ -127,8 +127,12 @@
                         else complements[relativeIndex]=grammar.mkRP();
                         const relativePreposition=relativeGap.category==="PP"?relativeGap.preposition?.text||null:null;
                         const predicate={...relativeVP,complements:Object.freeze(complements)};
+                        const relativeNP=relativeGap.category==="PP"?relativeGap.phrase:relativeGap;
                         relativeClause=grammar.mkRCl(relativeTree.clause.subject,predicate,{
-                          kind:"relative-object",complementIndex:relativeIndex,preposition:relativePreposition
+                          kind:"relative-object",complementIndex:relativeIndex,preposition:relativePreposition,
+                          relativeAgreement:relativeNP?.agreement||null,
+                          relativeCase:relativeNP?.grammaticalCase||null,
+                          relativeAnimate:typeof relativeNP?.animate==="boolean"?relativeNP.animate:null
                         });
                       }
                       relativeConsumed=relativeParse?.consumedTokenIndexes||[];
@@ -268,9 +272,13 @@
                         const complements=(vp.complements||[]).slice();
                         if(gap.category==="PP")complements[gapIndex]={...gap,phrase:grammar.mkRP()};
                         else complements[gapIndex]=grammar.mkRP();
+                        const relativeNP=gap.category==="PP"?gap.phrase:gap;
                         relativeClause=grammar.mkRCl(relativeTree.clause.subject,{...vp,complements:Object.freeze(complements)},{
                           kind:"relative-object",complementIndex:gapIndex,
-                          preposition:gap.category==="PP"?gap.preposition?.text||null:null
+                          preposition:gap.category==="PP"?gap.preposition?.text||null:null,
+                          relativeAgreement:relativeNP?.agreement||null,
+                          relativeCase:relativeNP?.grammaticalCase||null,
+                          relativeAnimate:typeof relativeNP?.animate==="boolean"?relativeNP.animate:null
                         });
                       }
                       relativeKind="object";
@@ -454,9 +462,13 @@
                           const complements=(vp.complements||[]).slice();
                           if(gap.category==="PP")complements[gapIndex]={...gap,phrase:grammar.mkRP()};
                           else complements[gapIndex]=grammar.mkRP();
+                          const relativeNP=gap.category==="PP"?gap.phrase:gap;
                           relativeClause=grammar.mkRCl(relativeTree.clause.subject,{...vp,complements:Object.freeze(complements)},{
                             kind:"relative-object",complementIndex:gapIndex,
-                            preposition:gap.category==="PP"?gap.preposition?.text||null:null
+                            preposition:gap.category==="PP"?gap.preposition?.text||null:null,
+                            relativeAgreement:relativeNP?.agreement||null,
+                            relativeCase:relativeNP?.grammaticalCase||null,
+                            relativeAnimate:typeof relativeNP?.animate==="boolean"?relativeNP.animate:null
                           });
                         }
                         relativeKind="object";

@@ -8,7 +8,12 @@
     const lexicalVerb = verbFrame?.category === "V" ? verbFrame : verbFrame?.verb?.category === "V" ? verbFrame.verb : null;
     const form = options.form || "active-present";
     const allowed = new Set(["active-present", "active-past", "passive-present", "passive-past"]);
-    if (!lexicalVerb || !allowed.has(form)) return null;
+    const short = Boolean(options.short);
+    const agreement = options.agreement || {};
+    // Russian short participles are predicative passive forms: they agree
+    // in number/gender, but never inflect for the case of a nominal head.
+    if (!lexicalVerb || !allowed.has(form)
+      || (short && (!form.startsWith("passive") || agreement.case != null))) return null;
     const frameComplements = verbFrame?.complements || [];
     const phraseComplements = sourcePhrase?.complements || [];
     const inheritedEntries = phraseComplements.map((phrase, index) => ({ phrase, frame: frameComplements[index] }))
@@ -43,8 +48,8 @@
       dependents: Object.freeze(dependents.slice()),
       adverbials: Object.freeze(adverbials.slice()),
       extended: Boolean(extended),
-      short: Boolean(options.short),
-      features: normalizeFeatures({ ...(options.agreement || {}), voice: form.startsWith("active") ? "active" : "passive" })
+      short,
+      features: normalizeFeatures({ ...agreement, voice: form.startsWith("active") ? "active" : "passive" })
     });
   }
   function mkGerund(verb, options = {}) {

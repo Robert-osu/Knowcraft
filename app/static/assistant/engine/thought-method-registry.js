@@ -6,7 +6,7 @@
     return [...new Set(claims.map(item => Number(item.sentence_index))
       .filter(Number.isInteger).filter(value => value >= 0))].slice(0, 20);
   }
-  function artifact(method, kind, status, content, claims, rationale, dependencies = []) {
+  function artifact(method, kind, status, content, claims, rationale, dependencies = [], metadata = {}) {
     const indexes = sourceIndexes(claims);
     const normalized = normalize(content);
     if (!normalized || normalized.length < 12 || !indexes.length) return null;
@@ -17,7 +17,8 @@
       id: "thought-" + (hash >>> 0).toString(16).padStart(8, "0"),
       method, kind, status, content: normalized.slice(0, 1200),
       source_indexes: indexes, dependency_ids: dependencies.slice(0, 20),
-      rationale: normalize(rationale).slice(0, 500)
+      rationale: normalize(rationale).slice(0, 500),
+      ...metadata
     };
   }
   function createMethods() {
@@ -218,6 +219,116 @@
             "Проверка области действия: утверждение «" + claim.subject + " — " + claim.predicate
               + " — " + claim.object + "» может зависеть от условий и исключений. Нужно выяснить, насколько формулировка универсальна.",
             [claim], "Абсолютная или обобщающая формулировка требует проверки границ применимости."));
+        }
+        return output;
+      },
+      "explanatory-model-building"({ claims }) {
+        const groups = new Map();
+        for (const claim of claims) {
+          const predicate = normalize(claim.predicate).toLocaleLowerCase("ru");
+          if (!predicate) continue;
+          if (!groups.has(predicate)) groups.set(predicate, []);
+          groups.get(predicate).push(claim);
+        }
+        const output = [];
+        for (const [predicate, group] of groups) {
+          const uniquePairs = new Set(group.map(item =>
+            normalize(item.subject).toLocaleLowerCase("ru") + "|" +
+            normalize(item.object).toLocaleLowerCase("ru")));
+          if (uniquePairs.size < 2) continue;
+          const examples = group.slice(0, 8);
+          const signature = predicate + "|" + [...uniquePairs].sort().join(";");
+          output.push(artifact("explanatory-model-building", "explanatory-model",
+            "model-candidate",
+            "Кандидат объяснительной модели: в доступных утверждениях повторяется отношение «"
+              + group[0].predicate + "». Наблюдаемые связи: "
+              + examples.map(item => item.subject + " → " + item.object).join("; ")
+              + ". Модель описывает найденную структуру, но пока не объясняет механизм и не устанавливает причинность.",
+            examples, "Модель построена только из повторяющихся отношений в исходных утверждениях; механизм, условия и причинность не предполагаются.",
+            [], { model_signature: signature, model_components: examples.map(item => ({
+              subject: item.subject, predicate: item.predicate, object: item.object,
+              fact_id: item.fact_id || null, channel: item.source?.channel || null
+            })) }));
+          if (output.length >= 6) break;
+        }
+        return output;
+      },
+      "counterexample-search"({ claims }) {
+        const groups = new Map();
+        for (const claim of claims) {
+          const key = normalize(claim.subject).toLocaleLowerCase("ru") + "|"
+            + normalize(claim.predicate).toLocaleLowerCase("ru");
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(claim);
+        }
+        const output = [];
+        for (const group of groups.values()) {
+          const objects = new Set(group.map(item => normalize(item.object).toLocaleLowerCase("ru")));
+          if (objects.size < 2) continue;
+          const examples = group.slice(0, 8);
+          output.push(artifact("counterexample-search", "counterexample-candidate",
+            "counterexample-candidate",
+            "Кандидаты на контрпример для обобщения «" + group[0].subject + " — "
+              + group[0].predicate + "»: обнаружены разные значения — "
+              + examples.map(item => "«" + item.object + "» [" + (item.source?.channel || "источник не указан") + "]").join("; ")
+              + ". Сначала проверь различия времени, условий, контекста и смысла отношения.",
+            examples, "Найдено расхождение внутри одного отношения; оно может быть контекстным и не опровергает модель автоматически.",
+            [], { counterexample_fact_ids: examples.map(item => item.fact_id).filter(Boolean) }));
+          if (output.length >= 8) break;
+        }
+        return output;
+      },
+      "alternative-explanation-generation"({ claims }) {
+        const output = [];
+        for (let i = 0; i < claims.length; i++) {
+          const base = claims[i];
+          const alternatives = claims.filter((other, index) => index !== i
+            && normalize(other.subject).toLocaleLowerCase("ru") === normalize(base.subject).toLocaleLowerCase("ru")
+            && normalize(other.object).toLocaleLowerCase("ru") === normalize(base.object).toLocaleLowerCase("ru")
+            && normalize(other.predicate).toLocaleLowerCase("ru") !== normalize(base.predicate).toLocaleLowerCase("ru"));
+          if (!alternatives.length) continue;
+          const selected = [base, ...alternatives.slice(0, 3)];
+          output.push(artifact("alternative-explanation-generation", "alternative-explanation",
+            "alternative-candidate",
+            "Альтернативные описания связи между «" + base.subject + "» и «" + base.object
+              + "»: «" + base.predicate + "» и "
+              + alternatives.slice(0, 3).map(item => "«" + item.predicate + "»").join(", ")
+              + ". Это разные возможные интерпретации наблюдений; выбрать объяснение без проверки нельзя.",
+            selected, "Альтернативы извлечены из реально сохранённых отношений с теми же понятиями, а не придуманы как факты."));
+          if (output.length >= 8) break;
+        }
+        return output;
+      },
+      "explanatory-model-revision"({ claims, previousThoughts = [] }) {
+        const priorModels = previousThoughts.filter(item =>
+          item.method === "explanatory-model-building" && item.kind === "explanatory-model");
+        const output = [];
+        for (const previous of priorModels.slice(-20)) {
+          const components = Array.isArray(previous.model_components) ? previous.model_components : [];
+          const terms = components.flatMap(item => [item.subject, item.object])
+            .map(value => normalize(value).toLocaleLowerCase("ru")).filter(Boolean);
+          if (!terms.length) continue;
+          const related = claims.filter(claim => terms.includes(normalize(claim.subject).toLocaleLowerCase("ru"))
+            || terms.includes(normalize(claim.object).toLocaleLowerCase("ru")));
+          if (!related.length) continue;
+          const newFactIds = related.map(item => item.fact_id).filter(Boolean);
+          const priorFactIds = new Set(components.map(item => item.fact_id).filter(Boolean));
+          const genuinelyNew = related.filter(item => !priorFactIds.has(item.fact_id));
+          if (!genuinelyNew.length) continue;
+          output.push(artifact("explanatory-model-revision", "model-revision",
+            "revision-candidate",
+            "Требуется пересмотреть прежнюю модель «" + normalize(previous.content).slice(0, 240)
+              + "». Появились новые связанные сведения: "
+              + genuinelyNew.slice(0, 5).map(item => item.subject + " — " + item.predicate + " — " + item.object
+                + " [" + (item.source?.channel || "источник не указан") + "]").join("; ")
+              + ". Они могут расширять модель, ограничивать её область действия или требовать альтернативного объяснения.",
+            related.slice(0, 8), "Пересмотр вызван новыми фактами, связанными с компонентами прежней модели; автоматическая замена модели не выполняется.",
+            [String(previous.id || "")], {
+              revision_of: String(previous.id || ""),
+              revision_status: "candidate",
+              new_fact_ids: newFactIds.slice(0, 20)
+            }));
+          if (output.length >= 8) break;
         }
         return output;
       },

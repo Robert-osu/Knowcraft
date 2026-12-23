@@ -4,7 +4,9 @@
   const METHODS = ["interpretation", "decomposition", "association", "critical-thinking",
     "counterfactual-thinking", "imagination", "synthesis", "reflection",
     "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis", "relation-scope-review",
-    "cross-source-comparison", "cross-source-association", "source-convergence-analysis"];
+    "cross-source-comparison", "cross-source-association", "source-convergence-analysis",
+    "explanatory-model-building", "counterexample-search", "alternative-explanation-generation",
+    "explanatory-model-revision"];
   function process(input = {}) {
     const claims = Array.isArray(input.claims) ? input.claims.slice(0, 64) : [];
     if (!root.ThoughtMethodRegistry || !root.ThoughtEvaluation || !root.KnowledgeConsolidation) {

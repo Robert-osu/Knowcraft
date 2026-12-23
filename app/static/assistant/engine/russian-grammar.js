@@ -14,7 +14,10 @@
     mkNum, mkNumeralConstructor, mkNumCN, realizeNumeralCN,
     mkNumSg, mkNumPl, mkNumCard, mkACard, mkCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrd, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl
   } = grammarNumerals;
-  const grammarVerbDerivatives = root.createRussianGrammarVerbDerivatives({ node, normalize, normalizeFeatures });
+  const grammarVerbDerivatives = root.createRussianGrammarVerbDerivatives({
+    node, normalize, normalizeFeatures,
+    matchesVerbComplementFrame: (...args) => root.russianGrammar?.matchesVerbComplementFrame?.(...args)
+  });
   const { mkParticiple, mkGerund } = grammarVerbDerivatives;
 
   const grammarNames = root.createRussianGrammarNames({

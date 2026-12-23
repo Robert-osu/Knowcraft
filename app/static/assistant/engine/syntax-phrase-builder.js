@@ -388,7 +388,6 @@
       function overlaps(np, start, end) { return np.start <= end && np.end >= start; }
       async function buildInfinitiveVPs(readings, index, tokens, candidateSets, nps, subject, blocked, grammar, morphology, lattice, options, depth = 0) {
         if (depth > 3) return [];
-        const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 8));
         const precedingBoundary = blocked.size ? Math.max(...blocked) : index;
         const complementLowerBound = Math.min(index, precedingBoundary);
         const results = [];
@@ -400,7 +399,7 @@
           const frames = verb.complements || [];
     
           async function expand(frameIndex, complements, consumed) {
-            if (results.length >= maxCandidates) return;
+
             if (frameIndex >= frames.length) {
               const phrase = grammar.mkVP(verb, complements, { features: { mood: "infinitive" } });
               if (phrase) results.push({ tree: phrase, consumed: new Set(consumed) });
@@ -428,7 +427,7 @@
                 for (let tokenIndex = selected.start; tokenIndex <= selected.end; tokenIndex++) nextConsumed.add(tokenIndex);
                 if (frame.preposition) nextConsumed.add(selected.start - 1);
                 await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
-                if (results.length >= maxCandidates) return;
+
               }
               return;
             }
@@ -456,7 +455,7 @@
                 nextConsumed.add(selected.start - 1);
                 for (let tokenIndex = selected.start; tokenIndex <= selected.end; tokenIndex++) nextConsumed.add(tokenIndex);
                 await expand(frameIndex + 1, [...complements, pp], nextConsumed);
-                if (results.length >= maxCandidates) return;
+
               }
               return;
             }
@@ -469,7 +468,7 @@
                   const nextConsumed = new Set(consumed);
                   for (const tokenIndex of nested.consumed) nextConsumed.add(tokenIndex);
                   await expand(frameIndex + 1, [...complements, nested.tree], nextConsumed);
-                  if (results.length >= maxCandidates) return;
+
                 }
               }
               return;
@@ -493,7 +492,7 @@
                   if (!ap) continue;
                   const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
                   await expand(frameIndex + 1, [...complements, ap], nextConsumed);
-                  if (results.length >= maxCandidates) return;
+
                 }
               }
               return;
@@ -514,7 +513,7 @@
                   if (marker) nextConsumed.add(markerIndex);
                   for (let tokenIndex = subStart; tokenIndex < tokens.length; tokenIndex++) nextConsumed.add(tokenIndex);
                   await expand(frameIndex + 1, [...complements, candidate.tree], nextConsumed);
-                  if (results.length >= maxCandidates) return;
+
                 }
               }
               return;
@@ -522,89 +521,54 @@
           }
     
           await expand(0, [], new Set([index]));
-          if (results.length >= maxCandidates) break;
+
         }
     
         return results;
       }
     
 
+      // Preserve alternative adjunct attachments, including the unattached reading.
       function collectParticipleAdverbials(tokens,candidateSets,nps,grammar,blockedIndexes=new Set(),startIndex=0,endIndex=tokens.length-1) {
-        const consumed=new Set(blockedIndexes),adverbials=[];
-        const spanIndexes=(start,end)=>Array.from({length:end-start+1},(_,offset)=>start+offset);
-        const isFree=(start,end)=>!spanIndexes(start,end).some(tokenIndex=>consumed.has(tokenIndex));
-        const surfaceAt=index=>normalize(tokens[index]?.normalized||tokens[index]?.surface);
-        const adverbAt=index=>candidateSets[index]?.find(item=>item.partOfSpeech==="adverb")||null;
-        for(let index=Math.max(0,startIndex);index<tokens.length&&index<=endIndex;){
-          if(consumed.has(index)){index++;continue;}
-          const surface=surfaceAt(index);
-          if(candidateSets[index]?.some(finiteVerbReading))break;
-          const firstReading=adverbAt(index);
-          if(firstReading){
-            const members=[grammar.mkAdv(firstReading.lemma)].filter(Boolean);
-            const memberIndexes=[index];
-            let cursor=index+1, conjunction="и";
-            while(cursor<tokens.length&&cursor<=endIndex){
-              let separatorEnd=cursor;
-              while(separatorEnd<tokens.length&&surfaceAt(separatorEnd)===",")separatorEnd++;
-              let conjunctionIndex=separatorEnd;
-              let nextIndex=conjunctionIndex;
-              if(["и","или"].includes(surfaceAt(conjunctionIndex))){
-                conjunction=surfaceAt(conjunctionIndex);
-                nextIndex=conjunctionIndex+1;
-              }else if(separatorEnd!==cursor){
-                break;
-              }else break;
-              if(nextIndex>endIndex)break;
-              const nextReading=adverbAt(nextIndex);
-              if(!nextReading||candidateSets[nextIndex]?.some(finiteVerbReading))break;
-              const nextMember=grammar.mkAdv(nextReading.lemma);
-              if(!nextMember)break;
-              members.push(nextMember);
-              for(let tokenIndex=cursor;tokenIndex<=nextIndex;tokenIndex++)memberIndexes.push(tokenIndex);
-              cursor=nextIndex+1;
-            }
-            const grouped=members.length>1?grammar.mkConjAdv?.(members,conjunction):null;
-            const phrase=grouped||members[0];
-            if(phrase){
-              adverbials.push(phrase);
-              for(const tokenIndex of memberIndexes)consumed.add(tokenIndex);
-            }
-            index=Math.max(index+1,cursor);
-            continue;
+        const results=[], span=(start,end)=>Array.from({length:end-start+1},(_,i)=>start+i);
+        const surfaceAt=i=>normalize(tokens[i]?.normalized||tokens[i]?.surface);
+        function visit(index,adverbials,consumed) {
+          while(index<=endIndex&&consumed.has(index))index++;
+          if(index>endIndex||index>=tokens.length){
+            results.push({adverbials:Object.freeze(adverbials),consumed});return;
           }
-          const instrumentalCandidate=nps.filter(np=>np.start===index&&np.end<=endIndex&&np.grammaticalCase==="instrumental"
-            &&isFree(np.start,np.end))
-            .sort((left,right)=>right.score-left.score)[0];
-          if(instrumentalCandidate&&!grammar.matchesParticipleAgent(instrumentalCandidate.tree)){
-            const instrumentalAdv=grammar.mkInstrumentalAdv(instrumentalCandidate.tree);
-            if(instrumentalAdv){
-              adverbials.push(instrumentalAdv);
-              for(let tokenIndex=instrumentalCandidate.start;tokenIndex<=instrumentalCandidate.end;tokenIndex++)consumed.add(tokenIndex);
-              index=instrumentalCandidate.end+1;
-              continue;
+          const surface=surfaceAt(index),choices=[];
+          for(const reading of candidateSets[index]||[]){
+            if(reading.partOfSpeech==="adverb"){
+              const tree=grammar.mkAdv(reading.lemma);
+              if(tree)choices.push({tree,indices:[index]});
             }
+          }
+          const free=np=>np.end<=endIndex&&!span(np.start,np.end).some(i=>consumed.has(i));
+          for(const np of nps.filter(np=>np.start===index&&np.grammaticalCase==="instrumental"&&free(np))){
+            if(grammar.matchesParticipleAgent(np.tree))continue;
+            const tree=grammar.mkInstrumentalAdv(np.tree);
+            if(tree)choices.push({tree,indices:span(np.start,np.end)});
           }
           if(grammar.getPrepositionCases(surface)?.length){
-            const choices=nps.filter(np=>np.start===index+1&&np.end<=endIndex
-              &&grammar.matchesPreposition(surface,np.grammaticalCase)
-              &&isFree(np.start,np.end))
-              .sort((left,right)=>right.score-left.score||left.end-right.end);
-            const selected=choices[0];
-            if(selected){
-              const prep=grammar.mkPrep(String(tokens[index]?.surface||surface),selected.grammaticalCase);
-              const pp=prep&&grammar.mkPP(prep,selected.tree);
-              if(pp){
-                adverbials.push(pp);consumed.add(index);
-                for(let tokenIndex=selected.start;tokenIndex<=selected.end;tokenIndex++)consumed.add(tokenIndex);
-                index=selected.end+1;
-                continue;
-              }
+            for(const np of nps.filter(np=>np.start===index+1&&free(np)&&grammar.matchesPreposition(surface,np.grammaticalCase))){
+              const prep=grammar.mkPrep(String(tokens[index]?.surface||surface),np.grammaticalCase);
+              const tree=prep&&grammar.mkPP(prep,np.tree);
+              if(tree)choices.push({tree,indices:[index,...span(np.start,np.end)]});
             }
           }
-          index++;
+          for(const choice of choices){
+            visit(index+1,[...adverbials,choice.tree],new Set([...consumed,...choice.indices]));
+          }
+          visit(index+1,adverbials,new Set(consumed));
         }
-        return {adverbials:Object.freeze(adverbials),consumed};
+        visit(Math.max(0,startIndex),[],new Set(blockedIndexes));
+        const unique=new Map();
+        for(const item of results){
+          const key=JSON.stringify([item.adverbials,[...item.consumed].sort((a,b)=>a-b)]);
+          if(!unique.has(key))unique.set(key,item);
+        }
+        return [...unique.values()];
       }
 
       async function parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options = {}) {
@@ -612,7 +576,6 @@
         if (!verb) return [];
         const initialConsumed = new Set([verbIndex]);
         if (subject) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
-        const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 24));
         const results = [], resultGroups = [];
         const frames = verb.complements || [];
     
@@ -624,7 +587,7 @@
     
             const variants = [];
             async function attachAdverbials(index, adverbials, branchConsumed) {
-              if (variants.length >= maxCandidates) return;
+
               while (index < tokens.length && branchConsumed.has(index)) index++;
               if (index >= tokens.length) {
                 const phrase = grammar.mkVP(verb, complements, { features, adverbials });
@@ -657,7 +620,7 @@
                 const nextConsumed = new Set(branchConsumed);
                 for (const tokenIndex of choice.consumed) nextConsumed.add(tokenIndex);
                 await attachAdverbials(index + 1, [...adverbials, choice.tree], nextConsumed);
-                if (variants.length >= maxCandidates) return;
+
               }
               // Keep the alternative in which this token is not an adjunct.
               await attachAdverbials(index + 1, adverbials, branchConsumed);
@@ -782,19 +745,13 @@
         }
     
         await expand(0, [], initialConsumed);
-        // All complement assignments have now passed the grammar constructors.
-        // Apply the budget only here, interleaving assignments so one ambiguous
-        // frame cannot consume the entire alternative set.
-        for (let rank = 0; results.length < maxCandidates; rank++) {
-          let added = false;
-          for (const group of resultGroups) {
-            if (!group[rank]) continue;
-            results.push(group[rank]);
-            added = true;
-            if (results.length >= maxCandidates) break;
-          }
-          if (!added) break;
+        // Preserve all grammar-valid assignments for semantic resolution.
+        const unique=new Map();
+        for(const group of resultGroups)for(const item of group){
+          const key=JSON.stringify([item.tree,[...item.consumed].sort((a,b)=>a-b)]);
+          if(!unique.has(key))unique.set(key,item);
         }
+        results.push(...unique.values());
         return results.sort((left, right) => right.consumed.size - left.consumed.size);
       }
     

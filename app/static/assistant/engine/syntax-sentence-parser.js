@@ -36,8 +36,7 @@
               .sort((left, right) => right.agreement + right.positionScore - left.agreement - left.positionScore
                 || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
                 || right.score - left.score);
-            const subjectLimit = Math.max(1, Math.min(24, Number(options.maxSubjectCandidates) || 12));
-            for (const subject of subjects.slice(0, subjectLimit)) {
+            for (const subject of subjects) {
               const vpResults = await parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options);
               for (let complementIndex = 0; complementIndex < vpResults.length; complementIndex++) {
                 const vpResult = vpResults[complementIndex];
@@ -126,7 +125,7 @@
                 }) }))
                 .filter(np => np.agreement > -1)
                 .sort((left, right) => right.agreement - left.agreement || right.score - left.score);
-              for (const subject of subjects.slice(0, Math.max(1, Math.min(12, Number(options.maxSubjectCandidates) || 12)))) {
+              for (const subject of subjects) {
                 const baseBlocked=new Set([participleIndex]);
                 for(let index=subject.start;index<=subject.end;index++)baseBlocked.add(index);
                 if(auxiliary)baseBlocked.add(auxiliary.index);
@@ -168,12 +167,12 @@
                       });
                     }
                   }
-                  dependentAssignments=nextAssignments.slice(0, 48);
+                  dependentAssignments=nextAssignments;
                 }
                 for(const assignment of dependentAssignments){
                   const dependents=assignment.dependents,dependentSpans=assignment.dependentSpans;
                   const baseBlocked=new Set(assignment.blocked);
-                const adjuncts=collectParticipleAdverbials(tokens,candidateSets,nps,grammar,baseBlocked);
+                for(const adjuncts of collectParticipleAdverbials(tokens,candidateSets,nps,grammar,baseBlocked)){
                 const blockedAfterAdjuncts=new Set(adjuncts.consumed);
                 const agentCandidates = reading.features?.participleForm?.startsWith("passive")
                   ? nps.filter(np => np.grammaticalCase === "instrumental"
@@ -230,6 +229,7 @@
                     consumedTokenIndexes: [...consumed].sort((left, right) => left - right),
                     unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))
                   });
+                }
                 }
               }
             }

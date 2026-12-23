@@ -140,6 +140,11 @@
     return { ...knowledge, entries: [...knowledge.entries.filter(entry => entry.id !== summary.id && !String(entry.id).startsWith("skill-")), summary, ...entries] };
   }
 
+  window.addEventListener("knowcraft:assistant-knowledge-updated", () => {
+    // Runtime observations change independently of the static knowledge file.
+    knowledgePromise = null;
+  });
+
   function loadKnowledge() {
     if (!knowledgePromise) {
       knowledgePromise = Promise.all([
@@ -149,7 +154,10 @@
         }),
         typeof root.loadGameOntology === "function" ? root.loadGameOntology() : Promise.resolve(null)
       ])
-        .then(([data, ontology]) => root.knowledgeSchema?.normalize(data, ontology) || data)
+        .then(([data, ontology]) => {
+          const enriched = root.agentAwareness?.augmentKnowledge(data) || data;
+          return root.knowledgeSchema?.normalize(enriched, ontology) || enriched;
+        })
         .catch(error => {
           knowledgePromise = null;
           throw error;
@@ -327,6 +335,14 @@
       return Array.isArray(payload.revisions) ? payload.revisions : [];
     },
     searchDialogueClaims,
+    getAgentAwareness: () => root.agentAwareness?.getAgentKnowledge?.() || null,
+    getAgentRuntimeSnapshot: () => root.agentAwareness?.getRuntimeSnapshot?.() || null,
+    addAgentKnowledge: record => root.agentAwareness?.addKnowledge?.(record),
+    getAgentThoughts: () => root.agentAwareness?.getThoughts?.() || [],
+    getAgentGoals: () => root.agentAwareness?.getGoals?.() || [],
+    proposeAgentAction: (action, args, rationale) => root.agentAwareness?.proposeAction?.(action, args, rationale),
+    approveAgentAction: proposalId => root.agentAwareness?.approveAction?.(proposalId),
+    rejectAgentAction: proposalId => root.agentAwareness?.rejectAction?.(proposalId),
     loadSkillDefinitions,
     loadPlayerSkills,
     addSkillKnowledge,

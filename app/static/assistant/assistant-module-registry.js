@@ -71,6 +71,7 @@
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
+    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-6", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-53", "semantic"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
@@ -94,7 +95,7 @@
     ["knowledge-gap-analysis", "engine/knowledge-gap-analysis.js?v=knowledge-gap-analysis-1", "response"],
     ["conversational-response-generator", "engine/conversational-response-generator.js?v=knowledge-gap-analysis-1", "response"],
     ["response-realizer", "engine/response-realizer.js?v=response-realizer-1", "response"],
-    ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-5", "knowledge"],
+    ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-6-agent-awareness", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
@@ -115,7 +116,7 @@
   }));
 
   const requiredApis = [
-    "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
+    "semanticMessage", "knowledgeService", "agentAwareness", "semanticCore", "intentDispatcher",
     "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
     "utterancePlanner", "socialCommunicationModel", "socialSituationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
@@ -177,6 +178,8 @@
       ["semantic-discourse-analysis", "semantic-core"],
       ["semantic-dialogue-intents", "semantic-core"],
       ["semantic-message-builder", "semantic-core"],
+      ["conversation-memory", "agent-awareness"],
+      ["agent-awareness", "knowledge-service"],
       ["conversation-memory", "semantic-core"],
       ["social-communication-model", "social-situation-model"],
       ["social-situation-model", "communicative-content-planner"]

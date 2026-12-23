@@ -51,7 +51,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=mining-modal-continuity-1",
+    "/static/new-world.js?v=agent-awareness-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];
@@ -76,7 +76,7 @@
         }
       }
 
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-91");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-92");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");

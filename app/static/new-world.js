@@ -939,6 +939,10 @@
     validatePlan: plan => agentTaskPlanner.validate(plan)
   });
 
+  window.dispatchEvent(new CustomEvent("knowcraft:game-agent-ready", {
+    detail: { actions: worldAgent.getActions(), state: worldAgent.getState() }
+  }));
+
   function syncModalPause(open, detail = {}) {
     const modals = Array.isArray(detail.modals)
       ? detail.modals

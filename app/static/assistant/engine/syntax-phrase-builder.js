@@ -367,7 +367,7 @@
       function overlaps(np, start, end) { return np.start <= end && np.end >= start; }
       async function buildInfinitiveVPs(readings, index, tokens, candidateSets, nps, subject, blocked, grammar, morphology, lattice, options, depth = 0) {
         if (depth > 3) return [];
-        const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 8));
+        const maxCandidates = Math.max(1, Math.min(24, Number(options.maxComplementCandidates) || 24));
         const precedingBoundary = blocked.size ? Math.max(...blocked) : index;
         const complementLowerBound = Math.min(index, precedingBoundary);
         const results = [];
@@ -761,10 +761,19 @@
         }
     
         await expand(0, [], initialConsumed);
-        // Preserve every grammar-valid complement assignment for sentence-level
-        // ranking. Pruning here would make traversal order, rather than grammar and
-        // coverage, decide which NP readings reach relative-clause composition.
-        for (const group of resultGroups) results.push(...group);
+        // All complement assignments have now passed the grammar constructors.
+        // Apply the budget only here, interleaving assignments so one ambiguous
+        // frame cannot consume the entire alternative set.
+        for (let rank = 0; results.length < maxCandidates; rank++) {
+          let added = false;
+          for (const group of resultGroups) {
+            if (!group[rank]) continue;
+            results.push(group[rank]);
+            added = true;
+            if (results.length >= maxCandidates) break;
+          }
+          if (!added) break;
+        }
         return results.sort((left, right) => right.consumed.size - left.consumed.size);
       }
     

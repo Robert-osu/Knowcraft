@@ -207,9 +207,9 @@
               }
               const agentCandidates = features.participleForm?.startsWith("passive")
                 ? basePhrases.filter(np => np.grammaticalCase === "instrumental"
-                  && np.start > participleIndex
-                  && np.start <= participleIndex + 4
-                  && !overlaps(np, base.start, base.end))
+                  && Math.abs(np.start - participleIndex) <= 4
+                  && !overlaps(np, base.start, base.end)
+                  && !dependentOptions.some(item => overlaps(np, item.start, item.end)))
                   .sort((left,right)=>Math.abs(left.start-participleIndex)-Math.abs(right.start-participleIndex)
                     ||right.score-left.score)
                 : [];

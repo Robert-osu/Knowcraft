@@ -199,7 +199,12 @@
     
       async function realizeParticiple(participle, agreement = {}, grammaticalCase = "nominative") {
         if (participle?.category !== "Participle") return null;
-        const features={case:grammaticalCase,number:agreement.number||"singular",gender:agreement.gender||"masculine",animate:agreement.animacy==="animate"};
+        const features={
+          number:agreement.number||"singular",
+          gender:agreement.gender||"masculine",
+          animate:agreement.animacy==="animate"
+        };
+        if(!participle.short)features.case=grammaticalCase;
         const morphology=getMorphology();
         let base=null;
         if(participle.short){

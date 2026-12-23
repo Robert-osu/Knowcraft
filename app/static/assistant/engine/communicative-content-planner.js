@@ -113,6 +113,55 @@
     };
   }
 
+  function buildGroundedSocialProposition(socialSituation) {
+    const contribution = socialSituation?.contribution;
+    if (!contribution || contribution.semanticStatus !== "parsed-candidate"
+      || contribution.unresolved?.length) return null;
+    const concepts = {
+      assertion: { verb: "рассматривать", object: "утверждение", gender: "neuter", semanticRole: "assertion" },
+      agreement: { verb: "принимать", object: "согласие", gender: "neuter", semanticRole: "agreement" },
+      challenge: { verb: "рассматривать", object: "возражение", gender: "neuter", semanticRole: "objection" },
+      correction: { verb: "учитывать", object: "исправление", gender: "neuter", semanticRole: "correction" },
+      clarification: { verb: "учитывать", object: "уточнение", gender: "neuter", semanticRole: "clarification" },
+      continuation: { verb: "продолжать", object: "тема", gender: "feminine", semanticRole: "topic" }
+    };
+    const selected = concepts[contribution.stance];
+    if (!selected) return null;
+    return {
+      kind: "verbal-proposition",
+      subject: {
+        name: "я",
+        grammaticalCase: "nominative",
+        agreement: { person: 1, number: "singular" }
+      },
+      verb: { lemma: selected.verb, aspect: "imperfective" },
+      complements: [{
+        role: "object",
+        value: {
+          name: selected.object,
+          grammar: {
+            lemma: selected.object,
+            modifiers: [contribution.stance === "continuation" ? "этот" : "ваш"]
+          },
+          agreement: { person: 3, number: "singular", gender: selected.gender }
+        }
+      }],
+      features: { tense: "present", mood: "indicative", polarity: "positive" },
+      semanticRoles: {
+        agent: "assistant",
+        action: selected.verb,
+        patient: selected.semanticRole,
+        relationToDialogue: "grounded-in-current-user-contribution"
+      },
+      dialogueSource: {
+        turnId: contribution.id,
+        stance: contribution.stance,
+        sourceText: contribution.sourceText,
+        provenance: contribution.provenance
+      }
+    };
+  }
+
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     const dialogueMove = resolveDialogueMove(analysis, context);
@@ -127,6 +176,43 @@
       const responseAct = socialInference?.status === "matched"
         ? socialInference.responseAct : null;
       if (!responseAct) return null;
+      const socialProposition = buildGroundedSocialProposition(socialSituation);
+      if (socialProposition) {
+        return {
+          schema: "knowcraft.communicative-content-plan",
+          version: 1,
+          communicativeGoal: socialInference.goal,
+          responseAct,
+          socialInference,
+          socialSituation,
+          actionSequence: socialSituation.actionSequence,
+          responseComposition: buildResponseComposition(socialSituation, socialInference, speechAct),
+          sourceSpeechAct: speechAct,
+          context: {
+            hasDialogueHistory: Boolean(context?.lastAssistant || context?.recent?.some(turn => turn.role === "assistant")),
+            topic: context?.topic || null,
+            previousAssistantAct: context?.lastAssistant?.act || null,
+            dialogue: dialogueMove
+          },
+          content: {
+            kind: "typed-social-response",
+            dialogueMove: dialogueMove.move,
+            proposition: socialProposition,
+            source: "social-situation-and-corrected-semantic-message"
+          },
+          grounding: {
+            status: "dialogue-attributed",
+            sourceTurnId: socialSituation.contribution.id,
+            provenance: socialSituation.contribution.provenance,
+            userClaimsAreVerified: false
+          },
+          contextPolicy: {
+            mayPresentUserClaimsAsFact: false,
+            requiresUserAttribution: true,
+            doNotInferMotives: true
+          }
+        };
+      }
       const tokens = analysis?.lexical?.tokens || [];
       const incoming = tokens.flatMap(token => token.candidates || [])
         .find(candidate => candidate.partOfSpeech === "interjection") || null;

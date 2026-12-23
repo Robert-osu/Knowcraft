@@ -431,161 +431,153 @@
               const mannerHeads=new Set(["способ","метод","манера"]);
               const expectedHeadsByType={place:placeHeads,time:timeHeads,reason:reasonHeads,manner:mannerHeads};
               const isRelativeChainMarker=word=>Boolean(relativeAdverbTypes[word]||relativeObjectForms.has(word));
+
+              async function buildRelativeInfoCandidates(segment,marker,{objectBase="markerIndex"}={}) {
+                const form=relativeForms[marker]||null;
+                const kind=relativeAdverbTypes[marker]?"adverbial":form?.case==="nominative"?"subject":form?"object":null;
+                if(!kind)return [];
+                const offset=kind==="object"?segment[objectBase]:segment.segmentStart;
+                const relativeLattice=sliceLattice(lattice,offset,segment.segmentEnd);
+                let result,syntheticSubject=null;
+                if(kind==="adverbial")result=await parse(relativeLattice,nestedOptions);
+                else if(kind==="subject"){
+                  const lemma=form.number==="plural"?"они":form.gender==="feminine"?"она":form.gender==="neuter"?"оно":"он";
+                  const syntheticTree=grammar.mkNP(grammar.mkPron(lemma),{grammaticalCase:"nominative"});
+                  syntheticSubject=syntheticTree?{category:"NP",start:-1,end:-1,grammaticalCase:"nominative",
+                    number:form.number,gender:form.gender||"masculine",
+                    tree:{...syntheticTree,syntheticRelativeSubject:true},score:3}:null;
+                  if(!syntheticSubject)return [];
+                  result=await parse(relativeLattice,{...options,syntheticSubject,
+                    _clauseDepth:(Number(options._clauseDepth)||0)+1});
+                }else result=await parse(relativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
+                const parses=(result?.parses||[]).filter(candidate=>{
+                  const tree=candidate.tree,vp=tree?.clause?.predicate;
+                  if(tree?.category!=="S"||(candidate.unconsumedTokenIndexes||[]).length)return false;
+                  if(kind==="adverbial")return tree.clause?.subject?.category==="NP"&&vp?.category==="VP";
+                  if(kind==="subject")return Boolean(tree.clause?.subject?.syntheticRelativeSubject);
+                  return vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
+                    &&(vp.complements||[]).some(item=>item?.relativePronoun
+                      ||(item?.category==="PP"&&item.phrase?.relativePronoun));
+                });
+                const infos=[];
+                for(const relativeParse of parses){
+                  const tree=relativeParse.tree;let relativeNP=null,relativeClause=null;
+                  if(kind==="adverbial")relativeClause=grammar.mkRCl(tree.clause.subject,tree.clause.predicate,{
+                    kind:"relative-adverbial",adverb:marker,antecedentType:relativeAdverbTypes[marker]});
+                  else if(kind==="subject")relativeClause=grammar.mkRCl(null,tree.clause.predicate,{kind:"relative-subject"});
+                  else{
+                    const vp=tree.clause.predicate;
+                    const gapIndex=(vp.complements||[]).findIndex(item=>item?.relativePronoun
+                      ||(item?.category==="PP"&&item.phrase?.relativePronoun));
+                    const gap=gapIndex>=0?vp.complements[gapIndex]:null;if(!gap)continue;
+                    relativeNP=gap?.relativePronoun?gap:gap?.category==="PP"?gap.phrase:null;
+                    const complements=(vp.complements||[]).slice();
+                    if(gap.category==="PP")complements[gapIndex]={...gap,phrase:grammar.mkRP()};
+                    else complements[gapIndex]=grammar.mkRP();
+                    relativeClause=grammar.mkRCl(tree.clause.subject,{...vp,complements:Object.freeze(complements)},{
+                      kind:"relative-object",complementIndex:gapIndex,
+                      preposition:gap.category==="PP"?gap.preposition?.text||null:null,
+                      relativeAgreement:relativeNP?.agreement||null,relativeCase:relativeNP?.grammaticalCase||null,
+                      relativeAnimate:typeof relativeNP?.animate==="boolean"?relativeNP.animate:null});
+                  }
+                  if(!relativeClause)continue;
+                  const features=tree.features||{};
+                  const tense=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast"
+                    :features.tense==="future"?"TFut":"TPres";
+                  const temp=grammar.mkTTAnt(grammar.mkTense(tense),
+                    grammar.mkAnteriority(features.anteriority==="anterior"?"AAnter":"ASimul"));
+                  const polarity=grammar.mkPolarity(features.polarity==="negative"?"PNeg":"PPos");
+                  const rs=temp&&polarity?grammar.mkUseRCl(temp,polarity,relativeClause):null;if(!rs)continue;
+                  const consumed=(relativeParse.consumedTokenIndexes||[]).map(index=>index+offset);
+                  const roles=(relativeParse.roles||[]).filter(item=>kind!=="subject"||item.role!=="subject")
+                    .map(item=>({...item,tokenStart:item.tokenStart+offset,tokenEnd:item.tokenEnd+offset}));
+                  infos.push({segment,marker,relativeParse,relativeTree:tree,relativeClause,relativeNP,
+                    relativeKind:kind,rs,offset,consumed,roles});
+                }
+                return infos.sort((a,b)=>(b.relativeParse.score||0)-(a.relativeParse.score||0)
+                  ||b.consumed.length-a.consumed.length);
+              }
+              function combineRelativeInfoGroups(groups,maxParses) {
+                const limit=Math.max(maxParses,Math.min(48,maxParses*4));
+                let states=[{infos:[],score:0,consumed:[]}];
+                for(const group of groups){
+                  if(!group?.length)return [];
+                  const expanded=[];
+                  for(const state of states)for(const candidate of group)expanded.push({
+                    infos:[...state.infos,candidate],score:state.score+(candidate.relativeParse.score||0),
+                    consumed:[...state.consumed,...candidate.consumed]});
+                  const unique=new Map();
+                  for(const state of expanded){
+                    const key=JSON.stringify(state.infos.map(info=>[info.segment.markerIndex,info.relativeKind,
+                      info.relativeParse.id||JSON.stringify(info.relativeParse.tree)]));
+                    const previous=unique.get(key);if(!previous||state.score>previous.score)unique.set(key,state);
+                  }
+                  states=[...unique.values()].sort((a,b)=>b.score-a.score||b.consumed.length-a.consumed.length).slice(0,limit);
+                  if(!states.length)break;
+                }
+                return states.map(state=>state.infos);
+              }
+              function relativeInfoCompatibleWithAntecedent(info,target) {
+                if(info.relativeNP){const rel=info.relativeNP;return antecedentAgreementMatches(target.np,{
+                  number:rel.agreement?.number||"singular",gender:rel.agreement?.gender||null,
+                  grammaticalCase:rel.grammaticalCase,animate:rel.animate});}
+                if(info.relativeKind==="subject"){
+                  const form=relativeForms[info.marker],genders=form?.genders||(form?.gender?[form.gender]:[]);
+                  return antecedentAgreementMatches(target.np,{number:form?.number||"singular",genders});
+                }
+                return true;
+              }
+
               const relativeSegments=relativeCommaIndex>0
                 ?collectRelativeSegments(tokens,words,relativeCommaIndex+1,isRelativeChainMarker).segments
                 :[];
               if(relativeSegments.length&&(relativeAdverbTypes[words[relativeCommaIndex+1]]||hasRelativeAdverbialSegment)){
-                const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
-                const mainResult=await parse(mainLattice,nestedOptions);
+                const mainLattice=sliceLattice(lattice,0,relativeCommaIndex),mainResult=await parse(mainLattice,nestedOptions);
                 const mainParses=(mainResult.parses||[]).filter(candidate=>candidate.tree?.category==="S");
                 const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
                 const maxRelativeClauses=Math.max(1,Math.min(6,Number(options.maxRelativeClauses)||4));
-                const alternatives=[];
-                const relativeInfos=[];
+                const alternatives=[],relativeInfoGroups=[];
                 for(const segment of relativeSegments.slice(0,maxRelativeClauses)){
-                  const marker=words[segment.markerIndex];
-                  const relativeLattice=sliceLattice(lattice,segment.segmentStart,segment.segmentEnd);
-                  let relativeParse=null,relativeTree=null,relativeClause=null,relativeNP=null,relativeKind=null;
-                  if(relativeAdverbTypes[marker]){
-                    const relativeResult=await parse(relativeLattice,nestedOptions);
-                    relativeParse=(relativeResult.parses||[]).filter(candidate=>candidate.tree?.category==="S"
-                      &&candidate.tree.clause?.subject?.category==="NP"
-                      &&candidate.tree.clause?.predicate?.category==="VP"
-                      &&!(candidate.unconsumedTokenIndexes||[]).length)
-                      .sort((left,right)=>(right.score||0)-(left.score||0)
-                        ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
-                    relativeTree=relativeParse?.tree;
-                    if(relativeTree)relativeClause=grammar.mkRCl(relativeTree.clause.subject,relativeTree.clause.predicate,{
-                      kind:"relative-adverbial",adverb:marker,antecedentType:relativeAdverbTypes[marker]
-                    });
-                    relativeKind="adverbial";
-                  }else{
-                    const form=relativeForms[marker];
-                    if(!form)break;
-                    if(form.case==="nominative"){
-                      const pronounLemma=form.number==="plural"?"они":form.gender==="feminine"?"она":form.gender==="neuter"?"оно":"он";
-                      const syntheticTree=grammar.mkNP(grammar.mkPron(pronounLemma),{grammaticalCase:"nominative"});
-                      const syntheticSubject=syntheticTree?{
-                        category:"NP",start:-1,end:-1,grammaticalCase:"nominative",
-                        number:form.number,gender:form.gender||"masculine",
-                        tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
-                      }:null;
-                      if(!syntheticSubject)break;
-                      const result=await parse(relativeLattice,{...options,syntheticSubject,_clauseDepth:(Number(options._clauseDepth)||0)+1});
-                      relativeParse=(result?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
-                        &&candidate.tree.clause?.subject?.syntheticRelativeSubject
-                        &&!(candidate.unconsumedTokenIndexes||[]).length)
-                        .sort((left,right)=>(right.score||0)-(left.score||0))[0];
-                      relativeTree=relativeParse?.tree;
-                      if(relativeTree)relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
-                      relativeKind="subject";
-                    }else{
-                      const objectRelativeLattice=sliceLattice(lattice,segment.markerIndex,segment.segmentEnd);
-                      const result=await parse(objectRelativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
-                      relativeParse=(result.parses||[]).filter(candidate=>{
-                        const tree=candidate.tree,vp=tree?.clause?.predicate;
-                        return tree?.category==="S"&&vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
-                          &&(vp.complements||[]).some(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun))
-                          &&!(candidate.unconsumedTokenIndexes||[]).length;
-                      }).sort((left,right)=>(right.score||0)-(left.score||0)
-                        ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
-                      relativeTree=relativeParse?.tree;
-                      const vp=relativeTree?.clause?.predicate;
-                      const gapIndex=(vp?.complements||[]).findIndex(item=>item?.relativePronoun
-                        ||(item?.category==="PP"&&item.phrase?.relativePronoun));
-                      const gap=gapIndex>=0?vp.complements[gapIndex]:null;
-                      relativeNP=gap?.relativePronoun?gap:gap?.category==="PP"?gap.phrase:null;
-                      if(gap){
-                        const complements=(vp.complements||[]).slice();
-                        if(gap.category==="PP")complements[gapIndex]={...gap,phrase:grammar.mkRP()};
-                        else complements[gapIndex]=grammar.mkRP();
-                        const relativeNP=gap.category==="PP"?gap.phrase:gap;
-                        relativeClause=grammar.mkRCl(relativeTree.clause.subject,{...vp,complements:Object.freeze(complements)},{
-                          kind:"relative-object",complementIndex:gapIndex,
-                          preposition:gap.category==="PP"?gap.preposition?.text||null:null,
-                          relativeAgreement:relativeNP?.agreement||null,
-                          relativeCase:relativeNP?.grammaticalCase||null,
-                          relativeAnimate:typeof relativeNP?.animate==="boolean"?relativeNP.animate:null
-                        });
-                      }
-                      relativeKind="object";
-                    }
-                  }
-                  if(!relativeParse||!relativeClause)break;
-                  const features=relativeTree.features||{};
-                  const tenseName=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast":features.tense==="future"?"TFut":"TPres";
-                  const temp=grammar.mkTTAnt(grammar.mkTense(tenseName),grammar.mkAnteriority(features.anteriority==="anterior"?"AAnter":"ASimul"));
-                  const polarity=grammar.mkPolarity(features.polarity==="negative"?"PNeg":"PPos");
-                  const rs=temp&&polarity?grammar.mkUseRCl(temp,polarity,relativeClause):null;
-                  if(!rs)break;
-                  relativeInfos.push({segment,marker,relativeParse,relativeTree,relativeNP,relativeKind,rs});
+                  const candidates=await buildRelativeInfoCandidates(segment,words[segment.markerIndex],{objectBase:"markerIndex"});
+                  if(!candidates.length){relativeInfoGroups.length=0;break;}relativeInfoGroups.push(candidates);
                 }
-                if(relativeInfos.length>0){
-                  for(const mainParse of mainParses){
-                    const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate;
-                    if(!relativeInfos.length)continue;
-                    const firstInfo=relativeInfos[0],firstNP=firstInfo.relativeNP,firstForm=relativeForms[firstInfo.marker];
-                    const firstGenders=firstForm?.genders||(firstForm?.gender?[firstForm.gender]:[]);
-                    const firstExpected=expectedHeadsByType[relativeAdverbTypes[firstInfo.marker]];
-                    const targets=rankAntecedents(resolveAntecedents(mainTree,firstNP
-                      ?{number:firstNP.agreement?.number||"singular",gender:firstNP.agreement?.gender||null,
-                        grammaticalCase:firstNP.grammaticalCase,animate:firstNP.animate}
-                      :firstInfo.relativeKind==="subject"
-                        ?{number:firstForm?.number||"singular",genders:firstGenders}
-                        :{expectedHeads:firstExpected}),relativeInfos,expectedHeadsByType,relativeAdverbTypes);
-                    const compatible=target=>relativeInfos.every(info=>{
-                      if(info.relativeNP){
-                        const rel=info.relativeNP;
-                        return antecedentAgreementMatches(target.np,{
-                          number:rel.agreement?.number||"singular",gender:rel.agreement?.gender||null,
-                          grammaticalCase:rel.grammaticalCase,animate:rel.animate
-                        });
-                      }
-                      if(info.relativeKind==="subject"){
-                        const form=relativeForms[info.marker],genders=form?.genders||(form?.gender?[form.gender]:[]);
-                        return antecedentAgreementMatches(target.np,{number:form?.number||"singular",genders});
-                      }
-                      return true;
-                    });
-                    for(const target of targets.filter(compatible)){
-                      let enriched=target.np,attached=0,score=mainParse.score||0;
-                      const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
-                      for(const info of relativeInfos){
-                        const next=attachNominalModifier(enriched,{kind:"relative",value:info.rs},grammar);
-                        if(!next)break;
-                        enriched=next;attached++;score+=info.relativeParse.score||0;
-                        consumed.push(info.segment.commaBefore,info.segment.markerIndex,
-                          ...(info.relativeParse.consumedTokenIndexes||[]).map(index=>index+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart)));
-                        const role=info.relativeKind==="adverbial"?"relative-adverbial":info.relativeKind==="subject"?"relative-subject":"relative-object";
-                        roles.push({role,tokenStart:info.segment.markerIndex,tokenEnd:info.segment.markerIndex,
-                          lemma:info.relativeKind==="adverbial"?info.marker:"который"},
-                          ...(info.relativeKind==="subject"?info.relativeParse.roles||[]:(info.relativeParse.roles||[]))
-                            .filter(item=>info.relativeKind!=="subject"||item.role!=="subject")
-                            .map(item=>({...item,tokenStart:item.tokenStart+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart),tokenEnd:item.tokenEnd+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart)})));
-                      }
-                      if(attached!==relativeInfos.length)continue;
-                      const tree=replaceAntecedent(mainTree,target,enriched);
-                      if(!tree)continue;
-                      const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed);
-                      const unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
-                      const surface=await realizeStructure(tree);
-                      alternatives.push({id:"relative-mixed-chain-"+relativeCommaIndex+"-"+alternatives.length,
-                        score:Math.round(score/(attached+1)*1000)/1000,tree,surface:surface||null,roles,
-                        consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed});
+                const relativeCombinations=combineRelativeInfoGroups(relativeInfoGroups,maxParses);
+                for(const mainParse of mainParses)for(const relativeInfos of relativeCombinations){
+                  if(!relativeInfos.length)continue;
+                  const mainTree=mainParse.tree,first=relativeInfos[0],form=relativeForms[first.marker];
+                  const genders=form?.genders||(form?.gender?[form.gender]:[]);
+                  const expected=expectedHeadsByType[relativeAdverbTypes[first.marker]];
+                  const targets=rankAntecedents(resolveAntecedents(mainTree,first.relativeNP
+                    ?{number:first.relativeNP.agreement?.number||"singular",gender:first.relativeNP.agreement?.gender||null,
+                      grammaticalCase:first.relativeNP.grammaticalCase,animate:first.relativeNP.animate}
+                    :first.relativeKind==="subject"?{number:form?.number||"singular",genders}:{expectedHeads:expected}),
+                    relativeInfos,expectedHeadsByType,relativeAdverbTypes);
+                  for(const target of targets.filter(item=>relativeInfos.every(info=>relativeInfoCompatibleWithAntecedent(info,item)))){
+                    let enriched=target.np,attached=0,score=mainParse.score||0;
+                    const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
+                    for(const info of relativeInfos){
+                      const next=attachNominalModifier(enriched,{kind:"relative",value:info.rs},grammar);if(!next)break;
+                      enriched=next;attached++;score+=info.relativeParse.score||0;
+                      consumed.push(info.segment.commaBefore,info.segment.markerIndex,...info.consumed);
+                      const role=info.relativeKind==="adverbial"?"relative-adverbial":info.relativeKind==="subject"?"relative-subject":"relative-object";
+                      roles.push({role,tokenStart:info.segment.markerIndex,tokenEnd:info.segment.markerIndex,lemma:info.marker},...info.roles);
                     }
+                    if(attached!==relativeInfos.length)continue;
+                    const tree=replaceAntecedent(mainTree,target,enriched);if(!tree)continue;
+                    const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed),unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
+                    const surface=await realizeStructure(tree);
+                    alternatives.push({id:"relative-mixed-chain-"+relativeCommaIndex+"-"+alternatives.length,
+                      score:Math.round(score/(attached+1)*1000)/1000,tree,surface:surface||null,roles,
+                      consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed});
                   }
                 }
-                if(!alternatives.length){
-                  // Keep a valid main-clause analysis when a following mixed relative chain
-                  // cannot be attached; the untouched relative material remains unconsumed.
-                  for(const mainParse of mainParses.slice(0,maxParses)){
-                    const consumed=[...new Set(mainParse.consumedTokenIndexes||[])].sort((a,b)=>a-b);
-                    const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.includes(index));
-                    const surface=await realizeStructure?.(mainParse.tree);
-                    alternatives.push({id:"relative-mixed-chain-unresolved-"+relativeCommaIndex+"-"+alternatives.length,
-                      score:mainParse.score||0,tree:mainParse.tree,surface:surface||null,
-                      roles:[...(mainParse.roles||[])],consumedTokenIndexes:consumed,unconsumedTokenIndexes:unconsumed});
-                  }
+                if(!alternatives.length)for(const mainParse of mainParses.slice(0,maxParses)){
+                  const consumed=[...new Set(mainParse.consumedTokenIndexes||[])].sort((a,b)=>a-b);
+                  const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.includes(index));
+                  const surface=await realizeStructure?.(mainParse.tree);
+                  alternatives.push({id:"relative-mixed-chain-unresolved-"+relativeCommaIndex+"-"+alternatives.length,
+                    score:mainParse.score||0,tree:mainParse.tree,surface:surface||null,roles:[...(mainParse.roles||[])],
+                    consumedTokenIndexes:consumed,unconsumedTokenIndexes:unconsumed});
                 }
                 if(alternatives.length){
                   const parses=finalizeRelativeAlternatives(alternatives,maxParses);
@@ -595,148 +587,49 @@
                 }
               }
               if(!hasRelativeAdverbialSegment&&relativeCommaIndex>0&&relativeCommaIndex+1<tokens.length&&relativeObjectForms.has(words[relativeCommaIndex+1])){
-                const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
-                const mainResult=await parse(mainLattice,nestedOptions);
+                const mainLattice=sliceLattice(lattice,0,relativeCommaIndex),mainResult=await parse(mainLattice,nestedOptions);
                 const mainParses=(mainResult?.parses||[]).filter(candidate=>candidate.tree?.category==="S");
                 const {segments,trailingParticipleComma}=collectRelativeSegments(tokens,words,
                   relativeCommaIndex+1,isRelativeChainMarker,{trailingParticiple:true});
                 const maxRelativeClauses=Math.max(1,Math.min(6,Number(options.maxRelativeClauses)||4));
                 const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
-                const alternatives=[];
-                for(const mainParse of mainParses){
-                  const mainTree=mainParse.tree,mainVP=mainTree.clause.predicate,relativeInfos=[];
-                  for(const segment of segments.slice(0,maxRelativeClauses)){
-                    const marker=words[segment.pronounIndex];
-                    const relativeLattice=sliceLattice(lattice,segment.segmentStart,segment.segmentEnd);
-                    let relativeParse=null,relativeTree=null,relativeClause=null,relativeNP=null,relativeKind=null;
-                    if(relativeAdverbTypes[marker]){
-                      const result=await parse(relativeLattice,nestedOptions);
-                      relativeParse=(result?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
-                        &&candidate.tree.clause?.subject?.category==="NP"
-                        &&candidate.tree.clause?.predicate?.category==="VP"
-                        &&!(candidate.unconsumedTokenIndexes||[]).length)
-                        .sort((left,right)=>(right.score||0)-(left.score||0)
-                          ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
-                      relativeTree=relativeParse?.tree;
-                      if(relativeTree)relativeClause=grammar.mkRCl(relativeTree.clause.subject,relativeTree.clause.predicate,{
-                        kind:"relative-adverbial",adverb:marker,antecedentType:relativeAdverbTypes[marker]
-                      });
-                      relativeKind="adverbial";
-                    }else{
-                      const form=relativeForms[marker];
-                      if(!form)break;
-                      if(form.case==="nominative"){
-                        const lemma=form.number==="plural"?"они":form.gender==="feminine"?"она":form.gender==="neuter"?"оно":"он";
-                        const syntheticTree=grammar.mkNP(grammar.mkPron(lemma),{grammaticalCase:"nominative"});
-                        const syntheticSubject=syntheticTree?{
-                          category:"NP",start:-1,end:-1,grammaticalCase:"nominative",
-                          number:form.number,gender:form.gender||"masculine",
-                          tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
-                        }:null;
-                        if(!syntheticSubject)break;
-                        const result=await parse(relativeLattice,{...options,syntheticSubject,_clauseDepth:(Number(options._clauseDepth)||0)+1});
-                        relativeParse=(result?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
-                          &&candidate.tree.clause?.subject?.syntheticRelativeSubject
-                          &&!(candidate.unconsumedTokenIndexes||[]).length)
-                          .sort((left,right)=>(right.score||0)-(left.score||0))[0];
-                        relativeTree=relativeParse?.tree;
-                        if(relativeTree)relativeClause=grammar.mkRCl(null,relativeTree.clause.predicate,{kind:"relative-subject"});
-                        relativeKind="subject";
-                      }else{
-                        const objectRelativeLattice=sliceLattice(lattice,segment.pronounIndex,segment.segmentEnd);
-                        const result=await parse(objectRelativeLattice,{...options,_clauseDepth:(Number(options._clauseDepth)||0)+1});
-                        relativeParse=(result?.parses||[]).filter(candidate=>{
-                          const tree=candidate.tree,vp=tree?.clause?.predicate;
-                          return tree?.category==="S"&&vp?.category==="VP"&&tree.clause?.subject?.category==="NP"
-                            &&(vp.complements||[]).some(item=>item?.relativePronoun||(item?.category==="PP"&&item.phrase?.relativePronoun))
-                            &&!(candidate.unconsumedTokenIndexes||[]).length;
-                        }).sort((left,right)=>(right.score||0)-(left.score||0)
-                          ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)[0];
-                        relativeTree=relativeParse?.tree;
-                        const vp=relativeTree?.clause?.predicate;
-                        const gapIndex=(vp?.complements||[]).findIndex(item=>item?.relativePronoun
-                          ||(item?.category==="PP"&&item.phrase?.relativePronoun));
-                        const gap=gapIndex>=0?vp.complements[gapIndex]:null;
-                        relativeNP=gap?.relativePronoun?gap:gap?.category==="PP"?gap.phrase:null;
-                        if(gap){
-                          const complements=(vp.complements||[]).slice();
-                          if(gap.category==="PP")complements[gapIndex]={...gap,phrase:grammar.mkRP()};
-                          else complements[gapIndex]=grammar.mkRP();
-                          const relativeNP=gap.category==="PP"?gap.phrase:gap;
-                          relativeClause=grammar.mkRCl(relativeTree.clause.subject,{...vp,complements:Object.freeze(complements)},{
-                            kind:"relative-object",complementIndex:gapIndex,
-                            preposition:gap.category==="PP"?gap.preposition?.text||null:null,
-                            relativeAgreement:relativeNP?.agreement||null,
-                            relativeCase:relativeNP?.grammaticalCase||null,
-                            relativeAnimate:typeof relativeNP?.animate==="boolean"?relativeNP.animate:null
-                          });
-                        }
-                        relativeKind="object";
-                      }
-                    }
-                    if(!relativeParse||!relativeClause)break;
-                    const features=relativeTree.features||{};
-                    const tenseName=features.mood==="conditional"?"TCond":features.tense==="past"?"TPast":features.tense==="future"?"TFut":"TPres";
-                    const temp=grammar.mkTTAnt(grammar.mkTense(tenseName),grammar.mkAnteriority(features.anteriority==="anterior"?"AAnter":"ASimul"));
-                    const polarity=grammar.mkPolarity(features.polarity==="negative"?"PNeg":"PPos");
-                    const rs=temp&&polarity?grammar.mkUseRCl(temp,polarity,relativeClause):null;
-                    if(!rs)break;
-                    relativeInfos.push({segment,marker,relativeParse,relativeTree,relativeNP,relativeKind,rs});
-
-                  }
+                const alternatives=[],relativeInfoGroups=[];
+                for(const segment of segments.slice(0,maxRelativeClauses)){
+                  const candidates=await buildRelativeInfoCandidates(segment,words[segment.pronounIndex],{objectBase:"pronounIndex"});
+                  if(!candidates.length){relativeInfoGroups.length=0;break;}relativeInfoGroups.push(candidates);
+                }
+                const relativeCombinations=combineRelativeInfoGroups(relativeInfoGroups,maxParses);
+                for(const mainParse of mainParses)for(const relativeInfos of relativeCombinations){
                   if(!relativeInfos.length)continue;
-                  const firstInfo=relativeInfos[0],firstNP=firstInfo.relativeNP,firstForm=relativeForms[firstInfo.marker];
-                  const firstGenders=firstForm?.genders||(firstForm?.gender?[firstForm.gender]:[]);
-                  const firstExpected=expectedHeadsByType[relativeAdverbTypes[firstInfo.marker]];
-                  const targets=rankAntecedents(resolveAntecedents(mainTree,firstNP
-                    ?{number:firstNP.agreement?.number||"singular",gender:firstNP.agreement?.gender||null,
-                      grammaticalCase:firstNP.grammaticalCase,animate:firstNP.animate}
-                    :firstInfo.relativeKind==="subject"
-                      ?{number:firstForm?.number||"singular",genders:firstGenders}
-                      :{expectedHeads:firstExpected}),relativeInfos,expectedHeadsByType,relativeAdverbTypes);
-                  const compatibleTargets=targets.filter(target=>relativeInfos.every(info=>{
-                    if(info.relativeNP){
-                      const rel=info.relativeNP;
-                      return antecedentAgreementMatches(target.np,{
-                        number:rel.agreement?.number||"singular",gender:rel.agreement?.gender||null,
-                        grammaticalCase:rel.grammaticalCase,animate:rel.animate
-                      });
-                    }
-                    if(info.relativeKind==="subject"){
-                      const form=relativeForms[info.marker],genders=form?.genders||(form?.gender?[form.gender]:[]);
-                      return antecedentAgreementMatches(target.np,{number:form?.number||"singular",genders});
-                    }
-                    return true;
-                  }));
-                  for(const target of compatibleTargets){
+                  const mainTree=mainParse.tree,first=relativeInfos[0],form=relativeForms[first.marker];
+                  const genders=form?.genders||(form?.gender?[form.gender]:[]);
+                  const expected=expectedHeadsByType[relativeAdverbTypes[first.marker]];
+                  const targets=rankAntecedents(resolveAntecedents(mainTree,first.relativeNP
+                    ?{number:first.relativeNP.agreement?.number||"singular",gender:first.relativeNP.agreement?.gender||null,
+                      grammaticalCase:first.relativeNP.grammaticalCase,animate:first.relativeNP.animate}
+                    :first.relativeKind==="subject"?{number:form?.number||"singular",genders}:{expectedHeads:expected}),
+                    relativeInfos,expectedHeadsByType,relativeAdverbTypes);
+                  for(const target of targets.filter(item=>relativeInfos.every(info=>relativeInfoCompatibleWithAntecedent(info,item)))){
                     let enriched=target.np,attached=0,score=mainParse.score||0;
                     const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
                     for(const info of relativeInfos){
-                      const next=attachNominalModifier(enriched,{kind:"relative",value:info.rs},grammar);
-                      if(!next)break;
+                      const next=attachNominalModifier(enriched,{kind:"relative",value:info.rs},grammar);if(!next)break;
                       enriched=next;attached++;score+=info.relativeParse.score||0;
-                      const offset=info.relativeKind==="object"?info.segment.pronounIndex:info.segment.segmentStart;
+                      consumed.push(info.segment.commaBefore,info.segment.markerIndex,info.segment.pronounIndex,...info.consumed);
                       const role=info.relativeKind==="adverbial"?"relative-adverbial":info.relativeKind==="subject"?"relative-subject":"relative-object";
-                      consumed.push(info.segment.commaBefore,info.segment.markerIndex,info.segment.pronounIndex,
-                        ...(info.relativeParse.consumedTokenIndexes||[]).map(index=>index+offset));
-                      roles.push({role,tokenStart:info.segment.markerIndex,tokenEnd:info.segment.markerIndex,lemma:info.marker},
-                        ...(info.relativeKind==="subject"?(info.relativeParse.roles||[]).filter(item=>item.role!=="subject"):(info.relativeParse.roles||[]))
-                          .map(item=>({...item,tokenStart:item.tokenStart+offset,tokenEnd:item.tokenEnd+offset})));
+                      roles.push({role,tokenStart:info.segment.markerIndex,tokenEnd:info.segment.markerIndex,lemma:info.marker},...info.roles);
                     }
                     if(attached!==relativeInfos.length)continue;
-                    const trailingAttachment=trailingParticipleComma>=0
-                      ?await attachTrailingParticiples({tokens,mainParse,target,baseNP:enriched,startIndex:trailingParticipleComma+1,grammar,options})
-                      :null;
-                    if(trailingAttachment){
-                      enriched=trailingAttachment.np;
-                      consumed.push(trailingParticipleComma,...trailingAttachment.consumedIndexes);
-                      const first=trailingAttachment.consumedIndexes[0],last=trailingAttachment.consumedIndexes.at(-1);
-                      roles.push({role:"participle-modifier",tokenStart:first,tokenEnd:last,lemma:"participle"});
+                    const trailing=trailingParticipleComma>=0
+                      ?await attachTrailingParticiples({tokens,mainParse,target,baseNP:enriched,
+                        startIndex:trailingParticipleComma+1,grammar,options}):null;
+                    if(trailing){
+                      enriched=trailing.np;consumed.push(trailingParticipleComma,...trailing.consumedIndexes);
+                      roles.push({role:"participle-modifier",tokenStart:trailing.consumedIndexes[0],
+                        tokenEnd:trailing.consumedIndexes.at(-1),lemma:"participle"});
                     }
-                    const tree=replaceAntecedent(mainTree,target,enriched);
-                    if(!tree)continue;
-                    const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed);
-                    const unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
+                    const tree=replaceAntecedent(mainTree,target,enriched);if(!tree)continue;
+                    const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed),unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
                     const surface=await realizeStructure(tree);
                     alternatives.push({id:"relative-pronoun-led-mixed-chain-"+relativeCommaIndex+"-"+alternatives.length,
                       score:Math.round(score/(attached+1)*1000)/1000,tree,surface:surface||null,roles,
@@ -744,8 +637,7 @@
                   }
                 }
                 if(alternatives.length){
-                  alternatives.sort((left,right)=>right.score-left.score);
-                  const parses=alternatives.slice(0,maxParses);
+                  const parses=finalizeRelativeAlternatives(alternatives,maxParses);
                   const status=parses.some(item=>!item.unconsumedTokenIndexes.length)?"parsed":"partial";
                   return{type:"SyntaxParse",version:1,status,parses,
                     diagnostics:status==="parsed"?[]:["relative-pronoun-led-mixed-chain-partial"],latticeVersion:lattice.version};

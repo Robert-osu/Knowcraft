@@ -39,7 +39,8 @@
     // Разбор каждого сегмента остаётся типизированным в соответствующей ветви.
     function collectRelativeSegments(tokens,words,firstMarkerIndex,isMarker,{trailingParticiple=false}={}) {
       const segments=[];
-      if(firstMarkerIndex<0||firstMarkerIndex>=tokens.length||typeof isMarker!=="function"){
+      if(firstMarkerIndex<0||firstMarkerIndex>=tokens.length||typeof isMarker!=="function"
+        ||!isMarker(words[firstMarkerIndex])){
         return {segments,trailingParticipleComma:-1};
       }
       let markerIndex=firstMarkerIndex,segmentStart=firstMarkerIndex+1,commaBefore=firstMarkerIndex-1;

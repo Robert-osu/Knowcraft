@@ -90,6 +90,70 @@
               + group.map(item => item.subject + " → " + item.object).join("; ") + ".",
             group, "Сводка повторяющейся структуры в пределах одного источника."));
       },
+      "causal-chain-analysis"({ claims }) {
+        const output = [];
+        for (let i = 0; i < claims.length; i++) {
+          const first = claims[i];
+          const predicate = normalize(first.predicate).toLocaleLowerCase("ru");
+          if (!/(причин|вызыва|приводит|обуслов|зависит|влияет|порожда)/u.test(predicate)) continue;
+          for (let j = 0; j < claims.length; j++) {
+            if (i === j) continue;
+            const next = claims[j];
+            if (normalize(first.object).toLocaleLowerCase("ru") !== normalize(next.subject).toLocaleLowerCase("ru")) continue;
+            output.push(artifact("causal-chain-analysis", "inference-candidate", "inference-candidate",
+              "Возможная цепочка для проверки: «" + first.subject + " — " + first.predicate + " — "
+                + first.object + "», затем «" + next.subject + " — " + next.predicate + " — "
+                + next.object + "». Связность по общему понятию сама по себе не доказывает причинность.",
+              [first, next], "Обнаружена структурная цепочка; причинная связь между её звеньями требует отдельного обоснования."));
+            if (output.length >= 6) return output;
+          }
+        }
+        return output;
+      },
+      "analogy-search"({ claims }) {
+        const groups = new Map();
+        for (const claim of claims) {
+          const key = normalize(claim.predicate).toLocaleLowerCase("ru");
+          if (!key) continue;
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(claim);
+        }
+        const output = [];
+        for (const [predicate, group] of groups) {
+          const distinct = new Set(group.map(item => normalize(item.subject).toLocaleLowerCase("ru")));
+          if (distinct.size < 2) continue;
+          output.push(artifact("analogy-search", "analogy", "hypothesis",
+            "Возможная аналогия: разные понятия описаны одним отношением «" + group[0].predicate
+              + "». Сравнить их свойства и проверить, какие характеристики действительно общие.",
+            group.slice(0, 6), "Аналогия обнаружена по общей формулировке отношения; перенос свойств между объектами не предполагается."));
+          if (output.length >= 4) break;
+        }
+        return output;
+      },
+      "knowledge-gap-analysis"({ claims }) {
+        const output = [];
+        for (const claim of claims.slice(0, 6)) {
+          const predicate = normalize(claim.predicate);
+          if (!predicate) continue;
+          output.push(artifact("knowledge-gap-analysis", "knowledge-gap", "open-question",
+            "Пробел контекста: для отношения «" + predicate + "» между «" + claim.subject
+              + "» и «" + claim.object + "» пока не указаны условия применимости, ограничения и возможные исключения.",
+            [claim], "Недостающие условия выделены как вопрос; отсутствующая информация не заполняется догадками."));
+        }
+        return output;
+      },
+      "relation-scope-review"({ claims }) {
+        const output = [];
+        for (const claim of claims.slice(0, 5)) {
+          const text = [claim.subject, claim.predicate, claim.object].join(" ").toLocaleLowerCase("ru");
+          if (!/(всегда|никогда|только|все|любой|каждый|обязательно|невозможно)/u.test(text)) continue;
+          output.push(artifact("relation-scope-review", "scope-check", "open-question",
+            "Проверка области действия: утверждение «" + claim.subject + " — " + claim.predicate
+              + " — " + claim.object + "» может зависеть от условий и исключений. Нужно выяснить, насколько формулировка универсальна.",
+            [claim], "Абсолютная или обобщающая формулировка требует проверки границ применимости."));
+        }
+        return output;
+      },
       reflection({ claims, previousThoughts = [] }) {
         const output = claims.slice(0, 3).map(claim => artifact("reflection", "open-question", "open-question",
           "Открытый вопрос к утверждению «" + claim.subject + " — " + claim.predicate + " — "

@@ -475,8 +475,8 @@ def process_relational_inference_batch() -> bool:
     with SessionLocal() as db:
         result = run_relational_inference(
             db,
-            max_rounds=3,
-            max_new_derivations=20,
+            max_rounds=2,
+            max_new_derivations=12,
         )
         if result.get("new_derivations"):
             result["task"] = "relational-inference"
@@ -495,20 +495,50 @@ def process_relational_inference_batch() -> bool:
     return True
 
 
+def process_graph_maintenance_batch() -> bool:
+    """Run a bounded, report-only graph review; never mutate graph knowledge."""
+    from .knowledge_graph_curation import build_curation_report
+
+    with SessionLocal() as db:
+        report = build_curation_report(db, limit=500)
+        result = {
+            "task": "knowledge-graph-maintenance",
+            "completed_at": now_iso(),
+            "scope": report.get("scope", {}),
+            "summary": report.get("summary", {}),
+            "candidates": report.get("candidates", {}),
+            "policy": report.get("policy", {}),
+            "automatic_changes": False,
+        }
+        db.add(ThoughtResult(
+            id=str(uuid.uuid4()),
+            result_json=dump_json(result),
+            created_at=result["completed_at"],
+        ))
+        db.commit()
+    logger.info("Knowledge graph maintenance completed: %s", result["summary"])
+    return True
+
+
 async def run_thought_scheduler():
-    """Single process owner; restart resumes pending inbox entries."""
+    """Single process owner; restart resumes pending inbox entries and periodic work."""
     scheduler = ThoughtScheduler()
-    scheduler.submit("dialogue-inbox", process_one_claim_batch)
-    next_inference_at = time.monotonic()
+    scheduler.submit("dialogue-inbox", process_one_claim_batch, priority=100)
+    now = time.monotonic()
+    next_inference_at = now + 300.0
+    next_maintenance_at = now + 86400.0
     while True:
         try:
             await asyncio.to_thread(scheduler.tick)
             if "dialogue-inbox" not in scheduler.pending:
-                scheduler.submit("dialogue-inbox", process_one_claim_batch)
-            if (time.monotonic() >= next_inference_at
-                    and "relational-inference" not in scheduler.pending):
+                scheduler.submit("dialogue-inbox", process_one_claim_batch, priority=100)
+            now = time.monotonic()
+            if now >= next_inference_at and "relational-inference" not in scheduler.pending:
                 scheduler.submit("relational-inference", process_relational_inference_batch, priority=-1)
-                next_inference_at = time.monotonic() + 10.0
+                next_inference_at = now + 300.0
+            if now >= next_maintenance_at and "knowledge-graph-maintenance" not in scheduler.pending:
+                scheduler.submit("knowledge-graph-maintenance", process_graph_maintenance_batch, priority=-2)
+                next_maintenance_at = now + 86400.0
         except Exception:
             logger.exception("Background thought processing failed; retrying")
         await asyncio.sleep(1)

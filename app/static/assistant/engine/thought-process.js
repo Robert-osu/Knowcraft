@@ -2,7 +2,8 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const METHODS = ["interpretation", "decomposition", "association", "critical-thinking",
-    "counterfactual-thinking", "imagination", "synthesis", "reflection"];
+    "counterfactual-thinking", "imagination", "synthesis", "reflection",
+    "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis", "relation-scope-review"];
   function process(input = {}) {
     const claims = Array.isArray(input.claims) ? input.claims.slice(0, 64) : [];
     if (!root.ThoughtMethodRegistry || !root.ThoughtEvaluation || !root.KnowledgeConsolidation) {

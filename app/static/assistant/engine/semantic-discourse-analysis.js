@@ -109,7 +109,7 @@
             || (words.length === 2 && ["то есть", "а именно", "между прочим",
               "сменим тему", "другая тема", "а дальше", "и дальше", "а еще",
               "и еще", "а потом", "и потом", "это так", "все верно",
-              "не подтверждаю"].includes(opening));
+              "да верно", "да точно", "да именно", "не так", "не подтверждаю"].includes(opening));
           const correctedTextKey = String(text || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
           const explicitCorrection = /^(?:(?:нет|не так)[, ]+)?(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|точнее|вернее|поправка)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const explicitTopicChange = /^(?:давай сменим тему|сменим тему|перейдем к|перейдём к|другая тема)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
@@ -117,7 +117,7 @@
           if (topicReturn) Object.assign(context, conversationMemory?.getContext?.() || {});
           const explicitTopicReturn = Boolean(topicReturn);
           const explicitContinuation = /^(?:продолжай|продолжи|расскажи дальше|что дальше|дальше)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
-          const explicitObjection = /^(?:нет|неверно|неправильно|это не так)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
+          const explicitObjection = /^(?:нет|неверно|неправильно|не так|это не так)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const contextualMarker = standaloneMarker || explicitCorrection || explicitTopicChange
             || explicitTopicReturn || explicitContinuation || explicitObjection;
           const markerAct = previousAssistant && contextualMarker && !isQuestion

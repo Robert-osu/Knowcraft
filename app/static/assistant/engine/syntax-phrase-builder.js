@@ -85,6 +85,7 @@
                       const modifier = grammar.mkA(adjective.lemma, {
                         forms: adjectiveEntry?.paradigm?.adjective?.full,
                         shortForms: adjectiveEntry?.paradigm?.adjective?.short || adjectiveEntry?.shortForms,
+                        features: adjective.features,
                         comparative: adjectiveEntry?.comparative,
                         superlative: adjectiveEntry?.superlative
                       });
@@ -284,7 +285,7 @@
                 });
               for(const adjectiveIndex of adjectiveIndexes){
                 for(const adjective of candidateSets[adjectiveIndex].filter(item=>item.partOfSpeech==="adjective")){
-                  const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
+                  const ap = grammar.mkAP(grammar.mkA(adjective.lemma, { features: adjective.features }));
                   if (!ap) continue;
                   const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
                   await expand(frameIndex + 1, [...complements, ap], nextConsumed);

@@ -71,6 +71,22 @@
           answer: null
         });
     
+        if (analysis.dialogueIntent?.type === "conversation_summary_request") {
+          const summary = root.conversationMemory?.getSummary?.() || null;
+          const essence = String(summary?.essence || "").trim();
+          const answer = essence
+            ? "Кратко о нашем разговоре: " + essence
+            : "В сохранённой истории пока недостаточно содержательных сообщений, чтобы составить пересказ.";
+          updateDiagnostic({
+            stage: "conversation-summary-generated",
+            dialogueIntent: analysis.dialogueIntent,
+            conversationSummary: summary,
+            answer
+          });
+          respond(answer, { topic: summary?.topic || null });
+          return;
+        }
+
         // Clarify grounded alternatives before knowledge retrieval or execution.
         // A coverage gap alone is not ambiguity; only explicit competing readings
         // or a recognized unresolved dialogue reference require clarification.

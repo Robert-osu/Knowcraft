@@ -5,7 +5,12 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 46;
+  const VERSION = 47;
+
+  const semanticDialogueIntents = root.SemanticDialogueIntents;
+  if (!semanticDialogueIntents || typeof semanticDialogueIntents.resolve !== "function") {
+    throw new Error("Semantic dialogue intents module is unavailable.");
+  }
 
   const semanticLexicalConstruction = root.SemanticLexicalConstruction?.create({
     russianGrammar: root.russianGrammar,
@@ -89,9 +94,7 @@
 
     await root.morphologyEngine.loadLexicon();
     const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
-    const tokens = await buildTokens(lexicalAnalysis);
-
-    const semanticSyntax = await semanticSyntaxIntegration.resolve(
+    const tokens = await buildTokens(lexicalAnalysis);\n    const dialogueIntent = semanticDialogueIntents.resolve({ text, tokens });\n\n    const semanticSyntax = await semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, root.conversationMemory?.getContext?.() || {}
     );
     const {

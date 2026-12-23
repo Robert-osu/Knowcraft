@@ -224,11 +224,23 @@
     return true;
   }
 
+  function scoreSubjectPredicateAgreement(subject, predicateFeatures) {
+    const agreement = subject?.agreement || {};
+    const features = predicateFeatures || {};
+    if (features.number && agreement.number && features.number !== agreement.number) return -100;
+    if (features.person && agreement.person && Number(features.person) !== Number(agreement.person)) return -100;
+    if (features.tense === "past" && features.gender && agreement.gender && features.gender !== agreement.gender) return -100;
+    return (features.number && agreement.number ? 1 : 0)
+      + (features.person && agreement.person ? 0.8 : 0)
+      + (features.gender && agreement.gender && features.tense === "past" ? 0.5 : 0);
+  }
+
   function mkCl(subject, predicate, options = {}) {
     if (subject !== null && !["NP", "SC"].includes(subject?.category)) return null;
     if (!["VP", "ConjVP", "Comp"].includes(predicate?.category)) return null;
     if (predicate.category === "ConjVP" && !subject) return null;
     if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
+    if (subject?.category === "NP" && scoreSubjectPredicateAgreement(subject, { ...(predicate?.features || {}), ...(options.features || {}) }) <= -1) return null;
     const features = mergeFeatures(
       predicate?.features,
       options.features,
@@ -306,7 +318,7 @@
       mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv,
       mkExistNP, mkExistNPAdv, mkProgrVP,
       mkPassV2, mkReflVP, mkUseCopula, mkUseComp,
-      mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedVP, sentenceFeatures, applyClauseFeatures, applyClauseAdverbials, mkImpVP, mkPredSCVP, mkUseCl, mkSSubjS, mkSlashVP, mkSlashPrep, buildEmbeddedSlashSentence, mkSlashVS, mkUseSlash, gerundsInPredicate, sameSyntacticSubject, validateGerundControl, mkCl, mkS
+      mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedVP, sentenceFeatures, applyClauseFeatures, applyClauseAdverbials, mkImpVP, mkPredSCVP, mkUseCl, mkSSubjS, mkSlashVP, mkSlashPrep, buildEmbeddedSlashSentence, mkSlashVS, mkUseSlash, gerundsInPredicate, sameSyntacticSubject, validateGerundControl, scoreSubjectPredicateAgreement, mkCl, mkS
     });
   };
 })();

@@ -205,11 +205,21 @@
                 if (!selected) break;
                 dependentOptions.push(selected);
               }
+              const agentCandidates = features.participleForm?.startsWith("passive")
+                ? basePhrases.filter(np => np.grammaticalCase === "instrumental"
+                  && np.start > participleIndex
+                  && np.start <= participleIndex + 4
+                  && !overlaps(np, base.start, base.end))
+                  .sort((left,right)=>Math.abs(left.start-participleIndex)-Math.abs(right.start-participleIndex)
+                    ||right.score-left.score)
+                : [];
+              const agent = agentCandidates.find(candidate => grammar.matchesParticipleAgent(candidate.tree));
               const participle = grammar.mkParticiple(verb, {
                 form: features.participleForm,
                 short: false,
                 agreement: { case: base.grammaticalCase, number: base.number, gender: base.gender },
-                dependents: dependentOptions.map(item => item.phrase)
+                dependents: dependentOptions.map(item => item.phrase),
+                ...(agent ? { agent: agent.tree } : {})
               });
               if (!participle) continue;
               const cn = base.tree?.cn && grammar.mkModCN(base.tree.cn, participle);
@@ -220,12 +230,12 @@
                 animate: base.animate
               });
               if (!phrase) continue;
-              const end = Math.max(base.end, participleIndex, ...dependentOptions.map(item => item.end));
-              const start = Math.min(base.start, participleIndex, ...dependentOptions.map(item => item.start));
+              const end = Math.max(base.end, participleIndex, ...dependentOptions.map(item => item.end), ...(agent ? [agent.end] : []));
+              const start = Math.min(base.start, participleIndex, ...dependentOptions.map(item => item.start), ...(agent ? [agent.start] : []));
               result.push({
                 ...base, tree: phrase, start, end,
-                score: base.score + 0.35 + dependentOptions.length * 0.1,
-                participleIndex
+                score: base.score + 0.35 + dependentOptions.length * 0.1 + (agent ? 0.12 : 0),
+                participleIndex, agentIndex: agent?.start ?? null
               });
               attachedCount++;
             }

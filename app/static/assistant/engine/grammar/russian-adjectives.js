@@ -47,7 +47,8 @@
     }
   
       function mkAP(adjective) {
-      if (!["A", "A2"].includes(adjective?.category)) return null;
+      if (!["A", "A2"].includes(adjective?.category)
+        && !(adjective?.category === "Participle" && adjective.short)) return null;
       return node("AP", { members: Object.freeze([adjective]), conjunction: null });
     }
   

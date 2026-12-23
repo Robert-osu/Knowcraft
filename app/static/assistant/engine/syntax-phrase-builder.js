@@ -216,11 +216,17 @@
                     ||right.score-left.score)
                 : [];
               const agent = agentCandidates.find(candidate => grammar.matchesParticipleAgent(candidate.tree));
+              const blocked=new Set([participleIndex]);
+              for(let tokenIndex=base.start;tokenIndex<=base.end;tokenIndex++)blocked.add(tokenIndex);
+              for(const item of dependentOptions)for(let tokenIndex=item.start;tokenIndex<=item.end;tokenIndex++)blocked.add(tokenIndex);
+              if(agent)for(let tokenIndex=agent.start;tokenIndex<=agent.end;tokenIndex++)blocked.add(tokenIndex);
+              const adjuncts=collectParticipleAdverbials(tokens,candidateSets,basePhrases,grammar,blocked,participleIndex+1);
               const participle = grammar.mkParticiple(verb, {
                 form: features.participleForm,
                 short: false,
                 agreement: { case: base.grammaticalCase, number: base.number, gender: base.gender },
                 dependents: dependentOptions.map(item => item.phrase),
+                adverbials: adjuncts.adverbials,
                 ...(agent ? { agent: agent.tree } : {})
               });
               if (!participle) continue;
@@ -232,8 +238,9 @@
                 animate: base.animate
               });
               if (!phrase) continue;
-              const end = Math.max(base.end, participleIndex, ...dependentOptions.map(item => item.end), ...(agent ? [agent.end] : []));
-              const start = Math.min(base.start, participleIndex, ...dependentOptions.map(item => item.start), ...(agent ? [agent.start] : []));
+              const adjunctIndexes=[...adjuncts.consumed].filter(index=>!blocked.has(index));
+              const end = Math.max(base.end, participleIndex, ...dependentOptions.map(item => item.end), ...(agent ? [agent.end] : []), ...adjunctIndexes);
+              const start = Math.min(base.start, participleIndex, ...dependentOptions.map(item => item.start), ...(agent ? [agent.start] : []), ...adjunctIndexes);
               result.push({
                 ...base, tree: phrase, start, end,
                 score: base.score + 0.35 + dependentOptions.length * 0.1 + (agent ? 0.12 : 0),
@@ -413,6 +420,35 @@
         return results;
       }
     
+
+      function collectParticipleAdverbials(tokens,candidateSets,nps,grammar,blockedIndexes=new Set(),startIndex=0) {
+        const consumed=new Set(blockedIndexes),adverbials=[];
+        for(let index=Math.max(0,startIndex);index<tokens.length;index++){
+          if(consumed.has(index))continue;
+          const surface=normalize(tokens[index]?.normalized||tokens[index]?.surface);
+          if(startIndex>0&&(surface===","||candidateSets[index].some(finiteVerbReading)))break;
+          const adverbReading=candidateSets[index].find(item=>item.partOfSpeech==="adverb");
+          if(adverbReading){
+            const adverb=grammar.mkAdv(adverbReading.lemma);
+            if(adverb){adverbials.push(adverb);consumed.add(index);}
+            continue;
+          }
+          if(!grammar.getPrepositionCases(surface)?.length)continue;
+          const choices=nps.filter(np=>np.start===index+1
+            &&grammar.matchesPreposition(surface,np.grammaticalCase)
+            &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(tokenIndex=>consumed.has(tokenIndex)))
+            .sort((left,right)=>right.score-left.score||left.end-right.end);
+          const selected=choices[0];
+          if(!selected)continue;
+          const prep=grammar.mkPrep(String(tokens[index]?.surface||surface),selected.grammaticalCase);
+          const pp=prep&&grammar.mkPP(prep,selected.tree);
+          if(!pp)continue;
+          adverbials.push(pp);consumed.add(index);
+          for(let tokenIndex=selected.start;tokenIndex<=selected.end;tokenIndex++)consumed.add(tokenIndex);
+        }
+        return {adverbials:Object.freeze(adverbials),consumed};
+      }
+
       async function parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options = {}) {
         const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
         if (!verb) return [];
@@ -444,7 +480,7 @@
                 const adverb = grammar.mkAdv(adverbReading.lemma);
                 if (adverb) adjunctChoices.push({ tree: adverb, consumed: [index] });
               }
-              if (PREPOSITIONS[surface]) {
+              if (grammar.getPrepositionCases(surface)?.length) {
                 const ppChoices = nps.filter(np => np.start === index + 1
                   && grammar.matchesPreposition(surface, np.grammaticalCase)
                   && ![...branchConsumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
@@ -484,7 +520,7 @@
               &&(!subject||!overlaps(np,subject.start,subject.end)))
               .filter(np=>{
                 const prep=normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface);
-                const allowed=PREPOSITIONS[prep]||[];
+                if (!grammar.matchesPreposition(prep, requiredCase)) return false;
                 return grammar.matchesPreposition(prep, requiredCase)
                   &&(!expectedValues.length||grammar.matchesPrepositionForm(expectedValues,prep));
               })
@@ -614,7 +650,7 @@
     return Object.freeze({
       tokenCandidates, featureVariants, readingHasCase, possibleCases, possibleNumbers,
       nounPhrases, finiteVerbReading, buildVerb, overlaps,
-      buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, selectTenseName
+      buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, collectParticipleAdverbials, selectTenseName
     });
   }
 

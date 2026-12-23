@@ -41,7 +41,7 @@
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-communicative-realizer-1", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-1", "dialogue"],
-    ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-1", "dialogue"],
+    ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-2-context-conditions", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-3-social-rules", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-1", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-3", "input"],
@@ -116,7 +116,7 @@
   const requiredApis = [
     "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher",
     "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
-    "utterancePlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
+    "utterancePlanner", "socialCommunicationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",
@@ -176,7 +176,8 @@
       ["semantic-discourse-analysis", "semantic-core"],
       ["semantic-dialogue-intents", "semantic-core"],
       ["semantic-message-builder", "semantic-core"],
-      ["conversation-memory", "semantic-core"]
+      ["conversation-memory", "semantic-core"],
+      ["social-communication-model", "communicative-content-planner"]
     ];
     for (const [dependency, consumer] of dependencies) {
       if (!positions.has(dependency) || !positions.has(consumer) || positions.get(dependency) >= positions.get(consumer)) {

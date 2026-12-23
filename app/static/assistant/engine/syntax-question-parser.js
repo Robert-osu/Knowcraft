@@ -51,7 +51,7 @@
         const finishWhParses=(results,diagnostic)=>{
           if(!results.length)return null;
           const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
-          const parses=results.sort((left,right)=>right.score-left.score).slice(0,maxParses);
+          const parses=results.sort((left,right)=>right.score-left.score);
           const complete=parses.some(item=>!item.unconsumedTokenIndexes.length);
           return{type:"SyntaxParse",version:1,status:complete?"parsed":"partial",parses,
             diagnostics:complete?[]:[diagnostic],latticeVersion:lattice.version};
@@ -81,7 +81,7 @@
               consumedTokenIndexes: tokens.map((_, index) => index),
               unconsumedTokenIndexes: []
             });
-            if (results.length >= maxParses * 4) return;
+
           }
         };
         if(prepositionalWh){
@@ -95,7 +95,7 @@
           const maxCandidates=Math.max(1,Math.min(24,Number(options.maxComplementCandidates)||8));
           const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
           if(interrogative&&prep&&placeholderNP){
-            for(let verbIndex=whPrefixLength;verbIndex<tokens.length&&results.length<maxParses*4;verbIndex++){
+            for(let verbIndex=whPrefixLength;verbIndex<tokens.length;verbIndex++){
               for(const reading of candidateSets[verbIndex]){
                 if(!finiteVerbReading(reading))continue;
                 const verb=await buildVerb(reading.lemma,grammar,morphology,reading.features);
@@ -108,10 +108,10 @@
                   .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
                   .filter(np=>np.agreement>-1)
                   .sort((left,right)=>right.agreement-left.agreement||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
-                for(const subject of subjects.slice(0,4)){
+                for(const subject of subjects){
                   const assignments=[];
                   const chooseFrame=(frameIndex,trees,consumed)=>{
-                    if(assignments.length>=maxCandidates)return;
+
                     if(frameIndex>=frames.length){assignments.push({trees:[...trees],consumed:new Set(consumed)});return;}
                     const frame=frames[frameIndex];
                     if(frameIndex===gapIndex){chooseFrame(frameIndex+1,[...trees,placeholderNP],consumed);return;}
@@ -127,11 +127,11 @@
                       for(let index=choice.start;index<=choice.end;index++)nextConsumed.add(index);
                       if(frame.preposition)nextConsumed.add(choice.start-1);
                       chooseFrame(frameIndex+1,[...trees,choice.tree],nextConsumed);
-                      if(assignments.length>=maxCandidates)break;
+
                     }
                   };
                   chooseFrame(0,[],new Set([0,1,verbIndex]));
-                  for(let assignmentIndex=0;assignmentIndex<assignments.length&&results.length<maxParses*4;assignmentIndex++){
+                  for(let assignmentIndex=0;assignmentIndex<assignments.length;assignmentIndex++){
                     const assignment=assignments[assignmentIndex],consumed=new Set(assignment.consumed);
                     for(let index=subject.start;index<=subject.end;index++)consumed.add(index);
                     const features={tense:reading.features?.tense||"present",mood:"indicative",polarity:"positive",...(reading.features?.aspect?{aspect:reading.features.aspect}:{})};
@@ -171,7 +171,7 @@
                 .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
                 .filter(np=>np.agreement>-1)
                 .sort((left,right)=>right.agreement-left.agreement||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
-              for(const subject of subjects.slice(0,4)){
+              for(const subject of subjects){
                 const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,subject,grammar,morphology,options);
                 for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
                   const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subject.tree,vpResult.tree);
@@ -267,7 +267,7 @@
         if (!wh) {
           const results=[],seen=new Set();
           const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
-          for(let verbIndex=0;verbIndex<tokens.length&&results.length<maxParses*4;verbIndex++){
+          for(let verbIndex=0;verbIndex<tokens.length;verbIndex++){
             for(const reading of candidateSets[verbIndex]){
               if(!finiteVerbReading(reading))continue;
               const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
@@ -275,7 +275,7 @@
                 .filter(np=>np.agreement>-1)
                 .sort((left,right)=>right.agreement-left.agreement
                   ||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
-              for(const subject of subjects.slice(0,6)){
+              for(const subject of subjects){
                 const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,subject,grammar,morphology,options);
                 for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
                   const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subject.tree,vpResult.tree);
@@ -299,11 +299,11 @@
                         &&(index<subject.start||index>subject.end)).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
                     consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed
                   });
-                  if(results.length>=maxParses*4)break;
+
                 }
-                if(results.length>=maxParses*4)break;
+
               }
-              if(!subjects.length&&results.length<maxParses*4){
+              if(!subjects.length){
                 const features=reading.features||{},person=Number(features.person||3),number=features.number||"singular";
                 const gender=features.gender||"masculine";
                 const pronounLemma=number==="plural"?(person===1?"мы":person===2?"вы":"они")
@@ -331,10 +331,10 @@
                       ...[...vpResult.consumed].filter(index=>index!==verbIndex).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
                     consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed
                   });
-                  if(results.length>=maxParses*4)break;
+
                 }
               }
-              if(results.length>=maxParses*4)break;
+
             }
           }
           return finishWhParses(results,"polar-question-partial");
@@ -345,7 +345,7 @@
           const results = [], seen = new Set();
           const maxCandidates = Math.max(1, Math.min(24, Number(options.maxParses) || 8));
           const addResult = async (id, verbIndex, reading, tree, consumed, roles) => {
-            if (!tree || results.length >= maxCandidates * 4) return;
+            if (!tree) return;
             const ordered = [...consumed].sort((a, b) => a - b);
             const key = (id.startsWith("wh-v3-") ? "v3" : "v2") + "|" + readingIdentity(reading) + "|" + verbIndex + "|" + ordered.join(",");
             if (seen.has(key)) return;
@@ -372,12 +372,12 @@
                       .filter(np => np.agreement > -1)
                       .sort((left, right) => right.agreement - left.agreement
                         || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
-                    for (const subject of subjects.slice(0, 4)) {
+                    for (const subject of subjects) {
                       const otherNps = nps.filter(np => grammar.matchesVerbComplementFrame(otherFrame,np.tree)
                         && !overlaps(np, subject.start, subject.end))
                         .sort((left, right) => Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
                           || right.score - left.score);
-                      for (const other of otherNps.slice(0, 4)) {
+                      for (const other of otherNps) {
                         const slash = gapIndex === 0
                           ? grammar.mkSlash3V3(verb, other.tree) : grammar.mkSlash2V3(verb, other.tree);
                         const clauseSlash = slash && grammar.mkSlashVP(subject.tree, slash);
@@ -395,9 +395,9 @@
                             { role: "subject", tokenStart: subject.start, tokenEnd: subject.end },
                             { role: "explicit-complement", tokenStart: other.start, tokenEnd: other.end }
                           ]);
-                        if (results.length >= maxCandidates * 4) break;
+
                       }
-                      if (results.length >= maxCandidates * 4) break;
+
                     }
                   }
                 }
@@ -411,7 +411,7 @@
                 .filter(np => np.agreement > -1)
                 .sort((left, right) => right.agreement - left.agreement
                   || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
-              for (const subject of subjects.slice(0, 4)) {
+              for (const subject of subjects) {
                 const clauseSlash = grammar.mkSlashVP(subject.tree, slash);
                 const question = clauseSlash && grammar.mkQuestSlash(ip, clauseSlash);
                 const tense = tenseAndPolarity(reading.features);
@@ -424,9 +424,9 @@
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
                     { role: "subject", tokenStart: subject.start, tokenEnd: subject.end }
                   ]);
-                if (results.length >= maxCandidates * 4) break;
+
               }
-              if (results.length >= maxCandidates * 4) break;
+
             }
           }
           const objectParse = finishWhParses(results, "wh-object-partial");

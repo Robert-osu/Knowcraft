@@ -214,8 +214,7 @@
         left.unconsumedTokenIndexes.length-right.unconsumedTokenIndexes.length
         ||(right.score||0)-(left.score||0)
         ||right.consumedTokenIndexes.length-left.consumedTokenIndexes.length
-        ||String(left.id||"").localeCompare(String(right.id||"")))
-        .slice(0,Math.max(1,Math.min(24,Number(maxParses)||8)));
+        ||String(left.id||"").localeCompare(String(right.id||"")));
     }
 
     function mergeConsumedTokenIndexes(tokens,...groups) {
@@ -310,7 +309,7 @@
                   .sort((left,right)=>Number(!(right.unconsumedTokenIndexes||[]).length)-Number(!(left.unconsumedTokenIndexes||[]).length)
                     ||(right.score||0)-(left.score||0)
                     ||(right.consumedTokenIndexes||[]).length-(left.consumedTokenIndexes||[]).length)
-                  .slice(0,maxParses);
+                  ;
                 const alternatives=[];
                 const {segments}=collectRelativeSegments(tokens,words,relativeCommaIndex+1,
                   word=>relativeObjectForms.has(word));
@@ -390,7 +389,7 @@
                       }
                       states=expanded.sort((left,right)=>right.score-left.score
                         ||right.consumed.length-left.consumed.length)
-                        .slice(0,Math.max(maxParses,Math.min(48,maxParses*4)));
+                        ;
                       if(!states.length)break;
                     }
                     for(const state of states){
@@ -424,7 +423,7 @@
                       score:mainParse.score||0,tree:mainParse.tree,surface:surface||null,
                       roles:[...(mainParse.roles||[])],consumedTokenIndexes:consumed,unconsumedTokenIndexes:unconsumed
                     });
-                    if(unresolved.length>=maxParses)break;
+
                   }
                   deferredRelativeFallback={type:"SyntaxParse",version:1,status:"partial",parses:unresolved,
                     diagnostics:["relative-clause-unresolved"],latticeVersion:lattice.version};
@@ -508,7 +507,6 @@
                   ||b.consumed.length-a.consumed.length);
               }
               function combineRelativeInfoGroups(groups,maxParses,isCompatible=()=>true) {
-                const limit=Math.max(maxParses,Math.min(48,maxParses*4));
                 let states=[{infos:[],score:0,consumed:[]}];
                 for(const group of groups){
                   if(!group?.length)return [];
@@ -525,7 +523,7 @@
                       info.relativeGapIndex??null,info.relativeParse.id||JSON.stringify(info.relativeParse.tree)]));
                     const previous=unique.get(key);if(!previous||state.score>previous.score)unique.set(key,state);
                   }
-                  states=[...unique.values()].sort((a,b)=>b.score-a.score||b.consumed.length-a.consumed.length).slice(0,limit);
+                  states=[...unique.values()].sort((a,b)=>b.score-a.score||b.consumed.length-a.consumed.length);
                   if(!states.length)break;
                 }
                 return states.map(state=>state.infos);
@@ -602,7 +600,7 @@
                       consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed});
                   }
                 }
-                if(!alternatives.length)for(const mainParse of mainParses.slice(0,maxParses)){
+                if(!alternatives.length)for(const mainParse of mainParses){
                   const consumed=[...new Set(mainParse.consumedTokenIndexes||[])].sort((a,b)=>a-b);
                   const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.includes(index));
                   const surface=await realizeStructure?.(mainParse.tree);

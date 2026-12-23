@@ -51,8 +51,7 @@
       }
       const ranked=[...unique.values()].sort((left,right)=>(right.score||0)-(left.score||0)
         ||(right.consumedTokenIndexes?.length||0)-(left.consumedTokenIndexes?.length||0));
-      const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||12));
-      const parses=ranked.slice(0,maxParses);
+      const parses=ranked;
       const complete=parses.some(item=>!(item.unconsumedTokenIndexes||[]).length);
       return {type:"SyntaxParse",version:1,status:!parses.length?"unparsed":complete?"parsed":"partial",parses,
         diagnostics:complete?[]:results.flatMap(result=>result?.diagnostics||[]).filter((value,index,array)=>array.indexOf(value)===index),

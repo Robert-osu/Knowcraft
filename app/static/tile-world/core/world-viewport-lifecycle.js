@@ -73,7 +73,7 @@
     function setAssistantThinking(thinking) {
       if (!assistantDialogText) return;
       if (thinking) {
-        assistantPresentation?.stop();
+        assistantPresentation?.clear();
         assistantDialogText.classList.add("is-thinking");
         assistantDialogText.replaceChildren(document.createTextNode("Думаю"));
         const dots = document.createElement("span");

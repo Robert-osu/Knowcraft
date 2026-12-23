@@ -55,7 +55,7 @@
     ["syntax-phrase-builder", "engine/syntax-phrase-builder.js?v=syntax-phrase-builder-13-participle-coordination", "grammar"],
     ["syntax-question-parser", "engine/syntax-question-parser.js?v=syntax-question-parser-3", "grammar"],
     ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-1", "grammar"],
-    ["syntax-clause-composition", "engine/syntax-clause-composition.js?v=syntax-clause-composition-1", "grammar"],
+    ["syntax-clause-composition", "engine/syntax-clause-composition.js?v=syntax-clause-composition-3-nested-depth-nested-depth", "grammar"],
     ["syntax-clause-parser", "engine/syntax-clause-parser.js?v=syntax-clause-composition-3-nested-depth", "grammar"],
     ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=syntax-sentence-parser-7", "grammar"],
     ["syntax-parser", "engine/syntax-parser.js?v=active-sentence-parser-13", "grammar"],

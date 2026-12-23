@@ -32,6 +32,18 @@ class BookProposition(BaseModel):
     parser_version: str = Field(default="unknown", max_length=40)
 
 
+
+class BookThoughtRecord(BaseModel):
+    id: str = Field(min_length=8, max_length=100)
+    method: str = Field(min_length=2, max_length=60)
+    kind: str = Field(min_length=2, max_length=40)
+    status: str = Field(min_length=2, max_length=40)
+    content: str = Field(min_length=12, max_length=1200)
+    source_indexes: list[int] = Field(default_factory=list, max_length=20)
+    dependency_ids: list[str] = Field(default_factory=list, max_length=20)
+    rationale: str = Field(default="", max_length=500)
+
+
 class BookAnalysisSubmission(BaseModel):
     cursor: int = Field(ge=0)
     next_cursor: int = Field(ge=0)
@@ -39,6 +51,7 @@ class BookAnalysisSubmission(BaseModel):
     sentences_seen: int = Field(default=0, ge=0, le=200)
     sentences_parsed: int = Field(default=0, ge=0, le=200)
     propositions: list[BookProposition] = Field(default_factory=list, max_length=64)
+    thoughts: list[BookThoughtRecord] = Field(default_factory=list, max_length=100)
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -389,6 +402,68 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
         created += 1
 
     db.commit()
+
+    # Thought artifacts are kept separately from factual graph records. Their quality
+    # score measures traceability/structure, never the truth of their content.
+    if payload.thoughts:
+        allowed_methods = {"interpretation", "decomposition", "association", "critical-thinking",
+                           "counterfactual-thinking", "imagination", "synthesis", "reflection"}
+        allowed_kinds = {"interpretation", "association", "open-question", "hypothesis",
+                         "thought-experiment", "synthesis"}
+        thought_path = ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")
+        try:
+            thought_data = json.loads(thought_path.read_text(encoding="utf-8")) if thought_path.exists() else {
+                "book_id": book_id, "schema": "knowcraft.thought-memory.v1", "records": []
+            }
+        except (OSError, ValueError):
+            raise HTTPException(status_code=500, detail="Не удалось прочитать память мыслительного процесса.")
+        records = thought_data.get("records") if isinstance(thought_data, dict) else None
+        if not isinstance(records, list):
+            raise HTTPException(status_code=500, detail="Повреждена структура памяти мыслительного процесса.")
+        known_ids = {str(item.get("id")) for item in records if isinstance(item, dict)}
+        for thought in payload.thoughts:
+            if thought.method not in allowed_methods or thought.kind not in allowed_kinds:
+                continue
+            if thought.status not in allowed_kinds:
+                continue
+            if thought.id in known_ids:
+                continue
+            source_indexes = sorted({int(value) for value in thought.source_indexes
+                                     if 0 <= int(value) < payload.sentences_seen})
+            if not source_indexes:
+                continue
+            content = " ".join(thought.content.split()).strip()
+            if len(content) < 12:
+                continue
+            # This is a quality/traceability score, not a confidence or truth score.
+            traceability = 0.40 if source_indexes else 0.0
+            structure = 0.25 if len(content) >= 40 else 0.12
+            method_score = 0.15
+            dependency_score = 0.10 if thought.dependency_ids else 0.0
+            kind_score = 0.10 if thought.kind in {"interpretation", "synthesis", "association"} else 0.06
+            quality_score = round(min(1.0, traceability + structure + method_score
+                                      + dependency_score + kind_score), 3)
+            records.append({
+                "id": thought.id, "method": thought.method, "kind": thought.kind,
+                "status": thought.status, "content": content,
+                "source_indexes": source_indexes,
+                "dependency_ids": thought.dependency_ids,
+                "rationale": thought.rationale,
+                "quality_score": quality_score,
+                "quality_score_meaning": "traceability_and_structure_not_truth",
+                "retained": quality_score >= 0.55,
+                "provenance": {**source_base, "sentence_indexes": source_indexes},
+                "recorded_at": now_iso(),
+            })
+            known_ids.add(thought.id)
+        thought_data["records"] = records[-5000:]
+        thought_data["updated_at"] = now_iso()
+        temporary_path = thought_path.with_suffix(".thoughts.tmp")
+        temporary_path.write_text(json.dumps(thought_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        temporary_path.replace(thought_path)
+        learning = data.setdefault("learning", {})
+        learning["thoughts_total"] = len(thought_data["records"])
+        learning["thoughts_retained"] = sum(1 for item in thought_data["records"] if item.get("retained"))
     learning = data.setdefault("learning", {})
     learning["chunks_processed"] = int(learning.get("chunks_processed") or 0) + 1
     learning["sentences_seen"] = int(learning.get("sentences_seen") or 0) + payload.sentences_seen

@@ -18,6 +18,7 @@
   let currentBookId = null;
   let currentSentenceIndex = 0;
   let currentPropositions = [];
+  let currentThoughts = [];
   let currentParsedCount = 0;
   let currentSentences = [];
   let currentChunkMeta = null;
@@ -112,6 +113,7 @@
     currentBookId = null;
     currentSentenceIndex = 0;
     currentPropositions = [];
+    currentThoughts = [];
     currentParsedCount = 0;
     currentSentences = [];
     currentChunkMeta = null;
@@ -159,13 +161,25 @@
       }
 
       if (!await waitUntilAvailable()) return null;
+      if (root.thoughtProcess?.process) {
+        const reflection = root.thoughtProcess.process({
+          claims: currentPropositions,
+          provenance: {
+            channel: "pre-entered-knowledge", source_type: "book",
+            book_id: currentBookId, chunk_index: currentChunkMeta.cursor,
+            filename: currentChunk?.provenance?.filename || null
+          }
+        });
+        currentThoughts = Array.isArray(reflection?.records) ? reflection.records : [];
+      }
       const saved = await submitChunk(currentBookId, {
         cursor: currentChunkMeta.cursor,
         next_cursor: currentChunkMeta.next_cursor,
         finished: false,
         sentences_seen: currentSentences.length,
         sentences_parsed: currentParsedCount,
-        propositions: currentPropositions.slice(0, 64)
+        propositions: currentPropositions.slice(0, 64),
+        thoughts: currentThoughts.slice(0, 100)
       });
       const result = {
         ...saved,
@@ -193,6 +207,7 @@
     currentSentences = splitSentences(chunk.chunk);
     currentSentenceIndex = 0;
     currentPropositions = [];
+    currentThoughts = [];
     currentParsedCount = 0;
     return null;
   }

@@ -17,7 +17,20 @@
     }
 
       function tokenCandidates(token) {
-        const values = Array.isArray(token?.candidates) ? token.candidates.slice() : [];
+        const sourceValues = Array.isArray(token?.candidates) ? token.candidates : [];
+        const values = [];
+        // Expand correlated morphology bundles into independent parser readings.
+        // Every grammar rule now sees one coherent case/number/gender/tense bundle.
+        for (const candidate of sourceValues) {
+          const variants=candidate?.features?.variants;
+          if(Array.isArray(variants)&&variants.length) {
+            variants.forEach((features,index)=>values.push({
+              ...candidate,
+              id:String(candidate.id||"candidate")+":m"+index,
+              features:{...features}
+            }));
+          } else values.push(candidate);
+        }
         const surface = normalize(token?.normalized || token?.surface);
         const pronoun = PRONOUN_FORMS[surface];
         if (pronoun) values.push({ id: "closed:" + surface, lemma: pronoun[0], partOfSpeech: "pronoun", features: { cases: pronoun[1] } });
@@ -26,21 +39,35 @@
         return values;
       }
     
-      function possibleCases(reading) {
-        const features = reading?.features || {};
-        const values = Array.isArray(features.cases) ? features.cases : features.case ? [features.case] : ["nominative"];
-        return values.filter(value => CASES.includes(value));
+      function featureVariants(reading) {
+        const variants=reading?.features?.variants;
+        return Array.isArray(variants)&&variants.length ? variants : [reading?.features||{}];
       }
-      function possibleNumbers(reading) {
-        const features = reading?.features || {};
-        return Array.isArray(features.numbers) ? features.numbers : [features.number || "singular"];
+      function readingHasCase(reading, grammaticalCase) {
+        return featureVariants(reading).some(features=>{
+          const cases=Array.isArray(features.cases)?features.cases:features.case?[features.case]:[];
+          return cases.includes(grammaticalCase);
+        });
+      }
+      function possibleCases(reading, variant=null) {
+        const features=variant||reading?.features||{};
+        const values=Array.isArray(features.cases)?features.cases:features.case?[features.case]:["nominative"];
+        return values.filter(value=>CASES.includes(value));
+      }
+      function possibleNumbers(reading, variant=null) {
+        const features=variant||reading?.features||{};
+        return Array.isArray(features.numbers)?features.numbers:[features.number||"singular"];
       }
       function matchesAgreement(adjective, grammaticalCase, number, gender) {
-        const f = adjective.features || {};
-        if (f.case && f.case !== grammaticalCase) return false;
-        if (f.number && f.number !== number) return false;
-        if (f.gender && number !== "plural" && f.gender !== gender) return false;
-        return true;
+        return featureVariants(adjective).some(features=>{
+          const cases=Array.isArray(features.cases)?features.cases:features.case?[features.case]:[];
+          if(cases.length&&!cases.includes(grammaticalCase))return false;
+          const numbers=Array.isArray(features.numbers)?features.numbers:features.number?[features.number]:[];
+          if(numbers.length&&!numbers.includes(number))return false;
+          const genders=Array.isArray(features.genders)?features.genders:features.gender?[features.gender]:[];
+          if(genders.length&&number!=="plural"&&!genders.includes(gender))return false;
+          return true;
+        });
       }
     
       async function nounPhrases(tokens, candidateSets, grammar, morphology, options = {}) {
@@ -50,10 +77,13 @@
           for (const reading of candidateSets[headIndex]) {
             if (reading.partOfSpeech !== "noun") continue;
             const entry = await morphology.getLexicalEntry(reading.lemma);
-            const gender = reading.features?.gender || entry?.gender || "masculine";
             const animate = Boolean(entry?.animate);
-            for (const grammaticalCase of possibleCases(reading)) {
-              for (const number of possibleNumbers(reading)) {
+            // Build each NP from one real morphology bundle; never cross-product
+            // aggregate case and number lists from different readings.
+            for (const variant of featureVariants(reading)) {
+              const gender = variant.gender || reading.features?.gender || entry?.gender || "masculine";
+              for (const grammaticalCase of possibleCases(reading,variant)) {
+                for (const number of possibleNumbers(reading,variant)) {
                 let modifierPaths = [{ modifiers: [], start: headIndex }];
                 for (let index = headIndex - 1; index >= 0; index--) {
                   const adjectiveReadings = candidateSets[index].filter(item => item.partOfSpeech === "adjective"
@@ -91,6 +121,7 @@
                     grammaticalCase, number, gender, animate, tree: phrase,
                     score: 2 + path.modifiers.length * 0.2
                   });
+                }
                 }
               }
             }
@@ -520,7 +551,7 @@
       }
 
     return Object.freeze({
-      tokenCandidates, possibleCases, possibleNumbers, matchesAgreement,
+      tokenCandidates, featureVariants, readingHasCase, possibleCases, possibleNumbers, matchesAgreement,
       nounPhrases, finiteVerbReading, buildVerb, agreementScore, overlaps,
       buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, selectTenseName
     });

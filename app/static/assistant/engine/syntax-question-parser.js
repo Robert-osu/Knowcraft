@@ -10,13 +10,13 @@
   function createSyntaxQuestionParser({
     normalize, PREPOSITIONAL_WH, WH_ADVERBS, WH_PRONOUNS,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
-    selectTenseName, overlaps, realizeStructure
+    selectTenseName, overlaps, readingHasCase, realizeStructure
   } = {}) {
     if (typeof normalize !== "function" || !PREPOSITIONAL_WH || !WH_ADVERBS || !WH_PRONOUNS
       || typeof finiteVerbReading !== "function" || typeof parseVerbFrames !== "function"
       || typeof agreementScore !== "function" || typeof buildVerb !== "function"
       || typeof selectTenseName !== "function" || typeof overlaps !== "function"
-      || typeof realizeStructure !== "function") {
+      || typeof readingHasCase !== "function" || typeof realizeStructure !== "function") {
       throw new Error("Syntax question parser dependencies are incomplete.");
     }
       async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options) {
@@ -29,8 +29,7 @@
         const hasWhDeterminerPrefix = candidateSets[0]?.some(reading =>
           reading.partOfSpeech === "adjective"
           && ["какой", "который"].includes(normalize(reading.lemma))
-          && (reading.features?.case === "nominative"
-            || reading.features?.cases?.includes("nominative")));
+          && readingHasCase(reading,"nominative"));
         const hasWhPrefix = Boolean(PREPOSITIONAL_WH[first + " " + second]
           || WH_ADVERBS.has(first) || WH_PRONOUNS[first] || hasWhDeterminerPrefix);
         if (!questionMark && !hasWhPrefix) return null;
@@ -207,8 +206,7 @@
           const determinerReadings = candidateSets[0].filter(reading =>
             reading.partOfSpeech === "adjective"
             && ["какой", "который"].includes(normalize(reading.lemma))
-            && (reading.features?.case === "nominative"
-            || reading.features?.cases?.includes("nominative")));
+            && readingHasCase(reading,"nominative"));
           for (const determinerReading of determinerReadings) {
             for (const subjectPhrase of nps.filter(np => np.start === 0
               && np.grammaticalCase === "nominative" && np.tree?.cn?.head)) {

@@ -81,7 +81,7 @@
   const syntaxQuestionParser = root.SyntaxQuestionParser?.create({
     normalize, PREPOSITIONAL_WH, WH_ADVERBS, WH_PRONOUNS,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
-    selectTenseName, overlaps,
+    selectTenseName, overlaps, readingHasCase: syntaxPhraseBuilder.readingHasCase,
     realizeStructure: tree => root.syntaxGenerator?.realizeStructure?.(tree)
   });
   if (!syntaxQuestionParser) throw new Error("Syntax question parser module is unavailable.");

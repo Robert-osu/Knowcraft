@@ -59,8 +59,12 @@
       }
     
       async function assessAnswerEvidenceQuality(factIds) {
-        const ids = [...new Set((Array.isArray(factIds) ? factIds : [])
+        const requestedIds = [...new Set((Array.isArray(factIds) ? factIds : [])
           .filter(value => typeof value === "string" && value.trim()))];
+        // Conversation-memory provenance is not a persisted knowledge-graph fact.
+        // It must not be sent to /facts/{id}/reliability as if it had graph evidence.
+        const nonGraphFactIds = new Set(["assistant-conversation"]);
+        const ids = requestedIds.filter(factId => !nonGraphFactIds.has(factId));
         if (!ids.length) return null;
         const profiles = await Promise.all(ids.map(async factId => {
           try {

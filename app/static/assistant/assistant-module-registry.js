@@ -81,7 +81,7 @@
     ["knowledge-graph-argumentation", "engine/knowledge-graph-argumentation.js?v=knowledge-graph-argumentation-1", "knowledge"],
     ["knowledge-graph-answer-builder", "engine/knowledge-graph-answer-builder.js?v=knowledge-graph-answer-builder-1", "knowledge"],
     ["knowledge-graph-reasoning", "engine/knowledge-graph-reasoning.js?v=knowledge-graph-answer-builder-2", "knowledge"],
-    ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-1", "knowledge"],
+    ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-2-skip-conversation-memory-id", "knowledge"],
     ["knowledge-answer-validation", "engine/knowledge-answer-validation.js?v=knowledge-answer-validation-1", "knowledge"],
     ["knowledge-answer-search", "engine/knowledge-answer-search.js?v=knowledge-answer-search-2-graph-services", "knowledge"],
     ["knowledge-answer-realization", "engine/knowledge-answer-realization.js?v=knowledge-answer-realization-1", "knowledge"],

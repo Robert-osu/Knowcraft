@@ -61,7 +61,6 @@
       }
       async function nounPhrases(tokens, candidateSets, grammar, morphology, options = {}) {
         const result = [];
-        const maxModifierVariants = Math.max(1, Math.min(24, Number(options.maxNounPhraseCandidates) || 12));
         for (let headIndex = 0; headIndex < tokens.length; headIndex++) {
           for (const reading of candidateSets[headIndex]) {
             if (reading.partOfSpeech !== "noun") continue;
@@ -147,7 +146,7 @@
                               nextAssignments.push({ items: [...assignment.items, item], blocked });
                             }
                           }
-                          assignments = nextAssignments.slice(0, 48);
+                          assignments = nextAssignments;
                           if (!assignments.length) break;
                         }
                         if (participleVerb && participleForm && assignments.length) {
@@ -174,19 +173,15 @@
                               });
                               if (modifier) modifierOptions.push(modifier);
                               }
-                              if (modifierOptions.length >= maxModifierVariants) break;
                             }
-                            if (modifierOptions.length >= maxModifierVariants) break;
                           }
                         }
                       }
                       for (const modifier of modifierOptions) {
                       if (!modifier || modifier.category === "Participle" && modifier.short) continue;
                       nextPaths.push({ modifiers: [modifier, ...path.modifiers], start: index });
-                      if (nextPaths.length >= maxModifierVariants) break;
                       }
                     }
-                    if (nextPaths.length >= maxModifierVariants) break;
                   }
                   modifierPaths = nextPaths;
                   if (!modifierPaths.length) break;
@@ -251,17 +246,14 @@
         // The parser only finds lexical spans and arguments; agreement and
         // government remain owned by the grammar.
         const basePhrases = result.slice();
-        const participleLimit = Math.max(1, Math.min(24, Number(options.maxParticipleCandidates) || 12));
         for (const base of basePhrases) {
-          let attachedCount = 0;
           const headIndex = base.headIndex ?? base.end;
           // This constructor attaches participles as post-modifiers; do not
           // silently reorder pre-nominal surface material into post-nominal form.
           for (let participleIndex = base.end + 1;
-            participleIndex < tokens.length && participleIndex <= base.end + 6 && attachedCount < participleLimit; participleIndex++) {
+            participleIndex < tokens.length && participleIndex <= base.end + 6; participleIndex++) {
             if (overlaps(base, participleIndex, participleIndex)) continue;
             for (const reading of candidateSets[participleIndex]) {
-              if (attachedCount >= participleLimit) break;
               const features = reading?.features || {};
               if (reading.partOfSpeech !== "verb" || features.form !== "participle" || features.short) continue;
               // Validate the surface participle bundle before attaching it to an NP.
@@ -308,7 +300,7 @@
                     nextAssignments.push({items:[...assignment.items,item],blocked});
                   }
                 }
-                dependentAssignments=nextAssignments.slice(0, 48);
+                dependentAssignments=nextAssignments;
               }
               for(const assignment of dependentAssignments){
                 const dependentOptions=assignment.items;
@@ -353,7 +345,6 @@
                 score: base.score + 0.35 + dependentOptions.length * 0.1 + (agent ? 0.12 : 0),
                 participleIndex, agentIndex: agent?.start ?? null
               });
-              attachedCount++;
               }
               }
               }

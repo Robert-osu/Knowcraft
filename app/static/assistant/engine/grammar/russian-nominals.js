@@ -441,6 +441,7 @@
       mkDetDAP,
       mkQuantityNP,
       mkComplN2,
+      matchesNounComplementFrame,
       mkModCN,
       mkNP
     });

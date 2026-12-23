@@ -174,6 +174,33 @@
       return scored.map(item=>item.candidate);
     }
 
+    // Единая финализация альтернатив для всех маршрутов относительных конструкций.
+    // Дедупликация учитывает структуру дерева, роли и покрытие токенов:
+    // разные точки присоединения не схлопываются только из-за одинаковой поверхности.
+    function finalizeRelativeAlternatives(alternatives,maxParses) {
+      const unique=new Map();
+      for(const candidate of alternatives||[]){
+        if(!candidate?.tree)continue;
+        const consumed=[...(candidate.consumedTokenIndexes||[])].sort((a,b)=>a-b);
+        const roles=candidate.roles||[];
+        let treeKey;
+        try{treeKey=JSON.stringify(candidate.tree);}catch{treeKey=null;}
+        const key=treeKey===null
+          ?String(candidate.id||"")+":"+consumed.join(",")
+          :JSON.stringify([treeKey,roles,consumed]);
+        const normalized={...candidate,consumedTokenIndexes:consumed,
+          unconsumedTokenIndexes:[...(candidate.unconsumedTokenIndexes||[])].sort((a,b)=>a-b)};
+        const previous=unique.get(key);
+        if(!previous||(normalized.score||0)>(previous.score||0))unique.set(key,normalized);
+      }
+      return [...unique.values()].sort((left,right)=>
+        left.unconsumedTokenIndexes.length-right.unconsumedTokenIndexes.length
+        ||(right.score||0)-(left.score||0)
+        ||right.consumedTokenIndexes.length-left.consumedTokenIndexes.length
+        ||String(left.id||"").localeCompare(String(right.id||"")))
+        .slice(0,Math.max(1,Math.min(24,Number(maxParses)||8)));
+    }
+
     function mergeConsumedTokenIndexes(tokens,...groups) {
       const consumed=new Set();
       for(const group of groups)for(const index of group||[]){
@@ -362,14 +389,11 @@
                       tree,surface:surface||null,roles,
                       consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed
                     });
-                    if(alternatives.length>=maxParses*4)break;
+
                   }
-                  if(alternatives.length>=maxParses*4)break;
                 }
                 if(alternatives.length){
-                  alternatives.sort((left,right)=>right.score-left.score
-                    ||left.unconsumedTokenIndexes.length-right.unconsumedTokenIndexes.length);
-                  const parses=alternatives.slice(0,maxParses);
+                  const parses=finalizeRelativeAlternatives(alternatives,maxParses);
                   const status=parses.some(item=>!item.unconsumedTokenIndexes.length)?"parsed":"partial";
                   return{type:"SyntaxParse",version:1,status,parses,
                     diagnostics:status==="parsed"?[]:["relative-clause-partial"],latticeVersion:lattice.version};
@@ -542,9 +566,7 @@
                       alternatives.push({id:"relative-mixed-chain-"+relativeCommaIndex+"-"+alternatives.length,
                         score:Math.round(score/(attached+1)*1000)/1000,tree,surface:surface||null,roles,
                         consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed});
-                      if(alternatives.length>=maxParses*4)break;
                     }
-                    if(alternatives.length>=maxParses*4)break;
                   }
                 }
                 if(!alternatives.length){
@@ -560,8 +582,7 @@
                   }
                 }
                 if(alternatives.length){
-                  alternatives.sort((left,right)=>right.score-left.score);
-                  const parses=alternatives.slice(0,maxParses);
+                  const parses=finalizeRelativeAlternatives(alternatives,maxParses);
                   const status=parses.some(item=>!item.unconsumedTokenIndexes.length)?"parsed":"partial";
                   return{type:"SyntaxParse",version:1,status,parses,
                     diagnostics:status==="parsed"?[]:["relative-mixed-chain-partial"],latticeVersion:lattice.version};
@@ -714,9 +735,7 @@
                     alternatives.push({id:"relative-pronoun-led-mixed-chain-"+relativeCommaIndex+"-"+alternatives.length,
                       score:Math.round(score/(attached+1)*1000)/1000,tree,surface:surface||null,roles,
                       consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed});
-                    if(alternatives.length>=maxParses*4)break;
                   }
-                  if(alternatives.length>=maxParses*4)break;
                 }
                 if(alternatives.length){
                   alternatives.sort((left,right)=>right.score-left.score);

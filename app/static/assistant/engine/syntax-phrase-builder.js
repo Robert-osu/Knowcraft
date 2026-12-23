@@ -596,7 +596,7 @@
         const frames = verb.complements || [];
     
         async function expand(frameIndex, complements, consumed) {
-          if (resultGroups.length >= maxCandidates) return;
+
           if (frameIndex >= frames.length) {
             const features = { tense: reading.features?.tense || "present", mood: "indicative", polarity: "positive",
               ...(reading.features?.aspect ? { aspect: reading.features.aspect } : {}) };
@@ -669,7 +669,7 @@
               const nextConsumed=new Set(consumed);nextConsumed.add(selected.start-1);
               for(let index=selected.start;index<=selected.end;index++)nextConsumed.add(index);
               await expand(frameIndex+1,[...complements,pp],nextConsumed);
-              if(resultGroups.length>=maxCandidates)return;
+
             }
             return;
           }
@@ -681,7 +681,7 @@
                 const nextConsumed = new Set(consumed);
                 for (const tokenIndex of nested.consumed) nextConsumed.add(tokenIndex);
                 await expand(frameIndex + 1, [...complements, nested.tree], nextConsumed);
-                if (resultGroups.length >= maxCandidates) return;
+
               }
             }
             return;
@@ -701,7 +701,7 @@
                 if (marker) nextConsumed.add(markerIndex);
                 for (let index = subordinateStart; index < tokens.length; index++) nextConsumed.add(index);
                 await expand(frameIndex + 1, [...complements, candidate.tree], nextConsumed);
-                if (resultGroups.length >= maxCandidates) return;
+
               }
             }
             return;
@@ -726,7 +726,7 @@
                 if (!ap) continue;
                 const nextConsumed = new Set(consumed); nextConsumed.add(adjectiveIndex);
                 await expand(frameIndex + 1, [...complements, ap], nextConsumed);
-                if (resultGroups.length >= maxCandidates) return;
+
               }
             }
             return;
@@ -756,23 +756,15 @@
             for (let index = selected.start; index <= selected.end; index++) nextConsumed.add(index);
             if (frame.preposition) nextConsumed.add(selected.start - 1);
             await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
-            if (resultGroups.length >= maxCandidates) break;
+
           }
         }
     
         await expand(0, [], initialConsumed);
-        // Interleave adjunct variants across distinct complement assignments so one
-        // highly ambiguous frame cannot consume the entire result budget.
-        for (let rank = 0; results.length < maxCandidates; rank++) {
-          let added = false;
-          for (const group of resultGroups) {
-            if (!group[rank]) continue;
-            results.push(group[rank]);
-            added = true;
-            if (results.length >= maxCandidates) break;
-          }
-          if (!added) break;
-        }
+        // Preserve every grammar-valid complement assignment for sentence-level
+        // ranking. Pruning here would make traversal order, rather than grammar and
+        // coverage, decide which NP readings reach relative-clause composition.
+        for (const group of resultGroups) results.push(...group);
         return results.sort((left, right) => right.consumed.size - left.consumed.size);
       }
     

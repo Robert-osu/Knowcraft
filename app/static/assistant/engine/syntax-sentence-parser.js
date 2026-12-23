@@ -225,7 +225,7 @@
           }
         }
         parses.sort((left, right) => right.score - left.score);
-        const best = parses.slice(0, Math.max(1, Math.min(5, Number(options.maxParses) || 3)));
+        const best = parses.slice(0, Math.max(1, Math.min(24, Number(options.maxParses) || 12)));
         const chosen = best[0];
         const status = !chosen ? "unparsed" : chosen.unconsumedTokenIndexes.length ? "partial" : "parsed";
         return {

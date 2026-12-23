@@ -6,7 +6,8 @@
   const NOUN_VALENCY_URL = "/static/assistant/knowledge/russian-noun-valency.json?v=1";
 
   root.createRussianGrammarNominals = function createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES,
+    getPrepositionCases, matchesPrepositionForm
   }) {
     if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
       throw new TypeError("Russian nominal grammar dependencies are incomplete.");
@@ -118,6 +119,20 @@
         return mkNP(mkDetCN(determiner, commonNoun), { number: determiner.agreement?.number });
       }
     
+      function matchesNounComplementFrame(frame, phrase) {
+        if (!frame?.case || !phrase) return false;
+        const prepositional = Boolean(frame.preposition);
+        if (prepositional) {
+          if (phrase.category !== "PP" || phrase.preposition?.category !== "Prep" || phrase.phrase?.category !== "NP") return false;
+          const actual = phrase.preposition.text;
+          if (!matchesPrepositionForm(frame.preposition, actual)) return false;
+          if (phrase.preposition.grammaticalCase !== frame.case
+            || !getPrepositionCases(actual)?.includes(frame.case)) return false;
+        } else if (phrase.category !== "NP") return false;
+        const np = prepositional ? phrase.phrase : phrase;
+        return !np.caseExplicit || np.grammaticalCase === frame.case;
+      }
+
       function mkN2(lemma, complement = { case: "genitive" }, lexical = {}) {
         const head = lemma?.category === "N" ? lemma : mkN(lemma, lexical);
         if (!head || !complement?.case) return null;
@@ -181,8 +196,9 @@
       }
     
       function mkComplN3(noun, firstNP, secondNP = null) {
-        if (noun?.category !== "N3" || firstNP?.category !== "NP"
-          || secondNP != null && secondNP.category !== "NP") return null;
+        if (noun?.category !== "N3"
+          || !matchesNounComplementFrame(noun.complements[0], firstNP)
+          || secondNP != null && !matchesNounComplementFrame(noun.complements[1], secondNP)) return null;
         const firstComplement = Object.freeze({ frame: noun.complements[0], phrase: firstNP });
         if (secondNP) {
           return node("CN", {
@@ -287,7 +303,7 @@
         return node("NP", { quantity: decimal, unit, grammaticalCase: "nominative", agreement: normalizeFeatures({ person: 3, number: "singular", gender: "masculine" }), animate: false });
       }
       function mkComplN2(noun, complementNP) {
-        if (noun?.category !== "N2" || complementNP?.category !== "NP") return null;
+        if (noun?.category !== "N2" || !matchesNounComplementFrame(noun.complement, complementNP)) return null;
         return node("CN", {
           head: noun.head,
           modifiers: Object.freeze([]),

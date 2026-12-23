@@ -162,8 +162,15 @@
 
       if (!await waitUntilAvailable()) return null;
       if (root.thoughtProcess?.process) {
+        let previousThoughts = [];
+        try {
+          previousThoughts = await root.thoughtProcess.loadBookMemory(currentBookId, 200);
+        } catch (memoryError) {
+          console.warn("[Knowcraft thought process] Previous thoughts are temporarily unavailable:", memoryError);
+        }
         const reflection = root.thoughtProcess.process({
           claims: currentPropositions,
+          previousThoughts,
           provenance: {
             channel: "pre-entered-knowledge", source_type: "book",
             book_id: currentBookId, chunk_index: currentChunkMeta.cursor,

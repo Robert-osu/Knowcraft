@@ -258,6 +258,23 @@ def update_progress(book_id: str, payload: ReadingProgress):
     return public_book(data)
 
 
+
+@router.get("/books/{book_id}/thoughts")
+def list_book_thoughts(book_id: str, limit: int = Query(default=200, ge=1, le=500)):
+    read_metadata(book_id)
+    path = ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")
+    if not path.exists():
+        return {"book_id": book_id, "records": [], "total": 0}
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise HTTPException(status_code=500, detail="Не удалось прочитать память мыслительного процесса.")
+    records = payload.get("records", []) if isinstance(payload, dict) else []
+    if not isinstance(records, list):
+        raise HTTPException(status_code=500, detail="Повреждена структура памяти мыслительного процесса.")
+    return {"book_id": book_id, "records": records[-limit:], "total": len(records)}
+
+
 @router.post("/books/{book_id}/analysis")
 def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Session = Depends(get_db)):
     """Persist parser-grounded book claims as source-attributed knowledge without treating parsing as truth verification."""

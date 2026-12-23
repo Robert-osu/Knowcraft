@@ -90,11 +90,26 @@
               + group.map(item => item.subject + " → " + item.object).join("; ") + ".",
             group, "Сводка повторяющейся структуры в пределах одного источника."));
       },
-      reflection({ claims }) {
-        return claims.slice(0, 3).map(claim => artifact("reflection", "open-question", "open-question",
+      reflection({ claims, previousThoughts = [] }) {
+        const output = claims.slice(0, 3).map(claim => artifact("reflection", "open-question", "open-question",
           "Открытый вопрос к утверждению «" + claim.subject + " — " + claim.predicate + " — "
             + claim.object + "»: при каких условиях это верно и какие ограничения у этого отношения?",
           [claim], "Фиксация недостающего контекста для последующего пересмотра."));
+        for (const previous of previousThoughts.slice(-30)) {
+          const content = normalize(previous.content).toLocaleLowerCase("ru");
+          const claim = claims.find(item => [item.subject, item.object].some(value =>
+            content.includes(normalize(value).toLocaleLowerCase("ru"))));
+          if (!claim) continue;
+          output.push(artifact("reflection", "open-question", "open-question",
+            "Пересмотр прежней мысли: новое утверждение «" + claim.subject + " — " + claim.predicate
+              + " — " + claim.object + "» связано с ранее сохранённой мыслью «"
+              + normalize(previous.content).slice(0, 260)
+              + "». Нужно проверить, уточняет ли оно прежнее представление или противоречит ему.",
+            [claim], "Связь по общему понятию; это повод для пересмотра, а не установленное противоречие.",
+            [String(previous.id || "")]));
+          if (output.length >= 8) break;
+        }
+        return output;
       }
     };
   }

@@ -9,7 +9,7 @@
       throw new Error("Thought Process dependencies are incomplete.");
     }
     const methods = root.ThoughtMethodRegistry.createMethods();
-    const context = { claims, provenance: input.provenance || {} };
+    const context = { claims, provenance: input.provenance || {}, previousThoughts: Array.isArray(input.previousThoughts) ? input.previousThoughts : [] };
     const candidates = [];
     for (const name of METHODS) {
       const method = methods[name];
@@ -33,6 +33,14 @@
     version: 1,
     methods: METHODS.slice(),
     process,
+    async loadBookMemory(bookId, limit = 200) {
+      if (!/^[a-f0-9]{32}$/.test(String(bookId || ""))) return [];
+      const response = await fetch("/api/assistant/library/books/" + encodeURIComponent(bookId)
+        + "/thoughts?limit=" + encodeURIComponent(limit), { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Не удалось загрузить прежние мысли Комплекса.");
+      const payload = await response.json();
+      return Array.isArray(payload.records) ? payload.records : [];
+    },
     evaluate: (record, claims) => root.ThoughtEvaluation?.evaluate(record, claims) || null,
     consolidate: records => root.KnowledgeConsolidation?.consolidate(records) || []
   });

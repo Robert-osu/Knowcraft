@@ -29,6 +29,7 @@
     ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],
     ["russian-np-realization", "engine/grammar/russian-np-realization.js?v=russian-np-realization-1", "grammar"],
     ["russian-grammar", "engine/russian-grammar.js?v=russian-c18-1", "grammar"],
+    ["gf-rgl-adapter", "engine/gf-rgl-adapter.js?v=155", "grammar"],
     ["syntax-verb-realizer", "engine/syntax-verb-realizer.js?v=syntax-verb-realizer-1", "grammar"],
     ["syntax-phrase-realizer", "engine/syntax-phrase-realizer.js?v=syntax-phrase-realizer-1", "grammar"],
     ["syntax-structure-realizer", "engine/syntax-structure-realizer.js?v=syntax-structure-realizer-1", "grammar"],
@@ -66,7 +67,8 @@
     ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-1", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
-    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-45", "semantic"],
+    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
+    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-47", "semantic"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
@@ -94,7 +96,6 @@
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2", "dialogue"],
-    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=action-state-2", "execution"],
     ["google-tts", "engine/google-tts.js?v=local-baya-tts-2", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-2", "integration"],
@@ -117,17 +118,11 @@
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",
-    "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
+    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "commandExecutor"
   ];
 
   // Эти скрипты входят в систему, но имеют собственный жизненный цикл загрузки.
   const deferredModules = [
-    {
-      id: "gf-rgl-adapter",
-      src: "/static/assistant/engine/gf-rgl-adapter.js",
-      owner: "assistant.js",
-      loading: "после готовности russianGrammar; gfRglAdapterReady"
-    },
     {
       id: "embedding-worker",
       src: "/static/assistant/engine/embedding-worker.js",
@@ -207,6 +202,25 @@
       sources.add(module.src);
     }
     if (orders.size !== modules.length) throw new Error("Assistant module order is incomplete.");
+    const positions = new Map(modules.map((module, index) => [module.id, index]));
+    const dependencies = [
+      ["russian-grammar", "gf-rgl-adapter"],
+      ["morphology-engine", "semantic-core"],
+      ["gf-rgl-adapter", "semantic-core"],
+      ["syntax-parser", "semantic-core"],
+      ["semantic-message", "semantic-core"],
+      ["semantic-lexical-construction", "semantic-core"],
+      ["semantic-syntax-integration", "semantic-core"],
+      ["semantic-dialogue-resolution", "semantic-core"],
+      ["semantic-discourse-analysis", "semantic-core"],
+      ["semantic-message-builder", "semantic-core"],
+      ["conversation-memory", "semantic-core"]
+    ];
+    for (const [dependency, consumer] of dependencies) {
+      if (!positions.has(dependency) || !positions.has(consumer) || positions.get(dependency) >= positions.get(consumer)) {
+        throw new Error("Assistant module dependency order is invalid: " + dependency + " must load before " + consumer + ".");
+      }
+    }
   }
 
   function getLoadPlan() {

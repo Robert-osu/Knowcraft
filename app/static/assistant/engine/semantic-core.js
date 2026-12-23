@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 44;
+  const VERSION = 46;
 
   const semanticLexicalConstruction = root.SemanticLexicalConstruction?.create({
     russianGrammar: root.russianGrammar,
@@ -38,7 +38,7 @@
     grammarMetadata: {
       source: root.gfRglAdapter.source,
       adapterVersion: root.gfRglAdapter.version,
-      coverageLoaded: Boolean(root.gfRglCoverage)
+      coverageLoaded: () => Boolean(root.gfRglCoverage)
     },
     syntaxParserVersion: root.syntaxParser?.version ?? null
   });
@@ -78,10 +78,13 @@
     const text = String(correctedText ?? "");
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
 
-    await root.gfRglAdapterReady;
+    if (!root.conversationMemory || !root.conversationMemory.ready) {
+      throw new Error("SemanticCore requires initialized conversationMemory.");
+    }
+    await Promise.all([root.gfRglAdapterReady, root.conversationMemory.ready]);
     if (!root.morphologyEngine || !root.russianGrammar || !root.gfRglAdapter
-      || typeof root.syntaxParser?.parse !== "function") {
-      throw new Error("SemanticCore requires morphologyEngine, russianGrammar, gfRglAdapter and syntaxParser.");
+      || typeof root.syntaxParser?.parse !== "function" || !root.conversationMemory) {
+      throw new Error("SemanticCore requires morphologyEngine, russianGrammar, gfRglAdapter, syntaxParser and conversationMemory.");
     }
 
     await root.morphologyEngine.loadLexicon();

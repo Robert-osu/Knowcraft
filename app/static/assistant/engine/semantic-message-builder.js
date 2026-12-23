@@ -52,7 +52,8 @@
               source: grammarMetadata.source,
               runtime: "native-knowcraft",
               adapterVersion: grammarMetadata.adapterVersion,
-              coverageLoaded: Boolean(grammarMetadata.coverageLoaded)
+              coverageLoaded: typeof grammarMetadata.coverageLoaded === "function"
+                ? Boolean(grammarMetadata.coverageLoaded()) : Boolean(grammarMetadata.coverageLoaded)
             },
             syntax: {
               status: syntaxResult.status === "built" ? "built"

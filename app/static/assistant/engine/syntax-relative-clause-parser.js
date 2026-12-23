@@ -397,7 +397,6 @@
                         consumedTokenIndexes:uniqueConsumed,unconsumedTokenIndexes:unconsumed});
                     }
                   }
-                  }
                 }
                 if(alternatives.length){
                   const parses=finalizeRelativeAlternatives(alternatives,maxParses);

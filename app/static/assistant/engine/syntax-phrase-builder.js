@@ -213,11 +213,8 @@
                   const prepIndex = np.start - 1;
                   const prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
                   const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition]).filter(Boolean).map(normalize);
-                  const allomorph = expected.includes("в") && prep === "во"
-                    || expected.includes("с") && prep === "со"
-                    || expected.includes("о") && prep === "об";
-                  return prepIndex > complementLowerBound && (PREPOSITIONS[prep] || []).includes(requiredCase)
-                    && (!expected.length || expected.includes(prep) || allomorph);
+                  return prepIndex > complementLowerBound && grammar.matchesPreposition(prep, requiredCase)
+                    && (!expected.length || grammar.matchesPrepositionForm(expected, prep));
                 })
                 .sort((left, right) => left.start - right.start || right.score - left.score);
               for (const selected of choices) {
@@ -241,11 +238,8 @@
                 .filter(np => {
                   const prepIndex = np.start - 1;
                   const prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
-                  const allomorph = expectedValues.includes("в") && prep === "во"
-                    || expectedValues.includes("с") && prep === "со"
-                    || expectedValues.includes("о") && prep === "об";
-                  return prepIndex > complementLowerBound && (PREPOSITIONS[prep] || []).includes(requiredCase)
-                    && (!expectedValues.length || expectedValues.includes(prep) || allomorph);
+                  return prepIndex > complementLowerBound && grammar.matchesPreposition(prep, requiredCase)
+                    && (!expectedValues.length || grammar.matchesPrepositionForm(expectedValues, prep));
                 })
                 .sort((left, right) => left.start - right.start || right.score - left.score);
               for (const selected of choices) {
@@ -361,7 +355,7 @@
               }
               if (PREPOSITIONS[surface]) {
                 const ppChoices = nps.filter(np => np.start === index + 1
-                  && (PREPOSITIONS[surface] || []).includes(np.grammaticalCase)
+                  && grammar.matchesPreposition(surface, np.grammaticalCase)
                   && ![...branchConsumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
                   .sort((left, right) => right.score - left.score || left.end - right.end);
                 for (const possibleNP of ppChoices) {
@@ -400,8 +394,8 @@
               .filter(np=>{
                 const prep=normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface);
                 const allowed=PREPOSITIONS[prep]||[];
-                const allomorph=expectedValues.includes("в")&&prep==="во"||expectedValues.includes("с")&&prep==="со"||expectedValues.includes("о")&&prep==="об";
-                return allowed.includes(requiredCase)&&(!expectedValues.length||expectedValues.includes(prep)||allomorph);
+                return grammar.matchesPreposition(prep, requiredCase)
+                  &&(!expectedValues.length||grammar.matchesPrepositionForm(expectedValues,prep));
               })
               .sort((left,right)=>Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex)||right.score-left.score);
             for(const selected of choices){
@@ -482,13 +476,10 @@
               if (!frame.preposition) return true;
               const prepIndex = np.start - 1, prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
               const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition]).filter(Boolean).map(normalize);
-              const allomorph = expected.includes("в") && prep === "во"
-                || expected.includes("с") && prep === "со"
-                || expected.includes("о") && prep === "об";
               const availablePreposition=prepIndex>=0&&!consumed.has(prepIndex)
                 &&(!subject||prepIndex<subject.start||prepIndex>subject.end);
-              return availablePreposition&&(PREPOSITIONS[prep]||[]).includes(requiredCase)
-                &&(!expected.length||expected.includes(prep)||allomorph);
+              return availablePreposition&&grammar.matchesPreposition(prep,requiredCase)
+                &&(!expected.length||grammar.matchesPrepositionForm(expected,prep));
             })
             .sort((left,right)=>{
               const leftPrep=left.start-1,rightPrep=right.start-1;

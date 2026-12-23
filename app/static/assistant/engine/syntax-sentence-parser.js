@@ -137,6 +137,8 @@
                   if(!["NP","PP",undefined].includes(frame.category||"NP"))continue;
                   const requiredCase=frame.case||(frame.category==="PP"?"prepositional":"accusative");
                   const candidates=nps.filter(np=>np.grammaticalCase===requiredCase
+                    &&(frame.preposition||frame.category==="PP"
+                      ||!grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length)
                     &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(index=>baseBlocked.has(index)))
                     .sort((left,right)=>Math.abs(left.start-participleIndex)-Math.abs(right.start-participleIndex)||right.score-left.score);
                   let selected=null;
@@ -166,6 +168,7 @@
                 const blockedAfterAdjuncts=new Set(adjuncts.consumed);
                 const agentCandidates = reading.features?.participleForm?.startsWith("passive")
                   ? nps.filter(np => np.grammaticalCase === "instrumental"
+                    && !grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length
                     && grammar.matchesParticipleAgent(np.tree)
                     && Math.abs(np.start - participleIndex) <= 4
                     && !Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(index=>blockedAfterAdjuncts.has(index)))

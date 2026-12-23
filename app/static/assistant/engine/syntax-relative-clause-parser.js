@@ -78,27 +78,79 @@
       return true;
     }
 
+    // Антецеденты адресуются путём от корня S. Вложенные кандидаты
+    // извлекаются только из грамматических NP-зависимостей, не из вложенных клауз.
+    function collectNestedAntecedents(parent,path,constraints,output,depth=1,seen=new Set()) {
+      const np=parent?.category==="NP"?parent:null;
+      if(!np||seen.has(np))return;
+      seen.add(np);
+      const nested=[];
+      for(let index=0;index<(np.cn?.relationalComplements||[]).length;index++){
+        const phrase=np.cn.relationalComplements[index]?.phrase;
+        if(phrase?.category==="NP")nested.push({np:phrase,path:[...path,"cn","relationalComplements",index,"phrase"],relation:"relational-complement"});
+      }
+      for(let index=0;index<(np.parts||[]).length;index++){
+        const part=np.parts[index];
+        if(part?.category==="NP")nested.push({np:part,path:[...path,"parts",index],relation:"nominal-part"});
+      }
+      for(const item of nested){
+        collectNestedAntecedents(item.np,item.path,constraints,output,depth+1,seen);
+        if(antecedentAgreementMatches(item.np,constraints))output.push({...item,kind:"nested",depth});
+      }
+    }
+
+    function replaceTreePath(source,path,value) {
+      if(!Array.isArray(path)||!path.length)return value;
+      const [key,...rest]=path;
+      if(source==null||!(key in Object(source)))return null;
+      const child=replaceTreePath(source[key],rest,value);
+      if(child===null)return null;
+      if(Array.isArray(source)){
+        const next=source.slice();next[key]=child;return Object.freeze(next);
+      }
+      const next={...source,[key]:child};
+      return Object.isFrozen(source)?Object.freeze(next):next;
+    }
+
+    function replaceAntecedent(mainTree,target,enriched) {
+      if(!target?.path?.length)return null;
+      return replaceTreePath(mainTree,target.path,enriched);
+    }
+
     // Общая модель антецедента для всех ветвей цепочки.
     // Лексические ожидания ранжируют кандидатов, но не отменяют грамматическую совместимость.
     function resolveAntecedents(mainTree,constraints={}) {
-      const candidates=[],vp=mainTree?.clause?.predicate;
+      const candidates=[],roots=[],vp=mainTree?.clause?.predicate;
       if(vp?.category==="VP"){
         for(let index=(vp.complements||[]).length-1;index>=0;index--){
-          const np=vp.complements[index];
-          if(antecedentAgreementMatches(np,constraints))candidates.push({kind:"complement",index,np});
+          const np=vp.complements[index],path=["clause","predicate","complements",index];
+          if(np?.category==="NP"){
+            roots.push({np,path,direct:antecedentAgreementMatches(np,constraints)?{kind:"complement",index,np,path}:null});
+          }
         }
         for(let index=(vp.adverbials||[]).length-1;index>=0;index--){
           const pp=vp.adverbials[index],np=pp?.category==="PP"?pp.phrase:null;
-          if(antecedentAgreementMatches(np,constraints))candidates.push({kind:"adverbial",index,np,pp});
+          if(np?.category==="NP"){
+            const path=["clause","predicate","adverbials",index,"phrase"];
+            roots.push({np,path,direct:antecedentAgreementMatches(np,constraints)?{kind:"adverbial",index,np,pp,path}:null});
+          }
         }
       }
       const subject=mainTree?.clause?.subject;
-      if(antecedentAgreementMatches(subject,constraints))candidates.push({kind:"subject",index:-1,np:subject});
+      if(subject?.category==="NP"){
+        const path=["clause","subject"];
+        roots.push({np:subject,path,direct:antecedentAgreementMatches(subject,constraints)?{kind:"subject",index:-1,np:subject,path}:null});
+      }
+      for(const rootCandidate of roots){
+        const nested=[];
+        collectNestedAntecedents(rootCandidate.np,rootCandidate.path,constraints,nested);
+        candidates.push(...nested);
+        if(rootCandidate.direct)candidates.push(rootCandidate.direct);
+      }
       const expected=constraints.expectedHeads;
       if(expected?.size)candidates.sort((left,right)=>Number(expected.has(right.np.cn?.head?.lemma))-Number(expected.has(left.np.cn?.head?.lemma)));
       return candidates;
     }
-
     function rankAntecedents(candidates,relativeInfos,expectedHeadsByType,relativeAdverbTypes) {
       if(!Array.isArray(candidates)||candidates.length<2)return candidates||[];
       const scored=candidates.map((candidate,index)=>{
@@ -285,15 +337,8 @@
                         tokenEnd:role.tokenEnd+segment.segmentStart})));
                   }
                   if(attached){
-                    let tree;
-                    if(target.kind==="subject")tree={...mainTree,clause:{...mainTree.clause,subject:enriched}};
-                    else if(target.kind==="adverbial"){
-                      const adverbials=(mainVP.adverbials||[]).slice();adverbials[target.index]={...target.pp,phrase:enriched};
-                      tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,adverbials:Object.freeze(adverbials)}}};
-                    }else{
-                      const mainComplements=(mainVP.complements||[]).slice();mainComplements[target.index]=enriched;
-                      tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,complements:Object.freeze(mainComplements)}}};
-                    }
+                    const tree=replaceAntecedent(mainTree,target,enriched);
+                    if(!tree)continue;
                     const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed);
                     const unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
                     const surface=await realizeStructure(tree);
@@ -458,15 +503,8 @@
                             .map(item=>({...item,tokenStart:item.tokenStart+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart),tokenEnd:item.tokenEnd+(info.relativeKind==="object"?info.segment.markerIndex:info.segment.segmentStart)})));
                       }
                       if(attached!==relativeInfos.length)continue;
-                      let tree;
-                      if(target.kind==="subject")tree={...mainTree,clause:{...mainTree.clause,subject:enriched}};
-                      else if(target.kind==="adverbial"){
-                        const adverbials=(mainVP.adverbials||[]).slice();adverbials[target.index]={...target.pp,phrase:enriched};
-                        tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,adverbials:Object.freeze(adverbials)}}};
-                      }else{
-                        const complements=(mainVP.complements||[]).slice();complements[target.index]=enriched;
-                        tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,complements:Object.freeze(complements)}}};
-                      }
+                      const tree=replaceAntecedent(mainTree,target,enriched);
+                      if(!tree)continue;
                       const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed);
                       const unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
                       const surface=await realizeStructure(tree);
@@ -637,15 +675,8 @@
                       const first=trailingAttachment.consumedIndexes[0],last=trailingAttachment.consumedIndexes.at(-1);
                       roles.push({role:"participle-modifier",tokenStart:first,tokenEnd:last,lemma:"participle"});
                     }
-                    let tree;
-                    if(target.kind==="subject")tree={...mainTree,clause:{...mainTree.clause,subject:enriched}};
-                    else if(target.kind==="adverbial"){
-                      const adverbials=(mainVP.adverbials||[]).slice();adverbials[target.index]={...target.pp,phrase:enriched};
-                      tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,adverbials:Object.freeze(adverbials)}}};
-                    }else{
-                      const complements=(mainVP.complements||[]).slice();complements[target.index]=enriched;
-                      tree={...mainTree,clause:{...mainTree.clause,predicate:{...mainVP,complements:Object.freeze(complements)}}};
-                    }
+                    const tree=replaceAntecedent(mainTree,target,enriched);
+                    if(!tree)continue;
                     const uniqueConsumed=mergeConsumedTokenIndexes(tokens,consumed);
                     const unconsumed=getUnconsumedTokenIndexes(tokens,uniqueConsumed);
                     const surface=await realizeStructure(tree);

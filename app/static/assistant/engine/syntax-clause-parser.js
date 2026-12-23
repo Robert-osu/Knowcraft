@@ -9,7 +9,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSyntaxClauseParser({
     parseSingle, normalize, WH_PRONOUNS, WH_ADVERBS, PREPOSITIONAL_WH,
-    tokenCandidates, finiteVerbReading, getGrammar, realizeStructure
+    tokenCandidates, finiteVerbReading, nounPhrases, getMorphology, getGrammar, realizeStructure
   } = {}) {
     if (typeof parseSingle !== "function" || typeof normalize !== "function"
       || !WH_PRONOUNS || !WH_ADVERBS || !PREPOSITIONAL_WH
@@ -61,7 +61,7 @@
       }
       const relativeClauseParser = root.SyntaxRelativeClauseParser?.create({
         parseSingle,normalize,WH_PRONOUNS,WH_ADVERBS,PREPOSITIONAL_WH,
-        tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,
+        tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,nounPhrases,getMorphology,
         realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree)
       });
       if (!relativeClauseParser) throw new Error("Syntax relative clause parser module is unavailable.");

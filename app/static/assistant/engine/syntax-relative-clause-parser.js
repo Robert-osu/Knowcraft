@@ -6,9 +6,58 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createSyntaxRelativeClauseParser({parseSingle,normalize,WH_PRONOUNS,WH_ADVERBS,PREPOSITIONAL_WH,tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,realizeStructure}={}) {
+  function createSyntaxRelativeClauseParser({parseSingle,normalize,WH_PRONOUNS,WH_ADVERBS,PREPOSITIONAL_WH,tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,nounPhrases,getMorphology,realizeStructure}={}) {
     const required=[parseSingle,normalize,tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,realizeStructure];
     if(required.some(value=>typeof value!=="function")||!WH_PRONOUNS||!WH_ADVERBS||!PREPOSITIONAL_WH) throw new Error("Syntax relative clause parser dependencies are incomplete.");
+    function isFullParticipleAt(tokens,index) {
+      return Boolean(tokens[index] && tokenCandidates(tokens[index]).some(reading =>
+        reading?.partOfSpeech==="verb" && reading.features?.form==="participle" && reading.features?.short!==true));
+    }
+
+    async function attachTrailingParticiples({tokens,mainParse,target,startIndex,grammar,options}) {
+      if(startIndex<0||typeof nounPhrases!=="function"||typeof getMorphology!=="function")return null;
+      const morphology=getMorphology();
+      if(!morphology||!target?.np)return null;
+      const candidateSets=tokens.map(tokenCandidates);
+      const phrases=await nounPhrases(tokens,candidateSets,grammar,morphology,options);
+      const headLemma=target.np.cn?.head?.lemma;
+      if(!headLemma)return null;
+      const consumed=new Set(mainParse.consumedTokenIndexes||[]);
+      const agreement=target.np.agreement||{};
+      const candidates=phrases.filter(candidate=>candidate.participleIndex>=startIndex
+        &&consumed.has(candidate.headIndex)
+        &&candidate.tree?.cn?.head?.lemma===headLemma
+        &&(candidate.tree.agreement?.number||candidate.number||"singular")===(agreement.number||"singular")
+        &&(!agreement.gender||(candidate.tree.agreement?.gender||candidate.gender)===agreement.gender)
+        &&(candidate.tree.cn.postModifiers||[]).some(modifier=>modifier?.category==="Participle"))
+        .sort((left,right)=>left.participleIndex-right.participleIndex||right.score-left.score);
+      let enriched=target.np;
+      const consumedIndexes=new Set();
+      let attached=0;
+      for(const candidate of candidates){
+        const modifier=(candidate.tree.cn.postModifiers||[]).find(item=>item?.category==="Participle");
+        if(!modifier)continue;
+        const modifierIndex=candidate.participleIndex;
+        if(consumedIndexes.has(modifierIndex))continue;
+        let next=null;
+        if(enriched.cn?.category==="CN"){
+          const cn=grammar.mkModCN(enriched.cn,modifier);
+          next=cn&&grammar.mkNP(cn,{
+            grammaticalCase:enriched.grammaticalCase,
+            number:enriched.agreement?.number,
+            gender:enriched.agreement?.gender,
+            animate:enriched.animate
+          });
+        }else{
+          next={...enriched,postModifiers:Object.freeze([...(enriched.postModifiers||[]),modifier])};
+        }
+        if(!next)continue;
+        enriched=next;attached++;
+        for(let index=modifierIndex;index<=candidate.end;index++)consumedIndexes.add(index);
+      }
+      return attached?{np:enriched,consumedIndexes:[...consumedIndexes].sort((a,b)=>a-b)}:null;
+    }
+
     async function parseRelativeClauses({lattice,options={},nestedOptions={},parse,grammar,tokens,words}={}) {
       if(typeof parse!=="function"||!lattice||!Array.isArray(tokens)||!Array.isArray(words)||!grammar) throw new Error("Relative clause parse context is incomplete.");
 
@@ -399,7 +448,13 @@
                     pronounIndex=index+1;segmentStart=index+2;commaBefore=index;index++;
                   }
                 }
-                segments.push({pronounIndex,segmentStart,segmentEnd:tokens.length,commaBefore});
+                let trailingParticipleComma=-1;
+                for(let index=segmentStart;index<tokens.length-1;index++){
+                  if(String(tokens[index].surface||tokens[index].normalized||"").trim()===","
+                    &&isFullParticipleAt(tokens,index+1)){trailingParticipleComma=index;break;}
+                }
+                segments.push({pronounIndex,segmentStart,
+                  segmentEnd:trailingParticipleComma>=0?trailingParticipleComma:tokens.length,commaBefore});
                 const maxRelativeClauses=Math.max(1,Math.min(6,Number(options.maxRelativeClauses)||4));
                 const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
                 const alternatives=[];
@@ -533,6 +588,15 @@
                           .map(item=>({...item,tokenStart:item.tokenStart+(info.relativeKind==="object"?info.segment.pronounIndex:info.segment.segmentStart),tokenEnd:item.tokenEnd+(info.relativeKind==="object"?info.segment.pronounIndex:info.segment.segmentStart)})));
                     }
                     if(attached!==relativeInfos.length)continue;
+                    const trailingAttachment=trailingParticipleComma>=0
+                      ?await attachTrailingParticiples({tokens,mainParse,target,startIndex:trailingParticipleComma+1,grammar,options})
+                      :null;
+                    if(trailingAttachment){
+                      enriched=trailingAttachment.np;
+                      consumed.push(trailingParticipleComma,...trailingAttachment.consumedIndexes);
+                      const first=trailingAttachment.consumedIndexes[0],last=trailingAttachment.consumedIndexes.at(-1);
+                      roles.push({role:"participle-modifier",tokenStart:first,tokenEnd:last,lemma:"participle"});
+                    }
                     let tree;
                     if(target.kind==="subject")tree={...mainTree,clause:{...mainTree.clause,subject:enriched}};
                     else if(target.kind==="adverbial"){

@@ -90,7 +90,8 @@
   const { parseSingle } = syntaxSentenceParser;
   const syntaxClauseParser = root.SyntaxClauseParser?.create({
     parseSingle, normalize, WH_PRONOUNS, WH_ADVERBS, PREPOSITIONAL_WH,
-    tokenCandidates, finiteVerbReading,
+    tokenCandidates, finiteVerbReading, nounPhrases,
+    getMorphology: () => root.morphologyEngine,
     getGrammar: () => root.russianGrammar,
     realizeStructure: tree => root.syntaxGenerator?.realizeStructure?.(tree)
   });

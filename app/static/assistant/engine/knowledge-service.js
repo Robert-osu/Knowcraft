@@ -212,8 +212,7 @@
 
   const knowledgeGraphReasoning = root.createKnowledgeGraphReasoning({
     loadRelationSemantics,
-    reportDegraded,
-    clearFactReliabilityCache
+    reportDegraded
   });
   const {
     retrieveGraphCandidates,

@@ -47,7 +47,8 @@
     
       function mkCN(head, modifiers = []) {
         if (head?.category !== "N") return null;
-        const normalizedModifiers = modifiers.filter(item => item?.category === "A");
+        const normalizedModifiers = modifiers.filter(item =>
+          item?.category === "A" || item?.category === "Participle" && !item.short);
         return node("CN", { head, modifiers: Object.freeze(normalizedModifiers), relationalComplements: Object.freeze([]) });
       }
     
@@ -232,9 +233,10 @@
       }
       function mkAdjCN(adjectivePhrase, commonNoun) {
         if (adjectivePhrase?.category !== "AP" || commonNoun?.category !== "CN") return null;
-        const adjectives = (adjectivePhrase.members || []).filter(item => item?.category === "A");
-        if (adjectives.length !== (adjectivePhrase.members || []).length) return null;
-        return node("CN", { ...commonNoun, modifiers: Object.freeze([...adjectives, ...(commonNoun.modifiers || [])]) });
+        const modifiers = (adjectivePhrase.members || []).filter(item =>
+          item?.category === "A" || item?.category === "Participle" && !item.short);
+        if (modifiers.length !== (adjectivePhrase.members || []).length) return null;
+        return node("CN", { ...commonNoun, modifiers: Object.freeze([...modifiers, ...(commonNoun.modifiers || [])]) });
       }
       function mkAdvCN(commonNoun, adverb) {
         if (commonNoun?.category !== "CN" || !["Adv", "PP"].includes(adverb?.category)) return null;

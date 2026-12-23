@@ -17,7 +17,7 @@
     ["russian-verb-phrases", "engine/grammar/russian-verb-phrases.js?v=russian-verb-phrases-2", "grammar"],
     ["russian-sentence-constructions", "engine/grammar/russian-sentence-constructions.js?v=russian-sentence-constructions-5", "grammar"],
     ["russian-grammar-names", "engine/grammar/russian-names.js?v=russian-names-1", "grammar"],
-    ["russian-grammar-nominals", "engine/grammar/russian-nominals.js?v=russian-nominals-7", "grammar"],
+    ["russian-grammar-nominals", "engine/grammar/russian-nominals.js?v=russian-nominals-8", "grammar"],
     ["russian-grammar-adjectives", "engine/grammar/russian-adjectives.js?v=russian-adjectives-5", "grammar"],
     ["russian-grammar-adverbials", "engine/grammar/russian-adverbials.js?v=russian-adverbials-3", "grammar"],
     ["russian-grammar-utterances", "engine/grammar/russian-utterances.js?v=russian-utterances-1", "grammar"],

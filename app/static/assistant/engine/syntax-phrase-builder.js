@@ -75,21 +75,43 @@
                 for (const number of possibleNumbers(reading,variant)) {
                 let modifierPaths = [{ modifiers: [], start: headIndex }];
                 for (let index = headIndex - 1; index >= 0; index--) {
-                  const adjectiveReadings = candidateSets[index].filter(item => item.partOfSpeech === "adjective"
-                    && grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender, animate));
-                  if (!adjectiveReadings.length) break;
+                  const modifierReadings = candidateSets[index].filter(item => {
+                    if (item.partOfSpeech === "adjective") {
+                      return grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender, animate);
+                    }
+                    const features = item?.features || {};
+                    return item.partOfSpeech === "verb" && features.form === "participle"
+                      && features.short !== true
+                      && grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender, animate);
+                  });
+                  if (!modifierReadings.length) break;
                   const nextPaths = [];
                   for (const path of modifierPaths) {
-                    for (const adjective of adjectiveReadings) {
-                      const adjectiveEntry = await morphology.getLexicalEntry(adjective.lemma);
-                      const modifier = grammar.mkA(adjective.lemma, {
-                        forms: adjectiveEntry?.paradigm?.adjective?.full,
-                        shortForms: adjectiveEntry?.paradigm?.adjective?.short || adjectiveEntry?.shortForms,
-                        features: adjective.features,
-                        comparative: adjectiveEntry?.comparative,
-                        superlative: adjectiveEntry?.superlative
-                      });
-                      if (!modifier) continue;
+                    for (const modifierReading of modifierReadings) {
+                      let modifier = null;
+                      if (modifierReading.partOfSpeech === "adjective") {
+                        const adjectiveEntry = await morphology.getLexicalEntry(modifierReading.lemma);
+                        const adjective = grammar.mkA(modifierReading.lemma, {
+                          forms: adjectiveEntry?.paradigm?.adjective?.full,
+                          shortForms: adjectiveEntry?.paradigm?.adjective?.short || adjectiveEntry?.shortForms,
+                          features: modifierReading.features,
+                          comparative: adjectiveEntry?.comparative,
+                          superlative: adjectiveEntry?.superlative
+                        });
+                        modifier = adjective;
+                      } else {
+                        const participleVerb = await buildVerb(modifierReading.lemma, grammar, morphology, modifierReading.features);
+                        const participleForm = modifierReading.features?.participleForm;
+                        const remainingFrames = (participleVerb?.complements || []).filter(frame =>
+                          !(participleForm?.startsWith("passive") && frame?.case === "accusative"));
+                        if (participleVerb && participleForm && remainingFrames.length === 0) {
+                          modifier = grammar.mkParticiple(participleVerb, {
+                            form: participleForm, short: false,
+                            agreement: { case: grammaticalCase, number, gender }
+                          });
+                        }
+                      }
+                      if (!modifier || modifier.category === "Participle" && modifier.short) continue;
                       nextPaths.push({ modifiers: [modifier, ...path.modifiers], start: index });
                       if (nextPaths.length >= maxModifierVariants) break;
                     }

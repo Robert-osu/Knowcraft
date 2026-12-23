@@ -86,12 +86,14 @@
       seen.add(np);
       const nested=[];
       for(let index=0;index<(np.cn?.relationalComplements||[]).length;index++){
-        const phrase=np.cn.relationalComplements[index]?.phrase;
-        if(phrase?.category==="NP")nested.push({np:phrase,path:[...path,"cn","relationalComplements",index,"phrase"],relation:"relational-complement"});
-      }
-      for(let index=0;index<(np.parts||[]).length;index++){
-        const part=np.parts[index];
-        if(part?.category==="NP")nested.push({np:part,path:[...path,"parts",index],relation:"nominal-part"});
+        const complement=np.cn.relationalComplements[index];
+        const phrase=complement?.phrase;
+        if(phrase?.category==="NP")nested.push({
+          np:phrase,
+          path:[...path,"cn","relationalComplements",index,"phrase"],
+          relation:"relational-complement",
+          frame:complement.frame||null
+        });
       }
       for(const item of nested){
         collectNestedAntecedents(item.np,item.path,constraints,output,depth+1,seen);
@@ -125,21 +127,21 @@
         for(let index=(vp.complements||[]).length-1;index>=0;index--){
           const np=vp.complements[index],path=["clause","predicate","complements",index];
           if(np?.category==="NP"){
-            roots.push({np,path,direct:antecedentAgreementMatches(np,constraints)?{kind:"complement",index,np,path}:null});
+            roots.push({np,path,direct:antecedentAgreementMatches(np,constraints)?{kind:"complement",index,np,path,depth:0,relation:"clause-complement"}:null});
           }
         }
         for(let index=(vp.adverbials||[]).length-1;index>=0;index--){
           const pp=vp.adverbials[index],np=pp?.category==="PP"?pp.phrase:null;
           if(np?.category==="NP"){
             const path=["clause","predicate","adverbials",index,"phrase"];
-            roots.push({np,path,direct:antecedentAgreementMatches(np,constraints)?{kind:"adverbial",index,np,pp,path}:null});
+            roots.push({np,path,direct:antecedentAgreementMatches(np,constraints)?{kind:"adverbial",index,np,pp,path,depth:0,relation:"adverbial-phrase"}:null});
           }
         }
       }
       const subject=mainTree?.clause?.subject;
       if(subject?.category==="NP"){
         const path=["clause","subject"];
-        roots.push({np:subject,path,direct:antecedentAgreementMatches(subject,constraints)?{kind:"subject",index:-1,np:subject,path}:null});
+        roots.push({np:subject,path,direct:antecedentAgreementMatches(subject,constraints)?{kind:"subject",index:-1,np:subject,path,depth:0,relation:"clause-subject"}:null});
       }
       for(const rootCandidate of roots){
         const nested=[];
@@ -148,7 +150,11 @@
         if(rootCandidate.direct)candidates.push(rootCandidate.direct);
       }
       const expected=constraints.expectedHeads;
-      if(expected?.size)candidates.sort((left,right)=>Number(expected.has(right.np.cn?.head?.lemma))-Number(expected.has(left.np.cn?.head?.lemma)));
+      candidates.sort((left,right)=>{
+        const lexical=expected?.size
+          ?Number(expected.has(right.np.cn?.head?.lemma))-Number(expected.has(left.np.cn?.head?.lemma)):0;
+        return lexical||(right.depth||0)-(left.depth||0);
+      });
       return candidates;
     }
     function rankAntecedents(candidates,relativeInfos,expectedHeadsByType,relativeAdverbTypes) {
@@ -162,7 +168,9 @@
         }
         return {candidate,index,score};
       });
-      scored.sort((left,right)=>right.score-left.score||left.index-right.index);
+      scored.sort((left,right)=>right.score-left.score
+        ||(right.candidate.depth||0)-(left.candidate.depth||0)
+        ||left.index-right.index);
       return scored.map(item=>item.candidate);
     }
 

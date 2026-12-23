@@ -37,9 +37,12 @@
     normalize, CASES, PRONOUN_FORMS, PREPOSITIONS, ADVERBS
   });
   if (!syntaxPhraseBuilder) throw new Error("Syntax phrase builder module is unavailable.");
+  const agreementScore = (subject, features) => root.russianGrammar?.scoreSubjectPredicateAgreement(
+    subject?.tree || subject, features
+  ) ?? -100;
   const {
     tokenCandidates, possibleCases, possibleNumbers, matchesAgreement,
-    nounPhrases, finiteVerbReading, buildVerb, agreementScore, overlaps,
+    nounPhrases, finiteVerbReading, buildVerb, overlaps,
     buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, selectTenseName
   } = syntaxPhraseBuilder;
 

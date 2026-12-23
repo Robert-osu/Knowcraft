@@ -39,7 +39,7 @@
     if (dependents.some(item => !["NP", "PP", "Adv"].includes(item?.category))
       || adverbials.some(item => !["Adv", "PP"].includes(item?.category))) return null;
     const lemma = normalize(options.lemma || lexicalVerb.participles?.[form] || "");
-    const extended = options.extended ?? (dependents.length > 0 || adverbials.length > 0);
+    const extended = options.extended ?? (dependents.length > 0 || adverbials.length > 0 || Boolean(agent));
     return node("Participle", {
       lemma: lemma || null,
       sourceVerb: lexicalVerb.lemma,

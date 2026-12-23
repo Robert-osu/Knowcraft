@@ -7,7 +7,7 @@
 
   root.createRussianGrammarNominals = function createRussianGrammarNominals({
     node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES,
-    getPrepositionCases, matchesPrepositionForm, matchesNominalModifierAgreement, matchesNounComplementFrame: sharedNounComplementFrame
+    getPrepositionCases, matchesPrepositionForm, matchesNominalModifierAgreement
   }) {
     if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
       throw new TypeError("Russian nominal grammar dependencies are incomplete.");
@@ -120,7 +120,6 @@
       }
     
       function matchesNounComplementFrame(frame, phrase) {
-        if (typeof sharedNounComplementFrame === "function") return sharedNounComplementFrame(frame, phrase);
         if (!frame?.case || !phrase) return false;
         const prepositional = Boolean(frame.preposition);
         if (prepositional) {

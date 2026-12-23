@@ -34,6 +34,19 @@
         return gameConceptsPromise;
       }
     
+      function candidatesWithFeature(candidates, key, value) {
+        return (candidates || []).flatMap(candidate => {
+          const variants = candidate?.features?.variants;
+          const bundles = Array.isArray(variants) && variants.length
+            ? variants : [candidate?.features || {}];
+          return bundles.filter(features => features[key] === value).map((features,index) => ({
+            ...candidate,
+            id: String(candidate.id || "candidate") + ":feature:" + key + ":" + index,
+            features: { ...features }
+          }));
+        });
+      }
+
       function normalizeConceptLabel(value) {
         return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
           .replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim();
@@ -169,8 +182,8 @@
       async function detectAgentDirective(tokens, correctedText) {
         if (!Array.isArray(tokens) || !tokens.length) return null;
         const first = tokens[0];
-        const imperativeCandidates = first.candidates.filter(candidate =>
-          candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+        const imperativeCandidates = candidatesWithFeature(first.candidates, "form", "imperative")
+          .filter(candidate => candidate.partOfSpeech === "verb");
         if (imperativeCandidates.length !== 1) return null;
     
         const verb = imperativeCandidates[0];
@@ -285,8 +298,8 @@
       async function detectStandaloneGameDirective(tokens) {
         if (tokens.length !== 1 || tokens[0].unknown) return null;
         const token = tokens[0];
-        const candidates = token.candidates.filter(candidate =>
-          candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+        const candidates = candidatesWithFeature(token.candidates, "form", "imperative")
+          .filter(candidate => candidate.partOfSpeech === "verb");
         if (!candidates.length) return null;
         let concepts = [];
         try {
@@ -490,8 +503,8 @@
         }
     
         if (!syntax) {
-          const imperativeCandidates = tokens.flatMap(token => token.candidates
-            .filter(candidate => candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative")
+          const imperativeCandidates = tokens.flatMap(token => candidatesWithFeature(token.candidates, "form", "imperative")
+            .filter(candidate => candidate.partOfSpeech === "verb")
             .map(candidate => ({ token, candidate })));
           if (imperativeCandidates.length === 1) {
             const { token, candidate } = imperativeCandidates[0];

@@ -170,7 +170,10 @@
           const requestQuestion = isQuestion && /^(?:пожалуйста[, ]+)?(?:не\s+)?(?:можешь|можете|мог\s+бы|могла\s+бы|могли\s+бы|не\s+мог\s+бы|не\s+могли\s+бы)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const offerStatement = /^(?:я\s+)?(?:могу|готов|готова|готовы)(?=$|\s|[,!?;:.])/u.test(correctedTextKey)
             && tokens.some(token => token.candidates.some(candidate =>
-              candidate.partOfSpeech === "verb" && candidate.features?.form === "infinitive"));
+              candidate.partOfSpeech === "verb"
+              && (Array.isArray(candidate.features?.variants) && candidate.features.variants.length
+                ? candidate.features.variants : [candidate.features || {}])
+                .some(features => features.form === "infinitive")));
           const opinionStatement = /^(?:я\s+(?:думаю|считаю|полагаю)|мне\s+кажется)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const politeRequest = /(?:^|\s)(?:пожалуйста|будьте\s+добры|не\s+мог\s+бы|не\s+могли\s+бы)(?:$|[ ,])/u.test(correctedTextKey);
           const previousQuestion = Boolean(previousAssistant && context.lastAssistant?.act === "question");

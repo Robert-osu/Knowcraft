@@ -440,16 +440,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   let handlerInvocation = 0;
   const identity = Object.freeze({ name: "Комплекс", projectName: "Knowcraft" });
   root.identity = identity;
-  function isContextualFollowUp(value) {
-    const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
-    if (!text || text.length > 90) return false;
-    return /^(?:а |и )?(?:первый|второй|третий|четвертый|последний|предыдущий)(?:й|ая|ое|ие)?$/.test(text)
-      || /^(?:а |и )?(?:он|она|оно|они|его|ее|их|этот|эта|это|эти|там|туда|так)\b/.test(text)
-      || /^(?:подробнее|расскажи подробнее|а подробнее|что насчет (?:него|нее|этого|этой|них)|а насчет (?:него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/.test(text);
-  }
-
-
   function rememberAnswer(result, skills) {
     if (!result?.entry) return;
     const entry = result.entry;
@@ -473,17 +463,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   function isTrainingModeEnabled() {
     try { return localStorage.getItem(TRAINING_MODE_KEY) !== "0"; }
     catch (_) { return true; }
-  }
-
-  function isDirectQuestion(value) {
-    const text = String(value || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
-    return /[?？]\s*$/.test(text)
-      || /^(?:кто|что|где|куда|откуда|когда|почему|зачем|как|сколько|какой|какая|какое|какие|чей|чья|чье|чьи|ты знаешь|можешь ли|можешь|расскажи|объясни|назови|помоги|подскажи|скажи)\b/u.test(text);
-  }
-
-  function isOperationalCommand(value) {
-    const text = String(value || "").trim().toLocaleLowerCase("ru").replace(/ё/g, "е");
-    return /^(?:иди|двигайся|перейди|добудь|найди|собери|остановись|стоп|отмени|сохрани|запомни|открой|закрой|покажи|посмотри|сканируй|переместись|следуй|выполни|построй|удали|создай)\b/u.test(text);
   }
 
   const diagnosticHistory = [];

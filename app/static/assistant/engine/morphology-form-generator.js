@@ -154,6 +154,9 @@
         if(genders.length>1){merged.genders=genders;delete merged.gender;}
         if(animacies.length>1){merged.animacies=animacies;delete merged.animate;}
         else if(animacies.length===1)merged.animate=animacies[0];
+        merged.variants=features.filter((item,index,all)=>
+          all.findIndex(candidate=>JSON.stringify(candidate)===JSON.stringify(item))===index
+        ).map(item=>({...item}));
         if(features.length>1||animacies.length>1)merged.ambiguous=true;
         return merged;
       }

@@ -11,6 +11,21 @@
       throw new Error("Semantic causal claims require morphology inflection.");
     }
 
+    function expandFeatureVariants(tokens) {
+      return (tokens || []).map(token => ({
+        ...token,
+        candidates: (token.candidates || []).flatMap(candidate => {
+          const variants = candidate?.features?.variants;
+          if (!Array.isArray(variants) || !variants.length) return [candidate];
+          return variants.map((features,index) => ({
+            ...candidate,
+            id: String(candidate.id || "candidate") + ":m" + index,
+            features: { ...features }
+          }));
+        })
+      }));
+    }
+
       async function buildLexicalEventPhrase(head, tokens, grammaticalCase, endIndex = tokens.length, sourceText = "") {
         const noun = head?.candidates?.find(candidate => candidate.partOfSpeech === "noun"
           && candidate.lexicalCategory === "event"
@@ -315,6 +330,7 @@
       }
     
       async function detectExplicitCausalClaim(tokens, text) {
+        tokens = expandFeatureVariants(tokens);
         const source = String(text || ""), normalized = source.toLocaleLowerCase("ru").replace(/ё/g,"е");
         if (!source.trim() || /[?？]/u.test(source) || /(?:^|\s)(?:не|ни)(?:\s|$)/u.test(normalized) || /[,;:]/u.test(source)) return null;
         const verbs=tokens.flatMap(token=>token.candidates.filter(c=>c.partOfSpeech==="verb"&&["present","past","future"].includes(c.features?.tense)&&c.features?.form!=="imperative").map(candidate=>({token,candidate})));

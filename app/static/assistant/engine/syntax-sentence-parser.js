@@ -168,7 +168,7 @@
                       });
                     }
                   }
-                  dependentAssignments=nextAssignments.slice(-48);
+                  dependentAssignments=nextAssignments.slice(0, 48);
                 }
                 for(const assignment of dependentAssignments){
                   const dependents=assignment.dependents,dependentSpans=assignment.dependentSpans;

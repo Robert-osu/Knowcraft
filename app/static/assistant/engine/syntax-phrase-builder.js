@@ -147,7 +147,7 @@
                               nextAssignments.push({ items: [...assignment.items, item], blocked });
                             }
                           }
-                          assignments = nextAssignments.slice(-48);
+                          assignments = nextAssignments.slice(0, 48);
                           if (!assignments.length) break;
                         }
                         if (participleVerb && participleForm && assignments.length) {
@@ -307,7 +307,7 @@
                     nextAssignments.push({items:[...assignment.items,item],blocked});
                   }
                 }
-                dependentAssignments=nextAssignments.slice(-48);
+                dependentAssignments=nextAssignments.slice(0, 48);
               }
               for(const assignment of dependentAssignments){
                 const dependentOptions=assignment.items;

@@ -99,6 +99,21 @@
       return candidates;
     }
 
+    function rankAntecedents(candidates,relativeInfos,expectedHeadsByType,relativeAdverbTypes) {
+      if(!Array.isArray(candidates)||candidates.length<2)return candidates||[];
+      const scored=candidates.map((candidate,index)=>{
+        let score=0;
+        for(const info of relativeInfos||[]){
+          if(info.relativeKind!=="adverbial")continue;
+          const expected=expectedHeadsByType[relativeAdverbTypes[info.marker]];
+          if(expected?.has(candidate.np.cn?.head?.lemma))score++;
+        }
+        return {candidate,index,score};
+      });
+      scored.sort((left,right)=>right.score-left.score||left.index-right.index);
+      return scored.map(item=>item.candidate);
+    }
+
     function mergeConsumedTokenIndexes(tokens,...groups) {
       const consumed=new Set();
       for(const group of groups)for(const index of group||[]){
@@ -406,12 +421,12 @@
                     const firstInfo=relativeInfos[0],firstNP=firstInfo.relativeNP,firstForm=relativeForms[firstInfo.marker];
                     const firstGenders=firstForm?.genders||(firstForm?.gender?[firstForm.gender]:[]);
                     const firstExpected=expectedHeadsByType[relativeAdverbTypes[firstInfo.marker]];
-                    const targets=resolveAntecedents(mainTree,firstNP
+                    const targets=rankAntecedents(resolveAntecedents(mainTree,firstNP
                       ?{number:firstNP.agreement?.number||"singular",gender:firstNP.agreement?.gender||null,
                         grammaticalCase:firstNP.grammaticalCase,animate:firstNP.animate}
                       :firstInfo.relativeKind==="subject"
                         ?{number:firstForm?.number||"singular",genders:firstGenders}
-                        :{expectedHeads:firstExpected});
+                        :{expectedHeads:firstExpected}),relativeInfos,expectedHeadsByType,relativeAdverbTypes);
                     const compatible=target=>relativeInfos.every(info=>{
                       if(info.relativeNP){
                         const rel=info.relativeNP;
@@ -577,12 +592,12 @@
                   const firstInfo=relativeInfos[0],firstNP=firstInfo.relativeNP,firstForm=relativeForms[firstInfo.marker];
                   const firstGenders=firstForm?.genders||(firstForm?.gender?[firstForm.gender]:[]);
                   const firstExpected=expectedHeadsByType[relativeAdverbTypes[firstInfo.marker]];
-                  const targets=resolveAntecedents(mainTree,firstNP
+                  const targets=rankAntecedents(resolveAntecedents(mainTree,firstNP
                     ?{number:firstNP.agreement?.number||"singular",gender:firstNP.agreement?.gender||null,
                       grammaticalCase:firstNP.grammaticalCase,animate:firstNP.animate}
                     :firstInfo.relativeKind==="subject"
                       ?{number:firstForm?.number||"singular",genders:firstGenders}
-                      :{expectedHeads:firstExpected});
+                      :{expectedHeads:firstExpected}),relativeInfos,expectedHeadsByType,relativeAdverbTypes);
                   const compatibleTargets=targets.filter(target=>relativeInfos.every(info=>{
                     if(info.relativeNP){
                       const rel=info.relativeNP;

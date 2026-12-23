@@ -54,7 +54,7 @@
     ["semantic-search", "engine/semantic-search.js?v=semantic-search-13", "knowledge"],
     ["syntax-phrase-builder", "engine/syntax-phrase-builder.js?v=syntax-phrase-builder-16-participial-phrase-order", "grammar"],
     ["syntax-question-parser", "engine/syntax-question-parser.js?v=syntax-question-parser-3", "grammar"],
-    ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-5-unified-antecedent-chain-accounting", "grammar"],
+    ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-6-chain-wide-antecedent-ranking", "grammar"],
     ["syntax-clause-composition", "engine/syntax-clause-composition.js?v=syntax-clause-composition-2-nested-depth", "grammar"],
     ["syntax-clause-parser", "engine/syntax-clause-parser.js?v=syntax-clause-parser-3-nested-depth", "grammar"],
     ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=syntax-sentence-parser-7", "grammar"],

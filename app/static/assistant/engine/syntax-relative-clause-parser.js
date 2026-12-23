@@ -319,6 +319,11 @@
                 "где":"place","куда":"place","откуда":"place",
                 "когда":"time","почему":"reason","зачем":"reason","как":"manner"
               };
+              const placeHeads=new Set(["город","страна","место","дом","деревня","улица","район","здание","комната","лес","область","регион","точка","база"]);
+              const timeHeads=new Set(["день","год","месяц","неделя","час","момент","время","период","эпоха","вечер","утро","ночь","дата"]);
+              const reasonHeads=new Set(["причина","повод","основание"]);
+              const mannerHeads=new Set(["способ","метод","манера"]);
+              const expectedHeadsByType={place:placeHeads,time:timeHeads,reason:reasonHeads,manner:mannerHeads};
               const isRelativeChainMarker=word=>Boolean(relativeAdverbTypes[word]||relativeObjectForms.has(word));
               const relativeSegments=relativeCommaIndex>0
                 ?collectRelativeSegments(tokens,words,relativeCommaIndex+1,isRelativeChainMarker).segments
@@ -327,11 +332,6 @@
                 const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
                 const mainResult=await parse(mainLattice,nestedOptions);
                 const mainParses=(mainResult.parses||[]).filter(candidate=>candidate.tree?.category==="S");
-                const placeHeads=new Set(["город","страна","место","дом","деревня","улица","район","здание","комната","лес","область","регион","точка","база"]);
-                const timeHeads=new Set(["день","год","месяц","неделя","час","момент","время","период","эпоха","вечер","утро","ночь","дата"]);
-                const reasonHeads=new Set(["причина","повод","основание"]);
-                const mannerHeads=new Set(["способ","метод","манера"]);
-                const expectedHeadsByType={place:placeHeads,time:timeHeads,reason:reasonHeads,manner:mannerHeads};
                 const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
                 const maxRelativeClauses=Math.max(1,Math.min(6,Number(options.maxRelativeClauses)||4));
                 const alternatives=[];

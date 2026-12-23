@@ -154,6 +154,75 @@
             }
           }
         }
+        // Attach post-nominal full participles through the GF/RGL constructors.
+        // The parser only finds lexical spans and arguments; agreement and
+        // government remain owned by the grammar.
+        const basePhrases = result.slice();
+        const participleLimit = Math.max(1, Math.min(8, Number(options.maxParticipleCandidates) || 4));
+        for (const base of basePhrases) {
+          for (let participleIndex = base.end + 1;
+            participleIndex < tokens.length && participleIndex <= base.end + 6; participleIndex++) {
+            for (const reading of candidateSets[participleIndex]) {
+              const features = reading?.features || {};
+              if (reading.partOfSpeech !== "verb" || features.form !== "participle" || features.short) continue;
+              const verb = await buildVerb(reading.lemma, grammar, morphology, features);
+              if (!verb) continue;
+              const frames = verb.complements || [];
+              const dependentOptions = [];
+              for (let frameIndex = 0; frameIndex < frames.length; frameIndex++) {
+                const frame = frames[frameIndex];
+                if (!["NP", "PP"].includes(frame.category || "NP")) continue;
+                const requiredCase = frame.case || (frame.category === "PP" ? "prepositional" : "accusative");
+                const candidates = basePhrases.filter(np => np.start > participleIndex
+                  && np.grammaticalCase === requiredCase
+                  && !overlaps(np, base.start, base.end)
+                  && !dependentOptions.some(item => overlaps(np, item.start, item.end)))
+                  .sort((left, right) => left.start - right.start || right.score - left.score);
+                let selected = null;
+                for (const candidate of candidates) {
+                  let phrase = candidate.tree, prepText = null;
+                  if (frame.preposition || frame.category === "PP") {
+                    const prepIndex = candidate.start - 1;
+                    prepText = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
+                    const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition])
+                      .filter(Boolean).map(normalize);
+                    if (prepIndex <= participleIndex || !grammar.matchesPreposition(prepText, requiredCase)
+                      || (expected.length && !grammar.matchesPrepositionForm(expected, prepText))) continue;
+                    const prep = grammar.mkPrep(String(tokens[prepIndex]?.surface || prepText), requiredCase);
+                    phrase = prep && grammar.mkPP(prep, candidate.tree);
+                    if (!phrase) continue;
+                  }
+                  if (!grammar.matchesVerbComplementFrame(frame, phrase?.category === "PP" ? phrase.phrase : phrase, prepText)) continue;
+                  selected = { phrase, start: candidate.start - (prepText ? 1 : 0), end: candidate.end };
+                  break;
+                }
+                if (selected) dependentOptions.push(selected);
+              }
+              const participle = grammar.mkParticiple(verb, {
+                form: features.participleForm,
+                short: false,
+                agreement: { case: base.grammaticalCase, number: base.number, gender: base.gender },
+                dependents: dependentOptions.map(item => item.phrase)
+              });
+              if (!participle) continue;
+              const cn = base.tree?.cn && grammar.mkModCN(base.tree.cn, participle);
+              const phrase = cn && grammar.mkNP(cn, {
+                grammaticalCase: base.grammaticalCase,
+                number: base.number,
+                gender: base.gender,
+                animate: base.animate
+              });
+              if (!phrase) continue;
+              const end = Math.max(participleIndex, ...dependentOptions.map(item => item.end));
+              result.push({
+                ...base, tree: phrase, end,
+                score: base.score + 0.35 + dependentOptions.length * 0.1,
+                participleIndex
+              });
+              if (result.length - basePhrases.length >= participleLimit * basePhrases.length) break;
+            }
+          }
+        }
         return result;
       }
     

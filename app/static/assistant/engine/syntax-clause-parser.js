@@ -30,7 +30,12 @@
         };
       }
       function hasFiniteVerb(tokens) {
-        return tokens.some(token => tokenCandidates(token).some(finiteVerbReading));
+        return tokens.some(token => tokenCandidates(token).some(reading => {
+          if(finiteVerbReading(reading))return true;
+          const features=reading?.features||{};
+          return reading?.partOfSpeech==="verb"&&features.form==="participle"
+            &&features.short===true&&features.participleForm?.startsWith("passive");
+        }));
       }
       function offsetParse(parseResult, offset) {
         const item = parseResult?.parses?.[0];

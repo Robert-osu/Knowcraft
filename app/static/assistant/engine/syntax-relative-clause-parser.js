@@ -227,7 +227,7 @@
                         animate:Boolean(target.np.animate),tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
                       }:null;
                       if(!syntheticSubject)break;
-                      const relativeResult=await parseSingle(relativeLattice,{...options,syntheticSubject});
+                      const relativeResult=await parse(relativeLattice,{...options,syntheticSubject,_clauseDepth:(Number(options._clauseDepth)||0)+1});
                       relativeParse=(relativeResult?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
                         &&candidate.tree.clause?.subject?.syntheticRelativeSubject
                         &&!(candidate.unconsumedTokenIndexes||[]).length)
@@ -365,7 +365,7 @@
                         tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
                       }:null;
                       if(!syntheticSubject)break;
-                      const result=await parseSingle(relativeLattice,{...options,syntheticSubject});
+                      const result=await parse(relativeLattice,{...options,syntheticSubject,_clauseDepth:(Number(options._clauseDepth)||0)+1});
                       relativeParse=(result?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
                         &&candidate.tree.clause?.subject?.syntheticRelativeSubject
                         &&!(candidate.unconsumedTokenIndexes||[]).length)
@@ -538,7 +538,7 @@
                           tree:{...syntheticTree,syntheticRelativeSubject:true},score:3
                         }:null;
                         if(!syntheticSubject)break;
-                        const result=await parseSingle(relativeLattice,{...options,syntheticSubject});
+                        const result=await parse(relativeLattice,{...options,syntheticSubject,_clauseDepth:(Number(options._clauseDepth)||0)+1});
                         relativeParse=(result?.parses||[]).filter(candidate=>candidate.tree?.category==="S"
                           &&candidate.tree.clause?.subject?.syntheticRelativeSubject
                           &&!(candidate.unconsumedTokenIndexes||[]).length)

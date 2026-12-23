@@ -66,10 +66,12 @@
               parses: Array.isArray(syntaxResult.parses) ? syntaxResult.parses : bestParses,
               roles: Array.isArray(syntaxResult.roles) ? syntaxResult.roles : syntaxRoles,
               semanticRoles: Array.isArray(syntaxResult.semanticRoles) ? syntaxResult.semanticRoles : normalizedSemanticRoles,
-              unconsumedTokenIndexes: [...new Set(parses.flatMap(parse => parse.unconsumedTokenIndexes || []))],
+              unconsumedTokenIndexes: syntaxResult.diagnostic?.selectedUnconsumedTokenIndexes
+                || [...new Set(parses.flatMap(parse => parse.unconsumedTokenIndexes || []))],
               diagnostics: Array.isArray(syntaxResult.diagnostics) ? syntaxResult.diagnostics : parsedSyntax?.diagnostics || [],
               resolution: syntaxResult.parseResolution || contextualParseResolution,
               details: {
+                diagnostic: syntaxResult.diagnostic || null,
                 reason: syntaxResult.reason || null,
                 predicate: syntaxResult.predicate || null,
                 arguments: Array.isArray(syntaxResult.arguments) ? syntaxResult.arguments : [],

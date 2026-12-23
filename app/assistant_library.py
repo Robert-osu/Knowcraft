@@ -123,6 +123,31 @@ def public_book(data):
             "reading_cursor", "chunk_count", "status", "notes")
     return {key: data.get(key) for key in keys}
 
+def discover_dropped_books():
+    """Register supported files copied directly into the persistent library folder."""
+    known = set()
+    for metadata_file in ASSISTANT_LIBRARY_DIR.glob("*.json"):
+        try:
+            item = json.loads(metadata_file.read_text(encoding="utf-8"))
+            if isinstance(item, dict) and item.get("stored_filename"):
+                known.add(item["stored_filename"])
+        except (OSError, ValueError):
+            continue
+    for path in ASSISTANT_LIBRARY_DIR.iterdir():
+        if not path.is_file() or path.suffix.lower() not in ALLOWED_EXTENSIONS or path.name in known:
+            continue
+        book_id = uuid.uuid4().hex
+        content_hash = hashlib.sha256(path.read_bytes()).hexdigest()
+        metadata = {
+            "id": book_id, "title": path.stem, "filename": path.name,
+            "stored_filename": path.name, "format": path.suffix.lower()[1:],
+            "size_bytes": path.stat().st_size, "sha256": content_hash,
+            "uploaded_at": datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).isoformat(),
+            "reading_cursor": 0, "chunk_count": None, "status": "uploaded", "notes": []
+        }
+        metadata_path(book_id).write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+        known.add(path.name)
+
 @router.post("/books", status_code=201)
 async def upload_book(file: UploadFile = File(...)):
     original = Path(file.filename or "book").name
@@ -150,6 +175,7 @@ async def upload_book(file: UploadFile = File(...)):
 
 @router.get("/books")
 def list_books():
+    discover_dropped_books()
     books = []
     for path in sorted(ASSISTANT_LIBRARY_DIR.glob("*.json")):
         try:
@@ -201,4 +227,5 @@ def delete_book(book_id: str):
     data = read_metadata(book_id)
     (ASSISTANT_LIBRARY_DIR / data["stored_filename"]).unlink(missing_ok=True)
     metadata_path(book_id).unlink(missing_ok=True)
+    return {"deleted": book_id}
     return {"deleted": book_id}

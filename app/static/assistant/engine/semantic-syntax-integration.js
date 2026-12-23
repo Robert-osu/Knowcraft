@@ -119,16 +119,42 @@
               alternatives: [...signatures.values()]
             });
           }
+          // Diagnostics describe the parser and the selected alternatives separately.
+          // A complete parse is not evidence of complete GF/RGL coverage.
+          const indexesOf = alternatives => [...new Set(alternatives.flatMap(
+            parse => Array.isArray(parse.unconsumedTokenIndexes) ? parse.unconsumedTokenIndexes : []
+          ))].sort((a, b) => a - b);
+          const diagnostic = {
+            parserStatus: parsedSyntax?.status || "not-run",
+            parserCodes: Array.isArray(parsedSyntax?.diagnostics) ? parsedSyntax.diagnostics : [],
+            alternativeCount: parses.length,
+            completeAlternativeCount: fullParses.length,
+            selectedAlternativeCount: bestParses.length,
+            selectedUnconsumedTokenIndexes: indexesOf(bestParses),
+            allUnconsumedTokenIndexes: indexesOf(parses),
+            selectedAlternatives: bestParses.map(parse => ({
+              id: parse.id ?? null,
+              score: Number.isFinite(parse.score) ? parse.score : null,
+              consumedTokenIndexes: parse.consumedTokenIndexes || [],
+              unconsumedTokenIndexes: parse.unconsumedTokenIndexes || [],
+              roles: parse.roles || [],
+              category: parse.tree?.category || null
+            })),
+            coverage: {
+              parser: "observed",
+              gfRgl: "not-verified-by-parser"
+            }
+          };
           const parsedStructure = bestParses.length ? {
             status: fullParses.length ? "built" : "partial",
             scope: "sentence-parser", construction: "sentence." + (bestParses[0].tree?.category || "unknown"),
             category: bestParses[0].tree?.category || null,
             parses: bestParses, roles: syntaxRoles, semanticRoles: normalizedSemanticRoles,
             parseResolution: contextualParseResolution, resolution,
-            diagnostics: parsedSyntax?.diagnostics || []
+            diagnostics: parsedSyntax?.diagnostics || [], diagnostic
           } : { status: "unsupported", scope: "sentence-parser",
             reason: "No supported sentence construction; this is a coverage gap, not proof of misunderstanding.",
-            diagnostics: parsedSyntax?.diagnostics || [], resolution };
+            diagnostics: parsedSyntax?.diagnostics || [], diagnostic, resolution };
       return {parsedSyntax,parses,bestParses,contextualParseResolution,syntaxRoles,normalizedSemanticRoles,resolution,semanticAmbiguities,parsedStructure};
     }
     return Object.freeze({resolve});

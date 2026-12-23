@@ -19,6 +19,8 @@
     const inheritedEntries = phraseComplements.map((phrase, index) => ({ phrase, frame: frameComplements[index] }))
       .filter(({ frame }) => !(form.startsWith("passive") && frame?.case === "accusative"));
     const additionalDependents = options.dependents || [];
+    const agent = options.agent || null;
+    if (agent && (!form.startsWith("passive") || !matchesParticipleAgent(agent))) return null;
     const remainingFrames = frameComplements.filter((frame, index) =>
       !(form.startsWith("passive") && frame?.case === "accusative") && !phraseComplements[index]
     );
@@ -46,11 +48,17 @@
       tense: form.endsWith("present") ? "present" : "past",
       reflexive: Boolean(options.reflexive ?? lexicalVerb.reflexive),
       dependents: Object.freeze(dependents.slice()),
+      agent,
       adverbials: Object.freeze(adverbials.slice()),
       extended: Boolean(extended),
       short,
       features: normalizeFeatures({ ...agreement, voice: form.startsWith("active") ? "active" : "passive" })
     });
+  }
+  function matchesParticipleAgent(agent) {
+    return agent?.category === "NP"
+      && agent.caseExplicit === true
+      && agent.grammaticalCase === "instrumental";
   }
   function matchesShortParticipleAgreement(participle, agreement = {}) {
     if (participle?.category !== "Participle" || !participle.short) return false;
@@ -83,6 +91,6 @@
       controllerSubject: options.controllerSubject?.category === "NP" ? options.controllerSubject : null
     });
   }
-    return Object.freeze({ mkParticiple, matchesShortParticipleAgreement, mkGerund });
+    return Object.freeze({ mkParticiple, matchesParticipleAgent, matchesShortParticipleAgreement, mkGerund });
   };
 })();

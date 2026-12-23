@@ -33,7 +33,7 @@
   const {
     tokenCandidates, possibleCases, possibleNumbers, matchesAgreement,
     nounPhrases, finiteVerbReading, buildVerb, overlaps,
-    buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, selectTenseName
+    buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, collectParticipleAdverbials, selectTenseName
   } = syntaxPhraseBuilder;
 
   const WH_PRONOUNS = Object.freeze({
@@ -81,7 +81,7 @@
   const { parseWhQuestion } = syntaxQuestionParser;
 
   const syntaxSentenceParser = root.SyntaxSentenceParser?.create({
-    tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,
+    tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,
     selectTenseName,parseWhQuestion,getGrammar:()=>root.russianGrammar,
     getMorphology:()=>root.morphologyEngine,
     realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree),normalize

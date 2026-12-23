@@ -222,15 +222,14 @@ def save_cross_source_thought_review(payload: CrossSourceReviewSubmission,
             "preserves_source_attribution": True,
         },
     }
+    review_id = str(uuid.uuid4())
     db.add(ThoughtResult(
-        id=str(uuid.uuid4()), result_json=dump_json(result),
+        id=review_id, result_json=dump_json(result),
         created_at=result["completed_at"],
     ))
     db.commit()
     return {
-        "id": db.scalar(select(ThoughtResult.id).where(
-            ThoughtResult.created_at == result["completed_at"]
-        ).order_by(ThoughtResult.id.desc()).limit(1)),
+        "id": review_id,
         "task": result["task"], "source_channels": channels,
         "records_saved": len(records), "retained_count": result["retained_count"],
         "completed_at": result["completed_at"],

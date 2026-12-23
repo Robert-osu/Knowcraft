@@ -8,7 +8,7 @@
 
   root.createRussianGrammarVerbs = function createRussianGrammarVerbs({
     node, normalize, normalizeFeatures, validCase, resolveClauseRelation,
-    mkVP, CASES
+    mkVP, CASES, getPrepositionCases, matchesPrepositionForm
   }) {
       let valencyPromise = null;
 
@@ -170,21 +170,21 @@
         if (verb?.category !== "VV" || slash?.category !== "VPSlash") return null;
         return node("VPSlash", { ...slash, verb, embeddedSlash: slash, complements: Object.freeze([]), slashKind: "modal-" + slash.slashKind });
       }
+      function matchesVerbComplementFrame(frame, phrase, prepositionText = null) {
+        if ((frame?.category || "NP") !== "NP" || !["NP", "IP", "RP"].includes(phrase?.category)) return false;
+        if (frame.case && phrase.caseExplicit && phrase.grammaticalCase !== frame.case) return false;
+        if (frame.preposition) {
+          if (!prepositionText || !matchesPrepositionForm(frame.preposition, prepositionText)) return false;
+          if (!getPrepositionCases(prepositionText)?.includes(frame.case)) return false;
+        }
+        return true;
+      }
       function mkVPSlashPrep(vp, prep) {
         if (vp?.category !== "VP" || prep?.category !== "Prep") return null;
-        const gapIndex = (vp.verb.complements || []).findIndex((frame, index) => {
-          const phrase = vp.complements[index];
-          const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
-          const actual=normalize(prep.text);
-          const allomorph=expected.includes("в")&&actual==="во"
-            ||expected.includes("с")&&actual==="со"
-            ||expected.includes("о")&&actual==="об";
-          return (frame.category || "NP") === "NP"
-            && (expected.includes(actual)||allomorph)
-            && frame.case === prep.grammaticalCase
-            && phrase?.category === "NP"
-            && (!phrase.caseExplicit || phrase.grammaticalCase === frame.case);
-        });
+        const gapIndex = (vp.verb.complements || []).findIndex((frame, index) =>
+          matchesVerbComplementFrame(frame, vp.complements[index], prep.text)
+          && frame.case === prep.grammaticalCase
+        );
         if (gapIndex < 0) return null;
         const frame = vp.verb.complements[gapIndex];
         return node("VPSlash", {
@@ -267,6 +267,7 @@
 
     return Object.freeze({
       loadValencyLexicon,
+      matchesVerbComplementFrame,
       mkV,
       mkVV,
       mkVS,

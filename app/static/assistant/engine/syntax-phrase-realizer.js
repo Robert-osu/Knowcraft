@@ -153,6 +153,9 @@
         if (adverb?.derivation === "prepositional-adverb") {
           return grammar?.realizePP?.({ category: "PP", preposition: adverb.preposition, phrase: adverb.phrase }) || null;
         }
+        if (adverb?.derivation === "instrumental-means") {
+          return grammar?.realizeNP?.(adverb.phrase,"instrumental") || null;
+        }
         if (adverb?.derivation === "subordinate-adverbial") {
           const sentence = await realizeStructure(adverb.sentence, true);
           return sentence ? adverb.subordinator.text + " " + sentence : null;

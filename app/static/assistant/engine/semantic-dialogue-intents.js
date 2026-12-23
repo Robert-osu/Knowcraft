@@ -9,7 +9,7 @@
 
   function normalize(value) {
     return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-      .replace(/[^а-яa-z0-9]+/giu, " ").trim().replace(/\\s+/gu, " ");
+      .replace(/[^а-яa-z0-9]+/giu, " ").trim().replace(/\s+/gu, " ");
   }
 
   function isConversationSummaryRequest(value) {

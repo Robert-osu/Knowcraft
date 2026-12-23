@@ -64,7 +64,8 @@
     ["semantic-parse-resolution", "engine/semantic-parse-resolution.js?v=semantic-parse-resolution-1", "semantic"],
     ["semantic-lexical-construction", "engine/semantic-lexical-construction.js?v=semantic-lexical-construction-2", "semantic"],
     ["semantic-syntax-integration", "engine/semantic-syntax-integration.js?v=semantic-syntax-integration-2", "semantic"],
-    ["semantic-dialogue-intents", "engine/semantic-dialogue-intents.js?v=semantic-dialogue-intents-1", "semantic"],\n    ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-1", "semantic"],
+    ["semantic-dialogue-intents", "engine/semantic-dialogue-intents.js?v=semantic-dialogue-intents-1", "semantic"],
+    ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-1", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-task-frame-1", "dialogue"],
@@ -170,7 +171,8 @@
       ["semantic-lexical-construction", "semantic-core"],
       ["semantic-syntax-integration", "semantic-core"],
       ["semantic-dialogue-resolution", "semantic-core"],
-      ["semantic-discourse-analysis", "semantic-core"],\n      ["semantic-dialogue-intents", "semantic-core"],
+      ["semantic-discourse-analysis", "semantic-core"],
+      ["semantic-dialogue-intents", "semantic-core"],
       ["semantic-message-builder", "semantic-core"],
       ["conversation-memory", "semantic-core"]
     ];

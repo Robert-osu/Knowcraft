@@ -426,39 +426,77 @@
 
       function collectParticipleAdverbials(tokens,candidateSets,nps,grammar,blockedIndexes=new Set(),startIndex=0) {
         const consumed=new Set(blockedIndexes),adverbials=[];
-        for(let index=Math.max(0,startIndex);index<tokens.length;index++){
-          if(consumed.has(index))continue;
-          const surface=normalize(tokens[index]?.normalized||tokens[index]?.surface);
-          if(startIndex>0&&(surface===","||candidateSets[index].some(finiteVerbReading)))break;
-          const adverbReading=candidateSets[index].find(item=>item.partOfSpeech==="adverb");
-          if(adverbReading){
-            const adverb=grammar.mkAdv(adverbReading.lemma);
-            if(adverb){adverbials.push(adverb);consumed.add(index);}
+        const spanIndexes=(start,end)=>Array.from({length:end-start+1},(_,offset)=>start+offset);
+        const isFree=(start,end)=>!spanIndexes(start,end).some(tokenIndex=>consumed.has(tokenIndex));
+        const surfaceAt=index=>normalize(tokens[index]?.normalized||tokens[index]?.surface);
+        const adverbAt=index=>candidateSets[index]?.find(item=>item.partOfSpeech==="adverb")||null;
+        for(let index=Math.max(0,startIndex);index<tokens.length;){
+          if(consumed.has(index)){index++;continue;}
+          const surface=surfaceAt(index);
+          if(candidateSets[index]?.some(finiteVerbReading))break;
+          const firstReading=adverbAt(index);
+          if(firstReading){
+            const members=[grammar.mkAdv(firstReading.lemma)].filter(Boolean);
+            const memberIndexes=[index];
+            let cursor=index+1, conjunction="и";
+            while(cursor<tokens.length){
+              let separatorEnd=cursor;
+              while(separatorEnd<tokens.length&&surfaceAt(separatorEnd)===",")separatorEnd++;
+              let conjunctionIndex=separatorEnd;
+              let nextIndex=conjunctionIndex;
+              if(["и","или"].includes(surfaceAt(conjunctionIndex))){
+                conjunction=surfaceAt(conjunctionIndex);
+                nextIndex=conjunctionIndex+1;
+              }else if(separatorEnd!==cursor){
+                break;
+              }else break;
+              const nextReading=adverbAt(nextIndex);
+              if(!nextReading||candidateSets[nextIndex]?.some(finiteVerbReading))break;
+              const nextMember=grammar.mkAdv(nextReading.lemma);
+              if(!nextMember)break;
+              members.push(nextMember);
+              for(let tokenIndex=cursor;tokenIndex<=nextIndex;tokenIndex++)memberIndexes.push(tokenIndex);
+              cursor=nextIndex+1;
+            }
+            const grouped=members.length>1?grammar.mkConjAdv?.(members,conjunction):null;
+            const phrase=grouped||members[0];
+            if(phrase){
+              adverbials.push(phrase);
+              for(const tokenIndex of memberIndexes)consumed.add(tokenIndex);
+            }
+            index=Math.max(index+1,cursor);
             continue;
           }
           const instrumentalCandidate=nps.filter(np=>np.start===index&&np.grammaticalCase==="instrumental"
-            &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(tokenIndex=>consumed.has(tokenIndex)))
+            &&isFree(np.start,np.end))
             .sort((left,right)=>right.score-left.score)[0];
           if(instrumentalCandidate&&!grammar.matchesParticipleAgent(instrumentalCandidate.tree)){
             const instrumentalAdv=grammar.mkInstrumentalAdv(instrumentalCandidate.tree);
             if(instrumentalAdv){
               adverbials.push(instrumentalAdv);
               for(let tokenIndex=instrumentalCandidate.start;tokenIndex<=instrumentalCandidate.end;tokenIndex++)consumed.add(tokenIndex);
+              index=instrumentalCandidate.end+1;
               continue;
             }
           }
-          if(!grammar.getPrepositionCases(surface)?.length)continue;
-          const choices=nps.filter(np=>np.start===index+1
-            &&grammar.matchesPreposition(surface,np.grammaticalCase)
-            &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(tokenIndex=>consumed.has(tokenIndex)))
-            .sort((left,right)=>right.score-left.score||left.end-right.end);
-          const selected=choices[0];
-          if(!selected)continue;
-          const prep=grammar.mkPrep(String(tokens[index]?.surface||surface),selected.grammaticalCase);
-          const pp=prep&&grammar.mkPP(prep,selected.tree);
-          if(!pp)continue;
-          adverbials.push(pp);consumed.add(index);
-          for(let tokenIndex=selected.start;tokenIndex<=selected.end;tokenIndex++)consumed.add(tokenIndex);
+          if(grammar.getPrepositionCases(surface)?.length){
+            const choices=nps.filter(np=>np.start===index+1
+              &&grammar.matchesPreposition(surface,np.grammaticalCase)
+              &&isFree(np.start,np.end))
+              .sort((left,right)=>right.score-left.score||left.end-right.end);
+            const selected=choices[0];
+            if(selected){
+              const prep=grammar.mkPrep(String(tokens[index]?.surface||surface),selected.grammaticalCase);
+              const pp=prep&&grammar.mkPP(prep,selected.tree);
+              if(pp){
+                adverbials.push(pp);consumed.add(index);
+                for(let tokenIndex=selected.start;tokenIndex<=selected.end;tokenIndex++)consumed.add(tokenIndex);
+                index=selected.end+1;
+                continue;
+              }
+            }
+          }
+          index++;
         }
         return {adverbials:Object.freeze(adverbials),consumed};
       }

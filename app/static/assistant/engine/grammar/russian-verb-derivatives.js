@@ -52,6 +52,14 @@
       features: normalizeFeatures({ ...agreement, voice: form.startsWith("active") ? "active" : "passive" })
     });
   }
+  function matchesShortParticipleAgreement(participle, agreement = {}) {
+    if (participle?.category !== "Participle" || !participle.short) return false;
+    const features = participle.features || {};
+    if (features.number && agreement.number && features.number !== agreement.number) return false;
+    if ((features.number || agreement.number) !== "plural"
+      && features.gender && agreement.gender && features.gender !== agreement.gender) return false;
+    return true;
+  }
   function mkGerund(verb, options = {}) {
     const sourcePhrase = verb?.category === "VP" ? verb : null;
     const verbFrame = sourcePhrase?.verb || verb;
@@ -75,6 +83,6 @@
       controllerSubject: options.controllerSubject?.category === "NP" ? options.controllerSubject : null
     });
   }
-    return Object.freeze({ mkParticiple, mkGerund });
+    return Object.freeze({ mkParticiple, matchesShortParticipleAgreement, mkGerund });
   };
 })();

@@ -64,7 +64,7 @@
         // The semantic source is the corrected canonical user utterance.
         const correctedReply = analysis.source?.text || "";
         if (await verificationDialogue.handlePendingVerificationReply(correctedReply, analysis.dialogueIntent)) return;
-        if (await knowledgeResponseHandler.handlePendingUnverifiedReply(correctedReply, detail)) return;
+        if (await knowledgeResponseHandler.handlePendingUnverifiedReply(analysis.dialogueIntent, detail)) return;
         updateDiagnostic({
           stage: "semantic-analysis-complete",
           semanticAnalysis: analysis,

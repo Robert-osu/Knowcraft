@@ -40,6 +40,28 @@
       || (hasHelpVerb && /^(?:а )?(?:чем|с чем|в чем)(?: .*)?$/u.test(text));
   }
 
+  function classifyLiveViewCountQuestion(text, discourse) {
+    if (discourse?.speechAct !== "Question" || discourse?.questionWord !== "сколько") return false;
+    const phrase = normalize(text);
+    return /(?:^| )сколько(?: |$)/u.test(phrase)
+      && /(?:^| )(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)(?: |$)/u.test(phrase);
+  }
+
+  function classifyUnverifiedDisclosureConsent(value, discourse) {
+    const phrase = normalize(value);
+    const approvals = new Set([
+      "да", "давай", "конечно", "ага", "угу", "расскажи",
+      "расскажи мне", "да расскажи", "да можешь", "хочу", "можно"
+    ]);
+    const declines = new Set([
+      "нет", "не", "не надо", "не нужно", "не хочу", "не рассказывай",
+      "отмена", "нет не надо", "нет не нужно", "не нужно рассказывать"
+    ]);
+    if (approvals.has(phrase) || discourse?.speechAct === "Agreement") return "approve";
+    if (declines.has(phrase) || discourse?.speechAct === "Objection") return "decline";
+    return null;
+  }
+
   function resolve({ text, tokens = [], discourse = null } = {}) {
     const summaryRequest = isConversationSummaryRequest(text);
     const capabilitiesRequest = !summaryRequest && matchesAssistantCapabilitiesRequest(text, tokens);
@@ -54,6 +76,8 @@
       type: summaryRequest ? "conversation_summary_request"
         : capabilitiesRequest ? "assistant_capabilities_request" : null,
       verificationReply,
+      liveViewCountQuestion: classifyLiveViewCountQuestion(text, discourse),
+      unverifiedDisclosureConsent: classifyUnverifiedDisclosureConsent(text, discourse),
       substantive: isSubstantiveConversationMessage(text)
     });
   }
@@ -63,6 +87,8 @@
     isConversationSummaryRequest,
     isSubstantiveConversationMessage,
     isAssistantCapabilitiesRequest,
-    matchesAssistantCapabilitiesRequest
+    matchesAssistantCapabilitiesRequest,
+    classifyLiveViewCountQuestion,
+    classifyUnverifiedDisclosureConsent
   });
 })();

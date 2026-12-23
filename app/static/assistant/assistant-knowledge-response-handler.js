@@ -16,22 +16,15 @@
   }) {
     let pendingUnverifiedAnswer = null;
 
-    function isLiveViewCountQuestion(value) {
-      const text = String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
-      return /(?:^|\s)сколько(?:\s|$)/u.test(text)
-        && /(?:^|\s)(?:видишь|видно|перед тобой|перед собой|в поле зрения|в кадре|в моем обзоре|в моем поле зрения)(?:[\s?!.,;:]|$)/u.test(text);
-    }
-
     function buildUnverifiedCandidate(result) {
       return root.factRealizer?.buildUnverifiedCandidate?.(result?.entry) || "";
     }
 
-    async function handlePendingUnverifiedReply(question, detail = {}) {
+    async function handlePendingUnverifiedReply(dialogueIntent, detail = {}) {
       if (!pendingUnverifiedAnswer) return false;
-      const normalized = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е")
-        .replace(/[^а-яa-z0-9]+/gi, " ").trim().replace(/\s+/g, " ");
-      const yes = /^(?:да|давай|конечно|ага|угу|расскажи|расскажи мне|да расскажи|да можешь|хочу|можно)$/.test(normalized);
-      const no = /^(?:нет|не|не надо|не нужно|не хочу|не рассказывай|отмена|нет не надо|нет не нужно|не нужно рассказывать)$/.test(normalized);
+      const consent = dialogueIntent?.unverifiedDisclosureConsent;
+      const yes = consent === "approve";
+      const no = consent === "decline";
       if (!yes && !no) {
         pendingUnverifiedAnswer = null;
         return false;
@@ -172,7 +165,7 @@
         console.warn("[Knowcraft assistant] Persistent argumentation history unavailable:", error);
       }
       if (!isCurrent()) return;
-      const liveWorldRequested = isLiveViewCountQuestion(correctedText);
+      const liveWorldRequested = analysis.dialogueIntent?.liveViewCountQuestion === true;
       const liveWorldSnapshot = liveWorldRequested
         ? window.KnowcraftGameAgent?.getVisibleResources?.() || null
         : null;

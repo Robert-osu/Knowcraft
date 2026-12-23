@@ -53,6 +53,8 @@ class BookThoughtRecord(BaseModel):
     target_channels: list[str] = Field(default_factory=list, max_length=3)
     target_fact_ids: list[str] = Field(default_factory=list, max_length=20)
     question_type: str = Field(default="", max_length=80)
+    verification_plan: dict = Field(default_factory=dict)
+    verification_result: dict = Field(default_factory=dict)
 
 
 class BookAnalysisSubmission(BaseModel):
@@ -441,13 +443,17 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                            "cross-source-association", "source-convergence-analysis",
                            "explanatory-model-building", "counterexample-search",
                            "alternative-explanation-generation", "explanatory-model-revision",
-                           "research-question-generation", "inquiry-prioritization"}
+                           "research-question-generation", "inquiry-prioritization",
+                           "hypothesis-test-design", "observation-planning",
+                           "prediction-outcome-comparison", "hypothesis-revision-planning"}
         allowed_kinds = {"interpretation", "association", "open-question", "hypothesis",
                          "thought-experiment", "synthesis", "inference-candidate", "analogy",
                          "knowledge-gap", "scope-check", "cross-source-comparison",
                          "cross-source-association", "source-convergence", "explanatory-model",
                          "counterexample-candidate", "alternative-explanation",
-                         "model-revision", "inquiry-question"}
+                         "model-revision", "inquiry-question", "verification-plan",
+                         "observation-request", "verification-result", "revision-plan",
+                         "awaiting-observation", "matched", "mismatched", "inconclusive", "revision-proposed"}
         thought_path = ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")
         try:
             thought_data = json.loads(thought_path.read_text(encoding="utf-8")) if thought_path.exists() else {
@@ -498,6 +504,8 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                 "target_channels": thought.target_channels,
                 "target_fact_ids": thought.target_fact_ids,
                 "question_type": thought.question_type,
+                "verification_plan": thought.verification_plan,
+                "verification_result": thought.verification_result,
                 "quality_score": quality_score,
                 "quality_score_meaning": "traceability_and_structure_not_truth",
                 "retained": quality_score >= 0.55,

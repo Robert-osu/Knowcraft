@@ -6,7 +6,8 @@
     "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis", "relation-scope-review",
     "cross-source-comparison", "cross-source-association", "source-convergence-analysis",
     "explanatory-model-building", "counterexample-search", "alternative-explanation-generation",
-    "explanatory-model-revision", "research-question-generation", "inquiry-prioritization"];
+    "explanatory-model-revision", "research-question-generation", "inquiry-prioritization",
+    "hypothesis-test-design", "observation-planning", "prediction-outcome-comparison", "hypothesis-revision-planning"];
   function process(input = {}) {
     const claims = Array.isArray(input.claims) ? input.claims.slice(0, 64) : [];
     if (!root.ThoughtMethodRegistry || !root.ThoughtEvaluation || !root.KnowledgeConsolidation) {

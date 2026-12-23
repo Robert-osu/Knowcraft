@@ -415,6 +415,118 @@
         });
         return ranked.sort((a, b) => b.inquiry_priority - a.inquiry_priority);
       },
+      "hypothesis-test-design"({ claims, previousThoughts = [] }) {
+        const output = [];
+        const existing = new Set(previousThoughts.filter(item => item.verification_plan?.status === "awaiting-observation")
+          .map(item => item.verification_plan?.hypothesis_id));
+        const candidates = previousThoughts.filter(item =>
+          (item.method === "explanatory-model-building" && item.kind === "explanatory-model")
+          || item.kind === "hypothesis" || item.kind === "model-revision");
+        for (const candidate of candidates.slice(-12)) {
+          if (existing.has(String(candidate.id || ""))) continue;
+          const components = Array.isArray(candidate.model_components) ? candidate.model_components : [];
+          if (!components.length) continue;
+          const baselineIds = [...new Set(components.map(item => item.fact_id).filter(Boolean))].slice(0, 20);
+          const channels = [...new Set(components.map(item => item.channel).filter(Boolean))]
+            .filter(value => ["pre-entered-knowledge", "dialogue", "game-observation"].includes(value));
+          const related = claims.filter(claim => components.some(component =>
+            normalize(component.subject).toLocaleLowerCase("ru") === normalize(claim.subject).toLocaleLowerCase("ru")
+            || normalize(component.object).toLocaleLowerCase("ru") === normalize(claim.object).toLocaleLowerCase("ru")));
+          const anchors = related.length ? related.slice(0, 8) : claims.slice(0, 2);
+          if (!anchors.length) continue;
+          const plan = {
+            plan_id: "verification:" + String(candidate.id || ""),
+            hypothesis_id: String(candidate.id || ""),
+            model_signature: String(candidate.model_signature || ""),
+            baseline_fact_ids: baselineIds, components: components.slice(0, 12),
+            prediction: "Если модель применима в указанных условиях, новые наблюдения должны содержать сопоставимое отношение с тем же предикатом и совместимыми участниками. Иное значение при сопоставимых условиях будет основанием ослабить или ограничить модель.",
+            conditions: ["Сопоставлять одинаковые временные и ситуационные условия.", "Проверять, что субъект, предикат и объект имеют одинаковый смысл.", "Не переносить результат на области, не представленные исходными сведениями."],
+            variables: { comparison_key: ["subject", "predicate"], outcome: "object", scope: "conditions-and-context" },
+            observation_criteria: {
+              support: "Новое независимое по происхождению наблюдение воспроизводит отношение и совместимый результат.",
+              weaken: "При сопоставимых условиях новое наблюдение содержит иное значение или не выполняет ожидаемую связь.",
+              inconclusive: "Нет сопоставимого наблюдения либо контекст, время или смысл терминов различаются."
+            },
+            required_channels: channels.length ? channels : ["pre-entered-knowledge", "dialogue", "game-observation"],
+            status: "awaiting-observation"
+          };
+          output.push(artifact("hypothesis-test-design", "verification-plan", "awaiting-observation",
+            "План проверки модели «" + normalize(candidate.content).slice(0, 220)
+              + "»: получить новые наблюдения по тем же отношениям, зафиксировать условия и сравнить значения субъект–предикат–объект. План не означает, что проверка уже проведена.",
+            anchors, "Процедура выведена из сохранённых компонентов модели; наблюдения не создаются и результат заранее не предполагается.",
+            [String(candidate.id || "")], { verification_plan: plan }));
+          if (output.length >= 6) break;
+        }
+        return output;
+      },
+      "observation-planning"({ claims, previousThoughts = [] }) {
+        const plans = previousThoughts.filter(item => item.verification_plan?.status === "awaiting-observation");
+        return plans.slice(-6).map(item => {
+          const plan = item.verification_plan || {};
+          const channels = Array.isArray(plan.required_channels) ? plan.required_channels : [];
+          const anchors = claims.filter(claim => (plan.baseline_fact_ids || []).includes(claim.fact_id));
+          if (!anchors.length) return null;
+          return artifact("observation-planning", "observation-request", "awaiting-observation",
+            "Для проверки «" + (plan.hypothesis_id || "модели") + "» нужны новые, реально зафиксированные наблюдения из доступных каналов: "
+              + channels.join(", ") + ". Для каждого наблюдения сохранить время, контекст, источник и исходное отношение; если данных нет, оставить проверку ожидающей.",
+            anchors.slice(0, 8), "План сбора ограничен тремя разрешёнными каналами происхождения; внешние источники и вымышленные наблюдения не используются.",
+            [String(item.id || "")], { verification_plan: plan });
+        }).filter(Boolean);
+      },
+      "prediction-outcome-comparison"({ claims, previousThoughts = [] }) {
+        const output = [];
+        const alreadyCompared = new Set(previousThoughts.filter(item => item.method === "prediction-outcome-comparison")
+          .flatMap(item => item.verification_result?.observed_fact_ids || []));
+        const plans = previousThoughts.filter(item => item.verification_plan?.status === "awaiting-observation");
+        for (const record of plans.slice(-12)) {
+          const plan = record.verification_plan;
+          const baseline = new Set(plan.baseline_fact_ids || []);
+          const fresh = claims.filter(claim => claim.fact_id && !baseline.has(claim.fact_id)
+            && !alreadyCompared.has(claim.fact_id)
+            && (plan.required_channels || []).includes(claim.source?.channel));
+          const components = Array.isArray(plan.components) ? plan.components : [];
+          const comparable = fresh.filter(claim => components.some(component =>
+            normalize(component.subject).toLocaleLowerCase("ru") === normalize(claim.subject).toLocaleLowerCase("ru")
+            && normalize(component.predicate).toLocaleLowerCase("ru") === normalize(claim.predicate).toLocaleLowerCase("ru")));
+          if (!comparable.length) continue;
+          const baselineObjects = new Set(components.map(item => normalize(item.object).toLocaleLowerCase("ru")));
+          const matched = comparable.filter(item => baselineObjects.has(normalize(item.object).toLocaleLowerCase("ru")));
+          const mismatched = comparable.filter(item => !baselineObjects.has(normalize(item.object).toLocaleLowerCase("ru")));
+          const outcome = matched.length && mismatched.length ? "inconclusive" : matched.length ? "matched" : "mismatched";
+          const result = {
+            plan_id: plan.plan_id, hypothesis_id: plan.hypothesis_id, status: outcome,
+            observed_fact_ids: comparable.map(item => item.fact_id).slice(0, 20),
+            matched_fact_ids: matched.map(item => item.fact_id).slice(0, 20),
+            differing_fact_ids: mismatched.map(item => item.fact_id).slice(0, 20),
+            comparison: "same-normalized-subject-and-predicate; object-value comparison",
+            limitation: "Автоматическое лексическое сопоставление не подтверждает эквивалентность смысла и условий; требуется контекстная проверка."
+          };
+          const content = outcome === "matched"
+            ? "Новые наблюдения совпали с ожидаемым шаблоном модели; это предварительное совпадение, а не доказательство истинности."
+            : outcome === "mismatched"
+              ? "Новые наблюдения отличаются от ожидаемого шаблона модели; сначала необходимо проверить сопоставимость контекста и условий."
+              : "Новые наблюдения дали смешанный результат; модель нельзя считать подтверждённой или опровергнутой.";
+          output.push(artifact("prediction-outcome-comparison", "verification-result", outcome,
+            content, comparable.slice(0, 8),
+            "Сопоставлены только новые сохранённые факты с тем же субъектом и предикатом; отсутствие данных не трактуется как отрицательный результат.",
+            [String(record.id || "")], { verification_result: result, revision_of: String(record.id || "") }));
+          if (output.length >= 8) break;
+        }
+        return output;
+      },
+      "hypothesis-revision-planning"({ claims, previousThoughts = [] }) {
+        return previousThoughts.filter(item => item.method === "prediction-outcome-comparison"
+          && item.verification_result?.status === "mismatched").slice(-6).map(item => {
+          const differing = claims.filter(claim => (item.verification_result.differing_fact_ids || []).includes(claim.fact_id));
+          if (!differing.length) return null;
+          return artifact("hypothesis-revision-planning", "revision-plan", "revision-proposed",
+            "Предложен пересмотр модели «" + (item.verification_result.hypothesis_id || "без названия")
+              + "»: проверить различия условий и временного контекста, затем ограничить область действия, уточнить механизм или сохранить альтернативное объяснение. Исходная модель и прежний результат остаются в истории.",
+            differing.slice(0, 8), "План пересмотра вызван несовпадением наблюдений; он не заменяет модель и не меняет статус исходных фактов.",
+            [String(item.id || "")], { revision_of: item.revision_of, revision_status: "revision-proposed",
+              new_fact_ids: item.verification_result.differing_fact_ids || [] });
+        }).filter(Boolean);
+      },
       reflection({ claims, previousThoughts = [] }) {
         const output = claims.slice(0, 3).map(claim => artifact("reflection", "open-question", "open-question",
           "Открытый вопрос к утверждению «" + claim.subject + " — " + claim.predicate + " — "

@@ -3,8 +3,8 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
-  function createRussianGrammarAdjectives({ node, normalize, validCase, mkNP }) {
-      function matchesAdjectiveAgreement(reading, grammaticalCase, number, gender) {
+  function createRussianGrammarAdjectives({ node, normalize, validCase, mkNP, matchesNounComplementFrame }) {
+      function matchesNominalModifierAgreement(reading, grammaticalCase, number, gender) {
         const variants = Array.isArray(reading?.features?.variants) && reading.features.variants.length
           ? reading.features.variants : [reading?.features || {}];
         return variants.some(features => {
@@ -17,8 +17,11 @@
           return true;
         });
       }
-      function mkA(lemma) {
-      return lemma ? node("A", { lemma: normalize(lemma) }) : null;
+      function matchesAdjectiveAgreement(reading, grammaticalCase, number, gender) {
+        return matchesNominalModifierAgreement(reading, grammaticalCase, number, gender);
+      }
+      function mkA(lemma, options = {}) {
+      return lemma ? node("A", { lemma: normalize(lemma), features: options.features ? Object.freeze({ ...options.features }) : null }) : null;
     }
   
       function mkA2(lemma, complement = { case: "genitive" }) {
@@ -34,7 +37,8 @@
     }
   
       function mkComplA2(adjective, complementNP) {
-      if (adjective?.category !== "A2" || complementNP?.category !== "NP") return null;
+      if (adjective?.category !== "A2" || typeof matchesNounComplementFrame !== "function"
+        || !matchesNounComplementFrame(adjective.complement, complementNP)) return null;
       return node("AP", {
         members: Object.freeze([adjective]),
         complements: Object.freeze([{ frame: adjective.complement, phrase: complementNP }]),
@@ -122,7 +126,7 @@
   
 
     return Object.freeze({
-      matchesAdjectiveAgreement, mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA,
+      matchesNominalModifierAgreement, matchesAdjectiveAgreement, mkA, mkA2, mkComplA2, mkAP, mkUseA2, mkReflA2, mkComparA, mkUseComparA,
       mkCAdv, mkCAdvAP, mkAdjOrd, mkSentAP, mkAdA, mkAdAP, mkAdvAP,
       mkPositAdvAdj, mkComparAdvAdj, mkComparAdvAdjS, mkAdAdv, mkPositAdAAdj,
       mkAdnCAdv, mkComp

@@ -289,7 +289,7 @@
           gender: nounPhrase.agreement?.gender || nounPhrase.cn?.head?.gender || "masculine"
         };
         const participle = mkParticiple(transitiveVerb, {
-          ...options, form: "passive-past", short: true, extended: false, agreement
+          ...options, form: "passive-past", short: false, extended: false, agreement
         });
         if (!participle || !nominalModifiersAgree({ postModifiers: [participle] },
           agreement.case, agreement.number, agreement.gender)) return null;
@@ -323,7 +323,8 @@
       }
     
       function mkModCN(noun, modifier) {
-        if (noun?.category !== "CN" || !["AP", "PP", "Participle"].includes(modifier?.category)) return null;
+        if (noun?.category !== "CN" || !["AP", "PP", "Participle"].includes(modifier?.category)
+          || (modifier.category === "Participle" && modifier.short)) return null;
         const attached = modifier.category === "Participle" && modifier.extended !== true
           && ((modifier.dependents || []).length > 0 || (modifier.adverbials || []).length > 0)
           ? Object.freeze({ ...modifier, extended: true }) : modifier;
@@ -337,6 +338,7 @@
         if (typeof matchesNominalModifierAgreement !== "function") return true;
         const adjectives = cn?.modifiers || [];
         const participles = (cn?.postModifiers || []).filter(item => item?.category === "Participle");
+        if (participles.some(participle => participle.short)) return false;
         return [...adjectives, ...participles].every(modifier =>
           matchesNominalModifierAgreement({ features: modifier.features || {} }, grammaticalCase, number, gender)
         );

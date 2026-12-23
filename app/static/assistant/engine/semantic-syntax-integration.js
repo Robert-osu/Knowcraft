@@ -28,26 +28,32 @@
           const parsedSyntax = lexicalAnalysis.syntax || null;
           const parses = Array.isArray(parsedSyntax?.parses) ? parsedSyntax.parses : [];
           const fullParses = parses.filter(p => !(p.unconsumedTokenIndexes || []).length);
-          const ranked = fullParses.length ? fullParses : parses;
-          const bestScore = ranked.length ? Math.max(...ranked.map(p => Number(p.score) || 0)) : null;
-          let bestParses = ranked.filter(p => (Number(p.score) || 0) === bestScore);
+          // Scores remain ranking metadata; semantic compatibility must see every
+          // complete parse before any candidate is selected or discarded.
+          let bestParses = fullParses.length ? fullParses.slice() : parses.slice();
           const dialogueContext = context || {};
           const contextualParseResolution = await resolveContextualParseAlternatives(
             bestParses, tokens, text, dialogueContext
           );
           if (contextualParseResolution.status === "resolved") bestParses = contextualParseResolution.parses;
           const syntaxRoles = bestParses.length ? (bestParses[0].roles || []) : [];
-          const normalizedSemanticRoles = bestParses.length === 1
-            ? (contextualParseResolution.selectedRoles
-              || normalizeCoreRoleAssignment(bestParses[0], tokens))
-            : [];
-          // Only resolve a token when every best parse agrees on its grammatical role
+          const normalizedRoleSets = bestParses.map(parse =>
+            normalizeCoreRoleAssignment(parse, tokens));
+          const normalizedRoleSignature = roles => JSON.stringify((roles || []).map(role => ({
+            role: role.role, lemma: role.lemma, tokenStart: role.tokenStart,
+            tokenEnd: role.tokenEnd, grammaticalCase: role.grammaticalCase
+          })));
+          const normalizedSignatures = new Set(normalizedRoleSets.map(normalizedRoleSignature));
+          const normalizedSemanticRoles = contextualParseResolution.status === "resolved"
+            ? (contextualParseResolution.selectedRoles || [])
+            : normalizedSignatures.size === 1 ? (normalizedRoleSets[0] || []) : [];
+          // Only resolve a token when every retained complete parse agrees on its grammatical role
           // and that role licenses a unique reading. Preserve the original lattice.
           const resolution = [];
           const predicateRoles = bestParses.map(parse =>
             (parse.roles || []).find(role => role.role === "predicate" && role.lemma) || null);
-          // A single arbitrarily selected parse must not impose its valency on all
-          // other equally ranked interpretations.
+          // A single arbitrarily selected parse must not impose its valency on other
+          // retained interpretations.
           const predicateRole = predicateRoles.length && predicateRoles.every(role =>
             role && role.lemma === predicateRoles[0]?.lemma
             && role.tokenStart === predicateRoles[0]?.tokenStart)
@@ -107,7 +113,7 @@
               status: candidates.length === 1 ? "resolved" : candidates.length ? "alternatives" : "unresolved"
             });
           }
-          // Equal-scoring parses may disagree about who acts on whom. Keep that
+          // Retained parses may disagree about who acts on whom. Keep that
           // distinction separate from mere morphological alternatives.
           const semanticAmbiguities = [];
           if (fullParses.length && bestParses.length > 1) {

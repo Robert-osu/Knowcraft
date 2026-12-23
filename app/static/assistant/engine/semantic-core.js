@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 49;
+  const VERSION = 50;
 
   const semanticDialogueIntents = root.SemanticDialogueIntents;
   if (!semanticDialogueIntents || typeof semanticDialogueIntents.resolve !== "function") {

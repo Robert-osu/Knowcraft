@@ -142,26 +142,24 @@
           }
         }
     
-        const ranked = candidates.map(item => ({
-          ...item,
-          support: support.get(item.signature) || []
-        })).sort((a, b) => b.support.length - a.support.length);
-        const best = ranked[0], second = ranked[1];
         const alternatives = signatures.map(signature => ({
           signature,
           roles: candidates.find(item => item.signature === signature)?.roles || [],
           supportingTurns: (support.get(signature) || []).length
-        }));
-        if (best?.support.length && (!second || best.support.length > second.support.length)) {
+        })).sort((a, b) => b.supportingTurns - a.supportingTurns);
+        const best = alternatives[0], second = alternatives[1];
+        if (best?.supportingTurns > 0
+          && (!second || best.supportingTurns > second.supportingTurns)) {
+          const selected = candidates.filter(item => item.signature === best.signature);
           return {
-            parses: [best.parse],
+            parses: selected.map(item => item.parse),
             status: "resolved",
             method: "matching-prior-dialogue-role-assignment",
             selectedRoles: best.roles,
             selectedSignature: best.signature,
             alternatives,
             topicContext: context?.topic || null,
-            evidence: best.support
+            evidence: support.get(best.signature) || []
           };
         }
         return {

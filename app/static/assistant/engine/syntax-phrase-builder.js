@@ -84,7 +84,15 @@
                       && features.short !== true
                       && grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender, animate);
                   });
-                  if (!modifierReadings.length) break;
+                  if (!modifierReadings.length) {
+                    const surface = normalize(tokens[index]?.normalized || tokens[index]?.surface);
+                    const belongsToDependent = result.some(np => np.start <= index && np.end >= index
+                      && np.start > headIndex - 7 && np.end < headIndex && np.grammaticalCase !== "nominative");
+                    const isParticiplePhraseConnector = ADVERBS.has(surface)
+                      || candidateSets[index].some(item => item.partOfSpeech === "preposition");
+                    if (belongsToDependent || isParticiplePhraseConnector) continue;
+                    break;
+                  }
                   const nextPaths = [];
                   for (const path of modifierPaths) {
                     for (const modifierReading of modifierReadings) {

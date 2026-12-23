@@ -125,7 +125,7 @@
           parseQuestionLogic,countLogicAtoms,resolveQuestionLogic,collectProofFactIds,
           retrieveFormulaCandidates,realizeLogicAtom,applyVerifiedRulesToRetrievedFacts,
           buildFactAnswer,buildTopicSuggestions,buildConceptComparison,validateGeneratedAnswer,
-          buildGraphCandidateAnswer,assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
+          buildGraphCandidateAnswer,retrieveGraphCandidates,assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
         },
         fetcher: (...args) => fetch(...args),
         clearFactReliabilityCache,

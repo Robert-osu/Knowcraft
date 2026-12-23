@@ -102,12 +102,63 @@
                       } else {
                         const participleVerb = await buildVerb(modifierReading.lemma, grammar, morphology, modifierReading.features);
                         const participleForm = modifierReading.features?.participleForm;
-                        const remainingFrames = (participleVerb?.complements || []).filter(frame =>
+                        const frames = (participleVerb?.complements || []).filter(frame =>
                           !(participleForm?.startsWith("passive") && frame?.case === "accusative"));
-                        if (participleVerb && participleForm && remainingFrames.length === 0) {
+                        const dependents = [];
+                        const availablePhrases = result.filter(np => np.start > index && np.end < headIndex);
+                        for (const frame of frames) {
+                          if (!["NP", "PP"].includes(frame.category || "NP")) break;
+                          const requiredCase = frame.case || (frame.category === "PP" ? "prepositional" : "accusative");
+                          const choices = availablePhrases.filter(np => np.grammaticalCase === requiredCase
+                            && !dependents.some(item => overlaps(np, item.start, item.end)))
+                            .sort((left, right) => right.score - left.score || left.start - right.start);
+                          let selected = null;
+                          for (const candidate of choices) {
+                            let phrase = candidate.tree, prepText = null;
+                            if (frame.preposition || frame.category === "PP") {
+                              const prepIndex = candidate.start - 1;
+                              prepText = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
+                              const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition])
+                                .filter(Boolean).map(normalize);
+                              if (prepIndex <= index || !grammar.matchesPreposition(prepText, requiredCase)
+                                || (expected.length && !grammar.matchesPrepositionForm(expected, prepText))) continue;
+                              const prep = grammar.mkPrep(String(tokens[prepIndex]?.surface || prepText), requiredCase);
+                              phrase = prep && grammar.mkPP(prep, candidate.tree);
+                              if (!phrase) continue;
+                            }
+                            if (!grammar.matchesVerbComplementFrame(frame,
+                              phrase?.category === "PP" ? phrase.phrase : phrase, prepText)) continue;
+                            selected = { phrase, start: candidate.start - (prepText ? 1 : 0), end: candidate.end };
+                            break;
+                          }
+                          if (!selected) break;
+                          dependents.push(selected);
+                        }
+                        const allFramesSatisfied = dependents.length === frames.length;
+                        if (participleVerb && participleForm && allFramesSatisfied) {
+                          const blocked = new Set([index]);
+                          for (const item of dependents) {
+                            for (let tokenIndex = item.start; tokenIndex <= item.end; tokenIndex++) blocked.add(tokenIndex);
+                          }
+                          const agentCandidates = participleForm.startsWith("passive")
+                            ? availablePhrases.filter(np => np.grammaticalCase === "instrumental"
+                              && !dependents.some(item => overlaps(np, item.start, item.end))
+                              && !grammar.getPrepositionCases(normalize(tokens[np.start - 1]?.normalized || tokens[np.start - 1]?.surface))?.length
+                              && grammar.matchesParticipleAgent(np.tree))
+                              .sort((left, right) => left.start - right.start || right.score - left.score)
+                            : [];
+                          const agent = agentCandidates[0] || null;
+                          if (agent) {
+                            for (let tokenIndex = agent.start; tokenIndex <= agent.end; tokenIndex++) blocked.add(tokenIndex);
+                          }
+                          const adjuncts = collectParticipleAdverbials(tokens, candidateSets, availablePhrases,
+                            grammar, blocked, index + 1, headIndex - 1);
                           modifier = grammar.mkParticiple(participleVerb, {
                             form: participleForm, short: false,
-                            agreement: { case: grammaticalCase, number, gender }
+                            agreement: { case: grammaticalCase, number, gender },
+                            dependents: dependents.map(item => item.phrase),
+                            adverbials: adjuncts.adverbials,
+                            ...(agent ? { agent: agent.tree } : {})
                           });
                         }
                       }
@@ -449,13 +500,13 @@
       }
     
 
-      function collectParticipleAdverbials(tokens,candidateSets,nps,grammar,blockedIndexes=new Set(),startIndex=0) {
+      function collectParticipleAdverbials(tokens,candidateSets,nps,grammar,blockedIndexes=new Set(),startIndex=0,endIndex=tokens.length-1) {
         const consumed=new Set(blockedIndexes),adverbials=[];
         const spanIndexes=(start,end)=>Array.from({length:end-start+1},(_,offset)=>start+offset);
         const isFree=(start,end)=>!spanIndexes(start,end).some(tokenIndex=>consumed.has(tokenIndex));
         const surfaceAt=index=>normalize(tokens[index]?.normalized||tokens[index]?.surface);
         const adverbAt=index=>candidateSets[index]?.find(item=>item.partOfSpeech==="adverb")||null;
-        for(let index=Math.max(0,startIndex);index<tokens.length;){
+        for(let index=Math.max(0,startIndex);index<tokens.length&&index<=endIndex;){
           if(consumed.has(index)){index++;continue;}
           const surface=surfaceAt(index);
           if(candidateSets[index]?.some(finiteVerbReading))break;

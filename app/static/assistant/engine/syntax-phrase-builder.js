@@ -161,8 +161,10 @@
         const participleLimit = Math.max(1, Math.min(8, Number(options.maxParticipleCandidates) || 4));
         for (const base of basePhrases) {
           let attachedCount = 0;
-          for (let participleIndex = base.end + 1;
-            participleIndex < tokens.length && participleIndex <= base.end + 6 && attachedCount < participleLimit; participleIndex++) {
+          const headIndex = base.headIndex ?? base.end;
+          for (let participleIndex = Math.max(0, headIndex - 6);
+            participleIndex < tokens.length && participleIndex <= headIndex + 6 && attachedCount < participleLimit; participleIndex++) {
+            if (overlaps(base, participleIndex, participleIndex)) continue;
             for (const reading of candidateSets[participleIndex]) {
               if (attachedCount >= participleLimit) break;
               const features = reading?.features || {};
@@ -218,9 +220,10 @@
                 animate: base.animate
               });
               if (!phrase) continue;
-              const end = Math.max(participleIndex, ...dependentOptions.map(item => item.end));
+              const end = Math.max(base.end, participleIndex, ...dependentOptions.map(item => item.end));
+              const start = Math.min(base.start, participleIndex, ...dependentOptions.map(item => item.start));
               result.push({
-                ...base, tree: phrase, end,
+                ...base, tree: phrase, start, end,
                 score: base.score + 0.35 + dependentOptions.length * 0.1,
                 participleIndex
               });

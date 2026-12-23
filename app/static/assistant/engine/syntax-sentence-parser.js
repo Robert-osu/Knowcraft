@@ -87,7 +87,7 @@
             const verb = await buildVerb(reading.lemma, grammar, morphology, features);
             if (!verb) continue;
             const subjects = nps.filter(np => np.grammaticalCase === "nominative"
-              && np.end < participleIndex)
+              && (np.end < participleIndex || np.start > participleIndex))
               .map(np => ({ ...np, agreement: agreementScore(np, {
                 tense: "past", number: features.number, gender: features.gender
               }) }))

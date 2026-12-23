@@ -523,7 +523,7 @@
             const members=[grammar.mkAdv(firstReading.lemma)].filter(Boolean);
             const memberIndexes=[index];
             let cursor=index+1, conjunction="и";
-            while(cursor<tokens.length){
+            while(cursor<tokens.length&&cursor<=endIndex){
               let separatorEnd=cursor;
               while(separatorEnd<tokens.length&&surfaceAt(separatorEnd)===",")separatorEnd++;
               let conjunctionIndex=separatorEnd;
@@ -534,6 +534,7 @@
               }else if(separatorEnd!==cursor){
                 break;
               }else break;
+              if(nextIndex>endIndex)break;
               const nextReading=adverbAt(nextIndex);
               if(!nextReading||candidateSets[nextIndex]?.some(finiteVerbReading))break;
               const nextMember=grammar.mkAdv(nextReading.lemma);
@@ -551,7 +552,7 @@
             index=Math.max(index+1,cursor);
             continue;
           }
-          const instrumentalCandidate=nps.filter(np=>np.start===index&&np.grammaticalCase==="instrumental"
+          const instrumentalCandidate=nps.filter(np=>np.start===index&&np.end<=endIndex&&np.grammaticalCase==="instrumental"
             &&isFree(np.start,np.end))
             .sort((left,right)=>right.score-left.score)[0];
           if(instrumentalCandidate&&!grammar.matchesParticipleAgent(instrumentalCandidate.tree)){
@@ -564,7 +565,7 @@
             }
           }
           if(grammar.getPrepositionCases(surface)?.length){
-            const choices=nps.filter(np=>np.start===index+1
+            const choices=nps.filter(np=>np.start===index+1&&np.end<=endIndex
               &&grammar.matchesPreposition(surface,np.grammaticalCase)
               &&isFree(np.start,np.end))
               .sort((left,right)=>right.score-left.score||left.end-right.end);

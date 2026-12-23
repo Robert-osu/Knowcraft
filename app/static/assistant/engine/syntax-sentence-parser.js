@@ -78,54 +78,106 @@
             }
           }
         }
-        // Short passive participles enter the sentence as predicative
-        // complements, not as finite verbs or nominal modifiers.
+        // Short passive participles are predicative complements. They may
+        // occur alone in the present or with finite быть in the past.
         for (let participleIndex = 0; participleIndex < tokens.length; participleIndex++) {
           for (const reading of candidateSets[participleIndex]) {
             const features = reading?.features || {};
             if (reading.partOfSpeech !== "verb" || features.form !== "participle" || !features.short) continue;
             const verb = await buildVerb(reading.lemma, grammar, morphology, features);
             if (!verb) continue;
-            const subjects = nps.filter(np => np.grammaticalCase === "nominative"
-              && (np.end < participleIndex || np.start > participleIndex))
-              .map(np => ({ ...np, agreement: agreementScore(np, {
-                tense: "past", number: features.number, gender: features.gender
-              }) }))
-              .filter(np => np.agreement > -1)
-              .sort((left, right) => right.agreement - left.agreement || right.score - left.score);
-            for (const subject of subjects.slice(0, Math.max(1, Math.min(12, Number(options.maxSubjectCandidates) || 12)))) {
-              const participle = grammar.mkParticiple(verb, {
-                form: features.participleForm,
-                short: true,
-                agreement: { number: features.number, gender: features.gender }
-              });
-              const ap = participle && grammar.mkAP(participle);
-              const complement = ap && grammar.mkComp(ap);
-              const vp = complement && grammar.mkUseComp(complement);
-              const clause = vp && grammar.mkCl(subject.tree, vp, { features: { tense: "present" } });
-              if (!clause) continue;
-              const tense = grammar.mkTense("TPres");
-              const anteriority = grammar.mkAnteriority("ASimul");
-              const temp = tense && anteriority && grammar.mkTTAnt(tense, anteriority);
-              const polarity = grammar.mkPolarity("PPos");
-              const tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
-              if (!tree) continue;
-              const consumed = new Set([participleIndex]);
-              for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
-              const surface = await realizeStructure?.(tree);
-              const coverage = consumed.size / tokens.length;
-              parses.push({
-                id: "participle-" + participleIndex + "-" + reading.lemma + "-" + subject.start,
-                score: Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000,
-                tree, surface: surface || null,
-                roles: [
-                  { role: "subject", tokenStart: subject.start, tokenEnd: subject.end,
-                    lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
-                  { role: "predicative-participle", tokenStart: participleIndex, tokenEnd: participleIndex, lemma: reading.lemma }
-                ],
-                consumedTokenIndexes: [...consumed].sort((left, right) => left - right),
-                unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))
-              });
+            const auxiliaryOptions = [];
+            for (let auxiliaryIndex = Math.max(0, participleIndex - 2); auxiliaryIndex < participleIndex; auxiliaryIndex++) {
+              for (const auxiliaryReading of candidateSets[auxiliaryIndex]) {
+                const auxiliaryFeatures = auxiliaryReading?.features || {};
+                if (auxiliaryReading.partOfSpeech !== "verb" || auxiliaryReading.lemma !== "быть"
+                  || auxiliaryFeatures.tense !== "past") continue;
+                auxiliaryOptions.push({ index: auxiliaryIndex, reading: auxiliaryReading, features: auxiliaryFeatures });
+              }
+            }
+            // Keep the bare present predicate and each licensed past auxiliary
+            // as separate alternatives; the grammar validates agreement.
+            const constructions = [{ auxiliary: null, tense: "present" },
+              ...auxiliaryOptions.map(auxiliary => ({ auxiliary, tense: "past" }))];
+            for (const construction of constructions) {
+              const auxiliary = construction.auxiliary;
+              const auxiliaryGender = auxiliary?.features.gender
+                || (auxiliary ? ({
+                  "был": "masculine", "была": "feminine", "было": "neuter"
+                })[normalize(tokens[auxiliary.index]?.normalized || tokens[auxiliary.index]?.surface)] : null);
+              const auxiliaryNumber = auxiliary?.features.number
+                || (auxiliary && normalize(tokens[auxiliary.index]?.normalized || tokens[auxiliary.index]?.surface) === "были" ? "plural" : null);
+              const predicateAgreement = {
+                tense: construction.tense,
+                ...(auxiliaryGender ? { gender: auxiliaryGender } : {}),
+                ...(auxiliaryNumber ? { number: auxiliaryNumber } : {})
+              };
+              const subjects = nps.filter(np => np.grammaticalCase === "nominative"
+                && (np.end < participleIndex || np.start > participleIndex)
+                && (!auxiliary || !(
+                  np.start <= auxiliary.index && np.end >= auxiliary.index
+                )))
+                .map(np => ({ ...np, agreement: agreementScore(np, {
+                  tense: construction.tense === "past" ? "past" : "present",
+                  number: features.number || auxiliaryNumber,
+                  gender: features.gender || auxiliaryGender
+                }) }))
+                .filter(np => np.agreement > -1)
+                .sort((left, right) => right.agreement - left.agreement || right.score - left.score);
+              for (const subject of subjects.slice(0, Math.max(1, Math.min(12, Number(options.maxSubjectCandidates) || 12)))) {
+                const agentCandidates = reading.features?.participleForm?.startsWith("passive")
+                  ? nps.filter(np => np.grammaticalCase === "instrumental"
+                    && grammar.matchesParticipleAgent(np.tree)
+                    && Math.abs(np.start - participleIndex) <= 4
+                    && !(np.start <= subject.end && np.end >= subject.start)
+                    && (!auxiliary || !(np.start <= auxiliary.index && np.end >= auxiliary.index)))
+                    .sort((left, right) => Math.abs(left.start - participleIndex) - Math.abs(right.start - participleIndex)
+                      || right.score - left.score)
+                  : [];
+                const agents = [null, ...agentCandidates.slice(0, 3)];
+                for (const agent of agents) {
+                  const participle = grammar.mkParticiple(verb, {
+                    form: features.participleForm,
+                    short: true,
+                    agreement: { number: features.number, gender: features.gender },
+                    ...(agent ? { agent: agent.tree } : {})
+                  });
+                  const ap = participle && grammar.mkAP(participle);
+                  const complement = ap && grammar.mkComp(ap);
+                  const vp = complement && grammar.mkUseComp(complement);
+                  const clause = vp && grammar.mkCl(subject.tree, vp, { features: predicateAgreement });
+                  if (!clause) continue;
+                  const tense = grammar.mkTense(construction.tense === "past" ? "TPast" : "TPres");
+                  const anteriority = grammar.mkAnteriority("ASimul");
+                  const temp = tense && anteriority && grammar.mkTTAnt(tense, anteriority);
+                  const polarity = grammar.mkPolarity("PPos");
+                  const tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
+                  if (!tree) continue;
+                  const consumed = new Set([participleIndex]);
+                  for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+                  if (auxiliary) consumed.add(auxiliary.index);
+                  if (agent) for (let index = agent.start; index <= agent.end; index++) consumed.add(index);
+                  const surface = await realizeStructure?.(tree);
+                  const coverage = consumed.size / tokens.length;
+                  parses.push({
+                    id: "participle-" + participleIndex + "-" + reading.lemma + "-" + subject.start
+                      + (auxiliary ? "-aux-" + auxiliary.index : "") + (agent ? "-agent-" + agent.start : ""),
+                    score: Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25
+                      + (auxiliary ? 0.08 : 0) + (agent ? 0.06 : 0)) * 1000) / 1000,
+                    tree, surface: surface || null,
+                    roles: [
+                      { role: "subject", tokenStart: subject.start, tokenEnd: subject.end,
+                        lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
+                      ...(auxiliary ? [{ role: "auxiliary", tokenStart: auxiliary.index, tokenEnd: auxiliary.index, lemma: "быть" }] : []),
+                      { role: "predicative-participle", tokenStart: participleIndex, tokenEnd: participleIndex, lemma: reading.lemma },
+                      ...(agent ? [{ role: "passive-agent", tokenStart: agent.start, tokenEnd: agent.end,
+                        lemma: agent.tree.cn?.head?.lemma || agent.tree.pronoun?.lemma || null }] : [])
+                    ],
+                    consumedTokenIndexes: [...consumed].sort((left, right) => left - right),
+                    unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))
+                  });
+                }
+              }
             }
           }
         }

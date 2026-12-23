@@ -58,18 +58,6 @@
         const features=variant||reading?.features||{};
         return Array.isArray(features.numbers)?features.numbers:[features.number||"singular"];
       }
-      function matchesAgreement(adjective, grammaticalCase, number, gender) {
-        return featureVariants(adjective).some(features=>{
-          const cases=Array.isArray(features.cases)?features.cases:features.case?[features.case]:[];
-          if(cases.length&&!cases.includes(grammaticalCase))return false;
-          const numbers=Array.isArray(features.numbers)?features.numbers:features.number?[features.number]:[];
-          if(numbers.length&&!numbers.includes(number))return false;
-          const genders=Array.isArray(features.genders)?features.genders:features.gender?[features.gender]:[];
-          if(genders.length&&number!=="plural"&&!genders.includes(gender))return false;
-          return true;
-        });
-      }
-    
       async function nounPhrases(tokens, candidateSets, grammar, morphology, options = {}) {
         const result = [];
         const maxModifierVariants = Math.max(1, Math.min(24, Number(options.maxNounPhraseCandidates) || 12));
@@ -87,7 +75,7 @@
                 let modifierPaths = [{ modifiers: [], start: headIndex }];
                 for (let index = headIndex - 1; index >= 0; index--) {
                   const adjectiveReadings = candidateSets[index].filter(item => item.partOfSpeech === "adjective"
-                    && matchesAgreement(item, grammaticalCase, number, gender));
+                    && grammar.matchesAdjectiveAgreement(item, grammaticalCase, number, gender));
                   if (!adjectiveReadings.length) break;
                   const nextPaths = [];
                   for (const path of modifierPaths) {
@@ -473,7 +461,7 @@
               });
             for(const adjectiveIndex of adjectiveIndexes){
               const adjectiveReadings=candidateSets[adjectiveIndex].filter(item=>item.partOfSpeech==="adjective"
-                &&(!subject||matchesAgreement(item,item.features?.case||"nominative",
+                &&(!subject||grammar.matchesAdjectiveAgreement(item,item.features?.case||"nominative",
                   subject.number||"singular",subject.gender||"masculine")));
               for(const adjective of adjectiveReadings){
                 const ap = grammar.mkAP(grammar.mkA(adjective.lemma));
@@ -542,7 +530,7 @@
       }
 
     return Object.freeze({
-      tokenCandidates, featureVariants, readingHasCase, possibleCases, possibleNumbers, matchesAgreement,
+      tokenCandidates, featureVariants, readingHasCase, possibleCases, possibleNumbers,
       nounPhrases, finiteVerbReading, buildVerb, overlaps,
       buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, selectTenseName
     });

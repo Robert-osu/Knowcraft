@@ -37,6 +37,7 @@
   function mkProgrVP(vp) { return vp?.category==="VP" ? node("VP",{...vp,progressive:true,progressiveStrategy:"russian-imperfective-present"}) : null; }
   function mkPrepNP(preposition, nounPhrase) {
     if (preposition?.category !== "Prep" || nounPhrase?.category !== "NP") return null;
+    if (nounPhrase.caseExplicit && nounPhrase.grammaticalCase !== preposition.grammaticalCase) return null;
     return node("Adv", { preposition, phrase: nounPhrase, derivation: "prepositional-adverb" });
   }
   function mkSubj(text) {

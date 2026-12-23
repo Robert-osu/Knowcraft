@@ -46,7 +46,7 @@
                   ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
                       features: { ...subject.tree.features, gender: null }, animate: true }
                   : subject.tree;
-                const clause = grammar.mkCl(subjectTree, vpResult.tree, { punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
+                const clause = grammar.mkCl(subjectTree, vpResult.tree, { features: reading.features, punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
                 if (!clause) continue;
                 const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
                 const anteriority = grammar.mkAnteriority("ASimul");

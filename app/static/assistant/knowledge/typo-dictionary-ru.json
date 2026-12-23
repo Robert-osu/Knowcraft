@@ -6678,6 +6678,240 @@
           }
         }
       }
+    },
+    {
+      "lemma": "возражение",
+      "category": "dialogue-concept",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "исправление",
+      "category": "dialogue-concept",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "уточнение",
+      "category": "dialogue-concept",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "согласие",
+      "category": "dialogue-concept",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "утверждение",
+      "category": "dialogue-concept",
+      "partOfSpeech": "noun",
+      "gender": "neuter",
+      "nounClass": "neuter-e",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "тема",
+      "category": "dialogue-concept",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "nounClass": "feminine-a",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "рассматривать",
+      "category": "dialogue-action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "рассматрива",
+      "pastStem": "рассматрива",
+      "imperativeStem": "рассматривай",
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "object",
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "рассматриваю",
+            "present3sg": "рассматривает",
+            "conjugation": "I",
+            "pastStem": "рассматрива",
+            "imperativeStem": "рассматривай",
+            "derivatives": {
+              "gerundImperfective": "рассматривая",
+              "activePastLemma": "рассматривавший"
+            }
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "рассматривай",
+            "plural": "рассматривайте"
+          }
+        }
+      },
+      "reflexive": false
+    },
+    {
+      "lemma": "учитывать",
+      "category": "dialogue-action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "учитыва",
+      "pastStem": "учитыва",
+      "imperativeStem": "учитывай",
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "object",
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "учитываю",
+            "present3sg": "учитывает",
+            "conjugation": "I",
+            "pastStem": "учитыва",
+            "imperativeStem": "учитывай",
+            "derivatives": {
+              "gerundImperfective": "учитывая",
+              "activePastLemma": "учитывавший"
+            }
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "учитывай",
+            "plural": "учитывайте"
+          }
+        }
+      },
+      "reflexive": false
+    },
+    {
+      "lemma": "принимать",
+      "category": "dialogue-action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "принима",
+      "pastStem": "принима",
+      "imperativeStem": "принимай",
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "object",
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "принимаю",
+            "present3sg": "принимает",
+            "conjugation": "I",
+            "pastStem": "принима",
+            "imperativeStem": "принимай",
+            "derivatives": {
+              "gerundImperfective": "принимая",
+              "activePastLemma": "принимавший"
+            }
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "принимай",
+            "plural": "принимайте"
+          }
+        }
+      },
+      "reflexive": false
+    },
+    {
+      "lemma": "продолжать",
+      "category": "dialogue-action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "продолжа",
+      "pastStem": "продолжа",
+      "imperativeStem": "продолжай",
+      "valency": {
+        "category": "V2",
+        "complements": [
+          {
+            "role": "object",
+            "case": "accusative"
+          }
+        ]
+      },
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "продолжаю",
+            "present3sg": "продолжает",
+            "conjugation": "I",
+            "pastStem": "продолжа",
+            "imperativeStem": "продолжай",
+            "derivatives": {
+              "gerundImperfective": "продолжая",
+              "activePastLemma": "продолжавший"
+            }
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "продолжай",
+            "plural": "продолжайте"
+          }
+        }
+      },
+      "reflexive": false
     }
   ],
   "morphologySchema": {

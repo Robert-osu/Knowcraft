@@ -13,7 +13,7 @@
     morphologyEngine: root.morphologyEngine
   });
   if (!semanticLexicalConstruction) throw new Error("Semantic lexical construction module is unavailable.");
-  const { buildLexicalNode, buildImperativeObjectUtterance } = semanticLexicalConstruction;
+  const { buildTokens, buildLexicalNode, buildImperativeObjectUtterance } = semanticLexicalConstruction;
 
   const semanticIntentResolver = root.SemanticIntentResolver?.create({
     morphologyEngine: root.morphologyEngine,
@@ -86,38 +86,7 @@
 
     await root.morphologyEngine.loadLexicon();
     const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
-    const tokens = [];
-
-    for (const token of lexicalAnalysis.tokens) {
-      const candidates = [];
-      for (const reading of token.readings) {
-        const lexical = await root.morphologyEngine.getLexicalEntry(reading.lemma, reading.partOfSpeech);
-        const grammarNode = buildLexicalNode(reading, lexical);
-        candidates.push({
-          lemma: reading.lemma,
-          partOfSpeech: reading.partOfSpeech,
-          lexicalCategory: lexical?.category || null,
-          locationAttachment: lexical?.locationAttachment ? {
-            acceptsPrepositions: [...(lexical.locationAttachment.acceptsPrepositions || [])]
-          } : null,
-          features: { ...reading.features },
-          communicative: lexical?.communicative ? { ...lexical.communicative } : null,
-          gf: grammarNode
-            ? { category: grammarNode.gfCategory, value: grammarNode.value }
-            : null,
-          gfStatus: grammarNode ? "constructed" : "lexical-only"
-        });
-      }
-      tokens.push({
-        index: token.index,
-        surface: token.surface,
-        normalized: token.normalized,
-        span: { start: token.start, end: token.end },
-        unknown: token.unknown,
-        ambiguous: token.ambiguous,
-        candidates
-      });
-    }
+    const tokens = await buildTokens(lexicalAnalysis);
 
     const semanticSyntax = await semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, root.conversationMemory?.getContext?.() || {}
@@ -148,13 +117,9 @@
       standaloneSpeechAct, options, text
     });
     const { relatedTurns, syntaxResult, semanticMessage } = semanticMessageBuild;
-    if (pendingPromptResponse) {
-      root.conversationMemory?.resolvePendingPrompt?.({
-        promptTimestamp: pendingPrompt.turnTimestamp,
-        responseTurn: latestTurn?.timestamp,
-        relation: discourse.contextRelation
-      });
-    }
+    semanticDialogueResolution.commitPromptResponse({
+      pendingPromptResponse, pendingPrompt, latestTurn, discourse
+    });
 
     const result = {
       schema: "knowcraft.semantic-analysis",

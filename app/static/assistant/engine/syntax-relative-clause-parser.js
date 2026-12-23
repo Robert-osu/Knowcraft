@@ -280,6 +280,7 @@
                 &&String(token.surface||token.normalized||"").trim()===","
                 &&["где","куда","откуда","когда","почему","зачем","как"].includes(words[index+1]));
           
+              let deferredRelativeFallback=null;
               if(!hasRelativeAdverbialSegment&&relativeCommaIndex>0&&relativeCommaIndex+2<tokens.length&&relativeForms[words[relativeCommaIndex+1]]?.case==="nominative"){
                 const mainLattice=sliceLattice(lattice,0,relativeCommaIndex);
                 const mainResult=await parse(mainLattice,nestedOptions);
@@ -417,7 +418,7 @@
                     });
                     if(unresolved.length>=maxParses)break;
                   }
-                  return{type:"SyntaxParse",version:1,status:"partial",parses:unresolved,
+                  deferredRelativeFallback={type:"SyntaxParse",version:1,status:"partial",parses:unresolved,
                     diagnostics:["relative-clause-unresolved"],latticeVersion:lattice.version};
                 }
               }
@@ -497,15 +498,18 @@
                 return infos.sort((a,b)=>(b.relativeParse.score||0)-(a.relativeParse.score||0)
                   ||b.consumed.length-a.consumed.length);
               }
-              function combineRelativeInfoGroups(groups,maxParses) {
+              function combineRelativeInfoGroups(groups,maxParses,isCompatible=()=>true) {
                 const limit=Math.max(maxParses,Math.min(48,maxParses*4));
                 let states=[{infos:[],score:0,consumed:[]}];
                 for(const group of groups){
                   if(!group?.length)return [];
                   const expanded=[];
-                  for(const state of states)for(const candidate of group)expanded.push({
-                    infos:[...state.infos,candidate],score:state.score+(candidate.relativeParse.score||0),
-                    consumed:[...state.consumed,...candidate.consumed]});
+                  for(const state of states)for(const candidate of group){
+                    const infos=[...state.infos,candidate];
+                    if(!isCompatible(infos))continue;
+                    expanded.push({infos,score:state.score+(candidate.relativeParse.score||0),
+                      consumed:[...state.consumed,...candidate.consumed]});
+                  }
                   const unique=new Map();
                   for(const state of expanded){
                     const key=JSON.stringify(state.infos.map(info=>[info.segment.markerIndex,info.relativeKind,
@@ -528,6 +532,33 @@
                 return true;
               }
 
+              // Комбинации строятся отдельно для каждого антецедента.
+              // Несовместимые состояния отбрасываются до beam pruning.
+              function buildCompatibleRelativeChains(mainTree,groups,maxParses) {
+                if(!groups?.length||!groups[0]?.length)return [];
+                const chains=[];
+                for(const first of groups[0]){
+                  const form=relativeForms[first.marker];
+                  const genders=form?.genders||(form?.gender?[form.gender]:[]);
+                  const expected=expectedHeadsByType[relativeAdverbTypes[first.marker]];
+                  const constraints=first.relativeNP
+                    ?{number:first.relativeNP.agreement?.number||"singular",gender:first.relativeNP.agreement?.gender||null,
+                      grammaticalCase:first.relativeNP.grammaticalCase,animate:first.relativeNP.animate}
+                    :first.relativeKind==="subject"
+                      ?{number:form?.number||"singular",genders}
+                      :{expectedHeads:expected};
+                  const targets=rankAntecedents(resolveAntecedents(mainTree,constraints),[first],
+                    expectedHeadsByType,relativeAdverbTypes);
+                  for(const target of targets){
+                    if(!relativeInfoCompatibleWithAntecedent(first,target))continue;
+                    const combinations=combineRelativeInfoGroups([[first],...groups.slice(1)],maxParses,
+                      infos=>infos.every(info=>relativeInfoCompatibleWithAntecedent(info,target)));
+                    for(const relativeInfos of combinations)chains.push({target,relativeInfos});
+                  }
+                }
+                return chains;
+              }
+
               const relativeSegments=relativeCommaIndex>0
                 ?collectRelativeSegments(tokens,words,relativeCommaIndex+1,isRelativeChainMarker).segments
                 :[];
@@ -541,18 +572,9 @@
                   const candidates=await buildRelativeInfoCandidates(segment,words[segment.markerIndex],{objectBase:"markerIndex"});
                   if(!candidates.length){relativeInfoGroups.length=0;break;}relativeInfoGroups.push(candidates);
                 }
-                const relativeCombinations=combineRelativeInfoGroups(relativeInfoGroups,maxParses);
-                for(const mainParse of mainParses)for(const relativeInfos of relativeCombinations){
-                  if(!relativeInfos.length)continue;
-                  const mainTree=mainParse.tree,first=relativeInfos[0],form=relativeForms[first.marker];
-                  const genders=form?.genders||(form?.gender?[form.gender]:[]);
-                  const expected=expectedHeadsByType[relativeAdverbTypes[first.marker]];
-                  const targets=rankAntecedents(resolveAntecedents(mainTree,first.relativeNP
-                    ?{number:first.relativeNP.agreement?.number||"singular",gender:first.relativeNP.agreement?.gender||null,
-                      grammaticalCase:first.relativeNP.grammaticalCase,animate:first.relativeNP.animate}
-                    :first.relativeKind==="subject"?{number:form?.number||"singular",genders}:{expectedHeads:expected}),
-                    relativeInfos,expectedHeadsByType,relativeAdverbTypes);
-                  for(const target of targets.filter(item=>relativeInfos.every(info=>relativeInfoCompatibleWithAntecedent(info,item)))){
+                for(const mainParse of mainParses){
+                  const compatibleRelativeChains=buildCompatibleRelativeChains(mainParse.tree,relativeInfoGroups,maxParses);
+                  for(const {target,relativeInfos} of compatibleRelativeChains){
                     let enriched=target.np,attached=0,score=mainParse.score||0;
                     const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
                     for(const info of relativeInfos){
@@ -598,18 +620,9 @@
                   const candidates=await buildRelativeInfoCandidates(segment,words[segment.pronounIndex],{objectBase:"pronounIndex"});
                   if(!candidates.length){relativeInfoGroups.length=0;break;}relativeInfoGroups.push(candidates);
                 }
-                const relativeCombinations=combineRelativeInfoGroups(relativeInfoGroups,maxParses);
-                for(const mainParse of mainParses)for(const relativeInfos of relativeCombinations){
-                  if(!relativeInfos.length)continue;
-                  const mainTree=mainParse.tree,first=relativeInfos[0],form=relativeForms[first.marker];
-                  const genders=form?.genders||(form?.gender?[form.gender]:[]);
-                  const expected=expectedHeadsByType[relativeAdverbTypes[first.marker]];
-                  const targets=rankAntecedents(resolveAntecedents(mainTree,first.relativeNP
-                    ?{number:first.relativeNP.agreement?.number||"singular",gender:first.relativeNP.agreement?.gender||null,
-                      grammaticalCase:first.relativeNP.grammaticalCase,animate:first.relativeNP.animate}
-                    :first.relativeKind==="subject"?{number:form?.number||"singular",genders}:{expectedHeads:expected}),
-                    relativeInfos,expectedHeadsByType,relativeAdverbTypes);
-                  for(const target of targets.filter(item=>relativeInfos.every(info=>relativeInfoCompatibleWithAntecedent(info,item)))){
+                for(const mainParse of mainParses){
+                  const compatibleRelativeChains=buildCompatibleRelativeChains(mainParse.tree,relativeInfoGroups,maxParses);
+                  for(const {target,relativeInfos} of compatibleRelativeChains){
                     let enriched=target.np,attached=0,score=mainParse.score||0;
                     const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
                     for(const info of relativeInfos){
@@ -644,7 +657,7 @@
                 }
               }
 
-      return null;
+      return deferredRelativeFallback;
     }
     return Object.freeze({parseRelativeClauses});
   }

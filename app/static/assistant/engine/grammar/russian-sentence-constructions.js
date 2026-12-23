@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  root.createRussianSentenceConstructions = ({ node, normalizeFeatures, mergeFeatures, mkV, mkVP, mkVPSlashPrep, mkSlashV2a, mkComplSlash, interpretAdverbialClause }) => {
+  root.createRussianSentenceConstructions = ({ node, normalizeFeatures, mergeFeatures, mkV, mkVP, mkVPSlashPrep, mkSlashV2a, mkComplSlash, interpretAdverbialClause, matchesShortParticipleAgreement }) => {
   const GF_TENSES = Object.freeze({ TPres: "present", TPast: "past", TFut: "future", TCond: "conditional" });
   function mkTense(name) { return Object.prototype.hasOwnProperty.call(GF_TENSES,name) ? node("Tense",{name,tense:GF_TENSES[name]}) : null; }
   function mkAnteriority(name) { return ["ASimul","AAnter"].includes(name) ? node("Ant",{name,anteriority:name==="AAnter"?"anterior":"simultaneous"}) : null; }
@@ -242,6 +242,11 @@
     if (predicate.category === "ConjVP" && !subject) return null;
     if (predicate.category === "VP" && !subject && predicate.mood !== "imperative") return null;
     if (subject?.category === "NP" && scoreSubjectPredicateAgreement(subject, { ...(predicate?.features || {}), ...(options.features || {}) }) <= -1) return null;
+    const predicativeParticiple = predicate.category === "Comp" && predicate.complement?.category === "AP"
+      ? (predicate.complement.members || []).find(item => item?.category === "Participle" && item.short)
+      : null;
+    if (predicativeParticiple && (typeof matchesShortParticipleAgreement !== "function"
+      || !matchesShortParticipleAgreement(predicativeParticiple, subject?.agreement || {}))) return null;
     const features = mergeFeatures(
       predicate?.features,
       options.features,

@@ -22,7 +22,7 @@
   });
   if (!semanticIntentResolver) throw new Error("Semantic intent resolver module is unavailable.");
   const {
-    loadGameConcepts, resolveArgumentConstraint, detectAgentDirective,
+    resolveArgumentConstraint, detectAgentDirective,
     detectStandaloneStopDirective, detectStandaloneGameDirective, buildIntentContract
   } = semanticIntentResolver;
 
@@ -65,7 +65,7 @@
   });
   if (!semanticParseResolution) throw new Error("Semantic parse resolution module is unavailable.");
   const {
-    normalizeCoreRoleAssignment, coreRoleSignature, resolveContextualParseAlternatives
+    normalizeCoreRoleAssignment, resolveContextualParseAlternatives
   } = semanticParseResolution;
   const semanticSyntaxIntegration = root.SemanticSyntaxIntegration?.create({
     morphologyEngine: root.morphologyEngine,

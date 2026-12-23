@@ -31,6 +31,9 @@
   }
   const dialogueSession = getDialogueSession();
   let persistenceAvailable = null;
+  let activeDialogueActivityId = null;
+  let activeDialogueActivityPromise = null;
+  let lastDialogueActivityId = null;
   function persistTurn(turn) {
     const turnId = globalThis.crypto?.randomUUID?.() || (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2));
     fetch("/api/assistant/dialogue-memory/turn", {
@@ -45,7 +48,58 @@
       persistenceAvailable = false;
       console.error("[Knowcraft assistant] Could not persist dialogue turn:", error);
     });
+    return turnId;
   }
+
+  async function beginDialogueActivity(turn) {
+    const previousPromise = activeDialogueActivityPromise;
+    const previousId = activeDialogueActivityId;
+    activeDialogueActivityId = null;
+    activeDialogueActivityPromise = null;
+    lastDialogueActivityId = null;
+    if (previousId || previousPromise) {
+      const id = previousId || await previousPromise;
+      if (id) root.agentAwareness?.recordActivityEvent?.(id, "superseded-by-new-message", {
+        status: "interrupted", context: { reason: "new-player-message", next_turn_id: turn.id }
+      }).catch(() => {});
+    }
+    if (!root.agentAwareness?.startActivity) return null;
+    const promise = root.agentAwareness.startActivity({
+      action_type: "dialogue-turn", initiator: "player",
+      goal: "Понять исправленное сообщение игрока, определить его смысл и подготовить ответ или действие.",
+      context: { session_id: dialogueSession, turn_id: turn.id, topic: turn.topic, message_length: turn.text.length },
+      provenance: { channel: "dialogue", source_type: "dialogue-turn", session_id: dialogueSession, speaker: "player" }
+    }).then(activity => {
+      activeDialogueActivityId = activity.id;
+      lastDialogueActivityId = activity.id;
+      return activity.id;
+    }).catch(error => { console.warn("[Knowcraft dialogue memory] Activity start failed:", error); return null; });
+    activeDialogueActivityPromise = promise;
+    const id = await promise;
+    if (id) await root.agentAwareness.recordActivityEvent(id, "player-message-recorded", {
+      progress: { turn_id: turn.id, topic: turn.topic, message_length: turn.text.length }
+    }).catch(() => {});
+    return id;
+  }
+  async function recordDialogueActivityEvent(eventType, payload = {}) {
+    const pending = activeDialogueActivityPromise;
+    const id = activeDialogueActivityId || (pending ? await pending : null);
+    if (!id || !root.agentAwareness?.recordActivityEvent) return null;
+    return root.agentAwareness.recordActivityEvent(id, eventType, payload).catch(error => {
+      console.warn("[Knowcraft dialogue memory] Activity event failed:", error); return null;
+    });
+  }
+  async function finishDialogueActivity(turn, result = {}) {
+    await recordDialogueActivityEvent("assistant-response", {
+      status: "completed", result: { assistant_turn_id: turn.id, response_length: turn.text.length,
+        response_act: result.act || "answer", topic: turn.topic }
+    });
+    lastDialogueActivityId = activeDialogueActivityId || lastDialogueActivityId;
+    activeDialogueActivityId = null;
+    activeDialogueActivityPromise = null;
+  }
+  function getCurrentActivityId() { return activeDialogueActivityId || lastDialogueActivityId || null; }
+
   const ready = fetch("/api/assistant/dialogue-memory?session_id=" + encodeURIComponent(dialogueSession), {
     credentials: "same-origin"
   }).then(response => {
@@ -285,8 +339,8 @@ function bindTaskPrompt(turn, act) {
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
     const turn = { role, text: value, topic: metadata.topic || currentTopic || null, timestamp: ++sequence, createdAt: new Date().toISOString() };
+    turn.id = persistTurn(turn);
     turns.push(turn);
-    persistTurn(turn);
     if (role === "user" && pendingPrompt && lastAssistantAct?.timestamp === pendingPrompt.turnTimestamp) {
       pendingPrompt.candidateTurn = turn.timestamp;
       pendingPrompt.candidateText = value;
@@ -301,9 +355,11 @@ function bindTaskPrompt(turn, act) {
         ? "offer" : /\?\s*$/.test(value) ? "question" : "answer");
       lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
       if (act === "question") bindTaskPrompt(turn, lastAssistantAct);
+      finishDialogueActivity(turn, { act }).catch(() => {});
     }
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") {
+      beginDialogueActivity(turn).catch(() => {});
       extractUserFacts(value, turn.timestamp);
       extractPersonalEvents(value, turn.timestamp, turn.createdAt);
       root.dialogueKnowledge?.submitDialogueClaims?.(turn, [...facts.values()], dialogueSession);
@@ -469,8 +525,29 @@ function bindTaskPrompt(turn, act) {
     }] };
   }
 
+
+  window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
+    const analysis = event.detail?.analysis;
+    if (!analysis) return;
+    recordDialogueActivityEvent("semantic-analysis-completed", { progress: {
+      request_id: event.detail?.requestId ?? null,
+      speech_act: analysis.discourse?.speechAct || analysis.message?.interpretation?.speechAct || null,
+      syntax_status: analysis.message?.syntax?.status || analysis.syntax?.status || null,
+      intent_type: analysis.dialogueIntent?.type || analysis.intent?.type || null,
+      action: analysis.intent?.action || null
+    } }).catch(() => {});
+  });
+  window.addEventListener("knowcraft:assistant-semantic-analysis-error", event => {
+    recordDialogueActivityEvent("semantic-analysis-failed", { error: String(event.detail?.error || event.detail?.message || "semantic-analysis-error") }).catch(() => {});
+  });
+  window.addEventListener("knowcraft:assistant-turn-complete", event => {
+    if (!activeDialogueActivityId && !activeDialogueActivityPromise) return;
+    recordDialogueActivityEvent("turn-completed-without-spoken-response", {
+      status: "completed", result: { request_id: event.detail?.requestId ?? null, response_suppressed: true }
+    }).then(() => { activeDialogueActivityId = null; activeDialogueActivityPromise = null; }).catch(() => {});
+  });
   root.conversationMemory = Object.freeze({
-    ready, addTurn, getContext, getSummary, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
+    ready, addTurn, getContext, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
     resolvePendingPrompt, resolveTopicReturn,
     setPendingTask(task) {
       if (!task || typeof task !== "object" || !task.id || !task.intent) { pendingTask = null; return null; }

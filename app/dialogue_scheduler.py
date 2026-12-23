@@ -12,6 +12,7 @@ from sqlalchemy import String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, SessionLocal, get_db
+from .assistant_activity import AssistantActivity, AssistantActivityEvent
 from .knowledge_graph import (GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision, run_relational_inference)
 from .thought_scheduler import ThoughtScheduler
 from .logic_engine import explain_formula
@@ -584,6 +585,94 @@ def enqueue_dialogue_evidence(
     }
 
 
+def _tracked_background_step(action_type: str, goal: str, step):
+    """Persist each bounded server-side thought task and its batch progress."""
+    state = {"activity_id": None, "batch_count": 0}
+
+    def run() -> bool:
+        if action_type == "dialogue-inbox":
+            with SessionLocal() as check_db:
+                pending = check_db.scalar(select(DialogueInbox.id).where(DialogueInbox.state == "pending").limit(1))
+            if pending is None:
+                return True
+        stamp = now_iso()
+        if not state["activity_id"]:
+            activity_id = str(uuid.uuid4())
+            with SessionLocal() as db:
+                db.add(AssistantActivity(
+                    id=activity_id, action_type=action_type, initiator="scheduler",
+                    status="running", goal=goal, context_json=dump_json({"scheduler": "server", "batch_count": 0}),
+                    result_json="{}", error_text="",
+                    provenance_json=dump_json({"source_type": "scheduled-thought-process"}),
+                    started_at=stamp, updated_at=stamp,
+                ))
+                db.add(AssistantActivityEvent(
+                    event_key=activity_id + ":started", activity_id=activity_id,
+                    event_type="started", status="running",
+                    payload_json=dump_json({"goal": goal, "scheduler": "server"}), occurred_at=stamp,
+                ))
+                db.commit()
+            state["activity_id"] = activity_id
+            state["batch_count"] = 0
+        activity_id = state["activity_id"]
+        try:
+            complete = bool(step())
+        except Exception as error:
+            failed_at = now_iso()
+            with SessionLocal() as db:
+                activity = db.get(AssistantActivity, activity_id)
+                if activity is not None:
+                    activity.status = "failed"
+                    activity.error_text = str(error)[:3000]
+                    activity.updated_at = failed_at
+                    activity.finished_at = failed_at
+                    db.add(AssistantActivityEvent(
+                        event_key=activity_id + ":failed:" + str(uuid.uuid4()), activity_id=activity_id,
+                        event_type="failed", status="failed",
+                        payload_json=dump_json({"error": str(error)[:3000]}), occurred_at=failed_at,
+                    ))
+                    db.commit()
+            state["activity_id"] = None
+            raise
+        state["batch_count"] += 1
+        finished_at = now_iso()
+        with SessionLocal() as db:
+            activity = db.get(AssistantActivity, activity_id)
+            if activity is not None:
+                activity.status = "completed" if complete else "running"
+                activity.updated_at = finished_at
+                if complete:
+                    activity.finished_at = finished_at
+                result_row = db.scalar(select(ThoughtResult).order_by(ThoughtResult.created_at.desc(), ThoughtResult.id.desc()).limit(1))
+                result = {"batch_count": state["batch_count"], "step_complete": complete}
+                if result_row is not None and result_row.created_at >= stamp:
+                    raw_result = load_json(result_row.result_json, {})
+                    result["thought_result_id"] = result_row.id
+                    result["thought_result_summary"] = {
+                        key: raw_result[key] for key in (
+                            "task", "state", "claims_received", "new_derivations",
+                            "rounds", "completed_at", "automatic_changes"
+                        ) if key in raw_result
+                    }
+                    if isinstance(raw_result.get("summary"), dict):
+                        result["thought_result_summary"]["summary"] = raw_result["summary"]
+                activity.result_json = dump_json(result)
+                db.add(AssistantActivityEvent(
+                    event_key=activity_id + ":batch:" + str(state["batch_count"]),
+                    activity_id=activity_id,
+                    event_type="batch-completed" if complete else "batch-progress",
+                    status="completed" if complete else "running",
+                    payload_json=dump_json(result), occurred_at=finished_at,
+                ))
+                db.commit()
+        if complete:
+            state["activity_id"] = None
+            state["batch_count"] = 0
+        return complete
+
+    return run
+
+
 def process_one_claim_batch() -> bool:
     """Persist claims and the exact structured outcome of this background step."""
     with SessionLocal() as db:
@@ -736,7 +825,7 @@ def process_graph_maintenance_batch() -> bool:
 async def run_thought_scheduler():
     """Single process owner; restart resumes pending inbox entries and periodic work."""
     scheduler = ThoughtScheduler()
-    scheduler.submit("dialogue-inbox", process_one_claim_batch, priority=100)
+    scheduler.submit("dialogue-inbox", _tracked_background_step("dialogue-inbox", "Обработать очередь утверждений из диалога.", process_one_claim_batch), priority=100)
     now = time.monotonic()
     next_inference_at = now + 300.0
     next_maintenance_at = now + 86400.0
@@ -744,13 +833,13 @@ async def run_thought_scheduler():
         try:
             await asyncio.to_thread(scheduler.tick)
             if "dialogue-inbox" not in scheduler.pending:
-                scheduler.submit("dialogue-inbox", process_one_claim_batch, priority=100)
+                scheduler.submit("dialogue-inbox", _tracked_background_step("dialogue-inbox", "Обработать очередь утверждений из диалога.", process_one_claim_batch), priority=100)
             now = time.monotonic()
             if now >= next_inference_at and "relational-inference" not in scheduler.pending:
-                scheduler.submit("relational-inference", process_relational_inference_batch, priority=-1)
+                scheduler.submit("relational-inference", _tracked_background_step("relational-inference", "Выполнить ограниченный поиск логических следствий в графе знаний.", process_relational_inference_batch), priority=-1)
                 next_inference_at = now + 300.0
             if now >= next_maintenance_at and "knowledge-graph-maintenance" not in scheduler.pending:
-                scheduler.submit("knowledge-graph-maintenance", process_graph_maintenance_batch, priority=-2)
+                scheduler.submit("knowledge-graph-maintenance", _tracked_background_step("knowledge-graph-maintenance", "Проверить целостность и качество графа знаний.", process_graph_maintenance_batch), priority=-2)
                 next_maintenance_at = now + 86400.0
         except Exception:
             logger.exception("Background thought processing failed; retrying")

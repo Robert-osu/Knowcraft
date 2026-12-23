@@ -37,7 +37,7 @@
     const hasHelpVerb = lemmas.has("помочь") || lemmas.has("помогать");
     const startsWithInterrogative = /^(?:а )?(?:как|чем|в чем|с чем|какую|какая|какой)(?: |$)/u.test(text);
     return (hasHelpNoun && startsWithInterrogative)
-      || (hasHelpVerb && /^(?:а )?(?:чем|с чем|в чем)(?: ты )?(?:можешь |можете )?(?:помочь|помогать)$/u.test(text));
+      || (hasHelpVerb && /^(?:а )?(?:чем|с чем|в чем)(?: .*)?$/u.test(text));
   }
 
   function resolve({ text, tokens = [] } = {}) {

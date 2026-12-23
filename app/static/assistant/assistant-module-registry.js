@@ -43,7 +43,7 @@
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-1", "dialogue"],
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-2-context-conditions", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-2-composed-reasoning", "dialogue"],
-    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-5-grounded-composition", "dialogue"],
+    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-6-typed-social-propositions", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-1", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-3", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-candidate-ranking-3", "input"],

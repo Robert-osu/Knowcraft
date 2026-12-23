@@ -27,8 +27,18 @@
     mkPN, mkUsePN
   } = grammarNames;
 
+  const grammarAdverbials = root.createRussianGrammarAdverbials({
+    node, normalize, validCase, realizeNP, interpretAdverbialClause
+  });
+  const {
+    getPrepositionCases, matchesPreposition, matchesPrepositionForm, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
+    mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
+    mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
+  } = grammarAdverbials;
+
   const grammarNominals = root.createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES,
+    getPrepositionCases, matchesPrepositionForm
   });
   const {
     getPersonalPronounForm, loadNounValencyLexicon, getRelationalNoun,
@@ -63,15 +73,6 @@
 
   const grammarClauses = root.createRussianGrammarClauses({ node, normalize });
   const { mkAdvCl, resolveTemporalRelation, resolveConditionalType, resolveDiscourseRelation, resolveClauseRelation, resolveComparisonRelation, resolveResultRelation, interpretAdverbialClause } = grammarClauses;
-  const grammarAdverbials = root.createRussianGrammarAdverbials({
-    node, normalize, validCase, realizeNP, interpretAdverbialClause
-  });
-  const {
-    getPrepositionCases, matchesPreposition, matchesPrepositionForm, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
-    mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
-    mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
-  } = grammarAdverbials;
-
   const grammarUtterances = root.createRussianGrammarUtterances({ node });
   const {
     mkInterj, mkUttS, mkUttQS, mkUttImp, mkUttIP, mkUttIAdv, mkUttNP, mkUttAdv,

@@ -97,7 +97,7 @@
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=action-state-2", "execution"],
-    ["google-tts", "engine/google-tts.js?v=local-baya-tts-2", "speech"],
+    ["tts-client", "engine/tts-client.js?v=server-tts-client-1", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-2", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-3", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-2", "integration"],
@@ -147,18 +147,6 @@
       owner: null,
       loading: "не включён в основной порядок; публичный контракт и потребители требуют сверки"
     },
-    {
-      id: "baya-tts",
-      src: "/static/assistant/engine/baya-tts.js",
-      owner: null,
-      loading: "не входит в основной порядок загрузки; статус интеграции требует отдельной сверки"
-    },
-    {
-      id: "browser-tts",
-      src: "/static/assistant/engine/browser-tts.js",
-      owner: null,
-      loading: "не входит в основной порядок загрузки; статус интеграции требует отдельной сверки"
-    }
   ];
 
   const dataAssets = [

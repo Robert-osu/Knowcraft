@@ -191,15 +191,6 @@
         });
       }
     
-      function agreementScore(subject, features) {
-        const f = features || {}, a = subject.tree.agreement || {};
-        if (f.number && a.number && f.number !== a.number) return -100;
-        if (f.person && a.person && Number(f.person) !== Number(a.person)) return -100;
-        if (f.tense === "past" && f.gender && a.gender && f.gender !== a.gender) return -100;
-        return (f.number && a.number ? 1 : 0) + (f.person && a.person ? 0.8 : 0)
-          + (f.gender && a.gender && f.tense === "past" ? 0.5 : 0);
-      }
-    
       function overlaps(np, start, end) { return np.start <= end && np.end >= start; }
       async function buildInfinitiveVPs(readings, index, tokens, candidateSets, nps, subject, blocked, grammar, morphology, lattice, options, depth = 0) {
         if (depth > 3) return [];
@@ -552,7 +543,7 @@
 
     return Object.freeze({
       tokenCandidates, featureVariants, readingHasCase, possibleCases, possibleNumbers, matchesAgreement,
-      nounPhrases, finiteVerbReading, buildVerb, agreementScore, overlaps,
+      nounPhrases, finiteVerbReading, buildVerb, overlaps,
       buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, selectTenseName
     });
   }

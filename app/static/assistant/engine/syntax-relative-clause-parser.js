@@ -14,16 +14,38 @@
         reading?.partOfSpeech==="verb" && reading.features?.form==="participle" && reading.features?.short!==true));
     }
 
-    async function attachTrailingParticiples({tokens,mainParse,target,startIndex,grammar,options}) {
+    // Единственная точка присоединения именных модификаторов.
+    // Тип конструкции сохраняется: RCl остаётся относительным придаточным,
+    // Participle — причастием; порядок задаётся порядком вызовов.
+    function attachNominalModifier(np,modifier,grammar) {
+      if(!np||!modifier||!grammar)return null;
+      if(modifier.kind==="relative")return grammar.mkRelNP(np,modifier.value)||null;
+      if(modifier.kind==="participle"){
+        if(np.cn?.category==="CN"){
+          const cn=grammar.mkModCN(np.cn,modifier.value);
+          return cn&&grammar.mkNP(cn,{
+            grammaticalCase:np.grammaticalCase,
+            number:np.agreement?.number,
+            gender:np.agreement?.gender,
+            animate:np.animate
+          });
+        }
+        return {...np,postModifiers:Object.freeze([...(np.postModifiers||[]),modifier.value])};
+      }
+      return null;
+    }
+
+    async function attachTrailingParticiples({tokens,mainParse,target,baseNP,startIndex,grammar,options}) {
       if(startIndex<0||typeof nounPhrases!=="function"||typeof getMorphology!=="function")return null;
       const morphology=getMorphology();
-      if(!morphology||!target?.np)return null;
+      const base=baseNP||target?.np;
+      if(!morphology||!base)return null;
       const candidateSets=tokens.map(tokenCandidates);
       const phrases=await nounPhrases(tokens,candidateSets,grammar,morphology,options);
-      const headLemma=target.np.cn?.head?.lemma;
+      const headLemma=base.cn?.head?.lemma;
       if(!headLemma)return null;
       const consumed=new Set(mainParse.consumedTokenIndexes||[]);
-      const agreement=target.np.agreement||{};
+      const agreement=base.agreement||{};
       const candidates=phrases.filter(candidate=>candidate.participleIndex>=startIndex
         &&consumed.has(candidate.headIndex)
         &&candidate.tree?.cn?.head?.lemma===headLemma
@@ -31,7 +53,7 @@
         &&(!agreement.gender||(candidate.tree.agreement?.gender||candidate.gender)===agreement.gender)
         &&(candidate.tree.cn.postModifiers||[]).some(modifier=>modifier?.category==="Participle"))
         .sort((left,right)=>left.participleIndex-right.participleIndex||right.score-left.score);
-      let enriched=target.np;
+      let enriched=base;
       const consumedIndexes=new Set();
       let attached=0;
       for(const candidate of candidates){
@@ -39,18 +61,7 @@
         if(!modifier)continue;
         const modifierIndex=candidate.participleIndex;
         if(consumedIndexes.has(modifierIndex))continue;
-        let next=null;
-        if(enriched.cn?.category==="CN"){
-          const cn=grammar.mkModCN(enriched.cn,modifier);
-          next=cn&&grammar.mkNP(cn,{
-            grammaticalCase:enriched.grammaticalCase,
-            number:enriched.agreement?.number,
-            gender:enriched.agreement?.gender,
-            animate:enriched.animate
-          });
-        }else{
-          next={...enriched,postModifiers:Object.freeze([...(enriched.postModifiers||[]),modifier])};
-        }
+        const next=attachNominalModifier(enriched,{kind:"participle",value:modifier},grammar);
         if(!next)continue;
         enriched=next;attached++;
         for(let index=modifierIndex;index<=candidate.end;index++)consumedIndexes.add(index);
@@ -193,7 +204,7 @@
                     const temp=grammar.mkTTAnt(grammar.mkTense(tenseName),grammar.mkAnteriority(features.anteriority==="anterior"?"AAnter":"ASimul"));
                     const polarity=grammar.mkPolarity(features.polarity==="negative"?"PNeg":"PPos");
                     const relativeSentence=temp&&polarity?grammar.mkUseRCl(temp,polarity,relativeClause):null;
-                    const nextEnriched=relativeSentence?grammar.mkRelNP(enriched,relativeSentence):null;
+                    const nextEnriched=relativeSentence?attachNominalModifier(enriched,{kind:"relative",value:relativeSentence},grammar):null;
                     if(!nextEnriched)break;
                     enriched=nextEnriched;attached++;
                     consumed.push(segment.commaBefore,segment.pronounIndex,
@@ -382,7 +393,7 @@
                       let enriched=target.np,attached=0,score=mainParse.score||0;
                       const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
                       for(const info of relativeInfos){
-                        const next=grammar.mkRelNP(enriched,info.rs);
+                        const next=attachNominalModifier(enriched,{kind:"relative",value:info.rs},grammar);
                         if(!next)break;
                         enriched=next;attached++;score+=info.relativeParse.score||0;
                         consumed.push(info.segment.commaBefore,info.segment.markerIndex,
@@ -576,7 +587,7 @@
                     let enriched=target.np,attached=0,score=mainParse.score||0;
                     const consumed=[...(mainParse.consumedTokenIndexes||[])],roles=[...(mainParse.roles||[])];
                     for(const info of relativeInfos){
-                      const next=grammar.mkRelNP(enriched,info.rs);
+                      const next=attachNominalModifier(enriched,{kind:"relative",value:info.rs},grammar);
                       if(!next)break;
                       enriched=next;attached++;score+=info.relativeParse.score||0;
                       consumed.push(info.segment.commaBefore,info.segment.pronounIndex,
@@ -589,7 +600,7 @@
                     }
                     if(attached!==relativeInfos.length)continue;
                     const trailingAttachment=trailingParticipleComma>=0
-                      ?await attachTrailingParticiples({tokens,mainParse,target,startIndex:trailingParticipleComma+1,grammar,options})
+                      ?await attachTrailingParticiples({tokens,mainParse,target,baseNP:enriched,startIndex:trailingParticipleComma+1,grammar,options})
                       :null;
                     if(trailingAttachment){
                       enriched=trailingAttachment.np;

@@ -481,6 +481,8 @@
         for (const record of plans.slice(-12)) {
           const plan = record.verification_plan;
           const baseline = new Set(plan.baseline_fact_ids || []);
+          // Without concrete baseline fact IDs, old claims cannot be distinguished from new observations.
+          if (!baseline.size) continue;
           const fresh = claims.filter(claim => claim.fact_id && !baseline.has(claim.fact_id)
             && !alreadyCompared.has(claim.fact_id)
             && (plan.required_channels || []).includes(claim.source?.channel));

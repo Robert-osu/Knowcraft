@@ -296,13 +296,24 @@
     if (task && taskId) {
       if (activeGameTaskKey !== taskId) {
         activeGameTaskKey = taskId; activeGameActivityId = null;
-        activeGameActivityPromise = startActivity({
-          action_type: clean(task.action || "game-agent-task", 80), initiator: "assistant",
-          goal: "Выполнить игровую задачу Комплекса: " + clean(task.action || "действие", 100),
-          context: { task_id: taskId, task, initial_status: status },
-          provenance: { channel: "game-observation", source_type: "agent-task", author: "Комплекс" }
-        }).then(activity => { activeGameActivityId = activity.id; return activity.id; }).catch(error => {
-          console.warn("[Knowcraft activity memory] Could not start game activity:", error); activeGameTaskKey = null; return null;
+        activeGameActivityPromise = (async () => {
+          const actionType = clean(task.action || "game-agent-task", 80);
+          const previous = await listActivities({ action_type: actionType, status: "paused", limit: "100" })
+            .catch(() => ({ activities: [] }));
+          const resumed = (previous.activities || []).find(item => item.context?.task_id === taskId);
+          const activity = resumed || await startActivity({
+            action_type: actionType, initiator: "assistant",
+            goal: "Выполнить игровую задачу Комплекса: " + clean(task.action || "действие", 100),
+            context: { task_id: taskId, task, initial_status: status },
+            provenance: { channel: "game-observation", source_type: "agent-task", author: "Комплекс" }
+          });
+          activeGameActivityId = activity.id;
+          if (resumed) await persistActivityEvent(activity.id, "reattached-after-restart", {
+            status: "running", context: { reattached_at: new Date().toISOString(), current_agent_status: status }
+          });
+          return activity.id;
+        })().catch(error => {
+          console.warn("[Knowcraft activity memory] Could not restore game activity:", error); activeGameTaskKey = null; return null;
         });
       }
       const id = activeGameActivityId || await activeGameActivityPromise;

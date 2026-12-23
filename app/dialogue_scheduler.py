@@ -597,23 +597,50 @@ def _tracked_background_step(action_type: str, goal: str, step):
                 return True
         stamp = now_iso()
         if not state["activity_id"]:
-            activity_id = str(uuid.uuid4())
             with SessionLocal() as db:
-                db.add(AssistantActivity(
-                    id=activity_id, action_type=action_type, initiator="scheduler",
-                    status="running", goal=goal, context_json=dump_json({"scheduler": "server", "batch_count": 0}),
-                    result_json="{}", error_text="",
-                    provenance_json=dump_json({"source_type": "scheduled-thought-process"}),
-                    started_at=stamp, updated_at=stamp,
-                ))
-                db.add(AssistantActivityEvent(
-                    event_key=activity_id + ":started", activity_id=activity_id,
-                    event_type="started", status="running",
-                    payload_json=dump_json({"goal": goal, "scheduler": "server"}), occurred_at=stamp,
-                ))
-                db.commit()
-            state["activity_id"] = activity_id
-            state["batch_count"] = 0
+                recovered = db.scalar(
+                    select(AssistantActivity).where(
+                        AssistantActivity.action_type == action_type,
+                        AssistantActivity.initiator == "scheduler",
+                        AssistantActivity.status == "running",
+                    ).order_by(AssistantActivity.updated_at.desc(), AssistantActivity.started_at.desc()).limit(1)
+                )
+                if recovered is not None:
+                    state["activity_id"] = recovered.id
+                    prior_result = load_json(recovered.result_json, {})
+                    state["batch_count"] = int(prior_result.get("batch_count") or 0)
+                    db.add(AssistantActivityEvent(
+                        event_key=str(uuid.uuid4()), activity_id=recovered.id,
+                        event_type="resumed-after-server-restart", status="running",
+                        payload_json=dump_json({
+                            "recovered_at": stamp,
+                            "previous_batch_count": state["batch_count"],
+                            "action_type": action_type,
+                        }),
+                        occurred_at=stamp,
+                    ))
+                    recovered.updated_at = stamp
+                    db.commit()
+            if not state["activity_id"]:
+                activity_id = str(uuid.uuid4())
+                with SessionLocal() as db:
+                    db.add(AssistantActivity(
+                        id=activity_id, action_type=action_type, initiator="scheduler",
+                        status="running", goal=goal,
+                        context_json=dump_json({"scheduler": "server", "batch_count": 0}),
+                        result_json="{}", error_text="",
+                        provenance_json=dump_json({"source_type": "scheduled-thought-process"}),
+                        started_at=stamp, updated_at=stamp,
+                    ))
+                    db.add(AssistantActivityEvent(
+                        event_key=activity_id + ":started", activity_id=activity_id,
+                        event_type="started", status="running",
+                        payload_json=dump_json({"goal": goal, "scheduler": "server"}),
+                        occurred_at=stamp,
+                    ))
+                    db.commit()
+                state["activity_id"] = activity_id
+                state["batch_count"] = 0
         activity_id = state["activity_id"]
         try:
             complete = bool(step())
@@ -827,8 +854,17 @@ async def run_thought_scheduler():
     scheduler = ThoughtScheduler()
     scheduler.submit("dialogue-inbox", _tracked_background_step("dialogue-inbox", "Обработать очередь утверждений из диалога.", process_one_claim_batch), priority=100)
     now = time.monotonic()
-    next_inference_at = now + 300.0
-    next_maintenance_at = now + 86400.0
+    with SessionLocal() as db:
+        recovering_inference = db.scalar(select(AssistantActivity.id).where(
+            AssistantActivity.action_type == "relational-inference",
+            AssistantActivity.initiator == "scheduler",
+            AssistantActivity.status == "running").limit(1)) is not None
+        recovering_maintenance = db.scalar(select(AssistantActivity.id).where(
+            AssistantActivity.action_type == "knowledge-graph-maintenance",
+            AssistantActivity.initiator == "scheduler",
+            AssistantActivity.status == "running").limit(1)) is not None
+    next_inference_at = now if recovering_inference else now + 300.0
+    next_maintenance_at = now if recovering_maintenance else now + 86400.0
     while True:
         try:
             await asyncio.to_thread(scheduler.tick)

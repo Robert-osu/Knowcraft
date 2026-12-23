@@ -7,6 +7,30 @@ from .database import Base, SessionLocal, engine
 from .seed import migrate_topic_identity, seed_topics
 
 
+def recover_interrupted_activities() -> dict[str, int]:
+    """Reconcile browser-owned activities after a server restart."""
+    from .assistant_activity import AssistantActivity, AssistantActivityEvent, dump_json, load_json, now_iso
+    from sqlalchemy import select
+    counts = {"paused": 0, "interrupted": 0}
+    stamp = now_iso()
+    with SessionLocal() as db:
+        rows = db.scalars(select(AssistantActivity).where(AssistantActivity.status.in_(("started", "running")))).all()
+        for item in rows:
+            if item.initiator == "scheduler":
+                continue
+            provenance = load_json(item.provenance_json, {})
+            context = load_json(item.context_json, {})
+            status = "interrupted" if item.action_type in {"dialogue-turn", "speech-output", "cross-source-review"} else "paused"
+            context["recovery"] = {"reason": "server-restart", "detected_at": stamp, "previous_status": item.status, "resume_policy": "reattach-existing-work" if status == "paused" else "do-not-replay"}
+            item.context_json = dump_json(context)
+            item.status = status
+            item.updated_at = stamp
+            if status == "interrupted": item.finished_at = stamp
+            db.add(AssistantActivityEvent(event_key=str(uuid.uuid4()), activity_id=item.id, event_type="runtime-restart-recovery", status=status, payload_json=dump_json({"context": context["recovery"], "provenance_channel": provenance.get("channel")}), occurred_at=stamp))
+            counts[status] += 1
+        db.commit()
+    return counts
+
 def initialize_database() -> None:
     """Create tables, apply lightweight schema migrations, and seed topics."""
     Base.metadata.create_all(bind=engine)
@@ -81,3 +105,4 @@ def initialize_database() -> None:
     knowledge_graph.initialize_knowledge_graph()
     from .logical_rules import import_curated_logical_rules
     import_curated_logical_rules()
+    recover_interrupted_activities()

@@ -13,7 +13,7 @@
     ["morphology-text-analysis", "engine/morphology-text-analysis.js?v=morphology-text-analysis-1", "language"],
     ["morphology-engine", "engine/morphology-engine.js?v=lexicon-99", "language"],
     ["russian-grammar-core", "engine/grammar/russian-grammar-core.js?v=russian-grammar-core-1", "grammar"],
-    ["russian-grammar-verb-derivatives", "engine/grammar/russian-verb-derivatives.js?v=russian-verb-derivatives-5", "grammar"],
+    ["russian-grammar-verb-derivatives", "engine/grammar/russian-verb-derivatives.js?v=russian-verb-derivatives-6", "grammar"],
     ["russian-verb-phrases", "engine/grammar/russian-verb-phrases.js?v=russian-verb-phrases-2", "grammar"],
     ["russian-sentence-constructions", "engine/grammar/russian-sentence-constructions.js?v=russian-sentence-constructions-5", "grammar"],
     ["russian-grammar-names", "engine/grammar/russian-names.js?v=russian-names-1", "grammar"],

@@ -12,7 +12,7 @@
         id: String(sourceId),
         role: turn?.role === "assistant" ? "assistant" : turn?.role === "user" ? "user" : "unknown",
         timestamp,
-        topic: turn?.topic || topic || null,
+        topic: turn?.topic || null,
         speechAct: turn?.speechAct || turn?.act || null,
         provenance: { channel: "dialogue", sourceId: String(sourceId), recordType: "observation" }
       };
@@ -53,8 +53,9 @@
     }
 
     const history = compactHistory(context?.recent, topic);
-    const currentEventId = context?.turnId
-      || (Number.isFinite(context?.currentTurnTimestamp) ? "turn-" + context.currentTurnTimestamp : "current-user-turn");
+    const currentEventId = context?.turnId || context?.currentTurnId
+      || analysis?.message?.id
+      || (Number.isFinite(context?.currentTurnTimestamp) ? "turn-" + context.currentTurnTimestamp : "unassigned-current-turn");
     const currentEvent = {
       id: String(currentEventId),
       type: "utterance",
@@ -68,6 +69,13 @@
     };
 
     const relations = [];
+    const previousAssistantTurn = [...history].reverse().find(turn => turn.role === "assistant");
+    if (previousAssistantTurn) relations.push({
+      type: "responds-to",
+      from: currentEvent.id,
+      to: previousAssistantTurn.id,
+      provenance: { channel: "dialogue", sourceId: previousAssistantTurn.id, recordType: "observation" }
+    });
     if (currentEvent.linkedPromptId) relations.push({
       type: "answers", from: currentEvent.id, to: String(currentEvent.linkedPromptId),
       provenance: { channel: "dialogue", sourceId: String(currentEvent.linkedPromptId), recordType: "observation" }
@@ -96,6 +104,21 @@
         sourceId: socialInference.provenance?.sourceId || socialInference.ruleId,
         recordType: "inference"
       }
+    });
+
+    const expectations = [];
+    if (pendingPrompt) expectations.push({
+      type: "pending-response",
+      targetId: pendingPrompt.id || null,
+      expectedResponse: pendingPrompt.expectedResponse || "free-form",
+      status: move === "answer-to-prompt" ? "addressed-by-current-turn" : "still-open",
+      provenance: { channel: "dialogue", sourceId: String(pendingPrompt.id || "pending-prompt"), recordType: "observation" }
+    });
+    if (pendingTask) expectations.push({
+      type: "task-continuity",
+      targetId: pendingTask.id || null,
+      status: pendingTask.status || "active",
+      provenance: { channel: "dialogue", sourceId: String(pendingTask.id || "pending-task"), recordType: "observation" }
     });
 
     const constraints = [];
@@ -134,7 +157,7 @@
         } : null,
         previousAssistantAct: context?.lastAssistant?.act || null
       },
-      actionSequence, constraints, conflicts, provenance
+      actionSequence, expectations, constraints, conflicts, provenance
     };
   }
 

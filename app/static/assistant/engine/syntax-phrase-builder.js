@@ -162,8 +162,10 @@
         for (const base of basePhrases) {
           let attachedCount = 0;
           const headIndex = base.headIndex ?? base.end;
-          for (let participleIndex = Math.max(0, headIndex - 6);
-            participleIndex < tokens.length && participleIndex <= headIndex + 6 && attachedCount < participleLimit; participleIndex++) {
+          // This constructor attaches participles as post-modifiers; do not
+          // silently reorder pre-nominal surface material into post-nominal form.
+          for (let participleIndex = base.end + 1;
+            participleIndex < tokens.length && participleIndex <= base.end + 6 && attachedCount < participleLimit; participleIndex++) {
             if (overlaps(base, participleIndex, participleIndex)) continue;
             for (const reading of candidateSets[participleIndex]) {
               if (attachedCount >= participleLimit) break;

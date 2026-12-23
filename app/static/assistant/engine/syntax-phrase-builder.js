@@ -9,10 +9,10 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
   function createSyntaxPhraseBuilder({
-    normalize, CASES, PRONOUN_FORMS, PREPOSITIONS, ADVERBS
+    normalize, CASES, PRONOUN_FORMS, ADVERBS
   } = {}) {
     if (typeof normalize !== "function" || !Array.isArray(CASES)
-      || !PRONOUN_FORMS || !PREPOSITIONS || !ADVERBS) {
+      || !PRONOUN_FORMS || !ADVERBS) {
       throw new Error("Syntax phrase builder dependencies are incomplete.");
     }
 
@@ -34,7 +34,8 @@
         const surface = normalize(token?.normalized || token?.surface);
         const pronoun = PRONOUN_FORMS[surface];
         if (pronoun) values.push({ id: "closed:" + surface, lemma: pronoun[0], partOfSpeech: "pronoun", features: { cases: pronoun[1] } });
-        if (PREPOSITIONS[surface]) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "preposition", features: { cases: PREPOSITIONS[surface] } });
+        const prepositionCases=root.russianGrammar?.getPrepositionCases?.(surface);
+        if (prepositionCases?.length) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "preposition", features: { cases: prepositionCases } });
         if (ADVERBS.has(surface)) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "adverb", features: {} });
         return values;
       }

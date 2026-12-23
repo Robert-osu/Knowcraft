@@ -160,9 +160,11 @@
         const basePhrases = result.slice();
         const participleLimit = Math.max(1, Math.min(8, Number(options.maxParticipleCandidates) || 4));
         for (const base of basePhrases) {
+          let attachedCount = 0;
           for (let participleIndex = base.end + 1;
-            participleIndex < tokens.length && participleIndex <= base.end + 6; participleIndex++) {
+            participleIndex < tokens.length && participleIndex <= base.end + 6 && attachedCount < participleLimit; participleIndex++) {
             for (const reading of candidateSets[participleIndex]) {
+              if (attachedCount >= participleLimit) break;
               const features = reading?.features || {};
               if (reading.partOfSpeech !== "verb" || features.form !== "participle" || features.short) continue;
               const verb = await buildVerb(reading.lemma, grammar, morphology, features);
@@ -222,7 +224,7 @@
                 score: base.score + 0.35 + dependentOptions.length * 0.1,
                 participleIndex
               });
-              if (result.length - basePhrases.length >= participleLimit * basePhrases.length) break;
+              attachedCount++;
             }
           }
         }

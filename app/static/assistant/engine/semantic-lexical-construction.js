@@ -12,6 +12,43 @@
       throw new Error("Semantic lexical construction dependencies are incomplete.");
     }
 
+    // Build the semantic token lattice from the corrected-text morphological analysis.
+    async function buildTokens(lexicalAnalysis) {
+    const tokens = [];
+
+    for (const token of lexicalAnalysis.tokens) {
+      const candidates = [];
+      for (const reading of token.readings) {
+        const lexical = await root.morphologyEngine.getLexicalEntry(reading.lemma, reading.partOfSpeech);
+        const grammarNode = buildLexicalNode(reading, lexical);
+        candidates.push({
+          lemma: reading.lemma,
+          partOfSpeech: reading.partOfSpeech,
+          lexicalCategory: lexical?.category || null,
+          locationAttachment: lexical?.locationAttachment ? {
+            acceptsPrepositions: [...(lexical.locationAttachment.acceptsPrepositions || [])]
+          } : null,
+          features: { ...reading.features },
+          communicative: lexical?.communicative ? { ...lexical.communicative } : null,
+          gf: grammarNode
+            ? { category: grammarNode.gfCategory, value: grammarNode.value }
+            : null,
+          gfStatus: grammarNode ? "constructed" : "lexical-only"
+        });
+      }
+      tokens.push({
+        index: token.index,
+        surface: token.surface,
+        normalized: token.normalized,
+        span: { start: token.start, end: token.end },
+        unknown: token.unknown,
+        ambiguous: token.ambiguous,
+        candidates
+      });
+    }
+    return tokens;
+    }
+
       function buildLexicalNode(reading, lexical) {
         const grammar = russianGrammar;
         const adapter = gfRglAdapter;
@@ -125,7 +162,7 @@
         };
       }
 
-    return Object.freeze({ buildLexicalNode, buildImperativeObjectUtterance });
+    return Object.freeze({ buildTokens, buildLexicalNode, buildImperativeObjectUtterance });
   }
   root.SemanticLexicalConstruction = Object.freeze({ create: createSemanticLexicalConstruction });
 })();

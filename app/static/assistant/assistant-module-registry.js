@@ -5,7 +5,7 @@
   // Порядок регистрации скриптов не подменяет runtime-контракты между ними.
   const modules = [
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
-    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-2-dialogue-vocabulary", "language"],
+    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-3-dialogue-vocabulary", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
     ["morphology-verbs", "engine/morphology-verbs.js?v=morphology-verbs-1", "language"],
     ["morphology-form-generator", "engine/morphology-form-generator.js?v=morphology-form-generator-2", "language"],
@@ -24,7 +24,7 @@
     ["russian-grammar-numerals", "engine/grammar/russian-numerals.js?v=russian-numerals-3", "grammar"],
     ["russian-grammar-clauses", "engine/grammar/russian-clauses.js?v=russian-clauses-1", "grammar"],
     ["russian-coordination", "engine/grammar/russian-coordination.js?v=russian-coordination-1", "grammar"],
-    ["russian-grammar-verbs", "engine/grammar/russian-verbs.js?v=russian-verbs-4-social-response-valency", "grammar"],
+    ["russian-grammar-verbs", "engine/grammar/russian-verbs.js?v=russian-verbs-5-social-response-valency", "grammar"],
     ["russian-interrogative-relative", "engine/grammar/russian-interrogative-relative.js?v=russian-interrogative-relative-4-unified-np-cn-modifiers", "grammar"],
     ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],
     ["russian-np-realization", "engine/grammar/russian-np-realization.js?v=russian-np-realization-3-unified-relative-modifiers", "grammar"],
@@ -44,7 +44,7 @@
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-2-context-conditions", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-2-composed-reasoning", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-6-typed-social-propositions", "dialogue"],
-    ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-1", "input"],
+    ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-2-dialogue-vocabulary", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-3", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-candidate-ranking-3", "input"],
     ["ontology-loader", "engine/ontology-loader.js?v=ontology-loader-1", "knowledge"],

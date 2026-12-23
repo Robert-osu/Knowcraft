@@ -17,6 +17,18 @@
         const cases=PREPOSITION_GOVERNMENT[normalize(text)];
         return cases?Object.freeze(cases.slice()):null;
       }
+      function matchesPreposition(text, grammaticalCase) {
+        return Boolean(grammaticalCase && PREPOSITION_GOVERNMENT[normalize(text)]?.includes(grammaticalCase));
+      }
+      function matchesPrepositionForm(expected, actual) {
+        const expectedForms=(Array.isArray(expected)?expected:[expected]).filter(Boolean).map(normalize);
+        const actualForm=normalize(actual);
+        if(!expectedForms.length||!actualForm)return false;
+        if(expectedForms.includes(actualForm))return true;
+        return expectedForms.includes("в")&&actualForm==="во"
+          ||expectedForms.includes("с")&&actualForm==="со"
+          ||expectedForms.includes("о")&&actualForm==="об";
+      }
     
       function mkPrep(text, grammaticalCase) {
         if (!text) return null;
@@ -32,6 +44,7 @@
     
       function mkPP(preposition, phrase) {
         if (preposition?.category !== "Prep" || phrase?.category !== "NP") return null;
+        if (phrase.caseExplicit && phrase.grammaticalCase !== preposition.grammaticalCase) return null;
         return node("PP", { preposition, phrase });
       }
     
@@ -147,7 +160,7 @@
       }
     
     return Object.freeze({
-      getPrepositionCases, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
+      getPrepositionCases, matchesPreposition, matchesPrepositionForm, mkPrep, mkPP, realizePP, inflectPronounAfterPreposition, mkAdv, mkAdV,
       mkAdvVP, mkExtAdvVP, mkAdVVP, mkAdvVPSlash, mkAdVVPSlash, mkCompAdv,
       mkAdvImp, mkAdvS, mkExtAdvS, mkAdvSlash
     });

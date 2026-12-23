@@ -100,12 +100,9 @@
                 if(!finiteVerbReading(reading))continue;
                 const verb=await buildVerb(reading.lemma,grammar,morphology,reading.features);
                 const frames=verb?.complements||[];
-                const gapIndex=frames.findIndex(frame=>{
-                  const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
-                  const allomorph=expected.includes("в")&&prepText==="во"||expected.includes("с")&&prepText==="со"||expected.includes("о")&&prepText==="об";
-                  return (frame.category||"NP")==="NP"&&frame.case===whCase
-                    &&(expected.includes(normalize(prepText))||allomorph);
-                });
+                const gapIndex=frames.findIndex(frame=>
+                  frame.case===whCase&&grammar.matchesVerbComplementFrame(frame,placeholderNP,prepText)
+                );
                 if(gapIndex<0)continue;
                 const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
                   .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
@@ -119,10 +116,11 @@
                     const frame=frames[frameIndex];
                     if(frameIndex===gapIndex){chooseFrame(frameIndex+1,[...trees,placeholderNP],consumed);return;}
                     if((frame.category||"NP")!=="NP")return;
-                    const choices=nps.filter(np=>np.grammaticalCase===frame.case
+                    const choices=nps.filter(np=>
+                        grammar.matchesVerbComplementFrame(frame,np.tree,
+                          frame.preposition?(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface):null)
                         &&!overlaps(np,subject.start,subject.end)
                         &&!Array.from({length:whPrefixLength},(_,i)=>i).some(index=>overlaps(np,index,index)))
-                      .filter(np=>!frame.preposition||normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface)===normalize(frame.preposition))
                       .sort((left,right)=>Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex)||right.score-left.score);
                     for(const choice of choices){
                       const nextConsumed=new Set(consumed);
@@ -364,7 +362,8 @@
               const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
               if (verb?.category === "V3") {
                 const frames = verb.complements || [];
-                const gapIndex = frames.findIndex(frame => frame.case === wh.grammaticalCase && !frame.preposition);
+                const gapIndex = frames.findIndex(frame => !frame.preposition
+                  && grammar.matchesVerbComplementFrame(frame,{category:"NP",caseExplicit:true,grammaticalCase:wh.grammaticalCase}));
                 if (gapIndex >= 0 && frames.length === 2) {
                   const otherFrame = frames[gapIndex === 0 ? 1 : 0];
                   if (!otherFrame.preposition) {
@@ -374,7 +373,7 @@
                       .sort((left, right) => right.agreement - left.agreement
                         || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
                     for (const subject of subjects.slice(0, 4)) {
-                      const otherNps = nps.filter(np => np.grammaticalCase === otherFrame.case
+                      const otherNps = nps.filter(np => grammar.matchesVerbComplementFrame(otherFrame,np.tree)
                         && !overlaps(np, subject.start, subject.end))
                         .sort((left, right) => Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
                           || right.score - left.score);

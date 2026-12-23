@@ -325,7 +325,7 @@
       }
     
       function mkModCN(noun, modifier) {
-        if (noun?.category !== "CN" || !["AP", "PP", "Participle"].includes(modifier?.category)
+        if (noun?.category !== "CN" || !["AP", "PP", "Participle", "RelativeClauseModifier"].includes(modifier?.category)
           || (modifier.category === "Participle" && modifier.short)) return null;
         const attached = modifier.category === "Participle" && modifier.extended !== true
           && ((modifier.dependents || []).length > 0 || (modifier.adverbials || []).length > 0)

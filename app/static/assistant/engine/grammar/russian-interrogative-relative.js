@@ -30,6 +30,18 @@ function mkRelNP(nounPhrase, relativeClause) {
         && typeof nounPhrase.animate === "boolean"
         && relativeClause.relativeAnimate !== nounPhrase.animate) return null;
     }
+    if (nounPhrase.cn?.category === "CN") {
+      const modifier = Object.freeze({
+        category: "RelativeClauseModifier",
+        clause: relativeClause,
+        extended: true
+      });
+      const cn = Object.freeze({
+        ...nounPhrase.cn,
+        postModifiers: Object.freeze([...(nounPhrase.cn.postModifiers || []), modifier])
+      });
+      return node("NP", { ...nounPhrase, cn });
+    }
     return node("NP", { ...nounPhrase, relativeClauses: Object.freeze([...(nounPhrase.relativeClauses || []), relativeClause]) });
   }
 

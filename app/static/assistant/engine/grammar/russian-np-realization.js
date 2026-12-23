@@ -294,8 +294,12 @@
         ? await realizePP(modifier)
         : modifier.category === "Participle"
           ? await root.syntaxGenerator?.realizeParticiple(modifier, np.agreement, targetCase)
-          : modifier.category === "Adv" ? modifier.text
-            : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
+          : modifier.category === "RelativeClauseModifier"
+            ? await root.syntaxGenerator?.realizeRelativeClause(modifier.clause, {
+              ...(np.agreement || {}), animacy: np.animate ? "animate" : "inanimate", case: targetCase
+            })
+            : modifier.category === "Adv" ? modifier.text
+              : await root.syntaxGenerator?.realizeAP(modifier, np.agreement, targetCase);
       if (!text) return null;
       realized += (modifier.extended ? ", " : " ") + text;
     }

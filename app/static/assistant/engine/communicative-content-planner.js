@@ -115,7 +115,8 @@
 
   function buildGroundedSocialProposition(socialSituation) {
     const contribution = socialSituation?.contribution;
-    if (!contribution || contribution.semanticStatus !== "parsed-candidate"
+    if (socialSituation?.status !== "resolved"
+      || !contribution || contribution.semanticStatus !== "parsed-candidate"
       || contribution.unresolved?.length) return null;
     const concepts = {
       assertion: { verb: "рассматривать", object: "утверждение", gender: "neuter", semanticRole: "assertion" },

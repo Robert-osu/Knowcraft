@@ -42,6 +42,12 @@ class BookThoughtRecord(BaseModel):
     source_indexes: list[int] = Field(default_factory=list, max_length=20)
     dependency_ids: list[str] = Field(default_factory=list, max_length=20)
     rationale: str = Field(default="", max_length=500)
+    model_signature: str = Field(default="", max_length=600)
+    model_components: list[dict] = Field(default_factory=list, max_length=20)
+    revision_of: str = Field(default="", max_length=100)
+    revision_status: str = Field(default="", max_length=40)
+    new_fact_ids: list[str] = Field(default_factory=list, max_length=20)
+    counterexample_fact_ids: list[str] = Field(default_factory=list, max_length=20)
 
 
 class BookAnalysisSubmission(BaseModel):
@@ -427,11 +433,15 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                            "counterfactual-thinking", "imagination", "synthesis", "reflection",
                            "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis",
                            "relation-scope-review", "cross-source-comparison",
-                           "cross-source-association", "source-convergence-analysis"}
+                           "cross-source-association", "source-convergence-analysis",
+                           "explanatory-model-building", "counterexample-search",
+                           "alternative-explanation-generation", "explanatory-model-revision"}
         allowed_kinds = {"interpretation", "association", "open-question", "hypothesis",
                          "thought-experiment", "synthesis", "inference-candidate", "analogy",
                          "knowledge-gap", "scope-check", "cross-source-comparison",
-                         "cross-source-association", "source-convergence"}
+                         "cross-source-association", "source-convergence", "explanatory-model",
+                         "counterexample-candidate", "alternative-explanation",
+                         "model-revision"}
         thought_path = ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")
         try:
             thought_data = json.loads(thought_path.read_text(encoding="utf-8")) if thought_path.exists() else {
@@ -471,6 +481,12 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
                 "source_indexes": source_indexes,
                 "dependency_ids": thought.dependency_ids,
                 "rationale": thought.rationale,
+                "model_signature": thought.model_signature,
+                "model_components": thought.model_components,
+                "revision_of": thought.revision_of,
+                "revision_status": thought.revision_status,
+                "new_fact_ids": thought.new_fact_ids,
+                "counterexample_fact_ids": thought.counterexample_fact_ids,
                 "quality_score": quality_score,
                 "quality_score_meaning": "traceability_and_structure_not_truth",
                 "retained": quality_score >= 0.55,

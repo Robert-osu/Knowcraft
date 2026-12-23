@@ -3,7 +3,8 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const METHODS = ["interpretation", "decomposition", "association", "critical-thinking",
     "counterfactual-thinking", "imagination", "synthesis", "reflection",
-    "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis", "relation-scope-review"];
+    "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis", "relation-scope-review",
+    "cross-source-comparison", "cross-source-association", "source-convergence-analysis"];
   function process(input = {}) {
     const claims = Array.isArray(input.claims) ? input.claims.slice(0, 64) : [];
     if (!root.ThoughtMethodRegistry || !root.ThoughtEvaluation || !root.KnowledgeConsolidation) {
@@ -46,6 +47,42 @@
       }
       return root.knowledgeService.applySafeGraphCuration(maxNodes);
     },
+    async reviewAcrossSources(limit = 240) {
+      const response = await fetch("/api/assistant/thought-process/cross-source-context?limit="
+        + encodeURIComponent(limit), { credentials: "same-origin" });
+      if (!response.ok) throw new Error("Не удалось загрузить сведения для межисточникового осмысления.");
+      const context = await response.json();
+      const claims = Array.isArray(context.claims) ? context.claims : [];
+      const channels = Array.isArray(context.source_channels) ? context.source_channels : [];
+      if (channels.length < 2 || claims.length < 2) {
+        return { skipped: true, reason: "insufficient-source-diversity", source_channels: channels,
+          source_counts: context.source_counts || {}, claims_count: claims.length };
+      }
+      const review = process({
+        claims,
+        previousThoughts: Array.isArray(context.previous_thoughts) ? context.previous_thoughts : [],
+        provenance: {
+          kind: "cross-source-review",
+          channels,
+          source_counts: context.source_counts || {},
+          source_fact_ids: Array.isArray(context.source_fact_ids) ? context.source_fact_ids : []
+        }
+      });
+      const savedResponse = await fetch("/api/assistant/thought-process/cross-source-reviews", {
+        method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          records: review.records,
+          source_fact_ids: context.source_fact_ids || [],
+          source_channels: channels,
+          source_counts: context.source_counts || {}
+        })
+      });
+      if (!savedResponse.ok) throw new Error("Не удалось сохранить межисточниковые размышления Комплекса.");
+      const saved = await savedResponse.json();
+      return { ...saved, skipped: false, candidates_count: review.candidates_count,
+        methods_applied: review.methods_applied, source_counts: context.source_counts || {} };
+    },
     async loadBookMemory(bookId, limit = 200) {
       if (!/^[a-f0-9]{32}$/.test(String(bookId || ""))) return [];
       const response = await fetch("/api/assistant/library/books/" + encodeURIComponent(bookId)
@@ -57,4 +94,38 @@
     evaluate: (record, claims) => root.ThoughtEvaluation?.evaluate(record, claims) || null,
     consolidate: records => root.KnowledgeConsolidation?.consolidate(records) || []
   });
+
+  let crossSourceTimer = null;
+  let crossSourcePauseUntil = 0;
+  let crossSourceReviewRunning = false;
+  function scheduleCrossSourceReview(delay = 5 * 60 * 1000) {
+    clearTimeout(crossSourceTimer);
+    crossSourceTimer = setTimeout(async () => {
+      if (document.visibilityState === "hidden" || Date.now() < crossSourcePauseUntil
+          || crossSourceReviewRunning) {
+        scheduleCrossSourceReview(60 * 1000);
+        return;
+      }
+      crossSourceReviewRunning = true;
+      try {
+        await root.thoughtProcess.reviewAcrossSources();
+      } catch (error) {
+        console.warn("[Knowcraft thought process] Cross-source review deferred:", error);
+      } finally {
+        crossSourceReviewRunning = false;
+        scheduleCrossSourceReview(30 * 60 * 1000);
+      }
+    }, delay);
+  }
+  const pauseCrossSourceReview = () => {
+    crossSourcePauseUntil = Date.now() + 30 * 1000;
+  };
+  window.addEventListener("knowcraft:assistant-corrected-message", pauseCrossSourceReview);
+  window.addEventListener("knowcraft:assistant-semantic-analysis", pauseCrossSourceReview);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && !crossSourceReviewRunning) {
+      scheduleCrossSourceReview(60 * 1000);
+    }
+  });
+  scheduleCrossSourceReview();
 })();

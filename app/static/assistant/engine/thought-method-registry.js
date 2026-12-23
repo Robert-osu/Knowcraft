@@ -90,6 +90,73 @@
               + group.map(item => item.subject + " → " + item.object).join("; ") + ".",
             group, "Сводка повторяющейся структуры в пределах одного источника."));
       },
+      "cross-source-comparison"({ claims }) {
+        const groups = new Map();
+        for (const claim of claims) {
+          const channel = claim.source?.channel;
+          if (!channel) continue;
+          const key = normalize(claim.subject).toLocaleLowerCase("ru") + "|"
+            + normalize(claim.predicate).toLocaleLowerCase("ru");
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(claim);
+        }
+        const output = [];
+        for (const group of groups.values()) {
+          const channels = new Set(group.map(item => item.source?.channel));
+          const objects = new Set(group.map(item => normalize(item.object).toLocaleLowerCase("ru")));
+          if (channels.size < 2 || objects.size < 2) continue;
+          output.push(artifact("cross-source-comparison", "cross-source-comparison", "cross-source-comparison",
+            "Разные источники сообщают неодинаковые значения для отношения «" + group[0].subject
+              + " — " + group[0].predicate + "»: " + group.map(item =>
+                item.object + " [" + item.source.channel + "]").join("; ")
+              + ". Проверь время, контекст и значение терминов, прежде чем считать сведения противоречивыми.",
+            group.slice(0, 8), "Сопоставлены утверждения из разных каналов; различие не объявляется противоречием без контекста."));
+          if (output.length >= 8) break;
+        }
+        return output;
+      },
+      "cross-source-association"({ claims }) {
+        const output = [];
+        for (let i = 0; i < claims.length; i++) for (let j = i + 1; j < claims.length; j++) {
+          const left = claims[i], right = claims[j];
+          if (!left.source?.channel || !right.source?.channel || left.source.channel === right.source.channel) continue;
+          const shared = [left.subject, left.object].find(value =>
+            [right.subject, right.object].some(other => normalize(value).toLocaleLowerCase("ru")
+              === normalize(other).toLocaleLowerCase("ru")));
+          if (!shared) continue;
+          output.push(artifact("cross-source-association", "cross-source-association", "cross-source-association",
+            "Между каналами «" + left.source.channel + "» и «" + right.source.channel
+              + "» найдено общее понятие «" + shared + "». Возможная связь: (" + left.subject
+              + " — " + left.predicate + " — " + left.object + ") и (" + right.subject
+              + " — " + right.predicate + " — " + right.object + "). Это ассоциация, а не доказательство.",
+            [left, right], "Связь построена по общему понятию при различном происхождении сведений."));
+          if (output.length >= 12) return output;
+        }
+        return output;
+      },
+      "source-convergence-analysis"({ claims }) {
+        const groups = new Map();
+        for (const claim of claims) {
+          const channel = claim.source?.channel;
+          if (!channel) continue;
+          const key = [claim.subject, claim.predicate, claim.object]
+            .map(value => normalize(value).toLocaleLowerCase("ru")).join("|");
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(claim);
+        }
+        const output = [];
+        for (const group of groups.values()) {
+          const channels = [...new Set(group.map(item => item.source.channel))];
+          if (channels.length < 2) continue;
+          output.push(artifact("source-convergence-analysis", "source-convergence", "source-convergence",
+            "Независимые каналы содержат сходное утверждение: «" + group[0].subject + " — "
+              + group[0].predicate + " — " + group[0].object + "». Каналы: "
+              + channels.join(", ") + ". Нужно отдельно проверить независимость источников и условия наблюдения.",
+            group.slice(0, 8), "Совпадение формулировок отмечено как кандидат на подтверждение, не как автоматическая верификация."));
+          if (output.length >= 8) break;
+        }
+        return output;
+      },
       "causal-chain-analysis"({ claims }) {
         const output = [];
         for (let i = 0; i < claims.length; i++) {

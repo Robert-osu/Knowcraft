@@ -424,9 +424,14 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
     # score measures traceability/structure, never the truth of their content.
     if payload.thoughts:
         allowed_methods = {"interpretation", "decomposition", "association", "critical-thinking",
-                           "counterfactual-thinking", "imagination", "synthesis", "reflection"}
+                           "counterfactual-thinking", "imagination", "synthesis", "reflection",
+                           "causal-chain-analysis", "analogy-search", "knowledge-gap-analysis",
+                           "relation-scope-review", "cross-source-comparison",
+                           "cross-source-association", "source-convergence-analysis"}
         allowed_kinds = {"interpretation", "association", "open-question", "hypothesis",
-                         "thought-experiment", "synthesis"}
+                         "thought-experiment", "synthesis", "inference-candidate", "analogy",
+                         "knowledge-gap", "scope-check", "cross-source-comparison",
+                         "cross-source-association", "source-convergence"}
         thought_path = ASSISTANT_LIBRARY_DIR / (book_id + ".thoughts.json")
         try:
             thought_data = json.loads(thought_path.read_text(encoding="utf-8")) if thought_path.exists() else {

@@ -15,6 +15,7 @@ from .database import Base, SessionLocal, get_db
 from .knowledge_graph import (GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision, run_relational_inference)
 from .thought_scheduler import ThoughtScheduler
 from .logic_engine import explain_formula
+from .storage import ASSISTANT_LIBRARY_DIR
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
@@ -34,6 +35,206 @@ class DialogueInbox(Base):
     state: Mapped[str] = mapped_column(String(20), index=True, default="pending")
     created_at: Mapped[str] = mapped_column(String(40), nullable=False)
     processed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class CrossSourceReviewSubmission(BaseModel):
+    records: list[dict] = Field(default_factory=list, max_length=40)
+    source_fact_ids: list[str] = Field(default_factory=list, max_length=300)
+    source_channels: list[str] = Field(default_factory=list, max_length=3)
+    source_counts: dict[str, int] = Field(default_factory=dict)
+
+
+def _thought_source_channel(source: dict) -> str | None:
+    channel = source.get("channel")
+    if channel in {"pre-entered-knowledge", "dialogue", "game-observation"}:
+        return channel
+    source_type = str(source.get("source_type") or source.get("type") or "").casefold()
+    origin = str(source.get("origin") or "").casefold()
+    if source_type == "book" or source_type in {"book-claim", "book_learning"}:
+        return "pre-entered-knowledge"
+    if source_type in {"dialogue-user-claim", "dialogue-evidence"} or origin in {"conversation", "dialogue"}:
+        return "dialogue"
+    if "game" in source_type or origin in {"game", "game-observation"}:
+        return "game-observation"
+    return None
+
+
+@router.get("/thought-process/cross-source-context")
+def get_cross_source_thought_context(limit: int = 240, db: Session = Depends(get_db)):
+    """Return bounded, source-attributed claims and prior reflections for cross-source review."""
+    limit = max(30, min(int(limit), 300))
+    facts = db.scalars(select(GraphFact).where(
+        GraphFact.valid_to.is_(None)
+    ).order_by(GraphFact.recorded_at.desc(), GraphFact.id).limit(1200)).all()
+    node_ids = {fact.subject_id for fact in facts}
+    for fact in facts:
+        value = load_json(fact.value_json, {})
+        if isinstance(value, dict) and value.get("object_node_id"):
+            node_ids.add(str(value["object_node_id"]))
+    nodes = {node.id: node for node in db.scalars(
+        select(GraphNode).where(GraphNode.id.in_(node_ids))
+    ).all()} if node_ids else {}
+
+    claims = []
+    fact_ids = []
+    counts = {"pre-entered-knowledge": 0, "dialogue": 0, "game-observation": 0}
+    for fact in facts:
+        source = load_json(fact.source_json, {})
+        channel = _thought_source_channel(source)
+        if channel is None:
+            continue
+        subject = nodes.get(fact.subject_id)
+        if subject is None:
+            continue
+        value = load_json(fact.value_json, {})
+        object_id = value.get("object_node_id") if isinstance(value, dict) else None
+        object_node = nodes.get(str(object_id)) if object_id else None
+        object_value = object_node.name if object_node else (
+            value.get("value") if isinstance(value, dict) else value
+        )
+        if object_value is None:
+            continue
+        claim = {
+            "subject": subject.name,
+            "predicate": fact.predicate,
+            "object": str(object_value)[:300],
+            "sentence_index": len(claims),
+            "fact_id": fact.id,
+            "status": fact.status,
+            "source": {
+                "channel": channel,
+                "source_type": source.get("source_type") or source.get("type"),
+                "filename": source.get("filename"),
+                "book_id": source.get("book_id"),
+                "chunk_index": source.get("chunk_index"),
+                "origin": source.get("origin"),
+                "speaker": source.get("speaker"),
+                "recorded_at": fact.recorded_at,
+                "excerpt": source.get("excerpt") or source.get("text"),
+            },
+        }
+        claims.append(claim)
+        fact_ids.append(fact.id)
+        counts[channel] += 1
+        if len(claims) >= limit:
+            break
+
+    previous_thoughts = []
+    for path in ASSISTANT_LIBRARY_DIR.glob("*.thoughts.json"):
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            records = payload.get("records", []) if isinstance(payload, dict) else []
+            book_id = path.name[:-len(".thoughts.json")]
+            for record in records[-80:] if isinstance(records, list) else []:
+                if not isinstance(record, dict):
+                    continue
+                previous_thoughts.append({
+                    **record,
+                    "provenance": record.get("provenance") or {
+                        "channel": "pre-entered-knowledge", "source_type": "book",
+                        "book_id": book_id,
+                    },
+                })
+        except (OSError, ValueError):
+            logger.warning("Skipping unreadable book thought memory: %s", path.name)
+
+    prior_rows = db.scalars(select(ThoughtResult).order_by(
+        ThoughtResult.created_at.desc()
+    ).limit(20)).all()
+    for row in prior_rows:
+        result = load_json(row.result_json, {})
+        if result.get("task") != "cross-source-thought-review":
+            continue
+        for record in result.get("records", [])[-20:]:
+            if isinstance(record, dict):
+                previous_thoughts.append(record)
+        if len(previous_thoughts) >= 300:
+            break
+
+    previous_thoughts.sort(key=lambda item: str(item.get("recorded_at") or ""))
+    return {
+        "schema": "knowcraft.cross-source-context.v1",
+        "claims": claims,
+        "source_fact_ids": fact_ids,
+        "source_counts": counts,
+        "source_channels": [key for key, count in counts.items() if count],
+        "previous_thoughts": previous_thoughts[-300:],
+        "limits": {
+            "facts_scanned": len(facts),
+            "claims_returned": len(claims),
+            "claims_limit": limit,
+            "external_sources_accessed": False,
+            "claim_statuses_preserved": True,
+        },
+    }
+
+
+@router.post("/thought-process/cross-source-reviews", status_code=201)
+def save_cross_source_thought_review(payload: CrossSourceReviewSubmission,
+                                     db: Session = Depends(get_db)):
+    """Persist cross-source thought artifacts without promoting them to graph facts."""
+    channels = sorted(set(payload.source_channels) & {
+        "pre-entered-knowledge", "dialogue", "game-observation"
+    })
+    records = []
+    for item in payload.records:
+        if not isinstance(item, dict):
+            continue
+        content = " ".join(str(item.get("content") or "").split()).strip()
+        if len(content) < 12:
+            continue
+        records.append({
+            "id": str(item.get("id") or "")[:100],
+            "method": str(item.get("method") or "")[:60],
+            "kind": str(item.get("kind") or "")[:40],
+            "status": str(item.get("status") or "")[:40],
+            "content": content[:1200],
+            "source_indexes": [int(value) for value in item.get("source_indexes", [])
+                               if isinstance(value, int) and 0 <= value < 300][:20],
+            "dependency_ids": [str(value)[:100] for value in item.get("dependency_ids", [])[:20]],
+            "rationale": str(item.get("rationale") or "")[:500],
+            "quality_score": float(item.get("quality_score") or 0.0),
+            "quality_score_meaning": "traceability_and_structure_not_truth",
+            "retained": bool(item.get("retained")),
+            "provenance": {
+                "channels": channels,
+                "source_fact_ids": payload.source_fact_ids[:300],
+                "kind": "cross-source-reflection",
+            },
+            "recorded_at": now_iso(),
+        })
+    result = {
+        "task": "cross-source-thought-review",
+        "completed_at": now_iso(),
+        "source_channels": channels,
+        "source_counts": {
+            key: max(0, min(int(value), 300))
+            for key, value in payload.source_counts.items()
+            if key in {"pre-entered-knowledge", "dialogue", "game-observation"}
+        },
+        "source_fact_ids": payload.source_fact_ids[:300],
+        "records": records[:40],
+        "retained_count": sum(1 for item in records if item["retained"]),
+        "policy": {
+            "creates_graph_facts": False,
+            "changes_fact_status": False,
+            "claims_are_proven": False,
+            "preserves_source_attribution": True,
+        },
+    }
+    db.add(ThoughtResult(
+        id=str(uuid.uuid4()), result_json=dump_json(result),
+        created_at=result["completed_at"],
+    ))
+    db.commit()
+    return {
+        "id": db.scalar(select(ThoughtResult.id).where(
+            ThoughtResult.created_at == result["completed_at"]
+        ).order_by(ThoughtResult.id.desc()).limit(1)),
+        "task": result["task"], "source_channels": channels,
+        "records_saved": len(records), "retained_count": result["retained_count"],
+        "completed_at": result["completed_at"],
+    }
 
 
 class DialogueClaim(BaseModel):

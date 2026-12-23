@@ -13,6 +13,9 @@
   let autonomyEnabled = true;
   let reflectionQueued = false;
   let latestSnapshot = null;
+  let activeGameActivityId = null;
+  let activeGameTaskKey = null;
+  let activeGameActivityPromise = null;
 
   function clean(value, limit = 300) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim().slice(0, limit);
@@ -221,11 +224,13 @@
         author: "Комплекс",
         record_type: recordType,
         source_id: identity,
-        dependencies
+        dependencies,
+        activity_id: clean(record.activityId, 64) || null
       },
       context: {
         description: clean(record.description, 1000),
         dependencies,
+        activity_id: clean(record.activityId, 64) || null,
         recorded_by: "agent-awareness"
       },
       actor: "assistant"
@@ -245,6 +250,77 @@
       detail: { origin, recordType, factId: result.id || result.fact?.id || null }
     }));
     return result;
+  }
+
+  function makeActivityEventId(activityId, eventType) {
+    return clean(activityId, 64) + ":" + clean(eventType, 48) + ":" + Date.now() + ":" + (++sequence);
+  }
+  async function startActivity(payload) {
+    const response = await fetch("/api/assistant/activities", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+    });
+    if (!response.ok) { const detail = await response.json().catch(() => ({})); throw new Error(detail.detail || "Не удалось сохранить начало деятельности."); }
+    return (await response.json()).activity;
+  }
+  async function recordActivityEvent(activityId, eventType, payload = {}) {
+    if (!activityId) return null;
+    const response = await fetch("/api/assistant/activities/" + encodeURIComponent(activityId) + "/events", {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event_id: payload.event_id || makeActivityEventId(activityId, eventType),
+        event_type: eventType, status: payload.status || null,
+        progress: safeObject(payload.progress || {}, 12000),
+        result: safeObject(payload.result || {}, 12000),
+        context: safeObject(payload.context || {}, 12000),
+        error: clean(payload.error, 3000)
+      })
+    });
+    if (!response.ok) { const detail = await response.json().catch(() => ({})); throw new Error(detail.detail || "Не удалось сохранить событие деятельности."); }
+    return (await response.json()).activity;
+  }
+  async function listActivities(filters = {}) {
+    const query = new URLSearchParams(filters).toString();
+    const response = await fetch("/api/assistant/activities" + (query ? "?" + query : ""), { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Не удалось загрузить историю деятельности.");
+    return response.json();
+  }
+  function persistActivityEvent(id, type, payload = {}) {
+    return recordActivityEvent(id, type, payload).catch(error => {
+      console.warn("[Knowcraft activity memory] Event persistence failed:", error); return null;
+    });
+  }
+  async function trackGameAgentStatus(status) {
+    const task = status?.activeTask;
+    const taskId = clean(task?.taskId || task?.id, 120);
+    if (task && taskId) {
+      if (activeGameTaskKey !== taskId) {
+        activeGameTaskKey = taskId; activeGameActivityId = null;
+        activeGameActivityPromise = startActivity({
+          action_type: clean(task.action || "game-agent-task", 80), initiator: "assistant",
+          goal: "Выполнить игровую задачу Комплекса: " + clean(task.action || "действие", 100),
+          context: { task_id: taskId, task, initial_status: status },
+          provenance: { channel: "game-observation", source_type: "agent-task", author: "Комплекс" }
+        }).then(activity => { activeGameActivityId = activity.id; return activity.id; }).catch(error => {
+          console.warn("[Knowcraft activity memory] Could not start game activity:", error); activeGameTaskKey = null; return null;
+        });
+      }
+      const id = activeGameActivityId || await activeGameActivityPromise;
+      if (id) await persistActivityEvent(id, "progress", { status: "running", progress: { agent_status: status, active_task: task } });
+    }
+    const terminal = status?.lastResult || status?.lastError;
+    const terminalId = clean(terminal?.taskId, 120);
+    if (terminalId && terminalId === activeGameTaskKey) {
+      const id = activeGameActivityId || (activeGameActivityPromise ? await activeGameActivityPromise : null);
+      if (!id) return;
+      const failed = Boolean(status.lastError?.taskId === terminalId);
+      await persistActivityEvent(id, failed ? "failed" : "completed", {
+        status: failed ? "failed" : "completed",
+        result: failed ? {} : { game_result: status.lastResult?.result || status.lastResult },
+        error: failed ? clean(status.lastError?.message, 3000) : ""
+      });
+      activeGameActivityId = null; activeGameTaskKey = null; activeGameActivityPromise = null;
+    }
   }
 
   function rememberThought(kind, detail, conclusion, goal = null) {
@@ -376,50 +452,70 @@
     };
   }
 
-  function handleGameEvent(event) {
+  async function handleGameEvent(event) {
     const detail = event?.detail || {};
     const eventName = clean(detail.event, 80);
     if (!eventName) return;
     scheduleReflection("game-event:" + eventName);
-    if (["rock_hit", "crystal_mined", "player_moved", "world_changed"].includes(eventName)) {
-      addKnowledge({
-        id: "game-" + eventName + "-" + Date.now() + "-" + (++sequence),
-        origin: "game-observation",
-        recordType: "observation",
-        subject: "Комплекс",
-        predicate: "observed_game_event",
-        value: { event: eventName, amount: Number(detail.amount) || 1, data: safeObject(detail.data || {}) },
-        description: "Комплекс зарегистрировала игровое событие."
-      }).catch(error => console.warn("[Knowcraft awareness] Observation persistence failed:", error));
+    if (!["rock_hit", "crystal_mined", "player_moved", "world_changed"].includes(eventName)) return;
+    const observation = safeObject({ event: eventName, amount: Number(detail.amount) || 1, data: safeObject(detail.data || {}) });
+    let activityId = activeGameActivityId;
+    try {
+      if (!activityId) {
+        const activity = await startActivity({
+          action_type: "game-observation", initiator: "environment",
+          goal: "Зафиксировать игровое наблюдение.", context: observation,
+          provenance: { channel: "game-observation", source_type: "world-event" }
+        });
+        activityId = activity.id;
+        await recordActivityEvent(activityId, "observation", { status: "completed", result: { observation } });
+      } else {
+        await persistActivityEvent(activityId, "observation", { progress: { observation } });
+      }
+    } catch (error) {
+      console.warn("[Knowcraft activity memory] Observation activity failed:", error);
     }
+    addKnowledge({
+      id: "game-" + eventName + "-" + Date.now() + "-" + (++sequence),
+      origin: "game-observation", recordType: "observation", subject: "Комплекс",
+      predicate: "observed_game_event", value: observation, activityId,
+      description: "Комплекс зарегистрировала игровое событие."
+    }).catch(error => console.warn("[Knowcraft awareness] Observation persistence failed:", error));
   }
 
   window.addEventListener("knowcraft:game-agent-ready", () => {
     latestSnapshot = getRuntimeSnapshot();
+    const status = window.KnowcraftGameAgent?.getStatus?.();
+    if (status) trackGameAgentStatus(status).catch(error => console.warn("[Knowcraft activity memory] Task recovery failed:", error));
     scheduleReflection("game-agent-ready");
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "game-agent-ready" } }));
   });
   window.addEventListener("knowcraft:game-event", handleGameEvent);
   window.addEventListener("knowcraft:agent-status", event => {
     const status = event.detail || {};
-    const key = [status.state, status.activeTask?.action, status.queuedTasks].join(":");
+    const key = [status.state, status.activeTask?.taskId || status.activeTask?.id, status.activeTask?.action, status.queuedTasks, status.lastResult?.taskId, status.lastError?.taskId].join(":");
     if (key === lastAgentStatus) return;
     lastAgentStatus = key;
+    trackGameAgentStatus(status).catch(error => console.warn("[Knowcraft activity memory] Task tracking failed:", error));
     scheduleReflection("agent-status");
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "agent-status" } }));
   });
-  window.addEventListener("knowcraft:agent-interrupted", event => {
+  window.addEventListener("knowcraft:agent-interrupted", async event => {
     proposals.clear();
+    const pending = activeGameActivityPromise;
+    const activityId = activeGameActivityId || (pending ? await pending : null);
+    if (activityId) await persistActivityEvent(activityId, "interrupted", {
+      status: "interrupted", context: { interruption: safeObject(event.detail || {}) }
+    });
+    activeGameActivityId = null; activeGameTaskKey = null; activeGameActivityPromise = null;
     scheduleReflection("player-interrupted-agent");
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "player-interrupted-agent" } }));
     addKnowledge({
       id: "player-interruption-" + Date.now() + "-" + (++sequence),
-      origin: "game-observation",
-      recordType: "observation",
-      subject: "Комплекс",
+      origin: "game-observation", recordType: "observation", subject: "Комплекс",
       predicate: "autonomous_task_interrupted_by_player",
       value: { reason: clean(event.detail?.reason, 80), inputType: clean(event.detail?.input?.type, 80) },
-      description: "Текущая задача агента была прервана вводом игрока."
+      activityId, description: "Текущая задача агента была прервана вводом игрока."
     }).catch(error => console.warn("[Knowcraft awareness] Interruption persistence failed:", error));
   });
   window.addEventListener("knowcraft:assistant-corrected-message", () => {
@@ -440,6 +536,9 @@
     listLibraryBooks,
     readNextBookChunk,
     saveBookProgress,
+    startActivity,
+    recordActivityEvent,
+    listActivities,
     addKnowledge,
     reflect,
     getThoughts: () => thoughts.slice(),

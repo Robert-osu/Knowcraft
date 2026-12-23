@@ -22,6 +22,7 @@ from .flashcards import router as flashcards_router
 from .knowledge_graph import router as knowledge_graph_router
 from .knowledge_graph_curation import router as knowledge_graph_curation_router
 from .assistant_library import router as assistant_library_router
+from .assistant_activity import router as assistant_activity_router
 from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
@@ -57,6 +58,7 @@ app.include_router(flashcards_router)
 app.include_router(knowledge_graph_router)
 app.include_router(knowledge_graph_curation_router)
 app.include_router(assistant_library_router)
+app.include_router(assistant_activity_router)
 app.include_router(dialogue_router)
 
 

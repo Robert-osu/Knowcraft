@@ -57,40 +57,42 @@
       return root.knowledgeService.applySafeGraphCuration(maxNodes);
     },
     async reviewAcrossSources(limit = 240) {
-      const response = await fetch("/api/assistant/thought-process/cross-source-context?limit="
-        + encodeURIComponent(limit), { credentials: "same-origin" });
+      const response = await fetch("/api/assistant/thought-process/cross-source-context?limit=" + encodeURIComponent(limit), { credentials: "same-origin" });
       if (!response.ok) throw new Error("Не удалось загрузить сведения для межисточникового осмысления.");
       const context = await response.json();
       const claims = Array.isArray(context.claims) ? context.claims : [];
       const channels = Array.isArray(context.source_channels) ? context.source_channels : [];
-      if (channels.length < 2 || claims.length < 2) {
-        return { skipped: true, reason: "insufficient-source-diversity", source_channels: channels,
-          source_counts: context.source_counts || {}, claims_count: claims.length };
+      if (channels.length < 2 || claims.length < 2) return { skipped: true, reason: "insufficient-source-diversity",
+        source_channels: channels, source_counts: context.source_counts || {}, claims_count: claims.length };
+      const activity = await root.agentAwareness?.startActivity?.({
+        action_type: "cross-source-review", initiator: "assistant",
+        goal: "Сопоставить сведения из разных каналов, выявить согласия, противоречия и пробелы.",
+        context: { source_channels: channels, source_counts: context.source_counts || {}, source_fact_count: (context.source_fact_ids || []).length },
+        provenance: { source_type: "cross-source-review", source_channels: channels }
+      }).catch(error => { console.warn("[Knowcraft thought process] Activity start failed:", error); return null; });
+      try {
+        const result = process({ claims, previousThoughts: Array.isArray(context.previous_thoughts) ? context.previous_thoughts : [],
+          provenance: { kind: "cross-source-review", channels, source_counts: context.source_counts || {},
+            source_fact_ids: context.source_fact_ids || [], activity_id: activity?.id || null } });
+        const savedResponse = await fetch("/api/assistant/thought-process/cross-source-reviews", {
+          method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ records: result.records, source_fact_ids: context.source_fact_ids || [],
+            source_channels: channels, source_counts: context.source_counts || {} })
+        });
+        if (!savedResponse.ok) throw new Error("Не удалось сохранить межисточниковые размышления Комплекса.");
+        const saved = await savedResponse.json();
+        if (activity?.id) await root.agentAwareness.recordActivityEvent(activity.id, "completed", {
+          status: "completed", result: { records_saved: result.records.length, candidates_count: result.candidates_count,
+            methods_applied: result.methods_applied, source_fact_count: (context.source_fact_ids || []).length }
+        }).catch(error => console.warn("[Knowcraft thought process] Activity completion was not saved:", error));
+        return { ...saved, skipped: false, candidates_count: result.candidates_count,
+          methods_applied: result.methods_applied, source_counts: context.source_counts || {}, activity_id: activity?.id || null };
+      } catch (error) {
+        if (activity?.id) await root.agentAwareness.recordActivityEvent(activity.id, "failed", {
+          status: "failed", error: String(error?.message || error)
+        }).catch(() => {});
+        throw error;
       }
-      const review = process({
-        claims,
-        previousThoughts: Array.isArray(context.previous_thoughts) ? context.previous_thoughts : [],
-        provenance: {
-          kind: "cross-source-review",
-          channels,
-          source_counts: context.source_counts || {},
-          source_fact_ids: Array.isArray(context.source_fact_ids) ? context.source_fact_ids : []
-        }
-      });
-      const savedResponse = await fetch("/api/assistant/thought-process/cross-source-reviews", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          records: review.records,
-          source_fact_ids: context.source_fact_ids || [],
-          source_channels: channels,
-          source_counts: context.source_counts || {}
-        })
-      });
-      if (!savedResponse.ok) throw new Error("Не удалось сохранить межисточниковые размышления Комплекса.");
-      const saved = await savedResponse.json();
-      return { ...saved, skipped: false, candidates_count: review.candidates_count,
-        methods_applied: review.methods_applied, source_counts: context.source_counts || {} };
     },
     async loadBookMemory(bookId, limit = 200) {
       if (!/^[a-f0-9]{32}$/.test(String(bookId || ""))) return [];

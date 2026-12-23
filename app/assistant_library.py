@@ -59,6 +59,7 @@ class BookThoughtRecord(BaseModel):
 
 class BookAnalysisSubmission(BaseModel):
     cursor: int = Field(ge=0)
+    activity_id: str | None = Field(default=None, max_length=64)
     next_cursor: int = Field(ge=0)
     finished: bool = False
     sentences_seen: int = Field(default=0, ge=0, le=200)
@@ -325,6 +326,7 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
         "title": title,
         "filename": filename,
         "chunk_index": payload.cursor,
+        "activity_id": payload.activity_id,
     }
     created = 0
     duplicates = 0

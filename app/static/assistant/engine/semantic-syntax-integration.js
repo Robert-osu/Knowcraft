@@ -10,6 +10,18 @@
     if (!morphologyEngine || typeof morphologyEngine.getLexicalEntry !== "function"
       || typeof resolveContextualParseAlternatives !== "function"
       || typeof normalizeCoreRoleAssignment !== "function") throw new Error("Semantic syntax integration dependencies are incomplete.");
+    function featureVariants(candidate) {
+      const variants=candidate?.features?.variants;
+      return Array.isArray(variants)&&variants.length ? variants : [candidate?.features||{}];
+    }
+    function hasCompatibleCase(candidate, expectedCases, allowUnspecified=true) {
+      const expected=new Set((Array.isArray(expectedCases)?expectedCases:[expectedCases]).filter(Boolean));
+      if(!expected.size)return true;
+      return featureVariants(candidate).some(features=>{
+        const cases=features.cases || (features.case?[features.case]:[]);
+        return cases.length ? cases.some(value=>expected.has(value)) : allowUnspecified;
+      });
+    }
     async function resolve(lexicalAnalysis,tokens,text,context={}) {
           // The parser consumes the same corrected-text lattice as lexical analysis.
           // Keep alternatives: a lexical reading is not itself a semantic ambiguity.
@@ -64,14 +76,12 @@
                 String(head.lemma).toLocaleLowerCase("ru").replace(/ё/g, "е");
               if (role === "predicate") return candidate.partOfSpeech === "verb" && sameLemma;
               if (role === "subject") {
-                const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
                 return ["noun", "pronoun"].includes(candidate.partOfSpeech) && sameLemma
-                  && (!cases.length || cases.includes("nominative"));
+                  && hasCompatibleCase(candidate,"nominative");
               }
               if (["object", "wh-object", "relative-object"].includes(role)) {
-                const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
                 return ["noun", "pronoun"].includes(candidate.partOfSpeech) && sameLemma
-                  && (!head.grammaticalCase || !cases.length || cases.includes(head.grammaticalCase));
+                  && (!head.grammaticalCase || hasCompatibleCase(candidate,head.grammaticalCase));
               }
               return true;
             });
@@ -83,8 +93,7 @@
               && complementCases.length && candidates.length > 1) {
               const nominal = candidates.filter(candidate => ["noun", "pronoun"].includes(candidate.partOfSpeech));
               const compatible = nominal.filter(candidate => {
-                const cases = candidate.features?.cases || (candidate.features?.case ? [candidate.features.case] : []);
-                return cases.some(grammaticalCase => complementCases.includes(grammaticalCase));
+                return hasCompatibleCase(candidate,complementCases,false);
               });
               if (compatible.length) {
                 const nonNominal = candidates.filter(candidate => !["noun", "pronoun"].includes(candidate.partOfSpeech));

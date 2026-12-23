@@ -97,7 +97,14 @@
         }
       }
     
-      async function buildImperativeObjectUtterance(tokens) {
+      function hasCompatibleCase(candidate, grammaticalCase) {
+      const variants=candidate?.features?.variants;
+      if(Array.isArray(variants)&&variants.length)return variants.some(features=>
+        (features.cases || (features.case?[features.case]:[])).includes(grammaticalCase));
+      return (candidate?.features?.cases||[]).includes(grammaticalCase)
+        || candidate?.features?.case===grammaticalCase;
+    }
+    async function buildImperativeObjectUtterance(tokens) {
         if (tokens.length !== 2) return null;
         const verbToken = tokens[0], objectToken = tokens[1];
         const verbReading = verbToken.candidates.find(candidate =>
@@ -110,7 +117,7 @@
         const objectReading = objectToken.candidates.find(candidate =>
           candidate.partOfSpeech === "noun"
           && candidate.gf?.category === "CN"
-          && (candidate.features?.cases || []).includes(valency.complements[0].case));
+          && hasCompatibleCase(candidate,valency.complements[0].case));
         if (!objectReading) return null;
     
         const grammar = russianGrammar, adapter = gfRglAdapter;

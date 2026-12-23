@@ -26,6 +26,13 @@
             if(!form)return;
             const key=norm(form);
             const current=analyses.get(key)||{}, merged={...current,...features};
+            // Preserve each correlated feature bundle; aggregate fields below are
+            // compatibility metadata and must not be used to infer feature pairings.
+            const variant={...features};
+            delete variant.variants;
+            const variants=[...(current.variants||[]),variant]
+              .filter((item,index,all)=>all.findIndex(candidate=>JSON.stringify(candidate)===JSON.stringify(item))===index);
+            merged.variants=variants;
             const caseOrder=["genitive","dative","prepositional","nominative","accusative","instrumental"];
             const numberOrder=["singular","plural"];
             const cases=[...new Set([...(current.cases||[]),...(features.cases||[]),...(features.case?[features.case]:[])])].sort((a,b)=>caseOrder.indexOf(a)-caseOrder.indexOf(b));

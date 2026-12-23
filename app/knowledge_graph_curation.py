@@ -28,11 +28,11 @@ class SafeApplyRequest(BaseModel):
 
 
 def _label_key(value: Any) -> str:
-    return " ".join(unicodedata.normalize("NFKC", str(value or "")).casefold().split())
+    return " ".join(str(value or "").casefold().split())
 
 
 def _clean_label(value: Any) -> str:
-    return " ".join(unicodedata.normalize("NFKC", str(value or "")).split())
+    return " ".join(str(value or "").split())
 
 
 def _group_records(records: list[dict[str, Any]], key_builder) -> list[dict[str, Any]]:
@@ -125,7 +125,7 @@ def build_curation_report(db: Session, limit: int = 1000) -> dict[str, Any]:
         )).all()
         missing = [item.premise_fact_id for item in dependencies
                    if item.premise_fact_id not in fact_ids]
-        if derivation.derived_fact_id not in fact_ids or missing:
+        if derivation.derived_fact_id not in fact_ids or missing or not dependencies:
             derivation_issues.append({
                 "derivation_id": derivation.id,
                 "derived_fact_id": derivation.derived_fact_id,

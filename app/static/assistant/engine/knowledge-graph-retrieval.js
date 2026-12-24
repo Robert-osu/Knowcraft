@@ -20,7 +20,40 @@
                 body: JSON.stringify({ query, limit: 60, depth: 2, include_unverified: true })
               });
               if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
-              return response.json();
+              const graph = await response.json();
+              // Scalar facts have no object_node_id in SQLite. Give them a typed,
+              // request-local literal node so the same graph answer pipeline can
+              // select, realize and preserve their provenance without persisting
+              // duplicate nodes in the database.
+              graph.nodes = Array.isArray(graph.nodes) ? graph.nodes : [];
+              for (const fact of Array.isArray(graph.facts) ? graph.facts : []) {
+                if (fact.object || fact.value === null || fact.value === undefined) continue;
+                const value = fact.value;
+                let label = "";
+                const metadata = { literal_value: true };
+                if (typeof value === "number" && Number.isFinite(value)) {
+                  label = String(value);
+                  metadata.numeric_value = value;
+                } else if (typeof value === "string" || typeof value === "boolean") {
+                  label = String(value);
+                } else if (value && typeof value === "object"
+                  && typeof value.value === "number" && Number.isFinite(value.value)) {
+                  metadata.numeric_value = value.value;
+                  metadata.unit = String(value.unit || value.unit_label || "");
+                  metadata.unit_lemma = String(value.unit_lemma || value.unit || "");
+                  label = [value.value, metadata.unit].filter(Boolean).join(" ");
+                }
+                if (!label) continue;
+                const literal = {
+                  id: "graph-literal:" + String(fact.id),
+                  type: "literal",
+                  name: label,
+                  metadata
+                };
+                graph.nodes.push(literal);
+                fact.object = literal;
+              }
+              return graph;
             };
             const mergeGraph = (target, incoming) => {
               const mergeRecords = (primary, secondary) => {

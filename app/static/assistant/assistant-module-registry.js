@@ -29,7 +29,7 @@
     ["russian-interrogative-relative", "engine/grammar/russian-interrogative-relative.js?v=russian-interrogative-relative-7-morphology-owned-wh-forms", "grammar"],
     ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],
     ["russian-np-realization", "engine/grammar/russian-np-realization.js?v=russian-np-realization-3-unified-relative-modifiers", "grammar"],
-    ["russian-grammar", "engine/russian-grammar.js?v=russian-c18-12-composed-preposition-contract", "grammar"],
+    ["russian-grammar", "engine/russian-grammar.js?v=russian-c19-relative-marker-api-export", "grammar"],
     ["gf-rgl-adapter", "engine/gf-rgl-adapter.js?v=156-chunked-coverage", "grammar"],
     ["syntax-verb-realizer", "engine/syntax-verb-realizer.js?v=syntax-verb-realizer-1", "grammar"],
     ["syntax-phrase-realizer", "engine/syntax-phrase-realizer.js?v=syntax-phrase-realizer-4", "grammar"],

@@ -153,6 +153,8 @@
 
   root.russianGrammar = Object.freeze({
     categories: Object.freeze([...CATEGORIES]),
+    isRelativeAdverb,
+    getRelativeAdverbType,
     featureValues: Object.freeze(Object.fromEntries(Object.entries(FEATURE_VALUES).map(([key, values]) => [key, Object.freeze([...values])]))),
     normalizeFeatures,
     mergeFeatures,

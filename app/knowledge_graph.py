@@ -248,6 +248,11 @@ class EvidenceReview(BaseModel):
     reviewer: str = Field(default="knowledge_review", min_length=1, max_length=120)
 
 
+class FactVerificationReview(BaseModel):
+    reviewer: str = Field(min_length=1, max_length=120)
+    rationale: str = Field(min_length=8, max_length=2000)
+
+
 class RelationCreate(BaseModel):
     logical_key: str = Field(min_length=1, max_length=240)
     source_node_id: str = Field(min_length=1, max_length=180)
@@ -3214,6 +3219,94 @@ def get_fact_reliability(
                 if item["quality_profile"]["overall"] == "insufficient_metadata"
             ),
             "note": "Профили качества не являются подтверждением достоверности и не изменяют оценку факта.",
+        },
+    }
+
+
+@router.post("/facts/{fact_id}/verify")
+def verify_fact_after_evidence_review(
+    fact_id: str,
+    payload: FactVerificationReview,
+    db: Session = Depends(get_db),
+):
+    """Promote a claim only after an explicit review of independent accepted evidence.
+
+    The endpoint does not accept a caller-supplied verified status or confidence.
+    A reviewer must first assess the evidence records; the server recomputes the
+    direct evidence assessment and enforces its minimum support requirements.
+    """
+    fact = db.get(GraphFact, fact_id)
+    if fact is None or fact.valid_to is not None:
+        raise HTTPException(status_code=404, detail="Актуальный факт не найден.")
+    if fact.status == "verified":
+        return {
+            "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+            "already_verified": True,
+            "assessment": _assess_fact_reliability_recursive(db, fact_id),
+        }
+    if fact.status != "unverified":
+        raise HTTPException(
+            status_code=409,
+            detail="Подтвердить можно только неподтверждённое утверждение; сначала разреши его текущий статус.",
+        )
+    try:
+        assessment = _assess_fact_reliability_recursive(db, fact_id)
+    except EvidenceValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    direct = assessment.get("direct_assessment") or {}
+    support = direct.get("support") or {}
+    independent_groups = int(support.get("independent_groups") or 0)
+    reliability_level = int(direct.get("reliability_level") or 0)
+    if (
+        direct.get("truth_state") != "supported"
+        or independent_groups < 2
+        or reliability_level < 3
+        or direct.get("review_due")
+    ):
+        raise HTTPException(status_code=409, detail={
+            "message": "Недостаточно независимо подтверждённых свидетельств.",
+            "requirements": {
+                "truth_state": "supported",
+                "independent_support_groups": 2,
+                "minimum_reliability_level": 3,
+                "review_due": False,
+            },
+            "current": {
+                "truth_state": direct.get("truth_state", "unknown"),
+                "independent_support_groups": independent_groups,
+                "reliability_level": reliability_level,
+                "review_due": bool(direct.get("review_due")),
+            },
+        })
+    previous = {"status": fact.status, "confidence": fact.confidence}
+    fact.status = "verified"
+    fact.confidence = reliability_level / 6.0
+    fact.recorded_at = now_iso()
+    record_revision(db, "fact", fact.logical_key, "explicit_evidence_verification", {
+        "fact_id": fact.id,
+        "previous": previous,
+        "status": fact.status,
+        "confidence": fact.confidence,
+        "reviewer": payload.reviewer,
+        "rationale": payload.rationale,
+        "evidence_ids": [
+            item.get("id") for item in support.get("evidence", [])
+            if item.get("id")
+        ],
+        "independent_support_groups": independent_groups,
+        "reliability_level": reliability_level,
+    }, payload.reviewer)
+    db.commit()
+    db.refresh(fact)
+    return {
+        "fact": serialize_fact(fact, db.get(GraphNode, fact.subject_id)),
+        "already_verified": False,
+        "assessment": _assess_fact_reliability_recursive(db, fact_id),
+        "review": {
+            "reviewer": payload.reviewer,
+            "rationale": payload.rationale,
+            "independent_support_groups": independent_groups,
+            "reliability_level": reliability_level,
         },
     }
 

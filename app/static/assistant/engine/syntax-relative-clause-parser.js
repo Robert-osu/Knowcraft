@@ -156,13 +156,13 @@
       });
       return candidates;
     }
-    function rankAntecedents(candidates,relativeInfos,expectedHeadsByType,relativeAdverbTypes) {
+    function rankAntecedents(candidates,relativeInfos,expectedHeadsByType,getRelativeAdverbType) {
       if(!Array.isArray(candidates)||candidates.length<2)return candidates||[];
       const scored=candidates.map((candidate,index)=>{
         let score=0;
         for(const info of relativeInfos||[]){
           if(info.relativeKind!=="adverbial")continue;
-          const expected=expectedHeadsByType[relativeAdverbTypes[info.marker]];
+          const expected=expectedHeadsByType[getRelativeAdverbType(info.marker)];
           if(expected?.has(candidate.np.cn?.head?.lemma))score++;
         }
         return {candidate,index,score};
@@ -544,7 +544,7 @@
                 for(const first of groups[0]){
                   const form=relativeForms[first.marker];
                   const genders=form?.genders||(form?.gender?[form.gender]:[]);
-                  const expected=expectedHeadsByType[relativeAdverbTypes[first.marker]];
+                  const expected=expectedHeadsByType[getRelativeAdverbType(first.marker)];
                   const constraints=first.relativeNP
                     ?{number:first.relativeNP.agreement?.number||"singular",gender:first.relativeNP.agreement?.gender||null,
                       grammaticalCase:first.relativeNP.grammaticalCase,animate:first.relativeNP.animate}
@@ -552,7 +552,7 @@
                       ?{number:form?.number||"singular",genders}
                       :{expectedHeads:expected};
                   const targets=rankAntecedents(resolveAntecedents(mainTree,constraints),[first],
-                    expectedHeadsByType,relativeAdverbTypes);
+                    expectedHeadsByType,getRelativeAdverbType);
                   for(const target of targets){
                     if(!relativeInfoCompatibleWithAntecedent(first,target))continue;
                     const combinations=combineRelativeInfoGroups([[first],...groups.slice(1)],maxParses,
@@ -566,7 +566,7 @@
               const relativeSegments=relativeCommaIndex>0
                 ?collectRelativeSegments(tokens,words,relativeCommaIndex+1,isRelativeChainMarker).segments
                 :[];
-              if(relativeSegments.length&&(relativeAdverbTypes[words[relativeCommaIndex+1]]||hasRelativeAdverbialSegment)){
+              if(relativeSegments.length&&(getRelativeAdverbType(words[relativeCommaIndex+1])||hasRelativeAdverbialSegment)){
                 const mainLattice=sliceLattice(lattice,0,relativeCommaIndex),mainResult=await parse(mainLattice,nestedOptions);
                 const mainParses=(mainResult.parses||[]).filter(candidate=>candidate.tree?.category==="S");
                 const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));

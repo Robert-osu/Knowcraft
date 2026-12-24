@@ -6,11 +6,11 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSyntaxClauseParser({
-    parseSingle, normalize, WH_PRONOUNS, WH_ADVERBS, PREPOSITIONAL_WH,
+    parseSingle, normalize, isWhPronounToken, WH_ADVERBS, PREPOSITIONAL_WH,
     tokenCandidates, finiteVerbReading, nounPhrases, getMorphology, getGrammar, realizeStructure
   } = {}) {
     if (typeof parseSingle !== "function" || typeof normalize !== "function"
-      || !WH_PRONOUNS || !WH_ADVERBS || !PREPOSITIONAL_WH
+      || typeof isWhPronounToken !== "function" || !WH_ADVERBS || !PREPOSITIONAL_WH
       || typeof tokenCandidates !== "function" || typeof finiteVerbReading !== "function"
       || typeof getGrammar !== "function" || typeof realizeStructure !== "function") {
       throw new Error("Syntax clause parser dependencies are incomplete.");
@@ -58,7 +58,7 @@
         latticeVersion:lattice.version};
     }
     const relativeClauseParser=root.SyntaxRelativeClauseParser?.create({
-      parseSingle,normalize,WH_PRONOUNS,WH_ADVERBS,PREPOSITIONAL_WH,
+      parseSingle,normalize,WH_ADVERBS,PREPOSITIONAL_WH,
       tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,nounPhrases,getMorphology,
       realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree)
     });
@@ -81,7 +81,7 @@
           prefixLength++;if(words[prefixLength]===",")prefixLength++;
         }
         const nextWord=words[prefixLength],nextPair=nextWord+" "+words[prefixLength+1];
-        const startsWh=Boolean(WH_PRONOUNS[nextWord]||WH_ADVERBS.has(nextWord)||PREPOSITIONAL_WH[nextPair]);
+        const startsWh=Boolean(isWhPronounToken(tokens[prefixLength])||WH_ADVERBS.has(nextWord)||PREPOSITIONAL_WH[nextPair]);
         if(prefixLength>0&&startsWh&&prefixLength<tokens.length) {
           const parsed=await parse(sliceLattice(lattice,prefixLength,tokens.length),nestedOptions);
           if(parsed?.parses?.length) {

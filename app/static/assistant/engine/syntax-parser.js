@@ -22,6 +22,28 @@
   });
   const ADVERBS = new Set(["сегодня", "вчера", "завтра", "здесь", "там", "туда", "оттуда", "сейчас", "теперь", "потом", "быстро", "медленно", "хорошо", "плохо", "вместе", "дома", "снова", "уже", "еще", "очень", "почти", "часто", "редко", "всегда", "никогда", "тоже", "также"]);
   const normalize = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е").trim();
+  const WH_PRONOUN_LEMMAS = new Set(["кто", "что"]);
+  function getWhPronounReadings(readings = []) {
+    const results = [];
+    for (const reading of readings) {
+      if (reading?.partOfSpeech !== "pronoun" || reading?.category !== "interrogative"
+        || !WH_PRONOUN_LEMMAS.has(normalize(reading.lemma))) continue;
+      const features = reading.features || {};
+      const cases = Array.isArray(features.cases) ? features.cases
+        : features.case ? [features.case] : [];
+      for (const grammaticalCase of cases) {
+        if (!CASES.includes(grammaticalCase)) continue;
+        results.push({
+          lemma: normalize(reading.lemma),
+          grammaticalCase,
+          role: grammaticalCase === "nominative" ? "subject" : "object"
+        });
+      }
+    }
+    return results.filter((item, index, all) =>
+      all.findIndex(candidate => candidate.lemma === item.lemma
+        && candidate.grammaticalCase === item.grammaticalCase) === index);
+  }
 
   const syntaxPhraseBuilder = root.SyntaxPhraseBuilder?.create({
     normalize, CASES, PRONOUN_FORMS, ADVERBS
@@ -36,16 +58,6 @@
     buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, collectParticipleAdverbials, selectTenseName
   } = syntaxPhraseBuilder;
 
-  const WH_PRONOUNS = Object.freeze({
-    "кто": { lemma: "кто", grammaticalCase: "nominative", role: "subject" },
-    "кого": { lemma: "кто", grammaticalCase: "accusative", role: "object" },
-    "кому": { lemma: "кто", grammaticalCase: "dative", role: "object" },
-    "кем": { lemma: "кто", grammaticalCase: "instrumental", role: "object" },
-    "что": { lemma: "что", grammaticalCase: "accusative", role: "object", allowSubject: true },
-    "чего": { lemma: "что", grammaticalCase: "genitive", role: "object" },
-    "чему": { lemma: "что", grammaticalCase: "dative", role: "object" },
-    "чем": { lemma: "что", grammaticalCase: "instrumental", role: "object" }
-  });
   const WH_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как", "насколько", "докуда"]);
   const PREPOSITIONAL_WH = Object.freeze({
     "с кем": ["с", "кто", "instrumental"], "с чем": ["с", "что", "instrumental"],
@@ -72,7 +84,7 @@
     "между кем": ["между", "кто", "instrumental"], "между чем": ["между", "что", "instrumental"]
   });
   const syntaxQuestionParser = root.SyntaxQuestionParser?.create({
-    normalize, PREPOSITIONAL_WH, WH_ADVERBS, WH_PRONOUNS,
+    normalize, PREPOSITIONAL_WH, WH_ADVERBS, getWhPronounReadings,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
     selectTenseName, overlaps, readingHasCase: syntaxPhraseBuilder.readingHasCase,
     realizeStructure: tree => root.syntaxGenerator?.realizeStructure?.(tree)
@@ -89,7 +101,7 @@
   if (!syntaxSentenceParser) throw new Error("Syntax sentence parser module is unavailable.");
   const { parseSingle } = syntaxSentenceParser;
   const syntaxClauseParser = root.SyntaxClauseParser?.create({
-    parseSingle, normalize, WH_PRONOUNS, WH_ADVERBS, PREPOSITIONAL_WH,
+    parseSingle, normalize, isWhPronounToken: token => getWhPronounReadings(tokenCandidates(token)).length > 0, WH_ADVERBS, PREPOSITIONAL_WH,
     tokenCandidates, finiteVerbReading, nounPhrases,
     getMorphology: () => root.morphologyEngine,
     getGrammar: () => root.russianGrammar,

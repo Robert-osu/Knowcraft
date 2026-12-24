@@ -6,9 +6,9 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createSyntaxRelativeClauseParser({parseSingle,normalize,WH_PRONOUNS,WH_ADVERBS,PREPOSITIONAL_WH,tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,nounPhrases,getMorphology,realizeStructure}={}) {
+  function createSyntaxRelativeClauseParser({parseSingle,normalize,WH_ADVERBS,PREPOSITIONAL_WH,tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,nounPhrases,getMorphology,realizeStructure}={}) {
     const required=[parseSingle,normalize,tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,realizeStructure];
-    if(required.some(value=>typeof value!=="function")||!WH_PRONOUNS||!WH_ADVERBS||!PREPOSITIONAL_WH) throw new Error("Syntax relative clause parser dependencies are incomplete.");
+    if(required.some(value=>typeof value!=="function")||!WH_ADVERBS||!PREPOSITIONAL_WH) throw new Error("Syntax relative clause parser dependencies are incomplete.");
     function isFullParticipleAt(tokens,index) {
       return Boolean(tokens[index] && tokenCandidates(tokens[index]).some(reading =>
         reading?.partOfSpeech==="verb" && reading.features?.form==="participle" && reading.features?.short!==true));

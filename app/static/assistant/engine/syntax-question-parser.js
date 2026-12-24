@@ -8,18 +8,18 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSyntaxQuestionParser({
-    normalize, PREPOSITIONAL_WH, WH_ADVERBS, WH_PRONOUNS,
+    normalize, PREPOSITIONAL_WH, WH_ADVERBS, getWhPronounReadings,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
     selectTenseName, overlaps, readingHasCase, realizeStructure
   } = {}) {
-    if (typeof normalize !== "function" || !PREPOSITIONAL_WH || !WH_ADVERBS || !WH_PRONOUNS
+    if (typeof normalize !== "function" || !PREPOSITIONAL_WH || !WH_ADVERBS || typeof getWhPronounReadings !== "function"
       || typeof finiteVerbReading !== "function" || typeof parseVerbFrames !== "function"
       || typeof agreementScore !== "function" || typeof buildVerb !== "function"
       || typeof selectTenseName !== "function" || typeof overlaps !== "function"
       || typeof readingHasCase !== "function" || typeof realizeStructure !== "function") {
       throw new Error("Syntax question parser dependencies are incomplete.");
     }
-      async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options) {
+      async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options = {}) {
         const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
         const second = normalize(tokens[1]?.normalized || tokens[1]?.surface);
         const questionMark = /[?？]\s*$/u.test(lattice.source || "");
@@ -31,7 +31,7 @@
           && ["какой", "который"].includes(normalize(reading.lemma))
           && readingHasCase(reading,"nominative"));
         const hasWhPrefix = Boolean(PREPOSITIONAL_WH[first + " " + second]
-          || WH_ADVERBS.has(first) || WH_PRONOUNS[first] || hasWhDeterminerPrefix);
+          || WH_ADVERBS.has(first) || getWhPronounReadings(candidateSets[0]).length > 0 || hasWhDeterminerPrefix);
         if (!questionMark && !hasWhPrefix) return null;
         const readingIdentity = reading => [reading?.lemma||"",...Object.keys(reading?.features||{}).sort()
           .map(key=>key+":"+String(reading.features[key]))].join("|");
@@ -218,7 +218,15 @@
             "interrogative-adverb", whPrefixLength, results);
           return finishWhParses(results,"wh-question-partial");
         }
-        const wh = WH_PRONOUNS[first];
+        const whReadings = getWhPronounReadings(candidateSets[0]);
+        if (!options._whPronounReading && whReadings.length > 1) {
+          const alternatives = await Promise.all(whReadings.map(wh =>
+            parseWhQuestion(lattice, candidateSets, nps, grammar, morphology,
+              { ...options, _whPronounReading: wh })));
+          return finishWhParses(alternatives.flatMap(result => result?.parses || []),
+            "wh-pronoun-partial");
+        }
+        const wh = options._whPronounReading || whReadings[0] || null;
         if (!wh && hasWhDeterminerPrefix) {
           const results = [], seen = new Set();
           const determinerReadings = candidateSets[0].filter(reading =>
@@ -417,7 +425,7 @@
                 }
               }
     
-              if (verb?.category !== "V2") continue;
+              if (wh.grammaticalCase !== "accusative" || verb?.category !== "V2") continue;
               const slash = grammar.mkSlashV2a(verb);
               if (!slash) continue;
               const subjects = subjectCandidatesForReading(reading, verbIndex);

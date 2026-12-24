@@ -94,7 +94,10 @@
       method: "POST", credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: dialogueSession, turn_id: turnId,
-        role: turn.role, text: turn.text, topic: turn.topic })
+        role: turn.role, text: turn.text, topic: turn.topic,
+        act: turn.role === "assistant" ? turn.act || null : null,
+        social_rule_id: turn.role === "assistant" ? turn.socialRuleId || null : null,
+        social_step_id: turn.role === "assistant" ? turn.socialStepId || null : null })
     }).then(response => {
       if (!response.ok) throw new Error("Dialogue memory write failed: " + response.status);
       persistenceAvailable = true;
@@ -502,7 +505,13 @@
   }).then(async result => {
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
-      const turn = { role: item.role, text: cleanTurnText(item.text, item.role), topic: item.topic || null, timestamp: ++sequence, createdAt: item.created_at || null };
+      const turn = {
+        role: item.role, text: cleanTurnText(item.text, item.role), topic: item.topic || null,
+        timestamp: ++sequence, createdAt: item.created_at || null,
+        ...(item.role === "assistant" && item.act ? { act: item.act } : {}),
+        ...(item.role === "assistant" && item.social_rule_id ? { socialRuleId: item.social_rule_id } : {}),
+        ...(item.role === "assistant" && item.social_step_id ? { socialStepId: item.social_step_id } : {})
+      };
       turns.push(turn);
       if (turn.role === "user") { extractUserFacts(turn.text, turn.timestamp); extractPersonalEvents(turn.text, turn.timestamp, turn.createdAt); }
       if (turn.topic) updateTopic(turn.topic, turn.timestamp);
@@ -514,7 +523,11 @@
         if (pendingPrompt?.candidateTurn) pendingPrompt = null;
         const act = /можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(turn.text)
           ? "offer" : /\?\s*$/.test(turn.text) ? "question" : "answer";
-        lastAssistantAct = { act, text: turn.text, topic: turn.topic || currentTopic, timestamp: turn.timestamp };
+        lastAssistantAct = {
+          act: turn.act || act, text: turn.text, topic: turn.topic || currentTopic,
+          timestamp: turn.timestamp, socialRuleId: turn.socialRuleId || null,
+          socialStepId: turn.socialStepId || null
+        };
         if (act === "question") bindTaskPrompt(turn, lastAssistantAct);
       }
     }

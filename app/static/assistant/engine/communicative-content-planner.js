@@ -93,7 +93,11 @@
       reasoningSteps: actionSequence.filter(step => step.kind !== "communicative-response"),
       selectedSocialRule: socialInference?.status === "matched" ? {
         id: socialInference.ruleId,
+        stepId: socialInference.stepId || null,
+        stepIndex: Number.isInteger(socialInference.stepIndex) ? socialInference.stepIndex : null,
+        sequenceLength: socialInference.sequenceLength || 1,
         action: socialInference.action,
+        responseAct: socialInference.responseAct,
         rationale: socialInference.rationale,
         provenance: socialInference.provenance
       } : null,

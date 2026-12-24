@@ -85,7 +85,12 @@
     }
     for (const [id, pattern] of SAFE_MARKERS) {
       if (pattern.test(value)) {
-        features.push([id, "Речевой маркер «" + id.split(":")[1] + "»", "marker"]);
+        const labels = {
+          "marker:kstati": "«кстати»", "marker:vprochem": "«впрочем»",
+          "marker:pozhaluy": "«пожалуй»", "marker:kazhetsya": "«кажется»",
+          "marker:po-suti": "«по сути»", "marker:v-obshchem": "«в общем»"
+        };
+        features.push([id, "Речевой маркер " + labels[id], "marker"]);
       }
     }
     return features;
@@ -105,7 +110,8 @@
   function observe(analysis) {
     const text = String(analysis?.source?.text || "").trim();
     if (!text || analysis?.source?.origin !== "corrected-message") return null;
-    if (analysis?.discourse?.speechAct === "Directive" || analysis?.intent?.action) return null;
+    if (analysis?.discourse?.speechAct === "Directive"
+      || analysis?.message?.outcomes?.actions?.length) return null;
     const words = text.match(/[\p{L}\p{N}]+/gu) || [];
     if (words.length < 2) return null;
     const context = String(analysis?.discourse?.speechAct || "Other");

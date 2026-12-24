@@ -109,7 +109,8 @@
 
   function normalizeStoredRule(record) {
     const rule = record?.rule;
-    if (rule?.schema !== "knowcraft.social-interaction-rule" || rule.version !== 1) return null;
+    if (record?.status !== "verified"
+      || rule?.schema !== "knowcraft.social-interaction-rule" || rule.version !== 1) return null;
     const submittedSource = record.source?.submitted_source || {};
     return {
       ...rule,

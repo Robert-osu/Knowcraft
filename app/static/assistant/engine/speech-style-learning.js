@@ -7,12 +7,12 @@
   const MIN_OBSERVATIONS = 4;
   const ACTIVATION_THRESHOLD = 0.65;
   const SAFE_MARKERS = [
-    ["marker:kstati", /\\bкстати\\b/iu],
-    ["marker:vprochem", /\\bвпрочем\\b/iu],
-    ["marker:pozhaluy", /\\bпожалуй\\b/iu],
-    ["marker:kazhetsya", /\\bкажется\\b/iu],
-    ["marker:po-suti", /\\bпо сути\\b/iu],
-    ["marker:v-obshchem", /\\bв общем\\b/iu]
+    ["marker:kstati", /\bкстати\b/iu],
+    ["marker:vprochem", /\bвпрочем\b/iu],
+    ["marker:pozhaluy", /\bпожалуй\b/iu],
+    ["marker:kazhetsya", /\bкажется\b/iu],
+    ["marker:po-suti", /\bпо сути\b/iu],
+    ["marker:v-obshchem", /\bв общем\b/iu]
   ];
 
   function emptyProfile() {
@@ -70,12 +70,12 @@
 
   function extractFeatures(text) {
     const value = String(text || "").trim();
-    const words = value.match(/[\\p{L}\\p{N}]+/gu) || [];
+    const words = value.match(/[\p{L}\p{N}]+/gu) || [];
     const features = [];
-    if (/\\b(?:ты|тебя|тебе|тобой|твой|твоя|твое|твои)\\b/iu.test(value)) {
+    if (/\b(?:ты|тебя|тебе|тобой|твой|твоя|твое|твои)\b/iu.test(value)) {
       features.push(["register:informal", "Неформальное обращение", "register"]);
     }
-    if (/\\b(?:вы|вас|вам|вами|ваш|ваша|ваше|ваши)\\b/iu.test(value)) {
+    if (/\b(?:вы|вас|вам|вами|ваш|ваша|ваше|ваши)\b/iu.test(value)) {
       features.push(["register:formal", "Формальное обращение", "register"]);
     }
     if (words.length >= 3 && words.length <= 10) {
@@ -106,7 +106,7 @@
     const text = String(analysis?.source?.text || "").trim();
     if (!text || analysis?.source?.origin !== "corrected-message") return null;
     if (analysis?.discourse?.speechAct === "Directive" || analysis?.intent?.action) return null;
-    const words = text.match(/[\\p{L}\\p{N}]+/gu) || [];
+    const words = text.match(/[\p{L}\p{N}]+/gu) || [];
     if (words.length < 2) return null;
     const context = String(analysis?.discourse?.speechAct || "Other");
     const features = extractFeatures(text);

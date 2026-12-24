@@ -153,10 +153,14 @@
 
   async function resumeReadingActivity(reason) {
     if (!readingActivityId || !readingActivityPaused) return readingActivityId;
-    const persisted = await recordReadingEvent("resumed", {
+    const activityId = readingActivityId;
+    const persisted = await root.agentAwareness.recordActivityEvent(activityId, "resumed", {
       status: "running",
-      event_id: "book-reading-resume:" + activityId + ":" + Date.now(),
+      event_id: "book-reading-resume:" + activityId,
       context: { resume_reason: reason, resumed_at: new Date().toISOString() }
+    }).catch(error => {
+      console.warn("[Knowcraft book learning] Activity resume event was not saved:", error);
+      return null;
     });
     if (!persisted) throw new Error("Не удалось возобновить запись деятельности чтения.");
     readingActivityPaused = false;

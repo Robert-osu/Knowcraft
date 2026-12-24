@@ -63,7 +63,7 @@
           .filter(value => typeof value === "string" && value.trim()))];
         // Conversation-memory provenance is not a persisted knowledge-graph fact.
         // It must not be sent to /facts/{id}/reliability as if it had graph evidence.
-        const nonGraphFactIds = new Set(["assistant-conversation"]);
+        const nonGraphFactIds = new Set(["assistant-conversation", "assistant-role"]);
         const ids = requestedIds.filter(factId => !nonGraphFactIds.has(factId));
         if (!ids.length) return null;
         const profiles = await Promise.all(ids.map(async factId => {
@@ -195,7 +195,12 @@
           "/api/knowledge-graph/facts/" + encodeURIComponent(factId) + "/reliability",
           { credentials: "same-origin" }
         );
-        if (!response.ok) throw new Error("Не удалось загрузить профили качества свидетельств.");
+        if (response.status === 404) {
+          const missing = await response.json().catch(() => ({}));
+          if (missing.detail === "Факт не найден.") return null;
+          throw new Error("Маршрут оценки свидетельств недоступен: " + String(missing.detail || "HTTP 404"));
+        }
+        if (!response.ok) throw new Error("Не удалось загрузить профили качества свидетельств: HTTP " + response.status);
         const payload = await response.json();
         return {
           quality: payload.evidence_quality || null,

@@ -166,14 +166,24 @@
         } catch (error) {
           console.warn("[Knowcraft social communication] Persistent rules unavailable; using curated baseline only.", error);
         }
-        const rules = [...(Array.isArray(base.rules) ? base.rules : []), ...storedRules];
-        const seen = new Set();
-        const unique = rules.filter(rule => {
-          if (!rule?.id || seen.has(rule.id)) return false;
-          seen.add(rule.id);
-          return true;
+        const baseline = validateCatalog({
+          ...base, rules: Array.isArray(base.rules) ? base.rules : []
         });
-        return validateCatalog({ ...base, rules: unique });
+        const seen = new Set(baseline.rules.map(rule => rule.id));
+        const acceptedStoredRules = [];
+        for (const rule of storedRules) {
+          if (!rule?.id || seen.has(rule.id)) continue;
+          try {
+            validateCatalog({ ...base, rules: [rule] });
+            acceptedStoredRules.push(rule);
+            seen.add(rule.id);
+          } catch (error) {
+            console.warn("[Knowcraft social communication] Invalid verified social rule ignored:", rule.id, error);
+          }
+        }
+        return validateCatalog({
+          ...base, rules: [...baseline.rules, ...acceptedStoredRules]
+        });
       })().catch(error => {
         catalogPromise = null;
         throw error;

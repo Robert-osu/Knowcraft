@@ -20,6 +20,88 @@
       return root.factRealizer?.buildUnverifiedCandidate?.(result?.entry) || "";
     }
 
+    function buildThoughtProcessClaims(communicativePlan) {
+      const content = communicativePlan?.content || {};
+      const allowedFactIds = new Set([
+        ...(communicativePlan?.grounding?.factIds || []),
+        ...(communicativePlan?.grounding?.provenance || [])
+      ].filter(value => typeof value === "string" && value));
+      const sourceByFact = new Map((content.claims || [])
+        .filter(item => item?.factId)
+        .map(item => [item.factId, item]));
+      const seen = new Set();
+      const claims = [];
+      for (const proposition of content.propositions || []) {
+        if (proposition?.kind !== "relation-proposition"
+          || !proposition.factId || !allowedFactIds.has(proposition.factId)
+          || seen.has(proposition.factId)) continue;
+        const subject = String(proposition.subject?.name || "").trim();
+        const predicate = String(proposition.predicate || "").trim();
+        const object = String(proposition.object?.name || "").trim();
+        if (!subject || !predicate || !object) continue;
+        const sourceRecord = sourceByFact.get(proposition.factId) || {};
+        const rawSource = sourceRecord.source || proposition.source || null;
+        const channel = rawSource?.channel || sourceRecord.sourceChannel || null;
+        const source = ["pre-entered-knowledge", "dialogue", "game-observation"].includes(channel)
+          ? { channel, id: rawSource?.id || sourceRecord.sourceId || proposition.factId }
+          : null;
+        claims.push({
+          sentence_index: claims.length,
+          fact_id: proposition.factId,
+          subject, predicate, object,
+          epistemic_status: sourceRecord.epistemicStatus || proposition.epistemicStatus || "unknown",
+          ...(source ? { source } : {})
+        });
+        seen.add(proposition.factId);
+      }
+      return claims;
+    }
+
+    async function enrichWithThoughtProcess(communicativePlan, result) {
+      const processor = root.thoughtProcess;
+      if (typeof processor?.processAsync !== "function" || !communicativePlan?.content) return null;
+      const claims = buildThoughtProcessClaims(communicativePlan);
+      if (!claims.length) return null;
+      const sourceFactIds = claims.map(item => item.fact_id);
+      const sourceChannels = [...new Set(claims.map(item => item.source?.channel).filter(Boolean))];
+      try {
+        const processed = await processor.processAsync({
+          claims,
+          provenance: {
+            kind: "question-answer-reasoning",
+            source_fact_ids: sourceFactIds,
+            source_channels: sourceChannels
+          }
+        });
+        const reasoning = {
+          schema: "knowcraft.answer-reasoning.v1",
+          status: "completed",
+          source_fact_ids: sourceFactIds,
+          source_channels: sourceChannels,
+          methods_applied: processed.methods_applied || [],
+          candidates_count: processed.candidates_count || 0,
+          retained_count: processed.retained_count || 0,
+          records: processed.records || [],
+          epistemic_policy: "analysis-only; generated associations, hypotheses and questions are not verified facts",
+          surface_use: "not-realized-as-answer"
+        };
+        communicativePlan.content.reasoningProcess = reasoning;
+        if (result?.knowledgeAnswer) result.knowledgeAnswer.reasoningProcess = reasoning;
+        if (result?.knowledgeAnswer?.argumentationMap?.schema === "knowcraft.argumentation-map") {
+          result.knowledgeAnswer.argumentationMap.reasoningProcess = reasoning;
+        }
+        return reasoning;
+      } catch (error) {
+        console.warn("[Knowcraft thought process] Answer reasoning enrichment unavailable:", error);
+        return {
+          schema: "knowcraft.answer-reasoning.v1",
+          status: "unavailable",
+          source_fact_ids: sourceFactIds,
+          error: String(error?.message || error)
+        };
+      }
+    }
+
     async function handlePendingUnverifiedReply(dialogueIntent, detail = {}) {
       if (!pendingUnverifiedAnswer) return false;
       const consent = dialogueIntent?.unverifiedDisclosureConsent;
@@ -308,6 +390,10 @@
       const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
         analysis, dialogueContext, result
       ) || null;
+      const thoughtProcessStartedAt = monotonicNow();
+      const reasoningProcess = await enrichWithThoughtProcess(communicativePlan, result);
+      recordStageTiming("thoughtProcess", thoughtProcessStartedAt);
+      if (!isCurrent()) return;
       const responsePlan = root.responsePlanner?.plan(result, {
         unverifiedCandidate: buildUnverifiedCandidate(result),
         communicativePlan
@@ -362,6 +448,7 @@
             answerText: String(responsePlan.answerText || answer.text || ""),
             answerFactIds: [...(answer.factProvenance || [])],
             answerPlan: answer.answerPlan || null,
+            reasoningProcess: answer.reasoningProcess || reasoningProcess || null,
             epistemicStatus: responsePlan.epistemicStatus || answer.epistemicStatus || "unknown",
             gapAnalysis: answer.argumentationMap?.gapAnalysis || null,
             argumentationMap: answer.argumentationMap || null,
@@ -394,6 +481,7 @@
         knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence",
         knowledgeConfidence: result?.knowledgeEvidence?.confidence ?? null,
         communicativePlan,
+        reasoningProcess: reasoningProcess || answer.reasoningProcess || null,
         responseDecision: responsePlan.decision,
         responseDecisionReason: responsePlan.reason,
         responseEpistemicStatus: responsePlan.epistemicStatus,

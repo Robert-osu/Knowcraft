@@ -145,6 +145,24 @@ test("Комплекс проводит последовательный диа�
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
+  // Morphology consumes preposition government through the public grammar API.
+  // Keep both the canonical preposition and its phonological variant covered.
+  assert.deepEqual(
+    Array.from(root.russianGrammar.getPrepositionCases("с")),
+    ["genitive", "instrumental"]
+  );
+  assert.deepEqual(
+    Array.from(root.russianGrammar.getPrepositionCases("со")),
+    ["genitive", "instrumental"]
+  );
+  for (const surface of ["с", "со"]) {
+    const analyses = await root.morphologyEngine.analyzeWord(surface);
+    assert.ok(
+      analyses.some(item => item.partOfSpeech === "preposition"),
+      `Expected a grammar-backed preposition analysis for "${surface}".`
+    );
+  }
+
   const knowledgeBase = JSON.parse(fs.readFileSync(
     path.join(projectRoot, "app", "static", "assistant", "knowledge", "knowledge-base.json"),
     "utf8"

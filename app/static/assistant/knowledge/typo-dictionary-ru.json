@@ -6750,6 +6750,116 @@
           "stressSchema": "B"
         }
       }
+    },
+    {
+      "lemma": "благодаря",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "согласно",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "вопреки",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "навстречу",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "вокруг",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "вдоль",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "среди",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "после",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "ради",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "посредством",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "ввиду",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "вследствие",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "вместо",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "взамен",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "поперёк",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "сверх",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "вне",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "внутри",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "через",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "про",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "из-за",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "из-под",
+      "category": "preposition",
+      "partOfSpeech": "preposition"
     }
   ],
   "morphologySchema": {

@@ -155,13 +155,27 @@ test("Комплекс проводит последовательный диа�
     Array.from(root.russianGrammar.getPrepositionCases("со")),
     ["genitive", "instrumental"]
   );
-  for (const surface of ["с", "со"]) {
+  // The lexical dictionary registers preposition forms; case government
+  // remains exclusively owned by the GF/RGL grammar rules.
+  const grammarBackedPrepositions = [
+    "благодаря", "согласно", "вопреки", "навстречу", "вокруг", "вдоль",
+    "среди", "после", "ради", "посредством", "ввиду", "вследствие",
+    "вместо", "взамен", "поперёк", "сверх", "вне", "внутри", "через",
+    "про", "из-за", "из-под"
+  ];
+  for (const surface of ["с", "со", ...grammarBackedPrepositions]) {
     const analyses = await root.morphologyEngine.analyzeWord(surface);
     assert.ok(
       analyses.some(item => item.partOfSpeech === "preposition"),
       `Expected a grammar-backed preposition analysis for "${surface}".`
     );
+    assert.ok(
+      root.russianGrammar.getPrepositionCases(surface)?.length,
+      `Expected GF/RGL-owned case government for "${surface}".`
+    );
   }
+  const lighthouseQuestion = await root.morphologyEngine.analyzeWord("маяк");
+  assert.ok(lighthouseQuestion.some(item => item.partOfSpeech === "noun"));
 
   const knowledgeBase = JSON.parse(fs.readFileSync(
     path.join(projectRoot, "app", "static", "assistant", "knowledge", "knowledge-base.json"),

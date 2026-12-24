@@ -213,6 +213,7 @@
         detail: {
           requestId: detail.requestId ?? null,
           receivedAt: detail.receivedAt ?? null,
+          compoundPart: Boolean(detail.compoundPart),
           corrections: Array.isArray(detail.corrections) ? detail.corrections : [],
           analysis
         }

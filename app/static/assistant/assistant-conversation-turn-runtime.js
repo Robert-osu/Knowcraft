@@ -201,13 +201,64 @@
     
         try {
           const actionIntent = actionOutcomes[0]?.intent || analysis.intent;
+          const managedActions = new Set(["mine", "move_to", "go_to_location", "save_location", "stop_current_action"]);
+          let goalPlanId = null;
+          let goalPlanReady = false;
+          if (managedActions.has(actionIntent.action) && actionIntent.status !== "unresolved") {
+            const dialogueContext = root.conversationMemory?.getContext?.() || {};
+            const sourceTurn = analysis.taskResolution?.sourceTurn
+              || [...(dialogueContext.recent || [])].reverse().find(turn => turn.role === "user")?.timestamp
+              || detail.requestId || null;
+            goalPlanId = analysis.taskResolution?.id
+              || String(actionIntent.id || "directive") + ":" + String(sourceTurn || "unknown");
+            try {
+              const plan = await root.conversationMemory?.beginGoalPlan?.({
+                id: goalPlanId,
+                goal: analysis.source?.text || actionIntent.predicate?.lemma || "Выполнить игровое действие.",
+                intent: actionIntent,
+                sourceTurn,
+                requiresArguments: actionIntent.status === "incomplete"
+                  || Boolean(actionIntent.missingArguments?.length),
+                provenance: { corrected_text: analysis.source?.text || "", request_id: detail.requestId ?? null }
+              });
+              goalPlanReady = Boolean(plan && plan.id === goalPlanId);
+              if (goalPlanReady) {
+                try {
+                  if (analysis.taskResolution?.status === "ready") {
+                    await root.conversationMemory.updateGoalPlanStep("resolve-arguments", "completed", {
+                      source_turn: analysis.taskResolution.sourceTurn || null
+                    });
+                  } else if (actionIntent.status === "incomplete" || actionIntent.missingArguments?.length) {
+                    await root.conversationMemory.updateGoalPlanStep("resolve-arguments", "awaiting", {
+                      missing_arguments: actionIntent.missingArguments || []
+                    });
+                  }
+                } catch (error) {
+                  console.warn("[Knowcraft goal plan] Goal plan exists but its argument-step update failed:", error);
+                }
+              }
+            } catch (error) {
+              goalPlanReady = false;
+              console.warn("[Knowcraft goal plan] Could not initialize the goal plan; continuing with the validated action:", error);
+            }
+          }
           const dispatch = await intentDispatcher.dispatch(actionIntent, {
             requestId: detail.requestId ?? turnController.getRequestId(),
             isCurrentRequest: value => turnController.isCurrent(value),
             analysis,
-            semanticMessage: analysis.message || null
+            semanticMessage: analysis.message || null,
+            compoundPart: Boolean(detail.compoundPart),
+            goalPlanId: goalPlanReady ? goalPlanId : null
           });
           if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
+          if (goalPlanReady
+            && (dispatch.route === "unsupported" || dispatch.route === "unresolved"
+              || dispatch.result?.accepted === false || dispatch.result?.cancelled === false)) {
+            await root.conversationMemory?.finishGoalPlan?.("failed", {
+              action: actionIntent.action,
+              reason: dispatch.reason || dispatch.result?.reason || dispatch.route
+            });
+          }
           if (analysis.taskResolution?.status === "ready") root.conversationMemory?.clearPendingTask?.(analysis.taskResolution.id);
           updateDiagnostic({
             stage: "intent-dispatched",
@@ -315,7 +366,8 @@
             text: understoodQuestion,
             corrections: correction.corrections || [],
             requestId: currentRequest,
-            receivedAt
+            receivedAt,
+            compoundPart: Boolean(event.detail?.compoundPart)
           }
         }));
         // Keep compound-question collectors alive until the semantic route has

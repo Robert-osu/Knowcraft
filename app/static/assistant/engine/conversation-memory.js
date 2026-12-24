@@ -34,6 +34,60 @@
   let activeDialogueActivityId = null;
   let activeDialogueActivityPromise = null;
   let lastDialogueActivityId = null;
+  const pendingDialogueClosures = new Map();
+  let dialogueLifecycle = Promise.resolve();
+  let activeGoalPlan = null;
+  let lastGoalPlan = null;
+  let goalPlanActivityId = null;
+  let goalPlanRestored = false;
+  let goalPlanRestorePromise = null;
+  let goalPlanLifecycle = Promise.resolve();
+  function queueDialogueLifecycle(operation) {
+    const next = dialogueLifecycle.catch(() => null).then(operation);
+    dialogueLifecycle = next;
+    return next;
+  }
+  async function persistDialogueClosure(activityId, eventType, payload = {}) {
+    const id = String(activityId || "");
+    if (!id) return false;
+    const pending = pendingDialogueClosures.get(id) || { eventType, payload };
+    try {
+      await root.agentAwareness.recordActivityEvent(id, pending.eventType, {
+        ...pending.payload,
+        event_id: "dialogue-terminal:" + id
+      });
+      pendingDialogueClosures.delete(id);
+      return true;
+    } catch (error) {
+      pendingDialogueClosures.set(id, pending);
+      console.warn("[Knowcraft dialogue memory] Could not persist terminal activity event:", error);
+      return false;
+    }
+  }
+  async function flushPendingDialogueClosures() {
+    for (const [id, pending] of [...pendingDialogueClosures.entries()]) {
+      await persistDialogueClosure(id, pending.eventType, pending.payload);
+    }
+  }
+  async function reconcileOrphanedDialogueActivities() {
+    if (!root.agentAwareness?.listActivities) return;
+    try {
+      const [running, paused] = await Promise.all([
+        root.agentAwareness.listActivities({ action_type: "dialogue-turn", status: "running", limit: "100" }),
+        root.agentAwareness.listActivities({ action_type: "dialogue-turn", status: "paused", limit: "100" })
+      ]);
+      for (const activity of [...(running.activities || []), ...(paused.activities || [])]) {
+        if (activity.context?.session_id !== dialogueSession || activity.id === activeDialogueActivityId) continue;
+        await persistDialogueClosure(activity.id, "interrupted-after-runtime-restart", {
+          status: "interrupted",
+          context: { reason: "dialogue-runtime-restored-without-active-turn", recovered_at: new Date().toISOString() }
+        });
+      }
+      await flushPendingDialogueClosures();
+    } catch (error) {
+      console.warn("[Knowcraft dialogue memory] Orphaned dialogue activity recovery failed:", error);
+    }
+  }
   function persistTurn(turn) {
     const turnId = globalThis.crypto?.randomUUID?.() || (Date.now().toString(16) + "-" + Math.random().toString(16).slice(2));
     fetch("/api/assistant/dialogue-memory/turn", {
@@ -51,61 +105,401 @@
     return turnId;
   }
 
-  async function beginDialogueActivity(turn) {
-    const previousPromise = activeDialogueActivityPromise;
-    const previousId = activeDialogueActivityId;
-    activeDialogueActivityId = null;
-    activeDialogueActivityPromise = null;
-    lastDialogueActivityId = null;
-    if (previousId || previousPromise) {
-      const id = previousId || await previousPromise;
-      if (id) root.agentAwareness?.recordActivityEvent?.(id, "superseded-by-new-message", {
-        status: "interrupted", context: { reason: "new-player-message", next_turn_id: turn.id }
+  function beginDialogueActivity(turn) {
+    return queueDialogueLifecycle(async () => {
+      await flushPendingDialogueClosures();
+      const previousPromise = activeDialogueActivityPromise;
+      const previousId = activeDialogueActivityId || (previousPromise ? await previousPromise : null);
+      if (previousId) {
+        await persistDialogueClosure(previousId, "superseded-by-new-message", {
+          status: "interrupted",
+          context: { reason: "new-player-message", next_turn_id: turn.id }
+        });
+      }
+      activeDialogueActivityId = null;
+      activeDialogueActivityPromise = null;
+      lastDialogueActivityId = null;
+      if (!root.agentAwareness?.startActivity) return null;
+      const promise = root.agentAwareness.startActivity({
+        action_type: "dialogue-turn", initiator: "player",
+        goal: "Понять исправленное сообщение игрока, определить его смысл и подготовить ответ или действие.",
+        context: { session_id: dialogueSession, turn_id: turn.id, topic: turn.topic, message_length: turn.text.length },
+        provenance: { channel: "dialogue", source_type: "dialogue-turn", session_id: dialogueSession, speaker: "player" }
+      }).then(activity => {
+        activeDialogueActivityId = activity.id;
+        lastDialogueActivityId = activity.id;
+        return activity.id;
+      }).catch(error => {
+        console.warn("[Knowcraft dialogue memory] Activity start failed:", error);
+        return null;
+      });
+      activeDialogueActivityPromise = promise;
+      const id = await promise;
+      if (id) await root.agentAwareness.recordActivityEvent(id, "player-message-recorded", {
+        progress: { turn_id: turn.id, topic: turn.topic, message_length: turn.text.length }
       }).catch(() => {});
-    }
-    if (!root.agentAwareness?.startActivity) return null;
-    const promise = root.agentAwareness.startActivity({
-      action_type: "dialogue-turn", initiator: "player",
-      goal: "Понять исправленное сообщение игрока, определить его смысл и подготовить ответ или действие.",
-      context: { session_id: dialogueSession, turn_id: turn.id, topic: turn.topic, message_length: turn.text.length },
-      provenance: { channel: "dialogue", source_type: "dialogue-turn", session_id: dialogueSession, speaker: "player" }
-    }).then(activity => {
-      activeDialogueActivityId = activity.id;
-      lastDialogueActivityId = activity.id;
-      return activity.id;
-    }).catch(error => { console.warn("[Knowcraft dialogue memory] Activity start failed:", error); return null; });
-    activeDialogueActivityPromise = promise;
-    const id = await promise;
-    if (id) await root.agentAwareness.recordActivityEvent(id, "player-message-recorded", {
-      progress: { turn_id: turn.id, topic: turn.topic, message_length: turn.text.length }
-    }).catch(() => {});
-    return id;
-  }
-  async function recordDialogueActivityEvent(eventType, payload = {}) {
-    const pending = activeDialogueActivityPromise;
-    const id = activeDialogueActivityId || (pending ? await pending : null);
-    if (!id || !root.agentAwareness?.recordActivityEvent) return null;
-    return root.agentAwareness.recordActivityEvent(id, eventType, payload).catch(error => {
-      console.warn("[Knowcraft dialogue memory] Activity event failed:", error); return null;
+      return id;
     });
   }
-  async function finishDialogueActivity(turn, result = {}) {
-    await recordDialogueActivityEvent("assistant-response", {
-      status: "completed", result: { assistant_turn_id: turn.id, response_length: turn.text.length,
-        response_act: result.act || "answer", topic: turn.topic }
+
+  function recordDialogueActivityEvent(eventType, payload = {}) {
+    return queueDialogueLifecycle(async () => {
+      const pending = activeDialogueActivityPromise;
+      const id = activeDialogueActivityId || (pending ? await pending : null);
+      if (!id || !root.agentAwareness?.recordActivityEvent) return null;
+      return root.agentAwareness.recordActivityEvent(id, eventType, payload).catch(error => {
+        console.warn("[Knowcraft dialogue memory] Activity event failed:", error);
+        return null;
+      });
     });
-    lastDialogueActivityId = activeDialogueActivityId || lastDialogueActivityId;
-    activeDialogueActivityId = null;
-    activeDialogueActivityPromise = null;
+  }
+
+  function finishDialogueActivity(turn, result = {}) {
+    return queueDialogueLifecycle(async () => {
+      const pending = activeDialogueActivityPromise;
+      const id = activeDialogueActivityId || (pending ? await pending : null);
+      if (!id || !root.agentAwareness?.recordActivityEvent) return null;
+      const persisted = await persistDialogueClosure(id, "assistant-response", {
+        status: "completed",
+        result: { assistant_turn_id: turn.id, response_length: turn.text.length,
+          response_act: result.act || "answer", topic: turn.topic }
+      });
+      if (!persisted) return null;
+      lastDialogueActivityId = id;
+      if (activeDialogueActivityId === id) {
+        activeDialogueActivityId = null;
+        activeDialogueActivityPromise = null;
+      }
+      return id;
+    });
   }
   function getCurrentActivityId() { return activeDialogueActivityId || lastDialogueActivityId || null; }
+
+  function cloneGoalPlan(plan) {
+    return plan ? JSON.parse(JSON.stringify(plan)) : null;
+  }
+  function queueGoalPlan(operation) {
+    const next = goalPlanLifecycle.catch(() => null).then(operation);
+    goalPlanLifecycle = next;
+    return next;
+  }
+  async function restoreGoalPlan() {
+    if (goalPlanRestored) return;
+    if (goalPlanRestorePromise) return goalPlanRestorePromise;
+    goalPlanRestorePromise = (async () => {
+      if (!root.agentAwareness?.listActivities) {
+        await new Promise(resolve => window.addEventListener("knowcraft:agent-awareness-ready", resolve, { once: true }));
+      }
+      if (!root.agentAwareness?.listActivities) return;
+      try {
+        const [running, paused] = await Promise.all([
+          root.agentAwareness.listActivities({ action_type: "assistant-goal-plan", status: "running", limit: "100" }),
+          root.agentAwareness.listActivities({ action_type: "assistant-goal-plan", status: "paused", limit: "100" })
+        ]);
+        const candidate = [...(running.activities || []), ...(paused.activities || [])]
+          .filter(item => item.context?.dialogue_session_id === dialogueSession && item.context?.goal_plan?.id)
+          .sort((a, b) => String(b.updated_at || b.started_at).localeCompare(String(a.updated_at || a.started_at)))[0];
+        if (candidate) {
+          activeGoalPlan = cloneGoalPlan(candidate.context.goal_plan);
+          goalPlanActivityId = candidate.id;
+          if (activeGoalPlan.status === "awaiting-arguments" && activeGoalPlan.intent) {
+            const intent = activeGoalPlan.intent;
+            pendingTask = {
+              id: activeGoalPlan.id,
+              status: "awaiting-argument",
+              action: activeGoalPlan.action,
+              intent: {
+                ...intent,
+                schema: intent.schema || "knowcraft.intent",
+                version: intent.version || 1,
+                id: activeGoalPlan.id,
+                status: "incomplete",
+                action: activeGoalPlan.action,
+                arguments: Array.isArray(intent.arguments) ? intent.arguments : [],
+                requiredArguments: Array.isArray(intent.requiredArguments) ? intent.requiredArguments : [],
+                missingArguments: Array.isArray(intent.missingArguments) ? intent.missingArguments : []
+              },
+              arguments: Array.isArray(intent.arguments) ? intent.arguments : [],
+              requiredArguments: Array.isArray(intent.requiredArguments) ? intent.requiredArguments : [],
+              missingArguments: Array.isArray(intent.missingArguments) ? intent.missingArguments : [],
+              sourceTurn: activeGoalPlan.sourceTurn,
+              goalPlanId: activeGoalPlan.id,
+              promptTurn: pendingPrompt?.turnTimestamp || null,
+              promptArgumentRole: intent.missingArguments?.[0]?.role || null
+            };
+            if (pendingPrompt) {
+              pendingPrompt.taskId = activeGoalPlan.id;
+              pendingPrompt.expectedArgumentRole = intent.missingArguments?.[0]?.role || null;
+            }
+          }
+        }
+        goalPlanRestored = true;
+      } catch (error) {
+        goalPlanRestored = false;
+        console.warn("[Knowcraft dialogue memory] Goal plan restore failed:", error);
+      } finally {
+        goalPlanRestorePromise = null;
+      }
+    })();
+    return goalPlanRestorePromise;
+  }
+  function clearPendingGoalContext(planId, reason) {
+    if (!planId) return;
+    if (pendingTask && (pendingTask.id === planId || pendingTask.goalPlanId === planId)) pendingTask = null;
+    if (pendingPrompt?.taskId === planId) {
+      resolvedPrompts.push({ ...pendingPrompt, status: reason || "goal-plan-closed" });
+      while (resolvedPrompts.length > 8) resolvedPrompts.shift();
+      pendingPrompt = null;
+    }
+  }
+  async function finishGoalPlanInternal(status, details = {}) {
+    if (!activeGoalPlan || !goalPlanActivityId) {
+      if (activeGoalPlan) {
+        clearPendingGoalContext(activeGoalPlan.id, "goal-plan-" + status);
+        activeGoalPlan.status = status;
+        activeGoalPlan.finishedAt = new Date().toISOString();
+        lastGoalPlan = cloneGoalPlan(activeGoalPlan);
+        activeGoalPlan = null;
+      }
+      goalPlanActivityId = null;
+      return lastGoalPlan;
+    }
+    const terminal = ["completed", "failed", "interrupted", "cancelled"].includes(status) ? status : "interrupted";
+    const finishedAt = new Date().toISOString();
+    const finalSteps = activeGoalPlan.steps.map(step => {
+      if (terminal !== "completed" && step.id === "execute-action"
+        && ["pending", "running"].includes(step.status)) return { ...step, status: terminal };
+      return step;
+    });
+    const finalPlan = { ...activeGoalPlan, steps: finalSteps, status: terminal, finishedAt };
+    const result = await root.agentAwareness.recordActivityEvent(goalPlanActivityId, "goal-plan-" + terminal, {
+      status: terminal,
+      event_id: "goal-plan-terminal:" + goalPlanActivityId,
+      result: { ...details, goal_plan: finalPlan },
+      context: { goal_plan: finalPlan, finished_at: finishedAt }
+    });
+    clearPendingGoalContext(finalPlan.id, "goal-plan-" + terminal);
+    activeGoalPlan = null;
+    lastGoalPlan = finalPlan;
+    goalPlanActivityId = null;
+    return cloneGoalPlan(lastGoalPlan);
+  }
+  function beginGoalPlan({ id, goal, intent, sourceTurn = null, requiresArguments = false, provenance = {} } = {}) {
+    return queueGoalPlan(async () => {
+      await restoreGoalPlan();
+      const planId = clean(id, 160);
+      if (!planId || !clean(goal, 1000)) throw new Error("Goal plan requires a stable ID and a goal description.");
+      if (activeGoalPlan?.id === planId) {
+        const refreshedIntent = intent || {};
+        activeGoalPlan.intent = {
+          ...activeGoalPlan.intent,
+          schema: refreshedIntent.schema || activeGoalPlan.intent?.schema || "knowcraft.intent",
+          version: refreshedIntent.version || activeGoalPlan.intent?.version || 1,
+          id: planId,
+          action: clean(refreshedIntent.action || activeGoalPlan.action, 80),
+          predicate: refreshedIntent.predicate
+            ? { lemma: clean(refreshedIntent.predicate.lemma, 100), partOfSpeech: clean(refreshedIntent.predicate.partOfSpeech, 40) }
+            : activeGoalPlan.intent?.predicate || null,
+          status: clean(refreshedIntent.status || activeGoalPlan.intent?.status, 24),
+          certainty: refreshedIntent.certainty
+            ? { level: clean(refreshedIntent.certainty.level, 20), score: Number(refreshedIntent.certainty.score) || null }
+            : activeGoalPlan.intent?.certainty || null,
+          execution: refreshedIntent.execution
+            ? { action: clean(refreshedIntent.execution.action, 80), args: refreshedIntent.execution.args || {} }
+            : activeGoalPlan.intent?.execution || null,
+          target: refreshedIntent.target || activeGoalPlan.intent?.target || null,
+          arguments: Array.isArray(refreshedIntent.arguments) ? refreshedIntent.arguments.slice(0, 12) : activeGoalPlan.intent?.arguments || [],
+          requiredArguments: Array.isArray(refreshedIntent.requiredArguments) ? refreshedIntent.requiredArguments.slice(0, 12) : activeGoalPlan.intent?.requiredArguments || [],
+          missingArguments: Array.isArray(refreshedIntent.missingArguments) ? refreshedIntent.missingArguments.slice(0, 8) : activeGoalPlan.intent?.missingArguments || []
+        };
+        const argumentStep = activeGoalPlan.steps.find(item => item.id === "resolve-arguments");
+        if (activeGoalPlan.status !== "running") {
+          if (refreshedIntent.status === "resolved" || !activeGoalPlan.intent.missingArguments.length) {
+            activeGoalPlan.status = "ready";
+            if (argumentStep) argumentStep.status = "completed";
+          } else if (refreshedIntent.status === "incomplete" || activeGoalPlan.intent.missingArguments.length) {
+            activeGoalPlan.status = "awaiting-arguments";
+            if (argumentStep) argumentStep.status = "awaiting";
+          }
+        }
+        activeGoalPlan.updatedAt = new Date().toISOString();
+        return cloneGoalPlan(activeGoalPlan);
+      }
+      if (activeGoalPlan) {
+        await finishGoalPlanInternal("interrupted", { reason: "superseded-by-new-goal", next_goal_id: planId });
+      }
+      const now = new Date().toISOString();
+      const action = clean(intent?.action, 80);
+      const missing = Boolean(requiresArguments || intent?.status === "incomplete" || intent?.missingArguments?.length);
+      activeGoalPlan = {
+        id: planId,
+        goal: clean(goal, 1000),
+        action,
+        status: missing ? "awaiting-arguments" : "ready",
+        sourceTurn: sourceTurn ?? null,
+        createdAt: now,
+        updatedAt: now,
+        steps: [
+          { id: "validate-intent", label: "Проверить семантическое намерение", status: "completed" },
+          { id: "resolve-arguments", label: "Собрать и проверить обязательные аргументы", status: missing ? "awaiting" : "completed" },
+          { id: "execute-action", label: "Выполнить действие", status: "pending" },
+          { id: "verify-result", label: "Проверить результат", status: "pending" }
+        ],
+        intent: {
+          schema: intent?.schema || "knowcraft.intent",
+          version: intent?.version || 1,
+          id: planId,
+          action,
+          predicate: intent?.predicate
+            ? { lemma: clean(intent.predicate.lemma, 100), partOfSpeech: clean(intent.predicate.partOfSpeech, 40) }
+            : null,
+          status: clean(intent?.status, 24),
+          certainty: intent?.certainty
+            ? { level: clean(intent.certainty.level, 20), score: Number(intent.certainty.score) || null }
+            : null,
+          execution: intent?.execution
+            ? { action: clean(intent.execution.action, 80), args: intent.execution.args || {} }
+            : null,
+          target: intent?.target || null,
+          arguments: Array.isArray(intent?.arguments) ? intent.arguments.slice(0, 12) : [],
+          requiredArguments: Array.isArray(intent?.requiredArguments) ? intent.requiredArguments.slice(0, 12) : [],
+          missingArguments: Array.isArray(intent?.missingArguments) ? intent.missingArguments.slice(0, 8) : []
+        },
+        provenance: { ...provenance, channel: "dialogue", session_id: dialogueSession }
+      };
+      goalPlanActivityId = null;
+      if (root.agentAwareness?.startActivity) {
+        try {
+          const activity = await root.agentAwareness.startActivity({
+            action_type: "assistant-goal-plan",
+            initiator: "player",
+            goal: activeGoalPlan.goal,
+            context: { dialogue_session_id: dialogueSession, goal_plan: activeGoalPlan },
+            provenance: {
+              channel: "dialogue", source_type: "goal-plan",
+              session_id: dialogueSession, source_turn: sourceTurn ?? null
+            }
+          });
+          goalPlanActivityId = activity.id;
+          if (missing) await root.agentAwareness.recordActivityEvent(goalPlanActivityId, "goal-awaiting-arguments", {
+            status: "paused",
+            progress: { step_id: "resolve-arguments", step_status: "awaiting" },
+            context: { goal_plan: activeGoalPlan }
+          });
+        } catch (error) {
+          try {
+            const [running, paused] = await Promise.all([
+              root.agentAwareness.listActivities({ action_type: "assistant-goal-plan", status: "running", limit: "100" }),
+              root.agentAwareness.listActivities({ action_type: "assistant-goal-plan", status: "paused", limit: "100" })
+            ]);
+            const existing = [...(running.activities || []), ...(paused.activities || [])]
+              .find(item => item.context?.goal_plan?.id === planId
+                && item.context?.dialogue_session_id === dialogueSession);
+            if (existing) {
+              goalPlanActivityId = existing.id;
+              if (missing && existing.status === "running") {
+                await root.agentAwareness.recordActivityEvent(existing.id, "goal-awaiting-arguments", {
+                  status: "paused",
+                  event_id: "goal-plan-awaiting:" + existing.id,
+                  progress: { step_id: "resolve-arguments", step_status: "awaiting" },
+                  context: { goal_plan: activeGoalPlan }
+                });
+              }
+            }
+          } catch (recoveryError) {
+            console.warn("[Knowcraft dialogue memory] Goal plan activity lookup failed:", recoveryError);
+          }
+          console.warn("[Knowcraft dialogue memory] Goal plan persistence failed:", error);
+        }
+      }
+      return cloneGoalPlan(activeGoalPlan);
+    });
+  }
+  function updateGoalPlanStep(stepId, status, details = {}) {
+    return queueGoalPlan(async () => {
+      if (!activeGoalPlan) return null;
+      const step = activeGoalPlan.steps.find(item => item.id === stepId);
+      if (!step) return null;
+      step.status = status;
+      if (details.task_id != null) step.taskId = String(details.task_id);
+      step.updatedAt = new Date().toISOString();
+      activeGoalPlan.updatedAt = step.updatedAt;
+      if (stepId === "resolve-arguments" && status === "completed") activeGoalPlan.status = "ready";
+      if (stepId === "execute-action" && status === "running") activeGoalPlan.status = "running";
+      if (goalPlanActivityId && root.agentAwareness?.recordActivityEvent) {
+        const persistedStatus = activeGoalPlan.status === "awaiting-arguments" ? "paused" : "running";
+        await root.agentAwareness.recordActivityEvent(goalPlanActivityId, "goal-step-" + status, {
+          status: persistedStatus,
+          progress: { step_id: stepId, step_status: status, details },
+          context: { goal_plan: activeGoalPlan }
+        });
+      }
+      return cloneGoalPlan(activeGoalPlan);
+    });
+  }
+  function finishGoalPlan(status, details = {}) {
+    return queueGoalPlan(async () => {
+      if (!activeGoalPlan) return cloneGoalPlan(lastGoalPlan);
+      const terminal = ["completed", "failed", "interrupted", "cancelled"].includes(status) ? status : "failed";
+      if (terminal === "completed") {
+        for (const step of activeGoalPlan.steps) {
+          if (step.id === "execute-action" || step.id === "verify-result") step.status = "completed";
+        }
+      } else {
+        const step = activeGoalPlan.steps.find(item => item.id === "execute-action");
+        if (step && ["pending", "running"].includes(step.status)) step.status = terminal;
+      }
+      return finishGoalPlanInternal(terminal, details);
+    });
+  }
+  function getGoalPlan() { return cloneGoalPlan(activeGoalPlan || lastGoalPlan); }
+  function reconcileGoalPlan(agentStatus = {}) {
+    return queueGoalPlan(async () => {
+      await restoreGoalPlan();
+      if (!activeGoalPlan || activeGoalPlan.status !== "running") return cloneGoalPlan(activeGoalPlan);
+      const execution = activeGoalPlan.steps.find(step => step.id === "execute-action");
+      const expectedTaskId = execution?.taskId == null ? null : String(execution.taskId);
+      const activeTaskId = agentStatus.activeTask?.taskId ?? agentStatus.activeTask?.id;
+      if (activeTaskId != null && expectedTaskId && String(activeTaskId) === expectedTaskId) {
+        return cloneGoalPlan(activeGoalPlan);
+      }
+      if (agentStatus.lastResult?.taskId != null && expectedTaskId
+        && String(agentStatus.lastResult.taskId) === expectedTaskId) {
+        return finishGoalPlanInternal("completed", { recovered_result: agentStatus.lastResult.result || null });
+      }
+      if (agentStatus.lastError?.taskId != null && expectedTaskId
+        && String(agentStatus.lastError.taskId) === expectedTaskId) {
+        return finishGoalPlanInternal("failed", { recovered_error: agentStatus.lastError.message || "task-failed" });
+      }
+      return finishGoalPlanInternal("interrupted", {
+        reason: "runtime-restored-without-matching-active-task",
+        expected_task_id: expectedTaskId,
+        active_task_id: activeTaskId == null ? null : String(activeTaskId)
+      });
+    });
+  }
+
+  window.addEventListener("knowcraft:agent-awareness-ready", () => {
+    restoreGoalPlan().catch(error => console.warn("[Knowcraft dialogue memory] Goal plan restore failed:", error));
+  });
+
+  window.addEventListener("knowcraft:agent-interrupted", event => {
+    if (event.detail?.reason !== "player_input") return;
+    queueGoalPlan(async () => {
+      const execution = activeGoalPlan?.steps?.find(step => step.id === "execute-action");
+      if (!activeGoalPlan || (activeGoalPlan.status !== "running" && execution?.status !== "running")) return;
+      return finishGoalPlanInternal("interrupted", {
+        reason: "player-input", input: event.detail?.input || null
+      });
+    }).catch(error => console.warn("[Knowcraft dialogue memory] Goal interruption could not be persisted:", error));
+  });
 
   const ready = fetch("/api/assistant/dialogue-memory?session_id=" + encodeURIComponent(dialogueSession), {
     credentials: "same-origin"
   }).then(response => {
     if (!response.ok) throw new Error("Dialogue memory restore failed: " + response.status);
     return response.json();
-  }).then(result => {
+  }).then(async result => {
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
       const turn = { role: item.role, text: cleanTurnText(item.text, item.role), topic: item.topic || null, timestamp: ++sequence, createdAt: item.created_at || null };
@@ -126,9 +520,13 @@
     }
     while (turns.length > MAX_TURNS) turns.shift();
     persistenceAvailable = true;
-  }).catch(error => {
+    await restoreGoalPlan();
+    await reconcileOrphanedDialogueActivities();
+  }).catch(async error => {
     persistenceAvailable = false;
     console.error("[Knowcraft assistant] Could not restore dialogue memory:", error);
+    await restoreGoalPlan();
+    await reconcileOrphanedDialogueActivities();
   });
   function updateTopic(topic, sourceTurn = null) {
     const value = clean(topic);
@@ -399,12 +797,14 @@ function bindTaskPrompt(turn, act) {
       topic: currentTopic, recent, facts: relevantFacts, lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
       pendingPrompt: pendingPrompt ? { ...pendingPrompt } : null,
       pendingTask: pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null,
+      goalPlan: getGoalPlan(),
       previousTopics: topicHistory.slice(-8).map(item => ({ ...item })),
       lastResolvedPrompt: resolvedPrompts[resolvedPrompts.length - 1] || null,
       text: [
         currentTopic ? "Текущая тема: " + currentTopic : "",
         relevantFacts.length ? "Известные сведения: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
         recent.length ? "Последние реплики: " + recent.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text).join(" | ") : "",
+        activeGoalPlan ? "Текущая цель: " + activeGoalPlan.goal + " (статус: " + activeGoalPlan.status + ")" : "",
         query ? "Новый вопрос: " + clean(query) : ""
       ].filter(Boolean).join("\n")
     };
@@ -541,10 +941,22 @@ function bindTaskPrompt(turn, act) {
     recordDialogueActivityEvent("semantic-analysis-failed", { error: String(event.detail?.error || event.detail?.message || "semantic-analysis-error") }).catch(() => {});
   });
   window.addEventListener("knowcraft:assistant-turn-complete", event => {
-    if (!activeDialogueActivityId && !activeDialogueActivityPromise) return;
-    recordDialogueActivityEvent("turn-completed-without-spoken-response", {
-      status: "completed", result: { request_id: event.detail?.requestId ?? null, response_suppressed: true }
-    }).then(() => { activeDialogueActivityId = null; activeDialogueActivityPromise = null; }).catch(() => {});
+    queueDialogueLifecycle(async () => {
+      await flushPendingDialogueClosures();
+      const pending = activeDialogueActivityPromise;
+      const id = activeDialogueActivityId || (pending ? await pending : null);
+      if (!id || !root.agentAwareness?.recordActivityEvent) return;
+      const persisted = await persistDialogueClosure(id, "turn-completed-without-spoken-response", {
+        status: "completed",
+        result: { request_id: event.detail?.requestId ?? null, response_suppressed: true }
+      });
+      if (!persisted) return;
+      lastDialogueActivityId = id;
+      if (activeDialogueActivityId === id) {
+        activeDialogueActivityId = null;
+        activeDialogueActivityPromise = null;
+      }
+    }).catch(() => {});
   });
   root.conversationMemory = Object.freeze({
     ready, addTurn, getContext, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
@@ -552,9 +964,11 @@ function bindTaskPrompt(turn, act) {
     setPendingTask(task) {
       if (!task || typeof task !== "object" || !task.id || !task.intent) { pendingTask = null; return null; }
       pendingTask = JSON.parse(JSON.stringify(task));
+      if (activeGoalPlan?.id) pendingTask.goalPlanId = activeGoalPlan.id;
       return JSON.parse(JSON.stringify(pendingTask));
     },
     getPendingTask() { return pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null; },
+    beginGoalPlan, updateGoalPlanStep, finishGoalPlan, getGoalPlan, reconcileGoalPlan,
     clearPendingTask(taskId = null) {
       if (taskId && pendingTask?.id !== taskId) return false;
       pendingTask = null;

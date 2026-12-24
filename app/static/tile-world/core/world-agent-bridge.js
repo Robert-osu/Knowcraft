@@ -181,10 +181,18 @@
     }
 
     function interruptForPlayerInput(detail = {}) {
+      const status = runtime.getStatus();
+      const hadTask = Boolean(status?.activeTask) || Number(status?.queuedTasks || 0) > 0;
+      const taskId = status?.activeTask?.taskId || status?.activeTask?.id || null;
       const shutdown = cancel();
-      window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
-        detail: { reason: "player_input", input: detail, controlRevision }
-      }));
+      if (hadTask) {
+        window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
+          detail: {
+            reason: "player_input", input: detail, task_id: taskId,
+            queued_tasks: Number(status?.queuedTasks) || 0, controlRevision
+          }
+        }));
+      }
       return shutdown;
     }
 

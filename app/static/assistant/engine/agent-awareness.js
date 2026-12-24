@@ -49,9 +49,11 @@
       identity: { id: "assistant", name: "Комплекс", project: "Knowcraft" },
       interaction: {
         receivesPlayerMessages: true,
-        awaitingPlayerMessage: !dialogue.pendingPrompt && !dialogue.pendingTask && !agentStatus?.activeTask,
+        awaitingPlayerMessage: !dialogue.pendingPrompt && !dialogue.pendingTask && !agentStatus?.activeTask
+          && (!dialogue.goalPlan || ["completed", "failed", "interrupted", "cancelled"].includes(dialogue.goalPlan.status)),
         pendingPrompt: dialogue.pendingPrompt?.question || null,
-        pendingTask: dialogue.pendingTask?.id || null
+        pendingTask: dialogue.pendingTask?.id || null,
+        goalPlan: dialogue.goalPlan || null
       },
       game: {
         connected: Boolean(gameAgent),
@@ -142,6 +144,8 @@
         "Игровой мир готов: " + snapshot.game.ready,
         "Ожидает сообщение игрока: " + snapshot.interaction.awaitingPlayerMessage,
         "Текущая задача: " + (snapshot.agent.activeTask?.action || "нет"),
+        "Текущая цель: " + (snapshot.interaction.goalPlan?.goal || "нет"),
+        "Статус плана: " + (snapshot.interaction.goalPlan?.status || "нет"),
         "Действия агента: " + snapshot.agent.availableActions.join(", "),
         "Позиция игрока: " + (snapshot.game.player
           ? snapshot.game.player.tileX + ", " + snapshot.game.player.tileY : "недоступна"),
@@ -156,6 +160,7 @@
           awaiting_player_message: snapshot.interaction.awaitingPlayerMessage,
           current_agent_state: snapshot.agent.state,
           current_task: snapshot.agent.activeTask?.action || null,
+          current_goal_plan: snapshot.interaction.goalPlan || null,
           queued_tasks: snapshot.agent.queuedTasks,
           available_agent_actions: snapshot.agent.availableActions,
           player_position: snapshot.game.player
@@ -306,14 +311,45 @@
       console.warn("[Knowcraft activity memory] Event persistence failed:", error); return null;
     });
   }
+  async function reconcileInterruptedGameActivities(status) {
+    const activeTaskId = clean(status?.activeTask?.taskId || status?.activeTask?.id, 120);
+    const [running, paused] = await Promise.all([
+      listActivities({ status: "running", limit: "100" }).catch(() => ({ activities: [] })),
+      listActivities({ status: "paused", limit: "100" }).catch(() => ({ activities: [] }))
+    ]);
+    for (const activity of [...(running.activities || []), ...(paused.activities || [])]) {
+      const taskId = clean(activity.context?.task_id, 120);
+      if (activity.action_type === "game-observation" && !taskId) {
+        await persistActivityEvent(activity.id, "failed", {
+          status: "failed",
+          event_id: "game-observation-terminal:" + activity.id,
+          context: { reason: "observation-not-finalized-before-runtime-restart" }
+        });
+        continue;
+      }
+      if (!taskId || taskId === activeTaskId) continue;
+      await persistActivityEvent(activity.id, "interrupted", {
+        status: "interrupted",
+        event_id: "game-task-terminal:" + activity.id,
+        context: {
+          reason: "runtime-restored-without-matching-active-task",
+          restored_agent_state: clean(status?.state || "unknown", 60),
+          previous_task_id: taskId
+        }
+      });
+    }
+  }
+
   async function trackGameAgentStatus(status) {
     const task = status?.activeTask;
     const taskId = clean(task?.taskId || task?.id, 120);
     if (task && taskId) {
       if (activeGameTaskKey && activeGameTaskKey !== taskId) {
         const oldId = activeGameActivityId || (activeGameActivityPromise ? await activeGameActivityPromise : null);
-        if (oldId) await persistActivityEvent(oldId, "interrupted", {
-          status: "interrupted", context: { reason: "superseded-by-next-task", next_task_id: taskId }
+        if (oldId) await recordActivityEvent(oldId, "interrupted", {
+          status: "interrupted",
+          event_id: "game-task-terminal:" + oldId,
+          context: { reason: "superseded-by-next-task", next_task_id: taskId }
         });
         activeGameActivityId = null; activeGameTaskKey = null; activeGameActivityPromise = null;
       }
@@ -321,9 +357,14 @@
         activeGameTaskKey = taskId; activeGameActivityId = null;
         activeGameActivityPromise = (async () => {
           const actionType = clean(task.action || "game-agent-task", 80);
-          const previous = await listActivities({ action_type: actionType, status: "paused", limit: "100" })
-            .catch(() => ({ activities: [] }));
-          const resumed = (previous.activities || []).find(item => item.context?.task_id === taskId);
+          const [runningActivities, pausedActivities] = await Promise.all([
+            listActivities({ action_type: actionType, status: "running", limit: "100" })
+              .catch(() => ({ activities: [] })),
+            listActivities({ action_type: actionType, status: "paused", limit: "100" })
+              .catch(() => ({ activities: [] }))
+          ]);
+          const resumed = [...(runningActivities.activities || []), ...(pausedActivities.activities || [])]
+            .find(item => item.context?.task_id === taskId);
           const activity = resumed || await startActivity({
             action_type: actionType, initiator: "assistant",
             goal: "Выполнить игровую задачу Комплекса: " + clean(task.action || "действие", 100),
@@ -348,8 +389,9 @@
       const id = activeGameActivityId || (activeGameActivityPromise ? await activeGameActivityPromise : null);
       if (!id) return;
       const failed = Boolean(status.lastError?.taskId === terminalId);
-      await persistActivityEvent(id, failed ? "failed" : "completed", {
+      await recordActivityEvent(id, failed ? "failed" : "completed", {
         status: failed ? "failed" : "completed",
+        event_id: "game-task-terminal:" + id,
         result: failed ? {} : { game_result: status.lastResult?.result || status.lastResult },
         error: failed ? clean(status.lastError?.message, 3000) : ""
       });
@@ -385,6 +427,22 @@
     }
     if (snapshot.agent.activeTask) {
       return rememberThought("task-monitoring", "Выполняется действие: " + snapshot.agent.activeTask.action + ".", "Наблюдаю за выполнением текущей задачи и не запускаю конкурирующие действия.", "monitor-current-task");
+    }
+    if (snapshot.interaction.goalPlan?.status === "awaiting-arguments") {
+      return rememberThought(
+        "goal-awaiting-arguments",
+        "Для цели «" + snapshot.interaction.goalPlan.goal + "» ещё не хватает обязательных аргументов.",
+        "Не запускаю действие, пока игрок не уточнит недостающие параметры.",
+        "await-goal-arguments"
+      );
+    }
+    if (snapshot.interaction.goalPlan?.status === "ready") {
+      return rememberThought(
+        "goal-ready",
+        "Цель «" + snapshot.interaction.goalPlan.goal + "» сформирована и ожидает выполнения.",
+        "Следую зафиксированному плану и проверяю результат после выполнения.",
+        "execute-ready-goal"
+      );
     }
     if (snapshot.interaction.awaitingPlayerMessage) {
       return rememberThought("awaiting-player", "Незавершённая задача или вопрос игроку отсутствуют.", "Могу продолжать наблюдение и ожидаю следующего сообщения игрока.", "await-player-message");
@@ -470,6 +528,15 @@
   }
 
   function getAgentKnowledge() {
+    const runtime = getRuntimeSnapshot();
+    latestSnapshot = runtime;
+    const goalPlan = root.conversationMemory?.getGoalPlan?.() || null;
+    const goals = autonomyEnabled ? (runtime.agent?.activeTask
+      ? ["monitor-current-task"]
+      : runtime.game?.ready ? ["observe-world", "await-player-message"] : ["wait-for-world"]) : [];
+    if (goalPlan && !["completed", "failed", "interrupted", "cancelled"].includes(goalPlan.status)) {
+      goals.unshift("active-goal: " + goalPlan.goal);
+    }
     return {
       baseline: [
         { id: "assistant-identity", origin: "pre-entered-knowledge", recordType: "rule", subject: "Комплекс", predicate: "identity", value: { name: "Комплекс", role: "виртуальный помощник Knowcraft" } },
@@ -477,11 +544,10 @@
         { id: "assistant-game-context", origin: "pre-entered-knowledge", recordType: "rule", subject: "Комплекс", predicate: "can_receive_player_state", value: true },
         { id: "assistant-game-events", origin: "pre-entered-knowledge", recordType: "rule", subject: "Комплекс", predicate: "can_observe_game_events", value: true }
       ],
-      runtime: latestSnapshot || getRuntimeSnapshot(),
+      runtime,
       thoughts: thoughts.slice(),
-      goals: autonomyEnabled ? (latestSnapshot?.agent?.activeTask
-        ? ["monitor-current-task"]
-        : latestSnapshot?.game?.ready ? ["observe-world", "await-player-message"] : ["wait-for-world"]) : [],
+      goals,
+      goalPlan,
       proposals: [...proposals.values()]
     };
   }
@@ -493,20 +559,30 @@
     scheduleReflection("game-event:" + eventName);
     if (!["rock_hit", "crystal_mined", "player_moved", "world_changed"].includes(eventName)) return;
     const observation = safeObject({ event: eventName, amount: Number(detail.amount) || 1, data: safeObject(detail.data || {}) });
-    let activityId = activeGameActivityId;
+    let activityId = null;
     try {
-      if (!activityId) {
-        const activity = await startActivity({
-          action_type: "game-observation", initiator: "environment",
-          goal: "Зафиксировать игровое наблюдение.", context: observation,
-          provenance: { channel: "game-observation", source_type: "world-event" }
-        });
-        activityId = activity.id;
-        await recordActivityEvent(activityId, "observation", { status: "completed", result: { observation } });
-      } else {
-        await persistActivityEvent(activityId, "observation", { progress: { observation } });
-      }
+      const activity = await startActivity({
+        action_type: "game-observation", initiator: "environment",
+        goal: "Зафиксировать отдельное игровое наблюдение.",
+        context: { event: eventName, amount: observation.amount },
+        provenance: { channel: "game-observation", source_type: "world-event", event_type: eventName }
+      });
+      activityId = activity.id;
+      await recordActivityEvent(activityId, "observation", {
+        status: "completed",
+        event_id: "game-observation-terminal:" + activityId,
+        result: { observation },
+        context: { observation_recorded_at: new Date().toISOString() }
+      });
     } catch (error) {
+      if (activityId) {
+        await persistActivityEvent(activityId, "failed", {
+          status: "failed",
+          event_id: "game-observation-terminal:" + activityId,
+          error: clean(error?.message || error, 3000),
+          context: { failure_stage: "observation-event-persistence" }
+        });
+      }
       console.warn("[Knowcraft activity memory] Observation activity failed:", error);
     }
     addKnowledge({
@@ -520,7 +596,11 @@
   window.addEventListener("knowcraft:game-agent-ready", () => {
     latestSnapshot = getRuntimeSnapshot();
     const status = window.KnowcraftGameAgent?.getStatus?.();
-    if (status) queueGameLifecycle(() => trackGameAgentStatus(status)).catch(error => console.warn("[Knowcraft activity memory] Task recovery failed:", error));
+    if (status) queueGameLifecycle(async () => {
+      await reconcileInterruptedGameActivities(status);
+      await trackGameAgentStatus(status);
+      await root.conversationMemory?.reconcileGoalPlan?.(status);
+    }).catch(error => console.warn("[Knowcraft activity memory] Task recovery failed:", error));
     scheduleReflection("game-agent-ready");
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "game-agent-ready" } }));
   });
@@ -537,21 +617,56 @@
   window.addEventListener("knowcraft:agent-interrupted", event => {
     proposals.clear();
     queueGameLifecycle(async () => {
-    const pending = activeGameActivityPromise;
-    const activityId = activeGameActivityId || (pending ? await pending : null);
-    if (activityId) await persistActivityEvent(activityId, "interrupted", {
-      status: "interrupted", context: { interruption: safeObject(event.detail || {}) }
-    });
-    activeGameActivityId = null; activeGameTaskKey = null; activeGameActivityPromise = null;
-    scheduleReflection("player-interrupted-agent");
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "player-interrupted-agent" } }));
-    addKnowledge({
-      id: "player-interruption-" + Date.now() + "-" + (++sequence),
-      origin: "game-observation", recordType: "observation", subject: "Комплекс",
-      predicate: "autonomous_task_interrupted_by_player",
-      value: { reason: clean(event.detail?.reason, 80), inputType: clean(event.detail?.input?.type, 80) },
-      activityId, description: "Текущая задача агента была прервана вводом игрока."
-    }).catch(error => console.warn("[Knowcraft awareness] Interruption persistence failed:", error));
+      const detail = safeObject(event.detail || {});
+      const reason = clean(detail.reason || "unknown", 80);
+      const eventTaskId = clean(detail.task_id, 120);
+      const matchesActiveTask = !eventTaskId || eventTaskId === String(activeGameTaskKey || "");
+      const pending = activeGameActivityPromise;
+      const activityId = matchesActiveTask
+        ? activeGameActivityId || (pending ? await pending : null) : null;
+      if (activityId) {
+        const terminalStatus = reason === "assistant-stop-command" ? "cancelled" : "interrupted";
+        await recordActivityEvent(activityId, terminalStatus, {
+          status: terminalStatus,
+          event_id: "game-task-terminal:" + activityId,
+          context: {
+            interruption: detail,
+            interruption_reason: reason,
+            interrupted_at: new Date().toISOString()
+          }
+        });
+      }
+      if (!detail.task_id || String(detail.task_id) === String(activeGameTaskKey)) {
+        activeGameActivityId = null;
+        activeGameTaskKey = null;
+        activeGameActivityPromise = null;
+      }
+      const playerInput = reason === "player_input";
+      const reflectionReason = playerInput ? "player-interrupted-agent" : "agent-task-cancelled:" + reason;
+      const predicate = playerInput ? "autonomous_task_interrupted_by_player"
+        : reason === "assistant-stop-command" ? "assistant_task_cancelled_by_stop_command"
+          : reason === "assistant-command-replacement" ? "assistant_task_replaced_by_new_command"
+            : "assistant_task_interrupted";
+      scheduleReflection(reflectionReason);
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", {
+        detail: { reason: reflectionReason }
+      }));
+      addKnowledge({
+        id: "agent-interruption-" + Date.now() + "-" + (++sequence),
+        origin: "game-observation", recordType: "observation", subject: "Комплекс",
+        predicate,
+        value: {
+          reason,
+          taskId: clean(detail.task_id, 120) || null,
+          inputType: clean(detail.input?.type, 80) || null,
+          source: clean(detail.source, 80) || null,
+          queuedTasks: Number(detail.queued_tasks) || 0
+        },
+        activityId,
+        description: playerInput
+          ? "Активные или ожидающие задачи агента были прерваны вводом игрока."
+          : "Текущая задача агента была остановлена или заменена командой Комплекса."
+      }).catch(error => console.warn("[Knowcraft awareness] Interruption persistence failed:", error));
     }).catch(error => console.warn("[Knowcraft activity memory] Interruption tracking failed:", error));
   });
   window.addEventListener("knowcraft:assistant-corrected-message", () => {
@@ -590,5 +705,6 @@
     isAutonomyEnabled: () => autonomyEnabled
   });
 
+  window.dispatchEvent(new CustomEvent("knowcraft:agent-awareness-ready"));
   scheduleReflection("module-loaded");
 })();

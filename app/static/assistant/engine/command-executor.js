@@ -6,22 +6,60 @@
     const onInterrupted = typeof options.onInterrupted === "function" ? options.onInterrupted : () => {};
     let activeTaskId = null, activeTaskAction = null, activeTaskTypes = null;
     let activeTaskRequest = null, activeTaskIsCurrentRequest = null, activeTaskAwaitingResult = false;
+    let activeTaskGoalPlanId = null;
 
     function clearActiveTask() {
       activeTaskId = null; activeTaskAction = null; activeTaskTypes = null;
       activeTaskRequest = null; activeTaskIsCurrentRequest = null; activeTaskAwaitingResult = false;
+      activeTaskGoalPlanId = null;
     }
-    async function cancel(gameAgent) {
+    async function cancel(gameAgent, reason = "assistant-command-replacement") {
       if (typeof gameAgent?.cancel !== "function") throw new Error("Команда остановки пока недоступна: игровой контроллер ещё не готов.");
-      const result = await gameAgent.cancel(); clearActiveTask(); return result;
+      const status = gameAgent.getStatus?.() || {};
+      const hadTask = activeTaskId != null || Boolean(status.activeTask) || Number(status.queuedTasks || 0) > 0;
+      const task = status.activeTask || null;
+      const trackedTaskId = activeTaskId;
+      const result = await gameAgent.cancel();
+      clearActiveTask();
+      if (hadTask) {
+        window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
+          detail: {
+            reason,
+            source: "assistant-command",
+            task_id: task?.taskId || task?.id || trackedTaskId || null,
+            queued_tasks: Number(status.queuedTasks) || 0
+          }
+        }));
+      }
+      return result;
     }
     function trackTask(task, action, requestId, context = {}) {
       if (!task?.taskId) throw new Error("Игровой агент не вернул идентификатор принятой задачи.");
       activeTaskId = task.taskId; activeTaskAction = action; activeTaskRequest = requestId;
       activeTaskIsCurrentRequest = context.isCurrentRequest;
       activeTaskAwaitingResult = Boolean(context.awaitingResult || context.compoundPart);
+      activeTaskGoalPlanId = context.goalPlanId || null;
+      if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
+        root.conversationMemory.updateGoalPlanStep("execute-action", "running", {
+          task_id: task.taskId, action
+        }).catch(error => console.warn("[Knowcraft goal plan] Could not mark action as running:", error));
+      }
       return task;
     }
+    function taskResultFailure(action, result) {
+      if (!result || typeof result !== "object") return "Игровой агент не вернул проверяемый результат задачи.";
+      if ((action === "move_to" || action === "go_to_location") && result.reached !== true) {
+        return "Робот не подтвердил достижение места назначения.";
+      }
+      if (action === "mine" && result.mined !== true) {
+        return "Добыча не подтверждена: ресурс не был извлечён.";
+      }
+      if (action === "save_location" && result.saved !== true) {
+        return "Сохранение координат не подтверждено.";
+      }
+      return null;
+    }
+
     async function waitForTaskOutcome(gameAgent, task, requestId, isCurrentRequest) {
       if (!task?.taskId || typeof gameAgent.waitForIdle !== "function" || typeof gameAgent.getStatus !== "function") {
         throw new Error("Игровой агент не предоставляет контракт получения результата задачи.");
@@ -32,7 +70,10 @@
       }
       const status = gameAgent.getStatus();
       if (status.lastResult?.taskId === task.taskId) {
-        return { accepted: true, completed: true, task, result: status.lastResult.result };
+        const result = status.lastResult.result;
+        const failure = taskResultFailure(task.action, result);
+        if (failure) throw new Error(failure);
+        return { accepted: true, completed: true, task, result };
       }
       if (status.lastError?.taskId === task.taskId) throw new Error(status.lastError.message || "Игровая задача завершилась ошибкой.");
       if (status.state === "idle" && status.activeTask == null) {
@@ -56,8 +97,13 @@
       return responsePlan;
     }
     function throwIfTaskAlreadyFailed(gameAgent, task) {
-      const failure = gameAgent.getStatus?.().lastError;
+      const status = gameAgent.getStatus?.() || {};
+      const failure = status.lastError;
       if (failure?.taskId === task.taskId) throw new Error(failure.message || "Игровая задача завершилась ошибкой.");
+      if (status.lastResult?.taskId === task.taskId) {
+        const resultFailure = taskResultFailure(task.action, status.lastResult.result);
+        if (resultFailure) throw new Error(resultFailure);
+      }
     }
     function finishAcknowledgement(task) {
       if (activeTaskId === task.taskId) activeTaskAwaitingResult = false;
@@ -114,9 +160,20 @@
           const miningAlreadyActive = sameTrackedMining
             || (activeTaskId == null && runtimeStatus.activeTask?.action === "mine");
           if (miningAlreadyActive) {
+            const existingTaskId = activeTaskId || runtimeStatus.activeTask?.taskId || runtimeStatus.activeTask?.id || null;
+            if (existingTaskId) {
+              trackTask({ taskId: existingTaskId }, "mine", currentRequest, {
+                ...context, awaitingResult: true
+              });
+              activeTaskTypes = requestedTypes;
+            }
             const outcome = { accepted: true, alreadyActive: true,
-              task: { taskId: activeTaskId || runtimeStatus.activeTask?.id || null }, command };
+              task: { taskId: existingTaskId }, command };
             await sendActionResponse(context, outcome);
+            if (context.compoundPart && existingTaskId) {
+              const completed = await waitForTaskOutcome(gameAgent, { taskId: existingTaskId, action: "mine" }, currentRequest, isCurrent);
+              return { ...completed, alreadyActive: true, command };
+            }
             return outcome;
           }
           await cancel(gameAgent);
@@ -137,6 +194,12 @@
         return { accepted: false, reason: "unsupported-game-action" };
       } catch (error) {
         console.error("[Knowcraft assistant] Game command failed:", error);
+        if (isCurrent(currentRequest) && context.goalPlanId
+          && root.conversationMemory?.getGoalPlan?.()?.id === context.goalPlanId) {
+          root.conversationMemory.finishGoalPlan("failed", {
+            action: command.action, error: String(error?.message || error)
+          }).catch(planError => console.warn("[Knowcraft goal plan] Could not fail goal plan:", planError));
+        }
         const failure = root.reportDiagnosticFailure?.(error, { stage: "command-execution", action: command.action });
         if (isCurrent(currentRequest)) respond("Не удалось выполнить действие: " + String(error?.message || error));
         return { accepted: false, reason: failure?.code || "command-execution-failed" };
@@ -146,10 +209,41 @@
     function handleStatus(event) {
       const status = event.detail || {};
       if (activeTaskId == null) return;
-      if (status.lastResult?.taskId === activeTaskId) { clearActiveTask(); return; }
+      if (status.lastResult?.taskId === activeTaskId) {
+        const result = status.lastResult;
+        const resultFailure = taskResultFailure(activeTaskAction, result.result);
+        if (resultFailure) {
+          if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
+            root.conversationMemory.finishGoalPlan("failed", {
+              task_id: activeTaskId, action: activeTaskAction,
+              error: resultFailure, result: result.result || null
+            }).catch(error => console.warn("[Knowcraft goal plan] Could not fail goal plan:", error));
+          }
+          const shouldRespond = !activeTaskAwaitingResult
+            && (typeof activeTaskIsCurrentRequest !== "function" || activeTaskIsCurrentRequest(activeTaskRequest));
+          const label = activeTaskAction === "move_to" || activeTaskAction === "go_to_location"
+            ? "достичь места назначения" : activeTaskAction === "save_location" ? "сохранить точку" : "выполнить команду";
+          clearActiveTask();
+          if (shouldRespond) respond("Не удалось " + label + ": " + resultFailure);
+          return;
+        }
+        if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
+          root.conversationMemory.finishGoalPlan("completed", {
+            task_id: activeTaskId, action: activeTaskAction,
+            result: result.result || result
+          }).catch(error => console.warn("[Knowcraft goal plan] Could not complete goal plan:", error));
+        }
+        clearActiveTask();
+        return;
+      }
       const failure = status.lastError;
       if (failure?.taskId === activeTaskId) {
         const message = failure.message || "Task failed";
+        if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
+          root.conversationMemory.finishGoalPlan("failed", {
+            task_id: activeTaskId, action: activeTaskAction, error: message
+          }).catch(error => console.warn("[Knowcraft goal plan] Could not fail goal plan:", error));
+        }
         const shouldRespond = !activeTaskAwaitingResult
           && (typeof activeTaskIsCurrentRequest !== "function" || activeTaskIsCurrentRequest(activeTaskRequest));
         const label = activeTaskAction === "move_to" || activeTaskAction === "go_to_location"
@@ -159,9 +253,9 @@
         if (shouldRespond) respond("Не удалось " + label + ": " + message);
       }
     }
-    function handleInterrupted() {
-      if (activeTaskId == null) return;
-      clearActiveTask(); onInterrupted();
+    function handleInterrupted(event) {
+      if (activeTaskId != null) clearActiveTask();
+      onInterrupted(event?.detail || {});
     }
     window.addEventListener("knowcraft:agent-status", handleStatus);
     window.addEventListener("knowcraft:agent-interrupted", handleInterrupted);

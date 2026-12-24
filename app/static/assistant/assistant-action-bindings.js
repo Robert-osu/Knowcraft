@@ -7,9 +7,14 @@
     assistant.commandExecutor = assistant.commandExecutor || browserWindow.KnowcraftAssistant.commandExecutor;
     const commandExecutor = assistant.commandExecutor.create({
       respond,
-      onInterrupted() {
-        turnController.invalidate();
-        updateDiagnostic({ stage: "action-interrupted-by-player", responseDecision: "no-realization" });
+      onInterrupted(detail = {}) {
+        const playerInput = detail.reason === "player_input";
+        if (playerInput) turnController.invalidate();
+        updateDiagnostic({
+          stage: playerInput ? "action-interrupted-by-player" : "action-cancelled",
+          interruptionReason: detail.reason || "unknown",
+          responseDecision: "no-realization"
+        });
       }
     });
     function planActionOutcome(intent, context, outcome) {
@@ -34,7 +39,20 @@
       const status = gameAgent.getStatus?.() || {};
       const hadActiveTask = commandExecutor.hasActiveTask() || Boolean(status.activeTask) || Number(status.queuedTasks || 0) > 0;
       try {
-        await commandExecutor.cancel(gameAgent);
+        await commandExecutor.cancel(gameAgent, "assistant-stop-command");
+        const activePlan = assistant.conversationMemory?.getGoalPlan?.();
+        if (activePlan?.id === context.goalPlanId) {
+          try {
+            await assistant.conversationMemory?.updateGoalPlanStep?.("execute-action", "running", {
+              action: "stop_current_action"
+            });
+            await assistant.conversationMemory?.finishGoalPlan?.("completed", {
+              action: "stop_current_action", had_active_task: hadActiveTask
+            });
+          } catch (error) {
+            console.warn("[Knowcraft goal plan] Stop action completed but its plan could not be persisted:", error);
+          }
+        }
         if (context.isCurrentRequest?.(context.requestId) === false) return { cancelled: true, stale: true };
         respond(hadActiveTask
           ? "Остановила текущее действие робота и дождалась завершения остановки."
@@ -64,7 +82,8 @@
         browserWindow.KnowcraftGameAgent,
         context.requestId,
         {
-          compoundPart: false,
+          compoundPart: Boolean(context.compoundPart),
+          goalPlanId: context.goalPlanId || null,
           isCurrentRequest: context.isCurrentRequest,
           planResponse: outcome => planActionOutcome(intent, context, outcome)
         }

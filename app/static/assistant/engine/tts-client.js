@@ -8,11 +8,13 @@
   let sequence = 0;
   let progressRaf = 0;
   let speech = null;
+  const pendingSpeechClosures = new Map();
 
   function startSpeechActivity(text) {
     const awareness = window.KnowcraftAssistant?.agentAwareness;
-    const session = { id: null, promise: null, terminal: false, milestone: 0 };
+    const session = { id: null, promise: null, terminal: false, terminalPending: false, terminalPromise: null, milestone: 0 };
     if (!awareness?.startActivity) return session;
+    flushPendingSpeechClosures(awareness).catch(error => console.warn("[Knowcraft TTS] Pending activity closure retry failed:", error));
     session.promise = awareness.startActivity({
       action_type: "speech-output", initiator: "assistant",
       goal: "Озвучить сформированный ответ Комплекса.",
@@ -23,11 +25,45 @@
       .catch(error => { console.warn("[Knowcraft TTS] Activity start failed:", error); return null; });
     return session;
   }
+  async function flushPendingSpeechClosures(awareness) {
+    for (const [id, pending] of [...pendingSpeechClosures.entries()]) {
+      try {
+        await awareness.recordActivityEvent(id, pending.eventType, {
+          ...pending.payload, event_id: "speech-terminal:" + id
+        });
+        pendingSpeechClosures.delete(id);
+      } catch (error) {
+        console.warn("[Knowcraft TTS] Pending activity closure failed:", error);
+      }
+    }
+  }
+
   function recordSpeechActivity(session, eventType, payload = {}) {
     if (!session || session.terminal) return Promise.resolve();
-    if (["completed", "failed", "cancelled"].includes(eventType)) session.terminal = true;
+    const terminal = ["completed", "failed", "cancelled"].includes(eventType);
+    if (terminal) {
+      if (session.terminalPromise) return session.terminalPromise;
+      session.terminalPending = true;
+      const awareness = window.KnowcraftAssistant?.agentAwareness;
+      session.terminalPromise = Promise.resolve(session.promise).then(async id => {
+        if (!id || !awareness?.recordActivityEvent) {
+          session.terminal = true;
+          return;
+        }
+        try {
+          await awareness.recordActivityEvent(id, eventType, {
+            ...payload, event_id: "speech-terminal:" + id
+          });
+          session.terminal = true;
+        } catch (error) {
+          pendingSpeechClosures.set(id, { eventType, payload });
+          console.warn("[Knowcraft TTS] Activity terminal event failed:", error);
+        }
+      }).finally(() => { session.terminalPending = false; });
+      return session.terminalPromise;
+    }
+    if (session.terminalPending) return session.terminalPromise || Promise.resolve();
     const awareness = window.KnowcraftAssistant?.agentAwareness;
-    // Capture the session before awaiting: a later utterance must never inherit its events.
     return Promise.resolve(session.promise).then(id => {
       if (id && awareness?.recordActivityEvent) return awareness.recordActivityEvent(id, eventType, payload);
     }).catch(error => console.warn("[Knowcraft TTS] Activity event failed:", error));

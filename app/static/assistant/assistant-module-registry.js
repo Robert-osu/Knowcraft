@@ -70,14 +70,14 @@
     ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-2", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
-    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-activity-history-1", "dialogue"],
-    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-9-ordered-activity-writes", "knowledge"],
-    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-54-book-isolation", "semantic"],
+    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-goal-plan-11", "dialogue"],
+    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-22-observation-recovery", "knowledge"],
+    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-56-compound-goal-plan", "semantic"],
     ["thought-method-registry", "engine/thought-method-registry.js?v=thought-method-registry-6-hypothesis-verification", "reasoning"],
     ["thought-evaluation", "engine/thought-evaluation.js?v=thought-evaluation-1", "reasoning"],
     ["knowledge-consolidation", "engine/knowledge-consolidation.js?v=knowledge-consolidation-1", "knowledge"],
     ["thought-process", "engine/thought-process.js?v=thought-process-7-activity-memory", "reasoning"],
-    ["book-learning", "engine/book-learning.js?v=book-learning-4-activity-memory", "knowledge"],
+    ["book-learning", "engine/book-learning.js?v=book-learning-9-idempotent-terminals", "knowledge"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
@@ -106,12 +106,12 @@
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2", "dialogue"],
-    ["command-executor", "engine/command-executor.js?v=action-state-2", "execution"],
-    ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-1", "speech"],
-    ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-2", "integration"],
+    ["command-executor", "engine/command-executor.js?v=command-executor-goal-plan-5", "execution"],
+    ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-2", "speech"],
+    ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-goal-plan-3", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-4", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-2", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-7", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-goal-plan-4", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-7", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
@@ -211,6 +211,16 @@
   function validateRuntime(assistant) {
     const missing = requiredApis.filter(name => !assistant?.[name]);
     if (typeof assistant?.syntaxParser?.parse !== "function") missing.push("syntaxParser.parse");
+    for (const method of ["beginGoalPlan", "updateGoalPlanStep", "finishGoalPlan", "getGoalPlan", "reconcileGoalPlan"]) {
+      if (typeof assistant?.conversationMemory?.[method] !== "function") {
+        missing.push("conversationMemory." + method);
+      }
+    }
+    for (const method of ["startActivity", "recordActivityEvent", "listActivities"]) {
+      if (typeof assistant?.agentAwareness?.[method] !== "function") {
+        missing.push("agentAwareness." + method);
+      }
+    }
     return missing;
   }
 

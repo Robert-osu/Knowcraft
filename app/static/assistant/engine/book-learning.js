@@ -111,12 +111,22 @@
     return response.json();
   }
 
-  async function ensureReadingActivity(book) {
+  async function ensureReadingActivity(book, knownBooks = null) {
     if (readingActivityId && readingActivityBookId === book.id) {
-      if (readingActivityPaused) await recordReadingEvent("resumed", { status: "running", context: { resumed_at: new Date().toISOString() } });
-      readingActivityPaused = false; return readingActivityId;
+      if (readingActivityPaused) await resumeReadingActivity("learning-loop-started");
+      return readingActivityId;
     }
-    if (readingActivityId) await recordReadingEvent("interrupted", { status: "interrupted", context: { reason: "book-selection-changed" } });
+    if (readingActivityId) {
+      const previousBook = Array.isArray(knownBooks)
+        ? knownBooks.find(item => item.id === readingActivityBookId) : null;
+      if (previousBook?.status === "completed") {
+        await finishReadingActivity("book-marked-completed", {
+          book_id: previousBook.id, title: previousBook.title || previousBook.filename || null
+        });
+      } else {
+        await interruptReadingActivity("book-selection-changed");
+      }
+    }
     const [running, paused] = await Promise.all([
       root.agentAwareness.listActivities({ action_type: "book-reading", status: "running", limit: "50" }).catch(() => ({ activities: [] })),
       root.agentAwareness.listActivities({ action_type: "book-reading", status: "paused", limit: "50" }).catch(() => ({ activities: [] }))
@@ -128,14 +138,64 @@
       context: { book_id: book.id, title: book.title || book.filename, reading_cursor: book.reading_cursor || 0 },
       provenance: { channel: "pre-entered-knowledge", source_type: "book", book_id: book.id, filename: book.filename || null }
     });
-    readingActivityId = activity.id; readingActivityBookId = book.id; readingActivityPaused = false;
-    if (resumed) await root.agentAwareness.recordActivityEvent(readingActivityId, "resumed", { status: "running", context: { resumed_after_reload: true } }).catch(() => {});
+    readingActivityId = activity.id;
+    readingActivityBookId = book.id;
+    readingActivityPaused = Boolean(resumed && resumed.status === "paused");
+    if (readingActivityPaused) await resumeReadingActivity("recovered-paused-activity");
     return readingActivityId;
   }
   function recordReadingEvent(eventType, payload = {}) {
-    if (!readingActivityId) return Promise.resolve(null);
-    return root.agentAwareness.recordActivityEvent(readingActivityId, eventType, payload)
+    const activityId = readingActivityId;
+    if (!activityId) return Promise.resolve(null);
+    return root.agentAwareness.recordActivityEvent(activityId, eventType, payload)
       .catch(error => { console.warn("[Knowcraft book learning] Activity event was not saved:", error); return null; });
+  }
+
+  async function resumeReadingActivity(reason) {
+    if (!readingActivityId || !readingActivityPaused) return readingActivityId;
+    const persisted = await recordReadingEvent("resumed", {
+      status: "running",
+      event_id: "book-reading-resume:" + activityId + ":" + Date.now(),
+      context: { resume_reason: reason, resumed_at: new Date().toISOString() }
+    });
+    if (!persisted) throw new Error("Не удалось возобновить запись деятельности чтения.");
+    readingActivityPaused = false;
+    return readingActivityId;
+  }
+
+  async function finishReadingActivity(reason, result = {}) {
+    const activityId = readingActivityId;
+    if (!activityId) return null;
+    const persisted = await recordReadingEvent("completed", {
+      status: "completed",
+      event_id: "book-reading-terminal:" + activityId,
+      result: { ...result, completion_reason: reason },
+      context: { completed_at: new Date().toISOString(), completion_reason: reason }
+    });
+    if (!persisted) throw new Error("Не удалось закрыть запись деятельности чтения.");
+    if (readingActivityId === activityId) {
+      readingActivityId = null;
+      readingActivityBookId = null;
+      readingActivityPaused = false;
+    }
+    return activityId;
+  }
+
+  async function interruptReadingActivity(reason) {
+    const activityId = readingActivityId;
+    if (!activityId) return null;
+    const persisted = await recordReadingEvent("interrupted", {
+      status: "interrupted",
+      event_id: "book-reading-terminal:" + activityId,
+      context: { reason, interrupted_at: new Date().toISOString() }
+    });
+    if (!persisted) throw new Error("Не удалось зафиксировать прерывание чтения.");
+    if (readingActivityId === activityId) {
+      readingActivityId = null;
+      readingActivityBookId = null;
+      readingActivityPaused = false;
+    }
+    return activityId;
   }
 
   function resetChunk() {
@@ -269,6 +329,14 @@
           const books = Array.isArray(library.books) ? library.books : [];
           const nextBook = books.find(book => book.status !== "completed");
           if (!nextBook) {
+            const activeBook = books.find(book => book.id === readingActivityBookId);
+            if (activeBook?.status === "completed") {
+              await finishReadingActivity("book-marked-completed", {
+                book_id: activeBook.id, title: activeBook.title || activeBook.filename || null
+              });
+            } else if (readingActivityId && !activeBook) {
+              await interruptReadingActivity("book-no-longer-available");
+            }
             publishStatus(books.length ? "completed" : "empty", {
               bookId: null, processed: books.length, claims: 0, error: null
             });
@@ -276,12 +344,13 @@
             return;
           }
           publishStatus("reading", { bookId: nextBook.id, processed: 0, claims: 0, error: null });
-          try { await ensureReadingActivity(nextBook); }
-          catch (error) { console.warn("[Knowcraft book learning] Could not start activity record:", error); }
+          await ensureReadingActivity(nextBook, books);
           const completed = await prepareChunk(nextBook);
           if (completed) {
-            await recordReadingEvent("completed", { status: "completed", result: { book: completed.book, claims_created: completed.claims_created || 0 } });
-            readingActivityId = null; readingActivityBookId = null; readingActivityPaused = false;
+            await finishReadingActivity("reader-reported-finished", {
+              book: completed.book, book_id: nextBook.id,
+              claims_created: completed.claims_created || 0
+            });
             publishStatus("completed", {
               bookId: nextBook.id, processed: 0,
               claims: completed.claims_created || 0, error: null
@@ -292,8 +361,7 @@
         }
 
         if (currentChunk && !readingActivityId && currentChunk.book) {
-          try { await ensureReadingActivity(currentChunk.book); }
-          catch (error) { console.warn("[Knowcraft book learning] Could not restore activity record:", error); }
+          await ensureReadingActivity(currentChunk.book);
         }
         if (!await waitUntilAvailable()) return;
         const result = await processNextSlice();
@@ -302,8 +370,15 @@
           schedule(0);
           return;
         }
+        const processedBookId = currentBookId || lastStatus.bookId;
+        if (result.finished) {
+          await finishReadingActivity("analysis-api-reported-finished", {
+            book_id: processedBookId,
+            claims_created: result.claims_created || 0
+          });
+        }
         publishStatus(result.finished ? "completed" : "reading", {
-          bookId: currentBookId || lastStatus.bookId,
+          bookId: processedBookId,
           processed: result.sentences_seen || 0,
           claims: result.claims_created || 0,
           error: null
@@ -316,7 +391,11 @@
         }));
         schedule(SLICE_PAUSE_MS);
       } catch (error) {
-        await recordReadingEvent("error", { status: "running", error: String(error?.message || error), progress: { cursor: currentChunkMeta?.cursor ?? null } });
+        await recordReadingEvent("error", {
+          status: readingActivityPaused ? "paused" : "running",
+          error: String(error?.message || error),
+          progress: { cursor: currentChunkMeta?.cursor ?? null }
+        });
         publishStatus("error", { error: String(error?.message || error) });
         console.warn("[Knowcraft book learning] Reading cycle failed:", error);
         schedule(ERROR_RETRY_DELAY_MS);
@@ -334,14 +413,29 @@
   function start() {
     if (running) return false;
     running = true;
-    if (readingActivityPaused) { recordReadingEvent("resumed", { status: "running", context: { resumed_at: new Date().toISOString() } }); readingActivityPaused = false; }
-    schedule(0);
+    if (readingActivityPaused) {
+      resumeReadingActivity("learning-loop-started")
+        .then(() => { if (running) schedule(0); })
+        .catch(error => {
+          running = false;
+          publishStatus("error", { error: String(error?.message || error) });
+          console.warn("[Knowcraft book learning] Could not resume activity:", error);
+        });
+    } else {
+      schedule(0);
+    }
     return true;
   }
 
   function stop() {
     running = false;
-    if (readingActivityId) { readingActivityPaused = true; recordReadingEvent("paused", { status: "paused", context: { pause_reason: "learning-loop-stopped" } }); }
+    if (readingActivityId && !readingActivityPaused) {
+      readingActivityPaused = true;
+      recordReadingEvent("paused", {
+        status: "paused",
+        context: { pause_reason: "learning-loop-stopped", paused_at: new Date().toISOString() }
+      });
+    }
     clearTimeout(timer);
     timer = null;
     publishStatus("stopped");

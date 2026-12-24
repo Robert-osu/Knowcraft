@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Память Комплекса · Knowcraft</title>
+<style>
+:root{color-scheme:dark;--bg:#000814;--panel:#071525;--line:#164052;--cyan:#59e5ff;--muted:#8ba9b8;--text:#e5f7ff;--warn:#f3c879;--ok:#8de6b4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1120px;margin:0 auto;padding:32px 20px 64px}header{margin-bottom:26px}h1{font-size:25px;margin:0 0 6px;color:var(--cyan)}h2{font-size:18px;margin:0 0 16px}p{color:var(--muted);margin:4px 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,.9fr);gap:18px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;min-width:0}
+label{display:block;font-size:13px;color:#a8c9d6;margin:12px 0 5px}
+input,textarea,select{width:100%;background:#020d19;border:1px solid #245064;border-radius:7px;color:var(--text);padding:10px;font:inherit}
+textarea{min-height:76px;resize:vertical}button{border:1px solid var(--cyan);background:#073044;color:var(--cyan);padding:10px 15px;border-radius:7px;font:inherit;cursor:pointer;margin-top:14px}button:disabled{opacity:.55;cursor:wait}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hint{font-size:12px;color:var(--muted)}.notice{padding:10px 12px;border-left:2px solid var(--warn);background:#1b1a13;color:#e8d7ae;border-radius:4px;margin:14px 0;font-size:13px}
+.status{min-height:24px;margin-top:12px;color:var(--cyan);white-space:pre-wrap}.results{margin-top:14px;display:grid;gap:10px}.item{border:1px solid #173c4e;border-radius:8px;padding:12px}.item strong{color:var(--cyan)}.meta{font-size:12px;color:var(--muted);margin-top:5px}.pill{display:inline-block;border:1px solid #7b6330;color:#f3d28a;border-radius:20px;padding:1px 8px;font-size:11px;margin-left:6px}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Память Комплекса</h1><p>Постоянные знания в существующем SQLite-графе Knowcraft.</p></header>
+<div class="layout">
+<section>
+<h2>Добавить знание</h2>
+<div class="notice">Новая запись сохраняется как неподтверждённое утверждение. Она не становится проверенным знанием автоматически и не должна использоваться как установленный факт.</div>
+<form id="knowledge-form">
+<label for="entity">Сущность</label><input id="entity" required maxlength="300" placeholder="Например, маяк Север">
+<div class="row">
+<div><label for="node-type">Тип сущности</label><select id="node-type"><option value="concept">Понятие / объект</option><option value="place">Место</option><option value="person">Персона</option><option value="organization">Организация</option><option value="event">Событие</option><option value="artifact">Предмет</option></select></div>
+<div><label for="aliases">Алиасы (через запятую)</label><input id="aliases" placeholder="другое название"></div>
+</div>
+<label for="predicate">Свойство / отношение</label><input id="predicate" required maxlength="160" placeholder="Например, height">
+<label for="value">Значение (JSON)</label><textarea id="value" required placeholder='{"value":18,"unit":"метров"}'></textarea>
+<p class="hint">Можно указать число, строку, логическое значение или JSON-объект. Для чисел с единицами используйте объект value/unit.</p>
+<label for="channel">Канал происхождения</label><select id="channel"><option value="preloaded_knowledge">Заранее внесённое знание</option><option value="conversation">Диалог</option><option value="game_observation">Игровое наблюдение</option></select>
+<label for="source">Источник / автор / ссылка на первичный материал</label><input id="source" maxlength="500" placeholder="Название источника, автор или идентификатор наблюдения">
+<label for="context">Контекст и ограничения</label><textarea id="context" placeholder="Условия, дата, область применимости, примечания"></textarea>
+<button id="save" type="submit">Сохранить утверждение</button>
+</form>
+<div class="status" id="save-status" role="status"></div>
+</section>
+<section>
+<h2>Найти знания</h2>
+<p>Поиск выполняется по именам и алиасам сущностей в постоянном графе.</p>
+<form id="search-form">
+<label for="query">Название сущности</label><input id="query" required placeholder="Например, маяк Север">
+<button id="search" type="submit">Найти в памяти</button>
+</form>
+<div class="status" id="search-status" role="status"></div>
+<div class="results" id="results"></div>
+</section>
+</div>
+</main>
+<script>
+(() => {
+"use strict";
+const byId = id => document.getElementById(id);
+const graph = "/api/knowledge-graph";
+const showStatus = (id, message) => { byId(id).textContent = message; };
+async function request(url, options={}) {
+  const response = await fetch(url,{credentials:"same-origin",...options});
+  const data = await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(data.detail || ("Ошибка сервера: "+response.status));
+  return data;
+}
+function makeId(name) {
+  const slug = name.toLocaleLowerCase("ru").replace(/ё/g,"е")
+    .normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/[^a-zа-я0-9]+/giu,"-").replace(/^-|-$/g,"").slice(0,100) || "entity";
+  return "memory:"+slug+":"+crypto.randomUUID().slice(0,8);
+}
+byId("knowledge-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=byId("save");button.disabled=true;showStatus("save-status","Сохраняю в SQLite-граф…");
+  try{
+    const name=byId("entity").value.trim();
+    let value;
+    try{value=JSON.parse(byId("value").value);}catch{throw new Error("Значение должно быть корректным JSON. Для текста используй кавычки.");}
+    const nodeId=makeId(name);
+    const channel=byId("channel").value;
+    const sourceDetails=byId("source").value.trim();
+    const node=await request(graph+"/nodes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      id:nodeId,node_type:byId("node-type").value,name,
+      aliases:byId("aliases").value.split(",").map(x=>x.trim()).filter(Boolean),
+      metadata:{created_via:"knowledge-memory-ui",origin_channel:channel}
+    })});
+    const fact=await request(graph+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      logical_key:"curated:"+nodeId+":"+byId("predicate").value.trim().toLowerCase(),
+      subject_id:node.id,predicate:byId("predicate").value.trim(),value,
+      status:"unverified",confidence:0,
+      source:{origin:channel,channel,author:"user",reference:sourceDetails,type:"user-claim"},
+      context:{notes:byId("context").value.trim(),entry_interface:"knowledge-memory"}
+    })});
+    showStatus("save-status","Сохранено. Статус: "+fact.status+". ID факта: "+fact.id+"\nЗапись находится в памяти, но ещё не подтверждена.");
+    byId("knowledge-form").reset();
+  }catch(error){showStatus("save-status","Не удалось полностью сохранить запись: "+error.message+"\nЕсли узел уже создан, повтори добавление факта через поиск и проверь запись.");}
+  finally{button.disabled=false;}
+});
+byId("search-form").addEventListener("submit",async event=>{
+  event.preventDefault();const button=byId("search");button.disabled=true;
+  showStatus("search-status","Ищу…");byId("results").replaceChildren();
+  try{
+    const data=await request(graph+"/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      query:byId("query").value.trim(),limit:60,depth:2,include_unverified:true
+    })});
+    showStatus("search-status","Найдено сущностей: "+data.matched_nodes.length+" · утверждений: "+data.facts.length);
+    for(const fact of data.facts){
+      const card=document.createElement("article");card.className="item";
+      const title=document.createElement("strong");title.textContent=(fact.subject?.name||fact.subject_id)+" · "+fact.predicate;
+      const badge=document.createElement("span");badge.className="pill";badge.textContent=fact.status||"unknown";
+      const value=document.createElement("div");value.textContent=typeof fact.value==="string"?fact.value:JSON.stringify(fact.value);
+      const meta=document.createElement("div");meta.className="meta";meta.textContent="Источник: "+JSON.stringify(fact.source||{})+" · "+(fact.recorded_at||"");
+      card.append(title,badge,value,meta);byId("results").append(card);
+    }
+    if(!data.facts.length){const empty=document.createElement("p");empty.textContent="Для этой сущности пока не найдено утверждений.";byId("results").append(empty);}
+  }catch(error){showStatus("search-status","Поиск не выполнен: "+error.message);}
+  finally{button.disabled=false;}
+});
+})();
+</script>
+</body>
+</html>

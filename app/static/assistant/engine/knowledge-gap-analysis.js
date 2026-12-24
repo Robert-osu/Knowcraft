@@ -45,7 +45,8 @@
         }
     
         const verifiedEntries = (Array.isArray(knowledge?.entries) ? knowledge.entries : [])
-          .filter(entry => entry?.verification?.status === "verified");
+          .filter(entry => entry?.verification?.status === "verified").slice(0, 64);
+        const yieldForRender = () => root.workScheduler?.yield?.({ priority: "interactive", minimumDelay: 0 });
         const ignoredTerms = new Set([
           "какой", "какая", "какие", "какое", "когда", "почему", "зачем",
           "можно", "нужно", "есть", "быть", "этот", "эта", "это", "эти",
@@ -62,44 +63,33 @@
           .map(normalize)
           .filter(value => value.length >= 4 && !ignoredTerms.has(value)));
         const normalizedTopic = normalize(meaningfulTopic);
-        const adjacent = verifiedEntries.map(entry => {
-          const factText = [];
+        const adjacentCandidates = [];
+        for (let entryIndex = 0; entryIndex < verifiedEntries.length; entryIndex += 1) {
+          if (entryIndex > 0 && entryIndex % 4 === 0) await yieldForRender();
+          const entry = verifiedEntries[entryIndex], factText = [];
           const collectFactText = (value, depth = 0) => {
-            if (depth > 5 || value == null) return;
-            if (typeof value === "string" || typeof value === "number") {
-              factText.push(String(value));
-              return;
-            }
-            if (Array.isArray(value)) {
-              value.slice(0, 80).forEach(item => collectFactText(item, depth + 1));
-              return;
-            }
-            if (typeof value === "object") {
-              Object.entries(value).slice(0, 80).forEach(([key, item]) => {
-                if (key === "id" || key === "source" || key === "verification") return;
-                collectFactText(item, depth + 1);
-              });
-            }
+            if (depth > 3 || factText.length >= 160 || value == null) return;
+            if (typeof value === "string" || typeof value === "number") { factText.push(String(value)); return; }
+            if (Array.isArray(value)) { value.slice(0, 24).forEach(item => collectFactText(item, depth + 1)); return; }
+            if (typeof value === "object") Object.entries(value).slice(0, 24).forEach(([key, item]) => {
+              if (key !== "id" && key !== "source" && key !== "verification") collectFactText(item, depth + 1);
+            });
           };
-          collectFactText(entry.facts);
-          collectFactText(entry.atomicFacts);
+          collectFactText(entry.facts); collectFactText(entry.atomicFacts);
           const searchable = [
-            ...(Array.isArray(entry.questions) ? entry.questions : []),
-            entry.searchText,
-            ...factText,
-            entry.topic
+            ...(Array.isArray(entry.questions) ? entry.questions.slice(0, 12) : []),
+            entry.searchText, ...factText, entry.topic
           ].map(normalize).filter(Boolean);
-          const searchableTerms = new Set(searchable.flatMap(value =>
-            value.split(/[^а-яa-z0-9]+/giu).filter(Boolean)
-          ));
+          const searchableTerms = new Set(searchable.flatMap(value => value.split(/[^а-яa-z0-9]+/giu).filter(Boolean)));
           const matchedTerms = [...contentTokens].filter(term => searchableTerms.has(term));
           const topicMatch = normalizedTopic && searchable.some(value =>
-            value === normalizedTopic || value.includes(normalizedTopic) || normalizedTopic.includes(value)
-          );
-          return { entry, matchedTerms, score: matchedTerms.length + (topicMatch ? 2 : 0) };
-        }).filter(item => item.score > 0)
-          .sort((left, right) => right.score - left.score || String(left.entry.id).localeCompare(String(right.entry.id)))
-          .slice(0, 2);
+            value === normalizedTopic || value.includes(normalizedTopic) || normalizedTopic.includes(value));
+          const score = matchedTerms.length + (topicMatch ? 2 : 0);
+          if (score > 0) adjacentCandidates.push({ entry, matchedTerms, score });
+        }
+        adjacentCandidates.sort((left, right) =>
+          right.score - left.score || String(left.entry.id).localeCompare(String(right.entry.id)));
+        const adjacent = adjacentCandidates.slice(0, 2);
         if (adjacent.length) {
           let relationSemantics = null;
           try {
@@ -156,14 +146,20 @@
                       : "утверждения имеют общее понятие"
             };
           };
-          const factRecords = verifiedEntries.flatMap(entry =>
-            (Array.isArray(entry.atomicFacts) ? entry.atomicFacts : [])
-              .filter(fact => fact?.id && fact.subject?.id && fact.object?.id && fact.predicate)
-              .map(fact => ({ entry, fact }))
-          );
+          const factRecords = [];
+          for (const entry of verifiedEntries) {
+            for (const fact of (Array.isArray(entry.atomicFacts) ? entry.atomicFacts : []).slice(0, 12)) {
+              if (fact?.id && fact.subject?.id && fact.object?.id && fact.predicate) factRecords.push({ entry, fact });
+              if (factRecords.length >= 256) break;
+            }
+            if (factRecords.length >= 256) break;
+          }
           const competingValues = [];
+          let pairComparisons = 0;
           for (let i = 0; i < factRecords.length; i++) {
             for (let j = i + 1; j < factRecords.length; j++) {
+              pairComparisons += 1;
+              if (pairComparisons % 1024 === 0) await yieldForRender();
               const left = factRecords[i], right = factRecords[j];
               if (left.fact.subject.id !== right.fact.subject.id
                 || left.fact.predicate !== right.fact.predicate) continue;
@@ -459,7 +455,10 @@
             const causalCandidates = [];
             const incompleteCausalCandidates = [];
             if (relationDefinitions.causes?.meaning === "causal_relation") {
+              let causalRecordIndex = 0;
               for (const record of factRecords) {
+                causalRecordIndex += 1;
+                if (causalRecordIndex % 64 === 0) await yieldForRender();
                 if (record.fact.predicate !== "causes") continue;
                 const causeFactId = record.fact.subject?.[causalContract.subjectMetadataField];
                 const effectFactId = record.fact.object?.[causalContract.objectMetadataField];

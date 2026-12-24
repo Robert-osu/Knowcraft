@@ -166,6 +166,27 @@
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     const dialogueMove = resolveDialogueMove(analysis, context);
+    if (analysis?.dialogueIntent?.type === "assistant_activity_request") {
+      return {
+        schema: "knowcraft.communicative-content-plan", version: 1,
+        communicativeGoal: "report-current-assistant-activity",
+        responseAct: "report-current-assistant-activity",
+        sourceSpeechAct: speechAct,
+        context: { hasDialogueHistory: Boolean(context?.lastAssistant || context?.recent?.some(turn => turn.role === "assistant")), topic: context?.topic || null, dialogue: dialogueMove },
+        content: {
+          kind: "typed-social-response", dialogueMove: dialogueMove.move,
+          proposition: {
+            kind: "verbal-proposition",
+            subject: { name: "я", grammaticalCase: "nominative", agreement: { person: 1, number: "singular", gender: "feminine" } },
+            verb: { lemma: "работать", aspect: "imperfective" },
+            features: { tense: "present", mood: "indicative", polarity: "positive" }
+          },
+          source: "live-assistant-turn"
+        },
+        grounding: { status: "live-runtime", source: "assistant-turn-runtime", activity: "processing-current-message" },
+        contextPolicy: { mayPresentAsFact: true, requiresUncertaintyFraming: false, doNotInferMotives: true }
+      };
+    }
     const socialInference = await root.socialCommunicationModel?.infer?.({
       speechAct, context, dialogueMove
     });

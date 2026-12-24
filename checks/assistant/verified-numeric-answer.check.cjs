@@ -58,6 +58,7 @@ async function main() {
       },
       numericProperties: {
         height: {
+          key: "height",
           value: 18,
           label: "Высота",
           unit: "метров",

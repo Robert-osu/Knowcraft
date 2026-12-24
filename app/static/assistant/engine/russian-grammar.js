@@ -124,7 +124,7 @@
     mkNP, realizeNP, realizePP, renderRussianCardinal, renderRussianCardinalInflected
   });
   const {
-    INTERROGATIVE_ADVERBS, realizeIP, realizeIAdv,
+    INTERROGATIVE_ADVERBS, isRelativeAdverb, getRelativeAdverbType, realizeIP, realizeIAdv,
     mkIP, mkIAdv, mkRelNP, mkRP, mkRCl, mkRelCN, mkEmbedQS, mkExistIP, mkExistIPAdv, mkUseQCl, mkRelS, mkQuestCl, mkQuestVP, mkQuestIAdv, mkQuestSlash, mkRelCl, mkRelVP, mkRelSlash, mkFunRP, mkUseRCl, mkQCl, mkQS, mkIQuant, mkIDet, mkIdetCN, mkIdetIP, mkAdvIP, mkPrepIP, mkAdvIAdv, mkCompIAdv, mkCompIP, mkQuestIComp, mkComplSlashIP, mkAdvQVP, mkAddAdvQVP, mkQuestQVP
   } = russianInterrogativeRelative;
 

@@ -582,7 +582,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       return;
     }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
-    root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic });
+    root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic, socialRuleId: options.socialRuleId, socialStepId: options.socialStepId });
     if (!isProgress) {
       recordDiagnosticTurn("assistant", output);
       updateDiagnostic({

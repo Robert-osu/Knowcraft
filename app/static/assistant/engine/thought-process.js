@@ -56,8 +56,9 @@
       }
       return root.knowledgeService.applySafeGraphCuration(maxNodes);
     },
-    async reviewAcrossSources(limit = 240) {
-      const response = await fetch("/api/assistant/thought-process/cross-source-context?limit=" + encodeURIComponent(limit), { credentials: "same-origin" });
+    async reviewAcrossSources(limit = 64) {
+      const boundedLimit = Math.min(64, Math.max(1, Math.floor(Number(limit) || 64)));
+      const response = await fetch("/api/assistant/thought-process/cross-source-context?limit=" + encodeURIComponent(boundedLimit), { credentials: "same-origin" });
       if (!response.ok) throw new Error("Не удалось загрузить сведения для межисточникового осмысления.");
       const context = await response.json();
       const claims = Array.isArray(context.claims) ? context.claims : [];
@@ -106,37 +107,7 @@
     consolidate: records => root.KnowledgeConsolidation?.consolidate(records) || []
   });
 
-  let crossSourceTimer = null;
-  let crossSourcePauseUntil = 0;
-  let crossSourceReviewRunning = false;
-  function scheduleCrossSourceReview(delay = 5 * 60 * 1000) {
-    clearTimeout(crossSourceTimer);
-    crossSourceTimer = setTimeout(async () => {
-      if (document.visibilityState === "hidden" || Date.now() < crossSourcePauseUntil
-          || crossSourceReviewRunning) {
-        scheduleCrossSourceReview(60 * 1000);
-        return;
-      }
-      crossSourceReviewRunning = true;
-      try {
-        await root.thoughtProcess.reviewAcrossSources();
-      } catch (error) {
-        console.warn("[Knowcraft thought process] Cross-source review deferred:", error);
-      } finally {
-        crossSourceReviewRunning = false;
-        scheduleCrossSourceReview(30 * 60 * 1000);
-      }
-    }, delay);
-  }
-  const pauseCrossSourceReview = () => {
-    crossSourcePauseUntil = Date.now() + 30 * 1000;
-  };
-  window.addEventListener("knowcraft:assistant-corrected-message", pauseCrossSourceReview);
-  window.addEventListener("knowcraft:assistant-semantic-analysis", pauseCrossSourceReview);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && !crossSourceReviewRunning) {
-      scheduleCrossSourceReview(60 * 1000);
-    }
-  });
-  scheduleCrossSourceReview();
+  // Cross-source review is deliberately on-demand. Its reasoning methods are
+  // synchronous and CPU-intensive; automatic timers must not compete with the game.
+
 })();

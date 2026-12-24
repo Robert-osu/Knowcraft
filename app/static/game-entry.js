@@ -24,7 +24,7 @@
     "/static/assistant/presentation/assistant-text-animation.js?v=assistant-text-animation-3",
     "/static/assistant/presentation/assistant-character-animation.js?v=assistant-character-animation-2",
     "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-120",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-121",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-8",

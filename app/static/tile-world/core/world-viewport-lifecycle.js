@@ -129,6 +129,7 @@
     }
 
     async function loadAssistantThoughtResults() {
+      if (document.hidden || assistantWidget?.hidden || !assistantWorldActive) return;
       try {
         const response = await fetch("/api/assistant/thought-results?limit=10", {
           credentials: "same-origin", headers: { Accept: "application/json" }
@@ -899,7 +900,7 @@
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       loadAssistantThoughtResults();
-      assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 2500);
+      assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 15000);
     }
 
     function moveAssistantWidget(parent) {

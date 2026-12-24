@@ -6,6 +6,11 @@
   const RECORD_TYPES = new Set(["observation", "assertion", "rule", "inference"]);
   const MAX_THOUGHTS = 40;
   const MAX_PROPOSALS = 12;
+  const GAME_OBSERVATION_DEBOUNCE_MS = 12000;
+  const GAME_OBSERVATION_MAX_WAIT_MS = 60000;
+  const pendingGameObservations = new Map();
+  let gameObservationTimer = 0;
+  let gameObservationMaxTimer = 0;
   const thoughts = [];
   const proposals = new Map();
   let sequence = 0;
@@ -311,6 +316,64 @@
       console.warn("[Knowcraft activity memory] Event persistence failed:", error); return null;
     });
   }
+
+  // Game telemetry is accumulated in memory and written only after a quiet
+  // period (or once per minute during continuous activity). A single hit must
+  // never trigger a chain of network writes and graph mutations.
+  function flushGameObservations() {
+    if (gameObservationTimer) window.clearTimeout(gameObservationTimer);
+    if (gameObservationMaxTimer) window.clearTimeout(gameObservationMaxTimer);
+    gameObservationTimer = 0;
+    gameObservationMaxTimer = 0;
+    if (!pendingGameObservations.size) return Promise.resolve(null);
+    const observations = [...pendingGameObservations.entries()].map(([event, item]) => ({
+      event,
+      amount: item.amount,
+      lastData: item.lastData,
+      firstObservedAt: item.firstObservedAt,
+      lastObservedAt: item.lastObservedAt
+    }));
+    pendingGameObservations.clear();
+    return (async () => {
+      const activity = await startActivity({
+        action_type: "game-observation",
+        initiator: "environment",
+        goal: "Сохранить агрегированную сводку игровых событий.",
+        context: {
+          aggregated: true,
+          event_types: observations.map(item => item.event),
+          total_count: observations.reduce((sum, item) => sum + item.amount, 0)
+        },
+        provenance: { channel: "game-observation", source_type: "aggregated-world-events", author: "Комплекс" }
+      });
+      await recordActivityEvent(activity.id, "observation-batch", {
+        status: "completed",
+        event_id: "game-observation-batch:" + activity.id,
+        result: { aggregated: true, observations },
+        context: { aggregation_window_ms: GAME_OBSERVATION_MAX_WAIT_MS }
+      });
+      return activity;
+    })().catch(error => {
+      console.warn("[Knowcraft activity memory] Aggregated observation persistence failed:", error);
+      return null;
+    });
+  }
+
+  function queueGameObservation(eventName, detail) {
+    const now = new Date().toISOString();
+    const current = pendingGameObservations.get(eventName) || {
+      amount: 0, lastData: {}, firstObservedAt: now, lastObservedAt: now
+    };
+    current.amount += Math.max(1, Math.floor(Number(detail?.amount) || 1));
+    current.lastObservedAt = now;
+    try { current.lastData = safeObject(detail?.data || {}, 2000); } catch (_) {}
+    pendingGameObservations.set(eventName, current);
+    if (gameObservationTimer) window.clearTimeout(gameObservationTimer);
+    gameObservationTimer = window.setTimeout(() => { flushGameObservations(); }, GAME_OBSERVATION_DEBOUNCE_MS);
+    if (!gameObservationMaxTimer) {
+      gameObservationMaxTimer = window.setTimeout(() => { flushGameObservations(); }, GAME_OBSERVATION_MAX_WAIT_MS);
+    }
+  }
   async function reconcileInterruptedGameActivities(status) {
     const activeTaskId = clean(status?.activeTask?.taskId || status?.activeTask?.id, 120);
     const [running, paused] = await Promise.all([
@@ -552,45 +615,14 @@
     };
   }
 
-  async function handleGameEvent(event) {
+  function handleGameEvent(event) {
     const detail = event?.detail || {};
     const eventName = clean(detail.event, 80);
-    if (!eventName) return;
-    scheduleReflection("game-event:" + eventName);
-    if (!["rock_hit", "crystal_mined", "player_moved", "world_changed"].includes(eventName)) return;
-    const observation = safeObject({ event: eventName, amount: Number(detail.amount) || 1, data: safeObject(detail.data || {}) });
-    let activityId = null;
-    try {
-      const activity = await startActivity({
-        action_type: "game-observation", initiator: "environment",
-        goal: "Зафиксировать отдельное игровое наблюдение.",
-        context: { event: eventName, amount: observation.amount },
-        provenance: { channel: "game-observation", source_type: "world-event", event_type: eventName }
-      });
-      activityId = activity.id;
-      await recordActivityEvent(activityId, "observation", {
-        status: "completed",
-        event_id: "game-observation-terminal:" + activityId,
-        result: { observation },
-        context: { observation_recorded_at: new Date().toISOString() }
-      });
-    } catch (error) {
-      if (activityId) {
-        await persistActivityEvent(activityId, "failed", {
-          status: "failed",
-          event_id: "game-observation-terminal:" + activityId,
-          error: clean(error?.message || error, 3000),
-          context: { failure_stage: "observation-event-persistence" }
-        });
-      }
-      console.warn("[Knowcraft activity memory] Observation activity failed:", error);
+    // Movement and generic world-change notifications are transient renderer
+    // signals, not durable memories. Mining telemetry is retained as batches.
+    if (eventName === "rock_hit" || eventName === "crystal_mined") {
+      queueGameObservation(eventName, detail);
     }
-    addKnowledge({
-      id: "game-" + eventName + "-" + Date.now() + "-" + (++sequence),
-      origin: "game-observation", recordType: "observation", subject: "Комплекс",
-      predicate: "observed_game_event", value: observation, activityId,
-      description: "Комплекс зарегистрировала игровое событие."
-    }).catch(error => console.warn("[Knowcraft awareness] Observation persistence failed:", error));
   }
 
   window.addEventListener("knowcraft:game-agent-ready", () => {

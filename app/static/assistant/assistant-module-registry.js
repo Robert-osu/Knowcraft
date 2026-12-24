@@ -126,7 +126,7 @@
   const requiredApis = [
     "workScheduler", "semanticMessage", "knowledgeService", "agentAwareness", "semanticCore", "intentDispatcher",
     "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
-    "utterancePlanner", "socialCommunicationModel", "socialSituationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
+    "utterancePlanner", "socialCommunicationModel", "socialSituationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "speechStyleLearning", "createDiagnosticReporter",
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",

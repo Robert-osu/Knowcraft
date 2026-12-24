@@ -42,6 +42,34 @@ textarea{min-height:76px;resize:vertical}button{border:1px solid var(--cyan);bac
 <div class="status" id="save-status" role="status"></div>
 </section>
 <section>
+<h2>Социальный сценарий</h2>
+<p>Опиши типичную последовательность общения. Она будет использоваться только после отдельного подтверждения правила.</p>
+<div class="notice">Социальные правила описывают распространённые нормы, а не обязательные законы поведения. Комплекс должна учитывать реакцию собеседника и контекст.</div>
+<form id="social-form">
+<label for="social-name">Название сценария</label><input id="social-name" required maxlength="180" placeholder="Например, знакомство при встрече">
+<div class="row">
+<div><label for="social-trigger">Начальное событие</label><select id="social-trigger"><option value="Greeting">Приветствие</option><option value="Statement">Сообщение</option><option value="Question">Вопрос</option><option value="Gratitude">Благодарность</option><option value="Farewell">Прощание</option></select></div>
+<div><label for="social-response">Ответное действие</label><input id="social-response" required maxlength="100" value="reciprocate-greeting"></div>
+</div>
+<div class="row">
+<div><label for="social-goal">Цель общения</label><input id="social-goal" required maxlength="100" value="maintain-social-contact"></div>
+<div><label for="social-act">Речевой акт ответа</label><input id="social-act" required maxlength="100" value="reciprocal-greeting"></div>
+</div>
+<label for="social-followup">Следующий речевой акт собеседника (необязательно)</label>
+<select id="social-followup"><option value="">Без второго шага</option><option value="Statement">Сообщение</option><option value="Question">Вопрос</option><option value="Agreement">Согласие</option><option value="Greeting">Приветствие</option><option value="Clarification">Уточнение</option><option value="Continuation">Продолжение темы</option></select>
+<div class="row">
+<div><label for="social-followup-action">Действие на следующем шаге</label><input id="social-followup-action" maxlength="100" value="acknowledge-and-continue"></div>
+<div><label for="social-followup-response">Речевой акт следующего ответа</label><input id="social-followup-response" maxlength="100" value="acknowledgement-response"></div>
+</div>
+<label for="social-rationale">Почему это уместно и при каких обстоятельствах</label><textarea id="social-rationale" required placeholder="Например: при начале встречи приветствие обычно поддерживает контакт; после ответа можно продолжить разговор, если собеседник не показывает нежелание общаться."></textarea>
+<label for="social-channel">Происхождение правила</label><select id="social-channel"><option value="pre-entered-knowledge">Заранее внесённое знание</option><option value="dialogue">Диалог</option><option value="game-observation">Игровое наблюдение</option></select>
+<label for="social-source">Источник / автор / контекст</label><input id="social-source" maxlength="500" placeholder="Источник, наблюдение или описание основания">
+<button id="social-save" type="submit">Сохранить социальное правило</button>
+</form>
+<div class="status" id="social-status" role="status"></div>
+<div class="results" id="social-rules"></div>
+</section>
+<section>
 <h2>Найти знания</h2>
 <p>Поиск выполняется по именам и алиасам сущностей в постоянном графе.</p>
 <form id="search-form">
@@ -101,6 +129,82 @@ byId("knowledge-form").addEventListener("submit",async event=>{
   }catch(error){showStatus("save-status","Не удалось полностью сохранить запись: "+error.message+"\nЕсли узел уже создан, повтори добавление факта через поиск и проверь запись.");}
   finally{button.disabled=false;}
 });
+byId("social-form").addEventListener("submit",async event=>{
+  event.preventDefault();
+  const button=byId("social-save");button.disabled=true;showStatus("social-status","Сохраняю социальное правило в SQLite-граф…");
+  try{
+    const name=byId("social-name").value.trim();
+    const trigger=byId("social-trigger").value;
+    const rationale=byId("social-rationale").value.trim();
+    const id="user-social:"+name.toLocaleLowerCase("ru").replace(/ё/g,"е").normalize("NFKD")
+      .replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zа-я0-9]+/giu,"-").replace(/^-|-$/g,"").slice(0,100);
+    const responseAct=byId("social-act").value.trim();
+    const action=byId("social-response").value.trim();
+    const goal=byId("social-goal").value.trim();
+    const first={id:"step-1",when:{speechActs:[trigger]},goal,action,responseAct,rationale};
+    const steps=[first];
+    const followup=byId("social-followup").value;
+    if(followup){
+      const nextAction=byId("social-followup-action").value.trim();
+      const nextResponse=byId("social-followup-response").value.trim();
+      if(!nextAction||!nextResponse)throw new Error("Для второго шага укажи действие и речевой акт ответа.");
+      steps.push({
+        id:"step-2",when:{speechActs:[followup],afterAssistantStep:"step-1"},
+        goal:"continue-social-interaction",action:nextAction,responseAct:nextResponse,rationale
+      });
+    }
+    const rule={
+      schema:"knowcraft.social-interaction-rule",version:1,id,priority:20,
+      when:first.when,goal,action,responseAct,rationale,
+      ...(steps.length>1?{steps}:{})
+    };
+    const channel=byId("social-channel").value;
+    const source=byId("social-source").value.trim();
+    const existingRules=await request(graph+"/rules?verified_only=false");
+    if((existingRules.rules||[]).some(item=>item.rule?.id===id)){
+      throw new Error("Сценарий с таким идентификатором уже существует. Измени название.");
+    }
+    const nodeQuery=await request(graph+"/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      query:"Правила социального общения Комплекса",limit:20,depth:0,include_unverified:true
+    })});
+    const existingNode=(nodeQuery.matched_nodes||[]).find(item=>item.id==="knowcraft:social-interaction-rules");
+    const subject=existingNode?{id:existingNode.id}:await request(graph+"/nodes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      id:"knowcraft:social-interaction-rules",node_type:"concept",
+      name:"Правила социального общения Комплекса",aliases:["социальные сценарии","правила общения"],
+      metadata:{created_via:"knowledge-memory-ui",domain:"social-communication"}
+    })});
+    const fact=await request(graph+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      logical_key:"social-rule:"+id,subject_id:subject.id,predicate:"logical_rule",value:rule,
+      status:"unverified",confidence:0,
+      source:{origin:channel,channel,author:"user",reference:source,type:"user-social-rule"},
+      context:{description:name,rationale,entry_interface:"knowledge-memory"}
+    })});
+    showStatus("social-status","Сценарий сохранён. Статус: "+fact.status+". ID правила: "+fact.id+
+      "\\nОн станет доступен Комплексу после независимой проверки и подтверждения.");
+    byId("social-form").reset();
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated"));
+    await loadSocialRules();
+  }catch(error){showStatus("social-status","Не удалось сохранить сценарий: "+error.message);}
+  finally{button.disabled=false;}
+});
+async function loadSocialRules(){
+  try{
+    const payload=await request(graph+"/rules?verified_only=false");
+    const host=byId("social-rules");host.replaceChildren();
+    for(const item of payload.rules||[]){
+      const rule=item.rule;
+      if(rule?.schema!=="knowcraft.social-interaction-rule")continue;
+      const card=document.createElement("article");card.className="item";
+      const title=document.createElement("strong");title.textContent=rule.id;
+      const badge=document.createElement("span");badge.className="pill";badge.textContent=item.status||"unknown";
+      const description=document.createElement("div");description.textContent=rule.rationale||"Социальное правило";
+      const meta=document.createElement("div");meta.className="meta";
+      meta.textContent="Шагов: "+(rule.steps?.length||1)+" · источник: "+(item.source?.submitted_source?.reference||"не указан");
+      card.append(title,badge,description,meta);host.append(card);
+    }
+  }catch(error){showStatus("social-status","Не удалось загрузить список социальных правил: "+error.message);}
+}
+loadSocialRules();
 byId("search-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=byId("search");button.disabled=true;
   showStatus("search-status","Ищу…");byId("results").replaceChildren();

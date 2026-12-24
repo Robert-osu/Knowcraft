@@ -21,9 +21,6 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
-    "/static/assistant/presentation/assistant-text-animation.js?v=assistant-text-animation-3",
-    "/static/assistant/presentation/assistant-character-animation.js?v=assistant-character-animation-2",
-    "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-121",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
@@ -51,7 +48,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=agent-awareness-1",
+    "/static/new-world.js?v=game-first-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];
@@ -67,16 +64,20 @@
     });
   }
 
-  async function start() {
-    try {
-      for (const src of versionedScripts) {
-        await loadScript(src);
-        if (src.includes("/robot-attributes.js")) {
-          await window.KnowcraftTileWorld.RobotAttributes.ready;
-        }
-      }
+  async function loadScriptsInOrder(sources) {
+    // Dynamic classic scripts with async=false fetch concurrently but execute
+    // in insertion order, preserving the module dependency contract.
+    await Promise.all(sources.map(loadScript));
+  }
 
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-96");
+  async function initializeAssistantInBackground() {
+    try {
+      await loadScriptsInOrder([
+        "/static/assistant/presentation/assistant-text-animation.js?v=assistant-text-animation-3",
+        "/static/assistant/presentation/assistant-character-animation.js?v=assistant-character-animation-2",
+        "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
+      ]);
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-97");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");
@@ -95,15 +96,38 @@
           if (missingModules.length) {
             throw new Error("Не загружены обязательные модули Комплекса: " + missingModules.join(", "));
           }
+
+          // The world now exists before assistant listeners are registered.
+          // Re-announce the live agent so late-loaded awareness modules can attach.
+          const gameAgent = window.KnowcraftGameAgent;
+          if (gameAgent) {
+            window.dispatchEvent(new CustomEvent("knowcraft:game-agent-ready", {
+              detail: {
+                actions: gameAgent.getActions?.() || [],
+                state: gameAgent.getState?.() || null
+              }
+            }));
+          }
         }
       }
+      console.info("[Knowcraft assistant] Background initialization complete.");
+    } catch (error) {
+      // Assistant startup must never hold the playable world behind its loader.
+      console.error("[Knowcraft assistant] Background initialization failed:", error);
+    }
+  }
 
+  async function start() {
+    try {
+      await loadScriptsInOrder(versionedScripts);
+      await window.KnowcraftTileWorld?.RobotAttributes?.ready;
       for (const src of trailingScripts) {
         await loadScript(src);
       }
 
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
+      void initializeAssistantInBackground();
     } catch (error) {
       console.error("[Knowcraft game] Startup failed:", error);
       const notice = document.createElement("div");

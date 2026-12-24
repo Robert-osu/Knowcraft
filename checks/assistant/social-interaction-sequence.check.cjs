@@ -61,6 +61,22 @@ const storedRules = [
   }
 ];
 
+const html = fs.readFileSync("app/static/knowledge-memory.html", "utf8");
+const inlineScript = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+assert.ok(inlineScript, "knowledge memory page must contain its interaction script");
+new vm.Script(inlineScript, { filename: "knowledge-memory.html" });
+for (const relative of [
+  "app/static/assistant/engine/social-communication-model.js",
+  "app/static/assistant/engine/social-situation-model.js",
+  "app/static/assistant/engine/communicative-content-planner.js",
+  "app/static/assistant/engine/conversation-memory.js",
+  "app/static/assistant/assistant-discourse-handler.js",
+  "app/static/assistant/assistant-session-coordinator.js",
+  "app/static/assistant/assistant-module-registry.js"
+]) {
+  new vm.Script(fs.readFileSync(relative, "utf8"), { filename: relative });
+}
+
 const context = {
   window: { KnowcraftAssistant: {}, addEventListener() {} },
   console,

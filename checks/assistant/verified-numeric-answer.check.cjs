@@ -97,6 +97,19 @@ async function main() {
   );
 
   const question = "Какова высота маяка Север?";
+  const assertionPlanner = root.FactAssertionPlanner.create();
+  const entityResolution = await assertionPlanner.resolveEntity(question, normalizedEntry.facts);
+  const numericCandidate = assertionPlanner.findNumericFact(question, normalizedEntry.facts);
+  const numericValidation = numericCandidate
+    ? assertionPlanner.validateNumericFact(numericCandidate, normalizedEntry.facts, normalizedEntry)
+    : null;
+  console.log("[fact realizer diagnostics]", {
+    question,
+    facts: normalizedEntry.facts,
+    entityResolution,
+    numericCandidate,
+    numericValidation
+  });
   const answer = await root.factRealizer.buildFactAnswer(question, normalizedEntry, knowledge);
 
   assert.ok(answer, "real fact realizer must produce an answer from the structured fixture");

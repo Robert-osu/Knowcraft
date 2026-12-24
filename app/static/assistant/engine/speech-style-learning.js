@@ -7,12 +7,12 @@
   const MIN_OBSERVATIONS = 4;
   const ACTIVATION_THRESHOLD = 0.65;
   const SAFE_MARKERS = [
-    ["marker:kstati", /\bкстати\b/iu],
-    ["marker:vprochem", /\bвпрочем\b/iu],
-    ["marker:pozhaluy", /\bпожалуй\b/iu],
-    ["marker:kazhetsya", /\bкажется\b/iu],
-    ["marker:po-suti", /\bпо сути\b/iu],
-    ["marker:v-obshchem", /\bв общем\b/iu]
+    ["marker:kstati", /(?<![\p{L}\p{N}])кстати(?![\p{L}\p{N}])/iu],
+    ["marker:vprochem", /(?<![\p{L}\p{N}])впрочем(?![\p{L}\p{N}])/iu],
+    ["marker:pozhaluy", /(?<![\p{L}\p{N}])пожалуй(?![\p{L}\p{N}])/iu],
+    ["marker:kazhetsya", /(?<![\p{L}\p{N}])кажется(?![\p{L}\p{N}])/iu],
+    ["marker:po-suti", /(?<![\p{L}\p{N}])по сути(?![\p{L}\p{N}])/iu],
+    ["marker:v-obshchem", /(?<![\p{L}\p{N}])в общем(?![\p{L}\p{N}])/iu]
   ];
 
   function emptyProfile() {
@@ -72,10 +72,10 @@
     const value = String(text || "").trim();
     const words = value.match(/[\p{L}\p{N}]+/gu) || [];
     const features = [];
-    if (/\b(?:ты|тебя|тебе|тобой|твой|твоя|твое|твои)\b/iu.test(value)) {
+    if (/(?<![\p{L}\p{N}])(?:ты|тебя|тебе|тобой|твой|твоя|твое|твои)(?![\p{L}\p{N}])/iu.test(value)) {
       features.push(["register:informal", "Неформальное обращение", "register"]);
     }
-    if (/\b(?:вы|вас|вам|вами|ваш|ваша|ваше|ваши)\b/iu.test(value)) {
+    if (/(?<![\p{L}\p{N}])(?:вы|вас|вам|вами|ваш|ваша|ваше|ваши)(?![\p{L}\p{N}])/iu.test(value)) {
       features.push(["register:formal", "Формальное обращение", "register"]);
     }
     if (words.length >= 3 && words.length <= 10) {

@@ -16,9 +16,15 @@
     if (responseActAvailability.has(responseAct)) return responseActAvailability.get(responseAct);
     const morphology = root.morphologyEngine;
     if (typeof morphology?.getLexicalEntries !== "function") return false;
-    const entries = await morphology.getLexicalEntries({
-      partOfSpeech: "interjection", responseAct
-    });
+    let entries;
+    try {
+      entries = await morphology.getLexicalEntries({
+        partOfSpeech: "interjection", responseAct
+      });
+    } catch (error) {
+      console.warn("[Knowcraft social communication] Response act lookup failed:", error);
+      return false;
+    }
     const supported = Array.isArray(entries) && entries.length > 0;
     responseActAvailability.set(responseAct, supported);
     return supported;
@@ -102,9 +108,10 @@
           if (stepIds.has(step.id)) throw new Error("Duplicate social sequence step: " + rule.id + "/" + step.id);
           stepIds.add(step.id);
         });
-        for (const step of rule.steps.slice(1)) {
-          if (!stepIds.has(step.when.afterAssistantStep)) {
-            throw new Error("Unknown preceding social step: " + rule.id + "/" + step.when.afterAssistantStep);
+        for (let index = 1; index < rule.steps.length; index += 1) {
+          const step = rule.steps[index];
+          if (step.when.afterAssistantStep !== rule.steps[index - 1].id) {
+            throw new Error("Social sequence steps must form a linear chain: " + rule.id + "/" + step.id);
           }
         }
       }

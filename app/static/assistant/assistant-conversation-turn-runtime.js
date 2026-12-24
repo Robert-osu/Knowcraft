@@ -300,6 +300,7 @@
     async function handleSingleQuestion(event) {
         const receivedText = String(event.detail?.text ?? "").trim();
         if (!receivedText) return;
+        const originalText = String(event.detail?.originalText ?? receivedText).trim();
     
         const receivedAt = new Date().toISOString();
         await root.conversationMemory?.ready;
@@ -307,7 +308,8 @@
         for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
         diagnostics.latestDiagnostic = {
           receivedAt: new Date().toISOString(),
-          question: null,
+          question: originalText,
+          originalText,
           stage: "received",
           correctedText: null,
           corrections: [],
@@ -351,7 +353,8 @@
         // response planning. Keep this return to prevent a parallel legacy route.
         updateDiagnostic({
           stage: "corrected",
-          question: understoodQuestion,
+          question: originalText,
+          originalText,
           correctedText: understoodQuestion,
           corrections: correction.corrections || [],
           handoff: "knowcraft:assistant-corrected-message"
@@ -382,6 +385,7 @@
       async function handleQuestion(event) {
         const receivedText = String(event.detail?.text || "").trim();
         if (!receivedText) return;
+        const originalText = String(event.detail?.originalText ?? receivedText).trim();
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
         const currentRequest = Number.isInteger(event.detail?.requestId)
           ? event.detail.requestId
@@ -407,6 +411,7 @@
             detail: {
               ...event.detail,
               text: receivedText,
+              originalText,
               requestId: currentRequest,
               correctedInput: { text: correctedText, corrections: correction.corrections || [] }
             }
@@ -416,7 +421,8 @@
         await root.conversationMemory?.ready;
         diagnostics.latestDiagnostic = {
           receivedAt: new Date().toISOString(),
-          question: correctedText,
+          question: originalText,
+          originalText,
           correctedText,
           corrections: correction.corrections || [],
           stage: "compound-question",
@@ -448,6 +454,7 @@
             await handleSingleQuestion({
               detail: {
                 text: parts[index],
+                originalText,
                 compoundPart: true,
                 requestId: currentRequest,
                 correctedInput: { text: parts[index], corrections: partCorrections }

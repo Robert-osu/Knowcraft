@@ -540,7 +540,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const failures = latest.failure || latest.semanticAnalysisError || latest.runtimeFailure || null;
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
-      "Запрос: " + String(latest.question || "—"),
+      "Запрос: " + String(latest.originalText || latest.question || "—"),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Этап: " + String(latest.stage || "—"),
       "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),

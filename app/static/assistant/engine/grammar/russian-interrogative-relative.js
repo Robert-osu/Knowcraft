@@ -1,12 +1,11 @@
 (() => {"use strict";const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{};root.createRussianInterrogativeRelative=function(deps){const {node,normalize,validCase,matchesRelativeAgreement,insertSlashComplement,mkVP,buildEmbeddedSlashSentence,applyClauseAdverbials,sentenceFeatures,applyClauseFeatures,mergeFeatures,mkNP,realizeNP,realizePP,renderRussianCardinal,renderRussianCardinalInflected}=deps;
-  const INTERROGATIVE_FORMS = Object.freeze({
-    кто: Object.freeze({ nominative: "кто", genitive: "кого", dative: "кому", accusative: "кого", instrumental: "кем", prepositional: "ком" }),
-    что: Object.freeze({ nominative: "что", genitive: "чего", dative: "чему", accusative: "что", instrumental: "чем", prepositional: "чем" })
-  });
+  // Lexical forms belong to the morphology dictionary; this set only
+  // restricts which interrogative lemmas this GF category accepts.
+  const INTERROGATIVE_LEMMAS = new Set(["кто", "что"]);
 
   function mkIP(lemma, options = {}) {
     const normalized = normalize(lemma);
-    if (!INTERROGATIVE_FORMS[normalized]) return null;
+    if (!INTERROGATIVE_LEMMAS.has(normalized)) return null;
     const grammaticalCase = validCase(options.grammaticalCase || "nominative");
     return node("IP", { lemma: normalized, grammaticalCase, agreement: Object.freeze({ person: 3, number: "singular", gender: normalized === "что" ? "neuter" : "masculine" }), animate: normalized === "кто" });
   }
@@ -350,7 +349,10 @@ function mkQuestQVP(interrogative, questionVP) {
 async function realizeIP(phrase, grammaticalCase = null) {
     if (phrase?.category !== "IP") return null;
     const targetCase = validCase(grammaticalCase || phrase.grammaticalCase);
-    let result = INTERROGATIVE_FORMS[phrase.lemma]?.[targetCase] || null;
+    const lexicalEntry = await root.morphologyEngine?.getLexicalEntry?.(phrase.lemma, "pronoun");
+    let result = lexicalEntry?.category === "interrogative"
+      ? root.morphologyEngine?.form?.(lexicalEntry, { case: targetCase }) || null
+      : null;
     if (phrase.interrogativeDeterminer) {
       const quantifier = phrase.interrogativeDeterminer.quantifier;
       const agreement = phrase.agreement || {};
@@ -429,4 +431,4 @@ async function realizeIP(phrase, grammaticalCase = null) {
   }
 
   
-return Object.freeze({realizeIP,realizeIAdv,INTERROGATIVE_FORMS,INTERROGATIVE_ADVERBS,RELATIVE_ADVERB_TYPES,isRelativeAdverb,getRelativeAdverbType,mkIP,mkIAdv,mkRelNP,mkRP,mkRCl,mkRelCN,mkEmbedQS,mkExistIP,mkExistIPAdv,mkUseQCl,mkRelS,mkQuestCl,mkQuestVP,mkQuestIAdv,mkQuestSlash,mkRelCl,mkRelVP,mkRelSlash,mkFunRP,mkUseRCl,mkQCl,mkQS,mkIQuant,mkIDet,mkIdetCN,mkIdetIP,mkAdvIP,mkPrepIP,mkAdvIAdv,mkCompIAdv,mkCompIP,mkQuestIComp,mkComplSlashIP,mkAdvQVP,mkAddAdvQVP,mkQuestQVP});};})();
+return Object.freeze({realizeIP,realizeIAdv,INTERROGATIVE_ADVERBS,RELATIVE_ADVERB_TYPES,isRelativeAdverb,getRelativeAdverbType,mkIP,mkIAdv,mkRelNP,mkRP,mkRCl,mkRelCN,mkEmbedQS,mkExistIP,mkExistIPAdv,mkUseQCl,mkRelS,mkQuestCl,mkQuestVP,mkQuestIAdv,mkQuestSlash,mkRelCl,mkRelVP,mkRelSlash,mkFunRP,mkUseRCl,mkQCl,mkQS,mkIQuant,mkIDet,mkIdetCN,mkIdetIP,mkAdvIP,mkPrepIP,mkAdvIAdv,mkCompIAdv,mkCompIP,mkQuestIComp,mkComplSlashIP,mkAdvQVP,mkAddAdvQVP,mkQuestQVP});};})();

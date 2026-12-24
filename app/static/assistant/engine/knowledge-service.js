@@ -141,8 +141,10 @@
   }
 
   window.addEventListener("knowcraft:assistant-knowledge-updated", () => {
-    // Runtime observations change independently of the static knowledge file.
+    // Runtime observations and verified graph rules can change independently
+    // of the static knowledge file.
     knowledgePromise = null;
+    logicalRulesPromise = null;
   });
 
   function loadKnowledge() {

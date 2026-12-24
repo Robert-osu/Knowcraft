@@ -264,13 +264,16 @@
     }
 
     async function parseRelativeClauses({lattice,options={},nestedOptions={},parse,grammar,tokens,words}={}) {
-      if(typeof parse!=="function"||!lattice||!Array.isArray(tokens)||!Array.isArray(words)||!grammar) throw new Error("Relative clause parse context is incomplete.");
+      if(typeof parse!=="function"||!lattice||!Array.isArray(tokens)||!Array.isArray(words)||!grammar
+        ||typeof grammar.isRelativeAdverb!=="function"||typeof grammar.getRelativeAdverbType!=="function") {
+        throw new Error("Relative clause parse context is incomplete: grammar marker API is unavailable.");
+      }
 
               const commaIndex=tokens.findIndex(token=>String(token.surface||token.normalized||"").trim()===",");
               const relativePronounForms=new Set([
                 "который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою"
               ]);
-              const isRelativeMarker=word=>relativePronounForms.has(word)||grammar.isRelativeAdverb?.(word)===true;
+              const isRelativeMarker=word=>relativePronounForms.has(word)||grammar.isRelativeAdverb(word)===true;
               const relativeCommaIndex=tokens.findIndex((token,index)=>String(token.surface||token.normalized||"").trim()===","
                 &&isRelativeMarker(words[index+1]));
               const relativeForms={
@@ -293,7 +296,7 @@
               // The older pronoun-only paths otherwise return a partial result before it runs.
               const hasRelativeAdverbialSegment=tokens.some((token,index)=>index>=relativeCommaIndex
                 &&String(token.surface||token.normalized||"").trim()===","
-                &&grammar.isRelativeAdverb?.(words[index+1])===true);
+                &&grammar.isRelativeAdverb(words[index+1])===true);
           
               let deferredRelativeFallback=null;
               if(!hasRelativeAdverbialSegment&&relativeCommaIndex>0&&relativeCommaIndex+2<tokens.length&&relativeForms[words[relativeCommaIndex+1]]?.case==="nominative"){
@@ -428,7 +431,7 @@
                     diagnostics:["relative-clause-unresolved"],latticeVersion:lattice.version};
                 }
               }
-                  const getRelativeAdverbType=word=>grammar.getRelativeAdverbType?.(word)||null;
+                  const getRelativeAdverbType=word=>grammar.getRelativeAdverbType(word)||null;
               const placeHeads=new Set(["город","страна","место","дом","деревня","улица","район","здание","комната","лес","область","регион","точка","база"]);
               const timeHeads=new Set(["день","год","месяц","неделя","час","момент","время","период","эпоха","вечер","утро","ночь","дата"]);
               const reasonHeads=new Set(["причина","повод","основание"]);

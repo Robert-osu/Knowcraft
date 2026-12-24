@@ -59,32 +59,28 @@
   } = syntaxPhraseBuilder;
 
   const WH_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как", "насколько", "докуда"]);
-  const PREPOSITIONAL_WH = Object.freeze({
-    "с кем": ["с", "кто", "instrumental"], "с чем": ["с", "что", "instrumental"],
-    "с кого": ["с", "кто", "genitive"], "с чего": ["с", "что", "genitive"],
-    "о ком": ["о", "кто", "prepositional"], "о чем": ["о", "что", "prepositional"],
-    "обо что": ["обо", "что", "accusative"],
-    "к кому": ["к", "кто", "dative"], "к чему": ["к", "что", "dative"],
-    "для кого": ["для", "кто", "genitive"], "для чего": ["для", "что", "genitive"],
-    "в кого": ["в", "кто", "accusative"], "в ком": ["в", "кто", "prepositional"],
-    "в чем": ["в", "что", "prepositional"], "во что": ["во", "что", "accusative"],
-    "на кого": ["на", "кто", "accusative"], "на ком": ["на", "кто", "prepositional"],
-    "на чем": ["на", "что", "prepositional"], "на что": ["на", "что", "accusative"],
-    "из кого": ["из", "кто", "genitive"], "из чего": ["из", "что", "genitive"],
-    "от кого": ["от", "кто", "genitive"], "от чего": ["от", "что", "genitive"],
-    "у кого": ["у", "кто", "genitive"], "у чего": ["у", "что", "genitive"],
-    "без кого": ["без", "кто", "genitive"], "без чего": ["без", "что", "genitive"],
-    "по кому": ["по", "кто", "dative"], "по чему": ["по", "что", "dative"],
-    "за кого": ["за", "кто", "accusative"], "за что": ["за", "что", "accusative"],
-    "за кем": ["за", "кто", "instrumental"], "за чем": ["за", "что", "instrumental"],
-    "под кого": ["под", "кто", "accusative"], "под что": ["под", "что", "accusative"],
-    "под кем": ["под", "кто", "instrumental"], "под чем": ["под", "что", "instrumental"],
-    "над кем": ["над", "кто", "instrumental"], "над чем": ["над", "что", "instrumental"],
-    "перед кем": ["перед", "кто", "instrumental"], "перед чем": ["перед", "что", "instrumental"],
-    "между кем": ["между", "кто", "instrumental"], "между чем": ["между", "что", "instrumental"]
-  });
+  function getWhPrepositionalReadings(prepositionReadings = [], pronounReadings = []) {
+    const results = [];
+    const prepositions = prepositionReadings.filter(reading => reading?.partOfSpeech === "preposition");
+    const interrogatives = getWhPronounReadings(pronounReadings);
+    for (const preposition of prepositions) {
+      const features = preposition.features || {};
+      const prepCases = Array.isArray(features.cases) ? features.cases : features.case ? [features.case] : [];
+      for (const interrogative of interrogatives) {
+        if (!prepCases.includes(interrogative.grammaticalCase)) continue;
+        results.push({ preposition: normalize(preposition.lemma), pronoun: interrogative.lemma,
+          grammaticalCase: interrogative.grammaticalCase });
+      }
+    }
+    return results.filter((item,index,all)=>all.findIndex(candidate=>
+      candidate.preposition===item.preposition&&candidate.pronoun===item.pronoun
+      &&candidate.grammaticalCase===item.grammaticalCase)===index);
+  }
+  const isWhPrepositionalPair = (prepositionToken,pronounToken) =>
+    getWhPrepositionalReadings(tokenCandidates(prepositionToken),tokenCandidates(pronounToken)).length>0;
+
   const syntaxQuestionParser = root.SyntaxQuestionParser?.create({
-    normalize, PREPOSITIONAL_WH, WH_ADVERBS, getWhPronounReadings,
+    normalize, WH_ADVERBS, getWhPronounReadings, getWhPrepositionalReadings,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
     selectTenseName, overlaps, readingHasCase: syntaxPhraseBuilder.readingHasCase,
     realizeStructure: tree => root.syntaxGenerator?.realizeStructure?.(tree)
@@ -101,7 +97,7 @@
   if (!syntaxSentenceParser) throw new Error("Syntax sentence parser module is unavailable.");
   const { parseSingle } = syntaxSentenceParser;
   const syntaxClauseParser = root.SyntaxClauseParser?.create({
-    parseSingle, normalize, isWhPronounToken: token => getWhPronounReadings(tokenCandidates(token)).length > 0, WH_ADVERBS, PREPOSITIONAL_WH,
+    parseSingle, normalize, isWhPronounToken: token => getWhPronounReadings(tokenCandidates(token)).length > 0, isWhPrepositionalPair, WH_ADVERBS,
     tokenCandidates, finiteVerbReading, nounPhrases,
     getMorphology: () => root.morphologyEngine,
     getGrammar: () => root.russianGrammar,

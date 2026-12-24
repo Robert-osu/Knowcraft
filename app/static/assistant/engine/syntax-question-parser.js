@@ -8,11 +8,11 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSyntaxQuestionParser({
-    normalize, PREPOSITIONAL_WH, WH_ADVERBS, getWhPronounReadings,
+    normalize, WH_ADVERBS, getWhPronounReadings, getWhPrepositionalReadings,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
     selectTenseName, overlaps, readingHasCase, realizeStructure
   } = {}) {
-    if (typeof normalize !== "function" || !PREPOSITIONAL_WH || !WH_ADVERBS || typeof getWhPronounReadings !== "function"
+    if (typeof normalize !== "function" || typeof getWhPrepositionalReadings !== "function" || !WH_ADVERBS || typeof getWhPronounReadings !== "function"
       || typeof finiteVerbReading !== "function" || typeof parseVerbFrames !== "function"
       || typeof agreementScore !== "function" || typeof buildVerb !== "function"
       || typeof selectTenseName !== "function" || typeof overlaps !== "function"
@@ -21,7 +21,6 @@
     }
       async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options = {}) {
         const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
-        const second = normalize(tokens[1]?.normalized || tokens[1]?.surface);
         const questionMark = /[?？]\s*$/u.test(lattice.source || "");
         // A leading wh-expression licenses an interrogative clause even when
         // the user omits the final question mark. Polar questions still require
@@ -30,7 +29,15 @@
           reading.partOfSpeech === "adjective"
           && ["какой", "который"].includes(normalize(reading.lemma))
           && readingHasCase(reading,"nominative"));
-        const hasWhPrefix = Boolean(PREPOSITIONAL_WH[first + " " + second]
+        const prepositionalWhReadings = getWhPrepositionalReadings(candidateSets[0], candidateSets[1]);
+        if (!options._prepositionalWhReading && prepositionalWhReadings.length > 1) {
+          const alternatives = await Promise.all(prepositionalWhReadings.map(reading =>
+            parseWhQuestion(lattice, candidateSets, nps, grammar, morphology,
+              { ...options, _prepositionalWhReading: reading })));
+          return finishWhParses(alternatives.flatMap(result => result?.parses || []), "pp-wh-partial");
+        }
+        const prepositionalWh = options._prepositionalWhReading || prepositionalWhReadings[0] || null;
+        const hasWhPrefix = Boolean(prepositionalWh
           || WH_ADVERBS.has(first) || getWhPronounReadings(candidateSets[0]).length > 0 || hasWhDeterminerPrefix);
         if (!questionMark && !hasWhPrefix) return null;
         const readingIdentity = reading => [reading?.lemma||"",...Object.keys(reading?.features||{}).sort()
@@ -62,20 +69,18 @@
         const subjectRole = subject => subject.implicit
           ? { role: "implicit-subject", tokenStart: -1, tokenEnd: -1, lemma: subject.lemma }
           : { role: "subject", tokenStart: subject.start, tokenEnd: subject.end };
-        const prepositionalWh = PREPOSITIONAL_WH[first + " " + second];
         const interrogativeAdverb = prepositionalWh
-          ? grammar.mkPrepIP(grammar.mkPrep(prepositionalWh[0], prepositionalWh[2]),
-              grammar.mkIP(prepositionalWh[1], { grammaticalCase: prepositionalWh[2] }))
+          ? grammar.mkPrepIP(grammar.mkPrep(prepositionalWh.preposition, prepositionalWh.grammaticalCase),
+              grammar.mkIP(prepositionalWh.pronoun, { grammaticalCase: prepositionalWh.grammaticalCase }))
           : WH_ADVERBS.has(first) ? grammar.mkIAdv(first) : null;
         const whPrefixLength = prepositionalWh ? 2 : 1;
-        const finishWhParses=(results,diagnostic)=>{
+        function finishWhParses(results,diagnostic) {
           if(!results.length)return null;
-          const maxParses=Math.max(1,Math.min(24,Number(options.maxParses)||8));
           const parses=results.sort((left,right)=>right.score-left.score);
           const complete=parses.some(item=>!item.unconsumedTokenIndexes.length);
           return{type:"SyntaxParse",version:1,status:complete?"parsed":"partial",parses,
             diagnostics:complete?[]:[diagnostic],latticeVersion:lattice.version};
-        };
+        }
     
         // Russian present-tense nominal questions omit the copula.
         const addZeroCopulaWhComplement = async (interrogativeComplement, role, prefixLength, results) => {
@@ -105,7 +110,7 @@
           }
         };
         if(prepositionalWh){
-          const [prepText,whLemma,whCase]=prepositionalWh;
+          const {preposition:prepText,pronoun:whLemma,grammaticalCase:whCase}=prepositionalWh;
           const interrogative=grammar.mkIP(whLemma,{grammaticalCase:whCase});
           const prep=grammar.mkPrep(prepText,whCase);
           const placeholderLemma=whLemma==="кто"?"человек":"вещь";

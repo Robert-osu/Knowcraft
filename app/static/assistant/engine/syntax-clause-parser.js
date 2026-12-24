@@ -6,11 +6,11 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSyntaxClauseParser({
-    parseSingle, normalize, isWhPronounToken, WH_ADVERBS, PREPOSITIONAL_WH,
+    parseSingle, normalize, isWhPronounToken, isWhPrepositionalPair, WH_ADVERBS,
     tokenCandidates, finiteVerbReading, nounPhrases, getMorphology, getGrammar, realizeStructure
   } = {}) {
     if (typeof parseSingle !== "function" || typeof normalize !== "function"
-      || typeof isWhPronounToken !== "function" || !WH_ADVERBS || !PREPOSITIONAL_WH
+      || typeof isWhPronounToken !== "function" || typeof isWhPrepositionalPair !== "function" || !WH_ADVERBS
       || typeof tokenCandidates !== "function" || typeof finiteVerbReading !== "function"
       || typeof getGrammar !== "function" || typeof realizeStructure !== "function") {
       throw new Error("Syntax clause parser dependencies are incomplete.");
@@ -58,7 +58,7 @@
         latticeVersion:lattice.version};
     }
     const relativeClauseParser=root.SyntaxRelativeClauseParser?.create({
-      parseSingle,normalize,WH_ADVERBS,PREPOSITIONAL_WH,
+      parseSingle,normalize,WH_ADVERBS,
       tokenCandidates,finiteVerbReading,sliceLattice,tokenSpans,hasFiniteVerb,nounPhrases,getMorphology,
       realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree)
     });
@@ -80,8 +80,8 @@
         while(prefixLength<tokens.length&&discourseParticles.has(words[prefixLength])) {
           prefixLength++;if(words[prefixLength]===",")prefixLength++;
         }
-        const nextWord=words[prefixLength],nextPair=nextWord+" "+words[prefixLength+1];
-        const startsWh=Boolean(isWhPronounToken(tokens[prefixLength])||WH_ADVERBS.has(nextWord)||PREPOSITIONAL_WH[nextPair]);
+        const nextWord=words[prefixLength];
+        const startsWh=Boolean(isWhPronounToken(tokens[prefixLength])||isWhPrepositionalPair(tokens[prefixLength],tokens[prefixLength+1])||WH_ADVERBS.has(nextWord));
         if(prefixLength>0&&startsWh&&prefixLength<tokens.length) {
           const parsed=await parse(sliceLattice(lattice,prefixLength,tokens.length),nestedOptions);
           if(parsed?.parses?.length) {

@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 50;
+  const VERSION = 51;
 
   const semanticDialogueIntents = root.SemanticDialogueIntents;
   if (!semanticDialogueIntents || typeof semanticDialogueIntents.resolve !== "function") {
@@ -79,6 +79,10 @@
   });
   if (!semanticSyntaxIntegration) throw new Error("Semantic syntax integration module is unavailable.");
 
+  async function yieldForRender() {
+    await root.workScheduler?.yield?.({ priority: "interactive", minimumDelay: 0 });
+  }
+
   async function analyze(correctedText, options = {}) {
     const text = String(correctedText ?? "");
     if (!text.trim()) throw new TypeError("SemanticCore requires corrected text.");
@@ -93,22 +97,28 @@
     }
 
     await root.morphologyEngine.loadLexicon();
+    await yieldForRender();
     const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
+    await yieldForRender();
     const tokens = await buildTokens(lexicalAnalysis);
+    await yieldForRender();
     const dialogueContext = options.isolatedKnowledgeAnalysis
       ? {} : (root.conversationMemory?.getContext?.() || {});
     const semanticSyntax = await semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, dialogueContext
     );
+    await yieldForRender();
     const {
       parsedSyntax, parses, bestParses, contextualParseResolution, syntaxRoles,
       normalizedSemanticRoles, resolution, semanticAmbiguities, parsedStructure
     } = semanticSyntax;
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
+    await yieldForRender();
     const discourseAnalysis = await semanticDiscourseAnalysis.analyze({
       tokens, text, bestParses, parsedStructure, causalClaim,
       isolatedKnowledgeAnalysis: options.isolatedKnowledgeAnalysis === true
     });
+    await yieldForRender();
     const {
       imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
       previousAssistant, latestTurn, pendingPrompt, pendingPromptResponse, topicReturn, intent
@@ -131,6 +141,7 @@
       pendingPrompt: options.isolatedKnowledgeAnalysis ? null : pendingPrompt,
       tokens, discourse, options
     });
+    await yieldForRender();
     const {
       contextualIntent, reference, unresolvedReferences, pendingTask, taskResolution
     } = dialogueResolution;

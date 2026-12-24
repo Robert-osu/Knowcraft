@@ -37,7 +37,10 @@
     }
     const recentlyActive = Date.now() - lastInteractionAt < INTERACTION_COOLDOWN_MS;
     const minimumDelay = Number.isFinite(options.minimumDelay) ? options.minimumDelay : VISIBLE_YIELD_MS;
-    await wait(Math.max(minimumDelay, recentlyActive ? BUSY_YIELD_MS : 0), signal);
+    const delay = options.priority === "interactive"
+      ? minimumDelay
+      : Math.max(minimumDelay, recentlyActive ? BUSY_YIELD_MS : 0);
+    await wait(delay, signal);
   }
   async function runChunked(items, handler, options = {}) {
     const values = Array.isArray(items) ? items : [];
@@ -47,7 +50,7 @@
       if (options.signal?.aborted) throw new DOMException("Task aborted", "AbortError");
       const end = Math.min(values.length, offset + chunkSize);
       for (let index = offset; index < end; index += 1) { await handler(values[index], index); completed += 1; }
-      if (end < values.length) await yieldControl({ signal: options.signal });
+      if (end < values.length) await yieldControl({ signal: options.signal, priority: options.priority });
       options.onProgress?.({ completed, total: values.length });
     }
     return completed;

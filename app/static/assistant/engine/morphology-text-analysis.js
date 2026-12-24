@@ -12,11 +12,17 @@
       ||typeof noun!=="function"||typeof getSyntaxParser!=="function") throw new Error("Morphology text analysis dependencies are incomplete.");
       async function analyzeText(value){
         const source=String(value||""), matches=[...source.matchAll(/[а-яёa-z0-9-]+/giu)];
-        const tokens=await Promise.all(matches.map(async match=>{
+        const tokens=[];
+        const analyzeMatch=async match=>{
           const surface=norm(match[0]),analyses=await analyzeWord(surface),lemmas=[...new Set(analyses.map(x=>x.lemma))];
           const lemma=lemmas.length===1?lemmas[0]:surface;
-          return {surface,lemma,normalized:lemma,analyses,ambiguous:lemmas.length>1};
-        }));
+          tokens.push({surface,lemma,normalized:lemma,analyses,ambiguous:lemmas.length>1});
+        };
+        if(root.workScheduler?.runChunked) {
+          await root.workScheduler.runChunked(matches, analyzeMatch, {chunkSize:8, priority:"interactive"});
+        } else {
+          for(const match of matches) await analyzeMatch(match);
+        }
         let normalizedText="",cursor=0;
         for(let i=0;i<matches.length;i++){const m=matches[i];normalizedText+=source.slice(cursor,m.index)+tokens[i].lemma;cursor=m.index+m[0].length;}
         return {originalText:source,normalizedText:normalizedText+source.slice(cursor),tokens};
@@ -125,20 +131,26 @@
     
       async function analyzeSentence(value,options={}) {
         const {source,tokens}=tokenizeForAnalysis(value);
-        const analyzed=await Promise.all(tokens.map(async token=>{
+        const analyzed=[];
+        const analyzeToken=async token=>{
           // Digit sequences are numeric literals, not missing dictionary words.
           // Preserve their exact surface (including leading zeroes) for coordinate parsing.
           const readings=/^\d+$/u.test(token.surface)
             ? [{word:token.surface,lemma:token.surface,partOfSpeech:"numeral",category:"numeric-literal",
                 features:{literal:token.surface}}]
             : token.surface===","?[]:await analyzeWord(token.normalized);
-          return {
+          analyzed.push({
             ...token,
             readings,
             unknown:token.surface!==","&&readings.length===0,
             ambiguous:readings.length>1
-          };
-        }));
+          });
+        };
+        if(root.workScheduler?.runChunked) {
+          await root.workScheduler.runChunked(tokens, analyzeToken, {chunkSize:8, priority:"interactive"});
+        } else {
+          for(const token of tokens) await analyzeToken(token);
+        }
         const lattice={
           type:"LexicalLattice",
           version:1,

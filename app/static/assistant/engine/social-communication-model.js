@@ -296,7 +296,7 @@
 
   root.socialCommunicationModel = Object.freeze({
     schema: "knowcraft.social-communication-model",
-    version: 2,
+    version: 3,
     get ready() { return loadCatalog(); },
     refresh: () => { catalogPromise = null; return loadCatalog(); },
     infer,

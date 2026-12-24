@@ -205,25 +205,19 @@
             }
           }
           const surface=normalize(tokens[headIndex]?.normalized||tokens[headIndex]?.surface);
-          const relativePronouns={
-            "который":[["nominative","masculine","singular",false],["accusative","masculine","singular",false]],
-            "которая":[["nominative","feminine","singular",false]],
-            "которое":[["nominative","neuter","singular",false],["accusative","neuter","singular",false]],
-            "которые":[["nominative",null,"plural",false],["accusative",null,"plural",false]],
-            "которого":[["genitive","masculine","singular",false],["accusative","masculine","singular",true]],
-            "которой":[["genitive","feminine","singular",false],["dative","feminine","singular",false],["instrumental","feminine","singular",false],["prepositional","feminine","singular",false]],
-            "которому":[["dative","masculine","singular",false],["dative","neuter","singular",false]],
-            "которую":[["accusative","feminine","singular",false]],
-            "которым":[["instrumental","masculine","singular",false],["instrumental","neuter","singular",false],["dative",null,"plural",false]],
-            "которых":[["genitive",null,"plural",false],["accusative",null,"plural",true],["prepositional",null,"plural",false]],
-            "котором":[["prepositional","masculine","singular",false],["prepositional","neuter","singular",false]],
-            "которыми":[["instrumental",null,"plural",false]],
-            "которою":[["instrumental","feminine","singular",false]]
-          };
-          for(const [grammaticalCase,gender,number,animate] of relativePronouns[surface]||[]){
-            const agreement={person:3,number,gender:gender||"masculine"};
-            const tree={category:"NP",relativePronoun:true,grammaticalCase,agreement,animate};
-            result.push({category:"NP",start:headIndex,end:headIndex,headIndex,grammaticalCase,number,gender:gender||"masculine",animate,tree,relativePronoun:true,score:2.5});
+          const relativePronounReadings=candidateSets[headIndex].filter(reading=>
+            normalize(reading?.lemma)==="который"&&reading?.partOfSpeech==="adjective");
+          for(const reading of relativePronounReadings){
+            for(const features of featureVariants(reading)){
+              const grammaticalCase=features.case,number=features.number;
+              if(!CASES.includes(grammaticalCase)||!["singular","plural"].includes(number))continue;
+              const gender=features.gender||"masculine";
+              const animate=typeof features.animate==="boolean"?features.animate:false;
+              const agreement={person:3,number,gender};
+              const tree={category:"NP",relativePronoun:true,grammaticalCase,agreement,animate};
+              result.push({category:"NP",start:headIndex,end:headIndex,headIndex,
+                grammaticalCase,number,gender,animate,tree,relativePronoun:true,score:2.5});
+            }
           }
           const pronoun = PRONOUN_FORMS[surface];
           if (pronoun) {

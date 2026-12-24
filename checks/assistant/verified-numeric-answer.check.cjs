@@ -110,40 +110,43 @@ async function main() {
     numericCandidate,
     numericValidation
   });
-  // Trace the exact planner calls made from inside FactKnowledgeAnswer.
-  // This distinguishes an early guard from a failed repeated lookup.
-  for (const methodName of [
-    "resolveEntity",
-    "findNumericFact",
-    "validateNumericFact",
-    "isCountQuestion"
-  ]) {
-    const original = assertionPlanner[methodName];
-    assertionPlanner[methodName] = (...args) => {
-      const result = original(...args);
-      const report = value => {
-        console.log("[answer trace] " + methodName, {
-          question: args[0],
-          result: value
-        });
-        return value;
+  // FactKnowledgeAnswer captures planner methods during create(), so
+  // instrument through a Proxy before constructing the answer generator.
+  const tracedPlanner = new Proxy(assertionPlanner, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof value !== "function" || ![
+        "resolveEntity",
+        "findNumericFact",
+        "validateNumericFact",
+        "isCountQuestion"
+      ].includes(property)) return value;
+      return (...args) => {
+        const result = value(...args);
+        const report = resolved => {
+          console.log("[answer trace] " + String(property), {
+            args,
+            result: resolved
+          });
+          return resolved;
+        };
+        return result && typeof result.then === "function"
+          ? result.then(report)
+          : report(result);
       };
-      return result && typeof result.then === "function"
-        ? result.then(report)
-        : report(result);
-    };
-  }
+    }
+  });
 
   console.log("[answer trace] entry guards", {
     verification: normalizedEntry.verification?.status,
     hasFacts: Boolean(normalizedEntry.facts),
     hasSubject: Boolean(normalizedEntry.facts?.subject),
     name: normalizedEntry.facts?.name,
-    isCountQuestion: assertionPlanner.isCountQuestion(question)
+    isCountQuestion: tracedPlanner.isCountQuestion(question)
   });
 
   const directKnowledgeAnswer = root.FactKnowledgeAnswer.create({
-    assertionPlanner,
+    assertionPlanner: tracedPlanner,
     morphologyEngine: root.morphologyEngine,
     utterancePlanner: root.utterancePlanner
   });

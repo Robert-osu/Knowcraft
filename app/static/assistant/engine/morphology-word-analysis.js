@@ -8,13 +8,13 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createMorphologyWordAnalysis({
     lexicon,entriesFor,norm,CASES,MINOR_CASES,noun,adjective,
-    adjectiveComparative,verb,addDerivedVerbForms,deriveAdverbFromAdjective
+    adjectiveComparative,verb,addDerivedVerbForms,deriveAdverbFromAdjective,getPrepositionCases
   }={}) {
     if(typeof lexicon!=="function"||typeof entriesFor!=="function"||typeof norm!=="function"
       ||!Array.isArray(CASES)||!Array.isArray(MINOR_CASES)||typeof noun!=="function"
       ||typeof adjective!=="function"||typeof adjectiveComparative!=="function"
       ||typeof verb!=="function"||typeof addDerivedVerbForms!=="function"
-      ||typeof deriveAdverbFromAdjective!=="function") {
+      ||typeof deriveAdverbFromAdjective!=="function"||typeof getPrepositionCases!=="function") {
       throw new Error("Morphology word analysis dependencies are incomplete.");
     }
 
@@ -50,7 +50,11 @@
             analyses.set(key,merged);
           };
           add(entry.lemma,entry.partOfSpeech==="noun"?{gender:entry.gender||"masculine",number:"singular",case:"nominative",cases:["nominative"],animate:Boolean(entry.animate)}:{});
-          if(entry.partOfSpeech==="preposition")add(entry.lemma,{partOfSpeech:"preposition",form:"invariant",cases:[...(entry.paradigm?.preposition?.cases||[])]});
+          if(entry.partOfSpeech==="preposition"){
+            const cases=getPrepositionCases(entry.lemma);
+            if(!Array.isArray(cases)||!cases.length)throw new Error("Grammar-owned preposition government is missing: "+entry.lemma);
+            add(entry.lemma,{partOfSpeech:"preposition",form:"invariant",cases:[...cases]});
+          }
           if(entry.partOfSpeech==="noun"&&(entry.nounClass||entry.paradigm?.noun)){
             for(const grammaticalCase of CASES)for(const number of ["singular","plural"]){
               const form=noun(entry,{case:grammaticalCase,number});

@@ -39,7 +39,8 @@
   const morphologyWordAnalysis = root.MorphologyWordAnalysis?.create({
     lexicon, entriesFor, norm, CASES, MINOR_CASES, noun, adjective,
     adjectiveComparative: morphologyNominal.adjectiveComparative,
-    verb, addDerivedVerbForms, deriveAdverbFromAdjective
+    verb, addDerivedVerbForms, deriveAdverbFromAdjective,
+    getPrepositionCases: lemma => root.russianGrammar?.getPrepositionCases?.(lemma) || null
   });
   if (!morphologyWordAnalysis) throw new Error("Morphology word analysis module is unavailable.");
   const { analyzeWord } = morphologyWordAnalysis;

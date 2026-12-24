@@ -1,5 +1,5 @@
 {
-  "version": 13,
+  "version": 14,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -6343,311 +6343,127 @@
     {
       "lemma": "в",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "accusative",
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "во",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "accusative",
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "на",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "accusative",
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "к",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "dative"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "ко",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "dative"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "с",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive",
-            "instrumental"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "со",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive",
-            "instrumental"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "из",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "изо",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "от",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "до",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "у",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "для",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "без",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "около",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "genitive"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "о",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "об",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "обо",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "accusative",
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "за",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "accusative",
-            "instrumental"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "при",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "по",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "dative",
-            "prepositional"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "над",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "instrumental"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "под",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "instrumental",
-            "accusative"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "перед",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "instrumental"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "между",
       "category": "preposition",
-      "partOfSpeech": "preposition",
-      "paradigm": {
-        "preposition": {
-          "cases": [
-            "instrumental"
-          ]
-        }
-      }
+      "partOfSpeech": "preposition"
     },
     {
       "lemma": "начать",

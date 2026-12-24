@@ -255,17 +255,24 @@ async function loadSocialRules(){
       const groupInput=document.createElement("input");groupInput.required=true;groupInput.placeholder="Например, source:book-1";
       const detailsLabel=document.createElement("label");detailsLabel.textContent="Что именно подтверждает источник";
       const detailsInput=document.createElement("textarea");detailsInput.required=true;detailsInput.placeholder="Кратко опиши свидетельство и способ его получения.";
+      const directnessLabel=document.createElement("label");directnessLabel.textContent="Характер свидетельства";
+      const directnessInput=document.createElement("select");
+      for(const [value,label] of [["direct_observation","Непосредственное наблюдение"],["measurement","Измерение"],["experiment","Эксперимент"],["firsthand_report","Сообщение очевидца"],["secondhand_report","Сообщение со слов другого человека"],["inference","Вывод / интерпретация"],["hearsay","Непроверенное сообщение"]]){
+        const option=document.createElement("option");option.value=value;option.textContent=label;directnessInput.append(option);
+      }
+      const methodLabel=document.createElement("label");methodLabel.textContent="Метод получения / проверки";
+      const methodInput=document.createElement("input");methodInput.required=true;methodInput.placeholder="Например: анализ публикации, наблюдение в конкретной ситуации";
       const addEvidence=document.createElement("button");addEvidence.type="submit";addEvidence.textContent="Добавить свидетельство";
-      evidenceForm.append(sourceLabel,sourceInput,referenceLabel,referenceInput,groupLabel,groupInput,detailsLabel,detailsInput,addEvidence);
+      evidenceForm.append(sourceLabel,sourceInput,referenceLabel,referenceInput,groupLabel,groupInput,detailsLabel,detailsInput,directnessLabel,directnessInput,methodLabel,methodInput,addEvidence);
       evidenceForm.addEventListener("submit",async event=>{
         event.preventDefault();addEvidence.disabled=true;
         try{
           await request(graph+"/facts/"+encodeURIComponent(item.id)+"/evidence",{
             method:"POST",headers:{"Content-Type":"application/json"},
             body:JSON.stringify({
-              stance:"supports",strength:0.5,independence_group:groupInput.value.trim(),
-              source:{type:"user-submitted-reference",name:sourceInput.value.trim(),document_ref:referenceInput.value.trim()||null,origin:item.source?.submitted_source?.channel||"pre-entered-knowledge"},
-              details:{summary:detailsInput.value.trim(),directness:"unknown"},
+              stance:"supports",strength:0,independence_group:groupInput.value.trim(),
+              source:{type:"user-submitted-reference",name:sourceInput.value.trim(),document_ref:referenceInput.value.trim()||null,origin:item.source?.channel||item.source?.origin||"pre-entered-knowledge"},
+              details:{summary:detailsInput.value.trim(),directness:directnessInput.value,method:methodInput.value.trim()},
               observed_at:new Date().toISOString()
             })
           });
@@ -273,7 +280,7 @@ async function loadSocialRules(){
         }catch(error){showStatus("social-status","Не удалось добавить свидетельство: "+error.message);}
         finally{addEvidence.disabled=false;}
       });
-      card.append(evidenceForm);
+      if(item.status!=="verified")card.append(evidenceForm);
       try{
         const reliability=await request(graph+"/facts/"+encodeURIComponent(item.id)+"/reliability");
         const direct=reliability.assessment?.direct_assessment||{};
@@ -290,6 +297,9 @@ async function loadSocialRules(){
           card.append(evidenceRow);
           if(evidence.assessment_status==="pending"&&evidence.id){
             const reviewControls=document.createElement("div");
+            const strengthLabel=document.createElement("label");strengthLabel.textContent="Оценка силы подтверждения (0–1)";
+            const strengthInput=document.createElement("input");strengthInput.type="number";strengthInput.min="0";strengthInput.max="1";strengthInput.step="0.05";strengthInput.value=String(evidence.strength||0.5);
+            reviewControls.append(strengthLabel,strengthInput);
             for(const decision of ["accepted","rejected"]){
               const reviewButton=document.createElement("button");reviewButton.type="button";
               reviewButton.textContent=decision==="accepted"?"Принять свидетельство":"Отклонить";
@@ -298,7 +308,7 @@ async function loadSocialRules(){
                 try{
                   await request(graph+"/evidence/"+encodeURIComponent(evidence.id)+"/review",{
                     method:"POST",headers:{"Content-Type":"application/json"},
-                    body:JSON.stringify({assessment_status:decision,strength:evidence.strength,rationale:"Ручная оценка свидетельства в памяти Комплекса.",reviewer:"local-user-review"})
+                    body:JSON.stringify({assessment_status:decision,strength:decision==="accepted"?Number(strengthInput.value):evidence.strength,rationale:"Ручная оценка свидетельства в памяти Комплекса.",reviewer:"local-user-review"})
                   });
                   await loadSocialRules();
                 }catch(error){showStatus("social-status","Не удалось оценить свидетельство: "+error.message);reviewButton.disabled=false;}

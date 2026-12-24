@@ -110,6 +110,38 @@ async function main() {
     numericCandidate,
     numericValidation
   });
+  // Trace the exact planner calls made from inside FactKnowledgeAnswer.
+  // This distinguishes an early guard from a failed repeated lookup.
+  for (const methodName of [
+    "resolveEntity",
+    "findNumericFact",
+    "validateNumericFact",
+    "isCountQuestion"
+  ]) {
+    const original = assertionPlanner[methodName];
+    assertionPlanner[methodName] = (...args) => {
+      const result = original(...args);
+      const report = value => {
+        console.log("[answer trace] " + methodName, {
+          question: args[0],
+          result: value
+        });
+        return value;
+      };
+      return result && typeof result.then === "function"
+        ? result.then(report)
+        : report(result);
+    };
+  }
+
+  console.log("[answer trace] entry guards", {
+    verification: normalizedEntry.verification?.status,
+    hasFacts: Boolean(normalizedEntry.facts),
+    hasSubject: Boolean(normalizedEntry.facts?.subject),
+    name: normalizedEntry.facts?.name,
+    isCountQuestion: assertionPlanner.isCountQuestion(question)
+  });
+
   const directKnowledgeAnswer = root.FactKnowledgeAnswer.create({
     assertionPlanner,
     morphologyEngine: root.morphologyEngine,

@@ -284,11 +284,19 @@
 
     const incomingLexical = await morphology.getLexicalEntry(incoming.lemma, "interjection");
     const register = incomingLexical?.communicative?.register || "informal";
+    const greetingResponseAct = socialInference.responseAct || "reciprocal-greeting";
     const candidates = await morphology.getLexicalEntries({
       partOfSpeech: "interjection",
-      responseAct: "reciprocal-greeting",
+      responseAct: greetingResponseAct,
       register
     });
+    if (!candidates.length) {
+      const neutralCandidates = await morphology.getLexicalEntries({
+        partOfSpeech: "interjection",
+        responseAct: greetingResponseAct
+      });
+      candidates.push(...neutralCandidates);
+    }
     if (!candidates.length) return null;
 
     // Response content is selected independently from the incoming lexical item.

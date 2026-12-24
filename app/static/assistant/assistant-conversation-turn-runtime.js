@@ -59,6 +59,9 @@
         const analysis = detail.analysis;
         if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
         reportUnknownLexicalTokens(analysis);
+        // Learn only from the corrected canonical utterance and its semantic context.
+        // The style learner stores abstract features, never copies full user messages.
+        root.speechStyleLearning?.observe?.(analysis);
 
         // Resolve pending dialogue prompts before ordinary semantic routing.
         // The semantic source is the corrected canonical user utterance.

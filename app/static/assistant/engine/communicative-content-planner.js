@@ -221,7 +221,8 @@
       if (typeof morphology?.getLexicalEntries !== "function") return null;
       const incomingLexical = incoming
         ? await morphology.getLexicalEntry(incoming.lemma, "interjection") : null;
-      const register = incomingLexical?.communicative?.register || "neutral";
+      const register = root.speechStyleLearning?.getPreferredRegister?.()
+        || incomingLexical?.communicative?.register || "neutral";
       let candidates = await morphology.getLexicalEntries({
         partOfSpeech: "interjection", responseAct, register
       });

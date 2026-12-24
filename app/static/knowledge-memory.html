@@ -298,7 +298,7 @@ async function loadSocialRules(){
                 try{
                   await request(graph+"/evidence/"+encodeURIComponent(evidence.id)+"/review",{
                     method:"POST",headers:{"Content-Type":"application/json"},
-                    body:JSON.stringify({assessment_status:decision,strength:evidence.strength,rationale:"Ручная оценка свидетельства в памяти Комплекса.",reviewer:"knowledge-memory-review"})
+                    body:JSON.stringify({assessment_status:decision,strength:evidence.strength,rationale:"Ручная оценка свидетельства в памяти Комплекса.",reviewer:"local-user-review"})
                   });
                   await loadSocialRules();
                 }catch(error){showStatus("social-status","Не удалось оценить свидетельство: "+error.message);reviewButton.disabled=false;}
@@ -317,7 +317,7 @@ async function loadSocialRules(){
             try{
               await request(graph+"/facts/"+encodeURIComponent(item.id)+"/verify",{
                 method:"POST",headers:{"Content-Type":"application/json"},
-                body:JSON.stringify({reviewer:"knowledge-memory-review",rationale:"Правило прошло проверку по двум независимым группам принятых свидетельств."})
+                body:JSON.stringify({reviewer:"local-user-review",rationale:"Правило прошло проверку по двум независимым группам принятых свидетельств."})
               });
               window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated"));
               showStatus("social-status","Правило подтверждено и теперь доступно социальному механизму Комплекса.");

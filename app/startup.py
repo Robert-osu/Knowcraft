@@ -37,6 +37,23 @@ def initialize_database() -> None:
     derivation_columns = {
         column["name"] for column in inspect(engine).get_columns("knowledge_graph_derivations")
     }
+    dialogue_turn_columns = {
+        column["name"] for column in inspect(engine).get_columns("assistant_dialogue_turns")
+    }
+    with engine.begin() as connection:
+        if "act" not in dialogue_turn_columns:
+            connection.execute(text(
+                "ALTER TABLE assistant_dialogue_turns ADD COLUMN act VARCHAR(100)"
+            ))
+        if "social_rule_id" not in dialogue_turn_columns:
+            connection.execute(text(
+                "ALTER TABLE assistant_dialogue_turns ADD COLUMN social_rule_id VARCHAR(180)"
+            ))
+        if "social_step_id" not in dialogue_turn_columns:
+            connection.execute(text(
+                "ALTER TABLE assistant_dialogue_turns ADD COLUMN social_step_id VARCHAR(100)"
+            ))
+
     with engine.begin() as connection:
         if "rule_fact_id" not in derivation_columns:
             connection.execute(text(

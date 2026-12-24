@@ -9,6 +9,20 @@
   const allowedRecordTypes = new Set(["rule"]);
   const contextOperators = new Set(["equals", "oneOf", "exists", "includes"]);
   let catalogPromise = null;
+  const responseActAvailability = new Map();
+
+  async function supportsResponseAct(responseAct) {
+    if (!responseAct) return false;
+    if (responseActAvailability.has(responseAct)) return responseActAvailability.get(responseAct);
+    const morphology = root.morphologyEngine;
+    if (typeof morphology?.getLexicalEntries !== "function") return false;
+    const entries = await morphology.getLexicalEntries({
+      partOfSpeech: "interjection", responseAct
+    });
+    const supported = Array.isArray(entries) && entries.length > 0;
+    responseActAvailability.set(responseAct, supported);
+    return supported;
+  }
 
   function isValidContextPath(path) {
     return typeof path === "string" && path.length > 0
@@ -163,6 +177,7 @@
 
   window.addEventListener("knowcraft:assistant-knowledge-updated", () => {
     catalogPromise = null;
+    responseActAvailability.clear();
   });
 
   function matchesContextConditions(conditions, context) {
@@ -222,10 +237,13 @@
   async function infer({ speechAct, context = {}, dialogueMove = null } = {}) {
     const catalog = await loadCatalog();
     if (!speechAct) return { status: "not-applicable", reason: "missing-speech-act" };
-    const matches = catalog.rules.map(rule => {
+    const matches = [];
+    for (const rule of catalog.rules) {
       const selected = selectSequenceStep(rule, speechAct, context, dialogueMove);
-      return selected ? { rule, ...selected } : null;
-    }).filter(Boolean).sort((left, right) => (right.rule.priority || 0) - (left.rule.priority || 0));
+      if (!selected || !await supportsResponseAct(selected.step.responseAct)) continue;
+      matches.push({ rule, ...selected });
+    }
+    matches.sort((left, right) => (right.rule.priority || 0) - (left.rule.priority || 0));
     if (!matches.length) return { status: "no-rule", speechAct };
     const highest = matches.filter(item => (item.rule.priority || 0) === (matches[0].rule.priority || 0));
     const outcomes = new Set(highest.map(item =>

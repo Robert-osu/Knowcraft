@@ -11,7 +11,18 @@
     return node("IP", { lemma: normalized, grammaticalCase, agreement: Object.freeze({ person: 3, number: "singular", gender: normalized === "что" ? "neuter" : "masculine" }), animate: normalized === "кто" });
   }
 
-  const INTERROGATIVE_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как"]);
+  const RELATIVE_ADVERB_TYPES = Object.freeze({
+    где: "place",
+    куда: "place",
+    откуда: "place",
+    когда: "time",
+    почему: "reason",
+    зачем: "reason",
+    как: "manner"
+  });
+  const INTERROGATIVE_ADVERBS = new Set(Object.keys(RELATIVE_ADVERB_TYPES));
+  const isRelativeAdverb = value => RELATIVE_ADVERB_TYPES[normalize(value)] !== undefined;
+  const getRelativeAdverbType = value => RELATIVE_ADVERB_TYPES[normalize(value)] || null;
 
   function mkIAdv(text) {
     const value = normalize(text);
@@ -54,8 +65,7 @@ function mkRCl(subject, predicate, options = {}) {
     const validRelativeGap=gap?.category==="RP"||(gap?.category==="PP"&&gap.phrase?.category==="RP");
     if(kind==="relative-object"&&(complementIndex<0||!validRelativeGap))return null;
     const adverb = normalize(options.adverb || "");
-    const relativeAdverbs = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как"]);
-    if (kind === "relative-adverbial" && !relativeAdverbs.has(adverb)) return null;
+    if (kind === "relative-adverbial" && !isRelativeAdverb(adverb)) return null;
     const antecedentType = options.antecedentType || "entity";
     if (!["entity", "place", "time", "reason", "manner"].includes(antecedentType)) return null;
     return node("RCl", {
@@ -419,4 +429,4 @@ async function realizeIP(phrase, grammaticalCase = null) {
   }
 
   
-return Object.freeze({realizeIP,realizeIAdv,INTERROGATIVE_FORMS,INTERROGATIVE_ADVERBS,mkIP,mkIAdv,mkRelNP,mkRP,mkRCl,mkRelCN,mkEmbedQS,mkExistIP,mkExistIPAdv,mkUseQCl,mkRelS,mkQuestCl,mkQuestVP,mkQuestIAdv,mkQuestSlash,mkRelCl,mkRelVP,mkRelSlash,mkFunRP,mkUseRCl,mkQCl,mkQS,mkIQuant,mkIDet,mkIdetCN,mkIdetIP,mkAdvIP,mkPrepIP,mkAdvIAdv,mkCompIAdv,mkCompIP,mkQuestIComp,mkComplSlashIP,mkAdvQVP,mkAddAdvQVP,mkQuestQVP});};})();
+return Object.freeze({realizeIP,realizeIAdv,INTERROGATIVE_FORMS,INTERROGATIVE_ADVERBS,RELATIVE_ADVERB_TYPES,isRelativeAdverb,getRelativeAdverbType,mkIP,mkIAdv,mkRelNP,mkRP,mkRCl,mkRelCN,mkEmbedQS,mkExistIP,mkExistIPAdv,mkUseQCl,mkRelS,mkQuestCl,mkQuestVP,mkQuestIAdv,mkQuestSlash,mkRelCl,mkRelVP,mkRelSlash,mkFunRP,mkUseRCl,mkQCl,mkQS,mkIQuant,mkIDet,mkIdetCN,mkIdetIP,mkAdvIP,mkPrepIP,mkAdvIAdv,mkCompIAdv,mkCompIP,mkQuestIComp,mkComplSlashIP,mkAdvQVP,mkAddAdvQVP,mkQuestQVP});};})();

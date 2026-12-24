@@ -267,12 +267,12 @@
       if(typeof parse!=="function"||!lattice||!Array.isArray(tokens)||!Array.isArray(words)||!grammar) throw new Error("Relative clause parse context is incomplete.");
 
               const commaIndex=tokens.findIndex(token=>String(token.surface||token.normalized||"").trim()===",");
-              const relativeMarkerWords=new Set([
-                "который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою",
-                "где","куда","откуда","когда","почему","зачем","как"
+              const relativePronounForms=new Set([
+                "который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою"
               ]);
+              const isRelativeMarker=word=>relativePronounForms.has(word)||grammar.isRelativeAdverb?.(word)===true;
               const relativeCommaIndex=tokens.findIndex((token,index)=>String(token.surface||token.normalized||"").trim()===","
-                &&relativeMarkerWords.has(words[index+1]));
+                &&isRelativeMarker(words[index+1]));
               const relativeForms={
                 "который":{gender:"masculine",number:"singular",case:"nominative"},
                 "которая":{gender:"feminine",number:"singular",case:"nominative"},
@@ -293,7 +293,7 @@
               // The older pronoun-only paths otherwise return a partial result before it runs.
               const hasRelativeAdverbialSegment=tokens.some((token,index)=>index>=relativeCommaIndex
                 &&String(token.surface||token.normalized||"").trim()===","
-                &&["где","куда","откуда","когда","почему","зачем","как"].includes(words[index+1]));
+                &&grammar.isRelativeAdverb?.(words[index+1])===true);
           
               let deferredRelativeFallback=null;
               if(!hasRelativeAdverbialSegment&&relativeCommaIndex>0&&relativeCommaIndex+2<tokens.length&&relativeForms[words[relativeCommaIndex+1]]?.case==="nominative"){
@@ -428,20 +428,18 @@
                     diagnostics:["relative-clause-unresolved"],latticeVersion:lattice.version};
                 }
               }
-                  const relativeAdverbTypes={
-                "где":"place","куда":"place","откуда":"place",
-                "когда":"time","почему":"reason","зачем":"reason","как":"manner"
-              };
+                  const getRelativeAdverbType=word=>grammar.getRelativeAdverbType?.(word)||null;
               const placeHeads=new Set(["город","страна","место","дом","деревня","улица","район","здание","комната","лес","область","регион","точка","база"]);
               const timeHeads=new Set(["день","год","месяц","неделя","час","момент","время","период","эпоха","вечер","утро","ночь","дата"]);
               const reasonHeads=new Set(["причина","повод","основание"]);
               const mannerHeads=new Set(["способ","метод","манера"]);
               const expectedHeadsByType={place:placeHeads,time:timeHeads,reason:reasonHeads,manner:mannerHeads};
-              const isRelativeChainMarker=word=>Boolean(relativeAdverbTypes[word]||relativeObjectForms.has(word));
+              const isRelativeChainMarker=word=>Boolean(getRelativeAdverbType(word)||relativeObjectForms.has(word));
 
               async function buildRelativeInfoCandidates(segment,marker,{objectBase="markerIndex"}={}) {
                 const form=relativeForms[marker]||null;
-                const kind=relativeAdverbTypes[marker]?"adverbial":form?.case==="nominative"?"subject":form?"object":null;
+                const relativeAdverbType=getRelativeAdverbType(marker);
+                const kind=relativeAdverbType?"adverbial":form?.case==="nominative"?"subject":form?"object":null;
                 if(!kind)return [];
                 const offset=kind==="object"?segment[objectBase]:segment.segmentStart;
                 const relativeLattice=sliceLattice(lattice,offset,segment.segmentEnd);
@@ -471,7 +469,7 @@
                   const tree=relativeParse.tree;let variants=[];
                   if(kind==="adverbial"){
                     const relativeClause=grammar.mkRCl(tree.clause.subject,tree.clause.predicate,{
-                      kind:"relative-adverbial",adverb:marker,antecedentType:relativeAdverbTypes[marker]});
+                      kind:"relative-adverbial",adverb:marker,antecedentType:relativeAdverbType});
                     if(relativeClause)variants.push({relativeClause,relativeNP:null,relativeGapIndex:null});
                   }else if(kind==="subject"){
                     const relativeClause=grammar.mkRCl(null,tree.clause.predicate,{kind:"relative-subject"});

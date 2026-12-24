@@ -104,19 +104,21 @@
     const raw = source?.submitted_source?.channel || source?.channel || source?.origin;
     if (raw === "conversation" || raw === "dialogue") return "dialogue";
     if (raw === "game_observation" || raw === "game-observation") return "game-observation";
-    return "pre-entered-knowledge";
+    return null;
   }
 
   function normalizeStoredRule(record) {
     const rule = record?.rule;
     if (record?.status !== "verified"
       || rule?.schema !== "knowcraft.social-interaction-rule" || rule.version !== 1) return null;
+    const channel = mapStoredChannel(record.source);
+    if (!allowedChannels.has(channel)) return null;
     const submittedSource = record.source?.submitted_source || {};
     return {
       ...rule,
       id: String(rule.id || record.id),
       provenance: {
-        channel: mapStoredChannel(record.source),
+        channel,
         sourceId: String(record.id),
         recordType: "rule",
         author: submittedSource.author || "user",

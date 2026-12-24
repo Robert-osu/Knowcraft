@@ -64,9 +64,28 @@
         }
         return Object.freeze(merged);
       }
+
+      // Shared agreement rule for relative-clause parsing, construction and realization.
+      // Unknown gender/animacy stays unknown; it is not silently treated as a mismatch.
+      function matchesRelativeAgreement(actualAgreement = {}, actualAnimate = null, expected = {}) {
+        const actual = actualAgreement && typeof actualAgreement === "object" ? actualAgreement : {};
+        if (expected.number && (actual.number || "singular") !== expected.number) return false;
+        const genders = Array.isArray(expected.genders)
+          ? expected.genders
+          : expected.gender ? [expected.gender] : [];
+        const number = expected.number || actual.number || "singular";
+        if (number !== "plural" && genders.length && actual.gender
+          && !genders.includes(actual.gender)) return false;
+        if (expected.grammaticalCase === "accusative"
+          && typeof expected.animate === "boolean"
+          && typeof actualAnimate === "boolean"
+          && expected.animate !== actualAnimate) return false;
+        return true;
+      }
     return Object.freeze({
       CASES, CATEGORIES, normalize, node, validCase,
-      FEATURE_VALUES, FEATURE_KEYS, normalizeFeatures, mergeFeatures
+      FEATURE_VALUES, FEATURE_KEYS, normalizeFeatures, mergeFeatures,
+      matchesRelativeAgreement
     });
   };
 })();

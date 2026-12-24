@@ -6,10 +6,10 @@
   const NOUN_VALENCY_URL = "/static/assistant/knowledge/russian-noun-valency.json?v=1";
 
   root.createRussianGrammarNominals = function createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES,
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple, CASES,
     getPrepositionCases, matchesPrepositionForm, matchesNominalModifierAgreement
   }) {
-    if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
+    if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
       throw new TypeError("Russian nominal grammar dependencies are incomplete.");
     }
 
@@ -341,14 +341,11 @@
         const clause = modifier.clause || {};
         const expected = clause.relativeAgreement || null;
         if (!expected) return true;
-        if (expected.number && number && expected.number !== number) return false;
-        if ((expected.number || number || "singular") === "singular"
-          && expected.gender && gender && expected.gender !== gender) return false;
-        if (clause.relativeCase === "accusative"
-          && typeof clause.relativeAnimate === "boolean"
-          && typeof animate === "boolean"
-          && clause.relativeAnimate !== animate) return false;
-        return true;
+        return matchesRelativeAgreement(
+          { number, gender },
+          animate,
+          { ...expected, grammaticalCase: clause.relativeCase, animate: clause.relativeAnimate }
+        );
       }
 
       function nominalModifiersAgree(cn, grammaticalCase, number, gender, animate) {

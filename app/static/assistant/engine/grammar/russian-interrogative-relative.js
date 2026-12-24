@@ -1,4 +1,4 @@
-(() => {"use strict";const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{};root.createRussianInterrogativeRelative=function(deps){const {node,normalize,validCase,insertSlashComplement,mkVP,buildEmbeddedSlashSentence,applyClauseAdverbials,sentenceFeatures,applyClauseFeatures,mergeFeatures,mkNP,realizeNP,realizePP,renderRussianCardinal,renderRussianCardinalInflected}=deps;
+(() => {"use strict";const root=window.KnowcraftAssistant=window.KnowcraftAssistant||{};root.createRussianInterrogativeRelative=function(deps){const {node,normalize,validCase,matchesRelativeAgreement,insertSlashComplement,mkVP,buildEmbeddedSlashSentence,applyClauseAdverbials,sentenceFeatures,applyClauseFeatures,mergeFeatures,mkNP,realizeNP,realizePP,renderRussianCardinal,renderRussianCardinalInflected}=deps;
   const INTERROGATIVE_FORMS = Object.freeze({
     кто: Object.freeze({ nominative: "кто", genitive: "кого", dative: "кому", accusative: "кого", instrumental: "кем", prepositional: "ком" }),
     что: Object.freeze({ nominative: "что", genitive: "чего", dative: "чему", accusative: "что", instrumental: "чем", prepositional: "чем" })
@@ -24,16 +24,11 @@ function createRelativeClauseModifier(relativeClause) {
   function mkRelNP(nounPhrase, relativeClause) {
     if (nounPhrase?.category !== "NP" || !["RCl", "RS"].includes(relativeClause?.category)) return null;
     const expected = relativeClause.relativeAgreement || null;
-    if (expected) {
-      const actual = nounPhrase.agreement || {};
-      if (expected.number && actual.number && expected.number !== actual.number) return null;
-      if ((expected.number || actual.number || "singular") === "singular"
-        && expected.gender && actual.gender && expected.gender !== actual.gender) return null;
-      if (relativeClause.relativeCase === "accusative"
-        && typeof relativeClause.relativeAnimate === "boolean"
-        && typeof nounPhrase.animate === "boolean"
-        && relativeClause.relativeAnimate !== nounPhrase.animate) return null;
-    }
+    if (expected && !matchesRelativeAgreement(
+      nounPhrase.agreement || {},
+      nounPhrase.animate,
+      { ...expected, grammaticalCase: relativeClause.relativeCase, animate: relativeClause.relativeAnimate }
+    )) return null;
     const modifier = createRelativeClauseModifier(relativeClause);
     if (nounPhrase.cn?.category === "CN") {
       const cn = Object.freeze({

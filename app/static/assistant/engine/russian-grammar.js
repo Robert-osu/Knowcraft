@@ -5,7 +5,8 @@
   const grammarCore = root.createRussianGrammarCore();
   const {
     CASES, CATEGORIES, normalize, node, validCase,
-    FEATURE_VALUES, FEATURE_KEYS, normalizeFeatures, mergeFeatures
+    FEATURE_VALUES, FEATURE_KEYS, normalizeFeatures, mergeFeatures,
+    matchesRelativeAgreement
   } = grammarCore;
 
   const grammarNumerals = root.createRussianGrammarNumerals({ node });
@@ -31,7 +32,7 @@
   } = grammarNames;
 
   const grammarNominals = root.createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, mkUsePN, mkParticiple, CASES,
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple,
     getPrepositionCases: (...args) => root.russianGrammar?.getPrepositionCases?.(...args),
     matchesPrepositionForm: (...args) => root.russianGrammar?.matchesPrepositionForm?.(...args),
     matchesNominalModifierAgreement: (...args) => root.russianGrammar?.matchesNominalModifierAgreement?.(...args)
@@ -118,7 +119,7 @@
   } = russianSentenceConstructions;
 
   const russianInterrogativeRelative = root.createRussianInterrogativeRelative({
-    node, normalize, validCase, insertSlashComplement, mkVP, buildEmbeddedSlashSentence,
+    node, normalize, validCase, matchesRelativeAgreement, insertSlashComplement, mkVP, buildEmbeddedSlashSentence,
     applyClauseAdverbials, sentenceFeatures, applyClauseFeatures, mergeFeatures,
     mkNP, realizeNP, realizePP, renderRussianCardinal, renderRussianCardinalInflected
   });
@@ -155,6 +156,7 @@
     featureValues: Object.freeze(Object.fromEntries(Object.entries(FEATURE_VALUES).map(([key, values]) => [key, Object.freeze([...values])]))),
     normalizeFeatures,
     mergeFeatures,
+    matchesRelativeAgreement,
     loadValencyLexicon,
     loadNounValencyLexicon,
     getVerb,

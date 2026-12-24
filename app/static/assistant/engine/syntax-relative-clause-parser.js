@@ -68,14 +68,13 @@
       return {segments,trailingParticipleComma};
     }
 
-    function antecedentAgreementMatches(np,{number=null,gender=null,genders=null,grammaticalCase=null,animate=null}={}) {
+    function antecedentAgreementMatches(np,constraints={}) {
       if(np?.category!=="NP")return false;
-      const agreement=np.agreement||{};
-      if(number&&(agreement.number||"singular")!==number)return false;
-      const allowedGenders=genders||(gender?[gender]:[]);
-      if(number!=="plural"&&allowedGenders.length&&agreement.gender&&!allowedGenders.includes(agreement.gender))return false;
-      if(grammaticalCase==="accusative"&&typeof animate==="boolean"&&Boolean(np.animate)!==animate)return false;
-      return true;
+      return root.russianGrammar?.matchesRelativeAgreement?.(
+        np.agreement || {},
+        np.animate,
+        constraints
+      ) === true;
     }
 
     // Антецеденты адресуются путём от корня S. Вложенные кандидаты

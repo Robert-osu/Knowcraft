@@ -110,7 +110,17 @@ async function main() {
     numericCandidate,
     numericValidation
   });
+  const directKnowledgeAnswer = root.FactKnowledgeAnswer.create({
+    assertionPlanner,
+    morphologyEngine: root.morphologyEngine,
+    utterancePlanner: root.utterancePlanner
+  });
+  const directAnswer = await directKnowledgeAnswer.buildFactAnswer(question, normalizedEntry, knowledge);
   const answer = await root.factRealizer.buildFactAnswer(question, normalizedEntry, knowledge);
+  console.log("[realizer comparison]", {
+    directAnswer,
+    factRealizerAnswer: answer
+  });
 
   assert.ok(answer, "real fact realizer must produce an answer from the structured fixture");
   assert.equal(answer.generated, true);

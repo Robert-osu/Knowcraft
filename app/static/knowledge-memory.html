@@ -265,7 +265,7 @@ async function loadSocialRules(){
             body:JSON.stringify({
               stance:"supports",strength:0.5,independence_group:groupInput.value.trim(),
               source:{type:"user-submitted-reference",name:sourceInput.value.trim(),document_ref:referenceInput.value.trim()||null,origin:item.source?.submitted_source?.channel||"pre-entered-knowledge"},
-              details:{summary:detailsInput.value.trim(),directness:"firsthand_report",method:"human review"},
+              details:{summary:detailsInput.value.trim(),directness:"unknown"},
               observed_at:new Date().toISOString()
             })
           });

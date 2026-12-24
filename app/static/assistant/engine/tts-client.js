@@ -7,49 +7,50 @@
   let activeController = null;
   let sequence = 0;
   let progressRaf = 0;
-  let speechActivityId = null;
-  let speechActivityPromise = null;
-  let lastProgressMilestone = 0;
-  async function startSpeechActivity(text) {
+  let speech = null;
+
+  function startSpeechActivity(text) {
     const awareness = window.KnowcraftAssistant?.agentAwareness;
-    if (!awareness?.startActivity) return null;
-    speechActivityPromise = awareness.startActivity({
+    const session = { id: null, promise: null, terminal: false, milestone: 0 };
+    if (!awareness?.startActivity) return session;
+    session.promise = awareness.startActivity({
       action_type: "speech-output", initiator: "assistant",
       goal: "Озвучить сформированный ответ Комплекса.",
       context: { text_length: String(text || "").trim().length,
         dialogue_activity_id: window.KnowcraftAssistant?.conversationMemory?.getCurrentActivityId?.() || null },
       provenance: { channel: "dialogue", source_type: "assistant-speech" }
-    }).then(activity => { speechActivityId = activity.id; return activity.id; })
+    }).then(activity => { session.id = activity.id; return activity.id; })
       .catch(error => { console.warn("[Knowcraft TTS] Activity start failed:", error); return null; });
-    return speechActivityPromise;
+    return session;
   }
-  async function recordSpeechActivity(eventType, payload = {}) {
+  function recordSpeechActivity(session, eventType, payload = {}) {
+    if (!session || session.terminal) return Promise.resolve();
+    if (["completed", "failed", "cancelled"].includes(eventType)) session.terminal = true;
     const awareness = window.KnowcraftAssistant?.agentAwareness;
-    const id = speechActivityId || (speechActivityPromise ? await speechActivityPromise : null);
-    if (!id || !awareness?.recordActivityEvent) return;
-    const terminal = ["completed", "failed", "cancelled"].includes(eventType);
-    await awareness.recordActivityEvent(id, eventType, payload).catch(error => {
-      console.warn("[Knowcraft TTS] Activity event failed:", error);
-    });
-    if (terminal && speechActivityId === id) { speechActivityId = null; speechActivityPromise = null; }
+    // Capture the session before awaiting: a later utterance must never inherit its events.
+    return Promise.resolve(session.promise).then(id => {
+      if (id && awareness?.recordActivityEvent) return awareness.recordActivityEvent(id, eventType, payload);
+    }).catch(error => console.warn("[Knowcraft TTS] Activity event failed:", error));
   }
 
   function dispatch(name, detail = {}) {
+    const session = speech;
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail }));
-    if (name === "start") recordSpeechActivity("playback-started", { status: "running" });
-    else if (name === "progress") {
+    if (name === "start") recordSpeechActivity(session, "playback-started", { status: "running" });
+    else if (name === "progress" && session) {
       const milestone = Math.floor((Number(detail.progress) || 0) * 4) / 4;
-      if (milestone >= 0.25 && milestone > lastProgressMilestone) {
-        lastProgressMilestone = milestone;
-        recordSpeechActivity("playback-progress", { progress: { milestone, current_time: detail.currentTime || 0, duration: detail.duration || 0 } });
+      if (milestone >= 0.25 && milestone > session.milestone) {
+        session.milestone = milestone;
+        recordSpeechActivity(session, "playback-progress", { progress: { milestone, current_time: detail.currentTime || 0, duration: detail.duration || 0 } });
       }
     } else if (name === "end") {
       const cancelled = detail.cancelled === true;
       const failed = Boolean(detail.error);
-      recordSpeechActivity(cancelled ? "cancelled" : failed ? "failed" : "completed", {
+      recordSpeechActivity(session, cancelled ? "cancelled" : failed ? "failed" : "completed", {
         status: cancelled ? "cancelled" : failed ? "failed" : "completed",
         result: { playback_finished: !cancelled && !failed }, error: detail.error || ""
       });
+      if (speech === session) speech = null;
     }
   }
 
@@ -76,7 +77,7 @@
     sequence += 1;
     if (activeController) { activeController.abort(); activeController = null; }
     releaseAudio();
-    if (speechActivityId || speechActivityPromise) dispatch("end", { cancelled: true });
+    if (speech) dispatch("end", { cancelled: true });
   }
 
   function startProgressUpdates(audio, current) {
@@ -97,12 +98,11 @@
   async function speak(text) {
     stop();
     const current = sequence;
-    lastProgressMilestone = 0;
-    startSpeechActivity(text);
+    speech = startSpeechActivity(text);
     const controller = new AbortController();
     activeController = controller;
     try {
-      await recordSpeechActivity("synthesis-requested", { progress: { text_length: String(text || "").trim().length } });
+      await recordSpeechActivity(speech, "synthesis-requested", { progress: { text_length: String(text || "").trim().length } });
       const response = await fetch("/api/tts/synthesize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

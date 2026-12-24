@@ -120,37 +120,14 @@ test("Комплекс проводит последовательный диа�
     TextDecoder
   };
 
-  const engineScripts = [
-    "compound-query.js",
-    "morphology-engine.js",
-    "russian-grammar.js",
-    "syntax-generator.js",
-    "utterance-planner.js",
-    "communicative-content-planner.js",
-    "typo-correction.js",
-    "ontology-loader.js",
-    "knowledge-schema.js",
-    "semantic-message.js",
-    "logic-language.js",
-    "confidence.js",
-    "keyword-search.js",
-    "semantic-search.js",
-    "syntax-parser.js",
-    "semantic-core.js",
-    "intent-dispatcher.js",
-    "fact-inference.js",
-    "logic-engine.js",
-    "fact-realizer.js",
-    "conversational-response-generator.js",
-    "response-realizer.js",
-    "knowledge-service.js",
-    "response-planner.js",
-    "dialogue-knowledge.js",
-    "conversation-memory.js",
-    "command-executor.js",
-    "gf-rgl-adapter.js"
-  ];
-
+  // The module registry is the single source of script order. Keep this
+  // integration harness aligned with the actual runtime dependency graph.
+  const registryPath = path.join(projectRoot, "app", "static", "assistant", "assistant-module-registry.js");
+  const registrySource = fs.readFileSync(registryPath, "utf8");
+  const engineScripts = [...registrySource.matchAll(
+    /\["[^"]+",\s*"engine\/([^"]+?)(?:\?v=[^"]+)?",\s*"[^"]+"\]/g
+  )].map(([, filename]) => filename).filter(filename => filename !== "work-scheduler.js");
+  assert.ok(engineScripts.includes("morphology-lexicon.js"));
   for (const filename of engineScripts) {
     const fullPath = path.join(projectRoot, "app", "static", "assistant", "engine", filename);
     vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {

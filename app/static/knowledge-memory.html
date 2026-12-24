@@ -147,7 +147,7 @@ byId("knowledge-form").addEventListener("submit",async event=>{
       &&item.predicate===predicate&&JSON.stringify(item.value)===JSON.stringify(value));
     if(duplicate){
       showStatus("save-status","Такое утверждение уже есть в памяти. ID факта: "+duplicate.id+
-        "\\nСтатус: "+duplicate.status+". Повторная запись не создана.");
+        "\nСтатус: "+duplicate.status+". Повторная запись не создана.");
       return;
     }
     const fact=await request(graph+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
@@ -371,6 +371,10 @@ function attachFactEvidence(card,fact){
     group.required=true;group.placeholder="Одна группа на общий первоисточник";
     const summary=addField("Что подтверждает свидетельство",document.createElement("textarea"));
     summary.required=true;
+    const stance=addField("Направление свидетельства",document.createElement("select"));
+    for(const [value,label] of [["supports","Поддерживает утверждение"],["refutes","Опровергает утверждение"],["unclear","Не позволяет сделать вывод"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=label;stance.append(option);
+    }
     const directness=addField("Характер свидетельства",document.createElement("select"));
     for(const [value,label] of [["direct_observation","Непосредственное наблюдение"],["measurement","Измерение"],["experiment","Эксперимент"],["firsthand_report","Сообщение очевидца"],["secondhand_report","Сообщение со слов другого человека"],["inference","Вывод / интерпретация"],["documented_source","Документированный источник"],["hearsay","Непроверенное сообщение"]]){
       const option=document.createElement("option");option.value=value;option.textContent=label;directness.append(option);
@@ -385,7 +389,7 @@ function attachFactEvidence(card,fact){
         await request(graph+"/facts/"+encodeURIComponent(fact.id)+"/evidence",{
           method:"POST",headers:{"Content-Type":"application/json"},
           body:JSON.stringify({
-            stance:"supports",strength:0,independence_group:group.value.trim(),
+            stance:stance.value,strength:0,independence_group:group.value.trim(),
             source:{type:"user-submitted-reference",name:sourceName.value.trim(),document_ref:sourceRef.value.trim()||null},
             details:{summary:summary.value.trim(),directness:directness.value,method:method.value.trim()},
             observed_at:new Date().toISOString()
@@ -456,6 +460,7 @@ function attachFactEvidence(card,fact){
               method:"POST",headers:{"Content-Type":"application/json"},
               body:JSON.stringify({reviewer:"local-user-review",rationale:"Факт прошёл проверку независимых принятых свидетельств."})
             });
+            fact.status="verified";
             window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated"));
             showStatus("search-status","Факт подтверждён и может использоваться Комплексом.");
             await loadReview();

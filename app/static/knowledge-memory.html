@@ -83,6 +83,9 @@ textarea{min-height:76px;resize:vertical}button{border:1px solid var(--cyan);bac
 <option value="continuation-response">Продолжение темы</option>
 </select></div>
 </div>
+<label for="social-conditions">Условия применимости (JSON, необязательно)</label><textarea id="social-conditions" placeholder='Например: {"pendingPrompt":{"exists":false}}'></textarea>
+<label for="social-exceptions">Исключения (JSON, необязательно)</label><textarea id="social-exceptions" placeholder='Например: {"lastAssistant":{"exists":true}}'></textarea>
+<p class="meta">Можно использовать поля контекста Комплекса: topic, pendingPrompt, pendingTask, lastAssistant. Условия и исключения проверяются при выборе ответа.</p>
 <label for="social-rationale">Почему это уместно и при каких обстоятельствах</label><textarea id="social-rationale" required placeholder="Например: при начале встречи приветствие обычно поддерживает контакт; после ответа можно продолжить разговор, если собеседник не показывает нежелание общаться."></textarea>
 <label for="social-channel">Происхождение правила</label><select id="social-channel"><option value="pre-entered-knowledge">Заранее внесённое знание</option><option value="dialogue">Диалог</option><option value="game-observation">Игровое наблюдение</option></select>
 <label for="social-source">Источник / автор / контекст</label><input id="social-source" maxlength="500" placeholder="Источник, наблюдение или описание основания">
@@ -158,12 +161,28 @@ byId("social-form").addEventListener("submit",async event=>{
     const name=byId("social-name").value.trim();
     const trigger=byId("social-trigger").value;
     const rationale=byId("social-rationale").value.trim();
-    const id="user-social:"+name.toLocaleLowerCase("ru").replace(/ё/g,"е").normalize("NFKD")
+    const slug=name.toLocaleLowerCase("ru").replace(/ё/g,"е").normalize("NFKD")
       .replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-zа-я0-9]+/giu,"-").replace(/^-|-$/g,"").slice(0,100);
-    const responseAct=byId("social-act").value.trim();
+    const id="user-social:"+(slug||crypto.randomUUID());
+    const responseAct=byId("social-act").value;
     const action=byId("social-response").value.trim();
     const goal=byId("social-goal").value.trim();
-    const first={id:"step-1",when:{speechActs:[trigger]},goal,action,responseAct,rationale};
+    const parseConditions=(field,label)=>{
+      const raw=byId(field).value.trim();
+      if(!raw)return null;
+      let value;
+      try{value=JSON.parse(raw);}catch{throw new Error(label+": некорректный JSON.");}
+      if(!value||typeof value!=="object"||Array.isArray(value))throw new Error(label+": ожидается JSON-объект.");
+      return value;
+    };
+    const conditions=parseConditions("social-conditions","Условия применимости");
+    const exceptions=parseConditions("social-exceptions","Исключения");
+    const first={
+      id:"step-1",
+      when:{speechActs:[trigger],...(conditions?{context:conditions}:{})},
+      ...(exceptions?{unless:{context:exceptions}}:{}),
+      goal,action,responseAct,rationale
+    };
     const steps=[first];
     const followup=byId("social-followup").value;
     if(followup){
@@ -171,7 +190,9 @@ byId("social-form").addEventListener("submit",async event=>{
       const nextResponse=byId("social-followup-response").value.trim();
       if(!nextAction||!nextResponse)throw new Error("Для второго шага укажи действие и речевой акт ответа.");
       steps.push({
-        id:"step-2",when:{speechActs:[followup],afterAssistantStep:"step-1"},
+        id:"step-2",
+        when:{speechActs:[followup],afterAssistantStep:"step-1",...(conditions?{context:conditions}:{})},
+        ...(exceptions?{unless:{context:exceptions}}:{}),
         goal:"continue-social-interaction",action:nextAction,responseAct:nextResponse,rationale
       });
     }
@@ -183,8 +204,10 @@ byId("social-form").addEventListener("submit",async event=>{
     const channel=byId("social-channel").value;
     const source=byId("social-source").value.trim();
     const existingRules=await request(graph+"/rules?verified_only=false");
-    if((existingRules.rules||[]).some(item=>item.rule?.id===id)){
-      throw new Error("Сценарий с таким идентификатором уже существует. Измени название.");
+    if((existingRules.rules||[]).some(item=>
+      item.rule?.id===id || item.context?.description?.trim().toLocaleLowerCase("ru")===name.toLocaleLowerCase("ru")
+    )){
+      throw new Error("Сценарий с таким названием уже существует. Измени название.");
     }
     const nodeQuery=await request(graph+"/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       query:"Правила социального общения Комплекса",limit:20,depth:0,include_unverified:true
@@ -221,7 +244,7 @@ async function loadSocialRules(){
       const badge=document.createElement("span");badge.className="pill";badge.textContent=item.status||"unknown";
       const description=document.createElement("div");description.textContent=rule.rationale||"Социальное правило";
       const meta=document.createElement("div");meta.className="meta";
-      meta.textContent="Шагов: "+(rule.steps?.length||1)+" · источник: "+(item.source?.submitted_source?.reference||"не указан");
+      meta.textContent="Шагов: "+(rule.steps?.length||1)+" · источник: "+(item.source?.reference||"не указан");
       card.append(title,badge,description,meta);
       const evidenceForm=document.createElement("form");
       const sourceLabel=document.createElement("label");sourceLabel.textContent="Источник свидетельства";

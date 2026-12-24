@@ -182,7 +182,7 @@
         ? socialInference.responseAct : null;
       if (!responseAct) return null;
       const socialProposition = buildGroundedSocialProposition(socialSituation);
-      if (socialProposition) {
+      if (socialProposition && !Number.isInteger(socialInference?.stepIndex)) {
         return {
           schema: "knowcraft.communicative-content-plan",
           version: 1,

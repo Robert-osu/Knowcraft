@@ -120,8 +120,9 @@
     } catch (error) {
       // Assistant startup must never hold the playable world behind its loader.
       console.error("[Knowcraft assistant] Background initialization failed:", error);
+      window.KnowcraftAssistantInitializationError = String(error?.message || error);
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-initialization-error", {
-        detail: { message: String(error?.message || error) }
+        detail: { message: window.KnowcraftAssistantInitializationError }
       }));
     }
   }

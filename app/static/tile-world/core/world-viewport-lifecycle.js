@@ -724,9 +724,13 @@
         assistantInputForm.setAttribute("aria-busy", ready ? "false" : "true");
         assistantInputForm.dataset.assistantState = state;
       };
+      const assistantStartupError = window.KnowcraftAssistantInitializationError || "";
       setAssistantInputState(
-        window.KnowcraftAssistant?.ready === true ? "ready" : "loading"
+        assistantStartupError ? "error"
+          : window.KnowcraftAssistant?.ready === true ? "ready" : "loading",
+        assistantStartupError || ""
       );
+      if (assistantStartupError) assistantInput.title = assistantStartupError;
       window.addEventListener("knowcraft:assistant-ready", () => {
         setAssistantInputState("ready");
       });

@@ -21,7 +21,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-121",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-122",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-8",
@@ -77,6 +77,7 @@
         "/static/assistant/presentation/assistant-character-animation.js?v=assistant-character-animation-2",
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
       ]);
+      window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
       await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-97");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {

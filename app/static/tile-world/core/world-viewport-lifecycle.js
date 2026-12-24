@@ -145,6 +145,10 @@
     function handleAssistantMessage(event) {
       if (typeof event.detail?.text === "string") {
         assistantDialogText?.classList.remove("is-thinking");
+        // Keep the dialogue usable while the presentation bundle is still loading.
+        if (!assistantPresentation && assistantDialogText) {
+          assistantDialogText.textContent = event.detail.text;
+        }
         setAssistantDialogVisible(event.detail.visible !== false && Boolean(event.detail.text.trim()));
       } else if (typeof event.detail?.visible === "boolean" && assistantDialogGroup) {
         setAssistantDialogVisible(event.detail.visible);
@@ -589,6 +593,23 @@
       return style;
     }
 
+    function initializeAssistantPresentation() {
+      if (assistantPresentation || !assistantWidget) return Boolean(assistantPresentation);
+      const createPresentation = window.KnowcraftAssistantPresentation?.create;
+      if (typeof createPresentation !== "function") return false;
+      assistantPresentation = createPresentation({
+        textElement: assistantDialogText,
+        spriteElement: assistantSprite,
+        frameCount: assistantFrameCount,
+        columns: assistantColumns,
+        duration: 5000,
+        typingInterval: 36,
+        isVisible: () => Boolean(assistantWidget && !assistantWidget.hidden && !document.hidden && assistantWorldActive)
+      });
+      syncAssistantAnimation();
+      return true;
+    }
+
     function createAssistantWidget() {
       if (getComputedStyle(holder).position === "static") {
         holder.style.position = "relative";
@@ -882,20 +903,11 @@
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
       holder.append(assistantWidget);
-      const createPresentation = window.KnowcraftAssistantPresentation?.create;
-      if (typeof createPresentation !== "function") {
-        throw new Error("Не загружен координатор анимации Комплекса.");
-      }
-      assistantPresentation = createPresentation({
-        textElement: assistantDialogText,
-        spriteElement: assistantSprite,
-        frameCount: assistantFrameCount,
-        columns: assistantColumns,
-        duration: 5000,
-        typingInterval: 36,
-        isVisible: () => Boolean(assistantWidget && !assistantWidget.hidden && !document.hidden && assistantWorldActive)
-      });
-      syncAssistantAnimation();
+      // The game viewport is created before the assistant's background bundle.
+      // Attach the coordinator when that bundle announces readiness; never block
+      // or abort world creation because presentation assets are still loading.
+      window.addEventListener("knowcraft:assistant-presentation-ready", initializeAssistantPresentation);
+      initializeAssistantPresentation();
       document.addEventListener("visibilitychange", syncAssistantAnimation);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
@@ -1566,6 +1578,7 @@
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
+        window.removeEventListener("knowcraft:assistant-presentation-ready", initializeAssistantPresentation);
         assistantPresentation?.destroy();
         assistantPresentation = null;
         assistantWidget?.remove();

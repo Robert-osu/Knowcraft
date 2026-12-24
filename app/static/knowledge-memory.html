@@ -354,7 +354,8 @@ async function loadSocialRules(){
 }
 loadSocialRules();
 function attachFactEvidence(card,fact){
-  const host=document.createElement("div");host.className="results";
+  const toggle=document.createElement("button");toggle.type="button";toggle.textContent="Свидетельства и проверка";
+  const host=document.createElement("div");host.className="results";host.hidden=true;
   const title=document.createElement("strong");title.textContent="Проверка утверждения";
   host.append(title);
   if(fact.status!=="verified"){
@@ -473,8 +474,12 @@ function attachFactEvidence(card,fact){
       message.textContent="Оценка свидетельств недоступна: "+error.message;review.append(message);
     }
   }
-  card.append(host);
-  loadReview();
+  let reviewLoaded=false;
+  toggle.addEventListener("click",()=>{
+    host.hidden=!host.hidden;
+    if(!host.hidden&&!reviewLoaded){reviewLoaded=true;loadReview();}
+  });
+  card.append(toggle,host);
 }
 byId("search-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=byId("search");button.disabled=true;

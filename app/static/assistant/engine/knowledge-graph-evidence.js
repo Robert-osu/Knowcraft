@@ -61,6 +61,16 @@
         
           async function realizeGraphObject(objectNode, graph) {
             if (!objectNode) return "";
+            const literal = objectNode.metadata?.literal_value === true;
+            if (literal) {
+              const numeric = objectNode.metadata?.numeric_value;
+              const unitLemma = objectNode.metadata?.unit_lemma;
+              if (Number.isSafeInteger(numeric) && numeric >= 0 && numeric <= 999 && unitLemma) {
+                const counted = await morphologyEngine?.realizeCountedNoun?.(unitLemma, numeric);
+                if (counted) return counted;
+              }
+              return String(objectNode.name || "");
+            }
             const nodes = new Map((graph.nodes || []).map(node => [node.id, node]));
             const relations = graphOutgoing(graph, objectNode.id);
             const directPhrase = await realizeGraphPhrase(relations, nodes, "object");
@@ -138,13 +148,15 @@
             } else if (syntax.kind === "relational-noun") {
               subjectCase = syntax.subjectCase || "genitive";
             }
-            const object = await utterancePlanner.realizeConcept({
-              name: objectText,
-              grammar: objectValue?.grammar || objectValue?.metadata?.grammar
-                || (objectValue?.metadata?.lemma ? { lemma: objectValue.metadata.lemma } : {}),
-              agreement: objectValue?.agreement || objectValue?.metadata?.agreement || {},
-              number: objectValue?.number || objectValue?.metadata?.number
-            }, objectCase);
+            const object = objectValue?.metadata?.literal_value === true
+              ? objectText
+              : await utterancePlanner.realizeConcept({
+                name: objectText,
+                grammar: objectValue?.grammar || objectValue?.metadata?.grammar
+                  || (objectValue?.metadata?.lemma ? { lemma: objectValue.metadata.lemma } : {}),
+                agreement: objectValue?.agreement || objectValue?.metadata?.agreement || {},
+                number: objectValue?.number || objectValue?.metadata?.number
+              }, objectCase);
             if (!object) return null;
         
             const subject = await utterancePlanner.realizeConcept({

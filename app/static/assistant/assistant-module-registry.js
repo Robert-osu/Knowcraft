@@ -10,7 +10,7 @@
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
     ["morphology-verbs", "engine/morphology-verbs.js?v=morphology-verbs-1", "language"],
     ["morphology-form-generator", "engine/morphology-form-generator.js?v=morphology-form-generator-2", "language"],
-    ["morphology-word-analysis", "engine/morphology-word-analysis.js?v=morphology-word-analysis-3-grammar-owned-preposition-cases", "language"],
+    ["morphology-word-analysis", "engine/morphology-word-analysis.js?v=morphology-word-analysis-4-surface-scoped-preposition-government", "language"],
     ["morphology-text-analysis", "engine/morphology-text-analysis.js?v=morphology-text-analysis-2-cooperative", "language"],
     ["morphology-engine", "engine/morphology-engine.js?v=lexicon-102-unified-preposition-forms", "language"],
     ["russian-grammar-core", "engine/grammar/russian-grammar-core.js?v=russian-grammar-core-2-relative-agreement", "grammar"],

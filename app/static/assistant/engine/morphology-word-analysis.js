@@ -21,6 +21,10 @@
       async function analyzeWord(word) {
         const data=await lexicon(), surface=norm(word), results=[];
         for(const entry of entriesFor(data)){
+          // Preposition government is relevant only when this invariant lexical entry
+          // can match the surface currently being analyzed. Do not validate every
+          // dictionary preposition while analyzing an unrelated word.
+          if(entry.partOfSpeech==="preposition"&&norm(entry.lemma)!==surface)continue;
           const analyses=new Map();
           const add=(form,features={})=>{
             if(!form)return;

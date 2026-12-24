@@ -462,19 +462,24 @@
   async function loadCoverage() {
     const inventory = await loadInventory();
     const api = getApi();
-    const constructors = inventory.modules.flatMap(module => module.declarations.map(item => ({
-      ...item,
-      module: module.name,
-      ...resolveConstructor(item.name)
-    })));
-    const categories = inventory.categories.map(item => ({
-      ...item,
-      ...resolveCategory(item.name)
-    }));
-    const localCategories = inventory.localCategories.map(item => ({
-      ...item,
-      ...resolveCategory(item.name)
-    }));
+    const declarations = [];
+    for (const module of inventory.modules) {
+      for (const item of module.declarations) declarations.push({ ...item, module: module.name });
+    }
+    const constructors = [];
+    const categories = [];
+    const localCategories = [];
+    const scheduler = root.workScheduler;
+    const mapInSlices = async (items, target, mapper) => {
+      if (scheduler?.runChunked) {
+        await scheduler.runChunked(items, item => { target.push(mapper(item)); }, { chunkSize: 24 });
+      } else {
+        for (const item of items) target.push(mapper(item));
+      }
+    };
+    await mapInSlices(declarations, constructors, item => ({ ...item, ...resolveConstructor(item.name) }));
+    await mapInSlices(inventory.categories, categories, item => ({ ...item, ...resolveCategory(item.name) }));
+    await mapInSlices(inventory.localCategories, localCategories, item => ({ ...item, ...resolveCategory(item.name) }));
     const count = (items, status) => items.filter(item => item.status === status).length;
     const mechanisms = inventory.mechanisms;
     const weighted = (items, key = "status") => Number((

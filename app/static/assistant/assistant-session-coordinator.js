@@ -710,42 +710,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
 
   root.ready = true;
 
-  // Warm the semantic index during browser idle time, before the first question.
-  // Static skill definitions are enough for search text; live progress is rebound
-  // to the current entries when a real query arrives.
-  function scheduleKnowledgeSearchWarmup() {
-    const warmup = async () => {
-      try {
-        const baseKnowledge = await root.knowledgeService.loadKnowledge();
-        const skillDefinitions = (await root.knowledgeService.loadSkillDefinitions())
-          .filter(definition => definition.status === "active");
-        const searchableKnowledge = root.knowledgeService.addSkillKnowledge(baseKnowledge, skillDefinitions);
-        await root.prepareKnowledgeSearch(searchableKnowledge);
-        // Keep the embedding worker/model warm even when passage vectors were
-        // restored from IndexedDB and no index rebuild was needed.
-        await root.embedAssistantTexts(["Инициализация семантического поиска Knowcraft"], "query: ");
-        console.info("[Knowcraft assistant] Semantic search index and embedding worker are ready.");
-      } catch (error) {
-        console.warn("[Knowcraft assistant] Semantic search warm-up skipped:", error);
-      }
-    };
-    const schedule = () => {
-      if (document.visibilityState === "hidden") {
-        document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible") schedule();
-        }, { once: true });
-        return;
-      }
-      if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(warmup, { timeout: 1500 });
-      } else {
-        window.setTimeout(warmup, 1500);
-      }
-    };
-    if (document.readyState === "complete") schedule();
-    else window.addEventListener("load", schedule, { once: true });
-  }
-  scheduleKnowledgeSearchWarmup();
+  // Build the semantic index only on the first real knowledge query.
+  // Startup must not initialize the embedding model while the game is rendering.
 
   };
 })();

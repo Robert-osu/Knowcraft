@@ -78,15 +78,20 @@
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
       ]);
       window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-97");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-98");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");
       }
 
       const assistantScripts = moduleRegistry.getLoadPlan();
+      let loadedModuleCount = 0;
       for (const src of assistantScripts) {
         await loadScript(src);
+        loadedModuleCount += 1;
+        if (loadedModuleCount % 3 === 0 && window.KnowcraftAssistant?.workScheduler) {
+          await window.KnowcraftAssistant.workScheduler.yield({ minimumDelay: 12 });
+        }
         if (src.includes("/assistant/assistant.js")) {
           const assistant = window.KnowcraftAssistant;
           if (!assistant?.gfRglAdapterReady) {

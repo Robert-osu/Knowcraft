@@ -20,6 +20,8 @@
   let latestSnapshot = null;
   let activeGameActivityId = null;
   let activeGameTaskKey = null;
+  let lastGameProgressAt = 0;
+  const GAME_PROGRESS_PERSIST_INTERVAL_MS = 15000;
   let activeGameActivityPromise = null;
   const activityWrites = new Map();
   let gameLifecycle = Promise.resolve();
@@ -414,10 +416,10 @@
           event_id: "game-task-terminal:" + oldId,
           context: { reason: "superseded-by-next-task", next_task_id: taskId }
         });
-        activeGameActivityId = null; activeGameTaskKey = null; activeGameActivityPromise = null;
+        activeGameActivityId = null; activeGameTaskKey = null; activeGameActivityPromise = null; lastGameProgressAt = 0;
       }
       if (activeGameTaskKey !== taskId) {
-        activeGameTaskKey = taskId; activeGameActivityId = null;
+        activeGameTaskKey = taskId; activeGameActivityId = null; lastGameProgressAt = 0;
         activeGameActivityPromise = (async () => {
           const actionType = clean(task.action || "game-agent-task", 80);
           const [runningActivities, pausedActivities] = await Promise.all([
@@ -444,7 +446,14 @@
         });
       }
       const id = activeGameActivityId || await activeGameActivityPromise;
-      if (id) await persistActivityEvent(id, "progress", { status: "running", progress: { agent_status: status, active_task: task } });
+      const now = Date.now();
+      if (id && now - lastGameProgressAt >= GAME_PROGRESS_PERSIST_INTERVAL_MS) {
+        lastGameProgressAt = now;
+        await persistActivityEvent(id, "progress", {
+          status: "running",
+          progress: { agent_status: status, active_task: task }
+        });
+      }
     }
     const terminal = status?.lastResult || status?.lastError;
     const terminalId = clean(terminal?.taskId, 120);

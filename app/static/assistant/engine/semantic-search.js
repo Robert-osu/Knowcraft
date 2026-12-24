@@ -257,7 +257,13 @@
         signature: signatureId,
         entryCount: entries.length
       };
-      const vectors = await root.embedAssistantTexts(flattened.map(item => item.text), "passage: ");
+      const vectors = [];
+      const batchSize = 4;
+      for (let offset = 0; offset < flattened.length; offset += batchSize) {
+        const batch = flattened.slice(offset, offset + batchSize);
+        vectors.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: "));
+        if (offset + batchSize < flattened.length) await root.workScheduler?.yield?.();
+      }
       const grouped = entries.map(entry => ({ entry, vectors: [] }));
       flattened.forEach((item, index) => {
         grouped[item.entryIndex].vectors.push({

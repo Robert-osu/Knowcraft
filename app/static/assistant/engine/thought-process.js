@@ -39,11 +39,55 @@
       records
     };
   }
+
+  async function processAsync(input = {}) {
+    const claims = Array.isArray(input.claims) ? input.claims.slice(0, 24) : [];
+    const previousThoughts = Array.isArray(input.previousThoughts) ? input.previousThoughts.slice(-40) : [];
+    if (!root.ThoughtMethodRegistry || !root.ThoughtEvaluation || !root.KnowledgeConsolidation) {
+      throw new Error("Thought Process dependencies are incomplete.");
+    }
+    const methods = root.ThoughtMethodRegistry.createMethods();
+    const context = { claims, provenance: input.provenance || {}, previousThoughts };
+    const candidates = [];
+    const activeMethods = METHODS.filter(item => item !== "inquiry-prioritization");
+    for (const name of activeMethods) {
+      await root.workScheduler?.yield?.();
+      const method = methods[name];
+      if (typeof method !== "function") continue;
+      const result = method(context);
+      if (Array.isArray(result)) candidates.push(...result.filter(Boolean).slice(0, 12));
+    }
+    const prioritized = methods["inquiry-prioritization"]?.({ ...context, candidates }) || [];
+    const inquiryIds = new Set(prioritized.map(item => item.id));
+    const prepared = candidates.filter(item => item.kind !== "inquiry-question" || !inquiryIds.has(item.id));
+    prepared.push(...prioritized.slice(0, 24));
+    const evaluated = [];
+    const bounded = prepared.slice(0, 160);
+    for (let offset = 0; offset < bounded.length; offset += 8) {
+      await root.workScheduler?.yield?.();
+      for (const record of bounded.slice(offset, offset + 8)) {
+        const value = root.ThoughtEvaluation.evaluate(record, claims);
+        if (value) evaluated.push(value);
+      }
+    }
+    evaluated.sort((a, b) => (b.inquiry_priority ?? -1) - (a.inquiry_priority ?? -1)
+      || b.quality_score - a.quality_score);
+    const records = root.KnowledgeConsolidation.consolidate(evaluated, 20);
+    return {
+      schema: "knowcraft.thought-process.v1",
+      provenance: { ...context.provenance },
+      methods_applied: activeMethods,
+      candidates_count: candidates.length,
+      retained_count: records.length,
+      records
+    };
+  }
   root.thoughtProcess = Object.freeze({
     schema: "knowcraft.thought-process",
     version: 1,
     methods: METHODS.slice(),
     process,
+    processAsync,
     async reviewKnowledgeGraph(limit = 1000) {
       if (typeof root.knowledgeService?.previewGraphCuration !== "function") {
         throw new Error("Knowledge Graph Curation is not available.");
@@ -72,7 +116,7 @@
         provenance: { source_type: "cross-source-review", source_channels: channels }
       }).catch(error => { console.warn("[Knowcraft thought process] Activity start failed:", error); return null; });
       try {
-        const result = process({ claims, previousThoughts: Array.isArray(context.previous_thoughts) ? context.previous_thoughts : [],
+        const result = await processAsync({ claims: claims.slice(0, 24), previousThoughts: Array.isArray(context.previous_thoughts) ? context.previous_thoughts : [],
           provenance: { kind: "cross-source-review", channels, source_counts: context.source_counts || {},
             source_fact_ids: context.source_fact_ids || [], activity_id: activity?.id || null } });
         const savedResponse = await fetch("/api/assistant/thought-process/cross-source-reviews", {

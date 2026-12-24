@@ -129,7 +129,7 @@
     }
 
     async function loadAssistantThoughtResults() {
-      if (document.hidden || assistantWidget?.hidden || !assistantWorldActive) return;
+      if (document.hidden || assistantWidget?.hidden || assistantDialogGroup?.hidden || !assistantWorldActive) return;
       try {
         const response = await fetch("/api/assistant/thought-results?limit=10", {
           credentials: "same-origin", headers: { Accept: "application/json" }
@@ -912,7 +912,7 @@
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       loadAssistantThoughtResults();
-      assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 15000);
+      assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 60000);
     }
 
     function moveAssistantWidget(parent) {
@@ -1579,6 +1579,8 @@
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
         window.removeEventListener("knowcraft:assistant-presentation-ready", initializeAssistantPresentation);
+        if (assistantThoughtPollTimer) window.clearInterval(assistantThoughtPollTimer);
+        assistantThoughtPollTimer = 0;
         assistantPresentation?.destroy();
         assistantPresentation = null;
         assistantWidget?.remove();

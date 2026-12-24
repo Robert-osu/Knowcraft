@@ -3,15 +3,17 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const MAX_SENTENCE_LENGTH = 420;
-  const MAX_SENTENCES_PER_SLICE = 5;
-  const SLICE_PAUSE_MS = 8000;
+  const MAX_SENTENCES_PER_SLICE = 1;
+  const SLICE_PAUSE_MS = 30000;
+  const AUTO_START_DELAY_MS = 120000;
   const DIALOGUE_PAUSE_MS = 30000;
   const EMPTY_LIBRARY_DELAY_MS = 60000;
   const ERROR_RETRY_DELAY_MS = 30000;
-  const WAIT_POLL_MS = 1000;
+  const WAIT_POLL_MS = 5000;
 
   let running = false;
   let timer = null;
+  let autoStartTimer = 0;
   let cyclePromise = null;
   let dialoguePauseUntil = 0;
   let currentChunk = null;
@@ -41,7 +43,10 @@
   function schedule(delay) {
     if (!running) return;
     clearTimeout(timer);
-    timer = setTimeout(() => runCycle(), delay);
+    timer = setTimeout(() => {
+      if (root.workScheduler?.schedule) root.workScheduler.schedule(() => runCycle());
+      else runCycle();
+    }, delay);
   }
 
   function splitSentences(value) {
@@ -224,6 +229,7 @@
       );
       while (currentSentenceIndex < end) {
         if (!await waitUntilAvailable()) return null;
+        await root.workScheduler?.yield?.();
         const index = currentSentenceIndex;
         const sentence = currentSentences[index];
         try {
@@ -265,8 +271,8 @@
         } catch (memoryError) {
           console.warn("[Knowcraft thought process] Previous thoughts are temporarily unavailable:", memoryError);
         }
-        const reflection = root.thoughtProcess.process({
-          claims: currentPropositions,
+        const reflection = await (root.thoughtProcess.processAsync || root.thoughtProcess.process)({
+          claims: currentPropositions.slice(0, 24),
           previousThoughts,
           provenance: {
             channel: "pre-entered-knowledge", source_type: "book",
@@ -433,6 +439,8 @@
 
   function stop() {
     running = false;
+    if (autoStartTimer) clearTimeout(autoStartTimer);
+    autoStartTimer = 0;
     if (readingActivityId && !readingActivityPaused) {
       readingActivityPaused = true;
       recordReadingEvent("paused", {
@@ -461,5 +469,6 @@
       totalSentences: currentSentences.length
     })
   });
-  start();
+  // Delayed autonomous reading: one sentence per low-priority slice.
+  autoStartTimer = window.setTimeout(() => start(), AUTO_START_DELAY_MS);
 })();

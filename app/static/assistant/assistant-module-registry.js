@@ -4,6 +4,7 @@
   // Единственный источник порядка загрузки модулей Комплекса.
   // Порядок регистрации скриптов не подменяет runtime-контракты между ними.
   const modules = [
+    ["work-scheduler", "engine/work-scheduler.js?v=work-scheduler-1", "runtime"],
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
     ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-3-dialogue-vocabulary", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
@@ -29,7 +30,7 @@
     ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],
     ["russian-np-realization", "engine/grammar/russian-np-realization.js?v=russian-np-realization-3-unified-relative-modifiers", "grammar"],
     ["russian-grammar", "engine/russian-grammar.js?v=russian-c18-8-instrumental-means-1", "grammar"],
-    ["gf-rgl-adapter", "engine/gf-rgl-adapter.js?v=155", "grammar"],
+    ["gf-rgl-adapter", "engine/gf-rgl-adapter.js?v=156-chunked-coverage", "grammar"],
     ["syntax-verb-realizer", "engine/syntax-verb-realizer.js?v=syntax-verb-realizer-1", "grammar"],
     ["syntax-phrase-realizer", "engine/syntax-phrase-realizer.js?v=syntax-phrase-realizer-4", "grammar"],
     ["syntax-structure-realizer", "engine/syntax-structure-realizer.js?v=syntax-structure-realizer-1", "grammar"],
@@ -53,7 +54,7 @@
     ["logic-language", "engine/logic-language.js?v=logic-language-2", "reasoning"],
     ["confidence", "engine/confidence.js?v=assistant-engine-2", "semantic"],
     ["keyword-search", "engine/keyword-search.js?v=assistant-engine-4", "knowledge"],
-    ["semantic-search", "engine/semantic-search.js?v=semantic-search-13", "knowledge"],
+    ["semantic-search", "engine/semantic-search.js?v=semantic-search-14-chunked-index", "knowledge"],
     ["syntax-phrase-builder", "engine/syntax-phrase-builder.js?v=phrase-builder-19-all-alternatives", "grammar"],
     ["syntax-question-parser", "engine/syntax-question-parser.js?v=syntax-question-parser.js-retain-alternatives-1", "grammar"],
     ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser.js-retain-alternatives-1", "grammar"],
@@ -71,13 +72,13 @@
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-goal-plan-11", "dialogue"],
-    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-23-batched-observations", "knowledge"],
+    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-24-throttled-progress", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-56-compound-goal-plan", "semantic"],
     ["thought-method-registry", "engine/thought-method-registry.js?v=thought-method-registry-6-hypothesis-verification", "reasoning"],
     ["thought-evaluation", "engine/thought-evaluation.js?v=thought-evaluation-1", "reasoning"],
     ["knowledge-consolidation", "engine/knowledge-consolidation.js?v=knowledge-consolidation-1", "knowledge"],
-    ["thought-process", "engine/thought-process.js?v=thought-process-8-game-priority", "reasoning"],
-    ["book-learning", "engine/book-learning.js?v=book-learning-10-resume-id-fix", "knowledge"],
+    ["thought-process", "engine/thought-process.js?v=thought-process-9-cooperative", "reasoning"],
+    ["book-learning", "engine/book-learning.js?v=book-learning-11-low-load", "knowledge"],
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-1", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
@@ -112,7 +113,7 @@
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-4", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-2", "integration"],
     ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-goal-plan-4", "runtime"],
-    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-7", "runtime"],
+    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-8-lazy-index", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
     id,
@@ -122,7 +123,7 @@
   }));
 
   const requiredApis = [
-    "semanticMessage", "knowledgeService", "agentAwareness", "semanticCore", "intentDispatcher",
+    "workScheduler", "semanticMessage", "knowledgeService", "agentAwareness", "semanticCore", "intentDispatcher",
     "responsePlanner", "factRealizer", "responseRealizer", "conversationalResponseGenerator",
     "utterancePlanner", "socialCommunicationModel", "socialSituationModel", "communicativeContentPlanner", "syntaxGenerator", "russianGrammar", "createDiagnosticReporter",
     "createTurnController", "createVerificationDialogue", "createIntentBindings",

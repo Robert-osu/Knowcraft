@@ -72,7 +72,7 @@
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-1", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-goal-plan-11", "dialogue"],
-    ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-1-selective-scoring", "dialogue"],
+    ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
     ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-24-throttled-progress", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-59-general-wh-ellipsis", "semantic"],
     ["thought-method-registry", "engine/thought-method-registry.js?v=thought-method-registry-6-hypothesis-verification", "reasoning"],

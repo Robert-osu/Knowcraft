@@ -150,6 +150,74 @@
     return { schema: profile.schema, version: profile.version, features };
   }
 
+  function rateMany(ratings) {
+    if (!ratings || typeof ratings !== "object" || Array.isArray(ratings)) {
+      return { ok: false, error: "Передайте объект { featureId: -1 | 0 | 1 }." };
+    }
+    const entries = Object.entries(ratings);
+    if (!entries.length) return { ok: false, error: "Пакет оценок пуст." };
+    const normalized = entries.map(([id, value]) => [String(id), Number(value)]);
+    const invalid = normalized.filter(([id, value]) =>
+      !profile.features[id] || !Number.isFinite(value) || ![-1, 0, 1].includes(value)
+    );
+    if (invalid.length) {
+      return {
+        ok: false,
+        error: "Пакет не применён: неизвестный признак или оценка вне {-1, 0, 1}.",
+        invalid: invalid.map(([id]) => id)
+      };
+    }
+    for (const [id, value] of normalized) {
+      const feature = profile.features[id];
+      feature.feedbackTotal += value;
+      feature.feedbackCount += 1;
+      if (value === -1) feature.rejected = true;
+      else if (value === 1) feature.rejected = false;
+    }
+    const saved = persist();
+    return { ok: saved, updated: normalized.length, features: getProfile().features };
+  }
+
+  function exportProfile() {
+    return JSON.parse(JSON.stringify(profile));
+  }
+
+  function showInConsole() {
+    const features = getProfile().features;
+    if (typeof console !== "undefined") {
+      console.group("[Knowcraft] Речевой профиль Комплекса");
+      console.table(features.map(item => ({
+        id: item.id, особенность: item.label, наблюдений: item.observations,
+        контекстов: item.contexts, оценка: item.score, активна: item.active,
+        отклонена: item.rejected, "ручных оценок": item.feedbackCount
+      })));
+      console.info("Пакетная оценка: KnowcraftSpeechStyle.rate({ \"feature-id\": 1, \"other-id\": -1 })");
+      console.info("Экспорт: KnowcraftSpeechStyle.export()");
+      console.groupEnd();
+    }
+    return features;
+  }
+
+  function installConsoleApi() {
+    const api = Object.freeze({
+      show: showInConsole,
+      rate: rateMany,
+      export: exportProfile,
+      help() {
+        const help = {
+          show: "KnowcraftSpeechStyle.show() — вывести профиль и идентификаторы.",
+          rate: "KnowcraftSpeechStyle.rate({ \"feature-id\": 1, \"other-id\": -1 }) — пакетная оценка.",
+          values: "1 — перенимать; 0 — нейтрально; -1 — не перенимать.",
+          export: "KnowcraftSpeechStyle.export() — получить копию профиля в JSON-совместимом виде."
+        };
+        if (typeof console !== "undefined") console.table(help);
+        return help;
+      }
+    });
+    window.KnowcraftSpeechStyle = api;
+    return api;
+  }
+
   function getPreferredRegister() {
     const active = getProfile().features.filter(item =>
       item.category === "register" && item.active
@@ -171,8 +239,10 @@
     version: 1,
     observe,
     rate,
+    rateMany,
     getProfile,
     getPreferredRegister,
     reset
   });
+  installConsoleApi();
 })();

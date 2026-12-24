@@ -24,7 +24,7 @@ const persistentRule = {
   steps: [
     {
       id: "greet",
-      when: { speechActs: ["Greeting"] },
+      when: { speechActs: ["Greeting"], context: { pendingPrompt: { exists: false } } },
       goal: "establish-social-contact",
       action: "return-greeting",
       responseAct: "reciprocal-greeting"
@@ -42,7 +42,7 @@ const persistentRule = {
       when: { speechActs: ["Statement"], afterAssistantStep: "continue" },
       goal: "learn-about-interlocutor",
       action: "ask-open-question",
-      responseAct: "open-question"
+      responseAct: "continuation-response"
     }
   ]
 };
@@ -91,7 +91,11 @@ for (const relative of [
 const context = {
   window: {
     KnowcraftAssistant: {
-      knowledgeService: { loadVerifiedLogicalRules: async () => storedRules }
+      knowledgeService: { loadVerifiedLogicalRules: async () => storedRules },
+      morphologyEngine: {
+        getLexicalEntries: async ({ responseAct }) =>
+          responseAct === "not-in-lexicon" ? [] : [{ lemma: "test", responseAct }]
+      }
     },
     addEventListener() {}
   },
@@ -153,12 +157,12 @@ async function main() {
   });
   assert.equal(third.status, "matched");
   assert.equal(third.stepId, "ask");
-  assert.equal(third.responseAct, "open-question");
+  assert.equal(third.responseAct, "continuation-response");
 
   const finished = await model.infer({
     speechAct: "Statement",
     context: { lastAssistant: {
-      act: "open-question",
+      act: "continuation-response",
       socialRuleId: third.ruleId,
       socialStepId: third.stepId
     } }

@@ -72,7 +72,12 @@
         knowledgeGapSourceLineageGraph: dialogueFallback?.researchExecution?.sourceLineageGraph || null
       });
       if (realized?.text) {
-        respond(realized.text);
+        respond(realized.text, {
+          act: plan?.responseAct || null,
+          topic: plan?.context?.topic || null,
+          socialRuleId: plan?.socialInference?.ruleId || null,
+          socialStepId: plan?.socialInference?.stepId || null
+        });
         return;
       }
       // No canned substitute when the language planner cannot realize the act.

@@ -62,7 +62,7 @@ const storedRules = [
 ];
 
 const html = fs.readFileSync("app/static/knowledge-memory.html", "utf8");
-const inlineScript = html.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+const inlineScript = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(inlineScript, "knowledge memory page must contain its interaction script");
 new vm.Script(inlineScript, { filename: "knowledge-memory.html" });
 for (const relative of [

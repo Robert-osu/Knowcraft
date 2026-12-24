@@ -541,7 +541,7 @@
       async function buildFactAnswer(question, entry, knowledge) {
         const partsAnswer = buildKnowledgePartsAnswer(question, entry, knowledge);
         if (partsAnswer) return partsAnswer;
-        const atomicAnswer = buildAtomicFactAnswer(question, entry);
+        const atomicAnswer = await buildAtomicFactAnswer(question, entry);
         if (atomicAnswer) return atomicAnswer;
         const facts = entry?.facts;
         if (entry?.verification?.status !== "verified" || !facts?.subject || !facts?.name) return null;

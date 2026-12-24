@@ -270,28 +270,34 @@
       }
 
               const commaIndex=tokens.findIndex(token=>String(token.surface||token.normalized||"").trim()===",");
-              const relativePronounForms=new Set([
-                "который","которая","которое","которые","которого","которой","которому","которую","которым","которых","котором","которыми","которою"
-              ]);
+              function getRelativePronounForm(token) {
+                const readings=tokenCandidates(token).filter(reading=>
+                  normalize(reading?.lemma)==="который"&&reading?.partOfSpeech==="adjective");
+                const features=readings.map(reading=>reading.features||{}).filter(item=>
+                  ["nominative","genitive","dative","accusative","instrumental","prepositional"].includes(item.case)
+                  &&["singular","plural"].includes(item.number));
+                if(!features.length)return null;
+                const nominative=features.filter(item=>item.case==="nominative");
+                const selected=nominative.length?nominative:features;
+                const numbers=[...new Set(selected.map(item=>item.number))];
+                const genders=[...new Set(selected.map(item=>item.gender).filter(Boolean))];
+                return {
+                  ...(genders.length===1?{gender:genders[0]}:{}),
+                  ...(genders.length>1?{genders}:{}),
+                  number:numbers.includes("singular")?"singular":numbers[0],
+                  case:nominative.length?"nominative":"oblique"
+                };
+              }
+              const relativeForms=Object.create(null);
+              for(let index=0;index<tokens.length;index++){
+                const form=getRelativePronounForm(tokens[index]);
+                if(form)relativeForms[words[index]]=form;
+              }
+              const relativePronounForms=new Set(Object.keys(relativeForms));
               const isRelativeMarker=word=>relativePronounForms.has(word)||grammar.isRelativeAdverb(word)===true;
               const relativeCommaIndex=tokens.findIndex((token,index)=>String(token.surface||token.normalized||"").trim()===","
                 &&isRelativeMarker(words[index+1]));
-              const relativeForms={
-                "который":{gender:"masculine",number:"singular",case:"nominative"},
-                "которая":{gender:"feminine",number:"singular",case:"nominative"},
-                "которое":{gender:"neuter",number:"singular",case:"nominative"},
-                "которые":{number:"plural",case:"nominative"},
-                "которого":{genders:["masculine","neuter"],number:"singular",case:"oblique"},
-                "которой":{gender:"feminine",number:"singular",case:"oblique"},
-                "которому":{genders:["masculine","neuter"],number:"singular",case:"oblique"},
-                "которую":{gender:"feminine",number:"singular",case:"oblique"},
-                "которым":{genders:["masculine","neuter"],number:"singular",case:"oblique"},
-                "которых":{number:"plural",case:"oblique"},
-                "котором":{genders:["masculine","neuter"],number:"singular",case:"oblique"},
-                "которыми":{number:"plural",case:"oblique"},
-                "которою":{gender:"feminine",number:"singular",case:"oblique"}
-              };
-              const relativeObjectForms=new Set(Object.keys(relativeForms));
+              const relativeObjectForms=relativePronounForms;
               // A chain containing an adverbial must use the mixed-chain parser.
               // The older pronoun-only paths otherwise return a partial result before it runs.
               const hasRelativeAdverbialSegment=tokens.some((token,index)=>index>=relativeCommaIndex

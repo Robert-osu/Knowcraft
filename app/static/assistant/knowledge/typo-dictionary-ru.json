@@ -4457,6 +4457,15 @@
             }
           }
         }
+      },
+      "exceptions": {
+        "которою": {
+          "features": {
+            "case": "instrumental",
+            "number": "singular",
+            "gender": "feminine"
+          }
+        }
       }
     },
     {

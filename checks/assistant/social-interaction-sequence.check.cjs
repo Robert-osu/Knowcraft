@@ -16,7 +16,7 @@ const persistentRule = {
   version: 1,
   id: "check-meeting-sequence",
   priority: 50,
-  when: { speechActs: ["Greeting"] },
+  when: { speechActs: ["Greeting"], context: { pendingPrompt: { exists: false } } },
   goal: "establish-social-contact",
   action: "return-greeting",
   responseAct: "reciprocal-greeting",
@@ -31,7 +31,8 @@ const persistentRule = {
     },
     {
       id: "continue",
-      when: { speechActs: ["Statement"], afterAssistantStep: "greet" },
+      when: { speechActs: ["Statement"], afterAssistantStep: "greet", context: { pendingPrompt: { exists: false } } },
+      unless: { context: { pendingTask: { exists: true } } },
       goal: "continue-social-contact",
       action: "acknowledge-and-continue",
       responseAct: "acknowledgement-response"
@@ -51,13 +52,23 @@ const storedRules = [
     id: "verified-social-fact",
     status: "verified",
     rule: persistentRule,
-    source: { submitted_source: { channel: "pre-entered-knowledge", author: "check" } }
+    source: { channel: "pre-entered-knowledge", author: "check" }
+  },
+  {
+    id: "unsupported-social-fact",
+    status: "verified",
+    rule: {
+      ...persistentRule, id: "unsupported-social-rule", priority: 100,
+      responseAct: "not-in-lexicon",
+      steps: undefined
+    },
+    source: { channel: "dialogue", author: "check" }
   },
   {
     id: "unverified-social-fact",
     status: "unverified",
     rule: { ...persistentRule, id: "must-not-load" },
-    source: { submitted_source: { channel: "dialogue", author: "check" } }
+    source: { channel: "dialogue", author: "check" }
   }
 ];
 
@@ -99,11 +110,26 @@ async function main() {
     "unverified social rules must never enter the active catalog");
 
   const first = await model.infer({ speechAct: "Greeting", context: {} });
+  const blockedByContext = await model.infer({
+    speechAct: "Greeting", context: { pendingPrompt: { id: "active-prompt" } }
+  });
+  assert.notEqual(blockedByContext.ruleId, "check-meeting-sequence",
+    "context conditions must block the sequence when they are not satisfied");
   assert.equal(first.status, "matched");
   assert.equal(first.ruleId, "check-meeting-sequence");
   assert.equal(first.stepId, "greet");
   assert.equal(first.responseAct, "reciprocal-greeting");
   assert.equal(first.provenance.factId, "verified-social-fact");
+
+  const blockedByException = await model.infer({
+    speechAct: "Statement",
+    context: {
+      pendingTask: { id: "active-task" },
+      lastAssistant: { act: "reciprocal-greeting", socialRuleId: first.ruleId, socialStepId: first.stepId }
+    }
+  });
+  assert.notEqual(blockedByException.ruleId, "check-meeting-sequence",
+    "explicit exception conditions must stop sequence advancement");
 
   const second = await model.infer({
     speechAct: "Statement",

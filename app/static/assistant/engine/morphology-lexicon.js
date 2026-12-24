@@ -5,9 +5,9 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createMorphologyLexicon({fetcher}={}) {
+  function createMorphologyLexicon({fetcher,getPrepositionCases}={}) {
     if(typeof fetcher!=="function") throw new Error("Morphology lexicon fetcher is required.");
-      const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=99";
+      const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=100";
       const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
       const MINOR_CASES = ["locative","partitive","vocative"];
       const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();
@@ -66,8 +66,9 @@
         if(!entry||typeof entry!=="object"||!norm(entry.lemma))return{valid:false,reason:"lemma-required"};
         if(!["noun","adjective","verb","pronoun","interjection","adverb","preposition"].includes(entry.partOfSpeech))return{valid:false,reason:"unsupported-part-of-speech"};
         if(entry.partOfSpeech==="preposition"){
-          const cases=entry.paradigm?.preposition?.cases;
-          if(!Array.isArray(cases)||!cases.length||cases.some(value=>!CASES.includes(value)))return{valid:false,reason:"preposition-cases-required"};
+          if(typeof getPrepositionCases!=="function")return{valid:false,reason:"preposition-government-unavailable"};
+          const cases=getPrepositionCases(entry.lemma);
+          if(!Array.isArray(cases)||!cases.length||cases.some(value=>!CASES.includes(value)))return{valid:false,reason:"preposition-government-required"};
         }
         if(entry.partOfSpeech==="interjection"){
           const forms=entry.paradigm?.interjection?.forms;

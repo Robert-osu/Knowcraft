@@ -29,7 +29,14 @@
           reading.partOfSpeech === "adjective"
           && ["какой", "который"].includes(normalize(reading.lemma))
           && readingHasCase(reading,"nominative"));
-        const prepositionalWhReadings = getWhPrepositionalReadings(candidateSets[0], candidateSets[1]);
+        const simplePrepositionalWhReadings=getWhPrepositionalReadings(candidateSets[0],candidateSets[1]);
+        const compoundPreposition=grammar.matchPrepositionAt?.(tokens,0)||null;
+        const compoundPrepositionalWhReadings=compoundPreposition&&compoundPreposition.end>0
+          ?getWhPrepositionalReadings([{partOfSpeech:"preposition",lemma:compoundPreposition.lemma,features:{cases:compoundPreposition.cases}}],
+            candidateSets[compoundPreposition.end+1]||[])
+            .map(reading=>({...reading,preposition:compoundPreposition.text,tokenLength:compoundPreposition.end+2}))
+          :[];
+        const prepositionalWhReadings=[...simplePrepositionalWhReadings,...compoundPrepositionalWhReadings];
         if (!options._prepositionalWhReading && prepositionalWhReadings.length > 1) {
           const alternatives = await Promise.all(prepositionalWhReadings.map(reading =>
             parseWhQuestion(lattice, candidateSets, nps, grammar, morphology,
@@ -73,7 +80,7 @@
           ? grammar.mkPrepIP(grammar.mkPrep(prepositionalWh.preposition, prepositionalWh.grammaticalCase),
               grammar.mkIP(prepositionalWh.pronoun, { grammaticalCase: prepositionalWh.grammaticalCase }))
           : WH_ADVERBS.has(first) ? grammar.mkIAdv(first) : null;
-        const whPrefixLength = prepositionalWh ? 2 : 1;
+        const whPrefixLength=prepositionalWh?(prepositionalWh.tokenLength||2):1;
         function finishWhParses(results,diagnostic) {
           if(!results.length)return null;
           const parses=results.sort((left,right)=>right.score-left.score);

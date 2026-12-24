@@ -5,7 +5,8 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const morphologyLexicon = root.MorphologyLexicon?.create({
-    fetcher: (...args) => fetch(...args)
+    fetcher: (...args) => fetch(...args),
+    getPrepositionCases: lemma => root.russianGrammar?.getPrepositionCases?.(lemma) || null
   });
   if (!morphologyLexicon) throw new Error("Morphology lexicon module is unavailable.");
   const {

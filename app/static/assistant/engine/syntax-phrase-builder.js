@@ -132,15 +132,17 @@
                                 prepText = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
                                 const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition])
                                   .filter(Boolean).map(normalize);
-                                if (prepIndex <= index || !grammar.matchesPreposition(prepText, requiredCase)
-                                  || (expected.length && !grammar.matchesPrepositionForm(expected, prepText))) continue;
-                                const prep = grammar.mkPrep(String(tokens[prepIndex]?.surface || prepText), requiredCase);
-                                phrase = prep && grammar.mkPP(prep, candidate.tree);
-                                if (!phrase) continue;
+                                const prepMatch=grammar.matchPrepositionBefore(tokens,candidate.start,requiredCase,frame.preposition);
+                                if(!prepMatch||prepMatch.start<=index)continue;
+                                prepText=prepMatch.text;
+                                const prep=grammar.mkPrep(prepText,requiredCase);
+                                phrase=prep&&grammar.mkPP(prep,candidate.tree);
+                                if(!phrase)continue;
                               }
                               if (!grammar.matchesVerbComplementFrame(frame,
                                 phrase?.category === "PP" ? phrase.phrase : phrase, prepText)) continue;
-                              const item = { phrase, start: candidate.start - (prepText ? 1 : 0), end: candidate.end };
+                              const prepMatch=prepText?grammar.matchPrepositionBefore(tokens,candidate.start,requiredCase,frame.preposition):null;
+                              const item={phrase,start:prepMatch?prepMatch.start:candidate.start,end:candidate.end};
                               const blocked = new Set(assignment.blocked);
                               for (let tokenIndex = item.start; tokenIndex <= item.end; tokenIndex++) blocked.add(tokenIndex);
                               nextAssignments.push({ items: [...assignment.items, item], blocked });
@@ -155,7 +157,7 @@
                             const agentCandidates = participleForm.startsWith("passive")
                               ? availablePhrases.filter(np => np.grammaticalCase === "instrumental"
                                 && !dependents.some(item => overlaps(np, item.start, item.end))
-                                && !grammar.getPrepositionCases(normalize(tokens[np.start - 1]?.normalized || tokens[np.start - 1]?.surface))?.length
+                                && !grammar.matchPrepositionBefore(tokens,np.start,null)
                                 && grammar.matchesParticipleAgent(np.tree))
                                 .sort((left, right) => left.start - right.start || right.score - left.score)
                               : [];
@@ -271,24 +273,23 @@
                   const candidates=basePhrases.filter(np=>np.start>participleIndex
                     &&np.grammaticalCase===requiredCase
                     &&(frame.preposition||frame.category==="PP"
-                      ||!grammar.getPrepositionCases(normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface))?.length)
+                      ||!grammar.matchPrepositionBefore(tokens,np.start,null))
                     &&!overlaps(np,base.start,base.end)
                     &&!Array.from({length:np.end-np.start+1},(_,offset)=>np.start+offset).some(index=>assignment.blocked.has(index)))
                     .sort((left,right)=>left.start-right.start||right.score-left.score);
                   for(const candidate of candidates){
                     let phrase=candidate.tree,prepText=null;
                     if(frame.preposition||frame.category==="PP"){
-                      const prepIndex=candidate.start-1;
-                      prepText=normalize(tokens[prepIndex]?.normalized||tokens[prepIndex]?.surface);
-                      const expected=(Array.isArray(frame.preposition)?frame.preposition:[frame.preposition]).filter(Boolean).map(normalize);
-                      if(prepIndex<=participleIndex||!grammar.matchesPreposition(prepText,requiredCase)
-                        ||(expected.length&&!grammar.matchesPrepositionForm(expected,prepText)))continue;
-                      const prep=grammar.mkPrep(String(tokens[prepIndex]?.surface||prepText),requiredCase);
+                      const prepMatch=grammar.matchPrepositionBefore(tokens,candidate.start,requiredCase,frame.preposition);
+                      if(!prepMatch||prepMatch.start<=participleIndex)continue;
+                      prepText=prepMatch.text;
+                      const prep=grammar.mkPrep(prepText,requiredCase);
                       phrase=prep&&grammar.mkPP(prep,candidate.tree);
                       if(!phrase)continue;
                     }
                     if(!grammar.matchesVerbComplementFrame(frame,phrase?.category==="PP"?phrase.phrase:phrase,prepText))continue;
-                    const item={phrase,start:candidate.start-(prepText?1:0),end:candidate.end};
+                    const prepMatch=prepText?grammar.matchPrepositionBefore(tokens,candidate.start,requiredCase,frame.preposition):null;
+                    const item={phrase,start:prepMatch?prepMatch.start:candidate.start,end:candidate.end};
                     const blocked=new Set(assignment.blocked);
                     for(let tokenIndex=item.start;tokenIndex<=item.end;tokenIndex++)blocked.add(tokenIndex);
                     nextAssignments.push({items:[...assignment.items,item],blocked});
@@ -402,17 +403,14 @@
                 && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
                 .filter(np => {
                   if (!frame.preposition) return true;
-                  const prepIndex = np.start - 1;
-                  const prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
-                  const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition]).filter(Boolean).map(normalize);
-                  return prepIndex > complementLowerBound && grammar.matchesPreposition(prep, requiredCase)
-                    && (!expected.length || grammar.matchesPrepositionForm(expected, prep));
+                  const prepMatch=grammar.matchPrepositionBefore(tokens,np.start,requiredCase,frame.preposition);
+                  return Boolean(prepMatch&&prepMatch.start>complementLowerBound);
                 })
                 .sort((left, right) => left.start - right.start || right.score - left.score);
               for (const selected of choices) {
                 const nextConsumed = new Set(consumed);
                 for (let tokenIndex = selected.start; tokenIndex <= selected.end; tokenIndex++) nextConsumed.add(tokenIndex);
-                if (frame.preposition) nextConsumed.add(selected.start - 1);
+                if(frame.preposition){const prepMatch=grammar.matchPrepositionBefore(tokens,selected.start,requiredCase,frame.preposition);if(prepMatch)for(let tokenIndex=prepMatch.start;tokenIndex<=prepMatch.end;tokenIndex++)nextConsumed.add(tokenIndex);}
                 await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
 
               }
@@ -428,18 +426,17 @@
                 && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex))
                 && (!subject || !overlaps(np, subject.start, subject.end)))
                 .filter(np => {
-                  const prepIndex = np.start - 1;
-                  const prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
-                  return prepIndex > complementLowerBound && grammar.matchesPreposition(prep, requiredCase)
-                    && (!expectedValues.length || grammar.matchesPrepositionForm(expectedValues, prep));
+                  const prepMatch=grammar.matchPrepositionBefore(tokens,np.start,requiredCase,expectedValues);
+                  return Boolean(prepMatch&&prepMatch.start>complementLowerBound);
                 })
                 .sort((left, right) => left.start - right.start || right.score - left.score);
               for (const selected of choices) {
-                const prepText = String(tokens[selected.start - 1]?.surface || tokens[selected.start - 1]?.normalized || "");
-                const prep = grammar.mkPrep(prepText, requiredCase), pp = prep && grammar.mkPP(prep, selected.tree);
+                const prepMatch=grammar.matchPrepositionBefore(tokens,selected.start,requiredCase,expectedValues);
+                const prepText=prepMatch?.text||"";
+                const prep=grammar.mkPrep(prepText,requiredCase),pp=prep&&grammar.mkPP(prep,selected.tree);
                 if (!pp) continue;
                 const nextConsumed = new Set(consumed);
-                nextConsumed.add(selected.start - 1);
+                if(prepMatch)for(let tokenIndex=prepMatch.start;tokenIndex<=prepMatch.end;tokenIndex++)nextConsumed.add(tokenIndex);
                 for (let tokenIndex = selected.start; tokenIndex <= selected.end; tokenIndex++) nextConsumed.add(tokenIndex);
                 await expand(frameIndex + 1, [...complements, pp], nextConsumed);
 
@@ -537,12 +534,12 @@
             const tree=grammar.mkInstrumentalAdv(np.tree);
             if(tree)choices.push({tree,indices:span(np.start,np.end)});
           }
-          if(grammar.getPrepositionCases(surface)?.length){
-            for(const np of nps.filter(np=>np.start===index+1&&free(np)&&grammar.matchesPreposition(surface,np.grammaticalCase))){
-              const prep=grammar.mkPrep(String(tokens[index]?.surface||surface),np.grammaticalCase);
-              const tree=prep&&grammar.mkPP(prep,np.tree);
-              if(tree)choices.push({tree,indices:[index,...span(np.start,np.end)]});
-            }
+          for(const np of nps.filter(np=>free(np)&&np.start>index)){
+            const prepMatch=grammar.matchPrepositionAt(tokens,index,np.grammaticalCase);
+            if(!prepMatch||prepMatch.end+1!==np.start)continue;
+            const prep=grammar.mkPrep(prepMatch.text,np.grammaticalCase);
+            const tree=prep&&grammar.mkPP(prep,np.tree);
+            if(tree)choices.push({tree,indices:[...span(prepMatch.start,prepMatch.end),...span(np.start,np.end)]});
           }
           for(const choice of choices){
             visit(index+1,[...adverbials,choice.tree],new Set([...consumed,...choice.indices]));
@@ -588,18 +585,19 @@
                 const adverb = grammar.mkAdv(adverbReading.lemma);
                 if (adverb) adjunctChoices.push({ tree: adverb, consumed: [index] });
               }
-              if (grammar.getPrepositionCases(surface)?.length) {
-                const ppChoices = nps.filter(np => np.start === index + 1
-                  && grammar.matchesPreposition(surface, np.grammaticalCase)
-                  && ![...branchConsumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
-                  .sort((left, right) => right.score - left.score || left.end - right.end);
-                for (const possibleNP of ppChoices) {
-                  const prep = grammar.mkPrep(surface, possibleNP.grammaticalCase);
-                  const pp = prep && grammar.mkPP(prep, possibleNP.tree);
-                  if (!pp) continue;
-                  adjunctChoices.push({ tree: pp,
-                    consumed: [index, ...Array.from({ length: possibleNP.end - possibleNP.start + 1 }, (_, offset) => possibleNP.start + offset)] });
-                }
+              const ppChoices=nps.filter(np=>np.start>index
+                &&![...branchConsumed].some(tokenIndex=>overlaps(np,tokenIndex,tokenIndex)))
+                .sort((left,right)=>right.score-left.score||left.end-right.end);
+              for(const possibleNP of ppChoices){
+                const prepMatch=grammar.matchPrepositionAt(tokens,index,possibleNP.grammaticalCase);
+                if(!prepMatch||prepMatch.end+1!==possibleNP.start)continue;
+                const prep=grammar.mkPrep(prepMatch.text,possibleNP.grammaticalCase);
+                const pp=prep&&grammar.mkPP(prep,possibleNP.tree);
+                if(!pp)continue;
+                adjunctChoices.push({tree:pp,consumed:[
+                  ...Array.from({length:prepMatch.end-prepMatch.start+1},(_,offset)=>prepMatch.start+offset),
+                  ...Array.from({length:possibleNP.end-possibleNP.start+1},(_,offset)=>possibleNP.start+offset)
+                ]});
               }
     
               // Prefer complete adjunct attachments; the bounded result cap prevents runaway branching.
@@ -627,17 +625,16 @@
               &&![...consumed].some(tokenIndex=>overlaps(np,tokenIndex,tokenIndex))
               &&(!subject||!overlaps(np,subject.start,subject.end)))
               .filter(np=>{
-                const prep=normalize(tokens[np.start-1]?.normalized||tokens[np.start-1]?.surface);
-                if (!grammar.matchesPreposition(prep, requiredCase)) return false;
-                return grammar.matchesPreposition(prep, requiredCase)
-                  &&(!expectedValues.length||grammar.matchesPrepositionForm(expectedValues,prep));
+                const prepMatch=grammar.matchPrepositionBefore(tokens,np.start,requiredCase,expectedValues);
+                return Boolean(prepMatch);
               })
               .sort((left,right)=>Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex)||right.score-left.score);
             for(const selected of choices){
-              const prepText=String(tokens[selected.start-1]?.surface||tokens[selected.start-1]?.normalized||"");
+              const prepMatch=grammar.matchPrepositionBefore(tokens,selected.start,requiredCase,expectedValues);
+              const prepText=prepMatch?.text||"";
               const prep=grammar.mkPrep(prepText,requiredCase),pp=prep&&grammar.mkPP(prep,selected.tree);
               if(!pp)continue;
-              const nextConsumed=new Set(consumed);nextConsumed.add(selected.start-1);
+              const nextConsumed=new Set(consumed);if(prepMatch)for(let index=prepMatch.start;index<=prepMatch.end;index++)nextConsumed.add(index);
               for(let index=selected.start;index<=selected.end;index++)nextConsumed.add(index);
               await expand(frameIndex+1,[...complements,pp],nextConsumed);
 
@@ -709,12 +706,11 @@
             && ![...consumed].some(tokenIndex => overlaps(np, tokenIndex, tokenIndex)))
             .filter(np => {
               if (!frame.preposition) return true;
-              const prepIndex = np.start - 1, prep = normalize(tokens[prepIndex]?.normalized || tokens[prepIndex]?.surface);
-              const expected = (Array.isArray(frame.preposition) ? frame.preposition : [frame.preposition]).filter(Boolean).map(normalize);
-              const availablePreposition=prepIndex>=0&&!consumed.has(prepIndex)
-                &&(!subject||prepIndex<subject.start||prepIndex>subject.end);
-              return availablePreposition&&grammar.matchesPreposition(prep,requiredCase)
-                &&(!expected.length||grammar.matchesPrepositionForm(expected,prep));
+              const prepMatch=grammar.matchPrepositionBefore(tokens,np.start,requiredCase,frame.preposition);
+              const availablePreposition=prepMatch
+                &&Array.from({length:prepMatch.end-prepMatch.start+1},(_,offset)=>prepMatch.start+offset).every(index=>!consumed.has(index))
+                &&(!subject||prepMatch.end<subject.start||prepMatch.start>subject.end);
+              return Boolean(availablePreposition);
             })
             .sort((left,right)=>{
               const leftPrep=left.start-1,rightPrep=right.start-1;
@@ -725,7 +721,7 @@
           for (const selected of choices) {
             const nextConsumed = new Set(consumed);
             for (let index = selected.start; index <= selected.end; index++) nextConsumed.add(index);
-            if (frame.preposition) nextConsumed.add(selected.start - 1);
+            if(frame.preposition){const prepMatch=grammar.matchPrepositionBefore(tokens,selected.start,requiredCase,frame.preposition);if(prepMatch)for(let tokenIndex=prepMatch.start;tokenIndex<=prepMatch.end;tokenIndex++)nextConsumed.add(tokenIndex);}
             await expand(frameIndex + 1, [...complements, selected.tree], nextConsumed);
 
           }

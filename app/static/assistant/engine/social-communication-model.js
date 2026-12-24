@@ -103,6 +103,7 @@
     const raw = source?.submitted_source?.channel || source?.channel || source?.origin;
     if (raw === "conversation" || raw === "dialogue") return "dialogue";
     if (raw === "game_observation" || raw === "game-observation") return "game-observation";
+    if (raw === "preloaded_knowledge" || raw === "pre-entered-knowledge") return "pre-entered-knowledge";
     return null;
   }
 

@@ -307,6 +307,9 @@ class DialogueTurn(Base):
     role: Mapped[str] = mapped_column(String(12), nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     topic: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    act: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    social_rule_id: Mapped[str | None] = mapped_column(String(180), nullable=True)
+    social_step_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
 
 
@@ -316,6 +319,9 @@ class DialogueTurnPayload(BaseModel):
     role: Literal["user", "assistant"]
     text: str = Field(min_length=1, max_length=420)
     topic: str | None = Field(default=None, max_length=180)
+    act: str | None = Field(default=None, max_length=100)
+    social_rule_id: str | None = Field(default=None, max_length=180)
+    social_step_id: str | None = Field(default=None, max_length=100)
 
 
 @router.post("/dialogue-memory/turn", status_code=202)
@@ -325,7 +331,11 @@ def store_dialogue_turn(payload: DialogueTurnPayload, db: Session = Depends(get_
     if existing is None:
         db.add(DialogueTurn(
             id=payload.turn_id, session_id=payload.session_id, role=payload.role,
-            text=payload.text.strip(), topic=payload.topic, created_at=now_iso(),
+            text=payload.text.strip(), topic=payload.topic,
+            act=payload.act if payload.role == "assistant" else None,
+            social_rule_id=payload.social_rule_id if payload.role == "assistant" else None,
+            social_step_id=payload.social_step_id if payload.role == "assistant" else None,
+            created_at=now_iso(),
         ))
         db.flush()
         old_ids = db.scalars(
@@ -354,7 +364,9 @@ def restore_dialogue_memory(
     rows.reverse()
     return {"turns": [{
         "id": row.id, "role": row.role, "text": row.text,
-        "topic": row.topic, "created_at": row.created_at,
+        "topic": row.topic, "act": row.act,
+        "social_rule_id": row.social_rule_id, "social_step_id": row.social_step_id,
+        "created_at": row.created_at,
     } for row in rows]}
 
 

@@ -6,7 +6,7 @@
   const modules = [
     ["work-scheduler", "engine/work-scheduler.js?v=work-scheduler-1", "runtime"],
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
-    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-4-grammar-owned-preposition-validation", "language"],
+    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-5-knowledge-lexicon-refresh", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
     ["morphology-verbs", "engine/morphology-verbs.js?v=morphology-verbs-1", "language"],
     ["morphology-form-generator", "engine/morphology-form-generator.js?v=morphology-form-generator-2", "language"],
@@ -45,7 +45,7 @@
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-8-isolated-validation", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-3-sequence-progress", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-11-rule-response-act", "dialogue"],
-    ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-2-dialogue-vocabulary", "input"],
+    ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-3-knowledge-lexicon", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-3", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-candidate-ranking-3", "input"],
     ["ontology-loader", "engine/ontology-loader.js?v=ontology-loader-1", "knowledge"],

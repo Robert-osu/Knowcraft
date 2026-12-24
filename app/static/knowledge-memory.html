@@ -142,9 +142,17 @@ byId("knowledge-form").addEventListener("submit",async event=>{
       aliases:byId("aliases").value.split(",").map(x=>x.trim()).filter(Boolean),
       metadata:{created_via:"knowledge-memory-ui",origin_channel:channel}
     })});
+    const predicate=byId("predicate").value.trim();
+    const duplicate=(existing.facts||[]).find(item=>item.subject_id===node.id
+      &&item.predicate===predicate&&JSON.stringify(item.value)===JSON.stringify(value));
+    if(duplicate){
+      showStatus("save-status","Такое утверждение уже есть в памяти. ID факта: "+duplicate.id+
+        "\\nСтатус: "+duplicate.status+". Повторная запись не создана.");
+      return;
+    }
     const fact=await request(graph+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      logical_key:"curated:"+node.id+":"+byId("predicate").value.trim().toLowerCase()+":"+crypto.randomUUID(),
-      subject_id:node.id,predicate:byId("predicate").value.trim(),value,
+      logical_key:"curated:"+node.id+":"+predicate+":"+crypto.randomUUID(),
+      subject_id:node.id,predicate,value,
       status:"unverified",confidence:0,
       source:{origin:channel,channel,author:"user",reference:sourceDetails,type:"user-claim"},
       context:{notes:byId("context").value.trim(),entry_interface:"knowledge-memory"}
@@ -345,6 +353,124 @@ async function loadSocialRules(){
   }catch(error){showStatus("social-status","Не удалось загрузить список социальных правил: "+error.message);}
 }
 loadSocialRules();
+function attachFactEvidence(card,fact){
+  const host=document.createElement("div");host.className="results";
+  const title=document.createElement("strong");title.textContent="Проверка утверждения";
+  host.append(title);
+  if(fact.status!=="verified"){
+    const form=document.createElement("form");
+    const addField=(labelText,control)=>{
+      const label=document.createElement("label");label.textContent=labelText;
+      form.append(label,control);return control;
+    };
+    const sourceName=addField("Источник свидетельства",document.createElement("input"));
+    sourceName.required=true;sourceName.placeholder="Автор, документ или наблюдение";
+    const sourceRef=addField("Ссылка / устойчивый идентификатор",document.createElement("input"));
+    sourceRef.placeholder="URL или идентификатор источника";
+    const group=addField("Группа независимости",document.createElement("input"));
+    group.required=true;group.placeholder="Одна группа на общий первоисточник";
+    const summary=addField("Что подтверждает свидетельство",document.createElement("textarea"));
+    summary.required=true;
+    const directness=addField("Характер свидетельства",document.createElement("select"));
+    for(const [value,label] of [["direct_observation","Непосредственное наблюдение"],["measurement","Измерение"],["experiment","Эксперимент"],["firsthand_report","Сообщение очевидца"],["secondhand_report","Сообщение со слов другого человека"],["inference","Вывод / интерпретация"],["documented_source","Документированный источник"],["hearsay","Непроверенное сообщение"]]){
+      const option=document.createElement("option");option.value=value;option.textContent=label;directness.append(option);
+    }
+    const method=addField("Метод получения / проверки",document.createElement("input"));
+    method.required=true;method.placeholder="Как получено или проверено свидетельство";
+    const submit=document.createElement("button");submit.type="submit";submit.textContent="Добавить свидетельство";
+    form.append(submit);
+    form.addEventListener("submit",async event=>{
+      event.preventDefault();submit.disabled=true;
+      try{
+        await request(graph+"/facts/"+encodeURIComponent(fact.id)+"/evidence",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({
+            stance:"supports",strength:0,independence_group:group.value.trim(),
+            source:{type:"user-submitted-reference",name:sourceName.value.trim(),document_ref:sourceRef.value.trim()||null},
+            details:{summary:summary.value.trim(),directness:directness.value,method:method.value.trim()},
+            observed_at:new Date().toISOString()
+          })
+        });
+        await loadReview();
+      }catch(error){showStatus("search-status","Не удалось добавить свидетельство: "+error.message);}
+      finally{submit.disabled=false;}
+    });
+    host.append(form);
+  }
+  const review=document.createElement("div");review.className="results";host.append(review);
+  async function loadReview(){
+    review.replaceChildren();
+    try{
+      const reliability=await request(graph+"/facts/"+encodeURIComponent(fact.id)+"/reliability");
+      const direct=reliability.assessment?.direct_assessment||{};
+      const support=direct.support||{};
+      const summary=document.createElement("div");summary.className="meta";
+      summary.textContent="Независимых подтверждений: "+(support.independent_groups||0)+
+        " · оценка: "+(direct.reliability_label||"unknown")+
+        " · состояние: "+(direct.truth_state||"unknown");
+      review.append(summary);
+      for(const evidence of reliability.evidence_records||[]){
+        if(evidence.kind==="human_verification_reply")continue;
+        const row=document.createElement("div");row.className="item";
+        const description=document.createElement("div");description.textContent=
+          (evidence.source?.name||evidence.source?.document_ref||"Источник")+
+          " · "+evidence.stance+" · "+evidence.assessment_status;
+        const detail=document.createElement("div");detail.className="meta";
+        detail.textContent=evidence.details?.summary||"";
+        row.append(description,detail);
+        if(evidence.assessment_status==="pending"&&evidence.id&&fact.status!=="verified"){
+          const strength=document.createElement("input");strength.type="number";strength.min="0";strength.max="1";strength.step="0.05";strength.value=String(evidence.strength??0.5);
+          const strengthLabel=document.createElement("label");strengthLabel.textContent="Сила свидетельства (0–1)";
+          row.append(strengthLabel,strength);
+          for(const decision of ["accepted","rejected"]){
+            const button=document.createElement("button");button.type="button";
+            button.textContent=decision==="accepted"?"Принять свидетельство":"Отклонить свидетельство";
+            button.addEventListener("click",async()=>{
+              button.disabled=true;
+              try{
+                await request(graph+"/evidence/"+encodeURIComponent(evidence.id)+"/review",{
+                  method:"POST",headers:{"Content-Type":"application/json"},
+                  body:JSON.stringify({
+                    assessment_status:decision,
+                    strength:decision==="accepted"?Number(strength.value):evidence.strength,
+                    rationale:"Ручная оценка свидетельства в интерфейсе памяти Комплекса.",
+                    reviewer:"local-user-review"
+                  })
+                });
+                await loadReview();
+              }catch(error){showStatus("search-status","Не удалось оценить свидетельство: "+error.message);button.disabled=false;}
+            });
+            row.append(button);
+          }
+        }
+        review.append(row);
+      }
+      const canVerify=fact.status==="unverified"&&direct.truth_state==="supported"
+        &&Number(support.independent_groups||0)>=2&&Number(direct.reliability_level||0)>=3&&!direct.review_due;
+      if(canVerify){
+        const verify=document.createElement("button");verify.type="button";verify.textContent="Подтвердить факт";
+        verify.addEventListener("click",async()=>{
+          verify.disabled=true;
+          try{
+            await request(graph+"/facts/"+encodeURIComponent(fact.id)+"/verify",{
+              method:"POST",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({reviewer:"local-user-review",rationale:"Факт прошёл проверку независимых принятых свидетельств."})
+            });
+            window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated"));
+            showStatus("search-status","Факт подтверждён и может использоваться Комплексом.");
+            await loadReview();
+          }catch(error){showStatus("search-status","Факт пока нельзя подтвердить: "+error.message);verify.disabled=false;}
+        });
+        review.append(verify);
+      }
+    }catch(error){
+      const message=document.createElement("div");message.className="meta";
+      message.textContent="Оценка свидетельств недоступна: "+error.message;review.append(message);
+    }
+  }
+  card.append(host);
+  loadReview();
+}
 byId("search-form").addEventListener("submit",async event=>{
   event.preventDefault();const button=byId("search");button.disabled=true;
   showStatus("search-status","Ищу…");byId("results").replaceChildren();
@@ -359,9 +485,9 @@ byId("search-form").addEventListener("submit",async event=>{
       const badge=document.createElement("span");badge.className="pill";badge.textContent=fact.status||"unknown";
       const value=document.createElement("div");value.textContent=typeof fact.value==="string"?fact.value:JSON.stringify(fact.value);
       const meta=document.createElement("div");meta.className="meta";meta.textContent="Источник: "+JSON.stringify(fact.source||{})+" · "+(fact.recorded_at||"");
-      card.append(title,badge,value,meta);byId("results").append(card);
+      card.append(title,badge,value,meta);attachFactEvidence(card,fact);byId("results").append(card);
     }
-    if(!data.facts.length){const empty=document.createElement("p");empty.textContent="Для этой сущности пока не найдено утверждений.";byId("results").append(empty);}
+    if(!data.facts.length){const empty=document.createElement("p");empty.textContent=(data.matched_nodes||[]).length?"Сущности найдены, но утверждений для них пока нет.":"В графе не найдены совпадающие сущности или утверждения.";byId("results").append(empty);}
   }catch(error){showStatus("search-status","Поиск не выполнен: "+error.message);}
   finally{button.disabled=false;}
 });

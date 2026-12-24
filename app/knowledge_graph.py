@@ -3487,10 +3487,26 @@ def load_argumentation_history(
     }
 
 
+GRAPH_QUERY_STOP_WORDS = {
+    "а", "без", "бы", "в", "во", "для", "до", "же", "за", "и", "из", "или",
+    "к", "ко", "ли", "на", "над", "не", "но", "о", "об", "обо", "от", "по",
+    "под", "при", "про", "с", "со", "у", "через", "что", "чем", "как", "где",
+    "когда", "кто", "какой", "какая", "какое", "какие", "почему", "зачем",
+    "ты", "вы", "мне", "нам", "тебе", "вас", "есть", "знаешь", "знаю", "знает",
+    "знаете", "знают", "расскажи", "рассказать", "рассказывать", "скажи",
+}
+
+
+def normalize_graph_query_terms(value: str) -> list[str]:
+    """Extract meaningful label tokens from a natural-language question."""
+    normalized = str(value or "").casefold().replace("ё", "е")
+    tokens = re.findall(r"[a-zа-я0-9]+", normalized, flags=re.IGNORECASE)
+    return [token for token in tokens if len(token) > 1 and token not in GRAPH_QUERY_STOP_WORDS]
+
+
 @router.post("/query")
 def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
-    query = payload.query.casefold().strip()
-    terms = [term for term in query.split() if len(term) > 1]
+    terms = normalize_graph_query_terms(payload.query)
     if not terms:
         return {"query": payload.query, "facts": [], "relations": [], "matched_nodes": []}
     nodes = db.scalars(select(GraphNode)).all()

@@ -65,6 +65,18 @@ const storedRules = [
     source: { channel: "dialogue", author: "check" }
   },
   {
+    id: "malformed-social-fact",
+    status: "verified",
+    rule: {
+      ...persistentRule,
+      id: "malformed-social-rule",
+      steps: persistentRule.steps.map((step, index) => index === 1
+        ? { ...step, when: { ...step.when, afterAssistantStep: "missing-step" } }
+        : step)
+    },
+    source: { channel: "game-observation", author: "check" }
+  },
+  {
     id: "unverified-social-fact",
     status: "unverified",
     rule: { ...persistentRule, id: "must-not-load" },
@@ -112,6 +124,10 @@ async function main() {
   assert.ok(catalog.rules.some(rule => rule.id === "check-meeting-sequence"));
   assert.ok(!catalog.rules.some(rule => rule.id === "must-not-load"),
     "unverified social rules must never enter the active catalog");
+  assert.ok(!catalog.rules.some(rule => rule.id === "malformed-social-rule"),
+    "one malformed verified rule must be isolated rather than disabling the catalog");
+  assert.ok(catalog.rules.some(rule => rule.id === "greeting-reciprocity"),
+    "the curated baseline must remain available when a stored rule is malformed");
 
   const first = await model.infer({ speechAct: "Greeting", context: {} });
   const blockedByContext = await model.infer({

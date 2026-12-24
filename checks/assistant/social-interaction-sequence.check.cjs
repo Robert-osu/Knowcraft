@@ -78,15 +78,15 @@ for (const relative of [
 }
 
 const context = {
-  window: { KnowcraftAssistant: {}, addEventListener() {} },
+  window: {
+    KnowcraftAssistant: {
+      knowledgeService: { loadVerifiedLogicalRules: async () => storedRules }
+    },
+    addEventListener() {}
+  },
   console,
   Promise, Set, Map, Object, Array, String, Number, RegExp, JSON,
-  fetch: async url => ({
-    ok: true,
-    json: async () => String(url).includes("/api/knowledge-graph/rules")
-      ? { rules: storedRules }
-      : staticCatalog
-  })
+  fetch: async () => ({ ok: true, json: async () => staticCatalog })
 };
 const filename = path.join("app/static/assistant/engine/social-communication-model.js");
 vm.runInNewContext(fs.readFileSync(filename, "utf8"), context, { filename });

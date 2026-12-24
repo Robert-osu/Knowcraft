@@ -16,6 +16,7 @@
   let activeGameActivityId = null;
   let activeGameTaskKey = null;
   let activeGameActivityPromise = null;
+  const activityWrites = new Map();
 
   function clean(value, limit = 300) {
     return String(value == null ? "" : value).replace(/\s+/g, " ").trim().slice(0, limit);
@@ -253,7 +254,7 @@
   }
 
   function makeActivityEventId(activityId, eventType) {
-    return clean(activityId, 64) + ":" + clean(eventType, 48) + ":" + Date.now() + ":" + (++sequence);
+    return clean(activityId, 64) + ":" + clean(eventType, 24) + ":" + Date.now() + ":" + (++sequence);
   }
   async function startActivity(payload) {
     const response = await fetch("/api/assistant/activities", {
@@ -263,8 +264,17 @@
     if (!response.ok) { const detail = await response.json().catch(() => ({})); throw new Error(detail.detail || "Не удалось сохранить начало деятельности."); }
     return (await response.json()).activity;
   }
-  async function recordActivityEvent(activityId, eventType, payload = {}) {
-    if (!activityId) return null;
+  function recordActivityEvent(activityId, eventType, payload = {}) {
+    if (!activityId) return Promise.resolve(null);
+    // Preserve event order even when progress and completion arrive together.
+    const previous = activityWrites.get(activityId) || Promise.resolve();
+    const write = previous.catch(() => null).then(() => sendActivityEvent(activityId, eventType, payload));
+    activityWrites.set(activityId, write);
+    const cleanup = () => { if (activityWrites.get(activityId) === write) activityWrites.delete(activityId); };
+    write.then(cleanup, cleanup);
+    return write;
+  }
+  async function sendActivityEvent(activityId, eventType, payload) {
     const response = await fetch("/api/assistant/activities/" + encodeURIComponent(activityId) + "/events", {
       method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

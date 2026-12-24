@@ -181,7 +181,9 @@
     if (socialInference?.status === "matched") actionSequence.push({
       step: actionSequence.length + 1, kind: "communicative-response",
       action: socialInference.action, goal: socialInference.goal, responseAct: socialInference.responseAct,
-      ruleIds: [socialInference.ruleId], status: "selected",
+      ruleIds: [socialInference.ruleId], sequenceStepId: socialInference.stepId || null,
+      sequenceStepIndex: Number.isInteger(socialInference.stepIndex) ? socialInference.stepIndex : null,
+      sequenceLength: socialInference.sequenceLength || 1, status: "selected",
       provenance: {
         channel: socialInference.provenance?.channel || "pre-entered-knowledge",
         sourceId: socialInference.provenance?.sourceId || socialInference.ruleId,

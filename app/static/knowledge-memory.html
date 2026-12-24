@@ -78,16 +78,19 @@ byId("knowledge-form").addEventListener("submit",async event=>{
     const name=byId("entity").value.trim();
     let value;
     try{value=JSON.parse(byId("value").value);}catch{throw new Error("Значение должно быть корректным JSON. Для текста используй кавычки.");}
-    const nodeId=makeId(name);
     const channel=byId("channel").value;
     const sourceDetails=byId("source").value.trim();
-    const node=await request(graph+"/nodes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      id:nodeId,node_type:byId("node-type").value,name,
+    const existing=await request(graph+"/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      query:name,limit:60,depth:0,include_unverified:true
+    })});
+    const exact=(existing.matched_nodes||[]).find(item=>String(item.name||"").trim().toLocaleLowerCase("ru")===name.toLocaleLowerCase("ru"));
+    const node=exact?{id:exact.id}:await request(graph+"/nodes",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      id:makeId(name),node_type:byId("node-type").value,name,
       aliases:byId("aliases").value.split(",").map(x=>x.trim()).filter(Boolean),
       metadata:{created_via:"knowledge-memory-ui",origin_channel:channel}
     })});
     const fact=await request(graph+"/facts",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
-      logical_key:"curated:"+nodeId+":"+byId("predicate").value.trim().toLowerCase(),
+      logical_key:"curated:"+node.id+":"+byId("predicate").value.trim().toLowerCase()+":"+crypto.randomUUID(),
       subject_id:node.id,predicate:byId("predicate").value.trim(),value,
       status:"unverified",confidence:0,
       source:{origin:channel,channel,author:"user",reference:sourceDetails,type:"user-claim"},

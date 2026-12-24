@@ -251,12 +251,13 @@ async function loadSocialRules(){
       const sourceInput=document.createElement("input");sourceInput.required=true;sourceInput.placeholder="Название источника или наблюдения";
       const referenceLabel=document.createElement("label");referenceLabel.textContent="Ссылка / идентификатор источника";
       const referenceInput=document.createElement("input");referenceInput.placeholder="URL или устойчивый идентификатор";
-      const groupLabel=document.createElement("label");groupLabel.textContent="Группа независимости";
+      const groupLabel=document.createElement("label");groupLabel.textContent="Группа независимости (одна группа на общий первоисточник)";
       const groupInput=document.createElement("input");groupInput.required=true;groupInput.placeholder="Например, source:book-1";
       const detailsLabel=document.createElement("label");detailsLabel.textContent="Что именно подтверждает источник";
       const detailsInput=document.createElement("textarea");detailsInput.required=true;detailsInput.placeholder="Кратко опиши свидетельство и способ его получения.";
       const directnessLabel=document.createElement("label");directnessLabel.textContent="Характер свидетельства";
-      const directnessInput=document.createElement("select");
+      const directnessInput=document.createElement("select");directnessInput.required=true;
+      const directnessPlaceholder=document.createElement("option");directnessPlaceholder.value="";directnessPlaceholder.textContent="Выбери характер свидетельства";directnessPlaceholder.disabled=true;directnessPlaceholder.selected=true;directnessInput.append(directnessPlaceholder);
       for(const [value,label] of [["direct_observation","Непосредственное наблюдение"],["measurement","Измерение"],["experiment","Эксперимент"],["firsthand_report","Сообщение очевидца"],["secondhand_report","Сообщение со слов другого человека"],["inference","Вывод / интерпретация"],["hearsay","Непроверенное сообщение"]]){
         const option=document.createElement("option");option.value=value;option.textContent=label;directnessInput.append(option);
       }

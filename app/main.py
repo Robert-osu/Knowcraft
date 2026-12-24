@@ -117,6 +117,11 @@ class SubjectCreate(BaseModel):
         return value.strip()
 
 
+@app.get("/knowledge-memory", include_in_schema=False)
+def knowledge_memory_page():
+    return FileResponse(BASE_DIR / "static" / "knowledge-memory.html")
+
+
 @app.get("/game", include_in_schema=False)
 def standalone_game():
     return FileResponse(BASE_DIR / "static" / "game.html")

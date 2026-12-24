@@ -27,18 +27,6 @@
     const phrase = normalize(value);
     return /^(а )?(что ты можешь рассказать|что можешь рассказать|о чем ты можешь рассказать|что ты знаешь|что ты умеешь|что ты можешь|чем ты можешь помочь|чем можешь помочь|какой помощи ты можешь оказать|какой помощи|какая помощь|какую помощь ты можешь оказать|какую помощь|в чем ты можешь помочь|в чем можешь помочь|с чем ты можешь помочь|с чем можешь помочь|чем именно ты можешь помочь|чем именно можешь помочь|какие у тебя возможности|какие темы ты знаешь)$/.test(phrase);
   }
-  function isAssistantActivityRequest(tokens = [], discourse = null) {
-    if (discourse?.speechAct !== "Question" || discourse?.questionWord !== "что") return false;
-    return (Array.isArray(tokens) ? tokens : []).some(token =>
-      (token.candidates || []).some(candidate => {
-        if (candidate.partOfSpeech !== "verb" || candidate.lemma !== "делать") return false;
-        const features = candidate.features || {};
-        const variants = Array.isArray(features.variants) && features.variants.length ? features.variants : [features];
-        return variants.some(item => item.person === 2 && item.number === "singular" && item.tense === "present");
-      })
-    );
-  }
-
   function matchesAssistantCapabilitiesRequest(value, tokens = []) {
     if (isAssistantCapabilitiesRequest(value)) return true;
     const text = normalize(value);
@@ -76,7 +64,6 @@
   function resolve({ text, tokens = [], discourse = null } = {}) {
     const summaryRequest = isConversationSummaryRequest(text);
     const capabilitiesRequest = !summaryRequest && matchesAssistantCapabilitiesRequest(text, tokens);
-    const activityRequest = !summaryRequest && !capabilitiesRequest && isAssistantActivityRequest(tokens, discourse);
     const normalized = normalize(text);
     const verificationSkip = /^(?:пропустить|не хочу отвечать|позже|отмена)$/.test(normalized);
     const verificationUnclear = /(?:^| )(?:по моему опыту|на практике|я видел|я наблюдал|я проверял|я пробовал|кажется|вроде|не уверен|не знаю)(?:$| )/.test(normalized);
@@ -86,8 +73,7 @@
       : verificationUnclear ? "verification_prompt_unclear" : null;
     return Object.freeze({
       type: summaryRequest ? "conversation_summary_request"
-        : capabilitiesRequest ? "assistant_capabilities_request"
-          : activityRequest ? "assistant_activity_request" : null,
+        : capabilitiesRequest ? "assistant_capabilities_request" : null,
       verificationReply,
       liveViewCountQuestion: classifyLiveViewCountQuestion(text, discourse),
       unverifiedDisclosureConsent: classifyUnverifiedDisclosureConsent(text, discourse),
@@ -100,7 +86,6 @@
     isConversationSummaryRequest,
     isSubstantiveConversationMessage,
     isAssistantCapabilitiesRequest,
-    isAssistantActivityRequest,
     matchesAssistantCapabilitiesRequest,
     classifyLiveViewCountQuestion,
     classifyUnverifiedDisclosureConsent

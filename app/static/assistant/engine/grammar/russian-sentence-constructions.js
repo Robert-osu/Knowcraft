@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  root.createRussianSentenceConstructions = ({ node, normalizeFeatures, mergeFeatures, mkV, mkVP, mkVPSlashPrep, mkSlashV2a, mkComplSlash, interpretAdverbialClause, matchesShortParticipleAgreement }) => {
+  root.createRussianSentenceConstructions = ({ node, normalizeFeatures, mergeFeatures, mkPron, mkNP, mkV, mkVP, mkVPSlashPrep, mkSlashV2a, mkComplSlash, interpretAdverbialClause, matchesShortParticipleAgreement }) => {
   const GF_TENSES = Object.freeze({ TPres: "present", TPast: "past", TFut: "future", TCond: "conditional" });
   function mkTense(name) { return Object.prototype.hasOwnProperty.call(GF_TENSES,name) ? node("Tense",{name,tense:GF_TENSES[name]}) : null; }
   function mkAnteriority(name) { return ["ASimul","AAnter"].includes(name) ? node("Ant",{name,anteriority:name==="AAnter"?"anterior":"simultaneous"}) : null; }
@@ -34,6 +34,22 @@
     
   function mkImpersCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"impersonal"}) ? node("Cl",{idiom:"impersonal",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:3,number:"singular",gender:"neuter"})}) : null; }
   function mkGenericCl(vp) { return vp?.category==="VP"&&validateGerundControl(vp,null,{idiom:"generic"}) ? node("Cl",{idiom:"generic",subject:null,predicate:vp,features:mergeFeatures(vp.features,{person:2,number:"singular",gender:"masculine"})}) : null; }
+  function mkImplicitSubject(features = {}) {
+    const person = Number(features.person || 3);
+    const number = features.number || "singular";
+    const gender = features.gender || "masculine";
+    const lemma = number === "plural"
+      ? (person === 1 ? "мы" : person === 2 ? "вы" : "они")
+      : person === 1 ? "я" : person === 2 ? "ты"
+        : gender === "feminine" ? "она" : gender === "neuter" ? "оно" : "он";
+    const pronoun = mkPron(lemma);
+    const subject = pronoun && mkNP(pronoun, { grammaticalCase: "nominative" });
+    return subject ? node("NP", {
+      ...subject,
+      implicitSubject: true,
+      implicitSubjectSource: "finite-verb-agreement"
+    }) : null;
+  }
   function mkProgrVP(vp) { return vp?.category==="VP" ? node("VP",{...vp,progressive:true,progressiveStrategy:"russian-imperfective-present"}) : null; }
   function mkPrepNP(preposition, nounPhrase) {
     if (preposition?.category !== "Prep" || nounPhrase?.category !== "NP") return null;
@@ -323,7 +339,7 @@
 
     return Object.freeze({
       mkTense, mkAnteriority, mkTTAnt, mkPolarity,
-      mkImpersCl, mkGenericCl, mkCleftNP, mkCleftAdv,
+      mkImpersCl, mkGenericCl, mkImplicitSubject, mkCleftNP, mkCleftAdv,
       mkExistNP, mkExistNPAdv, mkProgrVP,
       mkPassV2, mkReflVP, mkUseCopula, mkUseComp,
       mkPrepNP, mkSubj, mkSubjS, mkEmbedS, mkEmbedVP, sentenceFeatures, applyClauseFeatures, applyClauseAdverbials, mkImpVP, mkPredSCVP, mkUseCl, mkSSubjS, mkSlashVP, mkSlashPrep, buildEmbeddedSlashSentence, mkSlashVS, mkUseSlash, gerundsInPredicate, sameSyntacticSubject, validateGerundControl, scoreSubjectPredicateAgreement, mkCl, mkS

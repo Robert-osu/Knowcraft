@@ -42,6 +42,26 @@
           const polarity = grammar.mkPolarity("PPos");
           return temp && polarity ? { temp, polarity } : null;
         };
+        const makeImplicitSubject = reading => {
+          const features = reading?.features || {};
+          const tree = grammar.mkImplicitSubject?.(features) || null;
+          const lemma = tree?.pronoun?.lemma || null;
+          return tree && lemma ? {
+            tree, start: -1, end: -1, grammaticalCase: "nominative",
+            agreement: agreementScore({ tree }, features), implicit: true, lemma
+          } : null;
+        };
+        const subjectCandidatesForReading = (reading, verbIndex) => {
+          const explicit = nps.filter(np => np.grammaticalCase === "nominative")
+            .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
+            .filter(np => np.agreement > -1)
+            .sort((left, right) => right.agreement - left.agreement
+              || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
+          return explicit.length ? explicit : [makeImplicitSubject(reading)].filter(Boolean);
+        };
+        const subjectRole = subject => subject.implicit
+          ? { role: "implicit-subject", tokenStart: -1, tokenEnd: -1, lemma: subject.lemma }
+          : { role: "subject", tokenStart: subject.start, tokenEnd: subject.end };
         const prepositionalWh = PREPOSITIONAL_WH[first + " " + second];
         const interrogativeAdverb = prepositionalWh
           ? grammar.mkPrepIP(grammar.mkPrep(prepositionalWh[0], prepositionalWh[2]),
@@ -304,12 +324,8 @@
 
               }
               if(!subjects.length){
-                const features=reading.features||{},person=Number(features.person||3),number=features.number||"singular";
-                const gender=features.gender||"masculine";
-                const pronounLemma=number==="plural"?(person===1?"мы":person===2?"вы":"они")
-                  :person===1?"я":person===2?"ты":gender==="feminine"?"она":gender==="neuter"?"оно":"он";
-                const pronoun=grammar.mkPron(pronounLemma);
-                const subjectTree=pronoun&&grammar.mkNP(pronoun,{grammaticalCase:"nominative"});
+                const implicitSubject = makeImplicitSubject(reading);
+                const subjectTree = implicitSubject?.tree || null;
                 const vpResults=subjectTree?await parseVerbFrames(reading,verbIndex,lattice,tokens,candidateSets,nps,null,grammar,morphology,options):[];
                 for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
                   const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subjectTree,vpResult.tree);
@@ -319,14 +335,14 @@
                   const tree=question&&tense&&polarity?grammar.mkUseQCl(tense.temp,polarity,question):null;
                   if(!tree)continue;
                   const ordered=[...vpResult.consumed].sort((a,b)=>a-b);
-                  const key=readingIdentity(reading)+"|polar-implicit|"+verbIndex+"|"+pronounLemma+"|"+ordered.join(",");
+                  const key=readingIdentity(reading)+"|polar-implicit|"+verbIndex+"|"+implicitSubject.lemma+"|"+ordered.join(",");
                   if(seen.has(key))continue;seen.add(key);
                   const unconsumed=tokens.map((_,index)=>index).filter(index=>!vpResult.consumed.has(index));
                   const surface=await realizeStructure(tree);
                   results.push({
-                    id:"polar-question-implicit-"+verbIndex+"-"+pronounLemma+"-"+candidateIndex,
+                    id:"polar-question-implicit-"+verbIndex+"-"+implicitSubject.lemma+"-"+candidateIndex,
                     score:vpResult.consumed.size/tokens.length,tree,surface:surface||null,
-                    roles:[{role:"implicit-subject",tokenStart:-1,tokenEnd:-1,lemma:pronounLemma},
+                    roles:[{role:"implicit-subject",tokenStart:-1,tokenEnd:-1,lemma:implicitSubject.lemma},
                       {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
                       ...[...vpResult.consumed].filter(index=>index!==verbIndex).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
                     consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed
@@ -367,11 +383,7 @@
                 if (gapIndex >= 0 && frames.length === 2) {
                   const otherFrame = frames[gapIndex === 0 ? 1 : 0];
                   if (!otherFrame.preposition) {
-                    const subjects = nps.filter(np => np.grammaticalCase === "nominative")
-                      .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
-                      .filter(np => np.agreement > -1)
-                      .sort((left, right) => right.agreement - left.agreement
-                        || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
+                    const subjects = subjectCandidatesForReading(reading, verbIndex);
                     for (const subject of subjects) {
                       const otherNps = nps.filter(np => grammar.matchesVerbComplementFrame(otherFrame,np.tree)
                         && !overlaps(np, subject.start, subject.end))
@@ -386,13 +398,15 @@
                         const tree = question && tense
                           ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
                         const consumed = new Set([0, verbIndex]);
-                        for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+                        if (subject.start >= 0) {
+                  for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+                }
                         for (let index = other.start; index <= other.end; index++) consumed.add(index);
                         await addResult("wh-v3-" + first + "-" + verbIndex + "-" + subject.start + "-" + other.start,
                           verbIndex, reading, tree, consumed, [
                             { role: "wh-object", tokenStart: 0, tokenEnd: 0 },
                             { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
-                            { role: "subject", tokenStart: subject.start, tokenEnd: subject.end },
+                            subjectRole(subject),
                             { role: "explicit-complement", tokenStart: other.start, tokenEnd: other.end }
                           ]);
 
@@ -406,23 +420,21 @@
               if (verb?.category !== "V2") continue;
               const slash = grammar.mkSlashV2a(verb);
               if (!slash) continue;
-              const subjects = nps.filter(np => np.grammaticalCase === "nominative")
-                .map(np => ({ ...np, agreement: agreementScore(np, reading.features) }))
-                .filter(np => np.agreement > -1)
-                .sort((left, right) => right.agreement - left.agreement
-                  || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex));
+              const subjects = subjectCandidatesForReading(reading, verbIndex);
               for (const subject of subjects) {
                 const clauseSlash = grammar.mkSlashVP(subject.tree, slash);
                 const question = clauseSlash && grammar.mkQuestSlash(ip, clauseSlash);
                 const tense = tenseAndPolarity(reading.features);
                 const tree = question && tense ? grammar.mkUseQCl(tense.temp, tense.polarity, question) : null;
                 const consumed = new Set([0, verbIndex]);
-                for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+                if (subject.start >= 0) {
+                          for (let index = subject.start; index <= subject.end; index++) consumed.add(index);
+                        }
                 await addResult("wh-object-" + first + "-" + verbIndex + "-" + subject.start,
                   verbIndex, reading, tree, consumed, [
                     { role: "wh-object", tokenStart: 0, tokenEnd: 0 },
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex },
-                    { role: "subject", tokenStart: subject.start, tokenEnd: subject.end }
+                    subjectRole(subject)
                   ]);
 
               }

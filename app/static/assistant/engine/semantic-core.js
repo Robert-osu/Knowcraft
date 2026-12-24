@@ -124,11 +124,10 @@
       previousAssistant, latestTurn, pendingPrompt, pendingPromptResponse, topicReturn, intent
     } = discourseAnalysis;
     const dialogueIntent = semanticDialogueIntents.resolve({ text, tokens, discourse });
-    const assistantDialogueRequest = ["assistant_capabilities_request", "assistant_activity_request"].includes(dialogueIntent.type);
-    const intentForDialogue = assistantDialogueRequest
+    const intentForDialogue = dialogueIntent.type === "assistant_capabilities_request"
       ? {
           ...intent,
-          id: dialogueIntent.type === "assistant_activity_request" ? "dialogue:assistant-activity" : "dialogue:assistant-capabilities",
+          id: "dialogue:assistant-capabilities",
           status: "resolved",
           action: "generate_communicative_response",
           predicate: { lemma: "describe", partOfSpeech: "dialogue-act" },

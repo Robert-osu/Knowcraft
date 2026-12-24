@@ -15,6 +15,7 @@
         const roles = [];
         const canonicalRole = role => ({
           "wh-subject": "subject",
+          "implicit-subject": "subject",
           "wh-object": "object",
           "relative-object": "object"
         }[role] || role);
@@ -22,6 +23,15 @@
           const role = canonicalRole(raw.role);
           if (!["subject", "predicate", "object"].includes(role)) continue;
           const start = Number(raw.tokenStart), end = Number(raw.tokenEnd);
+          if (raw.role === "implicit-subject" && start === -1 && end === -1) {
+            const lemma = raw.lemma
+              ? String(raw.lemma).toLocaleLowerCase("ru").replace(/ё/g, "е") : null;
+            if (lemma) roles.push({
+              role: "subject", lemma, tokenStart: -1, tokenEnd: -1,
+              grammaticalCase: "nominative", surface: null, sourceSpan: null, implicit: true
+            });
+            continue;
+          }
           if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start) continue;
           const indexes = [];
           for (let index = start; index <= end; index++) indexes.push(index);

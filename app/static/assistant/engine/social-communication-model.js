@@ -5,7 +5,6 @@
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const assetUrl = "/static/assistant/knowledge/social-communication-rules-ru.json";
-  const graphRulesUrl = "/api/knowledge-graph/rules?verified_only=true";
   const allowedChannels = new Set(["pre-entered-knowledge", "dialogue", "game-observation"]);
   const allowedRecordTypes = new Set(["rule"]);
   const contextOperators = new Set(["equals", "oneOf", "exists", "includes"]);
@@ -136,10 +135,11 @@
         const base = await staticResponse.json();
         let storedRules = [];
         try {
-          const response = await fetch(graphRulesUrl, { credentials: "same-origin" });
-          if (!response.ok) throw new Error("Verified social rules unavailable: " + response.status);
-          const payload = await response.json();
-          storedRules = (Array.isArray(payload.rules) ? payload.rules : [])
+          if (typeof root.knowledgeService?.loadVerifiedLogicalRules !== "function") {
+            throw new Error("Knowledge Service is not available.");
+          }
+          const records = await root.knowledgeService.loadVerifiedLogicalRules();
+          storedRules = (Array.isArray(records) ? records : [])
             .map(normalizeStoredRule).filter(Boolean);
         } catch (error) {
           console.warn("[Knowcraft social communication] Persistent rules unavailable; using curated baseline only.", error);

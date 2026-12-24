@@ -53,13 +53,35 @@ textarea{min-height:76px;resize:vertical}button{border:1px solid var(--cyan);bac
 </div>
 <div class="row">
 <div><label for="social-goal">Цель общения</label><input id="social-goal" required maxlength="100" value="maintain-social-contact"></div>
-<div><label for="social-act">Речевой акт ответа</label><input id="social-act" required maxlength="100" value="reciprocal-greeting"></div>
+<div><label for="social-act">Речевой акт ответа</label><select id="social-act" required>
+<option value="reciprocal-greeting">Ответное приветствие</option>
+<option value="gratitude-response">Ответ на благодарность</option>
+<option value="reciprocal-farewell">Ответное прощание</option>
+<option value="acknowledgement-response">Подтверждение / принятие сообщения</option>
+<option value="agreement-response">Ответ на согласие</option>
+<option value="objection-response">Ответ на возражение</option>
+<option value="correction-response">Ответ на исправление</option>
+<option value="clarification-response">Ответ на уточнение</option>
+<option value="topic-change-response">Реакция на смену темы</option>
+<option value="continuation-response">Продолжение темы</option>
+</select></div>
 </div>
 <label for="social-followup">Следующий речевой акт собеседника (необязательно)</label>
 <select id="social-followup"><option value="">Без второго шага</option><option value="Statement">Сообщение</option><option value="Question">Вопрос</option><option value="Agreement">Согласие</option><option value="Greeting">Приветствие</option><option value="Clarification">Уточнение</option><option value="Continuation">Продолжение темы</option></select>
 <div class="row">
 <div><label for="social-followup-action">Действие на следующем шаге</label><input id="social-followup-action" maxlength="100" value="acknowledge-and-continue"></div>
-<div><label for="social-followup-response">Речевой акт следующего ответа</label><input id="social-followup-response" maxlength="100" value="acknowledgement-response"></div>
+<div><label for="social-followup-response">Речевой акт следующего ответа</label><select id="social-followup-response" >
+<option value="reciprocal-greeting">Ответное приветствие</option>
+<option value="gratitude-response">Ответ на благодарность</option>
+<option value="reciprocal-farewell">Ответное прощание</option>
+<option value="acknowledgement-response">Подтверждение / принятие сообщения</option>
+<option value="agreement-response">Ответ на согласие</option>
+<option value="objection-response">Ответ на возражение</option>
+<option value="correction-response">Ответ на исправление</option>
+<option value="clarification-response">Ответ на уточнение</option>
+<option value="topic-change-response">Реакция на смену темы</option>
+<option value="continuation-response">Продолжение темы</option>
+</select></div>
 </div>
 <label for="social-rationale">Почему это уместно и при каких обстоятельствах</label><textarea id="social-rationale" required placeholder="Например: при начале встречи приветствие обычно поддерживает контакт; после ответа можно продолжить разговор, если собеседник не показывает нежелание общаться."></textarea>
 <label for="social-channel">Происхождение правила</label><select id="social-channel"><option value="pre-entered-knowledge">Заранее внесённое знание</option><option value="dialogue">Диалог</option><option value="game-observation">Игровое наблюдение</option></select>

@@ -736,7 +736,13 @@ function bindTaskPrompt(turn, act) {
     if (metadata.onceKey) onceKeys.add(metadata.onceKey);
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;
-    const turn = { role, text: value, topic: metadata.topic || currentTopic || null, timestamp: ++sequence, createdAt: new Date().toISOString() };
+    const turn = {
+      role, text: value, topic: metadata.topic || currentTopic || null,
+      timestamp: ++sequence, createdAt: new Date().toISOString(),
+      ...(role === "assistant" && metadata.act ? { act: metadata.act } : {}),
+      ...(role === "assistant" && metadata.socialRuleId ? { socialRuleId: metadata.socialRuleId } : {}),
+      ...(role === "assistant" && metadata.socialStepId ? { socialStepId: metadata.socialStepId } : {})
+    };
     turn.id = persistTurn(turn);
     turns.push(turn);
     if (role === "user" && pendingPrompt && lastAssistantAct?.timestamp === pendingPrompt.turnTimestamp) {
@@ -751,7 +757,7 @@ function bindTaskPrompt(turn, act) {
       }
       const act = metadata.act || (/можешь спросить|могу (подсказать|рассказать)|давай поговорим/i.test(value)
         ? "offer" : /\?\s*$/.test(value) ? "question" : "answer");
-      lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp };
+      lastAssistantAct = { act, text: value, topic: metadata.topic || currentTopic, timestamp: turn.timestamp, socialRuleId: metadata.socialRuleId || null, socialStepId: metadata.socialStepId || null };
       if (act === "question") bindTaskPrompt(turn, lastAssistantAct);
       finishDialogueActivity(turn, { act }).catch(() => {});
     }

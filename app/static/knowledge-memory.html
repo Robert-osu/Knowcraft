@@ -32,7 +32,7 @@ textarea{min-height:76px;resize:vertical}button{border:1px solid var(--cyan);bac
 <div><label for="aliases">Алиасы (через запятую)</label><input id="aliases" placeholder="другое название"></div>
 </div>
 <label for="predicate">Свойство / отношение</label><input id="predicate" required maxlength="160" placeholder="Например, height">
-<label for="value">Значение (JSON)</label><textarea id="value" required placeholder='{"value":18,"unit":"метров"}'></textarea>
+<label for="value">Значение (JSON)</label><textarea id="value" required placeholder='{"value":18,"unit":"метров","unit_lemma":"метр"}'></textarea>
 <p class="hint">Можно указать число, строку, логическое значение или JSON-объект. Для чисел с единицами используйте объект value/unit.</p>
 <label for="channel">Канал происхождения</label><select id="channel"><option value="preloaded_knowledge">Заранее внесённое знание</option><option value="conversation">Диалог</option><option value="game_observation">Игровое наблюдение</option></select>
 <label for="source">Источник / автор / ссылка на первичный материал</label><input id="source" maxlength="500" placeholder="Название источника, автор или идентификатор наблюдения">

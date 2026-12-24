@@ -709,6 +709,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   });
 
   root.ready = true;
+  window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
+    detail: { ready: true, identity }
+  }));
 
   // Build the semantic index only on the first real knowledge query.
   // Startup must not initialize the embedding model while the game is rendering.

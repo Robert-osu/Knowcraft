@@ -716,6 +716,24 @@
       assistantInputSubmit.textContent = "➤";
       assistantInputSubmit.setAttribute("aria-label", "Отправить вопрос");
       assistantInputForm.append(assistantInput, assistantInputSubmit);
+      const setAssistantInputState = (state, message = "") => {
+        const ready = state === "ready";
+        assistantInput.disabled = !ready;
+        assistantInputSubmit.disabled = !ready;
+        assistantInput.placeholder = ready ? "Задай свой вопрос…" : message || "Комплекс загружается…";
+        assistantInputForm.setAttribute("aria-busy", ready ? "false" : "true");
+        assistantInputForm.dataset.assistantState = state;
+      };
+      setAssistantInputState(
+        window.KnowcraftAssistant?.ready === true ? "ready" : "loading"
+      );
+      window.addEventListener("knowcraft:assistant-ready", () => {
+        setAssistantInputState("ready");
+      });
+      window.addEventListener("knowcraft:assistant-initialization-error", event => {
+        setAssistantInputState("error", "Комплекс не загрузился — обнови страницу");
+        assistantInput.title = String(event.detail?.message || "Ошибка запуска Комплекса");
+      });
       assistantInputForm.addEventListener("submit", (event) => {
         event.preventDefault();
         const question = assistantInput.value.trim();

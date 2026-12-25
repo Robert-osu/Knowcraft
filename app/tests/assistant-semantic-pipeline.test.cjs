@@ -78,7 +78,8 @@ function assertCompleteSemanticInterpretation(item, analysis) {
   const expected = semanticExpectations[item.id];
   assert.ok(expected, "для каждого corpus case должен существовать содержательный oracle");
   assert.equal(analysis.lexical.status, "parsed", "лексический анализ должен быть полным");
-  assert.equal(analysis.lexical.unknownTokenCount, 0, "в запросе не должно оставаться неизвестных токенов");
+  assert.equal(analysis.lexical.unknownTokenCount, 0,
+    "неизвестные токены: " + JSON.stringify(analysis.lexical.tokens.filter(token => token.unknown).map(token => token.surface)));
   assert.ok(["built", "parsed"].includes(analysis.syntax.status), "синтаксический анализ не должен быть partial/unparsed/unsupported");
   const syntax = analysis.message.syntax;
   assert.ok(["built", "parsed"].includes(syntax.status), "SemanticMessage должен содержать полный синтаксический результат");
@@ -335,16 +336,16 @@ test("29 запросов получают полный лексический, 
         "для запроса не был вызван зарегистрированный production syntaxParser");
       assert.ok(analysis.syntax && typeof analysis.syntax === "object",
         "semantic-core должен вернуть результат синтаксического этапа");
-      assert.ok(["built", "parsed", "partial", "unparsed", "unsupported"].includes(analysis.syntax.status),
-        "синтаксический этап должен явно сообщить статус, а не пропустить его");
+      assert.ok(["built", "parsed"].includes(analysis.syntax.status),
+        "синтаксический разбор должен быть полным: partial/unparsed/unsupported не засчитываются");
       // SemanticAnalysis.syntax is the compact syntax-stage result. The
       // normalized parser contract (alternatives, roles and diagnostics) lives
       // in SemanticMessage.syntax, as defined by SemanticMessageBuilder.
       const syntaxMessage = analysis.message.syntax;
       assert.ok(syntaxMessage && typeof syntaxMessage === "object",
         "SemanticMessage должен содержать нормализованный результат синтаксиса");
-      assert.ok(["not-run", "built", "parsed", "partial", "unparsed", "unsupported"].includes(syntaxMessage.status),
-        "SemanticMessage.syntax.status должен соответствовать контракту");
+      assert.ok(["built", "parsed"].includes(syntaxMessage.status),
+        "SemanticMessage.syntax.status должен подтверждать полный разбор");
       assert.ok(Array.isArray(syntaxMessage.parses),
         "SemanticMessage.syntax.parses должен быть массивом альтернатив разбора");
       assert.ok(Array.isArray(syntaxMessage.diagnostics),

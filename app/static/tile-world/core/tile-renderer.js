@@ -87,7 +87,7 @@
       context.restore();
     }
 
-    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight) {
+    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null) {
       const appearance = definition.appearance || {};
       const source = definition.getSourceRect
         ? definition.getSourceRect()
@@ -119,14 +119,18 @@
           ? baseY - shadowHeight
           : baseY - height * 0.96 + shadowDirectionY * height * 0.30;
         // Layered crisp silhouettes create a directional shadow, not an oval.
+        const shadowTargets = shadowMaskContext && shadowMaskContext !== context
+          ? [context, shadowMaskContext] : [context];
         for (let step = 4; step >= 1; step -= 1) {
-          context.globalAlpha = 0.045 + (5 - step) * 0.018;
-          context.drawImage(shadow,
-            shadowX + direction.x * step * width * 0.105,
-            shadowY + shadowDirectionY * step * height * 0.105,
-            shadowWidth, shadowHeight);
+          for (const target of shadowTargets) {
+            target.globalAlpha = 0.045 + (5 - step) * 0.018;
+            target.drawImage(shadow,
+              shadowX + direction.x * step * width * 0.105,
+              shadowY + shadowDirectionY * step * height * 0.105,
+              shadowWidth, shadowHeight);
+          }
         }
-        context.globalAlpha = 1;
+        for (const target of shadowTargets) target.globalAlpha = 1;
       }
       context.imageSmoothingEnabled = true;
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
@@ -292,7 +296,7 @@
           drawProp(targetContext, prop.definition,
             (prop.x * map.tileWidth - worldX) * zoom + offsetX,
             (prop.y * map.tileHeight - worldY) * zoom + offsetY,
-            tileWidth, tileHeight);
+            tileWidth, tileHeight, depthSplit?.shadowMaskContext || null);
           continue;
         }
         const cluster = item.cluster;

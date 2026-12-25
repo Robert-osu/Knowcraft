@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-6",
     "/static/tile-world/core/world-hud.js?v=world-hud-8",
-    "/static/tile-world/core/player-controller.js?v=player-controller-7",
+    "/static/tile-world/core/player-controller.js?v=player-controller-8",
     "/static/tile-world/core/world-input.js?v=world-input-5",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=tile-scene-preparer-1",
@@ -49,7 +49,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=game-first-2",
+    "/static/new-world.js?v=game-first-3",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

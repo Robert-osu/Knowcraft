@@ -6,7 +6,7 @@
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
-    "/static/tile-world/core/tile-navigation.js?v=tile-navigation-3",
+    "/static/tile-world/core/tile-navigation.js?v=tile-navigation-4",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-underlay-1",
     "/static/tile-world/core/tile-distribution.js?v=crystal-footprint-generation-2",
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",

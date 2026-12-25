@@ -29,7 +29,7 @@ const cases = [
   { id: "knowledge-01", area: "knowledge", prompt: "Для чего нужен маяк?" },
   { id: "knowledge-02", area: "knowledge", prompt: "Как маяк помогает кораблям?" },
   { id: "knowledge-03", area: "knowledge", prompt: "Где обычно устанавливают маяки?" },
-  { id: "dialogue-01", area: "dialogue-memory", prompt: "Что такое маяк?" },
+  { id: "dialogue-01", area: "dialogue-memory", prompt: "Расскажи, что ты знаешь о маяке." },
   { id: "dialogue-02", area: "dialogue-memory", prompt: "Для чего он нужен?" },
   { id: "dialogue-03", area: "dialogue-memory", prompt: "А где его обычно строят?" },
   { id: "dialogue-04", area: "dialogue-memory", prompt: "Почему это важно для кораблей?" },

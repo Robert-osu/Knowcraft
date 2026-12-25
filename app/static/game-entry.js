@@ -6,14 +6,13 @@
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
-    "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
+    "/static/tile-world/core/tile-navigation.js?v=tile-navigation-2",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-underlay-1",
     "/static/tile-world/core/tile-distribution.js?v=crystal-footprint-generation-2",
-    ,
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-3",
-    "/static/tile-world/core/mining-action.js?v=mining-action-5",
+    "/static/tile-world/core/mining-action.js?v=mining-action-6",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
@@ -36,7 +35,7 @@
     "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-4",
     "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
-    "/static/tile-world/core/agent-world-map.js?v=agent-world-map-1",
+    "/static/tile-world/core/agent-world-map.js?v=agent-world-map-2",
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-1",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
@@ -50,7 +49,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=crystal-footprint-generation-2",
+    "/static/new-world.js?v=crystal-collision-grid-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];
@@ -67,9 +66,12 @@
   }
 
   async function loadScriptsInOrder(sources) {
-    // Dynamic classic scripts with async=false fetch concurrently but execute
-    // in insertion order, preserving the module dependency contract.
-    await Promise.all(sources.map(loadScript));
+    // Execute each classic script only after the preceding dependency has
+    // finished loading and registered its namespace.
+    for (const src of sources) {
+      if (typeof src !== "string" || !src) continue;
+      await loadScript(src);
+    }
   }
 
   async function initializeAssistantInBackground() {

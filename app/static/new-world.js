@@ -11,6 +11,13 @@
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
   const DEFAULT_PLAYER_SPRITE = "/static/worlds/2d/characters/robot/robots.png";
   const GROUND_COLOR = "#5b3b28";
+  const GROUND_TEXTURE_SOURCES = [
+    "/static/worlds/2d/bg/bg-1.png",
+    "/static/worlds/2d/bg/bg-2.png",
+    "/static/worlds/2d/bg/bg-3.png",
+    "/static/worlds/2d/bg/bg-4.png",
+    "/static/worlds/2d/bg/bg-5.png"
+  ];
   const TILE_SIZE = 32;
   let context = canvas.getContext("2d", { alpha: true });
   let obstacleBackCanvas = document.createElement("canvas");
@@ -484,9 +491,10 @@
     }
     const loader = api.TextureLoader.createTextureLoader();
     const entityDefinitions = entityRegistry.list();
-    const textureSources = [...new Set(entityDefinitions
-      .map(entity => entity.texture?.src)
-      .filter(Boolean))];
+    const textureSources = [...new Set([
+      ...entityDefinitions.map(entity => entity.texture?.src).filter(Boolean),
+      ...GROUND_TEXTURE_SOURCES
+    ])];
     const loadedTextures = new Map(await Promise.all(textureSources.map(async src => [
       src,
       await loader.load(src + "?v=entity-textures-1")
@@ -527,7 +535,10 @@
       map,
       registry,
       variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
-      renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR }),
+      renderer: api.TileRenderer.createRenderer({
+        background: GROUND_COLOR,
+        groundTextures: GROUND_TEXTURE_SOURCES.map(src => loadedTextures.get(src)).filter(Boolean)
+      }),
       entityRegistry,
       buildings: buildingSystem,
       navigation: Object.freeze({

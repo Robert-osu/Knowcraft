@@ -607,7 +607,8 @@
   });
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
-    isPaused: () => modalPaused && miningState.mode === "off",
+    isPaused: () => modalPaused && miningState.mode === "off" &&
+      trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0,
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,

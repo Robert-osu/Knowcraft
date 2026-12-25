@@ -40,6 +40,33 @@
       assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
     } = services;
 
+          function findExactTopicEntry(topicTerms, knowledge) {
+            const normalizeTerm = value => String(value || "").toLocaleLowerCase("ru")
+              .replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/giu, " ").trim().replace(/\\s+/gu, " ");
+            const terms = [...new Set((topicTerms || []).map(normalizeTerm).filter(Boolean))];
+            if (!terms.length) return null;
+            const ranked = [];
+            for (const entry of knowledge?.entries || []) {
+              const facts = entry?.facts || {};
+              const name = normalizeTerm(facts.name || facts.subject || "");
+              const forms = [
+                ...(Array.isArray(facts.grammar?.forms) ? facts.grammar.forms : []),
+                ...(Array.isArray(entry.aliases) ? entry.aliases : [])
+              ].map(normalizeTerm).filter(Boolean);
+              const keywords = (Array.isArray(entry.keywords) ? entry.keywords : [])
+                .map(normalizeTerm).filter(Boolean);
+              let rank = 0;
+              if (terms.some(term => name === term)) rank = 3;
+              else if (terms.some(term => forms.includes(term))) rank = 2;
+              else if (terms.some(term => keywords.includes(term))) rank = 1;
+              if (rank) ranked.push({ entry, rank });
+            }
+            ranked.sort((left, right) => right.rank - left.rank);
+            if (!ranked.length || (ranked[1] && ranked[1].rank === ranked[0].rank
+              && ranked[1].entry.id !== ranked[0].entry.id)) return null;
+            return ranked[0].entry;
+          }
+
           function findCountQuestionEntries(question, knowledge) {
             if (!/(?:^|\s)сколько(?:\s|$)/u.test(String(question||"").toLocaleLowerCase("ru"))) return [];
             const words=new Set((String(question||"").toLocaleLowerCase("ru").replace(/ё/g,"е").match(/[а-я]+/gu)||[]));
@@ -340,12 +367,22 @@
                 method: "ontology-comparison"
               };
             }
-            let result = null;
-            if (typeof searchKnowledgeSemantically === "function") {
+            const topicTerms = (context.semanticAnalysis?.semanticRoles || [])
+              .filter(role => role?.role === "topic" && typeof role.lemma === "string" && role.lemma.trim())
+              .map(role => role.lemma.trim());
+            const exactTopicEntry = findExactTopicEntry(topicTerms, knowledge);
+            let result = exactTopicEntry ? {
+              entry: exactTopicEntry,
+              score: 1,
+              keywordScore: 1,
+              keywordAgreement: true,
+              semanticScore: null,
+              semanticMargin: null,
+              conceptAgreement: true,
+              method: "exact-semantic-topic"
+            } : null;
+            if (!result && typeof searchKnowledgeSemantically === "function") {
               try {
-                const topicTerms = (context.semanticAnalysis?.semanticRoles || [])
-                  .filter(role => role?.role === "topic" && typeof role.lemma === "string" && role.lemma.trim())
-                  .map(role => role.lemma.trim());
                 const semanticSearchQuestion = [...new Set([String(question || "").trim(), ...topicTerms])]
                   .filter(Boolean).join(" ");
                 result = await searchKnowledgeSemantically(semanticSearchQuestion, knowledge);

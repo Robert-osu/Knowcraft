@@ -107,13 +107,13 @@
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-analysis-2", "response"],
-    ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-3", "dialogue"],
+    ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-4-all-turn-records", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=command-executor-goal-plan-5", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-2", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-goal-plan-3", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-4", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-3-social-sequence", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-dialogue-claims-1", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=conversation-turn-runtime-dialogue-records-2", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-9-social-sequence", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({

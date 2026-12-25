@@ -87,7 +87,7 @@ function assertCompleteSemanticInterpretation(item, analysis) {
   const best = syntax.parses[0];
   assert.ok(Number.isFinite(best.score) && best.score >= 0.75,
     "лучший синтаксический разбор должен иметь score не ниже 0.75");
-  assert.deepEqual(best.unconsumedTokenIndexes || [], [],
+  assert.deepEqual(Array.from(best.unconsumedTokenIndexes || []), [],
     "лучший разбор не должен оставлять токены неприсоединёнными");
   assert.equal(analysis.discourse.speechAct, expected.speechAct,
     "речевой акт должен соответствовать форме высказывания");
@@ -298,6 +298,40 @@ test("29 запросов получают полный лексический, 
         turnId,
         includeLattice: false
       });
+      const diagnosticSyntax = analysis.message?.syntax || {};
+      t.diagnostic(JSON.stringify({
+        id: item.id,
+        area: item.area,
+        lexicalStatus: analysis.lexical?.status || null,
+        unknownTokens: (analysis.lexical?.tokens || []).filter(token => token.unknown)
+          .map(token => token.surface || token.text || token.normalized),
+        tokenReadings: (analysis.lexical?.tokens || []).map((token, index) => ({
+          index,
+          surface: token.surface || token.text || null,
+          normalized: token.normalized || null,
+          readings: (token.candidates || token.readings || []).map(reading => ({
+            lemma: reading.lemma || null,
+            partOfSpeech: reading.partOfSpeech || reading.pos || null,
+            features: reading.features || {}
+          }))
+        })),
+        syntaxStatus: analysis.syntax?.status || null,
+        messageSyntaxStatus: diagnosticSyntax.status || null,
+        syntaxDiagnostics: diagnosticSyntax.diagnostics || [],
+        parses: (diagnosticSyntax.parses || []).map(parse => ({
+          score: parse.score ?? null,
+          roles: parse.roles || [],
+          consumedTokenIndexes: Array.from(parse.consumedTokenIndexes || []),
+          unconsumedTokenIndexes: Array.from(parse.unconsumedTokenIndexes || []),
+          treeCategory: parse.tree?.category || null
+        })),
+        semanticRoles: (analysis.semanticRoles || []).map(role => ({
+          role: role.role, lemma: role.lemma, value: role.value
+        })),
+        speechAct: analysis.discourse?.speechAct || null,
+        polarity: analysis.discourse?.polarity || null,
+        intent: analysis.intent?.action || null
+      }));
       assistant.conversationMemory.rememberSemanticRecord({
         turnId,
         semanticRecord: {
@@ -364,40 +398,7 @@ test("29 запросов получают полный лексический, 
       assert.ok(analysis.intent && typeof analysis.intent === "object",
         "семантический этап должен вернуть структуру намерения");
 
-      const syntaxIncomplete = !["built", "parsed"].includes(analysis.syntax.status)
-        || syntaxMessage.status === "partial" || syntaxMessage.status === "unparsed"
-        || syntaxMessage.status === "unsupported";
-      const tokenReadings = syntaxIncomplete ? analysis.lexical.tokens.map((token, index) => ({
-        index,
-        surface: token.surface || token.text || null,
-        normalized: token.normalized || null,
-        readings: (token.candidates || token.readings || []).map(reading => ({
-          lemma: reading.lemma || null,
-          partOfSpeech: reading.partOfSpeech || reading.pos || null,
-          features: reading.features || {}
-        }))
-      })) : undefined;
-      const parseDetails = syntaxIncomplete ? syntaxMessage.parses.map(parse => ({
-        score: parse.score ?? null,
-        roles: parse.roles || [],
-        consumedTokenIndexes: parse.consumedTokenIndexes || [],
-        unconsumedTokenIndexes: parse.unconsumedTokenIndexes || [],
-        treeCategory: parse.tree?.category || null
-      })) : undefined;
 
-      t.diagnostic(JSON.stringify({
-        id: item.id,
-        area: item.area,
-        lexicalStatus: analysis.lexical.status,
-        tokens: analysis.lexical.tokens.length,
-        syntaxStatus: analysis.syntax.status,
-        parseCount: syntaxMessage.parses.length,
-        syntaxDiagnostics: syntaxMessage.diagnostics,
-        ...(syntaxIncomplete ? { tokenReadings, parseDetails } : {}),
-        speechAct: analysis.discourse.speechAct,
-        intent: analysis.intent.action || null,
-        semanticRoleCount: analysis.semanticRoles.length
-      }));
     });
   }
 

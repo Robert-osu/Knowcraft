@@ -6,7 +6,7 @@
   const modules = [
     ["work-scheduler", "engine/work-scheduler.js?v=work-scheduler-1", "runtime"],
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
-    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-8-interrogative-adverb-coverage", "language"],
+    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-9-core-lexical-coverage", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
     ["morphology-verbs", "engine/morphology-verbs.js?v=morphology-verbs-1", "language"],
     ["morphology-form-generator", "engine/morphology-form-generator.js?v=morphology-form-generator-2", "language"],
@@ -20,7 +20,7 @@
     ["russian-grammar-names", "engine/grammar/russian-names.js?v=russian-names-1", "grammar"],
     ["russian-grammar-nominals", "engine/grammar/russian-nominals.js?v=russian-nominals-11-shared-relative-agreement", "grammar"],
     ["russian-grammar-adjectives", "engine/grammar/russian-adjectives.js?v=russian-adjectives-5", "grammar"],
-    ["russian-grammar-adverbials", "engine/grammar/russian-adverbials.js?v=russian-adverbials-4-composed-prepositions", "grammar"],
+    ["russian-grammar-adverbials", "engine/grammar/russian-adverbials.js?v=russian-adverbials-5-vozle-genitive", "grammar"],
     ["russian-grammar-utterances", "engine/grammar/russian-utterances.js?v=russian-utterances-1", "grammar"],
     ["russian-grammar-numerals", "engine/grammar/russian-numerals.js?v=russian-numerals-3", "grammar"],
     ["russian-grammar-clauses", "engine/grammar/russian-clauses.js?v=russian-clauses-1", "grammar"],

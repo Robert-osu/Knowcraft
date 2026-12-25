@@ -461,6 +461,7 @@ def store_dialogue_behavior_rule(payload: DialogueBehaviorRulePayload, db: Sessi
         "schemaVersion": 1,
         "id": key,
         "kind": "assistant-behavior-directive",
+        "status": "active",
         "instruction": instruction,
         "scope": rule.get("scope") if isinstance(rule.get("scope"), dict) else {"type": "assistant-behavior"},
         "effect": rule.get("effect") if isinstance(rule.get("effect"), dict) else {"type": "follow-directive"},
@@ -475,6 +476,7 @@ def store_dialogue_behavior_rule(payload: DialogueBehaviorRulePayload, db: Sessi
         "created_at": stamp,
     }
     record = db.get(DialogueBehaviorRule, key)
+    duplicate = record is not None
     if record is None:
         record = DialogueBehaviorRule(
             id=key, session_id=payload.session_id, turn_id=payload.turn_id,
@@ -484,7 +486,7 @@ def store_dialogue_behavior_rule(payload: DialogueBehaviorRulePayload, db: Sessi
         db.commit()
     else:
         stored_rule = load_json(record.rule_json, stored_rule)
-    return {"stored": True, "duplicate": record.created_at != stamp,
+    return {"stored": True, "duplicate": duplicate,
             "rule": stored_rule, "created_at": record.created_at}
 
 

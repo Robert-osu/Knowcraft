@@ -326,10 +326,6 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual([turn["text"] for turn in second["turns"]], ["Сообщение второго сеанса."])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DialogueBehaviorRulePersistenceTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite:///:memory:")
@@ -389,3 +385,7 @@ class DialogueBehaviorRulePersistenceTests(unittest.TestCase):
         self.assertTrue(second["stored"])
         self.assertTrue(second["duplicate"])
         self.assertEqual(self.db.query(DialogueBehaviorRule).count(), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

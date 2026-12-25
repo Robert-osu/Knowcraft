@@ -482,7 +482,7 @@
   }
 
   async function initializeTileWorld() {
-    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
+    const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-rock-surfaces-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
     const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-14");
     buildingSystem = createBuildingSystem({
@@ -497,7 +497,11 @@
     const loader = api.TextureLoader.createTextureLoader();
     const entityDefinitions = entityRegistry.list();
     const textureSources = [...new Set([
-      ...entityDefinitions.map(entity => entity.texture?.src).filter(Boolean),
+      ...entityDefinitions.flatMap(entity => [
+        entity.texture?.src,
+        ...(entity.rockSurfaceTextures?.top || []),
+        ...(entity.rockSurfaceTextures?.side || [])
+      ]).filter(Boolean),
       ...GROUND_TEXTURE_SOURCES
     ])];
     const loadedTextures = new Map(await Promise.all(textureSources.map(async src => [
@@ -524,7 +528,13 @@
         width: source.width,
         height: source.height,
         repeat: source.repeat,
-        appearance: entity.appearance
+        appearance: entity.appearance,
+        rockSurfaceTextures: entity.rockSurfaceTextures
+          ? {
+              top: entity.rockSurfaceTextures.top.map(src => loadedTextures.get(src)).filter(Boolean),
+              side: entity.rockSurfaceTextures.side.map(src => loadedTextures.get(src)).filter(Boolean)
+            }
+          : null
       }));
     });
     groundVariationProvider = api.TileVariationGenerator.create({ seed: 20261216 });

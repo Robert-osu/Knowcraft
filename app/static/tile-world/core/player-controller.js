@@ -86,18 +86,10 @@
         const facingLength = Math.hypot(facingX, facingY);
         state.lastMoveDx = facingX / facingLength;
         state.lastMoveDy = facingY / facingLength;
-        const nextFacingAngle = Math.atan2(-facingX, facingY);
-        const facingChanged = Math.abs(Math.atan2(
-          Math.sin(nextFacingAngle - state.player.facingAngle),
-          Math.cos(nextFacingAngle - state.player.facingAngle)
-        )) > 0.001;
-        state.player.facingAngle = nextFacingAngle;
-        try { localStorage.setItem(directionStorageKey, String(state.player.facingAngle)); }
-        catch (_) { /* Storage may be unavailable. */ }
-        // A blocked direction may produce no positional movement and therefore
-        // no world-frame redraw. Repaint immediately so facing responds on the
-        // first key press even when rocks prevent the robot from moving.
-        if (facingChanged) onResize();
+        // Do not rotate on each individual keydown. WASD keys arrive as
+        // separate events; changing facing here makes a diagonal chord visibly
+        // turn through its first cardinal direction. Facing is applied once
+        // per world frame from the combined movement vector in advance().
       }
       onMovementLoop();
       return true;
@@ -151,6 +143,9 @@
         const length = Math.hypot(dx, dy);
         dx /= length;
         dy /= length;
+        if (hasMovementInput) {
+          state.player.facingAngle = Math.atan2(-dx, dy);
+        }
         const configuredSpeed = Number(getMoveSpeed());
         const moveSpeed = Number.isFinite(configuredSpeed) && configuredSpeed > 0 ? configuredSpeed : 150;
         const travel = state.settling

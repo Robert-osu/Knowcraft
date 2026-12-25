@@ -9,6 +9,7 @@
     const chunkSize = chunkTiles * tileSize;
     const getTileWorld = options.getTileWorld;
     const tileIdFor = options.tileIdFor;
+    const crystalIdFor = typeof options.crystalIdFor === "function" ? options.crystalIdFor : () => null;
     const getObstacleSceneRevision = options.getObstacleSceneRevision;
     const setObstacleSceneRevision = options.setObstacleSceneRevision;
     const cache = options.groundChunkCache;
@@ -36,7 +37,14 @@
           if (!tileWorld.map.getTile(x, y, "ground")) {
             const tileId = tileIdFor(x, y);
             tileWorld.map.setTile(x, y, tileId, "ground");
-            if (tileId === "stone-cliff" || tileId === "crystal-cluster") addedObstacle = true;
+            if (tileId === "stone-cliff") addedObstacle = true;
+          }
+          if (!tileWorld.map.getTile(x, y, "resources")) {
+            const resourceId = crystalIdFor(x, y);
+            if (resourceId) {
+              tileWorld.map.setTile(x, y, resourceId, "resources");
+              addedObstacle = true;
+            }
           }
         }
       }

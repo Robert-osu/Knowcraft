@@ -15,7 +15,7 @@
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
 
       function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
-        zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth) {
+        zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth, shadowMaskContext) {
         const elevation = cluster[0]?.elevation || 0;
         if (!cluster.length || elevation <= 0) return;
         const direction = lighting.getShadowDirection();
@@ -25,22 +25,25 @@
         for (let step = 8; step >= 1; step -= 1) {
           const shadowDepth = sourceDepth +
             direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          const target = splitDepth !== null && shadowDepth > splitDepth
-            ? frontContext : context;
-          if (!target) continue;
-          target.save();
-          target.globalAlpha = 0.025 + (9 - step) * 0.012;
-          target.fillStyle = "#171a20";
-          target.beginPath();
-          for (const cell of cluster) {
-            const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
-              + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17);
-            const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
-              + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-            target.rect(x, y, tileWidth, tileHeight);
+          const target = splitDepth !== null && shadowDepth > splitDepth ? frontContext : context;
+          const targets = shadowMaskContext && shadowMaskContext !== target
+            ? [target, shadowMaskContext] : [target];
+          for (const drawContext of targets) {
+            if (!drawContext) continue;
+            drawContext.save();
+            drawContext.globalAlpha = 0.025 + (9 - step) * 0.012;
+            drawContext.fillStyle = "#171a20";
+            drawContext.beginPath();
+            for (const cell of cluster) {
+              const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
+                + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17);
+              const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
+                + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
+              drawContext.rect(x, y, tileWidth, tileHeight);
+            }
+            drawContext.fill();
+            drawContext.restore();
           }
-          target.fill();
-          target.restore();
         }
       }
 
@@ -411,7 +414,7 @@
         }
         for (const group of behindGroups) {
           drawRockClusterShadow(context, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth);
+            zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth, shadowMaskContext);
         }
         for (const group of frontGroups) {
           drawRockClusterShadow(context, group, tileWidth, tileHeight,

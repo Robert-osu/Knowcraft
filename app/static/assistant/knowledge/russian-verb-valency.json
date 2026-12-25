@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 11,
+  "version": 12,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -191,10 +191,10 @@
       ],
       "alternatives": [
         {
-          "category": "VPP",
+          "category": "V2",
           "complements": [
             {
-              "category": "PP",
+              "category": "NP",
               "role": "topic",
               "preposition": "о",
               "case": "prepositional"

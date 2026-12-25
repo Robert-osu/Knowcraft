@@ -794,16 +794,59 @@ def process_one_claim_batch() -> bool:
                                  created_at=now_iso(), updated_at=now_iso())
                 db.add(node)
                 db.flush()
+
+            # Materialize the object as a graph node as well. Keeping only a
+            # scalar value_json made dialogue assertions searchable but
+            # disconnected from graph traversal and relation-based reasoning.
+            object_name = str(claim.get("value") or "").strip()
+            object_concept_id = claim.get("objectConceptId")
+            object_node = db.get(GraphNode, object_concept_id) if object_concept_id else None
+            object_node_id = object_node.id if object_node else (
+                "dialogue-object:" + hashlib.sha256(object_name.casefold().encode()).hexdigest()
+            )
+            object_node_created = object_node is None
+            if object_node is None:
+                object_node = db.get(GraphNode, object_node_id)
+            if object_node is None:
+                object_node = GraphNode(
+                    id=object_node_id, node_type="dialogue_entity", name=object_name,
+                    aliases_json="[]",
+                    metadata_json=dump_json({
+                        "semantic_concept_id": object_concept_id,
+                        "origin": "semantic-message"
+                    } if object_concept_id else {}),
+                    created_at=now_iso(), updated_at=now_iso()
+                )
+                db.add(object_node)
+                db.flush()
+            else:
+                object_node_id = object_node.id
+                object_node_created = False
+
             fact_id = str(uuid.uuid5(uuid.UUID(item.id), str(index)))
-            if db.get(GraphFact, fact_id) is not None:
+            existing_fact = db.get(GraphFact, fact_id)
+            if existing_fact is not None:
+                previous_value = load_json(existing_fact.value_json, {})
+                if not isinstance(previous_value, dict) or not previous_value.get("object_node_id"):
+                    existing_fact.value_json = dump_json({
+                        "value": object_name, "object_node_id": object_node_id,
+                        "polarity": claim["polarity"]
+                    })
+                    record_revision(db, "fact", existing_fact.logical_key, "link_dialogue_claim_object",
+                                    {"fact_id": fact_id, "object_node_id": object_node_id},
+                                    "dialogue")
                 claim_results.append({
                     "claim": claim, "action": "already_exists", "fact_id": fact_id,
                     "subject_node_id": node_id, "subject_node_created": node_created,
+                    "object_node_id": object_node_id, "object_node_created": object_node_created,
                 })
                 continue
             fact = GraphFact(id=fact_id, logical_key="dialogue:" + fact_id,
                              subject_id=node_id, predicate=claim["predicate"],
-                             value_json=dump_json({"value": claim["value"], "polarity": claim["polarity"]}),
+                             value_json=dump_json({
+                                 "value": object_name, "object_node_id": object_node_id,
+                                 "polarity": claim["polarity"]
+                             }),
                              status="unverified", confidence=0.0,
                              source_json=dump_json({"type": "dialogue-user-claim",
                                  "submission_id": payload["submission_id"],
@@ -844,6 +887,7 @@ def process_one_claim_batch() -> bool:
             claim_results.append({
                 "claim": claim, "action": "created", "fact_id": fact_id,
                 "subject_node_id": node_id, "subject_node_created": node_created,
+                "object_node_id": object_node_id, "object_node_created": object_node_created,
                 "fact_status": "unverified", "confidence": 0.0,
                 "logical_check": logical_check,
             })

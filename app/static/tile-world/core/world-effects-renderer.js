@@ -49,35 +49,62 @@
       if (!context || !trailParticles.length) return;
       const worldLeft = player.x - width / 2;
       const worldTop = player.y - height / 2;
-      const latest = trailParticles[trailParticles.length - 1];
-      const sideX = -latest.dy;
-      const sideY = latest.dx;
-      const rearX = player.x - latest.dx * 15 - worldLeft;
-      const rearY = player.y - latest.dy * 15 - worldTop;
 
-      // Draw two continuous, wide trails from the robot's rear edges,
-      // following the recorded path of its previous movement.
+      // Each movement sample blooms into a small dust puff. The two outer
+      // lobes expand perpendicular to travel, so the cloud parts to both
+      // sides instead of drawing persistent lines behind the robot.
       context.save();
-      context.strokeStyle = "#8cefff";
-      context.lineWidth = 2.2;
-      context.lineCap = "round";
-      context.lineJoin = "round";
-      context.shadowColor = "#43dfff";
-      context.shadowBlur = 6;
+      context.globalCompositeOperation = "source-over";
+      for (const particle of trailParticles) {
+        const progress = Math.max(0, Math.min(1, particle.age / 0.48));
+        const fade = Math.pow(1 - progress, 1.35);
+        if (fade <= 0.01) continue;
 
-      for (const side of [-1, 1]) {
+        const sideX = -particle.dy;
+        const sideY = particle.dx;
+        const rearX = -particle.dx;
+        const rearY = -particle.dy;
+        const x = particle.x - worldLeft + rearX * progress * 3;
+        const y = particle.y - worldTop + rearY * progress * 3;
+        const spread = 3 + progress * 11;
+        const puffWidth = 2.8 + progress * 4.2;
+        const puffHeight = 2.1 + progress * 2.8;
+
+        // A faint central wake joins the side clouds without becoming a line.
+        context.globalAlpha = fade * 0.12;
+        context.fillStyle = "#c9d7dc";
         context.beginPath();
-        context.moveTo(rearX + sideX * side * 7, rearY + sideY * side * 7);
-        for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
-          const particle = trailParticles[i];
-          const spreadX = -particle.dy;
-          const spreadY = particle.dx;
-          const x = particle.x - worldLeft + spreadX * side * 7;
-          const y = particle.y - worldTop + spreadY * side * 7;
-          context.lineTo(x, y);
+        context.ellipse(x, y, puffWidth * 0.8, puffHeight * 0.72, 0, 0, Math.PI * 2);
+        context.fill();
+
+        for (const side of [-1, 1]) {
+          const sideOffset = spread * side;
+          const lobeX = x + sideX * sideOffset;
+          const lobeY = y + sideY * sideOffset;
+
+          context.globalAlpha = fade * 0.2;
+          context.fillStyle = "#aebdc4";
+          context.beginPath();
+          context.ellipse(
+            lobeX, lobeY,
+            puffWidth, puffHeight,
+            Math.atan2(sideY, sideX),
+            0, Math.PI * 2
+          );
+          context.fill();
+
+          // A smaller, brighter core gives the cloud a soft layered edge.
+          context.globalAlpha = fade * 0.13;
+          context.fillStyle = "#e1eaed";
+          context.beginPath();
+          context.ellipse(
+            lobeX - rearX * 1.2, lobeY - rearY * 1.2,
+            puffWidth * 0.55, puffHeight * 0.62,
+            Math.atan2(sideY, sideX),
+            0, Math.PI * 2
+          );
+          context.fill();
         }
-        context.globalAlpha = 0.58;
-        context.stroke();
       }
       context.restore();
     }

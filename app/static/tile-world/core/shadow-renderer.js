@@ -297,21 +297,11 @@
       }
 
       function drawShadowPath(context, frontContext, splitDepth, entry,
-        tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY) {
+        tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, playerBounds) {
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        const sourceDepth = (entry.maxY * tileHeight / zoom +
-          tileHeight / zoom * 0.43) * zoom;
-        for (let step = 8; step >= 1; step -= 1) {
-          // Sort this row's projected shadow at its own ground depth.
-          const shadowDepth = sourceDepth +
-            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          // Keep the split at the explorer's actual ground depth. Moving it
-          // upward makes same-row rock shadows cover the rock surfaces.
-          const target = splitDepth !== null && shadowDepth > splitDepth
-            ? (frontContext || context) : context;
-          if (!target) continue;
+        const draw = target => {
           target.save();
           target.scale(tileWidth, tileHeight);
           target.globalAlpha = 0.025 + (9 - step) * 0.012;
@@ -322,11 +312,30 @@
           );
           target.fill(entry.path);
           target.restore();
+        };
+        const sourceDepth = (entry.maxY * tileHeight / zoom +
+          tileHeight / zoom * 0.43) * zoom;
+        for (let step = 8; step >= 1; step -= 1) {
+          const shadowDepth = sourceDepth +
+            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
+          // The complete shadow stays in the world layer, preserving rock
+          // occlusion. Only its intersection with the explorer sprite is
+          // composited again above the sprite.
+          draw(context);
+          if (frontContext && playerBounds && shadowDepth > splitDepth - tileHeight * 0.5) {
+            frontContext.save();
+            frontContext.beginPath();
+            frontContext.rect(playerBounds.x, playerBounds.y,
+              playerBounds.width, playerBounds.height);
+            frontContext.clip();
+            draw(frontContext);
+            frontContext.restore();
+          }
         }
       }
 
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
-        tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth) {
+        tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth, playerBounds) {
         const chunkSize = 16;
         // Spatial shadow chunks and cell positions are in tiles, while camera
         // offsets are pixels and tileWidth/tileHeight already include zoom.
@@ -363,7 +372,7 @@
           );
           for (const entry of scratch) {
             drawShadowPath(context, frontContext, splitDepth, entry,
-              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, playerBounds);
           }
           return;
         }

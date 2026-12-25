@@ -820,7 +820,10 @@ function bindTaskPrompt(turn, act) {
     return { topic: currentTopic, sourceTurn: found.turnTimestamp || null, previousTopic };
   }
   function buildSemanticHistory(limit = 12) {
-    return [...semanticRecords.values()].slice(-limit).map(item => {
+    return [...semanticRecords.values()]
+      .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
+        || String(a.turnId).localeCompare(String(b.turnId)))
+      .slice(-limit).map(item => {
       const record = item.semanticRecord || {};
       const message = record.message || {};
       const analysis = record.analysis || {};

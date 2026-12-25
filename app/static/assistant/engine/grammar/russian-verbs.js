@@ -4,7 +4,7 @@
 
   // Verb frames, valency-driven constructors and slash/complement operations.
   // Shared grammar primitives and the VP constructor are injected by the owner.
-  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=11";
+  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=12";
 
   root.createRussianGrammarVerbs = function createRussianGrammarVerbs({
     node, normalize, normalizeFeatures, validCase, resolveClauseRelation,
@@ -23,28 +23,36 @@
               }
               const verbs = new Map();
               for (const entry of data.verbs) {
-                const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VQ: ["QS"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2Q: ["NP", "QS"], V2A: ["NP", "AP"] };
+                const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VQ: ["QS"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2Q: ["NP", "QS"], V2A: ["NP", "AP"], VPP: ["PP"] };
                 if (!entry?.lemma || !Object.prototype.hasOwnProperty.call(frameTypes, entry.category)
                   || !["imperfective","perfective"].includes(entry.aspect)) continue;
-                const expectedTypes = frameTypes[entry.category];
-                const complements = Array.isArray(entry.complements) ? entry.complements : [];
-                if (complements.length !== expectedTypes.length) continue;
-                const invalidFrame = complements.some((item, index) => {
-                  const expectedType = expectedTypes[index];
-                  if (expectedType === "NP") return !CASES.has(item.case)
-                    || (item.preposition && typeof item.preposition !== "string");
-                  if (item.category !== expectedType) return true;
-                  if (item.preposition && typeof item.preposition !== "string") return true;
-                  return item.case != null && !CASES.has(item.case);
-                });
-                if (invalidFrame) continue;
+                const validateFrame = (category, complements) => {
+                  const expectedTypes = frameTypes[category];
+                  if (!expectedTypes || !Array.isArray(complements) || complements.length !== expectedTypes.length) return null;
+                  const invalid = complements.some((item, index) => {
+                    const expectedType = expectedTypes[index];
+                    if (expectedType === "NP") return !CASES.has(item.case)
+                      || (item.preposition && typeof item.preposition !== "string");
+                    if (item.category !== expectedType) return true;
+                    if (item.preposition && typeof item.preposition !== "string") return true;
+                    return item.case != null && !CASES.has(item.case);
+                  });
+                  if (invalid) return null;
+                  return Object.freeze(complements.map((item, index) => Object.freeze({
+                    ...item, category: item.category || expectedTypes[index]
+                  })));
+                };
+                const complements = validateFrame(entry.category, entry.complements);
+                if (!complements) continue;
+                const alternatives = [];
+                for (const alternative of (Array.isArray(entry.alternatives) ? entry.alternatives : [])) {
+                  const frames = validateFrame(alternative?.category, alternative?.complements);
+                  if (frames) alternatives.push(Object.freeze({ category: alternative.category, complements: frames }));
+                }
                 const key = normalize(entry.lemma);
                 if (!verbs.has(key)) verbs.set(key, Object.freeze({
-                  ...entry,
-                  lemma: key,
-                  complements: Object.freeze(complements.map((item, index) => Object.freeze({
-                    ...item, category: item.category || expectedTypes[index]
-                  })))
+                  ...entry, lemma: key, complements,
+                  alternatives: Object.freeze(alternatives)
                 }));
               }
               return { data, verbs };
@@ -259,10 +267,16 @@
         const entry = verbs.get(normalize(lemma));
         if (!entry) return null;
         const base = mkV(entry.lemma, entry);
-        if (entry.category === "V") return base;
-        if (entry.category === "V2") return mkV2(base, entry.complements[0]);
-        if (entry.category === "V3") return mkV3(base, entry.complements[0], entry.complements[1]);
-        return mkVerbComplementType(entry.category, base, entry.complements);
+        const createFrameVerb = frame => {
+          if (frame.category === "V") return base;
+          if (frame.category === "V2") return mkV2(base, frame.complements[0]);
+          if (frame.category === "V3") return mkV3(base, frame.complements[0], frame.complements[1]);
+          return mkVerbComplementType(frame.category, base, frame.complements);
+        };
+        const primary = createFrameVerb(entry);
+        if (!primary) return null;
+        const alternatives = entry.alternatives.map(createFrameVerb).filter(Boolean);
+        return alternatives.length ? Object.freeze({ ...primary, alternatives: Object.freeze(alternatives) }) : primary;
       }
 
     return Object.freeze({

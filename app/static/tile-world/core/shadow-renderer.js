@@ -296,27 +296,31 @@
         return pathsByChunk;
       }
 
-      function drawShadowPath(context, entry,
+      function drawShadowPath(context, maskContext, entry,
         tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY) {
-        if (!context || !entry || entry.elevation <= 0) return;
+        if (!entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        for (let step = 8; step >= 1; step -= 1) {
-          context.save();
-          context.scale(tileWidth, tileHeight);
-          context.globalAlpha = 0.025 + (9 - step) * 0.012;
-          context.fillStyle = "#171a20";
-          context.translate(
-            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
-            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
-          );
-          context.fill(entry.path);
-          context.restore();
+        const targets = maskContext && maskContext !== context ? [context, maskContext] : [context];
+        for (const target of targets) {
+          if (!target) continue;
+          for (let step = 8; step >= 1; step -= 1) {
+            target.save();
+            target.scale(tileWidth, tileHeight);
+            target.globalAlpha = 0.025 + (9 - step) * 0.012;
+            target.fillStyle = "#171a20";
+            target.translate(
+              (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
+              (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
+            );
+            target.fill(entry.path);
+            target.restore();
+          }
         }
       }
 
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
-        tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth, playerBounds) {
+        tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth, shadowMaskContext) {
         const chunkSize = 16;
         // Spatial shadow chunks and cell positions are in tiles, while camera
         // offsets are pixels and tileWidth/tileHeight already include zoom.
@@ -352,7 +356,7 @@
             a.chunkY - b.chunkY || a.chunkX - b.chunkX
           );
           for (const entry of scratch) {
-            drawShadowPath(context, entry,
+            drawShadowPath(context, shadowMaskContext, entry,
               tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
           }
           return;

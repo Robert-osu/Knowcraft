@@ -200,7 +200,7 @@ test("формы из lexical-03 и syntax-03 имеют ожидаемые ле
     { surface: "необычный", lemma: "необычный", partOfSpeech: "adjective" },
     { surface: "предмет", lemma: "предмет", partOfSpeech: "noun" },
     { surface: "остановился", lemma: "остановиться", partOfSpeech: "verb" },
-    { surface: "возле", lemma: "возле", partOfSpeech: "preposition" },
+    { surface: "возле", lemma: "возле", partOfSpeech: "preposition", cases: ["genitive"] },
     { surface: "скалы", lemma: "скала", partOfSpeech: "noun" }
   ];
 
@@ -211,6 +211,12 @@ test("формы из lexical-03 и syntax-03 имеют ожидаемые ле
         lemma: item.lemma,
         partOfSpeech: item.partOfSpeech
       }, "лексический разбор формы «" + item.surface + "»");
+      if (item.cases) {
+        const reading = readings.find(candidate => candidate.lemma === item.lemma
+          && candidate.partOfSpeech === item.partOfSpeech);
+        assert.deepEqual(Array.from(reading.features.cases), item.cases,
+          "неверное управление предлога «" + item.surface + "»");
+      }
     });
   }
 });

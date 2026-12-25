@@ -834,6 +834,9 @@ function bindTaskPrompt(turn, act) {
       return {
         turnId: item.turnId,
         createdAt: item.createdAt || null,
+        // Keep the complete semantic envelope available to downstream planners;
+        // the compact fields below are only an index for context resolution/UI.
+        semanticRecord: JSON.parse(JSON.stringify(record)),
         text: cleanTurnText(record.source?.text || message.source?.text || "", "user"),
         speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || null,
         dialogueIntent: analysis.dialogueIntent || null,

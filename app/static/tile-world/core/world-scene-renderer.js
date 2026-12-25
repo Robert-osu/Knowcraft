@@ -2,6 +2,22 @@
   "use strict";
 
   function create() {
+    let shadowMaskCanvas = null;
+    let playerShadowCanvas = null;
+
+    function ensureCanvas(canvas, width, height) {
+      const pixelWidth = Math.max(1, Math.ceil(width));
+      const pixelHeight = Math.max(1, Math.ceil(height));
+      if (!canvas) {
+        canvas = typeof OffscreenCanvas !== "undefined"
+          ? new OffscreenCanvas(pixelWidth, pixelHeight)
+          : document.createElement("canvas");
+      }
+      if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
+      if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
+      return canvas;
+    }
+
     function render(context, width, height, state) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
@@ -34,6 +50,11 @@
       if (state.updateGroundLayer(viewWidth, viewHeight, worldLeft, worldTop)) {
         state.groundLayerRenderer.draw(context, state.groundLayerState, worldLeft, worldTop);
       }
+      shadowMaskCanvas = ensureCanvas(shadowMaskCanvas, viewWidth, viewHeight);
+      playerShadowCanvas = ensureCanvas(playerShadowCanvas, viewWidth, viewHeight);
+      const shadowMaskContext = shadowMaskCanvas.getContext("2d");
+      shadowMaskContext.clearRect(0, 0, shadowMaskCanvas.width, shadowMaskCanvas.height);
+
       const renderOptions = {
         width: viewWidth,
         height: viewHeight,
@@ -58,7 +79,8 @@
         width: viewWidth,
         height: viewHeight,
         renderOptions,
-        splitY: player.y
+        splitY: player.y,
+        shadowMaskContext
       });
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
       state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);
@@ -71,16 +93,33 @@
         const size = state.playerSpriteSize || state.tileSize;
         const centerX = viewWidth / 2;
         const centerY = viewHeight / 2;
-        context.save();
         const walking = (state.pressedKeys.size > 0 || state.settling) && state.isActive();
         const bob = walking ? Math.sin(state.movementPhase * 2) * 1.15 : 0;
         const gait = walking ? Math.sin(state.movementPhase) * 0.045 : 0;
         const stretch = walking ? 1 + Math.sin(state.movementPhase * 2) * 0.025 : 1;
-        context.translate(centerX, centerY + bob);
-        context.rotate(player.facingAngle + gait);
-        context.scale(stretch, 1 / stretch);
-        context.drawImage(state.explorerImage, -size / 2, -size / 2, size, size);
-        context.restore();
+        const drawSprite = target => {
+          target.save();
+          target.translate(centerX, centerY + bob);
+          target.rotate(player.facingAngle + gait);
+          target.scale(stretch, 1 / stretch);
+          target.drawImage(state.explorerImage, -size / 2, -size / 2, size, size);
+          target.restore();
+        };
+
+        drawSprite(context);
+
+        // Intersect the projected rock-shadow geometry with the real animated
+        // sprite alpha. This shades only opaque character pixels under a shadow.
+        const overlayContext = playerShadowCanvas.getContext("2d");
+        overlayContext.clearRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
+        drawSprite(overlayContext);
+        overlayContext.globalCompositeOperation = "destination-in";
+        overlayContext.drawImage(shadowMaskCanvas, 0, 0);
+        overlayContext.globalCompositeOperation = "source-atop";
+        overlayContext.fillStyle = "rgba(12, 16, 22, 0.42)";
+        overlayContext.fillRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
+        overlayContext.globalCompositeOperation = "source-over";
+        context.drawImage(playerShadowCanvas, 0, 0, viewWidth, viewHeight);
       }
 
       tileWorld.buildings?.draw(context, {

@@ -34,26 +34,33 @@
     if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth";
     const variantAt = typeof getGroundVariantAt === "function"
       ? getGroundVariantAt
-      : ((tileX, tileY) => tileX === x && tileY === y ? groundVariant : groundVariant);
+      : (() => groundVariant);
+    const roll = hashCoordinates(x, y) % 1000;
+    const rockChance = groundVariant === 4 ? 45 : 245;
+    return roll < rockChance ? "stone-cliff" : "earth";
+  }
+
+  function getCrystalId(x, y, groundVariant, getGroundVariantAt) {
+    if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+    const variantAt = typeof getGroundVariantAt === "function"
+      ? getGroundVariantAt
+      : (() => groundVariant);
     const rawAt = (tileX, tileY) => createRawTileId(
       tileX, tileY, variantAt(tileX, tileY)
     );
 
-    // Crystals occupy a 2x2 footprint. Only accept an anchor when all four
-    // underlying cells are free of cliffs; this prevents crystals spawning
-    // over rocks regardless of which viewport/chunk is generated first.
-    function hasClearFootprint(anchorX, anchorY) {
-      for (let offsetY = 0; offsetY < 2; offsetY += 1) {
-        for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-          if (rawAt(anchorX + offsetX, anchorY + offsetY) === "stone-cliff") return false;
-        }
-      }
-      return true;
+    // Crystal art is 2x2 tiles, but its logical collision footprint is
+    // one tile wide and two tiles tall. Ground rocks are deliberately allowed
+    // beneath the artwork and remain stored/rendered on the ground layer.
+    function isCrystalCandidate(anchorX, anchorY) {
+      return hashCoordinates(anchorX, anchorY) % 1000 >=
+        (variantAt(anchorX, anchorY) === 4 ? 45 : 245) &&
+        hashCoordinates(anchorX, anchorY) % 1000 <
+        (variantAt(anchorX, anchorY) === 4 ? 280 : 257);
     }
 
     function isAcceptedCrystalAnchor(anchorX, anchorY) {
-      if (rawAt(anchorX, anchorY) !== "crystal-cluster" ||
-          !hasClearFootprint(anchorX, anchorY)) return false;
+      if (!isCrystalCandidate(anchorX, anchorY)) return false;
       const candidatePriority = hashCoordinates(anchorX, anchorY);
       // Resolve overlapping 2x2 crystal candidates deterministically.
       for (let offsetY = -1; offsetY <= 1; offsetY += 1) {
@@ -61,8 +68,7 @@
           if (!offsetX && !offsetY) continue;
           const otherX = anchorX + offsetX;
           const otherY = anchorY + offsetY;
-          if (rawAt(otherX, otherY) !== "crystal-cluster" ||
-              !hasClearFootprint(otherX, otherY)) continue;
+          if (!isCrystalCandidate(otherX, otherY)) continue;
           const otherPriority = hashCoordinates(otherX, otherY);
           if (otherPriority < candidatePriority ||
               (otherPriority === candidatePriority &&
@@ -74,21 +80,8 @@
       return true;
     }
 
-    // A generated crystal is stored once at its top-left anchor. The other
-    // three cells remain earth underneath the sprite and are reserved from
-    // rocks/other crystals by this same coordinate-only rule.
-    for (let offsetY = 0; offsetY >= -1; offsetY -= 1) {
-      for (let offsetX = 0; offsetX >= -1; offsetX -= 1) {
-        const anchorX = x + offsetX;
-        const anchorY = y + offsetY;
-        if (isAcceptedCrystalAnchor(anchorX, anchorY)) {
-          return offsetX === 0 && offsetY === 0 ? "crystal-cluster" : "earth";
-        }
-      }
-    }
-
-    return rawAt(x, y) === "crystal-cluster" ? "earth" : rawAt(x, y);
+    return isAcceptedCrystalAnchor(x, y) ? "crystal-cluster" : null;
   }
 
-  return Object.freeze({ hashCoordinates, getTileId });
+  return Object.freeze({ hashCoordinates, getTileId, getCrystalId });
 });

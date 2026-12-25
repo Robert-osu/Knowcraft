@@ -17,7 +17,7 @@
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
-    "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-renderer-1",
+    "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-textures-1",
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
     "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-17",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",

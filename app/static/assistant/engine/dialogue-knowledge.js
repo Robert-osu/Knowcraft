@@ -28,24 +28,36 @@
     }).catch(error => console.error("[Knowcraft assistant]", error));
   }
 
-  async function submitSemanticRecord(message, analysis = {}) {
+  async function submitSemanticRecord(message, analysis = {}, requestId = null) {
     const source = message?.source || {};
     const provenance = source.provenance || {};
     const correctedText = String(source.text || analysis?.source?.text || "").trim();
     if (!correctedText) return { stored: false, reason: "missing-corrected-text" };
-    const turnId = String(provenance.turnId || message?.id || analysis?.requestId || "").trim();
+    const turnId = String(provenance.turnId || message?.id || requestId || analysis?.requestId || "").trim();
     if (!turnId) throw new Error("Semantic dialogue record requires a stable turn id.");
-    const semanticRecord = message && typeof message === "object" ? message : {
-      schema: "knowcraft.semantic-record-fallback",
+    const semanticRecord = {
+      schema: "knowcraft.dialogue-semantic-record",
       schemaVersion: 1,
-      source: { text: correctedText, provenance },
-      semanticAnalysis: {
+      source: {
+        text: correctedText,
+        provenance,
+        corrections: Array.isArray(source.corrections) ? source.corrections : []
+      },
+      message: message && typeof message === "object" ? message : null,
+      analysis: {
         schema: analysis.schema || null,
+        version: analysis.version ?? null,
+        lexical: analysis.lexical || null,
         syntax: analysis.syntax || null,
         discourse: analysis.discourse || null,
         intent: analysis.intent || null,
         dialogueIntent: analysis.dialogueIntent || null,
-        lexical: analysis.lexical || null
+        taskResolution: analysis.taskResolution || null,
+        semanticAmbiguities: analysis.semanticAmbiguities || [],
+        resolution: analysis.resolution || null,
+        contextResolution: analysis.contextResolution || null,
+        semanticRoles: analysis.semanticRoles || [],
+        causalClaim: analysis.causalClaim || null
       }
     };
     const response = await fetch("/api/assistant/dialogue-memory/semantic", {

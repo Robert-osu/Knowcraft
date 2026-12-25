@@ -5,11 +5,13 @@
     root.KnowcraftTileWorld = root.KnowcraftTileWorld || {};
     root.KnowcraftTileWorld.ShadowRenderer = api;
   }
-})(typeof window !== "undefined" ? window : globalThis, function () {
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
   "use strict";
 
   function createRenderer(options) {
     const bitmapCache = options?.bitmapCache;
+    const lighting = root?.KnowcraftTileWorld?.Lighting;
+    if (!lighting) throw new Error("Lighting config must load before shadow renderer");
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
 
       function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
@@ -22,10 +24,11 @@
           context.fillStyle = "#171a20";
           context.beginPath();
           for (const cell of cluster) {
+            const direction = lighting.getShadowDirection();
             const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
-              + - elevation * zoom * 0.48 - step * tileWidth * 0.13;
+              + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13);
             const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
-              - elevation * zoom * 0.28 - step * tileHeight * 0.075;
+              + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
             context.rect(x, y, tileWidth, tileHeight);
           }
           context.fill();
@@ -45,12 +48,15 @@
         let bottom = -Infinity;
         for (const cell of cells) {
           const elevation = cell.elevation || 0;
-          const x = cell.x * tileWidth - elevation * zoom * 0.48;
-          const y = cell.y * tileHeight - elevation * zoom * 0.28;
-          left = Math.min(left, x - tileWidth * 0.65);
-          top = Math.min(top, y - tileHeight * 0.375);
-          right = Math.max(right, x + tileWidth);
-          bottom = Math.max(bottom, y + tileHeight - tileHeight * 0.075);
+          const direction = lighting.getShadowDirection();
+          const x = cell.x * tileWidth;
+          const y = cell.y * tileHeight;
+          const shadowX = direction.x * (elevation * zoom * 0.48 + 5 * tileWidth * 0.13);
+          const shadowY = direction.y * (elevation * zoom * 0.28 + 5 * tileHeight * 0.075);
+          left = Math.min(left, x, x + shadowX);
+          top = Math.min(top, y, y + shadowY);
+          right = Math.max(right, x + tileWidth, x + shadowX + tileWidth);
+          bottom = Math.max(bottom, y + tileHeight, y + shadowY + tileHeight);
         }
   
         const pixelLeft = Math.floor(left);
@@ -287,9 +293,10 @@
           context.globalAlpha = 0.035 + (6 - step) * 0.018;
           context.fillStyle = "#171a20";
           context.save();
+          const direction = lighting.getShadowDirection();
           context.translate(
-            (offsetX - worldX * zoom + - elevation * zoom * 0.48 - step * tileWidth * 0.13) / tileWidth,
-            (offsetY - worldY * zoom - elevation * zoom * 0.28 - step * tileHeight * 0.075) / tileHeight
+            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13)) / tileWidth,
+            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075)) / tileHeight
           );
           context.fill(entry.path);
           context.restore();

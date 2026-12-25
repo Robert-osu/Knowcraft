@@ -95,7 +95,11 @@
           breaks = remainingHitPoints === 0;
           if (breaks) {
             if (storedTile?.layerName === "resources") {
-              tileWorld.map.removeTile(tileX, tileY, "resources");
+              // Keep a non-rendering tombstone in the resource layer. The
+              // terrain manager deterministically generates crystals, so a
+              // plain removal would cause this same crystal to respawn on
+              // the next visibility pass.
+              tileWorld.map.setTile(tileX, tileY, "depleted-crystal", "resources");
             } else {
               tileWorld.map.setTile(tileX, tileY, "earth", "ground");
             }

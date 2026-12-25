@@ -36,19 +36,25 @@
     for (const mention of [...(meaning.entities || []), ...(meaning.concepts || [])]) {
       if (mention?.conceptId && mention.surface) mentionById.set(mention.conceptId, mention.surface);
     }
-    // Questions, conditionals and directives are not propositions asserted by
-    // the speaker. Hypotheses are retained, but explicitly marked as such.
-    const submissions = claims.filter(claim =>
+    // Questions and directives are excluded by the semantic builder. A
+    // declarative claim may carry canonical terms directly; concept IDs are
+    // optional because dialogue can introduce concepts not yet in the ontology.
+    const eligibleClaims = claims.map(claim => ({
+      ...claim,
+      resolvedSubject: String(claim?.subject || mentionById.get(claim?.subjectConceptId) || "").trim(),
+      resolvedObject: String(claim?.object || mentionById.get(claim?.objectConceptId) || "").trim()
+    })).filter(claim =>
       claim && ["assertion", "hypothesis"].includes(claim.speechAct)
-      && claim.assertion === false
-      && mentionById.has(claim.subjectConceptId)
-      && mentionById.has(claim.objectConceptId)
-    ).slice(0, 32).map(claim => ({
-      text: String(claim.evidence?.text || message.source.correctedText || "").slice(0, MAX_TEXT),
+      && claim.assertion !== false
+      && claim.resolvedSubject && claim.resolvedObject
+      && String(claim.predicate || "").trim()
+    );
+    const submissions = eligibleClaims.slice(0, 32).map(claim => ({
+      text: String(claim.evidence?.text || message.source.text || message.source.correctedText || "").slice(0, MAX_TEXT),
       kind: claim.kind || "claim",
-      subject: mentionById.get(claim.subjectConceptId).slice(0, 180),
+      subject: claim.resolvedSubject.slice(0, 180),
       predicate: String(claim.predicate || "related_to").slice(0, 160),
-      value: mentionById.get(claim.objectConceptId).slice(0, MAX_TEXT),
+      value: claim.resolvedObject.slice(0, MAX_TEXT),
       polarity: claim.polarity === "negative" ? "negative" : "positive",
       temporalScope: "unspecified",
       sourceTurn: null,
@@ -72,10 +78,11 @@
       body: JSON.stringify({ submission_id: submissionId, claims: submissions })
     });
     if (!response.ok) throw new Error("Semantic dialogue claim submission failed: " + response.status);
+    const queueResult = await response.json();
 
     // A semantic relation is not evidence by itself. Only explicit evidential
     // wording opens the evidence path; ordinary assertions stay claims.
-    const sourceText = String(message.source.correctedText || message.source.originalText || "");
+    const sourceText = String(message.source.text || message.source.correctedText || message.source.originalText || "");
     const supportCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|наблюдал|наблюдала|видел|видела|измерил|измерила)|могу подтвердить|подтверждается|по документации|в документации указано|в исходном коде видно|в логах видно|на практике проверено|вот (?:ссылка|лог|результат|доказательство))/iu;
     const refuteCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|обнаружил|обнаружила)\s+.{0,80}(?:ошибк|неверн|опроверг)|(?:это|утверждение|факт)\s+(?:неверно|ошибочно|не подтверждается|опровергнуто)|не соответствует действительности|проверка показала обратное)/iu;
     function clauseForClaim(claim) {
@@ -89,12 +96,7 @@
       return sourceText.slice(left, right).trim();
     }
     let evidenceResult = { submitted: 0, reason: "no_claim_scoped_evidence" };
-    const evidenceClaims = claims.filter(claim =>
-      claim && claim.assertion === false
-      && ["assertion", "hypothesis"].includes(claim.speechAct)
-      && mentionById.has(claim.subjectConceptId)
-      && mentionById.has(claim.objectConceptId)
-    ).slice(0, 8);
+    const evidenceClaims = eligibleClaims.slice(0, 8);
     const evidenceResponses = await Promise.all(evidenceClaims.map(async claim => {
       const evidenceText = clauseForClaim(claim);
       // Evidence cues outside the clause containing this exact semantic
@@ -128,7 +130,7 @@
       submitted: evidenceResponses.filter(item => item.stored).length,
       matches: evidenceResponses
     };
-    return { submitted: submissions.length, submissionId, evidence: evidenceResult };
+    return { submitted: submissions.length, submissionId, queue: queueResult, evidence: evidenceResult };
   }
 
   async function recallClaims(subject, predicate = null) {

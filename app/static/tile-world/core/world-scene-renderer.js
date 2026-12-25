@@ -65,7 +65,6 @@
         sceneCacheRevision: state.obstacleSceneRevision
       };
 
-      state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles);
       state.worldEffectsRenderer.drawScan(
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, false
       );
@@ -88,6 +87,10 @@
         worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
         splitY: player.y, front: false
       });
+
+      // Character movement trails belong above the building's rear/lower
+      // artwork and below the robot sprite, matching the character's depth.
+      state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles);
 
       if (state.explorerImage?.complete && state.explorerImage.naturalWidth > 0) {
         const size = state.playerSpriteSize || state.tileSize;

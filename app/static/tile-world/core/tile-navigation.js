@@ -18,27 +18,35 @@
       throw new TypeError("A tile map and entity registry are required");
     }
 
-    function isTileWalkable(x, y) {
-      if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
-      for (const layerName of map.getLayers()) {
-        for (let offsetY = 0; offsetY < 2; offsetY += 1) {
-          for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-            const anchor = map.getTile(x - offsetX, y - offsetY, layerName);
-            const entity = anchor && entityRegistry.get(anchor.tileId);
-            const footprint = entity?.appearance?.footprint;
-            if (footprint && x >= anchor.x && x < anchor.x + footprint.width &&
-                y >= anchor.y && y < anchor.y + footprint.height &&
-                (x !== anchor.x || y !== anchor.y)) return false;
-          }
+    function getFootprintWalkability(x, y, layerName) {
+      for (let offsetY = 0; offsetY < 2; offsetY += 1) {
+        for (let offsetX = 0; offsetX < 2; offsetX += 1) {
+          const anchor = map.getTile(x - offsetX, y - offsetY, layerName);
+          if (!anchor) continue;
+          const entity = entityRegistry.get(anchor.tileId);
+          const footprint = entity?.appearance?.footprint;
+          if (!footprint || x < anchor.x || x >= anchor.x + footprint.width ||
+              y < anchor.y || y >= anchor.y + footprint.height) continue;
+          const grid = entity.appearance?.collisionGrid;
+          if (!Array.isArray(grid)) return false;
+          const row = grid[y - anchor.y];
+          return Array.isArray(row) ? row[x - anchor.x] !== true : false;
         }
       }
+      return null;
+    }
+
+    function isTileWalkable(x, y) {
+      if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
       let foundGround = false;
       for (const layerName of map.getLayers()) {
+        const footprintWalkability = getFootprintWalkability(x, y, layerName);
+        if (footprintWalkability === false) return false;
         const cell = map.getTile(x, y, layerName);
         if (!cell) continue;
         if (layerName === "ground") foundGround = true;
         const entity = entityRegistry.get(cell.tileId);
-        if (!entity || entity.properties?.walkable !== true) return false;
+        if (footprintWalkability !== true && (!entity || entity.properties?.walkable !== true)) return false;
       }
       if (!foundGround && typeof defaultTileIdAt === "function") {
         const entity = entityRegistry.get(defaultTileIdAt(x, y));

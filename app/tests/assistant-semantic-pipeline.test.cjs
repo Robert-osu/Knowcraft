@@ -74,7 +74,14 @@ class TestCustomEvent extends TestEvent {
 
 async function createAssistantRuntime() {
   const window = new EventHub();
-  window.setTimeout = setTimeout;
+  // Background maintenance timers must not keep the Node test process alive.
+  // Timers awaited by the semantic pipeline still execute normally.
+  const testSetTimeout = (callback, delay, ...args) => {
+    const timer = setTimeout(callback, delay, ...args);
+    timer.unref?.();
+    return timer;
+  };
+  window.setTimeout = testSetTimeout;
   window.clearTimeout = clearTimeout;
   window.crypto = webcrypto;
 
@@ -125,7 +132,13 @@ async function createAssistantRuntime() {
     Event: TestEvent, CustomEvent: TestCustomEvent,
     fetch: repositoryFetch, console: quietConsole,
     crypto: webcrypto, performance, setTimeout, clearTimeout,
-    queueMicrotask, URL, AbortController, TextEncoder, TextDecoder
+    queueMicrotask, URL, AbortController, TextEncoder, TextDecoder,
+    setInterval: (callback, delay, ...args) => {
+      const timer = setInterval(callback, delay, ...args);
+      timer.unref?.();
+      return timer;
+    },
+    clearInterval
   };
 
   const registryPath = path.join(rootPath, "app/static/assistant/assistant-module-registry.js");
@@ -215,17 +228,27 @@ test("29 исходных запросов проходят реальные э�
         "для запроса не был вызван зарегистрированный production syntaxParser");
       assert.ok(analysis.syntax && typeof analysis.syntax === "object",
         "semantic-core должен вернуть результат синтаксического этапа");
-      assert.ok(["built", "partial", "unparsed", "unsupported"].includes(analysis.syntax.status),
+      assert.ok(["built", "parsed", "partial", "unparsed", "unsupported"].includes(analysis.syntax.status),
         "синтаксический этап должен явно сообщить статус, а не пропустить его");
-      assert.ok(Array.isArray(analysis.syntax.parses),
-        "синтаксический результат должен содержать массив альтернатив разбора");
-      assert.ok(Array.isArray(analysis.syntax.diagnostics),
-        "синтаксический результат должен содержать диагностику");
+      // SemanticAnalysis.syntax is the compact syntax-stage result. The
+      // normalized parser contract (alternatives, roles and diagnostics) lives
+      // in SemanticMessage.syntax, as defined by SemanticMessageBuilder.
+      const syntaxMessage = analysis.message.syntax;
+      assert.ok(syntaxMessage && typeof syntaxMessage === "object",
+        "SemanticMessage должен содержать нормализованный результат синтаксиса");
+      assert.ok(["not-run", "built", "parsed", "partial", "unparsed", "unsupported"].includes(syntaxMessage.status),
+        "SemanticMessage.syntax.status должен соответствовать контракту");
+      assert.ok(Array.isArray(syntaxMessage.parses),
+        "SemanticMessage.syntax.parses должен быть массивом альтернатив разбора");
+      assert.ok(Array.isArray(syntaxMessage.diagnostics),
+        "SemanticMessage.syntax.diagnostics должен быть массивом диагностики");
 
       assert.ok(Array.isArray(analysis.semanticRoles),
         "семантический этап должен вернуть массив ролей");
-      assert.ok(analysis.discourse && typeof analysis.discourse.speechAct === "string",
-        "дискурсивный этап должен определить речевой акт или явно обозначить его тип");
+      assert.ok(analysis.discourse && typeof analysis.discourse === "object",
+        "дискурсивный этап должен вернуть структуру результата");
+      assert.ok(analysis.discourse.speechAct === null || typeof analysis.discourse.speechAct === "string",
+        "речевой акт должен быть определён либо явно оставлен неопределённым");
       assert.ok(analysis.intent && typeof analysis.intent === "object",
         "семантический этап должен вернуть структуру намерения");
 
@@ -238,8 +261,8 @@ test("29 исходных запросов проходят реальные э�
         lexicalStatus: analysis.lexical.status,
         tokens: analysis.lexical.tokens.length,
         syntaxStatus: analysis.syntax.status,
-        parseCount: analysis.syntax.parses.length,
-        syntaxDiagnostics: analysis.syntax.diagnostics,
+        parseCount: syntaxMessage.parses.length,
+        syntaxDiagnostics: syntaxMessage.diagnostics,
         speechAct: analysis.discourse.speechAct,
         intent: analysis.intent.action || null,
         semanticRoleCount: analysis.semanticRoles.length

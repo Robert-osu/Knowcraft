@@ -37,9 +37,14 @@
           const storedTile = map.getTile(x, y, "ground");
           for (let offsetY = 0; offsetY < 2; offsetY += 1) {
             for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-              const anchor = map.getTile(x - offsetX, y - offsetY, "ground");
-              if (!anchor) continue;
-              const entity = tileWorld.entityRegistry?.get(anchor.tileId);
+              const anchorX = x - offsetX;
+              const anchorY = y - offsetY;
+              const storedAnchor = map.getTile(anchorX, anchorY, "ground");
+              const anchorId = storedAnchor?.tileId ||
+                (!storedAnchor ? getTileId(anchorX, anchorY) : null);
+              if (!anchorId) continue;
+              const anchor = storedAnchor || { x: anchorX, y: anchorY, tileId: anchorId };
+              const entity = tileWorld.entityRegistry?.get(anchorId);
               const footprint = entity?.appearance?.footprint;
               if (footprint && x >= anchor.x && x < anchor.x + footprint.width &&
                   y >= anchor.y && y < anchor.y + footprint.height) {

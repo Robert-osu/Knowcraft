@@ -43,6 +43,26 @@
       }
     }
 
+    function prepareActionAlignment() {
+      const centerX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
+      const centerY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
+      const navigation = state.tileWorld?.navigation;
+      if (navigation && !navigation.isTileWalkable(
+        Math.floor(centerX / tileSize), Math.floor(centerY / tileSize)
+      )) return false;
+
+      // Action alignment is always within the current tile. It never changes
+      // facing: the robot may look north, south, east or west while centering.
+      state.settleTargetX = centerX;
+      state.settleTargetY = centerY;
+      state.settling = Math.hypot(centerX - state.player.x, centerY - state.player.y) > 0.75;
+      if (!state.settling) {
+        state.player.x = centerX;
+        state.player.y = centerY;
+      }
+      return state.settling;
+    }
+
     function handleKeyDown(event) {
       const key = movementKey(event);
       if (!key) return false;
@@ -188,7 +208,7 @@
       return { moved, dx, dy };
     }
 
-    return { movementKey, prepareTileSnap, handleKeyDown, handleKeyUp, advance };
+    return { movementKey, prepareTileSnap, prepareActionAlignment, handleKeyDown, handleKeyUp, advance };
   }
 
   namespace.PlayerController = Object.freeze({ create });

@@ -418,7 +418,7 @@
         }
         for (const group of frontGroups) {
           drawRockClusterShadow(context, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth);
+            zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth, shadowMaskContext);
         }
       }
 

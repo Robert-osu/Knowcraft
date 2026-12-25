@@ -34,29 +34,22 @@
         return Array.from({ length: width }, (_, column) => {
           const x = origin.x + column;
           if (tileWorld.buildings?.isBlocked(x, y)) return 3;
-          const storedTile = map.getTile(x, y, "ground");
+          const crystal = map.getTile(x, y, "resources");
           for (let offsetY = 0; offsetY < 2; offsetY += 1) {
-            for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-              const anchorX = x - offsetX;
-              const anchorY = y - offsetY;
-              const storedAnchor = map.getTile(anchorX, anchorY, "ground");
-              const anchorId = storedAnchor?.tileId ||
-                (!storedAnchor ? getTileId(anchorX, anchorY) : null);
-              if (!anchorId) continue;
-              const anchor = storedAnchor || { x: anchorX, y: anchorY, tileId: anchorId };
-              const entity = tileWorld.entityRegistry?.get(anchorId);
-              const footprint = entity?.appearance?.footprint;
-              if (footprint && x >= anchor.x && x < anchor.x + footprint.width &&
-                  y >= anchor.y && y < anchor.y + footprint.height) {
-                const grid = entity.appearance?.collisionGrid;
-                if (!Array.isArray(grid)) return 3;
-                return grid[y - anchor.y]?.[x - anchor.x] === true ? 3 : 0;
-              }
-            }
+            const anchorX = x;
+            const anchorY = y - offsetY;
+            const anchor = map.getTile(anchorX, anchorY, "resources");
+            if (!anchor || anchor.tileId !== "crystal-cluster") continue;
+            const entity = tileWorld.entityRegistry?.get(anchor.tileId);
+            const grid = entity?.appearance?.collisionGrid;
+            if (Array.isArray(grid) && grid[offsetY]?.[0] === true) return 2;
           }
-          const tileId = storedTile ? storedTile.tileId : getTileId(x, y);
-          const entity = tileWorld.entityRegistry?.get(tileId);
-          if (entity?.appearance?.collisionGrid?.[0]?.[0] === false) return 0;
+          const groundTile = map.getTile(x, y, "ground");
+          const tileId = groundTile ? groundTile.tileId : getTileId(x, y);
+          if (crystal?.tileId === "crystal-cluster") {
+            const entity = tileWorld.entityRegistry?.get(crystal.tileId);
+            if (entity?.appearance?.collisionGrid?.[0]?.[0] === true) return 2;
+          }
           return encodeTile(tileId);
         });
       });

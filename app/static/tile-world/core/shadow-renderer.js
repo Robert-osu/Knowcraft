@@ -301,7 +301,6 @@
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        const direction = lighting.getShadowDirection();
         const sourceDepth = (entry.maxY * tileHeight / zoom +
           tileHeight / zoom * 0.43) * zoom;
         for (let step = 8; step >= 1; step -= 1) {

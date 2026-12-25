@@ -22,21 +22,21 @@
         let maxCellY = -Infinity;
         for (const cell of cluster) maxCellY = Math.max(maxCellY, cell.y);
         const sourceDepth = (maxCellY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom;
-        for (let step = 5; step >= 1; step -= 1) {
+        for (let step = 8; step >= 1; step -= 1) {
           const shadowDepth = sourceDepth +
-            direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
+            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
           const target = splitDepth !== null && shadowDepth > splitDepth
             ? frontContext : context;
           if (!target) continue;
           target.save();
-          target.globalAlpha = 0.035 + (6 - step) * 0.018;
+          target.globalAlpha = 0.025 + (9 - step) * 0.012;
           target.fillStyle = "#171a20";
           target.beginPath();
           for (const cell of cluster) {
             const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
-              + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13);
+              + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17);
             const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
-              + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
+              + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
             target.rect(x, y, tileWidth, tileHeight);
           }
           target.fill();
@@ -298,21 +298,21 @@
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
         const sourceDepth = (entry.maxY * tileHeight + tileHeight * 0.43);
-        for (let step = 5; step >= 1; step -= 1) {
+        for (let step = 8; step >= 1; step -= 1) {
           // Depth-sort the projected shadow, not only the rock that casts it.
           // A rear rock can cast its shadow forward across the explorer.
           const shadowDepth = sourceDepth +
-            direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
+            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
           const target = splitDepth !== null && shadowDepth > splitDepth
             ? frontContext : context;
           if (!target) continue;
           target.save();
           target.scale(tileWidth, tileHeight);
-          target.globalAlpha = 0.035 + (6 - step) * 0.018;
+          target.globalAlpha = 0.025 + (9 - step) * 0.012;
           target.fillStyle = "#171a20";
           target.translate(
-            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13)) / tileWidth,
-            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075)) / tileHeight
+            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
+            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
           );
           target.fill(entry.path);
           target.restore();

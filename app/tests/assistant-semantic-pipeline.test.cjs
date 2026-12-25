@@ -59,7 +59,7 @@ const byPath = {
 };
 
 test("corpus contains distinct, non-empty prompts with stable unique ids", () => {
-  assert.equal(cases.length, 28);
+  assert.equal(cases.length, 29);
   assert.equal(new Set(cases.map(item => item.id)).size, cases.length);
   assert.equal(new Set(cases.map(item => item.prompt.trim())).size, cases.length);
   for (const item of cases) {

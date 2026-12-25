@@ -119,6 +119,18 @@
           }
         }
 
+        if (!analysis.causalClaim && analysis.discourse?.speechAct === "Statement"
+          && !analysis.message?.meaning?.claims?.length) {
+          updateDiagnostic({
+            dialogueKnowledgeStorage: {
+              status: "not-extracted",
+              extracted: 0,
+              eligible: 0,
+              reason: "semantic-message-builder-produced-no-claim"
+            }
+          });
+        }
+
         // Resolve pending dialogue prompts before ordinary semantic routing.
         // The semantic source is the corrected canonical user utterance.
         const correctedReply = analysis.source?.text || "";

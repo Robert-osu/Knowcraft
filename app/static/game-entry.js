@@ -7,7 +7,7 @@
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
-    "/static/tile-world/core/tile-variation-generator.js?v=tile-variation-1",
+    "/static/tile-world/core/tile-variation-generator.js?v=ground-regions-1",
     "/static/tile-world/core/tile-distribution.js?v=tile-distribution-1",
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
@@ -45,11 +45,11 @@
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
-    "/static/tile-world/core/tile-renderer.js?v=tile-renderer-6"
+    "/static/tile-world/core/tile-renderer.js?v=ground-regions-1"
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=game-first-5",
+    "/static/new-world.js?v=ground-regions-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

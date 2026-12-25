@@ -31,14 +31,30 @@
           if (!anchorId) continue;
           const anchor = storedAnchor || { x: anchorX, y: anchorY, tileId: anchorId };
           const entity = entityRegistry.get(anchorId);
-          const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint;
+          const appearance = entity?.appearance;
+          const visualFootprint = appearance?.footprint;
+          const collisionFootprint = appearance?.collisionFootprint;
+          if (collisionFootprint && visualFootprint &&
+              x >= anchor.x && x < anchor.x + visualFootprint.width &&
+              y >= anchor.y && y < anchor.y + visualFootprint.height) {
+            const collisionOffset = appearance.collisionOffset || { x: 0, y: 0 };
+            const collisionX = anchor.x + (Number(collisionOffset.x) || 0);
+            const collisionY = anchor.y + (Number(collisionOffset.y) || 0);
+            if (x < collisionX || x >= collisionX + collisionFootprint.width ||
+                y < collisionY || y >= collisionY + collisionFootprint.height) return true;
+            const grid = appearance.collisionGrid;
+            if (!Array.isArray(grid)) return false;
+            const row = grid[y - collisionY];
+            return Array.isArray(row) ? row[x - collisionX] !== true : false;
+          }
+          const footprint = collisionFootprint || visualFootprint;
           if (!footprint) continue;
-          const collisionOffset = entity.appearance?.collisionOffset || { x: 0, y: 0 };
+          const collisionOffset = appearance?.collisionOffset || { x: 0, y: 0 };
           const collisionX = anchor.x + (Number(collisionOffset.x) || 0);
           const collisionY = anchor.y + (Number(collisionOffset.y) || 0);
           if (x < collisionX || x >= collisionX + footprint.width ||
               y < collisionY || y >= collisionY + footprint.height) continue;
-          const grid = entity.appearance?.collisionGrid;
+          const grid = appearance?.collisionGrid;
           if (!Array.isArray(grid)) return false;
           const row = grid[y - collisionY];
           return Array.isArray(row) ? row[x - collisionX] !== true : false;

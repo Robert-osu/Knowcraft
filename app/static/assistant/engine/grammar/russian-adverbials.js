@@ -108,8 +108,20 @@
         if(selected==null){if(!allowed||allowed.length!==1)return null;selected=allowed[0];}
         else selected=validCase(selected);
         if(allowed&&!allowed.includes(selected))return null;
-        return node("Prep",{text:String(text),lemma:entry?.lemma||normalized,grammaticalCase:selected,
-          allowedCases:allowed?Object.freeze(allowed.slice()):null});
+        const lemma=entry?.lemma||normalized;
+        const semanticRole=({
+          "в":{prepositional:"location"},
+          "на":{prepositional:"location"},
+          "у":{genitive:"location"},
+          "около":{genitive:"location"},
+          "возле":{genitive:"location"},
+          "вокруг":{genitive:"location"},
+          "внутри":{genitive:"location"},
+          "среди":{genitive:"location"},
+          "при":{prepositional:"location"}
+        })[lemma]?.[selected]||null;
+        return node("Prep",{text:String(text),lemma,grammaticalCase:selected,
+          semanticRole,allowedCases:allowed?Object.freeze(allowed.slice()):null});
       }
 
       function mkPP(preposition, phrase) {

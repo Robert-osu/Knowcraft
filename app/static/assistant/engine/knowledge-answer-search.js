@@ -343,7 +343,12 @@
             let result = null;
             if (typeof searchKnowledgeSemantically === "function") {
               try {
-                result = await searchKnowledgeSemantically(question, knowledge);
+                const topicTerms = (context.semanticAnalysis?.semanticRoles || [])
+                  .filter(role => role?.role === "topic" && typeof role.lemma === "string" && role.lemma.trim())
+                  .map(role => role.lemma.trim());
+                const semanticSearchQuestion = [...new Set([String(question || "").trim(), ...topicTerms])]
+                  .filter(Boolean).join(" ");
+                result = await searchKnowledgeSemantically(semanticSearchQuestion, knowledge);
               } catch (error) {
                 console.warn("[Knowcraft assistant] Semantic search unavailable.", error);
               reportDegraded(error, "semantic-search");

@@ -6,7 +6,7 @@
   const modules = [
     ["work-scheduler", "engine/work-scheduler.js?v=work-scheduler-1", "runtime"],
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
-    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-6-grammar-backed-preposition-coverage", "language"],
+    ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-7-core-lexical-coverage", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
     ["morphology-verbs", "engine/morphology-verbs.js?v=morphology-verbs-1", "language"],
     ["morphology-form-generator", "engine/morphology-form-generator.js?v=morphology-form-generator-2", "language"],
@@ -60,7 +60,7 @@
     ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-8-no-static-wh-pronouns", "grammar"],
     ["syntax-clause-composition", "engine/syntax-clause-composition.js?v=syntax-clause-composition-3-preserve-clause-alternatives", "grammar"],
     ["syntax-clause-parser", "engine/syntax-clause-parser.js?v=syntax-clause-parser-3-prepositional-wh-readings", "grammar"],
-    ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=governed-semantic-roles-1", "grammar"],
+    ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=governed-semantic-roles-2-subject-coverage", "grammar"],
     ["syntax-parser", "engine/syntax-parser.js?v=implicit-polar-subject-1", "grammar"],
     ["semantic-intent-resolver", "engine/semantic-intent-resolver.js?v=semantic-intent-resolver-2", "semantic"],
     ["semantic-causal-claims", "engine/semantic-causal-claims.js?v=semantic-causal-claims-2", "semantic"],

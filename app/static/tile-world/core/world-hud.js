@@ -114,7 +114,7 @@
 
       const x = 10;
       const y = 10;
-      const width = 330;
+      const width = 495;
       const height = width * profileImage.naturalHeight / profileImage.naturalWidth;
 
       context.drawImage(profileImage, x, y, width, height);

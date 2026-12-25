@@ -62,6 +62,10 @@
       });
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
       state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);
+      tileWorld.buildings?.draw(context, {
+        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
+        splitY: player.y, front: false
+      });
 
       if (state.explorerImage?.complete && state.explorerImage.naturalWidth > 0) {
         const size = state.playerSpriteSize || state.tileSize;
@@ -79,6 +83,10 @@
         context.restore();
       }
 
+      tileWorld.buildings?.draw(context, {
+        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
+        splitY: player.y, front: true
+      });
       state.obstacleLayerRenderer.drawFront(context, state.obstacleFrontCanvas, viewWidth, viewHeight);
       state.worldEffectsRenderer.drawScan(
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, true

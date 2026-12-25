@@ -35,6 +35,17 @@
           const x = origin.x + column;
           if (tileWorld.buildings?.isBlocked(x, y)) return 3;
           const storedTile = map.getTile(x, y, "ground");
+          for (let offsetY = 0; offsetY < 2; offsetY += 1) {
+            for (let offsetX = 0; offsetX < 2; offsetX += 1) {
+              const anchor = map.getTile(x - offsetX, y - offsetY, "ground");
+              if (!anchor) continue;
+              const entity = tileWorld.entityRegistry?.get(anchor.tileId);
+              const footprint = entity?.appearance?.footprint;
+              if (footprint && x >= anchor.x && x < anchor.x + footprint.width &&
+                  y >= anchor.y && y < anchor.y + footprint.height &&
+                  (x !== anchor.x || y !== anchor.y)) return 3;
+            }
+          }
           const tileId = storedTile ? storedTile.tileId : getTileId(x, y);
           return encodeTile(tileId);
         });

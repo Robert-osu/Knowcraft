@@ -665,6 +665,47 @@
   });
   if (!playerController) throw new Error("Player controller module must load before the game renderer");
 
+  let pendingCenteredAction = null;
+  let scanRequested = false;
+
+  function runAfterCentering(action) {
+    pressedKeys.clear();
+    collisionReturn = null;
+    collisionBlockedDirection = null;
+    settling = false;
+    const needsAlignment = playerController.prepareActionAlignment();
+    if (!needsAlignment) {
+      pendingCenteredAction = null;
+      action();
+      resize();
+      return;
+    }
+    pendingCenteredAction = action;
+    startMovementLoop();
+  }
+
+  function requestMiningToggle() {
+    if (miningState.mode !== "off") {
+      miningController.toggleMode();
+      return;
+    }
+    runAfterCentering(() => {
+      if (miningState.mode === "off") miningController.toggleMode();
+    });
+  }
+
+  function requestScanStart() {
+    scanRequested = true;
+    runAfterCentering(() => {
+      if (scanRequested && miningState.mode === "off") scanController.start();
+    });
+  }
+
+  function requestScanEnd() {
+    scanRequested = false;
+    scanController.stop();
+  }
+
   function updateWorldFrame(delta) {
     performanceMonitor.recordWorldFrame();
     miningController.update(Date.now());
@@ -747,6 +788,11 @@
     const movement = playerController.advance({
       dx, dy, delta, collisionReturning, hasMovementInput, settleDistance
     });
+    if (pendingCenteredAction && !settling && !collisionReturn) {
+      const action = pendingCenteredAction;
+      pendingCenteredAction = null;
+      action();
+    }
     if (movement.moved) {
       resize();
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || expiredEffects) {
@@ -772,9 +818,9 @@
       else startMovementLoop();
     },
     getMiningMode: () => miningState.mode,
-    toggleMiningMode: () => miningController.toggleMode(),
-    onScanStart: () => scanController.start(),
-    onScanEnd: () => scanController.stop(),
+    toggleMiningMode: requestMiningToggle,
+    onScanStart: requestScanStart,
+    onScanEnd: requestScanEnd,
     onPlayerInput: detail => worldAgent.interruptForPlayerInput(detail),
     onReset: detail => {
       pressedKeys.clear();

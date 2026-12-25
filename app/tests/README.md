@@ -12,10 +12,10 @@ For each of the 29 prompts it checks, before any answer is generated:
 
 1. The exact prompt survives unchanged as the corrected canonical text.
 2. The production morphology engine returns lexical tokens.
-3. The production syntax parser is actually invoked and returns a structured result with an explicit status, parse alternatives and diagnostics.
-4. The semantic core returns a valid semantic-analysis envelope, SemanticMessage, discourse act, intent and semantic-role collection.
+3. The production syntax parser is actually invoked. Its compact stage result is checked on `SemanticAnalysis.syntax`; normalized alternatives and diagnostics are checked on `SemanticMessage.syntax`.
+4. The semantic core returns a valid semantic-analysis envelope, SemanticMessage, intent and semantic-role collection. A discourse act may remain explicitly unresolved (`speechAct: null`) when the available evidence is insufficient; the test does not convert that into a false success.
 
-Each subtest prints a diagnostic record with lexical/syntax statuses and counts. A parser status such as `partial` or `unparsed` is reported as a result of that case; the test does not falsely treat module presence as successful parsing. Missing stages, malformed outputs, runtime exceptions and silent parser bypasses fail the test.
+Each subtest prints a diagnostic record with lexical/syntax statuses, parser alternative counts, diagnostics, discourse act and semantic-role counts. A parser status such as `partial` or `unparsed` is reported as a result of that case; the test does not falsely treat module presence as successful parsing. Missing stages, malformed outputs, runtime exceptions and silent parser bypasses fail the test. Background maintenance timers are unreferenced so they cannot keep the Node test process alive after the assertions finish.
 
 The suite deliberately stops at the semantic-analysis boundary and does not invent expected answers or canned fixtures. Full response planning, realization and multi-turn conversation are exercised separately by:
 

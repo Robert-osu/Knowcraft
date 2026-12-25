@@ -456,8 +456,12 @@
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-1");
-    buildingSystem = createBuildingSystem({ tileSize: TILE_SIZE, onReady: () => resize() });
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-2");
+    buildingSystem = createBuildingSystem({
+      tileSize: TILE_SIZE,
+      placements: [{ id: "headquarters", x: -3, y: -6 }],
+      onReady: () => resize()
+    });
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
       throw new Error("Tile World Core modules are not available");

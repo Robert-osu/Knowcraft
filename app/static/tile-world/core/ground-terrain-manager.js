@@ -10,6 +10,9 @@
     const getTileWorld = options.getTileWorld;
     const tileIdFor = options.tileIdFor;
     const crystalIdFor = typeof options.crystalIdFor === "function" ? options.crystalIdFor : () => null;
+    const isCrystalBaseCell = typeof options.isCrystalBaseCell === "function"
+      ? options.isCrystalBaseCell
+      : () => false;
     const getObstacleSceneRevision = options.getObstacleSceneRevision;
     const setObstacleSceneRevision = options.setObstacleSceneRevision;
     const cache = options.groundChunkCache;

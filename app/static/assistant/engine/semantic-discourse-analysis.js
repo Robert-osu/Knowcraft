@@ -70,6 +70,10 @@
             parse.tree?.category === "QS"
             && (parse.roles || []).some(role => interrogativeRoles.has(role.role))
           );
+          const parserMarksPolarQuestion = bestParses.some(parse =>
+            parse.tree?.category === "QS"
+            && (parse.roles || []).some(role => ["polar-question", "implicit-subject"].includes(role.role))
+          );
           // A wh-word inside an embedded declarative clause ("я знаю, что...")
           // does not turn the whole corrected utterance into a question.
           const leadingInterrogative = tokens.find(token =>
@@ -79,7 +83,7 @@
           const interrogativeToken = parserMarksWhQuestion
             ? tokens.find(isInterrogativeToken) || leadingInterrogative
             : leadingInterrogative;
-          const isQuestion = Boolean(questionMarked || parserMarksWhQuestion || leadingInterrogative);
+          const isQuestion = Boolean(questionMarked || parserMarksWhQuestion || parserMarksPolarQuestion || leadingInterrogative);
           const questionWord = interrogativeToken
             ? String(interrogativeToken.surface || interrogativeToken.candidates[0]?.lemma || "")
                 .toLocaleLowerCase("ru").replace(/ё/g, "е")
@@ -161,7 +165,7 @@
                 ? {
                     speechAct: "Question",
                     status: "resolved",
-                    source: questionWord ? "interrogative-lexeme" : "question-punctuation",
+                    source: questionWord ? "interrogative-lexeme" : questionMarked ? "question-punctuation" : "syntactic-polar-question",
                     questionWord
                   }
                 : parsedStructure.status === "built"

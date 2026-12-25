@@ -114,7 +114,7 @@ async function createRuntime() {
   return assistant;
 }
 
-test("вопросительные наречия согласованы между морфологией, синтаксисом и GF/RGL", async () => {
+test("вопросительные наречия согласованы между морфологией, синтаксисом и GF/RGL", async t => {
   const assistant = await createRuntime();
 
   assert.deepEqual(
@@ -124,7 +124,7 @@ test("вопросительные наречия согласованы меж�
   );
 
   for (const adverb of expectedAdverbs) {
-    await test(adverb, async () => {
+    await t.test(adverb, async () => {
       const readings = await assistant.morphologyEngine.analyzeWord(adverb);
       assert.ok(
         readings.some(reading => reading.partOfSpeech === "adverb"

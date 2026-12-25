@@ -174,6 +174,10 @@ test("Комплекс проводит последовательный диа�
       `Expected GF/RGL-owned case government for "${surface}".`
     );
   }
+  const polarQuestion = await root.semanticCore.analyze("знаешь о маяке?");
+  assert.equal(polarQuestion.lexical.unknownTokenCount, 0);
+  assert.equal(polarQuestion.syntax.status, "built");
+  assert.ok(polarQuestion.semanticRoles.some(role => role.role === "implicit-subject"));
   const lighthouseQuestion = await root.morphologyEngine.analyzeWord("маяк");
   assert.ok(lighthouseQuestion.some(item => item.partOfSpeech === "noun"));
 

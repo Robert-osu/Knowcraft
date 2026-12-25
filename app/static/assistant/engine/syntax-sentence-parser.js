@@ -36,6 +36,16 @@
               .sort((left, right) => right.agreement + right.positionScore - left.agreement - left.positionScore
                 || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
                 || right.score - left.score);
+            // A second-person polar question may omit its subject in Russian.
+            if (!subjects.length && /[?？]\s*$/u.test(lattice.source)
+              && reading.features?.person === 2 && reading.features?.tense !== "past") {
+              const tree = grammar.mkImplicitSubject?.(reading.features);
+              if (tree?.pronoun?.lemma) subjects.push({
+                tree, start: -1, end: -1, grammaticalCase: "nominative",
+                implicit: true, agreement: agreementScore({ tree }, reading.features),
+                positionScore: 0, score: 0
+              });
+            }
             for (const subject of subjects) {
               const vpResults = await parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options);
               for (let complementIndex = 0; complementIndex < vpResults.length; complementIndex++) {
@@ -66,7 +76,7 @@
                   id: "parse-" + verbIndex + "-" + reading.lemma + "-" + subject.start + "-" + subject.end + "-c" + complementIndex,
                   score, tree, surface: surface || null,
                   roles: [
-                    { role: "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
+                    { role: subject.implicit ? "implicit-subject" : "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
                     ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
                   ],

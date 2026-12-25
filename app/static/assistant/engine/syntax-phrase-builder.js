@@ -559,7 +559,7 @@
         const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
         if (!verb) return [];
         const initialConsumed = new Set([verbIndex]);
-        if (subject) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
+        if (subject && !subject.implicit) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
         const results = [], resultGroups = [];
         const frames = verb.complements || [];
     

@@ -821,7 +821,13 @@
     toggleMiningMode: requestMiningToggle,
     onScanStart: requestScanStart,
     onScanEnd: requestScanEnd,
-    onPlayerInput: detail => worldAgent.interruptForPlayerInput(detail),
+    onPlayerInput: detail => {
+      if (detail?.type === "movement") {
+        pendingCenteredAction = null;
+        scanRequested = false;
+      }
+      worldAgent.interruptForPlayerInput(detail);
+    },
     onReset: detail => {
       pressedKeys.clear();
       settling = false;

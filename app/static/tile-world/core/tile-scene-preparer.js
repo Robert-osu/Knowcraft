@@ -144,6 +144,14 @@
           const definition = registry.get(cell.tileId);
           if (!definition) return;
           const elevation = getElevation(definition);
+          // Resource tiles are rendered by the obstacle pass, but their ground
+          // cell still needs the biome texture beneath them. Draw the selected
+          // earth variant here before excluding the resource from this pass.
+          if (view.drawFilteredTileUnderlay && definition.id !== "earth" && defaultTile && !sceneCacheEnabled) {
+            const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
+            const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
+            drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transformFor(x, y));
+          }
           if (elevation > 0) {
             if (!view.skipElevated) target.rockCells.push({ x, y, cell, definition, layerName, elevation });
             return;

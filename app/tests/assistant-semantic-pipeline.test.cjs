@@ -131,7 +131,7 @@ async function createAssistantRuntime() {
     window, document, localStorage,
     Event: TestEvent, CustomEvent: TestCustomEvent,
     fetch: repositoryFetch, console: quietConsole,
-    crypto: webcrypto, performance, setTimeout, clearTimeout,
+    crypto: webcrypto, performance, setTimeout: testSetTimeout, clearTimeout,
     queueMicrotask, URL, AbortController, TextEncoder, TextDecoder,
     setInterval: (callback, delay, ...args) => {
       const timer = setInterval(callback, delay, ...args);

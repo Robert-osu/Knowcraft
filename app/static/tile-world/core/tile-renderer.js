@@ -96,12 +96,27 @@
       context.restore();
     }
 
-    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null) {
+    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null, tileX = 0, tileY = 0) {
       const appearance = definition.appearance || {};
-      const source = definition.getSourceRect
+      const baseSource = definition.getSourceRect
         ? definition.getSourceRect()
         : { x: definition.sourceX || 0, y: definition.sourceY || 0,
             width: definition.width, height: definition.height };
+      const spriteSheet = appearance.spriteSheet;
+      let source = baseSource;
+      if (spriteSheet && Number.isInteger(spriteSheet.columns) && Number.isInteger(spriteSheet.rows)) {
+        let hash = Math.imul(tileX | 0, 73856093) ^ Math.imul(tileY | 0, 19349663);
+        hash = Math.imul(hash ^ (hash >>> 13), 1274126177);
+        const frame = (hash >>> 0) % (spriteSheet.columns * spriteSheet.rows);
+        const cellWidth = (definition.texture.naturalWidth || definition.texture.width) / spriteSheet.columns;
+        const cellHeight = (definition.texture.naturalHeight || definition.texture.height) / spriteSheet.rows;
+        source = {
+          x: (frame % spriteSheet.columns) * cellWidth,
+          y: Math.floor(frame / spriteSheet.columns) * cellHeight,
+          width: cellWidth,
+          height: cellHeight
+        };
+      }
       const scaleX = tileWidth / 32;
       const scaleY = tileHeight / 32;
       const width = (Number.isFinite(appearance.width) ? appearance.width : 48) * scaleX;
@@ -305,7 +320,8 @@
           drawProp(targetContext, prop.definition,
             (prop.x * map.tileWidth - worldX) * zoom + offsetX,
             (prop.y * map.tileHeight - worldY) * zoom + offsetY,
-            tileWidth, tileHeight, depthSplit?.shadowMaskContext || null);
+            tileWidth, tileHeight, depthSplit?.shadowMaskContext || null,
+            prop.x, prop.y);
           continue;
         }
         const cluster = item.cluster;

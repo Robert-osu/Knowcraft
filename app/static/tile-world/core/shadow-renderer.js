@@ -23,7 +23,7 @@
           context.beginPath();
           for (const cell of cluster) {
             const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
-              + elevation * zoom * 0.48 + step * tileWidth * 0.13;
+              + - elevation * zoom * 0.48 - step * tileWidth * 0.13;
             const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
               - elevation * zoom * 0.28 - step * tileHeight * 0.075;
             context.rect(x, y, tileWidth, tileHeight);
@@ -45,11 +45,11 @@
         let bottom = -Infinity;
         for (const cell of cells) {
           const elevation = cell.elevation || 0;
-          const x = cell.x * tileWidth + elevation * zoom * 0.48;
+          const x = cell.x * tileWidth - elevation * zoom * 0.48;
           const y = cell.y * tileHeight - elevation * zoom * 0.28;
-          left = Math.min(left, x + tileWidth * 0.13);
+          left = Math.min(left, x - tileWidth * 0.65);
           top = Math.min(top, y - tileHeight * 0.375);
-          right = Math.max(right, x + tileWidth + tileWidth * 0.65);
+          right = Math.max(right, x + tileWidth);
           bottom = Math.max(bottom, y + tileHeight - tileHeight * 0.075);
         }
   
@@ -288,7 +288,7 @@
           context.fillStyle = "#171a20";
           context.save();
           context.translate(
-            (offsetX - worldX * zoom + elevation * zoom * 0.48 + step * tileWidth * 0.13) / tileWidth,
+            (offsetX - worldX * zoom + - elevation * zoom * 0.48 - step * tileWidth * 0.13) / tileWidth,
             (offsetY - worldY * zoom - elevation * zoom * 0.28 - step * tileHeight * 0.075) / tileHeight
           );
           context.fill(entry.path);

@@ -95,16 +95,18 @@
           try {
             const storedClaims = await root.dialogueKnowledge.submitSemanticClaims(analysis.message);
             if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-            if (storedClaims?.submitted) {
-              updateDiagnostic({
-                dialogueKnowledgeStorage: {
-                  status: storedClaims.queue?.state || "queued",
-                  submitted: storedClaims.submitted,
-                  submissionId: storedClaims.submissionId || null,
-                  evidenceSubmitted: storedClaims.evidence?.submitted || 0
-                }
-              });
-            }
+            updateDiagnostic({
+              dialogueKnowledgeStorage: {
+                status: storedClaims?.submitted
+                  ? (storedClaims.queue?.state || "queued") : "not-submitted",
+                submitted: storedClaims?.submitted || 0,
+                extracted: storedClaims?.extracted ?? analysis.message.meaning.claims.length,
+                eligible: storedClaims?.eligible ?? 0,
+                reason: storedClaims?.reason || null,
+                submissionId: storedClaims?.submissionId || null,
+                evidenceSubmitted: storedClaims?.evidence?.submitted || 0
+              }
+            });
           } catch (error) {
             console.warn("[Knowcraft dialogue knowledge] Claim persistence failed:", error);
             root.reportDiagnosticWarning?.(error, { stage: "dialogue-claim-storage" });

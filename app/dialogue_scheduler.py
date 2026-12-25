@@ -255,7 +255,7 @@ class DialogueClaim(BaseModel):
     kind: str = Field(min_length=1, max_length=40)
     subject: str = Field(min_length=1, max_length=180)
     predicate: str = Field(min_length=1, max_length=160)
-    value: str = Field(max_length=420)
+    value: str = Field(min_length=1, max_length=420)
     polarity: str = Field(default="positive", pattern="^(positive|negative)$")
     temporalScope: str = Field(default="unspecified", max_length=80)
     sourceTurn: int | None = None

@@ -307,11 +307,9 @@
           // Sort this row's projected shadow at its own ground depth.
           const shadowDepth = sourceDepth +
             direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          // The explorer sprite extends above its ground/depth anchor.
-          // Shift the split upward by part of a tile so shadows crossing its
-          // lower body are composited in front without promoting whole clusters.
-          const playerShadowDepth = splitDepth - tileHeight * 0.35;
-          const target = splitDepth !== null && shadowDepth > playerShadowDepth
+          // Keep the split at the explorer's actual ground depth. Moving it
+          // upward makes same-row rock shadows cover the rock surfaces.
+          const target = splitDepth !== null && shadowDepth > splitDepth
             ? (frontContext || context) : context;
           if (!target) continue;
           target.save();

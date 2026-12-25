@@ -1036,11 +1036,15 @@
       for(let x=left;x<=right;x++){
         const crystal=tileWorld.map.getTile(x,y,"resources");
         const stored=tileWorld.map.getTile(x,y,"ground");
-        const tileId=crystal?.tileId||stored?.tileId||tileIdFor(x,y);
-        if(tileId!=="stone-cliff"&&tileId!=="crystal-cluster")continue;
-        const type=tileId==="stone-cliff"?"rock":"crystal";
-        if(type==="rock")rocks+=1;else crystals+=1;
-        objects.push({type,tileX:x,tileY:y});
+        const groundId=stored?.tileId||tileIdFor(x,y);
+        if(groundId==="stone-cliff"){
+          rocks+=1;
+          objects.push({type:"rock",tileX:x,tileY:y});
+        }
+        if(crystal?.tileId==="crystal-cluster"){
+          crystals+=1;
+          objects.push({type:"crystal",tileX:x,tileY:y});
+        }
       }
     }
     return {

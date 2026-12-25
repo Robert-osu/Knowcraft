@@ -55,7 +55,13 @@
         }
         const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
         const entity = tileWorld.entityRegistry.get(entityId);
-        if (entity?.properties?.mineable && mineableIds.has(entityId)) {
+        const footprint = entity?.appearance?.footprint;
+        const collisionGrid = entity?.appearance?.collisionGrid;
+        const isBlockedFootprintCell = footprint && Array.isArray(collisionGrid)
+          ? collisionGrid[struckY - tileY]?.[struckX - tileX] === true
+          : true;
+        if (entity?.properties?.mineable && mineableIds.has(entityId) &&
+            (!footprint || !Array.isArray(collisionGrid) || isBlockedFootprintCell)) {
           hitMineable = true;
           maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
           const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);

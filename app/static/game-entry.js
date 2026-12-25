@@ -6,13 +6,13 @@
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
-    "/static/tile-world/core/tile-navigation.js?v=tile-navigation-4",
+    "/static/tile-world/core/tile-navigation.js?v=crystal-resource-layer-1",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-underlay-1",
-    "/static/tile-world/core/tile-distribution.js?v=crystal-footprint-generation-2",
+    "/static/tile-world/core/tile-distribution.js?v=crystal-resource-layer-1",
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-3",
-    "/static/tile-world/core/mining-action.js?v=mining-action-7",
+    "/static/tile-world/core/mining-action.js?v=crystal-resource-layer-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
@@ -33,9 +33,9 @@
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-1",
     "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-4",
-    "/static/tile-world/core/world-scan-controller.js?v=world-scan-controller-1",
+    "/static/tile-world/core/world-scan-controller.js?v=crystal-resource-layer-1",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
-    "/static/tile-world/core/agent-world-map.js?v=agent-world-map-3",
+    "/static/tile-world/core/agent-world-map.js?v=crystal-resource-layer-1",
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-1",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
@@ -44,12 +44,12 @@
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
-    "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
+    "/static/tile-world/core/ground-terrain-manager.js?v=crystal-resource-layer-1",
     "/static/tile-world/core/tile-renderer.js?v=ground-regions-1"
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=crystal-collision-grid-1",
+    "/static/new-world.js?v=crystal-resource-layer-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

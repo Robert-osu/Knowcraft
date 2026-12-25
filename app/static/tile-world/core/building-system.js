@@ -6,7 +6,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     headquarters: {
       id: "headquarters",
       name: "Штаб",
-      src: "/static/worlds/2d/headquarters/Isometric Sci-Fi Command Base.png",
+      src: "/static/worlds/2d/headquarters/Isometric Sci-Fi Command Base-Photoroom.png",
       width: 6,
       height: 5,
       visualWidth: 8,

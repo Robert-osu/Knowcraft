@@ -1089,6 +1089,16 @@ function bindTaskPrompt(turn, act) {
   });
   root.conversationMemory = Object.freeze({
     ready, addTurn, getContext, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
+    rememberSemanticRecord({ turnId, semanticRecord, createdAt = null, updatedAt = null } = {}) {
+      const id = String(turnId || "").trim();
+      if (!id || !semanticRecord || typeof semanticRecord !== "object") return false;
+      semanticRecords.set(id, {
+        turnId: id, semanticRecord: JSON.parse(JSON.stringify(semanticRecord)),
+        createdAt: createdAt || new Date().toISOString(),
+        updatedAt: updatedAt || createdAt || new Date().toISOString()
+      });
+      return true;
+    },
     getSemanticRecord(turnId) {
       const item = semanticRecords.get(String(turnId || ""));
       return item ? JSON.parse(JSON.stringify(item)) : null;

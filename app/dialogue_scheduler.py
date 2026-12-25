@@ -341,6 +341,22 @@ class DialogueSemanticRecordPayload(BaseModel):
     semantic_record: dict
 
 
+class DialogueBehaviorRule(Base):
+    """User-authored assistant behavior directives, separate from factual knowledge."""
+    __tablename__ = "assistant_dialogue_behavior_rules"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    turn_id: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
+    rule_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), index=True, nullable=False)
+
+
+class DialogueBehaviorRulePayload(BaseModel):
+    session_id: str = Field(min_length=8, max_length=100)
+    turn_id: str = Field(min_length=1, max_length=120)
+    rule: dict
+
+
 @router.post("/dialogue-memory/turn", status_code=202)
 def store_dialogue_turn(payload: DialogueTurnPayload, db: Session = Depends(get_db)):
     """Persist a dialogue episode without treating it as verified knowledge."""
@@ -420,6 +436,69 @@ def store_dialogue_semantic_record(payload: DialogueSemanticRecordPayload,
         record.updated_at = stamp
     db.commit()
     return {"stored": True, "duplicate": record is not None, "turn_id": payload.turn_id}
+
+
+@router.post("/dialogue-memory/behavior-rules", status_code=201)
+def store_dialogue_behavior_rule(payload: DialogueBehaviorRulePayload, db: Session = Depends(get_db)):
+    """Persist a direct user instruction about assistant behavior, not a verified fact."""
+    from fastapi import HTTPException
+
+    rule = payload.rule
+    if rule.get("schema") != "knowcraft.behavior-rule" or rule.get("schemaVersion") != 1:
+        raise HTTPException(status_code=422, detail="Unsupported behavior rule schema.")
+    instruction = str(rule.get("instruction") or "").strip()
+    if not instruction or len(instruction) > 2000:
+        raise HTTPException(status_code=422, detail="Behavior rule instruction must contain 1–2000 characters.")
+    if rule.get("kind") != "assistant-behavior-directive":
+        raise HTTPException(status_code=422, detail="Unsupported behavior rule kind.")
+
+    key = hashlib.sha256(
+        (payload.session_id + "\\0" + payload.turn_id).encode("utf-8")
+    ).hexdigest()
+    stamp = now_iso()
+    stored_rule = {
+        "schema": "knowcraft.behavior-rule",
+        "schemaVersion": 1,
+        "id": key,
+        "kind": "assistant-behavior-directive",
+        "instruction": instruction,
+        "scope": rule.get("scope") if isinstance(rule.get("scope"), dict) else {"type": "assistant-behavior"},
+        "effect": rule.get("effect") if isinstance(rule.get("effect"), dict) else {"type": "follow-directive"},
+        "semantic": rule.get("semantic") if isinstance(rule.get("semantic"), dict) else {},
+        "provenance": {
+            "channel": "dialogue",
+            "author": "user",
+            "turn_id": payload.turn_id,
+            "session_id": payload.session_id,
+            "record_type": "behavior-rule",
+        },
+        "created_at": stamp,
+    }
+    record = db.get(DialogueBehaviorRule, key)
+    if record is None:
+        record = DialogueBehaviorRule(
+            id=key, session_id=payload.session_id, turn_id=payload.turn_id,
+            rule_json=dump_json(stored_rule), created_at=stamp,
+        )
+        db.add(record)
+        db.commit()
+    else:
+        stored_rule = load_json(record.rule_json, stored_rule)
+    return {"stored": True, "duplicate": record.created_at != stamp,
+            "rule": stored_rule, "created_at": record.created_at}
+
+
+@router.get("/dialogue-memory/behavior-rules")
+def restore_dialogue_behavior_rules(session_id: str, db: Session = Depends(get_db)):
+    """Restore behavior directives for the persistent dialogue session."""
+    if not 8 <= len(session_id) <= 100:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail="Invalid dialogue session id.")
+    rows = db.scalars(
+        select(DialogueBehaviorRule).where(DialogueBehaviorRule.session_id == session_id)
+        .order_by(DialogueBehaviorRule.created_at, DialogueBehaviorRule.id).limit(500)
+    ).all()
+    return {"rules": [load_json(row.rule_json, {}) for row in rows]}
 
 
 @router.post("/dialogue-claims", status_code=202)

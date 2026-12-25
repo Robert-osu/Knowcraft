@@ -182,9 +182,8 @@
           const actualDirectionY = actualDy / actualDistance;
           state.lastMoveDx = actualDirectionX;
           state.lastMoveDy = actualDirectionY;
-          if (hasMovementInput) {
-            state.player.facingAngle = Math.atan2(-actualDirectionX, actualDirectionY);
-          }
+          // Keep the requested facing even when collision permits only one
+          // movement axis. Sliding must not rotate the body away from input.
           state.movementPhase += delta * 11;
           state.trailClock += delta;
           while (state.trailClock >= 0.055) {

@@ -36,7 +36,7 @@ const cases = [
   { id: "relations-01", area: "temporal-causal", prompt: "Что произошло после того, как робот добыл кристалл?" },
   { id: "relations-02", area: "temporal-causal", prompt: "Почему исследователь вернулся на остров?" },
   { id: "relations-03", area: "temporal-causal", prompt: "Если робот потеряет энергию, что произойдёт?" },
-  { id: "generation-01", area: "response-generation", prompt: "Объясни, чем маяк отличается от обычной башни." },
+  { id: "generation-01", area: "response-intent", prompt: "Объясни, чем маяк отличается от обычной башни." },
   { id: "generation-02", area: "response-generation", prompt: "Расскажи, как работает навигационный сигнал." },
   { id: "generation-03", area: "response-generation", prompt: "Сравни назначение маяка и радиомаяка." }
 ];
@@ -204,7 +204,7 @@ async function createAssistantRuntime() {
   return { assistant, parserCalls: () => parserCalls, capturedErrors };
 }
 
-test("29 исходных запросов проходят реальные этапы семантического ядра до генерации ответа", async t => {
+test("29 исходных запросов проходят реальные этапы семантического анализа", async t => {
   assert.equal(cases.length, 29, "количество кейсов должно соответствовать самому корпусу");
   assert.equal(new Set(cases.map(item => item.id)).size, cases.length,
     "идентификаторы кейсов должны быть уникальны");

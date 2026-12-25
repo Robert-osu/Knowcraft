@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -6860,6 +6860,204 @@
       "lemma": "из-под",
       "category": "preposition",
       "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "исследователь",
+      "category": "agent",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "исследователь",
+            "genitive": "исследователя",
+            "dative": "исследователю",
+            "accusative": "исследователя",
+            "instrumental": "исследователем",
+            "prepositional": "исследователе"
+          },
+          "plural": {
+            "nominative": "исследователи",
+            "genitive": "исследователей",
+            "dative": "исследователям",
+            "accusative": "исследователей",
+            "instrumental": "исследователями",
+            "prepositional": "исследователях"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "остров",
+      "category": "location",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "остров",
+            "genitive": "острова",
+            "dative": "острову",
+            "accusative": "остров",
+            "instrumental": "островом",
+            "prepositional": "острове"
+          },
+          "plural": {
+            "nominative": "острова",
+            "genitive": "островов",
+            "dative": "островам",
+            "accusative": "острова",
+            "instrumental": "островами",
+            "prepositional": "островах"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "рабочий",
+      "category": "agent",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "animate": true,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "рабочий",
+            "genitive": "рабочего",
+            "dative": "рабочему",
+            "accusative": "рабочего",
+            "instrumental": "рабочим",
+            "prepositional": "рабочем"
+          },
+          "plural": {
+            "nominative": "рабочие",
+            "genitive": "рабочих",
+            "dative": "рабочим",
+            "accusative": "рабочих",
+            "instrumental": "рабочими",
+            "prepositional": "рабочих"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "дверь",
+      "category": "object",
+      "partOfSpeech": "noun",
+      "gender": "feminine",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "singular": {
+            "nominative": "дверь",
+            "genitive": "двери",
+            "dative": "двери",
+            "accusative": "дверь",
+            "instrumental": "дверью",
+            "prepositional": "двери"
+          },
+          "plural": {
+            "nominative": "двери",
+            "genitive": "дверей",
+            "dative": "дверям",
+            "accusative": "двери",
+            "instrumental": "дверями",
+            "prepositional": "дверях"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "увидеть",
+      "category": "perception",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "infinitive": "увидеть",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "увижу",
+            "2-singular": "увидишь",
+            "3-singular": "увидит",
+            "1-plural": "увидим",
+            "2-plural": "увидите",
+            "3-plural": "увидят"
+          },
+          "past": {
+            "masculine": "увидел",
+            "feminine": "увидела",
+            "neuter": "увидело",
+            "plural": "увидели"
+          },
+          "imperative": {
+            "singular": "увидь",
+            "plural": "увидьте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "найти",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "infinitive": "найти",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "найду",
+            "2-singular": "найдёшь",
+            "3-singular": "найдёт",
+            "1-plural": "найдём",
+            "2-plural": "найдёте",
+            "3-plural": "найдут"
+          },
+          "past": {
+            "masculine": "нашёл",
+            "feminine": "нашла",
+            "neuter": "нашло",
+            "plural": "нашли"
+          },
+          "imperative": {
+            "singular": "найди",
+            "plural": "найдите"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "открыть",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "infinitive": "открыть",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "открою",
+            "2-singular": "откроешь",
+            "3-singular": "откроет",
+            "1-plural": "откроем",
+            "2-plural": "откроете",
+            "3-plural": "откроют"
+          },
+          "past": {
+            "masculine": "открыл",
+            "feminine": "открыла",
+            "neuter": "открыло",
+            "plural": "открыли"
+          },
+          "imperative": {
+            "singular": "открой",
+            "plural": "откройте"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

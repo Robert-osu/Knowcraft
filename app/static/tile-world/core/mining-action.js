@@ -48,7 +48,9 @@
               const candidate = candidateId
                 ? (storedCandidate || { x: candidateX, y: candidateY, tileId: candidateId, layerName })
                 : null;
-              const candidateEntity = candidate && tileWorld.entityRegistry.get(candidate.tileId);
+              // Empty cells are not collision candidates; do not inspect their coordinates.
+              if (!candidate) continue;
+              const candidateEntity = tileWorld.entityRegistry.get(candidate.tileId);
               const footprint = candidateEntity?.appearance?.collisionFootprint ||
                 candidateEntity?.appearance?.footprint;
               const collisionOffset = candidateEntity?.appearance?.collisionOffset || { x: 0, y: 0 };

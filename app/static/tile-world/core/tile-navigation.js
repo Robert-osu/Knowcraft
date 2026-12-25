@@ -21,9 +21,16 @@
     function getFootprintWalkability(x, y, layerName) {
       for (let offsetY = 0; offsetY < 2; offsetY += 1) {
         for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-          const anchor = map.getTile(x - offsetX, y - offsetY, layerName);
-          if (!anchor) continue;
-          const entity = entityRegistry.get(anchor.tileId);
+          const anchorX = x - offsetX;
+          const anchorY = y - offsetY;
+          const storedAnchor = map.getTile(anchorX, anchorY, layerName);
+          const anchorId = storedAnchor?.tileId ||
+            (layerName === "ground" && typeof defaultTileIdAt === "function"
+              ? defaultTileIdAt(anchorX, anchorY)
+              : null);
+          if (!anchorId) continue;
+          const anchor = storedAnchor || { x: anchorX, y: anchorY, tileId: anchorId };
+          const entity = entityRegistry.get(anchorId);
           const footprint = entity?.appearance?.footprint;
           if (!footprint || x < anchor.x || x >= anchor.x + footprint.width ||
               y < anchor.y || y >= anchor.y + footprint.height) continue;

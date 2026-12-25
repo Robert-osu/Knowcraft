@@ -280,12 +280,8 @@
     buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
   );
   const groundVariantAt = (x, y) => groundVariationProvider?.getGroundVariant(x, y) ?? 0;
-  const tileIdFor = (x, y) => isBuildingClearance(x, y)
-    ? "earth"
-    : tileDistribution.getTileId(x, y, groundVariantAt(x, y), groundVariantAt);
   const crystalIdFor = (x, y) => {
-    // Preserve the old building exclusion around the full 2x2 crystal artwork,
-    // even though only a 1x2 column participates in collision.
+    // Keep the complete 2x2 artwork clear of buildings.
     for (let offsetY = 0; offsetY < 2; offsetY += 1) {
       for (let offsetX = 0; offsetX < 2; offsetX += 1) {
         if (isBuildingClearance(x + offsetX, y + offsetY)) return null;
@@ -293,6 +289,12 @@
     }
     return tileDistribution.getCrystalId(x, y, groundVariantAt(x, y), groundVariantAt);
   };
+  const isCrystalBaseCell = (x, y) =>
+    crystalIdFor(x, y - 1) === "crystal-cluster" ||
+    crystalIdFor(x - 1, y - 1) === "crystal-cluster";
+  const tileIdFor = (x, y) => isBuildingClearance(x, y) || isCrystalBaseCell(x, y)
+    ? "earth"
+    : tileDistribution.getTileId(x, y, groundVariantAt(x, y), groundVariantAt);
 
   function releaseCanvas(canvas) {
     if (!canvas) return;

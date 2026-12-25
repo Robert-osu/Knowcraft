@@ -340,6 +340,12 @@ html.standalone-game .island-game-frame canvas:active {
   .island-skill-card-editor { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Temporarily hide the skills and achievements entry points without removing their dialogs or data. */
+.island-skills-button,
+.island-achievements-button {
+  display: none !important;
+}
+
 .island-achievements-button {
   position: relative; display: grid; place-items: center; flex: 0 0 54px;
   width: 54px; height: 56px; padding: 0; border: 0; background: transparent; cursor: pointer;

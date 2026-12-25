@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const ONTOLOGY_URL = "/static/assistant/knowledge/game-concepts.json?v=1";
+  const ONTOLOGY_URL = "/static/assistant/knowledge/game-concepts.json?v=2-lighthouse";
   let ontologyPromise = null;
 
   const RELATION_SEMANTICS_URL = "/static/assistant/knowledge/relation-semantics.json?v=5";

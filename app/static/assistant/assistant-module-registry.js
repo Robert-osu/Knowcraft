@@ -70,7 +70,7 @@
     ["semantic-dialogue-intents", "engine/semantic-dialogue-intents.js?v=semantic-dialogue-intents-6-general-grammar-routing", "semantic"],
     ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-2", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-1", "semantic"],
-    ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-2", "semantic"],
+    ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-3", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-goal-plan-13-persisted-social-sequence", "dialogue"],
     ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
     ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-24-throttled-progress", "knowledge"],

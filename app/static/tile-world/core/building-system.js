@@ -172,11 +172,12 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
           // Preserve the complete width of the foreground cap. The upper
           // building section must overlap the player all the way to both edges.
           context.beginPath();
+          const bottomInset = h * 0.20;
           context.rect(
             x,
             y,
             w,
-            Math.max(0, foregroundBottom - y)
+            Math.max(0, foregroundBottom - y - bottomInset)
           );
           context.clip();
           context.drawImage(image, x, y, w, h);

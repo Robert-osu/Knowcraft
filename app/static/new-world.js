@@ -563,6 +563,33 @@
       defaultTileIdAt: tileIdFor
     });
     const baseNavigation = navigation;
+    const isTileWalkable = (x, y) =>
+      !buildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y);
+    const isPositionWalkable = (worldX, worldY) => {
+      if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;
+      const tileX = Math.floor(worldX / TILE_SIZE);
+      const tileY = Math.floor(worldY / TILE_SIZE);
+      const expansion = TILE_SIZE / 2;
+      const edgeTolerance = 0.01;
+
+      // Each blocked tile owns a physical clearance zone expanded by half a
+      // tile in every direction. Its boundary therefore reaches the centers
+      // of the neighboring tiles without changing logical pathfinding.
+      for (let y = tileY - 1; y <= tileY + 1; y += 1) {
+        for (let x = tileX - 1; x <= tileX + 1; x += 1) {
+          if (isTileWalkable(x, y)) continue;
+          const left = x * TILE_SIZE - expansion;
+          const right = (x + 1) * TILE_SIZE + expansion;
+          const top = y * TILE_SIZE - expansion;
+          const bottom = (y + 1) * TILE_SIZE + expansion;
+          if (worldX > left + edgeTolerance && worldX < right - edgeTolerance &&
+              worldY > top + edgeTolerance && worldY < bottom - edgeTolerance) {
+            return false;
+          }
+        }
+      }
+      return true;
+    };
     tileWorld = {
       map,
       registry,
@@ -573,9 +600,7 @@
       }),
       entityRegistry,
       buildings: buildingSystem,
-      navigation: Object.freeze({
-        isTileWalkable: (x, y) => !buildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y)
-      })
+      navigation: Object.freeze({ isTileWalkable, isPositionWalkable })
     };
 
     // The headquarters is the single source of truth for the initial robot spawn.

@@ -169,14 +169,13 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         }
         if (foregroundRows > 0) {
           const foregroundBottom = (b.y + foregroundRows) * tileSize - worldY;
-          // Keep the foreground cap away from the far left/right edges:
-          // those side wings remain behind the player and other world layers.
-          const sideInset = w * 0.12;
+          // Preserve the complete width of the foreground cap. The upper
+          // building section must overlap the player all the way to both edges.
           context.beginPath();
           context.rect(
-            x + sideInset,
+            x,
             y,
-            Math.max(0, w - sideInset * 2),
+            w,
             Math.max(0, foregroundBottom - y)
           );
           context.clip();

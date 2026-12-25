@@ -21,7 +21,7 @@
         }[role] || role);
         for (const raw of parse?.roles || []) {
           const role = canonicalRole(raw.role);
-          if (!["subject", "predicate", "object"].includes(role)) continue;
+          if (!["subject", "predicate", "object", "topic", "location", "source", "goal", "recipient", "instrument", "manner", "cause", "agent"].includes(role)) continue;
           const start = Number(raw.tokenStart), end = Number(raw.tokenEnd);
           if (raw.role === "implicit-subject" && start === -1 && end === -1) {
             const lemma = raw.lemma
@@ -67,9 +67,11 @@
           const key = role.role + ":" + role.tokenStart + ":" + role.tokenEnd;
           if (!unique.has(key)) unique.set(key, role);
         }
+        const roleOrder = ["subject", "predicate", "object", "topic", "location", "source", "goal",
+          "recipient", "instrument", "manner", "cause", "agent"];
         return [...unique.values()].sort((a, b) =>
-          ["subject", "predicate", "object"].indexOf(a.role)
-          - ["subject", "predicate", "object"].indexOf(b.role));
+          (roleOrder.indexOf(a.role) < 0 ? roleOrder.length : roleOrder.indexOf(a.role))
+          - (roleOrder.indexOf(b.role) < 0 ? roleOrder.length : roleOrder.indexOf(b.role)));
       }
     
       function coreRoleSignature(roles) {

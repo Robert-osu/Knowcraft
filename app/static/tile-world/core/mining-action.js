@@ -35,34 +35,41 @@
 
       if (tileWorld?.map && tileWorld?.entityRegistry) {
         let storedTile = null;
-        // A multi-tile resource is stored only at its top-left anchor. Resolve
-        // a hit on any occupied cell back to that anchor before applying damage.
-        for (let offsetY = 0; offsetY < 2 && !storedTile; offsetY += 1) {
-          for (let offsetX = 0; offsetX < 2 && !storedTile; offsetX += 1) {
-            const candidateX = struckX - offsetX;
-            const candidateY = struckY - offsetY;
-            const storedCandidate = tileWorld.map.getTile(candidateX, candidateY, "ground");
-            const candidateId = storedCandidate?.tileId ||
-              (!storedCandidate ? tileIdFor(candidateX, candidateY) : null);
-            const candidate = candidateId
-              ? (storedCandidate || { x: candidateX, y: candidateY, tileId: candidateId })
-              : null;
-            const candidateEntity = candidate && tileWorld.entityRegistry.get(candidate.tileId);
-            const footprint = candidateEntity?.appearance?.footprint;
-            if (footprint && struckX >= candidate.x && struckX < candidate.x + footprint.width &&
-                struckY >= candidate.y && struckY < candidate.y + footprint.height) {
-              storedTile = candidate;
+        // Crystal art spans 2x2 tiles, but only its 1x2 collision column
+        // participates in mining. Check the resource layer before the ground.
+        for (const layerName of ["resources", "ground"]) {
+          for (let offsetY = 0; offsetY < 2 && !storedTile; offsetY += 1) {
+            for (let offsetX = 0; offsetX < 2 && !storedTile; offsetX += 1) {
+              const candidateX = struckX - offsetX;
+              const candidateY = struckY - offsetY;
+              const storedCandidate = tileWorld.map.getTile(candidateX, candidateY, layerName);
+              const candidateId = storedCandidate?.tileId ||
+                (layerName === "ground" && !storedCandidate ? tileIdFor(candidateX, candidateY) : null);
+              const candidate = candidateId
+                ? (storedCandidate || { x: candidateX, y: candidateY, tileId: candidateId, layerName })
+                : null;
+              const candidateEntity = candidate && tileWorld.entityRegistry.get(candidate.tileId);
+              const footprint = candidateEntity?.appearance?.collisionFootprint ||
+                candidateEntity?.appearance?.footprint;
+              if (footprint && struckX >= candidate.x && struckX < candidate.x + footprint.width &&
+                  struckY >= candidate.y && struckY < candidate.y + footprint.height) {
+                storedTile = { ...candidate, layerName };
+              }
             }
           }
+          if (storedTile) break;
         }
-        if (!storedTile) storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+        if (!storedTile) {
+          const groundCell = tileWorld.map.getTile(tileX, tileY, "ground");
+          storedTile = groundCell ? { ...groundCell, layerName: "ground" } : null;
+        }
         if (storedTile) {
           tileX = storedTile.x;
           tileY = storedTile.y;
         }
         const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
         const entity = tileWorld.entityRegistry.get(entityId);
-        const footprint = entity?.appearance?.footprint;
+        const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint;
         const collisionGrid = entity?.appearance?.collisionGrid;
         const isBlockedFootprintCell = footprint && Array.isArray(collisionGrid)
           ? collisionGrid[struckY - tileY]?.[struckX - tileX] === true
@@ -79,7 +86,7 @@
           durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
           breaks = remainingHitPoints === 0;
           if (breaks) {
-            tileWorld.map.setTile(tileX, tileY, "earth", "ground");
+            tileWorld.map.setTile(tileX, tileY, "earth", storedTile?.layerName || "ground");
             onObstacleChanged?.(tileX, tileY);
             invalidateGroundChunk?.(tileX, tileY);
             durabilityState.clearTile(tileX, tileY);

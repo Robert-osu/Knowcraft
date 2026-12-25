@@ -177,7 +177,7 @@ test("Комплекс проводит последовательный диа�
   const polarQuestion = await root.semanticCore.analyze("знаешь о маяке?");
   assert.equal(polarQuestion.lexical.unknownTokenCount, 0);
   assert.equal(polarQuestion.syntax.status, "built");
-  assert.ok(polarQuestion.semanticRoles.some(role => role.role === "implicit-subject"));
+  assert.ok(polarQuestion.semanticRoles.some(role => role.role === "subject" && role.implicit && role.lemma === "ты"));
   const lighthouseQuestion = await root.morphologyEngine.analyzeWord("маяк");
   assert.ok(lighthouseQuestion.some(item => item.partOfSpeech === "noun"));
 

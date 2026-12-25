@@ -119,12 +119,13 @@
       }
       const scaleX = tileWidth / 32;
       const scaleY = tileHeight / 32;
+      const footprint = appearance.footprint || { width: 1, height: 1 };
       const width = (Number.isFinite(appearance.width) ? appearance.width : 48) * scaleX;
       const height = (Number.isFinite(appearance.height) ? appearance.height : 48) * scaleY;
       const offsetX = (Number.isFinite(appearance.offsetX) ? appearance.offsetX : 0) * scaleX;
       const offsetY = (Number.isFinite(appearance.offsetY) ? appearance.offsetY : -10) * scaleY;
-      const centerX = screenX + tileWidth / 2 + offsetX;
-      const baseY = screenY + tileHeight + offsetY;
+      const centerX = screenX + tileWidth * footprint.width / 2 + offsetX;
+      const baseY = screenY + tileHeight * footprint.height + offsetY;
 
       context.save();
       const shadow = getSilhouette(definition.texture, source);

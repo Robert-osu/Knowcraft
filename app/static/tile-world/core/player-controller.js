@@ -103,16 +103,43 @@
       return true;
     }
 
+    function prepareReleaseAlignment() {
+      const centerFor = (position, direction) => {
+        const tilePosition = (position - tileSize / 2) / tileSize;
+        if (direction > 0.001) return (Math.floor(tilePosition) + 1) * tileSize + tileSize / 2;
+        if (direction < -0.001) return (Math.ceil(tilePosition) - 1) * tileSize + tileSize / 2;
+        return Math.round(tilePosition) * tileSize + tileSize / 2;
+      };
+
+      let targetX = centerFor(state.player.x, state.lastMoveDx);
+      let targetY = centerFor(state.player.y, state.lastMoveDy);
+      const targetTileX = Math.floor(targetX / tileSize);
+      const targetTileY = Math.floor(targetY / tileSize);
+      const navigation = state.tileWorld?.navigation;
+      if (navigation && !navigation.isTileWalkable(targetTileX, targetTileY)) {
+        targetX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
+        targetY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
+      }
+
+      state.settleTargetX = targetX;
+      state.settleTargetY = targetY;
+      state.settling = Math.hypot(targetX - state.player.x, targetY - state.player.y) > 0.75;
+      if (!state.settling) {
+        state.player.x = targetX;
+        state.player.y = targetY;
+      }
+    }
+
     function handleKeyUp(event) {
       const key = movementKey(event);
       if (!key) return false;
       state.pressedKeys.delete(key);
       if (!state.pressedKeys.size) {
-        // Keep the exact free-form position reached by collision resolution.
-        // Tile-center snapping causes unnecessary corrective movement along
-        // expanded obstacle boundaries and is not required for navigation.
         state.collisionBlockedDirection = null;
-        state.settling = false;
+        // A tap is a complete movement command: finish at the center of the
+        // next tile in the last input direction, even if keyup arrives before
+        // the first animation frame. No obstacle geometry is expanded here.
+        prepareReleaseAlignment();
         onMovementLoop();
       }
       return true;

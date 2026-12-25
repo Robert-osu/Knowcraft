@@ -11,6 +11,9 @@
     const config = options || {};
     const background = config.background || "#78945f";
     const imageSmoothing = config.imageSmoothing !== false;
+    const groundTextures = Array.isArray(config.groundTextures)
+      ? config.groundTextures.filter(texture => texture && (texture.naturalWidth || texture.width))
+      : [];
     const lighting = root?.KnowcraftTileWorld?.Lighting;
     if (!lighting) throw new Error("Lighting config must load before tile renderer");
     const silhouetteCache = new WeakMap();
@@ -64,10 +67,16 @@
     }
 
     function drawTile(context, definition, screenX, screenY, tileWidth, tileHeight, transform) {
-      const source = definition.getSourceRect
-        ? definition.getSourceRect()
-        : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height };
       const variation = transform || {};
+      const isGround = definition.id === "earth" && groundTextures.length > 0;
+      const texture = isGround
+        ? groundTextures[((variation.groundVariant || 0) % groundTextures.length + groundTextures.length) % groundTextures.length]
+        : definition.texture;
+      const source = isGround
+        ? { x: 0, y: 0, width: texture.naturalWidth || texture.width, height: texture.naturalHeight || texture.height }
+        : (definition.getSourceRect
+          ? definition.getSourceRect()
+          : { x: definition.sourceX || 0, y: definition.sourceY || 0, width: definition.width, height: definition.height });
       const turns = Number.isInteger(variation.quarterTurns) ? variation.quarterTurns % 4 : 0;
       context.save();
       context.translate(screenX + tileWidth / 2, screenY + tileHeight / 2);
@@ -78,7 +87,7 @@
       const patchHeight = tileHeight / repeat;
       for (let row = 0; row < repeat; row += 1) {
         for (let column = 0; column < repeat; column += 1) {
-          context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+          context.drawImage(texture, source.x, source.y, source.width, source.height,
             -tileWidth / 2 + column * patchWidth,
             -tileHeight / 2 + row * patchHeight,
             patchWidth, patchHeight);

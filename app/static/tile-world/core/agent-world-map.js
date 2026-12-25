@@ -42,11 +42,16 @@
               const entity = tileWorld.entityRegistry?.get(anchor.tileId);
               const footprint = entity?.appearance?.footprint;
               if (footprint && x >= anchor.x && x < anchor.x + footprint.width &&
-                  y >= anchor.y && y < anchor.y + footprint.height &&
-                  (x !== anchor.x || y !== anchor.y)) return 3;
+                  y >= anchor.y && y < anchor.y + footprint.height) {
+                const grid = entity.appearance?.collisionGrid;
+                if (!Array.isArray(grid)) return 3;
+                return grid[y - anchor.y]?.[x - anchor.x] === true ? 3 : 0;
+              }
             }
           }
           const tileId = storedTile ? storedTile.tileId : getTileId(x, y);
+          const entity = tileWorld.entityRegistry?.get(tileId);
+          if (entity?.appearance?.collisionGrid?.[0]?.[0] === false) return 0;
           return encodeTile(tileId);
         });
       });

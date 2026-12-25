@@ -85,7 +85,7 @@
 
       tileWorld.buildings?.draw(context, {
         worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
-        splitY: player.y, front: true
+        splitY: player.y, front: true, drawShadow: true
       });
       state.obstacleLayerRenderer.drawFront(context, state.obstacleFrontCanvas, viewWidth, viewHeight);
       state.worldEffectsRenderer.drawScan(

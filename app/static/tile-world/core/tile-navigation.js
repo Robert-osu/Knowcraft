@@ -31,7 +31,7 @@
           if (!anchorId) continue;
           const anchor = storedAnchor || { x: anchorX, y: anchorY, tileId: anchorId };
           const entity = entityRegistry.get(anchorId);
-          const footprint = entity?.appearance?.footprint;
+          const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint;
           if (!footprint || x < anchor.x || x >= anchor.x + footprint.width ||
               y < anchor.y || y >= anchor.y + footprint.height) continue;
           const grid = entity.appearance?.collisionGrid;

@@ -94,9 +94,12 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       for (let row = 0; row < d.height; row += 1) {
         for (let column = 0; column < d.width; column += 1) {
           if (d.occlusionGrid[row][column] !== front) continue;
-          const cellX = (b.x + column) * tileSize - worldX;
+          const visualOverhang = Math.max(0, (w / tileSize - d.width) / 2);
+          const leftExtension = column === 0 ? visualOverhang * tileSize : 0;
+          const rightExtension = column === d.width - 1 ? visualOverhang * tileSize : 0;
+          const cellX = (b.x + column) * tileSize - worldX - leftExtension;
           const cellY = (b.y + row) * tileSize - worldY;
-          context.rect(cellX, cellY, tileSize, tileSize);
+          context.rect(cellX, cellY, tileSize + leftExtension + rightExtension, tileSize);
           hasCells = true;
         }
       }

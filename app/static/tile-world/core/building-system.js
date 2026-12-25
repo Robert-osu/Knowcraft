@@ -16,8 +16,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         [false, true,  true,  true,  true,  false],
         [true,  true,  true,  true,  true,  true ],
         [true,  true,  true,  true,  true,  true ],
-        [true,  true,  true,  true,  true,  true ],
-        [false, true,  true,  true,  true,  false]
+        [false, false, false, false, false, false],
+        [false, false, false, false, false, false]
       ],
       // true cells are composited after the robot; false cells stay behind it.
       // This is independent from collisionGrid: visual overlap never blocks movement.

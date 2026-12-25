@@ -165,6 +165,18 @@ test("Комплекс проводит последовательный диа�
   }), /заранее внесённой записи/u,
   "unverified preloaded entries with answer text must be surfaced for consent");
 
+  const lighthouseKnowledge = await root.knowledgeService.loadKnowledge();
+  const lighthouseResult = await root.knowledgeService.findAnswer("знаешь о маяке", lighthouseKnowledge, {
+    semanticAnalysis: lighthouseAnalysis,
+    deferRealization: true
+  });
+  assert.equal(lighthouseResult?.entry?.id, "concept-lighthouse",
+    "an exact semantic topic must retrieve its matching preloaded entry");
+  assert.equal(root.responsePlanner.plan(lighthouseResult, {
+    unverifiedCandidate: root.factRealizer.buildUnverifiedCandidate(lighthouseResult.entry)
+  }).decision, "request_unverified_consent",
+  "an unverified topic entry with answer text must produce a consent prompt, not a silent knowledge gap");
+
   // Morphology consumes preposition government through the public grammar API.
   // Keep both the canonical preposition and its phonological variant covered.
   assert.deepEqual(

@@ -7,6 +7,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const MAX_TURNS = 100, MAX_FACTS = 32, MAX_TEXT = 420, MAX_ASSISTANT_TEXT = 4000;
   const turns = [];
+  const semanticRecords = new Map();
   const facts = new Map();
   const personalEvents = new Map();
   const onceKeys = new Set();
@@ -503,6 +504,16 @@
     if (!response.ok) throw new Error("Dialogue memory restore failed: " + response.status);
     return response.json();
   }).then(async result => {
+    const restoredSemanticRecords = Array.isArray(result.semantic_records) ? result.semantic_records : [];
+    for (const item of restoredSemanticRecords) {
+      if (!item?.turn_id || !item.semantic_record) continue;
+      semanticRecords.set(String(item.turn_id), {
+        turnId: String(item.turn_id),
+        semanticRecord: item.semantic_record,
+        createdAt: item.created_at || null,
+        updatedAt: item.updated_at || null
+      });
+    }
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
       const turn = {
@@ -979,6 +990,13 @@ function bindTaskPrompt(turn, act) {
   });
   root.conversationMemory = Object.freeze({
     ready, addTurn, getContext, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
+    getSemanticRecord(turnId) {
+      const item = semanticRecords.get(String(turnId || ""));
+      return item ? JSON.parse(JSON.stringify(item)) : null;
+    },
+    getSemanticRecords() {
+      return [...semanticRecords.values()].map(item => JSON.parse(JSON.stringify(item)));
+    },
     resolvePendingPrompt, resolveTopicReturn,
     setPendingTask(task) {
       if (!task || typeof task !== "object" || !task.id || !task.intent) { pendingTask = null; return null; }
@@ -1003,6 +1021,6 @@ function bindTaskPrompt(turn, act) {
     getKnowledgeContext() {
       return knowledgeContext ? { ...knowledgeContext, items: [...knowledgeContext.items] } : null;
     },
-    clear() { turns.length = 0; facts.clear(); personalEvents.clear(); onceKeys.clear(); topicHistory.length = 0; resolvedPrompts.length = 0; pendingTask = null; currentTopic = null; currentTopicTurn = null; lastAssistantAct = null; pendingPrompt = null; knowledgeContext = null; }
+    clear() { turns.length = 0; semanticRecords.clear(); facts.clear(); personalEvents.clear(); onceKeys.clear(); topicHistory.length = 0; resolvedPrompts.length = 0; pendingTask = null; currentTopic = null; currentTopicTurn = null; lastAssistantAct = null; pendingPrompt = null; knowledgeContext = null; }
   });
 })();

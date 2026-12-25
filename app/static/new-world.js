@@ -535,6 +535,17 @@
       })
     };
 
+    // The headquarters is the single source of truth for the initial robot spawn.
+    const headquartersSpawnPoints = buildingSystem.getSpawnPoints("headquarters");
+    const initialSpawn = headquartersSpawnPoints.find(point =>
+      tileWorld.navigation.isTileWalkable(point.x, point.y)
+    );
+    if (!initialSpawn) {
+      throw new Error("Headquarters has no available walkable robot spawn point");
+    }
+    player.x = (initialSpawn.x + 0.5) * TILE_SIZE;
+    player.y = (initialSpawn.y + 0.5) * TILE_SIZE;
+
     triggerSpawnEffect();
     resize();
   }

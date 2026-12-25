@@ -568,7 +568,7 @@
     // Use the robot's solid body footprint rather than the full transparent
     // sprite canvas. This leaves a small, realistic side clearance in a
     // one-tile corridor without changing or expanding obstacle geometry.
-    const playerHalfSize = TILE_SIZE / 2;
+    const playerHalfSize = TILE_SIZE * 0.35;
     const collisionEpsilon = 0.001;
     const isPositionWalkable = (worldX, worldY) => {
       if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;

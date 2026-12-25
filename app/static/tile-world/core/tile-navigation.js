@@ -32,12 +32,16 @@
           const anchor = storedAnchor || { x: anchorX, y: anchorY, tileId: anchorId };
           const entity = entityRegistry.get(anchorId);
           const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint;
-          if (!footprint || x < anchor.x || x >= anchor.x + footprint.width ||
-              y < anchor.y || y >= anchor.y + footprint.height) continue;
+          if (!footprint) continue;
+          const collisionOffset = entity.appearance?.collisionOffset || { x: 0, y: 0 };
+          const collisionX = anchor.x + (Number(collisionOffset.x) || 0);
+          const collisionY = anchor.y + (Number(collisionOffset.y) || 0);
+          if (x < collisionX || x >= collisionX + footprint.width ||
+              y < collisionY || y >= collisionY + footprint.height) continue;
           const grid = entity.appearance?.collisionGrid;
           if (!Array.isArray(grid)) return false;
-          const row = grid[y - anchor.y];
-          return Array.isArray(row) ? row[x - anchor.x] !== true : false;
+          const row = grid[y - collisionY];
+          return Array.isArray(row) ? row[x - collisionX] !== true : false;
         }
       }
       return null;

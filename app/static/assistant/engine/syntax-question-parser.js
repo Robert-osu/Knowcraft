@@ -220,7 +220,8 @@
                   const adverbialRoles=projectAdverbialRoles(vpResult,tokens,candidateSets,grammar,nps);
                   results.push({id:"wh-adverb-"+first+"-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
                     score:consumed.size/tokens.length,tree,surface:surface||null,
-                    roles:[projectInterrogativeAdverbRole(first,0,whPrefixLength-1),
+                    roles:[projectInterrogativeAdverbRole(first,0,whPrefixLength-1)
+                      || {role:"interrogative-adverb",tokenStart:0,tokenEnd:whPrefixLength-1},
                       {role:"subject",tokenStart:subject.start,tokenEnd:subject.end},
                       {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
                       ...adverbialRoles,

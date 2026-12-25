@@ -9,7 +9,7 @@
   const STORAGE_KEY = "knowcraft-current-world";
   const ZOOM_STORAGE_KEY = "knowcraft-topdown-2d-expanded";
   const DIRECTION_STORAGE_KEY = "knowcraft-topdown-2d-direction";
-  const DEFAULT_PLAYER_SPRITE = "/static/worlds/2d/characters/explorer.svg";
+  const DEFAULT_PLAYER_SPRITE = "/static/worlds/2d/characters/robot/robots.png";
   const GROUND_COLOR = "#5b3b28";
   const TILE_SIZE = 32;
   let context = canvas.getContext("2d", { alpha: true });
@@ -144,6 +144,7 @@
   let lastObstacleRenderStats = null;
   let groundLayerState = { buffer: null, bounds: null, scale: 1 };
   let explorerImage = null;
+  let activePlayerSpritePath = DEFAULT_PLAYER_SPRITE;
   let activePlayerSpriteSize = TILE_SIZE;
   let savedFacingAngle = 0;
   try {
@@ -160,6 +161,7 @@
     activePlayerSpriteSize = Number.isFinite(Number(spriteSize))
       ? Math.max(TILE_SIZE, Math.min(TILE_SIZE * 2, Number(spriteSize)))
       : TILE_SIZE;
+    activePlayerSpritePath = spritePath;
     if (!explorerImage) explorerImage = new Image();
     explorerImage.onload = resize;
     explorerImage.onerror = () => {
@@ -175,6 +177,7 @@
     const spritePath = event.detail?.sprite;
     const allowedSprites = new Set([
       DEFAULT_PLAYER_SPRITE,
+      "/static/worlds/2d/characters/explorer.svg",
       "/static/worlds/2d/characters/square-robot.svg"
     ]);
     if (allowedSprites.has(spritePath)) setPlayerSprite(spritePath, TILE_SIZE);
@@ -397,6 +400,7 @@
     sceneFrameState.tileWorld = tileWorld;
     sceneFrameState.obstacleSceneRevision = obstacleSceneRevision;
     sceneFrameState.explorerImage = explorerImage;
+    sceneFrameState.playerSpritePath = activePlayerSpritePath;
     sceneFrameState.playerSpriteSize = activePlayerSpriteSize;
     sceneFrameState.settling = settling;
     sceneFrameState.movementPhase = movementPhase;

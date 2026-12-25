@@ -18,7 +18,8 @@
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
     "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-renderer-1",
-    "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-2",
+    "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
+    "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-3",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-renderer-1",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-122",
@@ -44,7 +45,7 @@
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-manager-1",
-    "/static/tile-world/core/tile-renderer.js?v=tile-renderer-3"
+    "/static/tile-world/core/tile-renderer.js?v=tile-renderer-4"
   ];
 
   const trailingScripts = [

@@ -58,7 +58,7 @@
     buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, collectParticipleAdverbials, selectTenseName
   } = syntaxPhraseBuilder;
 
-  const WH_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как", "насколько", "докуда"]);
+  const WH_ADVERBS = new Set(["где", "куда", "откуда", "когда", "почему", "зачем", "как"]);
   function getWhPrepositionalReadings(prepositionReadings = [], pronounReadings = []) {
     const results = [];
     const prepositions = prepositionReadings.filter(reading => reading?.partOfSpeech === "preposition");
@@ -198,5 +198,5 @@
     };
   }
 
-  root.syntaxParser = Object.freeze({ version: 1, parse: syntaxClauseParser.parse, describeDiagnostics });
+  root.syntaxParser = Object.freeze({ version: 1, interrogativeAdverbs: Object.freeze([...WH_ADVERBS]), parse: syntaxClauseParser.parse, describeDiagnostics });
 })();

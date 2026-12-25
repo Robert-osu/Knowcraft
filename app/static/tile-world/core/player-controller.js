@@ -204,14 +204,26 @@
 
         state.player.x = safeX;
         state.player.y = safeY;
-        moved = Math.hypot(safeX - startX, safeY - startY) > 0.0001;
+        const actualDx = safeX - startX;
+        const actualDy = safeY - startY;
+        const actualDistance = Math.hypot(actualDx, actualDy);
+        moved = actualDistance > 0.0001;
 
         if (moved) {
-          if (hasMovementInput) state.player.facingAngle = Math.atan2(-dx, dy);
+          // Collision sliding can turn a diagonal input into purely horizontal
+          // or vertical travel. Drive facing and movement effects from the
+          // displacement that was actually accepted by collision resolution.
+          const actualDirectionX = actualDx / actualDistance;
+          const actualDirectionY = actualDy / actualDistance;
+          state.lastMoveDx = actualDirectionX;
+          state.lastMoveDy = actualDirectionY;
+          if (hasMovementInput) {
+            state.player.facingAngle = Math.atan2(-actualDirectionX, actualDirectionY);
+          }
           state.movementPhase += delta * 11;
           state.trailClock += delta;
           while (state.trailClock >= 0.055) {
-            emitTrail(dx, dy);
+            emitTrail(actualDirectionX, actualDirectionY);
             state.trailClock -= 0.055;
           }
         }

@@ -101,7 +101,19 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
       const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
+      // A previous renderer may have left non-default compositing state on
+      // the shared world context. Restore normal PNG alpha compositing locally:
+      // source pixels with alpha=0 reveal the earth patch beneath the building.
+      context.save();
+      context.globalCompositeOperation = "source-over";
+      context.globalAlpha = 1;
+      context.filter = "none";
+      context.shadowColor = "transparent";
+      context.shadowBlur = 0;
+      context.shadowOffsetX = 0;
+      context.shadowOffsetY = 0;
       context.drawImage(image, x, y, w, h);
+      context.restore();
     }
   }
 

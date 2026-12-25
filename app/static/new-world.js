@@ -565,10 +565,10 @@
     const baseNavigation = navigation;
     const isTileWalkable = (x, y) =>
       !buildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y);
-    // Collision is evaluated against the robot's real footprint, not just
-    // its center point. The sprite occupies one tile, so its half-size is the
-    // clearance radius; obstacle tiles themselves are not modified or enlarged.
-    const playerHalfSize = TILE_SIZE / 2;
+    // Use the robot's solid body footprint rather than the full transparent
+    // sprite canvas. This leaves a small, realistic side clearance in a
+    // one-tile corridor without changing or expanding obstacle geometry.
+    const playerHalfSize = TILE_SIZE * 0.35;
     const collisionEpsilon = 0.001;
     const isPositionWalkable = (worldX, worldY) => {
       if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;

@@ -224,7 +224,11 @@
           return;
         }
     
-        if (analysis.intent?.action === "generate_communicative_response") {
+        const speechAct = analysis.discourse?.speechAct || null;
+        const shouldUseDiscourseResponse = analysis.intent?.action === "generate_communicative_response"
+          || (!actionOutcomes.length && Boolean(speechAct)
+            && !["Question", "Directive"].includes(speechAct));
+        if (shouldUseDiscourseResponse) {
           try {
             await discourseHandler.handleSemanticDiscourseResponse(analysis, detail);
           } catch (error) {
@@ -244,7 +248,7 @@
         }
     
         const actionOutcomes = analysis.message?.outcomes?.actions || [];
-        if (!actionOutcomes.length && analysis.discourse?.speechAct !== "Directive") {
+        if (!actionOutcomes.length && speechAct === "Question") {
           try {
             await knowledgeResponseHandler.handleSemanticKnowledgeQuestion(analysis, detail);
           } catch (error) {

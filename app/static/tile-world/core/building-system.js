@@ -12,7 +12,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       visualWidth: 8,
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
-      shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5 },
+      shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.12 },
       entrance: { x: 2, y: 5 },
       // Rows correspond to Y, columns to X. false cells remain walkable.
       collisionGrid: [
@@ -71,6 +71,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     maskContext.globalCompositeOperation = "source-in";
     maskContext.fillStyle = "#111820";
     maskContext.fillRect(0, 0, canvas.width, canvas.height);
+    const cropBottom = Math.max(0, Math.min(0.4, Number(definitions[id]?.shadow?.cropBottom) || 0));
+    if (cropBottom > 0) {
+      maskContext.clearRect(0, canvas.height * (1 - cropBottom), canvas.width, canvas.height * cropBottom);
+    }
     shadowMasks.set(id, canvas);
     return canvas;
   }

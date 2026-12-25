@@ -10,13 +10,15 @@
   function createSyntaxQuestionParser({
     normalize, WH_ADVERBS, getWhPronounReadings, getWhPrepositionalReadings,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
-    selectTenseName, overlaps, readingHasCase, realizeStructure
+    selectTenseName, overlaps, readingHasCase, realizeStructure,
+    projectAdverbialRoles, projectInterrogativeAdverbRole
   } = {}) {
     if (typeof normalize !== "function" || typeof getWhPrepositionalReadings !== "function" || !WH_ADVERBS || typeof getWhPronounReadings !== "function"
       || typeof finiteVerbReading !== "function" || typeof parseVerbFrames !== "function"
       || typeof agreementScore !== "function" || typeof buildVerb !== "function"
       || typeof selectTenseName !== "function" || typeof overlaps !== "function"
-      || typeof readingHasCase !== "function" || typeof realizeStructure !== "function") {
+      || typeof readingHasCase !== "function" || typeof realizeStructure !== "function"
+      || typeof projectAdverbialRoles !== "function" || typeof projectInterrogativeAdverbRole !== "function") {
       throw new Error("Syntax question parser dependencies are incomplete.");
     }
       async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options = {}) {
@@ -107,7 +109,7 @@
               id: "zero-copula-wh-" + first + "-" + subject.start,
               score: 1, tree, surface: surface || null,
               roles: [
-                { role, tokenStart: 0, tokenEnd: prefixLength - 1 },
+                projectInterrogativeAdverbRole(first, 0, prefixLength - 1) || { role, tokenStart: 0, tokenEnd: prefixLength - 1 },
                 { role: "subject", tokenStart: subject.start, tokenEnd: subject.end }
               ],
               consumedTokenIndexes: tokens.map((_, index) => index),
@@ -217,10 +219,14 @@
                   const surface=await realizeStructure(tree);
                   results.push({id:"wh-adverb-"+first+"-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
                     score:consumed.size/tokens.length,tree,surface:surface||null,
-                    roles:[{role:"interrogative-adverb",tokenStart:0,tokenEnd:whPrefixLength-1},
+                    roles:[projectInterrogativeAdverbRole(first,0,whPrefixLength-1),
                       {role:"subject",tokenStart:subject.start,tokenEnd:subject.end},
                       {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
-                      ...[...vpResult.consumed].filter(index=>index!==verbIndex&&(index<subject.start||index>subject.end)).map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
+                      ...projectAdverbialRoles(vpResult,tokens,candidateSets,grammar),
+                      ...[...vpResult.consumed].filter(index=>index!==verbIndex&&(index<subject.start||index>subject.end))
+                        .filter(index=>!projectAdverbialRoles(vpResult,tokens,candidateSets,grammar)
+                          .some(role=>index>=role.tokenStart&&index<=role.tokenEnd))
+                        .map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
                     consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed});
                 }
               }

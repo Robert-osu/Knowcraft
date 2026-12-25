@@ -67,7 +67,7 @@
         // Questions, directives, incomplete parses and unresolved fragments are retained too.
         if (typeof root.dialogueKnowledge?.submitSemanticRecord === "function") {
           try {
-            const semanticRecord = await root.dialogueKnowledge.submitSemanticRecord(analysis.message, analysis);
+            const semanticRecord = await root.dialogueKnowledge.submitSemanticRecord(analysis.message, analysis, detail.requestId);
             if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
             updateDiagnostic({
               dialogueSemanticStorage: {

@@ -268,6 +268,27 @@ test("29 исходных запросов проходят реальные э�
       const previous = areaResults.get(item.area) || 0;
       areaResults.set(item.area, previous + 1);
 
+      const syntaxIncomplete = !["built", "parsed"].includes(analysis.syntax.status)
+        || syntaxMessage.status === "partial" || syntaxMessage.status === "unparsed"
+        || syntaxMessage.status === "unsupported";
+      const tokenReadings = syntaxIncomplete ? analysis.lexical.tokens.map((token, index) => ({
+        index,
+        surface: token.surface || token.text || null,
+        normalized: token.normalized || null,
+        readings: (token.candidates || token.readings || []).map(reading => ({
+          lemma: reading.lemma || null,
+          partOfSpeech: reading.partOfSpeech || reading.pos || null,
+          features: reading.features || {}
+        }))
+      })) : undefined;
+      const parseDetails = syntaxIncomplete ? syntaxMessage.parses.map(parse => ({
+        score: parse.score ?? null,
+        roles: parse.roles || [],
+        consumedTokenIndexes: parse.consumedTokenIndexes || [],
+        unconsumedTokenIndexes: parse.unconsumedTokenIndexes || [],
+        treeCategory: parse.tree?.category || null
+      })) : undefined;
+
       t.diagnostic(JSON.stringify({
         id: item.id,
         area: item.area,
@@ -276,6 +297,7 @@ test("29 исходных запросов проходят реальные э�
         syntaxStatus: analysis.syntax.status,
         parseCount: syntaxMessage.parses.length,
         syntaxDiagnostics: syntaxMessage.diagnostics,
+        ...(syntaxIncomplete ? { tokenReadings, parseDetails } : {}),
         speechAct: analysis.discourse.speechAct,
         intent: analysis.intent.action || null,
         semanticRoleCount: analysis.semanticRoles.length

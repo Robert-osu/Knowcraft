@@ -9,6 +9,24 @@
     const required=[getGrammar,getMorphology,clean,capitalize,realizePart,realizeVerbPhrase,realizeAP,realizeAdverb,realizeParticiple,realizeGerund,realizeRelativeClause,realizeAdverbialClause];
     if(required.some(value=>typeof value!=="function"))throw new Error("Syntax structure realizer dependencies are incomplete.");
 
+    // Clause-level tense, mood and polarity belong to the predicate phrase.
+    // Keep the operation immutable and propagate through coordinated predicates.
+    function inheritClauseFeatures(predicate, clauseFeatures, grammar) {
+      if (!predicate || typeof predicate !== "object") return null;
+      if (predicate.category === "ConjVP") {
+        const members = (predicate.members || []).map(member =>
+          inheritClauseFeatures(member, clauseFeatures, grammar)
+        );
+        if (!members.length || members.some(member => !member)) return null;
+        return { ...predicate, members };
+      }
+      if (predicate.category !== "VP") return predicate;
+      const inherited = grammar.mergeFeatures
+        ? grammar.mergeFeatures(predicate.features || {}, clauseFeatures || {})
+        : { ...(predicate.features || {}), ...(clauseFeatures || {}) };
+      return inherited ? { ...predicate, features: inherited } : null;
+    }
+
       async function realizePhr(phrase,embedded=true){
         if(phrase?.category!=="Phr"||phrase.utterance?.category!=="Utt"||phrase.vocative?.category!=="Voc")return null;
         const utt=await realizeStructure(phrase.utterance,true);

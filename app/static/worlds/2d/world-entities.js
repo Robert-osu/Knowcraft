@@ -38,8 +38,8 @@ const definitions = [
     },
     appearance: {
       renderMode: "prop",
-      width: 56,
-      height: 60,
+      width: 32,
+      height: 32,
       offsetY: 0,
       spriteSheet: { columns: 4, rows: 8 }
     },

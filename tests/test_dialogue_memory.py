@@ -20,6 +20,10 @@ from app.dialogue_scheduler import (
     DialogueTurnPayload,
     restore_dialogue_memory,
     store_dialogue_turn,
+    DialogueBehaviorRule,
+    DialogueBehaviorRulePayload,
+    store_dialogue_behavior_rule,
+    restore_dialogue_behavior_rules,
 )
 
 
@@ -324,3 +328,64 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DialogueBehaviorRulePersistenceTests(unittest.TestCase):
+    def setUp(self):
+        self.engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(self.engine)
+        self.Session = sessionmaker(bind=self.engine, autoflush=False)
+        self.db = self.Session()
+
+    def tearDown(self):
+        self.db.close()
+        self.engine.dispose()
+
+    def test_direct_behavior_instruction_is_persisted_and_restored(self):
+        session_id = "browser-session-behavior-001"
+        payload = DialogueBehaviorRulePayload(
+            session_id=session_id,
+            turn_id="behavior-turn-0001",
+            rule={
+                "schema": "knowcraft.behavior-rule",
+                "schemaVersion": 1,
+                "kind": "assistant-behavior-directive",
+                "instruction": "Не перебивай меня.",
+                "scope": {"type": "assistant-behavior", "domain": "general"},
+                "effect": {"type": "follow-directive"},
+                "semantic": {"speechAct": "Directive", "function": "command"},
+            },
+        )
+
+        stored = store_dialogue_behavior_rule(payload, self.db)
+        restored = restore_dialogue_behavior_rules(session_id, self.db)
+
+        self.assertTrue(stored["stored"])
+        self.assertFalse(stored["duplicate"])
+        self.assertEqual(len(restored["rules"]), 1)
+        rule = restored["rules"][0]
+        self.assertEqual(rule["instruction"], "Не перебивай меня.")
+        self.assertEqual(rule["provenance"]["channel"], "dialogue")
+        self.assertEqual(rule["provenance"]["author"], "user")
+        self.assertEqual(rule["provenance"]["turn_id"], "behavior-turn-0001")
+        self.assertEqual(self.db.query(DialogueBehaviorRule).count(), 1)
+
+    def test_behavior_rule_submission_is_idempotent(self):
+        payload = DialogueBehaviorRulePayload(
+            session_id="browser-session-behavior-002",
+            turn_id="behavior-turn-0002",
+            rule={
+                "schema": "knowcraft.behavior-rule",
+                "schemaVersion": 1,
+                "kind": "assistant-behavior-directive",
+                "instruction": "Сначала изучай существующую реализацию.",
+            },
+        )
+
+        first = store_dialogue_behavior_rule(payload, self.db)
+        second = store_dialogue_behavior_rule(payload, self.db)
+
+        self.assertTrue(first["stored"])
+        self.assertTrue(second["stored"])
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(self.db.query(DialogueBehaviorRule).count(), 1)

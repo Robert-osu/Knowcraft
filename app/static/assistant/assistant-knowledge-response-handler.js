@@ -537,7 +537,8 @@
         };
         const isDialogueClaim = responsePlan.deferredRealization
           && result?.dialogueClaim?.id;
-        const subject = topic === "gameplay" ? "игровых механик Knowcraft" : "темы «" + topic + "»";
+        const subject = topic === "gameplay" ? "игровых механик Knowcraft"
+          : resolvedAbout ? "об объекте «" + resolvedAbout + "»" : "темы «" + topic + "»";
         const prompt = isDialogueClaim
           ? "В истории разговоров найдено утверждение, которое пока не подтверждено независимо. Рассказать его, сохранив указание на источник и неопределённость?"
           : "Я нашла сведения по теме " + subject

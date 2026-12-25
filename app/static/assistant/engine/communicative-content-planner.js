@@ -144,10 +144,7 @@
         role: "object",
         value: {
           name: selected.object,
-          grammar: {
-            lemma: selected.object,
-            modifiers: [contribution.stance === "continuation" ? "этот" : "ваш"]
-          },
+          grammar: { lemma: selected.object },
           agreement: { person: 3, number: "singular", gender: selected.gender }
         }
       }],

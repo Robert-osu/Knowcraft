@@ -41,7 +41,7 @@ const definitions = [
       width: 56,
       height: 60,
       offsetY: 0,
-      spriteSheet: { columns: 4, rows: 6 }
+      spriteSheet: { columns: 4, rows: 8 }
     },
     properties: {
       walkable: false,

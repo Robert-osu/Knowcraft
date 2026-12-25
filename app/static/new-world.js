@@ -283,9 +283,16 @@
   const tileIdFor = (x, y) => isBuildingClearance(x, y)
     ? "earth"
     : tileDistribution.getTileId(x, y, groundVariantAt(x, y), groundVariantAt);
-  const crystalIdFor = (x, y) => isBuildingClearance(x, y)
-    ? null
-    : tileDistribution.getCrystalId(x, y, groundVariantAt(x, y), groundVariantAt);
+  const crystalIdFor = (x, y) => {
+    // Preserve the old building exclusion around the full 2x2 crystal artwork,
+    // even though only a 1x2 column participates in collision.
+    for (let offsetY = 0; offsetY < 2; offsetY += 1) {
+      for (let offsetX = 0; offsetX < 2; offsetX += 1) {
+        if (isBuildingClearance(x + offsetX, y + offsetY)) return null;
+      }
+    }
+    return tileDistribution.getCrystalId(x, y, groundVariantAt(x, y), groundVariantAt);
+  };
 
   function releaseCanvas(canvas) {
     if (!canvas) return;

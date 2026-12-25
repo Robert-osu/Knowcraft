@@ -106,7 +106,7 @@
                     grammaticalCase: frame.case || null
                   });
                 }
-                const adverbialRoles = projectAdverbialRoles(vpResult, tokens, candidateSets, grammar);
+                const adverbialRoles = projectAdverbialRoles(vpResult, tokens, candidateSets, grammar, nps);
                 const surface = await realizeStructure?.(tree);
                 const coverage = consumed.size / tokens.length;
                 const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;

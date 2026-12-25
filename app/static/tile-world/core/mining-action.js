@@ -39,7 +39,14 @@
         // a hit on any occupied cell back to that anchor before applying damage.
         for (let offsetY = 0; offsetY < 2 && !storedTile; offsetY += 1) {
           for (let offsetX = 0; offsetX < 2 && !storedTile; offsetX += 1) {
-            const candidate = tileWorld.map.getTile(struckX - offsetX, struckY - offsetY, "ground");
+            const candidateX = struckX - offsetX;
+            const candidateY = struckY - offsetY;
+            const storedCandidate = tileWorld.map.getTile(candidateX, candidateY, "ground");
+            const candidateId = storedCandidate?.tileId ||
+              (!storedCandidate ? tileIdFor(candidateX, candidateY) : null);
+            const candidate = candidateId
+              ? (storedCandidate || { x: candidateX, y: candidateY, tileId: candidateId })
+              : null;
             const candidateEntity = candidate && tileWorld.entityRegistry.get(candidate.tileId);
             const footprint = candidateEntity?.appearance?.footprint;
             if (footprint && struckX >= candidate.x && struckX < candidate.x + footprint.width &&

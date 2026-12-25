@@ -255,7 +255,10 @@
     throw new Error("Tile distribution module must load before the game renderer");
   }
   let buildingSystem = null;
-  const tileIdFor = (x, y) => buildingSystem?.at(x, y) ? "earth" : tileDistribution.getTileId(x, y);
+  const BUILDING_CLEARANCE_RADIUS = 3;
+  const tileIdFor = (x, y) => (
+    buildingSystem?.at(x, y) || buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
+  ) ? "earth" : tileDistribution.getTileId(x, y);
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
@@ -456,10 +459,10 @@
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-3");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-4");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
-      placements: [{ id: "headquarters", x: -3, y: -6 }],
+      placements: [{ id: "headquarters", x: 10, y: 10 }],
       onReady: () => resize()
     });
     const api = window.KnowcraftTileWorld;

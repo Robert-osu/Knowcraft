@@ -42,10 +42,10 @@ const definitions = [
       height: 64,
       offsetY: 0,
       footprint: { width: 2, height: 2 },
-      collisionFootprint: { width: 1, height: 2 },
+      collisionFootprint: { width: 2, height: 1 },
+      collisionOffset: { x: 0, y: 1 },
       collisionGrid: [
-        [false],
-        [true]
+        [true, true]
       ],
       spriteSheet: { columns: 4, rows: 8 }
     },

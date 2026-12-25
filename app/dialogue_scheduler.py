@@ -324,6 +324,23 @@ class DialogueTurnPayload(BaseModel):
     social_step_id: str | None = Field(default=None, max_length=100)
 
 
+class DialogueSemanticRecord(Base):
+    """Full semantic trace attached to a persisted dialogue turn."""
+    __tablename__ = "assistant_dialogue_semantic_records"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
+    turn_id: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
+    semantic_json: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class DialogueSemanticRecordPayload(BaseModel):
+    session_id: str = Field(min_length=8, max_length=100)
+    turn_id: str = Field(min_length=1, max_length=120)
+    semantic_record: dict
+
+
 @router.post("/dialogue-memory/turn", status_code=202)
 def store_dialogue_turn(payload: DialogueTurnPayload, db: Session = Depends(get_db)):
     """Persist a dialogue episode without treating it as verified knowledge."""
@@ -362,12 +379,47 @@ def restore_dialogue_memory(
         .order_by(DialogueTurn.created_at.desc(), DialogueTurn.id.desc()).limit(100)
     ).all()
     rows.reverse()
-    return {"turns": [{
-        "id": row.id, "role": row.role, "text": row.text,
-        "topic": row.topic, "act": row.act,
-        "social_rule_id": row.social_rule_id, "social_step_id": row.social_step_id,
-        "created_at": row.created_at,
-    } for row in rows]}
+    semantic_rows = db.scalars(
+        select(DialogueSemanticRecord).where(DialogueSemanticRecord.session_id == session_id)
+        .order_by(DialogueSemanticRecord.created_at.desc(), DialogueSemanticRecord.turn_id.desc())
+        .limit(100)
+    ).all()
+    return {
+        "turns": [{
+            "id": row.id, "role": row.role, "text": row.text,
+            "topic": row.topic, "act": row.act,
+            "social_rule_id": row.social_rule_id, "social_step_id": row.social_step_id,
+            "created_at": row.created_at,
+        } for row in rows],
+        "semantic_records": [{
+            "turn_id": row.turn_id,
+            "semantic_record": load_json(row.semantic_json, {}),
+            "created_at": row.created_at,
+            "updated_at": row.updated_at,
+        } for row in semantic_rows],
+    }
+
+
+@router.post("/dialogue-memory/semantic", status_code=202)
+def store_dialogue_semantic_record(payload: DialogueSemanticRecordPayload,
+                                   db: Session = Depends(get_db)):
+    """Persist every corrected utterance's complete semantic trace, including partial parses."""
+    key = hashlib.sha256(
+        (payload.session_id + "\\0" + payload.turn_id).encode("utf-8")
+    ).hexdigest()
+    stamp = now_iso()
+    record = db.get(DialogueSemanticRecord, key)
+    serialized = dump_json(payload.semantic_record)
+    if record is None:
+        db.add(DialogueSemanticRecord(
+            id=key, session_id=payload.session_id, turn_id=payload.turn_id,
+            semantic_json=serialized, created_at=stamp, updated_at=stamp,
+        ))
+    else:
+        record.semantic_json = serialized
+        record.updated_at = stamp
+    db.commit()
+    return {"stored": True, "duplicate": record is not None, "turn_id": payload.turn_id}
 
 
 @router.post("/dialogue-claims", status_code=202)

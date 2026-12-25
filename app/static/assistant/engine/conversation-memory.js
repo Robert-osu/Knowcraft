@@ -819,12 +819,56 @@ function bindTaskPrompt(turn, act) {
     found.returnedAt = ++sequence;
     return { topic: currentTopic, sourceTurn: found.turnTimestamp || null, previousTopic };
   }
+  function buildSemanticHistory(limit = 12) {
+    return [...semanticRecords.values()].slice(-limit).map(item => {
+      const record = item.semanticRecord || {};
+      const message = record.message || {};
+      const analysis = record.analysis || {};
+      const meaning = message.meaning || {};
+      const entities = Array.isArray(meaning.entities) ? meaning.entities : [];
+      const roles = Array.isArray(analysis.semanticRoles) ? analysis.semanticRoles : [];
+      const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
+      return {
+        turnId: item.turnId,
+        createdAt: item.createdAt || null,
+        text: cleanTurnText(record.source?.text || message.source?.text || "", "user"),
+        speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || null,
+        dialogueIntent: analysis.dialogueIntent || null,
+        intent: analysis.intent || null,
+        entities: entities.map(entity => ({
+          name: clean(entity?.name || entity?.lemma),
+          type: entity?.type || null,
+          role: entity?.role || null
+        })).filter(entity => entity.name),
+        semanticRoles: roles.map(role => ({
+          role: role?.role || null, lemma: clean(role?.lemma), partOfSpeech: role?.partOfSpeech || null
+        })).filter(role => role.lemma),
+        relations: relations.map(relation => ({
+          subject: clean(relation?.subject), predicate: clean(relation?.predicate),
+          object: clean(relation?.object), polarity: relation?.polarity || null
+        })).filter(relation => relation.subject || relation.object)
+      };
+    }).filter(item => item.text || item.entities.length || item.semanticRoles.length);
+  }
+
   function getContext(query = "") {
     const recent = turns.slice(-8);
     const lastUser = [...recent].reverse().find(turn => turn.role === "user");
     const relevantFacts = [...facts.values()].slice(-12);
+    const semanticHistory = buildSemanticHistory(12);
+    const semanticContextText = semanticHistory.map(item => {
+      const parts = [
+        item.text ? "Реплика: " + item.text : "",
+        item.speechAct ? "Речевой акт: " + item.speechAct : "",
+        item.entities.length ? "Сущности: " + item.entities.map(entity => entity.name).join(", ") : "",
+        item.semanticRoles.length ? "Семантические роли: " + item.semanticRoles.map(role => role.role + "=" + role.lemma).join(", ") : "",
+        item.relations.length ? "Связи: " + item.relations.map(relation => [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")).join("; ") : ""
+      ].filter(Boolean);
+      return parts.join("; ");
+    });
     return {
-      topic: currentTopic, recent, facts: relevantFacts, lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
+      topic: currentTopic, recent, facts: relevantFacts, semanticHistory,
+      lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
       pendingPrompt: pendingPrompt ? { ...pendingPrompt } : null,
       pendingTask: pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null,
       goalPlan: getGoalPlan(),
@@ -834,6 +878,7 @@ function bindTaskPrompt(turn, act) {
         currentTopic ? "Текущая тема: " + currentTopic : "",
         relevantFacts.length ? "Известные сведения: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
         recent.length ? "Последние реплики: " + recent.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text).join(" | ") : "",
+        semanticContextText.length ? "Полный семантический контекст диалога: " + semanticContextText.join(" || ") : "",
         activeGoalPlan ? "Текущая цель: " + activeGoalPlan.goal + " (статус: " + activeGoalPlan.status + ")" : "",
         query ? "Новый вопрос: " + clean(query) : ""
       ].filter(Boolean).join("\n")
@@ -948,6 +993,45 @@ function bindTaskPrompt(turn, act) {
         resolvedReference: { entity, source: "knowledge-context", sourceTurn: previousAssistant.timestamp || null },
         unresolvedReferences: []
       };
+    }
+
+    // Full semantic records are first-class dialogue context. Their epistemic
+    // status is intentionally ignored here: verification applies to knowledge
+    // claims, never to whether a prior utterance may be recalled or referenced.
+    const latestSemantic = [...(context.semanticHistory || [])].reverse().find(item =>
+      item.text || item.entities?.length || item.semanticRoles?.length
+    );
+    if (latestSemantic) {
+      const candidates = new Map();
+      for (const item of latestSemantic.entities || []) {
+        if (!item.name || item.type === "event-predicate") continue;
+        candidates.set(normalize(item.name), item.name);
+      }
+      for (const role of latestSemantic.semanticRoles || []) {
+        if (!role.lemma || role.role === "predicate") continue;
+        candidates.set(normalize(role.lemma), role.lemma);
+      }
+      const names = [...candidates.values()];
+      if (names.length === 1) {
+        return {
+          ...context,
+          resolvedReference: {
+            entity: names[0], source: "semantic-dialogue-record",
+            sourceTurn: latestSemantic.turnId || null
+          },
+          unresolvedReferences: []
+        };
+      }
+      if (names.length > 1) {
+        return {
+          ...context, resolvedReference: null,
+          unresolvedReferences: [{
+            text: query, candidates: names,
+            reason: "multiple-semantic-dialogue-referents",
+            sourceTurn: latestSemantic.turnId || null
+          }]
+        };
+      }
     }
     return { ...context, resolvedReference: null, unresolvedReferences: [{
       text: query, candidates: entity ? [entity] : [],

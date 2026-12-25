@@ -1,5 +1,5 @@
 {
-  "version": 16,
+  "version": 17,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -5006,6 +5006,78 @@
         "adverb": {
           "forms": [
             "как"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "где",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "где"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "куда",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "куда"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "откуда",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "откуда"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "когда",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "когда"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "почему",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "почему"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "зачем",
+      "category": "interrogative",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "зачем"
           ]
         }
       }

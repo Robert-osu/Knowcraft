@@ -77,9 +77,18 @@
         const facingLength = Math.hypot(facingX, facingY);
         state.lastMoveDx = facingX / facingLength;
         state.lastMoveDy = facingY / facingLength;
-        state.player.facingAngle = Math.atan2(-facingX, facingY);
+        const nextFacingAngle = Math.atan2(-facingX, facingY);
+        const facingChanged = Math.abs(Math.atan2(
+          Math.sin(nextFacingAngle - state.player.facingAngle),
+          Math.cos(nextFacingAngle - state.player.facingAngle)
+        )) > 0.001;
+        state.player.facingAngle = nextFacingAngle;
         try { localStorage.setItem(directionStorageKey, String(state.player.facingAngle)); }
         catch (_) { /* Storage may be unavailable. */ }
+        // A blocked direction may produce no positional movement and therefore
+        // no world-frame redraw. Repaint immediately so facing responds on the
+        // first key press even when rocks prevent the robot from moving.
+        if (facingChanged) onResize();
       }
       onMovementLoop();
       return true;

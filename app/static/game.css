@@ -381,3 +381,6 @@ html.standalone-game .island-game-frame canvas:active {
   font: 600 13px/1.35 system-ui, sans-serif;
 }
 .island-achievement-card.is-unlocked .island-achievement-reward { color: #55e7b6; }
+
+/* Hide the background-work results panel without disabling background processing. */
+.knowcraft-assistant-thought-panel { display: none !important; }

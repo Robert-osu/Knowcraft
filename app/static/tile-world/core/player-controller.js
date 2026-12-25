@@ -14,6 +14,39 @@
     const emitTrail = typeof options.emitTrail === "function" ? options.emitTrail : () => {};
     if (!state) throw new TypeError("Player controller requires a mutable state object");
 
+    function isPositionWalkable(x, y) {
+      const navigation = state.tileWorld?.navigation;
+      if (!navigation) return true;
+      if (typeof navigation.isPositionWalkable === "function") {
+        return navigation.isPositionWalkable(x, y);
+      }
+      return navigation.isTileWalkable(
+        Math.floor(x / tileSize), Math.floor(y / tileSize)
+      );
+    }
+
+    // Move along one axis only. If the requested endpoint is blocked,
+    // binary-search the last free point so the robot stops at the physical
+    // obstacle boundary without tunnelling through it.
+    function moveAxis(position, amount, fixed, axis) {
+      if (Math.abs(amount) < 0.0001) return position;
+      const isClear = value => axis === "x"
+        ? isPositionWalkable(value, fixed)
+        : isPositionWalkable(fixed, value);
+      if (!isClear(position)) return position;
+      const target = position + amount;
+      if (isClear(target)) return target;
+
+      let free = 0;
+      let blocked = 1;
+      for (let iteration = 0; iteration < 12; iteration += 1) {
+        const middle = (free + blocked) / 2;
+        if (isClear(position + amount * middle)) free = middle;
+        else blocked = middle;
+      }
+      return position + amount * free;
+    }
+
     function movementKey(event) {
       const codeMap = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d" };
       if (codeMap[event.code]) return codeMap[event.code];
@@ -30,11 +63,16 @@
       };
       state.settleTargetX = centerFor(state.player.x, state.lastMoveDx);
       state.settleTargetY = centerFor(state.player.y, state.lastMoveDy);
-      if (state.tileWorld?.navigation && !state.tileWorld.navigation.isTileWalkable(
-        Math.floor(state.settleTargetX / tileSize), Math.floor(state.settleTargetY / tileSize)
-      )) {
-        state.settleTargetX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
-        state.settleTargetY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
+      if (!isPositionWalkable(state.settleTargetX, state.settleTargetY)) {
+        const currentCenterX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
+        const currentCenterY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
+        if (isPositionWalkable(currentCenterX, currentCenterY)) {
+          state.settleTargetX = currentCenterX;
+          state.settleTargetY = currentCenterY;
+        } else {
+          state.settleTargetX = state.player.x;
+          state.settleTargetY = state.player.y;
+        }
       }
       state.settling = Math.hypot(state.settleTargetX - state.player.x, state.settleTargetY - state.player.y) > 0.75;
       if (!state.settling) {
@@ -47,9 +85,7 @@
       const centerX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
       const centerY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
       const navigation = state.tileWorld?.navigation;
-      if (navigation && !navigation.isTileWalkable(
-        Math.floor(centerX / tileSize), Math.floor(centerY / tileSize)
-      )) return false;
+      if (navigation && !isPositionWalkable(centerX, centerY)) return false;
 
       // Action alignment is always within the current tile. It never changes
       // facing: the robot may look north, south, east or west while centering.
@@ -122,60 +158,32 @@
           : moveSpeed * delta;
         const startX = state.player.x;
         const startY = state.player.y;
-        let nextX = startX + dx * travel;
-        let nextY = startY + dy * travel;
-        const navigation = state.tileWorld?.navigation;
-        const isPositionWalkable = (x, y) => {
-          if (typeof navigation?.isPositionWalkable === "function") {
-            return navigation.isPositionWalkable(x, y);
-          }
-          return !navigation || navigation.isTileWalkable(
-            Math.floor(x / tileSize), Math.floor(y / tileSize)
-          );
-        };
+        const requestedX = dx * travel;
+        const requestedY = dy * travel;
 
-        const sampleStep = Math.max(1, tileSize / 8);
-        const sampleCount = Math.max(1, Math.ceil(Math.hypot(nextX - startX, nextY - startY) / sampleStep));
-        let safeX = startX;
-        let safeY = startY;
-        let collided = false;
-
-        for (let sample = 1; sample <= sampleCount; sample += 1) {
-          const progress = sample / sampleCount;
-          const candidateX = startX + (nextX - startX) * progress;
-          const candidateY = startY + (nextY - startY) * progress;
-          if (!navigation || isPositionWalkable(candidateX, candidateY)) {
-            safeX = candidateX;
-            safeY = candidateY;
-            continue;
-          }
-
-          collided = true;
-          const canX = isPositionWalkable(candidateX, safeY);
-          const canY = isPositionWalkable(safeX, candidateY);
-
-          // Project the remaining step onto a free axis. Keep the other
-          // coordinate exactly where it is; never snap it to a tile center.
-          const canAdvanceX = canX && Math.abs(candidateX - safeX) > 0.0001;
-          const canAdvanceY = canY && Math.abs(candidateY - safeY) > 0.0001;
-          if (canAdvanceX && (!canAdvanceY || Math.abs(dx) >= Math.abs(dy))) {
-            safeX = candidateX;
-          } else if (canAdvanceY) {
-            safeY = candidateY;
-          }
+        // Resolve the stronger input axis first, then use the remaining axis
+        // to slide along the obstacle. This keeps collision response small
+        // and predictable while respecting the expanded physical area.
+        let nextX = startX;
+        let nextY = startY;
+        if (Math.abs(requestedX) >= Math.abs(requestedY)) {
+          nextX = moveAxis(startX, requestedX, startY, "x");
+          nextY = moveAxis(startY, requestedY, nextX, "y");
+        } else {
+          nextY = moveAxis(startY, requestedY, startX, "y");
+          nextX = moveAxis(startX, requestedX, nextY, "x");
         }
 
-        state.player.x = safeX;
-        state.player.y = safeY;
-        const actualDx = safeX - startX;
-        const actualDy = safeY - startY;
+        state.player.x = nextX;
+        state.player.y = nextY;
+        const actualDx = nextX - startX;
+        const actualDy = nextY - startY;
         const actualDistance = Math.hypot(actualDx, actualDy);
         moved = actualDistance > 0.0001;
+        const collided = Math.abs(actualDx - requestedX) > 0.05 ||
+          Math.abs(actualDy - requestedY) > 0.05;
 
         if (moved) {
-          // Collision sliding can turn a diagonal input into purely horizontal
-          // or vertical travel. Drive facing and movement effects from the
-          // displacement that was actually accepted by collision resolution.
           const actualDirectionX = actualDx / actualDistance;
           const actualDirectionY = actualDy / actualDistance;
           state.lastMoveDx = actualDirectionX;

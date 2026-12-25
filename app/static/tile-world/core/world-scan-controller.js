@@ -31,7 +31,8 @@
       const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
       const tileX = Math.floor(player.x / tileSize) + directionX;
       const tileY = Math.floor(player.y / tileSize) + directionY;
-      const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+      const storedTile = tileWorld.map.getTile(tileX, tileY, "resources") ||
+        tileWorld.map.getTile(tileX, tileY, "ground");
       const entityId = typeof storedTile === "string" ? storedTile : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
       const entity = tileWorld.entityRegistry.get(entityId) || { name: "Неизвестная сущность", description: "Для этого участка мира пока нет описания." };
       const maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);

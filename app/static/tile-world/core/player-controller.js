@@ -75,10 +75,7 @@
         const facingLength = Math.hypot(facingX, facingY);
         state.lastMoveDx = facingX / facingLength;
         state.lastMoveDy = facingY / facingLength;
-        // Turning is independent of whether the body can move through a tile.
-        // Draw immediately, including when the requested direction is blocked.
-        state.player.facingAngle = Math.atan2(-facingX, facingY);
-        onResize();
+        // Facing is updated once per world frame, including blocked movement.
       }
       onMovementLoop();
       return true;
@@ -128,12 +125,15 @@
 
     function advance({ dx, dy, delta, collisionReturning, hasMovementInput, settleDistance }) {
       let moved = false;
+      let facingChanged = false;
       if (dx || dy) {
         const length = Math.hypot(dx, dy);
         dx /= length;
         dy /= length;
         if (hasMovementInput) {
-          state.player.facingAngle = Math.atan2(-dx, dy);
+          const angle = Math.atan2(-dx, dy);
+          facingChanged = state.player.facingAngle !== angle;
+          state.player.facingAngle = angle;
         }
         const configuredSpeed = Number(getMoveSpeed());
         const moveSpeed = Number.isFinite(configuredSpeed) && configuredSpeed > 0 ? configuredSpeed : 150;
@@ -203,7 +203,7 @@
         try { localStorage.setItem(directionStorageKey, String(state.player.facingAngle)); }
         catch (_) { /* Storage may be unavailable. */ }
       }
-      return { moved, dx, dy };
+      return { moved, facingChanged, dx, dy };
     }
 
     return { movementKey, prepareActionAlignment, handleKeyDown, handleKeyUp, advance };

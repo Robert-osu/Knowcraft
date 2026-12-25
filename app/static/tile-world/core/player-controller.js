@@ -25,26 +25,15 @@
       );
     }
 
-    // Move along one axis only. If the requested endpoint is blocked,
-    // binary-search the last free point so the robot stops at the physical
-    // obstacle boundary without tunnelling through it.
+    // Single-step collision resolution: test the destination once per axis.
+    // No swept samples or iterative searches in the frame loop.
     function moveAxis(position, amount, fixed, axis) {
       if (Math.abs(amount) < 0.0001) return position;
-      const isClear = value => axis === "x"
-        ? isPositionWalkable(value, fixed)
-        : isPositionWalkable(fixed, value);
-      if (!isClear(position)) return position;
       const target = position + amount;
-      if (isClear(target)) return target;
-
-      let free = 0;
-      let blocked = 1;
-      for (let iteration = 0; iteration < 8; iteration += 1) {
-        const middle = (free + blocked) / 2;
-        if (isClear(position + amount * middle)) free = middle;
-        else blocked = middle;
-      }
-      return position + amount * free;
+      const clear = axis === "x"
+        ? isPositionWalkable(target, fixed)
+        : isPositionWalkable(fixed, target);
+      return clear ? target : position;
     }
 
     function movementKey(event) {
@@ -156,18 +145,27 @@
         const requestedX = dx * travel;
         const requestedY = dy * travel;
 
-        // Keep the diagonal vector unchanged in open space. When blocked,
-        // resolve the dominant component first and project the remaining
-        // movement onto the free tangent axis. Each axis uses binary search
-        // against the complete player footprint, avoiding substep deadlocks.
-        let nextX = startX;
-        let nextY = startY;
-        if (Math.abs(requestedX) >= Math.abs(requestedY)) {
-          nextX = moveAxis(startX, requestedX, startY, "x");
-          nextY = moveAxis(startY, requestedY, nextX, "y");
-        } else {
-          nextY = moveAxis(startY, requestedY, startX, "y");
-          nextX = moveAxis(startX, requestedX, nextY, "x");
+        // Try the full diagonal destination first. If blocked, independently
+        // test each axis and keep whichever component can advance.
+        let nextX = startX + requestedX;
+        let nextY = startY + requestedY;
+        if (!isPositionWalkable(nextX, nextY)) {
+          const canX = isPositionWalkable(nextX, startY);
+          const canY = isPositionWalkable(startX, nextY);
+          if (canX && canY) {
+            if (Math.abs(requestedX) >= Math.abs(requestedY)) {
+              nextY = startY;
+            } else {
+              nextX = startX;
+            }
+          } else if (canX) {
+            nextY = startY;
+          } else if (canY) {
+            nextX = startX;
+          } else {
+            nextX = startX;
+            nextY = startY;
+          }
         }
 
         state.player.x = nextX;

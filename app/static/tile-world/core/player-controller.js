@@ -70,8 +70,10 @@
       if (!key) return false;
       state.pressedKeys.delete(key);
       if (!state.pressedKeys.size) {
+        const stoppedAtObstacle = Boolean(state.collisionBlockedDirection);
         state.collisionBlockedDirection = null;
-        prepareTileSnap();
+        if (stoppedAtObstacle) state.settling = false;
+        else prepareTileSnap();
         onMovementLoop();
       }
       return true;
@@ -83,57 +85,45 @@
         const length = Math.hypot(dx, dy);
         dx /= length;
         dy /= length;
-        state.movementPhase += delta * 11;
         const configuredSpeed = Number(getMoveSpeed());
         const moveSpeed = Number.isFinite(configuredSpeed) && configuredSpeed > 0 ? configuredSpeed : 150;
-        const travel = collisionReturning
-          ? Math.min(moveSpeed * delta * 1.35, settleDistance)
-          : state.settling
-            ? Math.min(moveSpeed * delta, settleDistance)
-            : moveSpeed * delta;
+        const travel = state.settling
+          ? Math.min(moveSpeed * delta, settleDistance)
+          : moveSpeed * delta;
         const nextX = state.player.x + dx * travel;
         const nextY = state.player.y + dy * travel;
+        const nextTileX = Math.floor(nextX / tileSize);
+        const nextTileY = Math.floor(nextY / tileSize);
+        const currentTileX = Math.floor(state.player.x / tileSize);
+        const currentTileY = Math.floor(state.player.y / tileSize);
+        const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
+        const blocked = entersAnotherTile && state.tileWorld?.navigation &&
+          !state.tileWorld.navigation.isTileWalkable(nextTileX, nextTileY);
 
-        if (collisionReturning) {
+        if (blocked) {
+          // Stop at the current position. Never enter an obstacle tile and do not
+          // animate a retreat to the center of the previous tile.
+          state.collisionBlockedDirection = { x: dx, y: dy };
+          state.settling = false;
+        } else {
           state.player.x = nextX;
           state.player.y = nextY;
-          if (travel >= settleDistance - 0.001) {
-            state.player.x = state.collisionReturn.x;
-            state.player.y = state.collisionReturn.y;
-            state.collisionReturn = null;
+          if (hasMovementInput) state.player.facingAngle = Math.atan2(-dx, dy);
+          state.movementPhase += delta * 11;
+          state.trailClock += delta;
+          while (state.trailClock >= 0.055) {
+            emitTrail(dx, dy);
+            state.trailClock -= 0.055;
           }
-        } else {
-          const nextTileX = Math.floor(nextX / tileSize);
-          const nextTileY = Math.floor(nextY / tileSize);
-          const currentTileX = Math.floor(state.player.x / tileSize);
-          const currentTileY = Math.floor(state.player.y / tileSize);
-          const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
-          if (entersAnotherTile && state.tileWorld?.navigation &&
-              !state.tileWorld.navigation.isTileWalkable(nextTileX, nextTileY)) {
-            const tileCenterX = currentTileX * tileSize + tileSize / 2;
-            const tileCenterY = currentTileY * tileSize + tileSize / 2;
-            state.collisionBlockedDirection = { x: dx, y: dy };
-            state.collisionReturn = { x: tileCenterX, y: tileCenterY };
+          if (state.settling && travel >= settleDistance) {
+            state.player.x = state.settleTargetX;
+            state.player.y = state.settleTargetY;
             state.settling = false;
-          } else {
-            state.player.x = nextX;
-            state.player.y = nextY;
-            if (hasMovementInput) state.player.facingAngle = Math.atan2(-dx, dy);
           }
+          moved = true;
         }
         try { localStorage.setItem(directionStorageKey, String(state.player.facingAngle)); }
         catch (_) { /* Storage may be unavailable. */ }
-        state.trailClock += delta;
-        while (state.trailClock >= 0.055) {
-          emitTrail(dx, dy);
-          state.trailClock -= 0.055;
-        }
-        if (!collisionReturning && state.settling && travel >= settleDistance) {
-          state.player.x = state.settleTargetX;
-          state.player.y = state.settleTargetY;
-          state.settling = false;
-        }
-        moved = true;
       }
       return { moved, dx, dy };
     }

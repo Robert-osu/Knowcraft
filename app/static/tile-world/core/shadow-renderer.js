@@ -301,26 +301,25 @@
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        const draw = target => {
-          target.save();
-          target.scale(tileWidth, tileHeight);
-          target.globalAlpha = 0.025 + (9 - step) * 0.012;
-          target.fillStyle = "#171a20";
-          target.translate(
-            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
-            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
-          );
-          target.fill(entry.path);
-          target.restore();
-        };
         const sourceDepth = (entry.maxY * tileHeight / zoom +
           tileHeight / zoom * 0.43) * zoom;
         for (let step = 8; step >= 1; step -= 1) {
           const shadowDepth = sourceDepth +
             direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          // The complete shadow stays in the world layer, preserving rock
-          // occlusion. Only its intersection with the explorer sprite is
-          // composited again above the sprite.
+          const draw = target => {
+            target.save();
+            target.scale(tileWidth, tileHeight);
+            target.globalAlpha = 0.025 + (9 - step) * 0.012;
+            target.fillStyle = "#171a20";
+            target.translate(
+              (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
+              (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
+            );
+            target.fill(entry.path);
+            target.restore();
+          };
+          // Draw the full shadow behind world objects, then overlay only the
+          // sprite intersection so the rock surface itself remains unobscured.
           draw(context);
           if (frontContext && playerBounds) {
             frontContext.save();

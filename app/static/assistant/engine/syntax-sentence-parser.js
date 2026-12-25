@@ -5,8 +5,8 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createSyntaxSentenceParser({tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,realizeStructure,normalize}={}) {
-    const required=[tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,normalize];
+  function createSyntaxSentenceParser({tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,realizeStructure,normalize,projectAdverbialRoles}={}) {
+    const required=[tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,normalize,projectAdverbialRoles];
     if(required.some(value=>typeof value!=="function")||typeof realizeStructure!=="function") throw new Error("Syntax sentence parser dependencies are incomplete.");
 
       async function parseSingle(lattice, options = {}) {
@@ -106,6 +106,7 @@
                     grammaticalCase: frame.case || null
                   });
                 }
+                const adverbialRoles = projectAdverbialRoles(vpResult, tokens, candidateSets, grammar);
                 const surface = await realizeStructure?.(tree);
                 const coverage = consumed.size / tokens.length;
                 const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;
@@ -117,10 +118,12 @@
                     ...(polarQuestion ? [{ role: "polar-question", tokenStart: verbIndex, tokenEnd: verbIndex }] : []),
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
                     ...argumentRoles,
+                    ...adverbialRoles,
                     ...[...vpResult.consumed].filter(index => index !== verbIndex
                       && !(Number.isInteger(subject.start) && Number.isInteger(subject.end)
                         && index >= subject.start && index <= subject.end)
-                      && !argumentRoles.some(role => index >= role.tokenStart && index <= role.tokenEnd))
+                      && ![...argumentRoles, ...adverbialRoles].some(role =>
+                        index >= role.tokenStart && index <= role.tokenEnd))
                       .map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
                   ],
                   consumedTokenIndexes: [...consumed].sort((x, y) => x - y),

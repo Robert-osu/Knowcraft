@@ -132,24 +132,28 @@
                     evidence: "normalized-syntax-roles"
                   }]
                 : [],
-              // Store only complete, unambiguous declarative propositions. They
-              // remain dialogue claims with unverified provenance, never facts.
+              // Store complete, unambiguous declarative relations. Additional
+              // adjunct/oblique roles do not invalidate an otherwise unique
+              // subject-predicate-object core. These remain attributed dialogue
+              // claims with unverified provenance, never verified facts.
               claims: (() => {
-                const roles = new Map(normalizedSemanticRoles.map(role => [role.role, role]));
-                const subject = roles.get("subject");
-                const predicate = roles.get("predicate");
-                const object = roles.get("object");
-                if (discourse.speechAct !== "Statement" || normalizedSemanticRoles.length !== 3
-                  || !subject?.lemma || !predicate?.lemma || !object?.lemma
+                const subjects = normalizedSemanticRoles.filter(role => role.role === "subject" && role.lemma);
+                const predicates = normalizedSemanticRoles.filter(role => role.role === "predicate" && role.lemma);
+                const objects = normalizedSemanticRoles.filter(role => role.role === "object" && role.lemma);
+                if (discourse.speechAct !== "Statement"
+                  || subjects.length !== 1 || predicates.length !== 1 || objects.length !== 1
                   || semanticAmbiguities.length || unresolvedReferences.length) return [];
+                const subject = subjects[0], predicate = predicates[0], object = objects[0];
                 return [{
                   id: "dialogue:" + String(options.turnId || Date.now()),
                   kind: "semantic-relation",
                   speechAct: "assertion",
                   assertion: true,
                   subject: subject.lemma,
+                  subjectConceptId: subject.conceptId || subject.concept_id || null,
                   predicate: predicate.lemma,
                   object: object.lemma,
+                  objectConceptId: object.conceptId || object.concept_id || null,
                   polarity: discourse.polarity === "negative" ? "negative" : "positive",
                   evidence: { text: String(text || ""), start: 0, end: String(text || "").length }
                 }];

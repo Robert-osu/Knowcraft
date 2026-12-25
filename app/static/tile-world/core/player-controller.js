@@ -75,10 +75,10 @@
         const facingLength = Math.hypot(facingX, facingY);
         state.lastMoveDx = facingX / facingLength;
         state.lastMoveDy = facingY / facingLength;
-        // Do not rotate on each individual keydown. WASD keys arrive as
-        // separate events; changing facing here makes a diagonal chord visibly
-        // turn through its first cardinal direction. Facing is applied once
-        // per world frame from the combined movement vector in advance().
+        // Turning is independent of whether the body can move through a tile.
+        // Draw immediately, including when the requested direction is blocked.
+        state.player.facingAngle = Math.atan2(-facingX, facingY);
+        onResize();
       }
       onMovementLoop();
       return true;

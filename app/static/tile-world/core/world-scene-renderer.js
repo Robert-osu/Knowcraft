@@ -94,6 +94,11 @@
       state.drawMiningEffects(viewWidth, viewHeight);
       state.drawDurabilityBars(viewWidth, viewHeight);
       state.worldEffectsRenderer.drawFlashlight(context, viewWidth, viewHeight);
+      // The building's occlusion cap is the final world-space layer.
+      tileWorld.buildings?.draw(context, {
+        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
+        front: true
+      });
 
       // Restore every world canvas before drawing screen-space scan UI.
       // This keeps the progress ring and completed scan panel centered and

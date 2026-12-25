@@ -32,15 +32,16 @@ const definitions = [
     description: "Скопление многогранных кристаллов на каменном основании. Занимает клетку и не позволяет пройти сквозь него.",
     category: "resource",
     texture: {
-      src: "/static/worlds/2d/props/crystal-cluster.svg",
-      width: 128,
-      height: 128
+      src: "/static/worlds/2d/porod/crystalls/Crystal Destruction Stages Grid.png",
+      width: 256,
+      height: 256
     },
     appearance: {
       renderMode: "prop",
       width: 56,
       height: 60,
-      offsetY: 0
+      offsetY: 0,
+      spriteSheet: { columns: 4, rows: 6 }
     },
     properties: {
       walkable: false,

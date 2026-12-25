@@ -565,15 +565,23 @@
     const baseNavigation = navigation;
     const isTileWalkable = (x, y) =>
       !buildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y);
-    // Physical collision uses the actual blocked tile only. No clearance
-    // zones or artificial expansion are added around rocks, walls or buildings.
-    // The player's world position is the collision reference point.
+    // Collision is evaluated against the robot's real footprint, not just
+    // its center point. The sprite occupies one tile, so its half-size is the
+    // clearance radius; obstacle tiles themselves are not modified or enlarged.
+    const playerHalfSize = TILE_SIZE / 2;
+    const collisionEpsilon = 0.001;
     const isPositionWalkable = (worldX, worldY) => {
       if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;
-      return isTileWalkable(
-        Math.floor(worldX / TILE_SIZE),
-        Math.floor(worldY / TILE_SIZE)
-      );
+      const left = Math.floor((worldX - playerHalfSize + collisionEpsilon) / TILE_SIZE);
+      const right = Math.floor((worldX + playerHalfSize - collisionEpsilon) / TILE_SIZE);
+      const top = Math.floor((worldY - playerHalfSize + collisionEpsilon) / TILE_SIZE);
+      const bottom = Math.floor((worldY + playerHalfSize - collisionEpsilon) / TILE_SIZE);
+      for (let tileY = top; tileY <= bottom; tileY += 1) {
+        for (let tileX = left; tileX <= right; tileX += 1) {
+          if (!isTileWalkable(tileX, tileY)) return false;
+        }
+      }
+      return true;
     };
     tileWorld = {
       map,

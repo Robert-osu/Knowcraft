@@ -322,7 +322,7 @@
           // occlusion. Only its intersection with the explorer sprite is
           // composited again above the sprite.
           draw(context);
-          if (frontContext && playerBounds && shadowDepth > splitDepth - tileHeight * 0.5) {
+          if (frontContext && playerBounds) {
             frontContext.save();
             frontContext.beginPath();
             frontContext.rect(playerBounds.x, playerBounds.y,

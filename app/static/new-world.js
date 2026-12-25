@@ -511,7 +511,7 @@
       entityRegistry,
       buildings: buildingSystem,
       navigation: Object.freeze({
-        isTileWalkable: (x, y) => !buildingSystem.at(x, y) && baseNavigation.isTileWalkable(x, y)
+        isTileWalkable: (x, y) => !buildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y)
       })
     };
 

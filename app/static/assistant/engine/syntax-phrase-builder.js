@@ -556,8 +556,15 @@
       }
 
       async function parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options = {}) {
-        const verb = await buildVerb(reading.lemma, grammar, morphology, reading.features);
+        const verb = options._activeVerb || await buildVerb(reading.lemma, grammar, morphology, reading.features);
         if (!verb) return [];
+        if (!options._activeVerb && Array.isArray(verb.alternatives) && verb.alternatives.length) {
+          const primary = { ...verb, alternatives: undefined };
+          const variants = await Promise.all([primary, ...verb.alternatives].map(activeVerb =>
+            parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology,
+              { ...options, _activeVerb: activeVerb })));
+          return variants.flat().sort((left, right) => right.consumed.size - left.consumed.size);
+        }
         const initialConsumed = new Set([verbIndex]);
         if (subject && !subject.implicit) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
         const results = [], resultGroups = [];

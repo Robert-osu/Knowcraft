@@ -895,7 +895,7 @@
       pendingCenteredAction = null;
       action();
     }
-    if (movement.moved) {
+    if (movement.moved || movement.facingChanged) {
       resize();
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || spawnEffect || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.

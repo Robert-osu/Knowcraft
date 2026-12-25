@@ -275,13 +275,17 @@
   let buildingSystem = null;
   let groundVariationProvider = null;
   const BUILDING_CLEARANCE_RADIUS = 3;
-  const tileIdFor = (x, y) => (
-    buildingSystem?.at(x, y) || buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
-  ) ? "earth" : tileDistribution.getTileId(
-    x, y,
-    groundVariationProvider?.getGroundVariant(x, y) ?? 0,
-    (tileX, tileY) => groundVariationProvider?.getGroundVariant(tileX, tileY) ?? 0
+  const isBuildingClearance = (x, y) => Boolean(
+    buildingSystem?.at(x, y) ||
+    buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
   );
+  const groundVariantAt = (x, y) => groundVariationProvider?.getGroundVariant(x, y) ?? 0;
+  const tileIdFor = (x, y) => isBuildingClearance(x, y)
+    ? "earth"
+    : tileDistribution.getTileId(x, y, groundVariantAt(x, y), groundVariantAt);
+  const crystalIdFor = (x, y) => isBuildingClearance(x, y)
+    ? null
+    : tileDistribution.getCrystalId(x, y, groundVariantAt(x, y), groundVariantAt);
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
@@ -326,6 +330,7 @@
     chunkTiles: 32,
     getTileWorld: () => tileWorld,
     tileIdFor,
+    crystalIdFor,
     getObstacleSceneRevision: () => obstacleSceneRevision,
     setObstacleSceneRevision: value => { obstacleSceneRevision = value; },
     groundChunkCache,
@@ -992,6 +997,8 @@
     moveTo: (args, context) => agentMovement.moveTo(args, context),
     getPlayer: () => player,
     getTileIdAt: (x, y) => {
+      const crystal = tileWorld?.map?.getTile(x, y, "resources");
+      if (crystal?.tileId) return crystal.tileId;
       const storedTile = tileWorld?.map?.getTile(x, y, "ground");
       return storedTile?.tileId || tileIdFor(x, y);
     },
@@ -1025,8 +1032,9 @@
     let rocks=0,crystals=0;
     for(let y=top;y<=bottom;y++){
       for(let x=left;x<=right;x++){
+        const crystal=tileWorld.map.getTile(x,y,"resources");
         const stored=tileWorld.map.getTile(x,y,"ground");
-        const tileId=stored?.tileId||tileIdFor(x,y);
+        const tileId=crystal?.tileId||stored?.tileId||tileIdFor(x,y);
         if(tileId!=="stone-cliff"&&tileId!=="crystal-cluster")continue;
         const type=tileId==="stone-cliff"?"rock":"crystal";
         if(type==="rock")rocks+=1;else crystals+=1;

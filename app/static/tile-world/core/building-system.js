@@ -13,7 +13,6 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
       shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.37 },
-      entrance: { x: 2, y: 5 },
       // Rows correspond to Y, columns to X. false cells remain walkable.
       collisionGrid: [
         [false, true,  true,  true,  true,  false],
@@ -202,7 +201,6 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       height: b.definition.height,
       collisionGrid: b.definition.collisionGrid.map(row => row.slice()),
       occlusionGrid: b.definition.occlusionGrid.map(row => row.slice()),
-      entrance: { x: b.x + b.definition.entrance.x, y: b.y + b.definition.entrance.y }
     }))
   });
 }

@@ -98,7 +98,8 @@
           if (hitPoints <= 0) return;
           const centerX = tileX * tileSize + tileSize / 2 - worldLeft;
           const centerY = tileY * tileSize + tileSize / 2 - worldTop;
-          const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+          const storedTile = tileWorld.map.getTile(tileX, tileY, "resources") ||
+            tileWorld.map.getTile(tileX, tileY, "ground");
           const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
           const entity = tileWorld.entityRegistry.get(entityId);
           const maxHitPoints = state.getMaxHitPoints(tileX, tileY, entityId, entity);

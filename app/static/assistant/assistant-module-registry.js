@@ -33,7 +33,7 @@
     ["gf-rgl-adapter", "engine/gf-rgl-adapter.js?v=156-chunked-coverage", "grammar"],
     ["syntax-verb-realizer", "engine/syntax-verb-realizer.js?v=syntax-verb-realizer-1", "grammar"],
     ["syntax-phrase-realizer", "engine/syntax-phrase-realizer.js?v=syntax-phrase-realizer-4", "grammar"],
-    ["syntax-structure-realizer", "engine/syntax-structure-realizer.js?v=syntax-structure-realizer-1", "grammar"],
+    ["syntax-structure-realizer", "engine/syntax-structure-realizer.js?v=syntax-structure-realizer-2", "grammar"],
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-structure-realizer-2", "grammar"],
     ["utterance-concept-realizer", "engine/utterance-concept-realizer.js?v=utterance-concept-realizer-1", "dialogue"],
     ["utterance-relation-realizer", "engine/utterance-relation-realizer.js?v=utterance-relation-realizer-1", "dialogue"],

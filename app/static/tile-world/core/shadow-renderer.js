@@ -301,12 +301,15 @@
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
+        const direction = lighting.getShadowDirection();
+        const sourceDepth = (entry.maxY * tileHeight / zoom +
+          tileHeight / zoom * 0.43) * zoom;
         for (let step = 8; step >= 1; step -= 1) {
-          // Sort each row of the projected shadow at its own ground depth.
-          // This keeps shadows in front of the explorer only where they cross
-          // the player's depth, while foreground rock geometry remains above them.
+          // Sort this row's projected shadow at its own ground depth.
+          const shadowDepth = sourceDepth +
+            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
           const target = splitDepth !== null && shadowDepth > splitDepth
-            ? frontContext : context;
+            ? (frontContext || context) : context;
           if (!target) continue;
           target.save();
           target.scale(tileWidth, tileHeight);

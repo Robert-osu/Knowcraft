@@ -68,8 +68,8 @@ const definitions = [
         "/static/worlds/2d/porod/skali/skal-plat-2.png"
       ],
       side: [
-        "/static/worlds/2d/porod/skali/skal-vist-1.png",
-        "/static/worlds/2d/porod/skali/skal-vist-2.png"
+        "/static/worlds/2d/porod/skali/skal-plat-1.png",
+        "/static/worlds/2d/porod/skali/skal-plat-2.png"
       ]
     },
     properties: {

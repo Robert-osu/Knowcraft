@@ -123,15 +123,19 @@
                 role: role.role,
                 sourceSpan: role.sourceSpan
               })),
-              relations: normalizedSemanticRoles.length === 3
-                ? [{
-                    predicate: normalizedSemanticRoles.find(role => role.role === "predicate")?.lemma || null,
-                    subject: normalizedSemanticRoles.find(role => role.role === "subject")?.lemma || null,
-                    object: normalizedSemanticRoles.find(role => role.role === "object")?.lemma || null,
-                    status: "semantic-candidate",
-                    evidence: "normalized-syntax-roles"
-                  }]
-                : [],
+              relations: (() => {
+                const subjects = normalizedSemanticRoles.filter(role => role.role === "subject" && role.lemma);
+                const predicates = normalizedSemanticRoles.filter(role => role.role === "predicate" && role.lemma);
+                const objects = normalizedSemanticRoles.filter(role => role.role === "object" && role.lemma);
+                if (subjects.length !== 1 || predicates.length !== 1 || objects.length !== 1) return [];
+                return [{
+                  predicate: predicates[0].lemma,
+                  subject: subjects[0].lemma,
+                  object: objects[0].lemma,
+                  status: "semantic-candidate",
+                  evidence: "normalized-syntax-roles"
+                }];
+              })(),
               // Store complete, unambiguous declarative relations. Additional
               // adjunct/oblique roles do not invalidate an otherwise unique
               // subject-predicate-object core. These remain attributed dialogue

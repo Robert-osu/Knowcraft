@@ -804,9 +804,7 @@
         "где": "location",
         "куда": "goal",
         "откуда": "source",
-        "когда": "time",
-        "почему": "reason",
-        "зачем": "purpose",
+        "почему": "cause",
         "как": "manner"
       });
       function projectInterrogativeAdverbRole(lemma, tokenStart = 0, tokenEnd = tokenStart) {

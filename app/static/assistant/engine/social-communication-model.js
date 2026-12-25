@@ -9,27 +9,6 @@
   const allowedRecordTypes = new Set(["rule"]);
   const contextOperators = new Set(["equals", "oneOf", "exists", "includes"]);
   let catalogPromise = null;
-  const responseActAvailability = new Map();
-
-  async function supportsResponseAct(responseAct) {
-    if (!responseAct) return false;
-    if (responseActAvailability.has(responseAct)) return responseActAvailability.get(responseAct);
-    const morphology = root.morphologyEngine;
-    if (typeof morphology?.getLexicalEntries !== "function") return false;
-    let entries;
-    try {
-      entries = await morphology.getLexicalEntries({
-        partOfSpeech: "interjection", responseAct
-      });
-    } catch (error) {
-      console.warn("[Knowcraft social communication] Response act lookup failed:", error);
-      return false;
-    }
-    const supported = Array.isArray(entries) && entries.length > 0;
-    responseActAvailability.set(responseAct, supported);
-    return supported;
-  }
-
   function isValidContextPath(path) {
     return typeof path === "string" && path.length > 0
       && path.split(".").every(part => /^[A-Za-z][A-Za-z0-9_-]*$/.test(part)
@@ -194,7 +173,6 @@
 
   window.addEventListener("knowcraft:assistant-knowledge-updated", () => {
     catalogPromise = null;
-    responseActAvailability.clear();
   });
 
   function matchesContextConditions(conditions, context) {
@@ -257,7 +235,7 @@
     const matches = [];
     for (const rule of catalog.rules) {
       const selected = selectSequenceStep(rule, speechAct, context, dialogueMove);
-      if (!selected || !await supportsResponseAct(selected.step.responseAct)) continue;
+      if (!selected) continue;
       matches.push({ rule, ...selected });
     }
     matches.sort((left, right) => (right.rule.priority || 0) - (left.rule.priority || 0));

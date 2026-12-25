@@ -18,13 +18,13 @@
         zoom, worldX, worldY, offsetX, offsetY) {
         const elevation = cluster[0]?.elevation || 0;
         if (!cluster.length || elevation <= 0) return;
+        const direction = lighting.getShadowDirection();
         context.save();
         for (let step = 5; step >= 1; step -= 1) {
           context.globalAlpha = 0.035 + (6 - step) * 0.018;
           context.fillStyle = "#171a20";
           context.beginPath();
           for (const cell of cluster) {
-            const direction = lighting.getShadowDirection();
             const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
               + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13);
             const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
@@ -46,9 +46,9 @@
         let top = Infinity;
         let right = -Infinity;
         let bottom = -Infinity;
+        const direction = lighting.getShadowDirection();
         for (const cell of cells) {
           const elevation = cell.elevation || 0;
-          const direction = lighting.getShadowDirection();
           const x = cell.x * tileWidth;
           const y = cell.y * tileHeight;
           const shadowX = direction.x * (elevation * zoom * 0.48 + 5 * tileWidth * 0.13);
@@ -126,7 +126,7 @@
       function getCachedShadowBitmaps(scene, tileWidth, tileHeight, zoom) {
         // Prepare immutable shadow groups by their source depth. The player's
         // depth is consulted only while compositing each cached group.
-        const cacheKey = "static";
+        const cacheKey = "sun-" + lighting.sunAngleDegrees;
         if (!scene.shadowBitmapCache) scene.shadowBitmapCache = new Map();
         const existing = scene.shadowBitmapCache.get(cacheKey);
         if (existing) {
@@ -287,13 +287,13 @@
         worldX, worldY, offsetX, offsetY) {
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
+        const direction = lighting.getShadowDirection();
         context.save();
         context.scale(tileWidth, tileHeight);
         for (let step = 5; step >= 1; step -= 1) {
           context.globalAlpha = 0.035 + (6 - step) * 0.018;
           context.fillStyle = "#171a20";
           context.save();
-          const direction = lighting.getShadowDirection();
           context.translate(
             (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13)) / tileWidth,
             (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075)) / tileHeight

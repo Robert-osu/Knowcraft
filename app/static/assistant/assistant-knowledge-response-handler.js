@@ -235,8 +235,22 @@
       const resolvedAbout = (analysis?.intent?.arguments || []).find(item =>
         item?.role === "about" && typeof item.value === "string" && item.value.trim()
       )?.value || "";
+      const semanticDialogueHistory = Array.isArray(dialogueContext.semanticHistory)
+        ? dialogueContext.semanticHistory.slice(-8) : [];
+      const semanticDialogueSummary = semanticDialogueHistory.map(item => {
+        const details = [
+          item.text,
+          item.entities?.length ? "сущности: " + item.entities.map(entity => entity.name).join(", ") : "",
+          item.semanticRoles?.length ? "роли: " + item.semanticRoles.map(role => role.role + "=" + role.lemma).join(", ") : "",
+          item.relations?.length ? "связи: " + item.relations.map(relation =>
+            [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")
+          ).join("; ") : ""
+        ].filter(Boolean);
+        return details.join("; ");
+      }).filter(Boolean).join(" | ");
       const retrievalDialogueContext = [
         dialogueContext.topic,
+        semanticDialogueSummary ? "Предыдущий семантический контекст диалога: " + semanticDialogueSummary : "",
         resolvedAbout ? "Объект текущего вопроса: " + resolvedAbout : ""
       ].filter(Boolean).join(". ");
       const argumentationThreadId = buildArgumentationThreadId(dialogueContext.topic || resolvedAbout || correctedText);
@@ -255,7 +269,8 @@
         stage: "knowledge-retrieval",
         searchQuestion: correctedText,
         semanticAnalysisUsed: true,
-        knowledgeContextUsed: Boolean(dialogueContext?.topic || dialogueContext?.recent?.length || resolvedAbout),
+        knowledgeContextUsed: Boolean(dialogueContext?.topic || dialogueContext?.recent?.length
+          || dialogueContext?.semanticHistory?.length || resolvedAbout),
         retrievalSource: "knowledge-service"
       });
 

@@ -70,10 +70,11 @@
       if (!key) return false;
       state.pressedKeys.delete(key);
       if (!state.pressedKeys.size) {
-        const stoppedAtObstacle = Boolean(state.collisionBlockedDirection);
+        // Releasing movement after an obstacle block must still complete the
+        // normal center-of-tile correction. The block only prevents further
+        // movement into the obstacle; it must not cancel the return to center.
         state.collisionBlockedDirection = null;
-        if (stoppedAtObstacle) state.settling = false;
-        else prepareTileSnap();
+        prepareTileSnap();
         onMovementLoop();
       }
       return true;

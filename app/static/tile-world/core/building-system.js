@@ -143,9 +143,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
 
-      // Cast the HQ silhouette onto the ground before drawing the building.
-      // The same shared sun angle drives rock and prop shadows.
-      if (!front) {
+      // Draw the cast shadow in the foreground pass when requested. This lets
+      // the shadow fall across the player instead of being hidden behind it.
+      if (front && options.drawShadow) {
         const baseY = (b.y + d.height) * tileSize - worldY;
         drawBuildingShadow(context, b, image, x, y, w, h, baseY);
       }

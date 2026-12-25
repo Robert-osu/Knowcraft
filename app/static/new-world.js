@@ -506,7 +506,7 @@
     ])];
     const loadedTextures = new Map(await Promise.all(textureSources.map(async src => [
       src,
-      await loader.load(src + "?v=entity-textures-1")
+      await loader.load(src + "?v=entity-textures-2")
     ])));
     explorerImage = new Image();
     explorerImage.onload = resize;

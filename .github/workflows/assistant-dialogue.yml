@@ -6,6 +6,8 @@ on:
       - "app/static/assistant/**"
       - "app/static/assistant.js"
       - "tests/assistant-dialogue.integration.test.cjs"
+      - "app/tests/assistant-semantic-pipeline.test.cjs"
+      - "app/tests/README.md"
       - ".github/workflows/assistant-dialogue.yml"
   pull_request:
     paths:
@@ -33,4 +35,4 @@ jobs:
           node-version: 22
 
       - name: Run assistant dialogue integration
-        run: node --test tests/assistant-dialogue.integration.test.cjs
+        run: node --test app/tests/assistant-semantic-pipeline.test.cjs tests/assistant-dialogue.integration.test.cjs

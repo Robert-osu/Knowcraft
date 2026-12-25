@@ -59,9 +59,38 @@
       ? answerText
       : String(options.unverifiedCandidate || "").trim();
 
+    const dialogueClaim = result?.dialogueClaim || null;
+    const attributedDialogueRecall = answer.answerPlan?.type === "dialogue-claim"
+      && Boolean(dialogueClaim?.id)
+      && (answer.answerPlan.sourceType || dialogueClaim.source?.type) === "dialogue-user-claim";
+    if (attributedDialogueRecall) {
+      // A user's earlier utterance is dialogue context, not an external fact
+      // requiring permission to mention. Preserve attribution in realization;
+      // epistemic status must not block recall or conversational continuity.
+      if (answer.answerPlan?.deferredRealization === true && !answerText) {
+        return attachContentPlan({
+          decision: "realize",
+          answerText: "",
+          reason: "attributed-dialogue-recall-ready-for-realization",
+          epistemicStatus: "attributed",
+          provenance: answer.factProvenance || [dialogueClaim.id]
+        }, options);
+      }
+      if (answerText) {
+        return attachContentPlan({
+          decision: "answer",
+          answerText,
+          reason: "attributed-dialogue-recall",
+          epistemicStatus: "attributed",
+          provenance: answer.factProvenance || [dialogueClaim.id],
+          requiresUncertaintyFraming: true
+        }, options);
+      }
+    }
+
     const deferredDialogueClaim = answer.answerPlan?.type === "dialogue-claim"
       && answer.answerPlan?.deferredRealization === true
-      && Boolean(result?.dialogueClaim?.id);
+      && Boolean(dialogueClaim?.id);
     if ((unverifiedEntry || unverifiedAnswer) && (candidateText || deferredDialogueClaim)) {
       return attachContentPlan({
         decision: "request_unverified_consent",

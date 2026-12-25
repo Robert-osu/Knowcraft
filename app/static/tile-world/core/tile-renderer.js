@@ -109,11 +109,15 @@
         const shadowX = centerX - width / 2 + direction.x * width * 0.30;
         // Crystal shadows are intentionally cast horizontally to the left.
         // Do not inherit the sun's vertical component for this prop type.
-        const shadowDirectionY = /crystal/i.test(String(definition.id || "")) ? 0 : direction.y;
-        const shadowY = baseY - height * 0.54 - height * 0.42
-          + shadowDirectionY * height * 0.30;
+        const isCrystal = /crystal/i.test(String(definition.id || ""));
+        const shadowDirectionY = isCrystal ? 0 : direction.y;
         const shadowWidth = width * 1.02;
         const shadowHeight = height * 0.72;
+        // Keep crystal shadow on the ground plane: its lower edge meets the
+        // prop base instead of floating above it. Other props retain old anchor.
+        const shadowY = isCrystal
+          ? baseY - shadowHeight
+          : baseY - height * 0.96 + shadowDirectionY * height * 0.30;
         // Layered crisp silhouettes create a directional shadow, not an oval.
         for (let step = 4; step >= 1; step -= 1) {
           context.globalAlpha = 0.045 + (5 - step) * 0.018;

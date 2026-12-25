@@ -172,6 +172,9 @@ test("Комплекс проводит последовательный диа�
   });
   assert.equal(lighthouseResult?.entry?.id, "concept-lighthouse",
     "an exact semantic topic must retrieve its matching preloaded entry");
+  assert.equal(lighthouseResult.knowledgeAnswer.unverified, true);
+  assert.match(lighthouseResult.knowledgeAnswer.text, /заранее внесённой записи/u,
+    "the deferred topic result must carry its attributed disclosure text");
   assert.equal(root.responsePlanner.plan(lighthouseResult, {
     unverifiedCandidate: root.factRealizer.buildUnverifiedCandidate(lighthouseResult.entry)
   }).decision, "request_unverified_consent",

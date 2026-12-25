@@ -145,26 +145,29 @@
         const requestedX = dx * travel;
         const requestedY = dy * travel;
 
-        // Try the full diagonal destination first. If blocked, independently
-        // test each axis and keep whichever component can advance.
+        // Prefer the full diagonal move. If a corner blocks it, advance
+        // along the dominant axis first, then try the remaining component
+        // from the updated position. This preserves motion through narrow
+        // corridors instead of rejecting both axes from the same offset.
         let nextX = startX + requestedX;
         let nextY = startY + requestedY;
         if (!isPositionWalkable(nextX, nextY)) {
-          const canX = isPositionWalkable(nextX, startY);
-          const canY = isPositionWalkable(startX, nextY);
-          if (canX && canY) {
-            if (Math.abs(requestedX) >= Math.abs(requestedY)) {
-              nextY = startY;
-            } else {
-              nextX = startX;
-            }
-          } else if (canX) {
-            nextY = startY;
-          } else if (canY) {
-            nextX = startX;
+          const xFirst = Math.abs(requestedX) >= Math.abs(requestedY);
+          const firstAxis = xFirst ? "x" : "y";
+          const secondAxis = xFirst ? "y" : "x";
+          if (firstAxis === "x") {
+            nextX = isPositionWalkable(startX + requestedX, startY)
+              ? startX + requestedX : startX;
           } else {
-            nextX = startX;
-            nextY = startY;
+            nextY = isPositionWalkable(startX, startY + requestedY)
+              ? startY + requestedY : startY;
+          }
+          if (secondAxis === "x") {
+            nextX = isPositionWalkable(nextX + requestedX, nextY)
+              ? nextX + requestedX : nextX;
+          } else {
+            nextY = isPositionWalkable(nextX, nextY + requestedY)
+              ? nextY + requestedY : nextY;
           }
         }
 

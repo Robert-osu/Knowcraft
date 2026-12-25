@@ -110,8 +110,10 @@
               return {
                 entry: exactSemanticTopicEntry,
                 knowledgeAnswer: {
-                  text: "",
+                  text: factRealizer.buildUnverifiedCandidate?.(exactSemanticTopicEntry) || "",
                   generated: false,
+                  unverified: true,
+                  epistemicStatus: "unverified",
                   questionType: "unverified-semantic-topic",
                   knownParts: 0,
                   unknownParts: 1,

@@ -91,7 +91,7 @@
     ["knowledge-graph-reasoning", "engine/knowledge-graph-reasoning.js?v=knowledge-graph-answer-builder-2", "knowledge"],
     ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-3-ignore-nongraph-facts", "knowledge"],
     ["knowledge-answer-validation", "engine/knowledge-answer-validation.js?v=knowledge-answer-validation-1", "knowledge"],
-    ["knowledge-answer-search", "engine/knowledge-answer-search.js?v=topic-anchored-retrieval-1knowledge-answer-search-2-graph-services", "knowledge"],
+    ["knowledge-answer-search", "engine/knowledge-answer-search.js?v=topic-anchored-retrieval-1", "knowledge"],
     ["knowledge-answer-realization", "engine/knowledge-answer-realization.js?v=knowledge-answer-realization-dialogue-2", "knowledge"],
     ["knowledge-answer-pipeline", "engine/knowledge-answer-pipeline.js?v=knowledge-answer-pipeline-3-complete-graph-services", "knowledge"],
     ["knowledge-research", "engine/knowledge-research.js?v=knowledge-research-1", "knowledge"],

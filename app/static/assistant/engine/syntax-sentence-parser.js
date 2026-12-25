@@ -70,6 +70,42 @@
                   if (!tree) continue;
                 }
                 const consumed = new Set(vpResult.consumed);
+                const argumentRoles = [];
+                for (let frameIndex = 0; frameIndex < (vpResult.verb?.complements || []).length; frameIndex++) {
+                  const frame = vpResult.verb.complements[frameIndex];
+                  if (!frame?.role) continue;
+                  const complement = vpResult.tree?.complements?.[frameIndex];
+                  const findNominalHead = (value, seen = new Set()) => {
+                    if (!value || typeof value !== "object" || seen.has(value)) return null;
+                    seen.add(value);
+                    if (["N", "Pron", "PN"].includes(value.category) && value.lemma) return value.lemma;
+                    for (const child of Object.values(value)) {
+                      const found = findNominalHead(child, seen);
+                      if (found) return found;
+                    }
+                    return null;
+                  };
+                  const lemma = findNominalHead(complement);
+                  if (!lemma) continue;
+                  const headIndexes = [...consumed].filter(tokenIndex =>
+                    candidateSets[tokenIndex]?.some(candidate =>
+                      ["noun", "pronoun"].includes(candidate.partOfSpeech)
+                      && normalize(candidate.lemma) === normalize(lemma)
+                    )
+                  ).sort((left, right) => left - right);
+                  const headIndex = headIndexes[headIndexes.length - 1];
+                  if (!Number.isInteger(headIndex)) continue;
+                  const prepMatch = frame.preposition
+                    ? grammar.matchPrepositionBefore(tokens, headIndex, frame.case, frame.preposition)
+                    : null;
+                  argumentRoles.push({
+                    role: frame.role,
+                    tokenStart: prepMatch?.start ?? headIndex,
+                    tokenEnd: headIndex,
+                    lemma,
+                    grammaticalCase: frame.case || null
+                  });
+                }
                 const surface = await realizeStructure?.(tree);
                 const coverage = consumed.size / tokens.length;
                 const score = Math.round((coverage * 0.75 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000;
@@ -80,7 +116,10 @@
                     { role: subject.implicit ? "implicit-subject" : "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
                     ...(polarQuestion ? [{ role: "polar-question", tokenStart: verbIndex, tokenEnd: verbIndex }] : []),
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
-                    ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
+                    ...argumentRoles,
+                    ...[...vpResult.consumed].filter(index => index !== verbIndex
+                      && !argumentRoles.some(role => index >= role.tokenStart && index <= role.tokenEnd))
+                      .map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
                   ],
                   consumedTokenIndexes: [...consumed].sort((x, y) => x - y),
                   unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !consumed.has(index))

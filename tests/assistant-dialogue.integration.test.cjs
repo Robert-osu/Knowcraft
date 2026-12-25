@@ -42,6 +42,10 @@ test("Комплекс проводит последовательный диа�
 
   const projectRoot = path.resolve(__dirname, "..");
   const window = new EventHub();
+  // The browser runtime schedules background learning through window timers.
+  // Mirror the browser surface explicitly; VM globals do not populate window.
+  window.setTimeout = setTimeout;
+  window.clearTimeout = clearTimeout;
   // Browser code reads the secure random source from window.crypto. Exposing
   // crypto only on the VM global leaves window.crypto undefined and makes
   // ordinary knowledge turns fail while creating their argumentation thread.

@@ -132,6 +132,28 @@
                     evidence: "normalized-syntax-roles"
                   }]
                 : [],
+              // Store only complete, unambiguous declarative propositions. They
+              // remain dialogue claims with unverified provenance, never facts.
+              claims: (() => {
+                const roles = new Map(normalizedSemanticRoles.map(role => [role.role, role]));
+                const subject = roles.get("subject");
+                const predicate = roles.get("predicate");
+                const object = roles.get("object");
+                if (discourse.speechAct !== "Statement"
+                  || !subject?.lemma || !predicate?.lemma || !object?.lemma
+                  || semanticAmbiguities.length || unresolvedReferences.length) return [];
+                return [{
+                  id: "dialogue:" + String(options.turnId || "turn"),
+                  kind: "semantic-relation",
+                  speechAct: "assertion",
+                  assertion: true,
+                  subject: subject.surface || subject.lemma,
+                  predicate: predicate.lemma,
+                  object: object.surface || object.lemma,
+                  polarity: discourse.polarity === "negative" ? "negative" : "positive",
+                  evidence: { text: String(text || ""), start: 0, end: String(text || "").length }
+                }];
+              })(),
               unresolved: [
                 ...semanticAmbiguities,
                 ...unresolvedReferences.map(item => ({ type: "dialogue-reference", ...item }))

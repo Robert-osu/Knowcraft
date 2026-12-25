@@ -63,8 +63,8 @@ const semanticExpectations = {
   "knowledge-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "помогать"], ["recipient", "корабль"]] },
   "knowledge-03": { speechAct: "Question", roles: [["predicate", "устанавливать"], ["object", "маяк"], ["location", "где"]] },
   "dialogue-01": { speechAct: "Directive", roles: [["predicate", "рассказывать"], ["topic", "маяк"]] },
-  "dialogue-02": { speechAct: "Question", roles: [["subject", "он"], ["predicate", "нужный"]] },
-  "dialogue-03": { speechAct: "Question", roles: [["object", "он"], ["predicate", "строить"], ["location", "где"]] },
+  "dialogue-02": { speechAct: "Question", reference: "маяк", roles: [["subject", "он"], ["predicate", "нужный"]] },
+  "dialogue-03": { speechAct: "Question", reference: "маяк", roles: [["object", "он"], ["predicate", "строить"], ["location", "где"]] },
   "dialogue-04": { speechAct: "Question", roles: [["topic", "это"], ["recipient", "корабль"]] },
   "relations-01": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "добыть"], ["predicate", "произойти"], ["object", "кристалл"]] },
   "relations-02": { speechAct: "Question", roles: [["subject", "исследователь"], ["predicate", "вернуться"], ["location", "остров"]] },
@@ -105,6 +105,11 @@ function assertCompleteSemanticInterpretation(item, analysis) {
   }
   assert.equal(analysis.message.meaning.unresolved?.length || 0, 0,
     "в содержательном oracle не допускаются неразрешённые значения и ссылки");
+  if (expected.reference) {
+    assert.equal(String(analysis.contextResolution?.reference?.entity || "").toLocaleLowerCase("ru"),
+      expected.reference,
+      "контекстная ссылка должна разрешаться в конкретный ранее упомянутый объект");
+  }
 }
 
 class EventHub {
@@ -282,11 +287,34 @@ test("29 запросов получают полный лексический, 
 
   for (const item of cases) {
     await t.test(item.id + " [" + item.area + "]", async () => {
-      const parserCallsBefore = parserCalls();
+      if (item.id === "dialogue-01") assistant.conversationMemory.clear();
+      assistant.conversationMemory.addTurn("user", item.prompt, { topic: "маяк" });
+      const turnId = "semantic-corpus-" + item.id;
       const analysis = await assistant.semanticCore.analyze(item.prompt, {
-        turnId: "semantic-corpus-" + item.id,
+        turnId,
         includeLattice: false
       });
+      assistant.conversationMemory.rememberSemanticRecord({
+        turnId,
+        semanticRecord: {
+          source: analysis.source,
+          message: analysis.message,
+          analysis
+        }
+      });
+      if (item.id === "dialogue-01") {
+        assistant.conversationMemory.addTurn("assistant",
+          "Маяк помогает кораблям ориентироваться у берега.",
+          { topic: "маяк", act: "answer" });
+      } else if (item.id === "dialogue-02") {
+        assistant.conversationMemory.addTurn("assistant",
+          "Маяк нужен для безопасной навигации судов.",
+          { topic: "маяк", act: "answer" });
+      } else if (item.id === "dialogue-03") {
+        assistant.conversationMemory.addTurn("assistant",
+          "Маяки обычно строят на берегах и опасных участках побережья.",
+          { topic: "маяк", act: "answer" });
+      }
 
       assert.equal(analysis.schema, "knowcraft.semantic-analysis",
         "semantic-core должен вернуть контракт SemanticAnalysis");
@@ -395,6 +423,7 @@ test("запросы на объяснение, рассказ и сравнен
   const { assistant, capturedErrors } = await createAssistantRuntime();
   for (const id of ["generation-01", "generation-02", "generation-03"]) {
     const item = cases.find(entry => entry.id === id);
+    assistant.conversationMemory.addTurn("user", item.prompt, { topic: "маяк" });
     const analysis = await assistant.semanticCore.analyze(item.prompt, {
       turnId: "response-corpus-" + id,
       includeLattice: false

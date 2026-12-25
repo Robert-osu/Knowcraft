@@ -257,11 +257,12 @@
       renderStats.shadowCacheHit = false;
       renderStats.shadowFallbackGroups = 0;
       renderStats.shadowBitmapCount = 0;
-      // Rock shadows lie on the ground: keep them beneath the explorer instead
-      // of switching the whole connected formation between depth layers.
-      shadowRenderer.drawVisibleShadowChunks(context, context, scene, clusters,
+      const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
+      // Split rock shadows at the player's depth just like the rock surfaces:
+      // shadows from formations in front of the explorer must render above it.
+      shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-        offsetX, offsetY, null);
+        offsetX, offsetY, splitDepth);
       renderStats.shadowMs = clock() - shadowStartedAt;
       const drawableStartedAt = clock();
       // Draw rocks and props directly. Keep scene preparation and shadow handling
@@ -269,7 +270,6 @@
       renderStats.drawableCacheHit = false;
       renderStats.drawableFallbackItems = 0;
       renderStats.drawableBitmapCount = 0;
-      const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
       // Spatial drawable indexes use tile coordinates; camera offsets are pixels.
       const worldLeftTile = worldX / map.tileWidth;
       const worldTopTile = worldY / map.tileHeight;

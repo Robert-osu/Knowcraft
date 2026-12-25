@@ -262,7 +262,7 @@
       // shadows from formations in front of the explorer must render above it.
       shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-        offsetX, offsetY, splitDepth);
+        offsetX, offsetY, splitDepth, depthSplit?.shadowMaskContext || null);
       renderStats.shadowMs = clock() - shadowStartedAt;
       const drawableStartedAt = clock();
       // Draw rocks and props directly. Keep scene preparation and shadow handling

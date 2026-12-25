@@ -2747,3 +2747,6 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 
 
 
+
+/* Hide the background-work results panel without disabling background processing. */
+.knowcraft-assistant-thought-panel { display: none !important; }

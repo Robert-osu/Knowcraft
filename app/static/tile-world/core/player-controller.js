@@ -92,11 +92,43 @@
           : moveSpeed * delta;
         const startX = state.player.x;
         const startY = state.player.y;
-        const nextX = startX + dx * travel;
-        const nextY = startY + dy * travel;
+        let nextX = startX + dx * travel;
+        let nextY = startY + dy * travel;
         const navigation = state.tileWorld?.navigation;
+
+        // When the next tile in the movement direction is blocked, the
+        // character may approach the current tile's center, but must never
+        // pass it. Apply this before sweeping so no part of the frame can
+        // carry the player beyond the center.
+        if (navigation) {
+          const currentTileX = Math.floor(startX / tileSize);
+          const currentTileY = Math.floor(startY / tileSize);
+          const centerX = currentTileX * tileSize + tileSize / 2;
+          const centerY = currentTileY * tileSize + tileSize / 2;
+          const directionX = Math.sign(dx);
+          const directionY = Math.sign(dy);
+          const blockedX = directionX !== 0 && !navigation.isTileWalkable(
+            currentTileX + directionX, currentTileY
+          );
+          const blockedY = directionY !== 0 && !navigation.isTileWalkable(
+            currentTileX, currentTileY + directionY
+          );
+          const blockedDiagonal = directionX !== 0 && directionY !== 0
+            && !navigation.isTileWalkable(currentTileX + directionX, currentTileY + directionY);
+
+          if (blockedX || blockedDiagonal) {
+            if (directionX > 0) nextX = Math.min(nextX, centerX);
+            else if (directionX < 0) nextX = Math.max(nextX, centerX);
+          }
+          if (blockedY || blockedDiagonal) {
+            if (directionY > 0) nextY = Math.min(nextY, centerY);
+            else if (directionY < 0) nextY = Math.max(nextY, centerY);
+          }
+        }
+
+        const effectiveTravel = Math.hypot(nextX - startX, nextY - startY);
         const sampleStep = Math.max(1, tileSize / 8);
-        const sampleCount = Math.max(1, Math.ceil(travel / sampleStep));
+        const sampleCount = Math.max(1, Math.ceil(effectiveTravel / sampleStep));
         let safeX = startX;
         let safeY = startY;
         let blocked = false;
@@ -121,8 +153,6 @@
         }
 
         if (blocked) {
-          // Stop inside the last walkable tile, at its center, rather than
-          // leaving the character visually pressed against the tile boundary.
           const safeTileX = Math.floor(safeX / tileSize);
           const safeTileY = Math.floor(safeY / tileSize);
           state.player.x = safeTileX * tileSize + tileSize / 2;
@@ -132,6 +162,11 @@
         } else {
           state.player.x = nextX;
           state.player.y = nextY;
+          const reachedDirectionalCenter = effectiveTravel < travel - 0.001;
+          if (reachedDirectionalCenter) {
+            state.collisionBlockedDirection = { x: dx, y: dy };
+            state.settling = false;
+          }
           if (hasMovementInput) state.player.facingAngle = Math.atan2(-dx, dy);
           state.movementPhase += delta * 11;
           state.trailClock += delta;

@@ -32,6 +32,7 @@
       const tileX = Math.floor(player.x / tileSize) + directionX;
       const tileY = Math.floor(player.y / tileSize) + directionY;
       const storedTile = tileWorld.map.getTile(tileX, tileY, "resources") ||
+        tileWorld.map.getTile(tileX, tileY - 1, "resources") ||
         tileWorld.map.getTile(tileX, tileY, "ground");
       const entityId = typeof storedTile === "string" ? storedTile : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
       const entity = tileWorld.entityRegistry.get(entityId) || { name: "Неизвестная сущность", description: "Для этого участка мира пока нет описания." };

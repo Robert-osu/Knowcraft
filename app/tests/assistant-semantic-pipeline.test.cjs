@@ -41,6 +41,75 @@ const cases = [
   { id: "generation-03", area: "response-generation", prompt: "Сравни назначение маяка и радиомаяка." }
 ];
 
+
+const semanticExpectations = {
+  "lexical-01": { speechAct: "Question", roles: [["topic", "маяк"]] },
+  "lexical-02": { speechAct: "Statement", roles: [["subject", "робот"], ["predicate", "собирать"], ["object", "кристалл"]] },
+  "lexical-03": { speechAct: "Statement", roles: [["time", "вчера"], ["subject", "исследователь"], ["predicate", "найти"], ["object", "предмет"]] },
+  "syntax-01": { speechAct: "Statement", roles: [["subject", "робот"], ["predicate", "добывать"], ["object", "кристалл"]] },
+  "syntax-02": { speechAct: "Statement", roles: [["subject", "исследователь"], ["predicate", "увидеть"], ["object", "маяк"], ["location", "берег"]] },
+  "syntax-03": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "остановиться"], ["location", "скала"]] },
+  "questions-01": { speechAct: "Question", roles: [["subject", "ты"], ["predicate", "знать"], ["topic", "маяк"]] },
+  "questions-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "находиться"], ["location", "где"]] },
+  "questions-03": { speechAct: "Question", roles: [["subject", "корабль"], ["predicate", "использовать"], ["object", "маяк"]] },
+  "questions-04": { speechAct: "Question", roles: [["subject", "исследователь"], ["predicate", "рассказывать"], ["topic", "что"]] },
+  "negation-01": { speechAct: "Statement", polarity: "negative", roles: [["subject", "робот"], ["predicate", "добывать"], ["object", "кристалл"]] },
+  "negation-02": { speechAct: "Question", polarity: "negative", roles: [["subject", "маяк"], ["predicate", "работать"]] },
+  "negation-03": { speechAct: "Question", polarity: "negative", roles: [["subject", "исследователь"], ["predicate", "видеть"], ["object", "маяк"]] },
+  "roles-01": { speechAct: "Statement", roles: [["subject", "робот"], ["predicate", "передать"], ["recipient", "исследователь"], ["object", "кристалл"]] },
+  "roles-02": { speechAct: "Statement", roles: [["subject", "исследователь"], ["predicate", "найти"], ["object", "маяк"], ["location", "остров"]] },
+  "roles-03": { speechAct: "Statement", roles: [["subject", "рабочий"], ["predicate", "открыть"], ["object", "дверь"], ["instrument", "инструмент"]] },
+  "knowledge-01": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "нужный"]] },
+  "knowledge-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "помогать"], ["recipient", "корабль"]] },
+  "knowledge-03": { speechAct: "Question", roles: [["predicate", "устанавливать"], ["object", "маяк"], ["location", "где"]] },
+  "dialogue-01": { speechAct: "Directive", roles: [["predicate", "рассказывать"], ["topic", "маяк"]] },
+  "dialogue-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "нужный"]] },
+  "dialogue-03": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "строить"], ["location", "где"]] },
+  "dialogue-04": { speechAct: "Question", roles: [["topic", "важный"], ["recipient", "корабль"]] },
+  "relations-01": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "добыть"], ["object", "кристалл"], ["time", "после"]] },
+  "relations-02": { speechAct: "Question", roles: [["subject", "исследователь"], ["predicate", "вернуться"], ["location", "остров"]] },
+  "relations-03": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "потерять"], ["object", "энергия"]] },
+  "generation-01": { speechAct: "Directive", roles: [["predicate", "объяснить"], ["topic", "маяк"], ["comparison", "башня"]] },
+  "generation-02": { speechAct: "Directive", roles: [["predicate", "рассказать"], ["topic", "сигнал"]] },
+  "generation-03": { speechAct: "Directive", roles: [["predicate", "сравнить"], ["object", "назначение"], ["topic", "маяк"], ["comparison", "радиомаяк"]] }
+};
+
+function assertCompleteSemanticInterpretation(item, analysis) {
+  const expected = semanticExpectations[item.id];
+  assert.ok(expected, "для каждого corpus case должен существовать содержательный oracle");
+  assert.equal(analysis.lexical.status, "parsed", "лексический анализ должен быть полным");
+  assert.equal(analysis.lexical.unknownTokenCount, 0, "в запросе не должно оставаться неизвестных токенов");
+  assert.equal(analysis.lexical.ambiguousTokenCount, 0, "все лексические неоднозначности должны быть разрешены контекстом");
+  assert.ok(["built", "parsed"].includes(analysis.syntax.status), "синтаксический анализ не должен быть partial/unparsed/unsupported");
+  const syntax = analysis.message.syntax;
+  assert.ok(["built", "parsed"].includes(syntax.status), "SemanticMessage должен содержать полный синтаксический результат");
+  assert.ok(syntax.parses.length > 0, "должна существовать хотя бы одна реальная альтернатива разбора");
+  const best = syntax.parses[0];
+  assert.ok(Number.isFinite(best.score) && best.score >= 0.75,
+    "лучший синтаксический разбор должен иметь score не ниже 0.75");
+  assert.deepEqual(best.unconsumedTokenIndexes || [], [],
+    "лучший разбор не должен оставлять токены неприсоединёнными");
+  assert.deepEqual(syntax.unconsumedTokenIndexes || [], [],
+    "нормализованный синтаксический результат не должен терять токены");
+  assert.equal(analysis.discourse.speechAct, expected.speechAct,
+    "речевой акт должен соответствовать форме высказывания");
+  if (expected.polarity) {
+    assert.equal(analysis.discourse.polarity, expected.polarity,
+      "полярность должна учитывать отрицательную частицу");
+  }
+  const actualRoles = analysis.semanticRoles.map(role => ({
+    role: role.role,
+    lemma: String(role.lemma || "").toLocaleLowerCase("ru")
+  }));
+  for (const [role, lemma] of expected.roles) {
+    assert.ok(actualRoles.some(item => item.role === role && item.lemma === lemma),
+      "не найдена ожидаемая семантическая роль " + role + "=" + lemma
+      + "; получено: " + JSON.stringify(actualRoles));
+  }
+  assert.equal(analysis.message.meaning.unresolved?.length || 0, 0,
+    "в содержательном oracle не допускаются неразрешённые значения и ссылки");
+}
+
 class EventHub {
   constructor() { this.listeners = new Map(); }
   addEventListener(type, listener, options = {}) {
@@ -204,7 +273,7 @@ async function createAssistantRuntime() {
   return { assistant, parserCalls: () => parserCalls, capturedErrors };
 }
 
-test("29 исходных запросов проходят реальные этапы семантического анализа", async t => {
+test("29 запросов получают полный лексический, синтаксический и семантический разбор", async t => {
   assert.equal(cases.length, 29, "количество кейсов должно соответствовать самому корпусу");
   assert.equal(new Set(cases.map(item => item.id)).size, cases.length,
     "идентификаторы кейсов должны быть уникальны");
@@ -258,6 +327,7 @@ test("29 исходных запросов проходят реальные э�
 
       assert.ok(Array.isArray(analysis.semanticRoles),
         "семантический этап должен вернуть массив ролей");
+      assertCompleteSemanticInterpretation(item, analysis);
       assert.ok(analysis.discourse && typeof analysis.discourse === "object",
         "дискурсивный этап должен вернуть структуру результата");
       assert.ok(analysis.discourse.speechAct === null || typeof analysis.discourse.speechAct === "string",
@@ -316,9 +386,37 @@ test("29 исходных запросов проходят реальные э�
   assert.deepEqual(capturedErrors, [],
     "во время выполнения реальных модулей возникли ошибки: " + capturedErrors.join("\n"));
 
-  // This suite intentionally stops at the semantic-analysis boundary. It does
-  // not fabricate a response; response planning and realization are exercised
-  // by tests/assistant-dialogue.integration.test.cjs.
+  // Semantic correctness is mandatory above. Response generation is checked
+  // separately below through the production communicative planner and GF/RGL
+  // utterance realizer; a successful analysis alone is never counted as a reply.
 });
 
 module.exports = { cases };
+
+
+test("запросы на объяснение, рассказ и сравнение дают реализованный ответ", async () => {
+  const { assistant, capturedErrors } = await createAssistantRuntime();
+  for (const id of ["generation-01", "generation-02", "generation-03"]) {
+    const item = cases.find(entry => entry.id === id);
+    const analysis = await assistant.semanticCore.analyze(item.prompt, {
+      turnId: "response-corpus-" + id,
+      includeLattice: false
+    });
+    assertCompleteSemanticInterpretation(item, analysis);
+    assert.equal(analysis.intent?.action, "generate_communicative_response",
+      "коммуникативная директива должна маршрутизироваться в генерацию ответа");
+    const context = assistant.conversationMemory.getContext(item.prompt) || {};
+    const plan = await assistant.communicativeContentPlanner.plan(analysis, context, null);
+    assert.ok(plan, "для " + id + " должен быть построен communicative content plan");
+    const realized = await assistant.utterancePlanner.realizeCommunicativePlan(plan);
+    assert.ok(realized && typeof realized.text === "string" && realized.text.trim().length > 0,
+      "для " + id + " должен быть сформирован непустой ответ");
+    assert.ok(realized.generated === true, "ответ должен быть результатом реальной реализации, а не входным текстом");
+    assert.ok(typeof realized.generationMethod === "string" && realized.generationMethod.length > 0,
+      "ответ должен сообщать фактический способ генерации");
+    assert.notEqual(realized.text.trim(), item.prompt,
+      "система не должна возвращать исходный запрос вместо ответа");
+  }
+  assert.deepEqual(capturedErrors, [],
+    "при генерации ответов возникли ошибки: " + capturedErrors.join("\\n"));
+});

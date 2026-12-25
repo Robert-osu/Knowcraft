@@ -61,14 +61,14 @@
       references: [],
       semanticClaimId: String(claim.id || "").slice(0, 120) || null,
       speechAct: claim.speechAct,
-      subjectConceptId: String(claim.subjectConceptId).slice(0, 180),
-      objectConceptId: String(claim.objectConceptId).slice(0, 180),
+      subjectConceptId: String(claim.subjectConceptId || "").slice(0, 180) || null,
+      objectConceptId: String(claim.objectConceptId || "").slice(0, 180) || null,
       sourceMessageId: String(provenance.turnId || message.id || "").slice(0, 120) || null,
       sourceSpeaker: String(provenance.speaker || "user").slice(0, 40),
       sourceOrigin: String(provenance.origin || "conversation").slice(0, 80),
       sourceRecordedAt: String(provenance.recordedAt || "").slice(0, 40) || null,
       originalText: String(message.source.originalText || "").slice(0, MAX_TEXT),
-      correctedText: String(message.source.correctedText || "").slice(0, MAX_TEXT)
+      correctedText: String(message.source.text || message.source.correctedText || "").slice(0, MAX_TEXT)
     }));
     if (!submissions.length) return { submitted: 0 };
     const submissionId = sessionId + ":semantic:" + String(provenance.turnId || message.id || Date.now());

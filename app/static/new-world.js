@@ -998,7 +998,9 @@
     getPlayer: () => player,
     getTileIdAt: (x, y) => {
       const crystal = tileWorld?.map?.getTile(x, y, "resources");
-      if (crystal?.tileId) return crystal.tileId;
+      if (crystal?.tileId === "crystal-cluster") return crystal.tileId;
+      const crystalAbove = tileWorld?.map?.getTile(x, y - 1, "resources");
+      if (crystalAbove?.tileId === "crystal-cluster") return crystalAbove.tileId;
       const storedTile = tileWorld?.map?.getTile(x, y, "ground");
       return storedTile?.tileId || tileIdFor(x, y);
     },

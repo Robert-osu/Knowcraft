@@ -62,6 +62,16 @@ const definitions = [
     appearance: {
       elevation: 23
     },
+    rockSurfaceTextures: {
+      top: [
+        "/static/worlds/2d/porod/skali/skal-plat-1.png",
+        "/static/worlds/2d/porod/skali/skal-plat-2.png"
+      ],
+      side: [
+        "/static/worlds/2d/porod/skali/skal-vist-1.png",
+        "/static/worlds/2d/porod/skali/skal-vist-2.png"
+      ]
+    },
     properties: {
       walkable: false,
       mineable: true,
@@ -79,7 +89,13 @@ export function createWorldEntityRegistry() {
       ...definition,
       properties: Object.freeze({ ...definition.properties }),
       texture: definition.texture ? Object.freeze({ ...definition.texture }) : null,
-      appearance: definition.appearance ? Object.freeze({ ...definition.appearance }) : null
+      appearance: definition.appearance ? Object.freeze({ ...definition.appearance }) : null,
+      rockSurfaceTextures: definition.rockSurfaceTextures
+        ? Object.freeze({
+            top: Object.freeze([...(definition.rockSurfaceTextures.top || [])]),
+            side: Object.freeze([...(definition.rockSurfaceTextures.side || [])])
+          })
+        : null
     }));
   }
 

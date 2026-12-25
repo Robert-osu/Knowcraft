@@ -217,15 +217,15 @@
                   const key=readingIdentity(reading)+"|"+verbIndex+"|"+subject.start+"|"+[...consumed].sort((a,b)=>a-b).join(",");
                   if(seen.has(key))continue;seen.add(key);
                   const surface=await realizeStructure(tree);
+                  const adverbialRoles=projectAdverbialRoles(vpResult,tokens,candidateSets,grammar,nps);
                   results.push({id:"wh-adverb-"+first+"-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
                     score:consumed.size/tokens.length,tree,surface:surface||null,
                     roles:[projectInterrogativeAdverbRole(first,0,whPrefixLength-1),
                       {role:"subject",tokenStart:subject.start,tokenEnd:subject.end},
                       {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex},
-                      ...projectAdverbialRoles(vpResult,tokens,candidateSets,grammar),
+                      ...adverbialRoles,
                       ...[...vpResult.consumed].filter(index=>index!==verbIndex&&(index<subject.start||index>subject.end))
-                        .filter(index=>!projectAdverbialRoles(vpResult,tokens,candidateSets,grammar)
-                          .some(role=>index>=role.tokenStart&&index<=role.tokenEnd))
+                        .filter(index=>!adverbialRoles.some(role=>index>=role.tokenStart&&index<=role.tokenEnd))
                         .map(index=>({role:"complement-or-adverbial",tokenStart:index,tokenEnd:index}))],
                     consumedTokenIndexes:[...consumed].sort((a,b)=>a-b),unconsumedTokenIndexes:unconsumed});
                 }

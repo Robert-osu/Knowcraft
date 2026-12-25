@@ -1,6 +1,6 @@
-// Building placement and per-tile collision masks.
+// Building placement, per-tile collision and independent visual occlusion masks.
 // Coordinates and dimensions are expressed in world tiles.
-// collisionGrid[y][x] === true means that tile is blocked.
+// collisionGrid[y][x] === true means blocked; occlusionGrid[y][x] === true means drawn over actors.
 export function createBuildingSystem({ tileSize, onReady, definitions: suppliedDefinitions, placements: suppliedPlacements } = {}) {
   const defaultDefinitions = {
     headquarters: {
@@ -18,6 +18,15 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         [true,  true,  true,  true,  true,  true ],
         [true,  true,  true,  true,  true,  true ],
         [false, true,  true,  true,  true,  false]
+      ],
+      // true cells are composited after the robot; false cells stay behind it.
+      // This is independent from collisionGrid: visual overlap never blocks movement.
+      occlusionGrid: [
+        [true,  true,  true,  true,  true,  true ],
+        [true,  true,  true,  true,  true,  true ],
+        [false, false, false, false, false, false],
+        [false, false, false, false, false, false],
+        [false, false, false, false, false, false]
       ]
     }
   };
@@ -30,11 +39,13 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1) {
       throw new TypeError("Building width and height must be positive tile counts: " + placement.id);
     }
-    const grid = definition.collisionGrid;
-    if (!Array.isArray(grid) || grid.length !== height ||
-      grid.some(row => !Array.isArray(row) || row.length !== width ||
-        row.some(cell => typeof cell !== "boolean"))) {
-      throw new TypeError("Building collisionGrid must be a " + width + "x" + height + " boolean grid: " + placement.id);
+    for (const gridName of ["collisionGrid", "occlusionGrid"]) {
+      const grid = definition[gridName];
+      if (!Array.isArray(grid) || grid.length !== height ||
+        grid.some(row => !Array.isArray(row) || row.length !== width ||
+          row.some(cell => typeof cell !== "boolean"))) {
+        throw new TypeError("Building " + gridName + " must be a " + width + "x" + height + " boolean grid: " + placement.id);
+      }
     }
     if (!Number.isInteger(placement.x) || !Number.isInteger(placement.y)) {
       throw new TypeError("Building placement coordinates must be integer tile coordinates");
@@ -64,18 +75,36 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   function draw(context, options) {
-    const { worldX, worldY, width, height, splitY, front } = options;
+    const { worldX, worldY, width, height, front } = options;
     for (const b of instances) {
       const d = b.definition, image = images.get(d.id);
       if (!image?.complete || !image.naturalWidth) continue;
-      const depth = (b.y + d.height) * tileSize;
-      if ((depth > splitY) !== front) continue;
       const w = (Number(d.visualWidth) || d.width) * tileSize;
       const h = w * image.naturalHeight / image.naturalWidth;
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
-      const y = depth - h - worldY;
+      const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
-      context.drawImage(image, x, y, w, h);
+
+      // Clip the same building texture to the configured tile cells. This lets
+      // one sprite have a rear section and an independently composited front
+      // section without splitting or duplicating the source image.
+      context.save();
+      context.beginPath();
+      let hasCells = false;
+      for (let row = 0; row < d.height; row += 1) {
+        for (let column = 0; column < d.width; column += 1) {
+          if (d.occlusionGrid[row][column] !== front) continue;
+          const cellX = (b.x + column) * tileSize - worldX;
+          const cellY = (b.y + row) * tileSize - worldY;
+          context.rect(cellX, cellY, tileSize, tileSize);
+          hasCells = true;
+        }
+      }
+      if (hasCells) {
+        context.clip();
+        context.drawImage(image, x, y, w, h);
+      }
+      context.restore();
     }
   }
 
@@ -90,6 +119,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       width: b.definition.width,
       height: b.definition.height,
       collisionGrid: b.definition.collisionGrid.map(row => row.slice()),
+      occlusionGrid: b.definition.occlusionGrid.map(row => row.slice()),
       entrance: { x: b.x + b.definition.entrance.x, y: b.y + b.definition.entrance.y }
     }))
   });

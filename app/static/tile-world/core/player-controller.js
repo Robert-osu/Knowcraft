@@ -136,17 +136,21 @@
           );
           const blockedDiagonal = directionX !== 0 && directionY !== 0
             && !navigation.isTileWalkable(currentTileX + directionX, currentTileY + directionY);
-          // A blocked tile beside the lane also constrains travel along the
-          // lane: when moving vertically next to a wall/rock, settle at the
-          // current tile's center instead of sliding past its side. Apply the
-          // symmetric rule to horizontal travel beside obstacles above/below.
+          // A side obstacle constrains movement along the lane only when
+          // the player is already offset toward that obstacle. Being in the
+          // center of a free tile must not block vertical/horizontal travel
+          // merely because a neighboring tile is occupied.
+          const blockedLeft = !navigation.isTileWalkable(currentTileX - 1, currentTileY);
+          const blockedRight = !navigation.isTileWalkable(currentTileX + 1, currentTileY);
+          const blockedAbove = !navigation.isTileWalkable(currentTileX, currentTileY - 1);
+          const blockedBelow = !navigation.isTileWalkable(currentTileX, currentTileY + 1);
           const blockedSideX = directionY !== 0 && (
-            !navigation.isTileWalkable(currentTileX - 1, currentTileY) ||
-            !navigation.isTileWalkable(currentTileX + 1, currentTileY)
+            (blockedLeft && startX < centerX - 0.75) ||
+            (blockedRight && startX > centerX + 0.75)
           );
           const blockedSideY = directionX !== 0 && (
-            !navigation.isTileWalkable(currentTileX, currentTileY - 1) ||
-            !navigation.isTileWalkable(currentTileX, currentTileY + 1)
+            (blockedAbove && startY < centerY - 0.75) ||
+            (blockedBelow && startY > centerY + 0.75)
           );
 
           if (blockedX || blockedDiagonal) {

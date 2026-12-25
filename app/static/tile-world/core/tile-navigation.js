@@ -20,6 +20,18 @@
 
     function isTileWalkable(x, y) {
       if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+      for (const layerName of map.getLayers()) {
+        for (let offsetY = 0; offsetY < 2; offsetY += 1) {
+          for (let offsetX = 0; offsetX < 2; offsetX += 1) {
+            const anchor = map.getTile(x - offsetX, y - offsetY, layerName);
+            const entity = anchor && entityRegistry.get(anchor.tileId);
+            const footprint = entity?.appearance?.footprint;
+            if (footprint && x >= anchor.x && x < anchor.x + footprint.width &&
+                y >= anchor.y && y < anchor.y + footprint.height &&
+                (x !== anchor.x || y !== anchor.y)) return false;
+          }
+        }
+      }
       let foundGround = false;
       for (const layerName of map.getLayers()) {
         const cell = map.getTile(x, y, layerName);

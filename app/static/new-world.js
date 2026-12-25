@@ -340,6 +340,7 @@
     getTileWorld: () => tileWorld,
     tileIdFor,
     crystalIdFor,
+    isCrystalBaseCell,
     getObstacleSceneRevision: () => obstacleSceneRevision,
     setObstacleSceneRevision: value => { obstacleSceneRevision = value; },
     groundChunkCache,

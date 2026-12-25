@@ -161,17 +161,41 @@
         const requestedX = dx * travel;
         const requestedY = dy * travel;
 
-        // Resolve the stronger input axis first, then use the remaining axis
-        // to slide along the obstacle. This keeps collision response small
-        // and predictable while respecting the expanded physical area.
+        // In open space, preserve the exact diagonal vector instead of
+        // resolving it as two axis movements. Substeps keep collision checks
+        // swept and prevent large frame deltas from crossing blocked tiles.
+        const maxSubstep = Math.max(2, tileSize / 4);
+        const substeps = Math.max(1, Math.ceil(travel / maxSubstep));
+        const stepX = requestedX / substeps;
+        const stepY = requestedY / substeps;
         let nextX = startX;
         let nextY = startY;
-        if (Math.abs(requestedX) >= Math.abs(requestedY)) {
-          nextX = moveAxis(startX, requestedX, startY, "x");
-          nextY = moveAxis(startY, requestedY, nextX, "y");
-        } else {
-          nextY = moveAxis(startY, requestedY, startX, "y");
-          nextX = moveAxis(startX, requestedX, nextY, "x");
+
+        for (let step = 0; step < substeps; step += 1) {
+          const targetX = nextX + stepX;
+          const targetY = nextY + stepY;
+          if (isPositionWalkable(targetX, targetY)) {
+            nextX = targetX;
+            nextY = targetY;
+            continue;
+          }
+
+          // At an obstacle, evaluate both slide orders and keep the one that
+          // makes the most progress. This avoids a permanent X-first bias on
+          // diagonal input while keeping the original obstacle footprint.
+          const xFirstX = moveAxis(nextX, stepX, nextY, "x");
+          const xFirstY = moveAxis(nextY, stepY, xFirstX, "y");
+          const yFirstY = moveAxis(nextY, stepY, nextX, "y");
+          const yFirstX = moveAxis(nextX, stepX, yFirstY, "x");
+          const xFirstDistance = (xFirstX - nextX) ** 2 + (xFirstY - nextY) ** 2;
+          const yFirstDistance = (yFirstX - nextX) ** 2 + (yFirstY - nextY) ** 2;
+          if (yFirstDistance > xFirstDistance + 0.0001) {
+            nextX = yFirstX;
+            nextY = yFirstY;
+          } else {
+            nextX = xFirstX;
+            nextY = xFirstY;
+          }
         }
 
         state.player.x = nextX;

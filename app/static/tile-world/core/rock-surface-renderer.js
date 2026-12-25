@@ -136,23 +136,32 @@
             rowContext.clip();
 
             const sideTexture = pickTexture(definition.rockSurfaceTextures?.side, first.x, first.y, 97);
-            const faceTexture = sideTexture || definition.texture;
-            const faceSize = imageSize(faceTexture);
-            const faceSource = sideTexture && faceSize.width && faceSize.height
-              ? { x: 0, y: Math.floor(faceSize.height * 0.16),
-                  width: faceSize.width, height: Math.max(1, Math.floor(faceSize.height * 0.68)) }
-              : source;
-            rowContext.translate((left + right) / 2, top + faceHeight / 2);
-            rowContext.scale((right - left) / faceSource.width, faceHeight / faceSource.height);
-            if (!sideTexture && turns) rowContext.rotate(turns * Math.PI / 2);
-            rowContext.scale(transform.flipX ? -1 : 1, 1);
             if (sideTexture) {
-              rowContext.drawImage(faceTexture,
-                faceSource.x, faceSource.y, faceSource.width, faceSource.height,
-                -faceSource.width / 2, -faceSource.height / 2, faceSource.width, faceSource.height);
+              // Keep side artwork at the same native world scale as the top
+              // platform: repeat the full image instead of stretching it to
+              // the width/height of each cliff run.
+              const sideSize = imageSize(sideTexture);
+              const patternWidth = sideSize.width || source.width;
+              const patternHeight = sideSize.height || source.height;
+              const firstWorldX = Math.floor((worldX + (left - offsetX) / zoom) / patternWidth) * patternWidth;
+              const firstWorldY = Math.floor((worldY + (top - offsetY) / zoom) / patternHeight) * patternHeight;
+              const lastWorldX = worldX + (right - offsetX) / zoom;
+              const lastWorldY = worldY + (top + faceHeight - offsetY) / zoom;
+              for (let y = firstWorldY; y < lastWorldY; y += patternHeight) {
+                for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
+                  const screenX = (x - worldX) * zoom + offsetX;
+                  const screenY = (y - worldY) * zoom + offsetY;
+                  rowContext.drawImage(sideTexture,
+                    screenX, screenY, patternWidth * zoom, patternHeight * zoom);
+                }
+              }
             } else {
+              rowContext.translate((left + right) / 2, top + faceHeight / 2);
+              rowContext.scale((right - left) / source.width, faceHeight / source.height);
+              if (turns) rowContext.rotate(turns * Math.PI / 2);
+              rowContext.scale(transform.flipX ? -1 : 1, 1);
               const cropHeight = Math.max(1, Math.floor(source.height * 0.38));
-              rowContext.drawImage(faceTexture,
+              rowContext.drawImage(definition.texture,
                 source.x, source.y + source.height - cropHeight, source.width, cropHeight,
                 -source.width / 2, -source.height / 2, source.width, source.height);
             }

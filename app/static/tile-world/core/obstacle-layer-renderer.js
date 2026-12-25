@@ -5,7 +5,7 @@
     function render(options = {}) {
       const {
         renderer, map, registry, backContext, frontContext,
-        width, height, renderOptions, splitY, playerShadowBounds
+        width, height, renderOptions, splitY
       } = options;
       if (!renderer || !map || !registry || !backContext || !frontContext) return null;
 
@@ -18,7 +18,7 @@
         flushDeferredOverlays: true,
         tileFilter: definition => definition.id === "crystal-cluster",
         sceneCacheKey: "topdown-obstacles-v1",
-        depthSplit: { frontContext, splitY, playerShadowBounds }
+        depthSplit: { frontContext, splitY }
       });
     }
 

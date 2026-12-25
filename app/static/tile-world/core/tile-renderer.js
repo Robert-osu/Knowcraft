@@ -103,14 +103,14 @@
       context.save();
       const shadow = getSilhouette(definition.texture, source);
       if (shadow) {
-        const shadowX = centerX - width / 2 + width * 0.30;
+        const shadowX = centerX - width / 2 - width * 0.30;
         const shadowY = baseY - height * 0.54 - height * 0.42;
         const shadowWidth = width * 1.02;
         const shadowHeight = height * 0.72;
         // Layered crisp silhouettes create a directional shadow, not an oval.
         for (let step = 4; step >= 1; step -= 1) {
           context.globalAlpha = 0.045 + (5 - step) * 0.018;
-          context.drawImage(shadow, shadowX + step * width * 0.105,
+          context.drawImage(shadow, shadowX - step * width * 0.105,
             shadowY - step * height * 0.035, shadowWidth, shadowHeight);
         }
         context.globalAlpha = 1;

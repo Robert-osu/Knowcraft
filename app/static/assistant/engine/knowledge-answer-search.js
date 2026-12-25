@@ -42,7 +42,7 @@
 
           function findExactTopicEntry(topicTerms, knowledge) {
             const normalizeTerm = value => String(value || "").toLocaleLowerCase("ru")
-              .replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/giu, " ").trim().replace(/\\s+/gu, " ");
+              .replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/giu, " ").trim().replace(/\s+/gu, " ");
             const terms = [...new Set((topicTerms || []).map(normalizeTerm).filter(Boolean))];
             if (!terms.length) return null;
             const ranked = [];

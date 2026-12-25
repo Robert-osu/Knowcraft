@@ -10,6 +10,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       width: 6,
       height: 5,
       visualWidth: 8,
+      // Direction comes from the shared sun angle; these values control only
+      // the headquarters' shadow shape and strength.
+      shadow: { opacity: 0.24, length: 0.28, flatten: 0.22, blur: 1.5 },
       entrance: { x: 2, y: 5 },
       // Rows correspond to Y, columns to X. false cells remain walkable.
       collisionGrid: [
@@ -54,6 +57,44 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   });
 
   const images = new Map();
+  const shadowMasks = new Map();
+  const lighting = globalThis?.KnowcraftTileWorld?.Lighting || null;
+
+  function getShadowMask(id, image) {
+    if (shadowMasks.has(id)) return shadowMasks.get(id);
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    const maskContext = canvas.getContext("2d");
+    if (!maskContext) return null;
+    maskContext.drawImage(image, 0, 0);
+    maskContext.globalCompositeOperation = "source-in";
+    maskContext.fillStyle = "#111820";
+    maskContext.fillRect(0, 0, canvas.width, canvas.height);
+    shadowMasks.set(id, canvas);
+    return canvas;
+  }
+
+  function drawBuildingShadow(context, building, image, x, y, w, h, baseY) {
+    const settings = building.definition.shadow;
+    if (!settings || !lighting || typeof lighting.getShadowDirection !== "function") return;
+    const mask = getShadowMask(building.definition.id, image);
+    if (!mask) return;
+    const direction = lighting.getShadowDirection();
+    const length = w * (Number(settings.length) || 0);
+    const flatten = Math.max(0.05, Math.min(1, Number(settings.flatten) || 0.22));
+    context.save();
+    context.globalCompositeOperation = "source-over";
+    context.globalAlpha = Math.max(0, Math.min(1, Number(settings.opacity) || 0));
+    context.filter = Number(settings.blur) > 0 ? `blur(${Number(settings.blur)}px)` : "none";
+    context.translate(
+      x + w / 2 + direction.x * length,
+      baseY + direction.y * length * 0.55
+    );
+    context.scale(1, flatten);
+    context.drawImage(mask, -w / 2, -h, w, h);
+    context.restore();
+  }
   for (const { definition } of instances) {
     if (images.has(definition.id)) continue;
     const image = new Image();
@@ -97,6 +138,13 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
       const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
+
+      // Cast the HQ silhouette onto the ground before drawing the building.
+      // The same shared sun angle drives rock and prop shadows.
+      if (!front) {
+        const baseY = (b.y + d.height) * tileSize - worldY;
+        drawBuildingShadow(context, b, image, x, y, w, h, baseY);
+      }
 
       // The full transparent sprite belongs to the terrain pass. The rows
       // marked in occlusionGrid are then redrawn as a foreground cap, so the

@@ -150,11 +150,16 @@
             (!walkable(tileX + dirX, tileY + 1) && offsetToward(startY, centerY, 1))
           );
 
+          // Clamp only the component moving toward the obstacle. Do not
+          // assign the coordinate to the tile center: that would teleport
+          // the robot sideways and create the visible magnetic snap.
           if (blockedX || sideBlocksY) {
-            nextX = centerX;
+            if (dirX > 0) nextX = Math.min(nextX, centerX);
+            else if (dirX < 0) nextX = Math.max(nextX, centerX);
           }
           if (blockedY || sideBlocksX) {
-            nextY = centerY;
+            if (dirY > 0) nextY = Math.min(nextY, centerY);
+            else if (dirY < 0) nextY = Math.max(nextY, centerY);
           }
         }
 
@@ -186,21 +191,14 @@
           const canY = candidateTileY === currentTileY ||
             navigation.isTileWalkable(currentTileX, candidateTileY);
 
-          if (canX && (!canY || Math.abs(dx) >= Math.abs(dy))) {
+          // Project the remaining step onto a free axis. Keep the other
+          // coordinate exactly where it is; never snap it to a tile center.
+          const canAdvanceX = canX && Math.abs(candidateX - safeX) > 0.0001;
+          const canAdvanceY = canY && Math.abs(candidateY - safeY) > 0.0001;
+          if (canAdvanceX && (!canAdvanceY || Math.abs(dx) >= Math.abs(dy))) {
             safeX = candidateX;
-            // Keep the old safety margin from the blocked tile: center of
-            // the last free row, not the obstacle boundary.
-            if (candidateTileY !== currentTileY) {
-              safeY = currentTileY * tileSize + tileSize / 2;
-            }
-          } else if (canY) {
+          } else if (canAdvanceY) {
             safeY = candidateY;
-            if (candidateTileX !== currentTileX) {
-              safeX = currentTileX * tileSize + tileSize / 2;
-            }
-          } else {
-            safeX = currentTileX * tileSize + tileSize / 2;
-            safeY = currentTileY * tileSize + tileSize / 2;
           }
         }
 

@@ -762,29 +762,37 @@
 
       // One projection path is shared by declarative and WH-question parsing.
       // Only typed PP adjuncts carrying grammar-owned semantic metadata qualify.
-      function projectAdverbialRoles(vpResult, tokens, candidateSets, grammar) {
+      function projectAdverbialRoles(vpResult, tokens, candidateSets, grammar, nps = []) {
         const adverbials = Array.isArray(vpResult?.tree?.adverbials) ? vpResult.tree.adverbials : [];
         const roles = [];
         for (const pp of adverbials) {
           if (pp?.category !== "PP" || !pp.preposition?.semanticRole) continue;
           const lemma = findNominalHead(pp.phrase);
           if (!lemma) continue;
-          const headIndexes = [];
-          for (let index = 0; index < candidateSets.length; index++) {
-            if (candidateSets[index]?.some(candidate =>
-              ["noun", "pronoun"].includes(candidate.partOfSpeech)
-              && normalize(candidate.lemma) === lemma
-            )) headIndexes.push(index);
+          // Keep the exact NP span selected by the syntax builder; this also
+          // handles modifiers before the nominal head without guessing offsets.
+          const phrase = nps.find(np => np.tree === pp.phrase) || null;
+          let headIndex = phrase?.end;
+          if (!Number.isInteger(headIndex)) {
+            const headIndexes = [];
+            for (let index = 0; index < candidateSets.length; index++) {
+              if (candidateSets[index]?.some(candidate =>
+                ["noun", "pronoun"].includes(candidate.partOfSpeech)
+                && normalize(candidate.lemma) === lemma
+              )) headIndexes.push(index);
+            }
+            headIndex = headIndexes[headIndexes.length - 1];
           }
-          const headIndex = headIndexes[headIndexes.length - 1];
           if (!Number.isInteger(headIndex)) continue;
+          const phraseStart = Number.isInteger(phrase?.start) ? phrase.start : headIndex;
           const prepMatch = grammar?.matchPrepositionBefore?.(
-            tokens, headIndex, pp.preposition.grammaticalCase, pp.preposition.lemma
+            tokens, phraseStart, pp.preposition.grammaticalCase, pp.preposition.lemma
           );
+          if (!prepMatch) continue;
           roles.push({
             role: pp.preposition.semanticRole,
-            tokenStart: prepMatch?.start ?? headIndex,
-            tokenEnd: headIndex,
+            tokenStart: prepMatch.start,
+            tokenEnd: Number.isInteger(phrase?.end) ? phrase.end : headIndex,
             lemma,
             grammaticalCase: pp.preposition.grammaticalCase || null
           });

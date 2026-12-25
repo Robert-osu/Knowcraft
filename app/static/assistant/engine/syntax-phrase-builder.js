@@ -749,6 +749,66 @@
         return (await parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options))[0] || null;
       }
     
+      function findNominalHead(value, seen = new Set()) {
+        if (!value || typeof value !== "object" || seen.has(value)) return null;
+        seen.add(value);
+        if (["N", "Pron", "PN"].includes(value.category) && value.lemma) return normalize(value.lemma);
+        for (const child of Object.values(value)) {
+          const found = findNominalHead(child, seen);
+          if (found) return found;
+        }
+        return null;
+      }
+
+      // One projection path is shared by declarative and WH-question parsing.
+      // Only typed PP adjuncts carrying grammar-owned semantic metadata qualify.
+      function projectAdverbialRoles(vpResult, tokens, candidateSets, grammar) {
+        const adverbials = Array.isArray(vpResult?.tree?.adverbials) ? vpResult.tree.adverbials : [];
+        const roles = [];
+        for (const pp of adverbials) {
+          if (pp?.category !== "PP" || !pp.preposition?.semanticRole) continue;
+          const lemma = findNominalHead(pp.phrase);
+          if (!lemma) continue;
+          const headIndexes = [];
+          for (let index = 0; index < candidateSets.length; index++) {
+            if (candidateSets[index]?.some(candidate =>
+              ["noun", "pronoun"].includes(candidate.partOfSpeech)
+              && normalize(candidate.lemma) === lemma
+            )) headIndexes.push(index);
+          }
+          const headIndex = headIndexes[headIndexes.length - 1];
+          if (!Number.isInteger(headIndex)) continue;
+          const prepMatch = grammar?.matchPrepositionBefore?.(
+            tokens, headIndex, pp.preposition.grammaticalCase, pp.preposition.lemma
+          );
+          roles.push({
+            role: pp.preposition.semanticRole,
+            tokenStart: prepMatch?.start ?? headIndex,
+            tokenEnd: headIndex,
+            lemma,
+            grammaticalCase: pp.preposition.grammaticalCase || null
+          });
+        }
+        return roles;
+      }
+
+      const INTERROGATIVE_ADVERB_ROLES = Object.freeze({
+        "где": "location",
+        "куда": "goal",
+        "откуда": "source",
+        "когда": "time",
+        "почему": "reason",
+        "зачем": "purpose",
+        "как": "manner"
+      });
+      function projectInterrogativeAdverbRole(lemma, tokenStart = 0, tokenEnd = tokenStart) {
+        const normalized = normalize(lemma);
+        const role = INTERROGATIVE_ADVERB_ROLES[normalized];
+        return role ? {
+          role, tokenStart, tokenEnd, lemma: normalized, interrogative: true
+        } : null;
+      }
+
       function selectTenseName(tense) {
         return tense === "past" ? "TPast" : tense === "future" ? "TFut" : tense === "conditional" ? "TCond" : "TPres";
       }
@@ -756,7 +816,8 @@
     return Object.freeze({
       tokenCandidates, featureVariants, readingHasCase, possibleCases, possibleNumbers,
       nounPhrases, finiteVerbReading, buildVerb, overlaps,
-      buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, collectParticipleAdverbials, selectTenseName
+      buildInfinitiveVPs, parseVerbFrames, parseVerbFrame, collectParticipleAdverbials,
+      projectAdverbialRoles, projectInterrogativeAdverbRole, selectTenseName
     });
   }
 

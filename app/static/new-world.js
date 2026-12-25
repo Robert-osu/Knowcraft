@@ -307,6 +307,7 @@
         defaultTileId: "earth",
         variationProvider: tileWorld.variationProvider,
         tileFilter: definition => definition.id !== "stone-cliff" && definition.id !== "crystal-cluster",
+        drawFilteredTileUnderlay: true,
         skipElevated: true,
         clearBackground: false
       });

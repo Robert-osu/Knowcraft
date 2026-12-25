@@ -130,7 +130,7 @@
     "createTurnController", "createVerificationDialogue", "createIntentBindings",
     "createActionBindings", "createDiscourseHandler", "createKnowledgeResponseHandler",
     "createConversationTurnRuntime", "createAssistantSessionCoordinator",
-    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "speechStyleLearning", "commandExecutor", "bookLearning", "thoughtProcess", "knowledgeGraphCuration"
+    "morphologyEngine", "syntaxParser", "gfRglAdapter", "conversationMemory", "dialogueKnowledge", "speechStyleLearning", "commandExecutor", "bookLearning", "thoughtProcess", "knowledgeGraphCuration"
   ];
 
   // Эти скрипты входят в систему, но имеют собственный жизненный цикл загрузки.
@@ -214,6 +214,11 @@
   function validateRuntime(assistant) {
     const missing = requiredApis.filter(name => !assistant?.[name]);
     if (typeof assistant?.syntaxParser?.parse !== "function") missing.push("syntaxParser.parse");
+    for (const method of ["submitSemanticRecord", "submitBehaviorRule", "loadBehaviorRules"]) {
+      if (typeof assistant?.dialogueKnowledge?.[method] !== "function") {
+        missing.push("dialogueKnowledge." + method);
+      }
+    }
     for (const method of ["beginGoalPlan", "updateGoalPlanStep", "finishGoalPlan", "getGoalPlan", "reconcileGoalPlan"]) {
       if (typeof assistant?.conversationMemory?.[method] !== "function") {
         missing.push("conversationMemory." + method);

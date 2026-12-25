@@ -33,7 +33,7 @@
         const y = origin.y + row;
         return Array.from({ length: width }, (_, column) => {
           const x = origin.x + column;
-          if (tileWorld.buildings?.at(x, y)) return 3;
+          if (tileWorld.buildings?.isBlocked(x, y)) return 3;
           const storedTile = map.getTile(x, y, "ground");
           const tileId = storedTile ? storedTile.tileId : getTileId(x, y);
           return encodeTile(tileId);

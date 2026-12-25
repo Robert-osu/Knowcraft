@@ -74,6 +74,19 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     return building.definition.collisionGrid[y - building.y][x - building.x];
   }
 
+  // Clearance is measured from the nearest tile of the building footprint.
+  // A circular radius keeps procedural rocks/crystals away from the structure.
+  function isWithinClearance(x, y, radius = 3) {
+    const clearance = Math.max(0, Number(radius) || 0);
+    return instances.some(b => {
+      const right = b.x + b.definition.width - 1;
+      const bottom = b.y + b.definition.height - 1;
+      const dx = x < b.x ? b.x - x : x > right ? x - right : 0;
+      const dy = y < b.y ? b.y - y : y > bottom ? y - bottom : 0;
+      return dx * dx + dy * dy <= clearance * clearance;
+    });
+  }
+
   function draw(context, options) {
     const { worldX, worldY, width, height, front } = options;
     for (const b of instances) {
@@ -114,6 +127,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   return Object.freeze({
     at,
     isBlocked,
+    isWithinClearance,
     draw,
     list: () => instances.map(b => ({
       id: b.definition.id,

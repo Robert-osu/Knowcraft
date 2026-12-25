@@ -94,6 +94,19 @@ async function createAssistantRuntime() {
 
   async function repositoryFetch(input) {
     const url = new URL(String(input), "http://knowcraft.test");
+    // The semantic harness uses an isolated, empty dialogue session.
+    // Model the real restore endpoint with an empty persisted history rather
+    // than returning 404 and turning an absent test database into a runtime error.
+    if (url.pathname === "/api/assistant/dialogue-memory" && url.searchParams.has("session_id")) {
+      return {
+        ok: true, status: 200,
+        json: async () => ({ semantic_records: [], turns: [] }),
+        text: async () => JSON.stringify({ semantic_records: [], turns: [] })
+      };
+    }
+    if (url.pathname === "/api/assistant/dialogue-memory/turn") {
+      return { ok: true, status: 200, json: async () => ({}), text: async () => "{}" };
+    }
     if (url.pathname.startsWith("/api/")) {
       return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
     }

@@ -144,13 +144,27 @@
           const blockedRight = !navigation.isTileWalkable(currentTileX + 1, currentTileY);
           const blockedAbove = !navigation.isTileWalkable(currentTileX, currentTileY - 1);
           const blockedBelow = !navigation.isTileWalkable(currentTileX, currentTileY + 1);
+          const isOffsetTowardSide = (position, center, side) =>
+            side < 0 ? position < center - 0.75 : position > center + 0.75;
           const blockedSideX = directionY !== 0 && (
-            (blockedLeft && startX < centerX - 0.75) ||
-            (blockedRight && startX > centerX + 0.75)
+            (blockedLeft && isOffsetTowardSide(startX, centerX, -1)) ||
+            (blockedRight && isOffsetTowardSide(startX, centerX, 1)) ||
+            // Check the row we're about to enter as well. Otherwise the
+            // player can cross the tile seam first and only be constrained
+            // on the following frame, allowing movement along the obstacle's
+            // edge for one tile transition.
+            (!navigation.isTileWalkable(currentTileX - 1, currentTileY + directionY) &&
+              isOffsetTowardSide(startX, centerX, -1)) ||
+            (!navigation.isTileWalkable(currentTileX + 1, currentTileY + directionY) &&
+              isOffsetTowardSide(startX, centerX, 1))
           );
           const blockedSideY = directionX !== 0 && (
-            (blockedAbove && startY < centerY - 0.75) ||
-            (blockedBelow && startY > centerY + 0.75)
+            (blockedAbove && isOffsetTowardSide(startY, centerY, -1)) ||
+            (blockedBelow && isOffsetTowardSide(startY, centerY, 1)) ||
+            (!navigation.isTileWalkable(currentTileX + directionX, currentTileY - 1) &&
+              isOffsetTowardSide(startY, centerY, -1)) ||
+            (!navigation.isTileWalkable(currentTileX + directionX, currentTileY + 1) &&
+              isOffsetTowardSide(startY, centerY, 1))
           );
 
           if (blockedX || blockedDiagonal) {

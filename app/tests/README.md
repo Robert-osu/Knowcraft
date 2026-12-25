@@ -1,4 +1,4 @@
-# Assistant semantic pipeline checks
+# Assistant semantic pipeline integration test
 
 Run from the repository root with Node.js 18 or newer:
 
@@ -6,16 +6,25 @@ Run from the repository root with Node.js 18 or newer:
 node --test app/tests/assistant-semantic-pipeline.test.cjs
 ```
 
-The test file uses only Node's built-in `node:test`, `assert`, and `fs` modules. No npm install or package manifest is required.
+This is an integration test, not a source-text/regular-expression smoke test. It loads the real assistant modules in the order declared by `assistant-module-registry.js`, initializes the real GF/RGL adapter, morphology engine, syntax parser and semantic core, then sends every original corpus prompt directly to `semanticCore.analyze()`.
 
-## What this currently checks
+For each of the 29 prompts it checks, before any answer is generated:
 
-- 29 distinct Russian prompts are retained as separate cases, grouped by the function they are intended to exercise.
-- The registered runtime contains the lexical, syntax, question, semantic, response-planning, and response-realization modules.
-- The semantic core receives corrected text and constructs a structured semantic-analysis result.
-- The turn runtime persists the complete semantic trace before optional claim extraction.
-- The old undefined `words[index]` reference is not present in question polarity parsing.
+1. The exact prompt survives unchanged as the corrected canonical text.
+2. The production morphology engine returns lexical tokens.
+3. The production syntax parser is actually invoked and returns a structured result with an explicit status, parse alternatives and diagnostics.
+4. The semantic core returns a valid semantic-analysis envelope, SemanticMessage, discourse act, intent and semantic-role collection.
 
-## Important scope
+Each subtest prints a diagnostic record with lexical/syntax statuses and counts. A parser status such as `partial` or `unparsed` is reported as a result of that case; the test does not falsely treat module presence as successful parsing. Missing stages, malformed outputs, runtime exceptions and silent parser bypasses fail the test.
 
-This is a Node-based **static contract smoke test**, not a browser/runtime integration test. It does not submit the 29 prompts to the running assistant and does not claim that answers are generated correctly. The current semantic core is initialized inside the browser with the full GF/RGL, morphology, memory, and application runtime; invoking it in bare Node would require a browser-backed integration environment and the real application assets. The prompt corpus is kept intact for that next integration layer: no prompt rewriting, synonym substitution, or canned answer fixtures are used.
+The suite deliberately stops at the semantic-analysis boundary and does not invent expected answers or canned fixtures. Full response planning, realization and multi-turn conversation are exercised separately by:
+
+```bash
+node --test tests/assistant-dialogue.integration.test.cjs
+```
+
+Run both integration suites together:
+
+```bash
+node --test app/tests/assistant-semantic-pipeline.test.cjs tests/assistant-dialogue.integration.test.cjs
+```

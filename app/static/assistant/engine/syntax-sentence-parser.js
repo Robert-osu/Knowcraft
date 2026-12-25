@@ -36,9 +36,9 @@
               .sort((left, right) => right.agreement + right.positionScore - left.agreement - left.positionScore
                 || Math.abs(left.start - verbIndex) - Math.abs(right.start - verbIndex)
                 || right.score - left.score);
-            // A second-person polar question may omit its subject in Russian.
-            if (!subjects.length && /[?？]\s*$/u.test(lattice.source)
-              && reading.features?.person === 2 && reading.features?.tense !== "past") {
+            // Russian conversational polar questions commonly omit the second-person subject,
+            // even when the user leaves off the question mark.
+            if (!subjects.length && reading.features?.person === 2 && reading.features?.tense !== "past") {
               const tree = grammar.mkImplicitSubject?.(reading.features);
               if (tree?.pronoun?.lemma) subjects.push({
                 tree, start: -1, end: -1, grammaticalCase: "nominative",
@@ -47,6 +47,7 @@
               });
             }
             for (const subject of subjects) {
+              const polarQuestion = Boolean(subject.implicit) || /[?？]\s*$/u.test(lattice.source);
               const vpResults = await parseVerbFrames(reading, verbIndex, lattice, tokens, candidateSets, nps, subject, grammar, morphology, options);
               for (let complementIndex = 0; complementIndex < vpResults.length; complementIndex++) {
                 const vpResult = vpResults[complementIndex];
@@ -55,7 +56,7 @@
                   ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
                       features: { ...subject.tree.features, gender: null }, animate: true }
                   : subject.tree;
-                const clause = grammar.mkCl(subjectTree, vpResult.tree, { features: reading.features, punctuation: /[?？]\s*$/u.test(lattice.source) ? "?" : "." });
+                const clause = grammar.mkCl(subjectTree, vpResult.tree, { features: reading.features, punctuation: polarQuestion ? "?" : "." });
                 if (!clause) continue;
                 const tense = grammar.mkTense(selectTenseName(reading.features?.tense));
                 const anteriority = grammar.mkAnteriority("ASimul");
@@ -63,7 +64,7 @@
                 const polarity = grammar.mkPolarity("PPos");
                 let tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
                 if (!tree) continue;
-                if (/[?？]\s*$/u.test(lattice.source)) {
+                if (polarQuestion) {
                   const question = grammar.mkQuestCl(clause);
                   tree = question && temp && polarity ? grammar.mkUseQCl(temp, polarity, question) : null;
                   if (!tree) continue;

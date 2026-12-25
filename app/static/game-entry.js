@@ -25,7 +25,7 @@
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-122",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-7",
-    "/static/tile-world/core/world-hud.js?v=world-hud-profile-full-1",
+    "/static/tile-world/core/world-hud.js?v=world-hud-profile-clean-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-11",
     "/static/tile-world/core/world-input.js?v=world-input-5",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",

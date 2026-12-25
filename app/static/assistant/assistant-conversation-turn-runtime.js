@@ -88,6 +88,33 @@
           }
         }
 
+        // Direct assistant-directed instructions are stored as behavior rules.
+        // Executable game/action directives and unresolved parses remain outside this store.
+        if (typeof root.dialogueKnowledge?.submitBehaviorRule === "function") {
+          try {
+            const behaviorRule = await root.dialogueKnowledge.submitBehaviorRule(analysis, detail.requestId);
+            if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
+            if (behaviorRule?.stored) {
+              updateDiagnostic({
+                dialogueBehaviorRuleStorage: {
+                  status: behaviorRule.duplicate ? "already-stored" : "stored",
+                  ruleId: behaviorRule.rule?.id || null,
+                  sourceTurnId: behaviorRule.rule?.provenance?.turn_id || null
+                }
+              });
+            }
+          } catch (error) {
+            console.warn("[Knowcraft dialogue behavior rules] Rule persistence failed:", error);
+            root.reportDiagnosticWarning?.(error, { stage: "dialogue-behavior-rule-storage" });
+            updateDiagnostic({
+              dialogueBehaviorRuleStorage: {
+                status: "failed",
+                error: String(error?.message || error)
+              }
+            });
+          }
+        }
+
         // Extracted propositions are a separate layer: only valid candidates enter
         // the graph claim inbox, while the full utterance above is always retained.
         if (!analysis.causalClaim && analysis.message?.meaning?.claims?.length

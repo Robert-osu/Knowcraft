@@ -23,10 +23,9 @@
         for (const cell of cluster) maxCellY = Math.max(maxCellY, cell.y);
         const sourceDepth = (maxCellY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom;
         for (let step = 8; step >= 1; step -= 1) {
-          const shadowDepth = sourceDepth +
-            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          const target = splitDepth !== null && shadowDepth > splitDepth
-            ? frontContext : context;
+          // Rock shadows are ground overlays: keep every projected part on
+          // the foreground canvas so the player is shaded across the whole tile.
+          const target = frontContext || context;
           if (!target) continue;
           target.save();
           target.globalAlpha = 0.025 + (9 - step) * 0.012;
@@ -297,14 +296,11 @@
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        const sourceDepth = (entry.maxY * tileHeight + tileHeight * 0.43);
         for (let step = 8; step >= 1; step -= 1) {
-          // Depth-sort the projected shadow, not only the rock that casts it.
-          // A rear rock can cast its shadow forward across the explorer.
-          const shadowDepth = sourceDepth +
-            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          const target = splitDepth !== null && shadowDepth > splitDepth
-            ? frontContext : context;
+          // Rock shadows are ground overlays, not solid obstacle faces.
+          // Keep the complete shadow on the foreground layer so it shades
+          // the explorer uniformly, including the lower half of a tile.
+          const target = frontContext || context;
           if (!target) continue;
           target.save();
           target.scale(tileWidth, tileHeight);

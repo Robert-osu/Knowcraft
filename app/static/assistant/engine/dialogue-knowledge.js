@@ -28,6 +28,39 @@
     }).catch(error => console.error("[Knowcraft assistant]", error));
   }
 
+  async function submitSemanticRecord(message, analysis = {}) {
+    const source = message?.source || {};
+    const provenance = source.provenance || {};
+    const correctedText = String(source.text || analysis?.source?.text || "").trim();
+    if (!correctedText) return { stored: false, reason: "missing-corrected-text" };
+    const turnId = String(provenance.turnId || message?.id || analysis?.requestId || "").trim();
+    if (!turnId) throw new Error("Semantic dialogue record requires a stable turn id.");
+    const semanticRecord = message && typeof message === "object" ? message : {
+      schema: "knowcraft.semantic-record-fallback",
+      schemaVersion: 1,
+      source: { text: correctedText, provenance },
+      semanticAnalysis: {
+        schema: analysis.schema || null,
+        syntax: analysis.syntax || null,
+        discourse: analysis.discourse || null,
+        intent: analysis.intent || null,
+        dialogueIntent: analysis.dialogueIntent || null,
+        lexical: analysis.lexical || null
+      }
+    };
+    const response = await fetch("/api/assistant/dialogue-memory/semantic", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        session_id: sessionId,
+        turn_id: turnId,
+        semantic_record: semanticRecord
+      })
+    });
+    if (!response.ok) throw new Error("Semantic dialogue record persistence failed: " + response.status);
+    return { ...(await response.json()), turnId };
+  }
+
   async function submitSemanticClaims(message) {
     const provenance = message?.source?.provenance || {};
     const meaning = message?.meaning || {};
@@ -192,5 +225,5 @@
     return { match, claims: result.claims.length, hasMore: result.hasMore };
   }
 
-  root.dialogueKnowledge = Object.freeze({ recallClaims, submitDialogueClaims, submitSemanticClaims, submitLogicalProposition, queryLogicalProposition });
+  root.dialogueKnowledge = Object.freeze({ recallClaims, submitDialogueClaims, submitSemanticRecord, submitSemanticClaims, submitLogicalProposition, queryLogicalProposition });
 })();

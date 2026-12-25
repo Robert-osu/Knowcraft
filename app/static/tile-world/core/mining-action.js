@@ -86,7 +86,11 @@
           durabilityState.setHitPoints(tileX, tileY, remainingHitPoints);
           breaks = remainingHitPoints === 0;
           if (breaks) {
-            tileWorld.map.setTile(tileX, tileY, "earth", storedTile?.layerName || "ground");
+            if (storedTile?.layerName === "resources") {
+              tileWorld.map.removeTile(tileX, tileY, "resources");
+            } else {
+              tileWorld.map.setTile(tileX, tileY, "earth", "ground");
+            }
             onObstacleChanged?.(tileX, tileY);
             invalidateGroundChunk?.(tileX, tileY);
             durabilityState.clearTile(tileX, tileY);

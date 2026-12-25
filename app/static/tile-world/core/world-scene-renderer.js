@@ -92,6 +92,31 @@
       // artwork and below the robot sprite, matching the character's depth.
       state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles);
 
+      if (state.spawnEffect) {
+        const progress = Math.max(0, Math.min(1, state.spawnEffect.age / 0.95));
+        const fade = 1 - progress;
+        const spread = 5 + progress * 28;
+        const puffCount = 12;
+        context.save();
+        context.globalCompositeOperation = "source-over";
+        for (let i = 0; i < puffCount; i += 1) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const lane = Math.floor(i / 2);
+          const stagger = lane / 5;
+          const localProgress = Math.max(0, Math.min(1, progress - stagger * 0.12));
+          const x = viewWidth / 2 + side * (spread * (0.22 + lane * 0.16));
+          const y = viewHeight / 2 + 5 - localProgress * (4 + (lane % 3) * 2);
+          const radiusX = 3.5 + localProgress * (4 + lane % 3);
+          const radiusY = 2.8 + localProgress * 3.2;
+          context.globalAlpha = fade * (0.28 + (lane % 3) * 0.035);
+          context.fillStyle = lane % 2 === 0 ? "#dce5e8" : "#aebdc4";
+          context.beginPath();
+          context.ellipse(x, y, radiusX, radiusY, side * 0.12, 0, Math.PI * 2);
+          context.fill();
+        }
+        context.restore();
+      }
+
       if (state.explorerImage?.complete && state.explorerImage.naturalWidth > 0) {
         const size = state.playerSpriteSize || state.tileSize;
         const centerX = viewWidth / 2;
@@ -103,7 +128,12 @@
         const drawSprite = target => {
           target.save();
           target.translate(centerX, centerY + bob);
-          target.scale(stretch, 1 / stretch);
+          const spawnProgress = state.spawnEffect
+            ? Math.max(0, Math.min(1, state.spawnEffect.age / 0.34))
+            : 1;
+          const spawnScale = state.spawnEffect ? 0.72 + spawnProgress * 0.28 : 1;
+          target.globalAlpha *= state.spawnEffect ? spawnProgress : 1;
+          target.scale(stretch * spawnScale, (1 / stretch) * spawnScale);
 
           if (state.playerSpritePath === "/static/worlds/2d/characters/robot/robots.png") {
             // Atlas cells: down, up, up-right, right, down-right; cell six is unused.

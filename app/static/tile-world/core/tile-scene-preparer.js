@@ -383,7 +383,7 @@
           ...rockDrawables,
           ...propCells.map(prop => ({
             type: "prop",
-            depth: (prop.y * map.tileHeight + map.tileHeight * 0.5) * zoom,
+            depth: (prop.y * map.tileHeight + map.tileHeight * (prop.definition.appearance?.footprint?.height || 1)) * zoom,
             prop
           }))
         ].sort((a, b) => a.depth - b.depth);
@@ -402,8 +402,11 @@
           };
           if (item.type === "prop") {
             const prop = item.prop;
-            itemBounds.minX = itemBounds.maxX = prop.x;
-            itemBounds.minY = itemBounds.maxY = prop.y;
+            const footprint = prop.definition.appearance?.footprint || { width: 1, height: 1 };
+            itemBounds.minX = prop.x;
+            itemBounds.maxX = prop.x + footprint.width;
+            itemBounds.minY = prop.y;
+            itemBounds.maxY = prop.y + footprint.height;
           } else {
             for (const cell of item.cluster.cells) {
               itemBounds.minX = Math.min(itemBounds.minX, cell.x);

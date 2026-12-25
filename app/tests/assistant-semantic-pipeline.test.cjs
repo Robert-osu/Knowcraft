@@ -144,13 +144,17 @@ async function createAssistantRuntime() {
     });
   }
 
-  vm.runInNewContext(
-    fs.readFileSync(path.join(rootPath, "app/static/assistant/assistant.js"), "utf8"),
-    context,
-    { filename: "assistant.js" }
-  );
-
+  // assistant.js is the page bootstrap: it creates the full session
+  // coordinator and expects page-level integration modules. This suite tests
+  // the semantic engine boundary, so initialize only the adapter dependency
+  // required by semantic-core instead of executing the unrelated page bootstrap.
   const assistant = window.KnowcraftAssistant;
+  assert.ok(assistant.gfRglAdapter?.loadCoverage,
+    "real GF/RGL adapter did not initialize");
+  assistant.gfRglAdapterReady = assistant.gfRglAdapter.loadCoverage().then(coverage => {
+    assistant.gfRglCoverage = coverage;
+    return assistant.gfRglAdapter;
+  });
   await assistant.gfRglAdapterReady;
   await assistant.conversationMemory.ready;
 

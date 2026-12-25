@@ -225,7 +225,11 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       height: b.definition.height,
       collisionGrid: b.definition.collisionGrid.map(row => row.slice()),
       occlusionGrid: b.definition.occlusionGrid.map(row => row.slice()),
-      spawnPoints: getSpawnPoints(b.definition.id)
+      spawnPoints: (b.definition.spawnPoints || []).map(point => ({
+        buildingId: b.definition.id,
+        x: b.x + point.x,
+        y: b.y + point.y
+      }))
     }))
   });
 }

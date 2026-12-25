@@ -121,10 +121,12 @@
         }
 
         if (blocked) {
-          // Keep the character in the last walkable tile; never commit a
-          // position inside the blocked tile.
-          state.player.x = safeX;
-          state.player.y = safeY;
+          // Stop inside the last walkable tile, at its center, rather than
+          // leaving the character visually pressed against the tile boundary.
+          const safeTileX = Math.floor(safeX / tileSize);
+          const safeTileY = Math.floor(safeY / tileSize);
+          state.player.x = safeTileX * tileSize + tileSize / 2;
+          state.player.y = safeTileY * tileSize + tileSize / 2;
           state.collisionBlockedDirection = { x: dx, y: dy };
           state.settling = false;
         } else {

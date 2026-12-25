@@ -234,7 +234,11 @@
       const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
       const resolvedAbout = (analysis?.intent?.arguments || []).find(item =>
         item?.role === "about" && typeof item.value === "string" && item.value.trim()
-      )?.value || "";
+      )?.value
+        || analysis?.semanticRoles?.find(item =>
+          item?.role === "topic" && typeof item.lemma === "string" && item.lemma.trim()
+        )?.lemma
+        || "";
       const semanticDialogueHistory = Array.isArray(dialogueContext.semanticHistory)
         ? dialogueContext.semanticHistory.slice(-8) : [];
       const semanticDialogueSummary = semanticDialogueHistory.map(item => {

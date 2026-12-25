@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 12,
+  "version": 13,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -486,6 +486,65 @@
       "category": "V2",
       "aspect": "imperfective",
       "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "собирать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "увидеть",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "найти",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "открыть",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
+    },
+    {
+      "lemma": "передать",
+      "category": "V3",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "recipient",
+          "case": "dative"
+        },
         {
           "role": "object",
           "case": "accusative"

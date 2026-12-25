@@ -48,7 +48,7 @@ const semanticExpectations = {
   "lexical-03": { speechAct: "Statement", roles: [["subject", "исследователь"], ["predicate", "найти"], ["object", "предмет"]] },
   "syntax-01": { speechAct: "Statement", roles: [["subject", "робот"], ["predicate", "добывать"], ["object", "кристалл"]] },
   "syntax-02": { speechAct: "Statement", roles: [["subject", "исследователь"], ["predicate", "увидеть"], ["object", "маяк"], ["location", "берег"]] },
-  "syntax-03": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "остановиться"], ["location", "скала"]] },
+  "syntax-03": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "остановиться"], ["reason", "почему"], ["location", "скала"]] },
   "questions-01": { speechAct: "Question", roles: [["subject", "ты"], ["predicate", "знать"], ["topic", "маяк"]] },
   "questions-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "находиться"], ["location", "где"]] },
   "questions-03": { speechAct: "Question", roles: [["subject", "корабль"], ["predicate", "использовать"], ["object", "маяк"]] },

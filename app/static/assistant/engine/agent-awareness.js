@@ -483,7 +483,6 @@
     });
     thoughts.push(thought);
     while (thoughts.length > MAX_THOUGHTS) thoughts.shift();
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-thought", { detail: thought }));
     return thought;
   }
 

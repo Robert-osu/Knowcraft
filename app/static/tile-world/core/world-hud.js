@@ -6,24 +6,6 @@
     progressRingImage.src = "/static/worlds/2d/ui/progress-cyrcle.png";
     const profileImage = new Image();
     profileImage.src = "/static/worlds/2d/ui/profile/profile-full.png";
-    let characterProgress = null;
-
-    async function loadCharacterProgress() {
-      try {
-        const response = await fetch("/api/game/character");
-        if (!response.ok) throw new Error("Не удалось загрузить опыт персонажа");
-        characterProgress = await response.json();
-      } catch (error) {
-        console.error("[World HUD] Character progress load failed:", error);
-      }
-    }
-
-    loadCharacterProgress();
-    window.addEventListener("knowcraft:achievements-unlocked", loadCharacterProgress);
-    window.addEventListener("knowcraft:character-progress-updated", event => {
-      if (event.detail) characterProgress = event.detail;
-    });
-
     function drawMiningProgressRing(context, centerX, centerY, progress) {
       const imageSize = 50;
       const outerRadius = 24.5;
@@ -127,121 +109,22 @@
       context.restore();
     }
 
-    function drawPlayerProfile(context, state) {
+    function drawPlayerProfile(context) {
       if (!profileImage.complete || profileImage.naturalWidth <= 0) return;
 
-      const player = state.player || {};
-      const currentHp = Number(player.hp ?? player.health ?? player.currentHp);
-      const maximumHp = Number(player.maxHp ?? player.maxHealth ?? player.max_hp);
-      const hp = Number.isFinite(currentHp) && Number.isFinite(maximumHp) && maximumHp > 0
-        ? Math.max(0, Math.min(1, currentHp / maximumHp))
-        : 1;
-      const currentEnergy = Number(player.energy ?? player.currentEnergy ?? player.stamina ?? player.currentStamina);
-      const maximumEnergy = Number(player.maxEnergy ?? player.max_energy ?? player.maxStamina ?? player.max_stamina);
-      const energy = Number.isFinite(currentEnergy) && Number.isFinite(maximumEnergy) && maximumEnergy > 0
-        ? Math.max(0, Math.min(1, currentEnergy / maximumEnergy))
-        : 1;
-      const progress = characterProgress || state.character || {};
-      const level = Math.max(1, Math.floor(Number(progress.level ?? player.level ?? state.level) || 1));
-      const currentXp = Number(progress.current_xp ?? player.experience ?? player.xp ?? player.currentXp ?? state.experience ?? state.xp);
-      const requiredXp = Number(progress.required_xp ?? player.experienceToNextLevel ?? player.xpToNextLevel ?? player.nextLevelXp ?? state.experienceToNextLevel ?? state.xpToNextLevel);
-      const xp = Number.isFinite(currentXp) && Number.isFinite(requiredXp) && requiredXp > 0
-        ? Math.max(0, Math.min(1, currentXp / requiredXp))
-        : 0;
       const x = 10;
       const y = 10;
       const width = 330;
       const height = width * profileImage.naturalHeight / profileImage.naturalWidth;
 
-      context.save();
       context.drawImage(profileImage, x, y, width, height);
-
-      const barX = x + width * 0.53;
-      const barWidth = width * 0.40;
-      const barHeight = Math.max(5, height * 0.13);
-
-      // HP: upper-right slot in the profile artwork.
-      const hpY = y + height * 0.22;
-      context.fillStyle = "rgba(255, 255, 255, .16)";
-      context.beginPath();
-      context.roundRect(barX, hpY, barWidth, barHeight, 99);
-      context.fill();
-      if (hp > 0) {
-        const hpGradient = context.createLinearGradient(barX, hpY, barX + barWidth, hpY);
-        hpGradient.addColorStop(0, "#b51f35");
-        hpGradient.addColorStop(1, "#ff5268");
-        context.fillStyle = hpGradient;
-        context.beginPath();
-        context.roundRect(barX, hpY, barWidth * hp, barHeight, 99);
-        context.fill();
-      }
-
-      // Heart icon to the left of the HP bar.
-      context.save();
-      context.translate(barX - 11, hpY + barHeight / 2);
-      context.fillStyle = "#ff5268";
-      context.beginPath();
-      context.moveTo(0, 6);
-      context.bezierCurveTo(-2, 4, -7, 0, -7, -3);
-      context.bezierCurveTo(-7, -7, -2, -8, 0, -4);
-      context.bezierCurveTo(2, -8, 7, -7, 7, -3);
-      context.bezierCurveTo(7, 0, 2, 4, 0, 6);
-      context.fill();
-      context.restore();
-
-      // Level number: small lower-left window.
-      context.fillStyle = "#eaf8ff";
-      context.font = "700 19.5px Roboto, Arial, sans-serif";
-      context.textAlign = "center";
-      context.textBaseline = "middle";
-      context.fillText(String(level), x + width * 0.07, y + height * 0.85);
-
-      // Energy: directly below the HP bar.
-      const energyY = y + height * 0.40;
-      context.fillStyle = "rgba(255, 255, 255, .16)";
-      context.beginPath();
-      context.roundRect(barX, energyY, barWidth, barHeight, 99);
-      context.fill();
-      if (energy > 0) {
-        const energyGradient = context.createLinearGradient(barX, energyY, barX + barWidth, energyY);
-        energyGradient.addColorStop(0, "#a87918");
-        energyGradient.addColorStop(1, "#f5d35e");
-        context.fillStyle = energyGradient;
-        context.beginPath();
-        context.roundRect(barX, energyY, barWidth * energy, barHeight, 99);
-        context.fill();
-      }
-
-      // Energy icon to the left of the energy bar.
-      context.save();
-      context.translate(barX - 11, energyY + barHeight / 2);
-      context.fillStyle = "#f5d35e";
-      context.beginPath();
-      context.moveTo(1, -8);
-      context.lineTo(-5, 1);
-      context.lineTo(-1, 1);
-      context.lineTo(-3, 8);
-      context.lineTo(5, -2);
-      context.lineTo(1, -2);
-      context.closePath();
-      context.fill();
-      context.restore();
-
-      // Character XP: shown as text instead of a progress bar.
-      context.fillStyle = "#59e5ff";
-      context.font = "700 17px Roboto, Arial, sans-serif";
-      context.textAlign = "left";
-      context.textBaseline = "middle";
-      const xpLabel = `Опыт: ${Number.isFinite(currentXp) ? Math.max(0, Math.floor(currentXp)) : 0}/${Number.isFinite(requiredXp) && requiredXp > 0 ? Math.floor(requiredXp) : 10}`;
-      context.fillText(xpLabel, barX - 26, y + height * 0.82 - 4);
-      context.restore();
     }
 
     function render(context, width, height, state) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
 
-      drawPlayerProfile(context, state);
+      drawPlayerProfile(context);
 
       const tileX = Math.floor(state.player.x / state.tileSize);
       const tileY = Math.floor(state.player.y / state.tileSize);

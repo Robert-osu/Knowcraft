@@ -125,52 +125,14 @@
         let nextX = startX + dx * travel;
         let nextY = startY + dy * travel;
         const navigation = state.tileWorld?.navigation;
-
-        if (navigation) {
-          const tileX = Math.floor(startX / tileSize);
-          const tileY = Math.floor(startY / tileSize);
-          const centerX = tileX * tileSize + tileSize / 2;
-          const centerY = tileY * tileSize + tileSize / 2;
-          const dirX = Math.sign(dx);
-          const dirY = Math.sign(dy);
-          const walkable = (x, y) => navigation.isTileWalkable(x, y);
-          const blockedX = dirX !== 0 && !walkable(tileX + dirX, tileY);
-          const blockedY = dirY !== 0 && !walkable(tileX, tileY + dirY);
-          const blockedLeft = !walkable(tileX - 1, tileY);
-          const blockedRight = !walkable(tileX + 1, tileY);
-          const blockedAbove = !walkable(tileX, tileY - 1);
-          const blockedBelow = !walkable(tileX, tileY + 1);
-          const offsetToward = (position, center, side) =>
-            side < 0 ? position < center - 0.75 : position > center + 0.75;
-
-          // Preserve the original center-to-obstacle clearance. A blocked
-          // neighboring tile constrains the normal component at the center
-          // of the current free tile, while the tangent component remains free.
-          const sideBlocksX = dirY !== 0 && (
-            (blockedLeft && offsetToward(startX, centerX, -1)) ||
-            (blockedRight && offsetToward(startX, centerX, 1)) ||
-            (!walkable(tileX - 1, tileY + dirY) && offsetToward(startX, centerX, -1)) ||
-            (!walkable(tileX + 1, tileY + dirY) && offsetToward(startX, centerX, 1))
-          );
-          const sideBlocksY = dirX !== 0 && (
-            (blockedAbove && offsetToward(startY, centerY, -1)) ||
-            (blockedBelow && offsetToward(startY, centerY, 1)) ||
-            (!walkable(tileX + dirX, tileY - 1) && offsetToward(startY, centerY, -1)) ||
-            (!walkable(tileX + dirX, tileY + 1) && offsetToward(startY, centerY, 1))
-          );
-
-          // Clamp only the component moving toward the obstacle. Do not
-          // assign the coordinate to the tile center: that would teleport
-          // the robot sideways and create the visible magnetic snap.
-          if (blockedX || sideBlocksY) {
-            if (dirX > 0) nextX = Math.min(nextX, centerX);
-            else if (dirX < 0) nextX = Math.max(nextX, centerX);
+        const isPositionWalkable = (x, y) => {
+          if (typeof navigation?.isPositionWalkable === "function") {
+            return navigation.isPositionWalkable(x, y);
           }
-          if (blockedY || sideBlocksX) {
-            if (dirY > 0) nextY = Math.min(nextY, centerY);
-            else if (dirY < 0) nextY = Math.max(nextY, centerY);
-          }
-        }
+          return !navigation || navigation.isTileWalkable(
+            Math.floor(x / tileSize), Math.floor(y / tileSize)
+          );
+        };
 
         const sampleStep = Math.max(1, tileSize / 8);
         const sampleCount = Math.max(1, Math.ceil(Math.hypot(nextX - startX, nextY - startY) / sampleStep));
@@ -182,23 +144,15 @@
           const progress = sample / sampleCount;
           const candidateX = startX + (nextX - startX) * progress;
           const candidateY = startY + (nextY - startY) * progress;
-          const currentTileX = Math.floor(safeX / tileSize);
-          const currentTileY = Math.floor(safeY / tileSize);
-          const candidateTileX = Math.floor(candidateX / tileSize);
-          const candidateTileY = Math.floor(candidateY / tileSize);
-
-          if (!navigation || (candidateTileX === currentTileX && candidateTileY === currentTileY) ||
-              navigation.isTileWalkable(candidateTileX, candidateTileY)) {
+          if (!navigation || isPositionWalkable(candidateX, candidateY)) {
             safeX = candidateX;
             safeY = candidateY;
             continue;
           }
 
           collided = true;
-          const canX = candidateTileX === currentTileX ||
-            navigation.isTileWalkable(candidateTileX, currentTileY);
-          const canY = candidateTileY === currentTileY ||
-            navigation.isTileWalkable(currentTileX, candidateTileY);
+          const canX = isPositionWalkable(candidateX, safeY);
+          const canY = isPositionWalkable(safeX, candidateY);
 
           // Project the remaining step onto a free axis. Keep the other
           // coordinate exactly where it is; never snap it to a tile center.

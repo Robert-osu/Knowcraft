@@ -34,7 +34,8 @@
       let addedObstacle = false;
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
-          if (!tileWorld.map.getTile(x, y, "ground")) {
+          const existingGround = tileWorld.map.getTile(x, y, "ground");
+          if (!existingGround) {
             const tileId = tileIdFor(x, y);
             tileWorld.map.setTile(x, y, tileId, "ground");
             if (tileId === "stone-cliff") addedObstacle = true;
@@ -45,6 +46,12 @@
               tileWorld.map.setTile(x, y, resourceId, "resources");
               addedObstacle = true;
             }
+          }
+          // Reconcile maps generated before the crystal-base rule: a rock may
+          // already occupy one of the two foundation cells.
+          if (isCrystalBaseCell(x, y) && existingGround?.tileId === "stone-cliff") {
+            tileWorld.map.setTile(x, y, "earth", "ground");
+            addedObstacle = true;
           }
         }
       }

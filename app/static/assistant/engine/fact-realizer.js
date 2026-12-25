@@ -175,9 +175,15 @@
     const facts = (entry?.atomicFacts || []).filter(fact =>
       fact && typeof fact.predicate === "string" && typeof fact.object === "string" && fact.object.trim()
     );
-    if (!facts.length) return "";
-    return "В записи найдены отдельные неподтверждённые утверждения:\\n"
-      + facts.map(fact => "• " + fact.predicate + ": " + fact.object.trim()).join("\\n");
+    if (facts.length) {
+      return "В записи найдены отдельные неподтверждённые утверждения:\\n"
+        + facts.map(fact => "• " + fact.predicate + ": " + fact.object.trim()).join("\\n");
+    }
+    const answer = String(entry?.answer || "").trim();
+    if (!answer) return "";
+    const sourceType = (entry?.sources || []).some(source => source?.type === "preloaded_knowledge")
+      ? "заранее внесённой записи" : "записи базы знаний";
+    return "В " + sourceType + " есть неподтверждённые сведения: " + answer;
   }
 
   async function realizePhrase(parts) {

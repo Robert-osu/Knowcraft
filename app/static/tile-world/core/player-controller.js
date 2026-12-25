@@ -136,14 +136,30 @@
           );
           const blockedDiagonal = directionX !== 0 && directionY !== 0
             && !navigation.isTileWalkable(currentTileX + directionX, currentTileY + directionY);
+          // A blocked tile beside the lane also constrains travel along the
+          // lane: when moving vertically next to a wall/rock, settle at the
+          // current tile's center instead of sliding past its side. Apply the
+          // symmetric rule to horizontal travel beside obstacles above/below.
+          const blockedSideX = directionY !== 0 && (
+            !navigation.isTileWalkable(currentTileX - 1, currentTileY) ||
+            !navigation.isTileWalkable(currentTileX + 1, currentTileY)
+          );
+          const blockedSideY = directionX !== 0 && (
+            !navigation.isTileWalkable(currentTileX, currentTileY - 1) ||
+            !navigation.isTileWalkable(currentTileX, currentTileY + 1)
+          );
 
           if (blockedX || blockedDiagonal) {
             if (directionX > 0) nextX = Math.min(nextX, centerX);
             else if (directionX < 0) nextX = Math.max(nextX, centerX);
           }
-          if (blockedY || blockedDiagonal) {
+          if (blockedY || blockedDiagonal || blockedSideX) {
             if (directionY > 0) nextY = Math.min(nextY, centerY);
             else if (directionY < 0) nextY = Math.max(nextY, centerY);
+          }
+          if (blockedSideY) {
+            if (directionX > 0) nextX = Math.min(nextX, centerX);
+            else if (directionX < 0) nextX = Math.max(nextX, centerX);
           }
         }
 

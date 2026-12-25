@@ -29,7 +29,7 @@ const definitions = [
   {
     id: "crystal-cluster",
     name: "Кристаллы",
-    description: "Скопление многогранных кристаллов на каменном основании. Занимает область 2 × 2 тайла и не позволяет пройти сквозь неё.",
+    description: "Скопление многогранных кристаллов на каменном основании. Верхний ряд проходим, нижний ряд блокирует движение и доступен для добычи.",
     category: "resource",
     texture: {
       src: "/static/worlds/2d/porod/crystalls/Crystal Destruction Stages Grid.png",
@@ -42,6 +42,10 @@ const definitions = [
       height: 64,
       offsetY: 0,
       footprint: { width: 2, height: 2 },
+      collisionGrid: [
+        [false, false],
+        [true, true]
+      ],
       spriteSheet: { columns: 4, rows: 8 }
     },
     properties: {

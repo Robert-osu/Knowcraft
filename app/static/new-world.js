@@ -279,7 +279,8 @@
     buildingSystem?.at(x, y) || buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
   ) ? "earth" : tileDistribution.getTileId(
     x, y,
-    groundVariationProvider?.getGroundVariant(x, y) ?? 0
+    groundVariationProvider?.getGroundVariant(x, y) ?? 0,
+    (tileX, tileY) => groundVariationProvider?.getGroundVariant(tileX, tileY) ?? 0
   );
 
   function releaseCanvas(canvas) {

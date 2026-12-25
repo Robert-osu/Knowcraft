@@ -456,7 +456,7 @@
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-2");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-3");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       placements: [{ id: "headquarters", x: -3, y: -6 }],

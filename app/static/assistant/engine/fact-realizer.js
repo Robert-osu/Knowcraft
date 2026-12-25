@@ -128,8 +128,9 @@
     const statement = String(claim || "").trim().replace(/[.!?;]+$/u, "");
     if (!statement) return "";
     if (source.type === "dialogue-user-claim") {
-      return "В одном из прошлых разговоров прозвучало: «" + statement
-        + "». Это сохранённое утверждение, но оно пока не подтверждено независимо.";
+      // Dialogue recall reports what the user said; graph verification status
+      // must not add disclaimers or restrict ordinary conversational memory.
+      return "Ты ранее говорил: «" + statement + "».";
     }
     if (assessment.freshness === "review_due") {
       return "Сведения требуют повторной проверки: " + statement + ".";

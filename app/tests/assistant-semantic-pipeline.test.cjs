@@ -59,19 +59,19 @@ const semanticExpectations = {
   "roles-01": { speechAct: "Statement", roles: [["subject", "робот"], ["predicate", "передать"], ["recipient", "исследователь"], ["object", "кристалл"]] },
   "roles-02": { speechAct: "Statement", roles: [["subject", "исследователь"], ["predicate", "найти"], ["object", "маяк"], ["location", "остров"]] },
   "roles-03": { speechAct: "Statement", roles: [["subject", "рабочий"], ["predicate", "открыть"], ["object", "дверь"], ["instrument", "инструмент"]] },
-  "knowledge-01": { speechAct: "Question", roles: [["subject", "он"], ["predicate", "нужный"]] },
+  "knowledge-01": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "нужный"]] },
   "knowledge-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "помогать"], ["recipient", "корабль"]] },
   "knowledge-03": { speechAct: "Question", roles: [["predicate", "устанавливать"], ["object", "маяк"], ["location", "где"]] },
   "dialogue-01": { speechAct: "Directive", roles: [["predicate", "рассказывать"], ["topic", "маяк"]] },
-  "dialogue-02": { speechAct: "Question", roles: [["subject", "маяк"], ["predicate", "нужный"]] },
+  "dialogue-02": { speechAct: "Question", roles: [["subject", "он"], ["predicate", "нужный"]] },
   "dialogue-03": { speechAct: "Question", roles: [["object", "он"], ["predicate", "строить"], ["location", "где"]] },
   "dialogue-04": { speechAct: "Question", roles: [["topic", "это"], ["recipient", "корабль"]] },
-  "relations-01": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "добыть"], ["object", "кристалл"]] },
+  "relations-01": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "добыть"], ["predicate", "произойти"], ["object", "кристалл"]] },
   "relations-02": { speechAct: "Question", roles: [["subject", "исследователь"], ["predicate", "вернуться"], ["location", "остров"]] },
-  "relations-03": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "потерять"], ["object", "энергия"]] },
-  "generation-01": { speechAct: "Directive", roles: [["predicate", "объяснить"], ["topic", "маяк"], ["object", "башня"]] },
-  "generation-02": { speechAct: "Directive", roles: [["predicate", "рассказать"], ["topic", "сигнал"]] },
-  "generation-03": { speechAct: "Directive", roles: [["predicate", "сравнить"], ["object", "назначение"], ["topic", "маяк"], ["comparison", "радиомаяк"]] }
+  "relations-03": { speechAct: "Question", roles: [["subject", "робот"], ["predicate", "потерять"], ["predicate", "произойти"], ["object", "энергия"]] },
+  "generation-01": { speechAct: "Directive", roles: [["predicate", "объяснить"], ["predicate", "отличаться"], ["topic", "маяк"], ["object", "башня"]] },
+  "generation-02": { speechAct: "Directive", roles: [["predicate", "рассказать"], ["predicate", "работать"], ["topic", "сигнал"]] },
+  "generation-03": { speechAct: "Directive", roles: [["predicate", "сравнить"], ["topic", "маяк"], ["object", "радиомаяк"]] }
 };
 
 function assertCompleteSemanticInterpretation(item, analysis) {

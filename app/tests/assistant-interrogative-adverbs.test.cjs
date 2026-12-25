@@ -149,6 +149,37 @@ test("вопросительные наречия согласованы меж�
   }
 });
 
+
+test("вопросительные наречия доходят до лексического конверта полного вопроса", async () => {
+  const assistant = await createRuntime();
+  const examples = [
+    { prompt: "Где находится маяк?", lemma: "где" },
+    { prompt: "Почему исследователь вернулся на остров?", lemma: "почему" },
+    { prompt: "Куда движется робот?", lemma: "куда" },
+    { prompt: "Откуда пришёл исследователь?", lemma: "откуда" },
+    { prompt: "Когда исследователь вернулся на остров?", lemma: "когда" }
+  ];
+
+  for (const [index, item] of examples.entries()) {
+    const analysis = await assistant.semanticCore.analyze(item.prompt, {
+      turnId: "interrogative-adverb-" + index,
+      includeLattice: false
+    });
+    const token = (analysis.lexical?.tokens || []).find(candidate =>
+      String(candidate.normalized || candidate.surface || candidate.text || "")
+        .toLocaleLowerCase("ru") === item.lemma
+    );
+    assert.ok(token, "в лексическом конверте отсутствует токен «" + item.lemma + "» для: " + item.prompt);
+    assert.notEqual(token.unknown, true,
+      "вопросительное наречие осталось неизвестным в полном вопросе: " + item.prompt);
+    const readings = token.candidates || token.readings || [];
+    assert.ok(readings.some(reading => reading.partOfSpeech === "adverb"
+      && reading.lemma === item.lemma),
+      "полный семантический конверт потерял наречное чтение «" + item.lemma + "»: "
+        + JSON.stringify(readings));
+  }
+});
+
 test("вопросительные наречия распознаются с заглавной буквы в начале вопроса", async () => {
   const assistant = await createRuntime();
   for (const [surface, lemma] of [["Где", "где"], ["Почему", "почему"]]) {

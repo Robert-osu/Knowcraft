@@ -2747,6 +2747,3 @@ body.interface-hidden .sidebar-utility-actions > :not(#interface-visibility-togg
 
 
 
-
-/* Hide the assistant's background-work results panel. */
-.knowcraft-assistant-thought-panel { display: none !important; }

@@ -906,6 +906,17 @@ function bindTaskPrompt(turn, act) {
         candidates.push({ text: clause, timestamp: turn.timestamp });
       }
     }
+    // Preserve short questions, commands, hypotheses and incomplete utterances
+    // from the full semantic archive in conversation summaries as dialogue,
+    // without reclassifying them as factual claims.
+    const semanticHistory = buildSemanticHistory(16);
+    semanticHistory.forEach((item, index) => {
+      const value = String(item.text || "").trim();
+      const normalized = normalize(value);
+      if (!normalized || seen.has(normalized)) return;
+      seen.add(normalized);
+      candidates.push({ text: value, timestamp: sequence - semanticHistory.length + index });
+    });
     const recentFacts = [...facts.values()].slice(-8);
     const factGroups = [
       { kind: "goal", label: "Ты хочешь" },
@@ -944,6 +955,7 @@ function bindTaskPrompt(turn, act) {
       topic: currentTopic,
       persistenceAvailable,
       essence: summarizeDialogue(),
+      semanticHistory: buildSemanticHistory(16),
       facts: [...facts.values()].slice(-8)
     };
   }

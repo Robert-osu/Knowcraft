@@ -4,122 +4,259 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
+const { webcrypto } = require("node:crypto");
 
-const root = path.resolve(__dirname, "../..");
-const read = (relative) => fs.readFileSync(path.join(root, relative), "utf8");
+const rootPath = path.resolve(__dirname, "../..");
 
 const cases = [
   { id: "lexical-01", area: "lexical", prompt: "Что такое маяк?" },
   { id: "lexical-02", area: "lexical", prompt: "Робот собирает кристаллы." },
   { id: "lexical-03", area: "lexical", prompt: "Вчера исследователь нашёл необычный предмет." },
-
   { id: "syntax-01", area: "syntax", prompt: "Робот добывает кристалл." },
   { id: "syntax-02", area: "syntax", prompt: "Исследователь увидел маяк у берега." },
   { id: "syntax-03", area: "syntax", prompt: "Почему робот остановился возле скалы?" },
-
   { id: "questions-01", area: "questions", prompt: "Знаешь о маяке?" },
   { id: "questions-02", area: "questions", prompt: "Где находится маяк?" },
   { id: "questions-03", area: "questions", prompt: "Почему корабли используют маяки?" },
   { id: "questions-04", area: "questions", prompt: "О чём рассказывает исследователь?" },
-
   { id: "negation-01", area: "negation", prompt: "Робот не добывает кристалл." },
   { id: "negation-02", area: "negation", prompt: "Почему маяк не работает?" },
   { id: "negation-03", area: "negation", prompt: "Разве исследователь не видел маяк?" },
-
   { id: "roles-01", area: "semantic-roles", prompt: "Робот передал исследователю кристалл." },
   { id: "roles-02", area: "semantic-roles", prompt: "Исследователь нашёл маяк на острове." },
   { id: "roles-03", area: "semantic-roles", prompt: "Рабочий открыл дверь инструментом." },
-
   { id: "knowledge-01", area: "knowledge", prompt: "Для чего нужен маяк?" },
   { id: "knowledge-02", area: "knowledge", prompt: "Как маяк помогает кораблям?" },
   { id: "knowledge-03", area: "knowledge", prompt: "Где обычно устанавливают маяки?" },
-
   { id: "dialogue-01", area: "dialogue-memory", prompt: "Что такое маяк?" },
   { id: "dialogue-02", area: "dialogue-memory", prompt: "Для чего он нужен?" },
   { id: "dialogue-03", area: "dialogue-memory", prompt: "А где его обычно строят?" },
   { id: "dialogue-04", area: "dialogue-memory", prompt: "Почему это важно для кораблей?" },
-
   { id: "relations-01", area: "temporal-causal", prompt: "Что произошло после того, как робот добыл кристалл?" },
   { id: "relations-02", area: "temporal-causal", prompt: "Почему исследователь вернулся на остров?" },
   { id: "relations-03", area: "temporal-causal", prompt: "Если робот потеряет энергию, что произойдёт?" },
-
   { id: "generation-01", area: "response-generation", prompt: "Объясни, чем маяк отличается от обычной башни." },
   { id: "generation-02", area: "response-generation", prompt: "Расскажи, как работает навигационный сигнал." },
   { id: "generation-03", area: "response-generation", prompt: "Сравни назначение маяка и радиомаяка." }
 ];
 
-const byPath = {
-  registry: "app/static/assistant/assistant-module-registry.js",
-  semanticCore: "app/static/assistant/engine/semantic-core.js",
-  questionParser: "app/static/assistant/engine/syntax-question-parser.js",
-  runtime: "app/static/assistant/assistant-conversation-turn-runtime.js",
-  responsePlanner: "app/static/assistant/engine/response-planner.js",
-  responseRealizer: "app/static/assistant/engine/response-realizer.js",
-  syntaxParser: "app/static/assistant/engine/syntax-parser.js"
-};
-
-test("corpus contains distinct, non-empty prompts with stable unique ids", () => {
-  assert.equal(cases.length, 29);
-  assert.equal(new Set(cases.map(item => item.id)).size, cases.length);
-  assert.equal(new Set(cases.map(item => item.prompt.trim())).size, cases.length);
-  for (const item of cases) {
-    assert.ok(item.prompt.trim(), item.id + " has an empty prompt");
-    assert.ok(item.area, item.id + " has no target area");
+class EventHub {
+  constructor() { this.listeners = new Map(); }
+  addEventListener(type, listener, options = {}) {
+    const entries = this.listeners.get(type) || [];
+    entries.push({ listener, once: Boolean(options.once) });
+    this.listeners.set(type, entries);
   }
-});
+  removeEventListener(type, listener) {
+    this.listeners.set(type, (this.listeners.get(type) || [])
+      .filter(entry => entry.listener !== listener));
+  }
+  dispatchEvent(event) {
+    event.target = this;
+    for (const entry of [...(this.listeners.get(event.type) || [])]) {
+      entry.listener.call(this, event);
+      if (entry.once) this.removeEventListener(event.type, entry.listener);
+    }
+    return true;
+  }
+}
 
-test("each requested subsystem has independent test inputs", () => {
-  const expected = [
+class TestEvent {
+  constructor(type) { this.type = type; this.detail = {}; }
+}
+class TestCustomEvent extends TestEvent {
+  constructor(type, options = {}) {
+    super(type);
+    this.detail = options.detail || {};
+  }
+}
+
+async function createAssistantRuntime() {
+  const window = new EventHub();
+  window.setTimeout = setTimeout;
+  window.clearTimeout = clearTimeout;
+  window.crypto = webcrypto;
+
+  const storage = new Map();
+  const localStorage = {
+    getItem: key => storage.has(key) ? storage.get(key) : null,
+    setItem: (key, value) => storage.set(key, String(value)),
+    removeItem: key => storage.delete(key)
+  };
+
+  async function repositoryFetch(input) {
+    const url = new URL(String(input), "http://knowcraft.test");
+    if (url.pathname.startsWith("/api/")) {
+      return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
+    }
+    const appRoot = path.join(rootPath, "app");
+    const relativePath = path.join(appRoot, url.pathname.replace(/^\//, ""));
+    if (!relativePath.startsWith(appRoot + path.sep) || !fs.existsSync(relativePath)) {
+      return { ok: false, status: 404, json: async () => ({}), text: async () => "" };
+    }
+    const body = await fs.promises.readFile(relativePath, "utf8");
+    return {
+      ok: true,
+      status: 200,
+      json: async () => JSON.parse(body),
+      text: async () => body
+    };
+  }
+
+  const document = {
+    readyState: "loading",
+    visibilityState: "visible",
+    addEventListener() {},
+    removeEventListener() {},
+    createElement: () => ({})
+  };
+  const capturedErrors = [];
+  const quietConsole = {
+    info() {}, warn() {}, debug() {},
+    error(...args) {
+      capturedErrors.push(args.map(value =>
+        value instanceof Error ? (value.stack || value.message) : String(value)
+      ).join(" "));
+    }
+  };
+  const context = {
+    window, document, localStorage,
+    Event: TestEvent, CustomEvent: TestCustomEvent,
+    fetch: repositoryFetch, console: quietConsole,
+    crypto: webcrypto, performance, setTimeout, clearTimeout,
+    queueMicrotask, URL, AbortController, TextEncoder, TextDecoder
+  };
+
+  const registryPath = path.join(rootPath, "app/static/assistant/assistant-module-registry.js");
+  const registrySource = fs.readFileSync(registryPath, "utf8");
+  const engineScripts = [...registrySource.matchAll(
+    /\["[^"]+",\s*"engine\/([^"]+?)(?:\?v=[^"]+)?",\s*"[^"]+"\]/g
+  )].map(([, filename]) => filename).filter(filename => filename !== "work-scheduler.js");
+
+  assert.ok(engineScripts.includes("morphology-lexicon.js"),
+    "manifest must include the real morphology lexicon");
+  for (const filename of engineScripts) {
+    const fullPath = path.join(rootPath, "app/static/assistant/engine", filename);
+    assert.ok(fs.existsSync(fullPath), "manifest module is missing: " + filename);
+    vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {
+      filename: "assistant/engine/" + filename
+    });
+  }
+
+  vm.runInNewContext(
+    fs.readFileSync(path.join(rootPath, "app/static/assistant/assistant.js"), "utf8"),
+    context,
+    { filename: "assistant.js" }
+  );
+
+  const assistant = window.KnowcraftAssistant;
+  await assistant.gfRglAdapterReady;
+  await assistant.conversationMemory.ready;
+
+  assert.ok(assistant.morphologyEngine?.analyzeSentence,
+    "real morphology engine did not initialize");
+  assert.ok(assistant.syntaxParser?.parse,
+    "real syntax parser did not initialize");
+  assert.ok(assistant.semanticCore?.analyze,
+    "real semantic core did not initialize");
+
+  let parserCalls = 0;
+  const realParse = assistant.syntaxParser.parse.bind(assistant.syntaxParser);
+  assistant.syntaxParser = Object.freeze({
+    ...assistant.syntaxParser,
+    async parse(...args) {
+      parserCalls += 1;
+      return realParse(...args);
+    }
+  });
+
+  return { assistant, parserCalls: () => parserCalls, capturedErrors };
+}
+
+test("29 исходных запросов проходят реальные этапы семантического ядра до генерации ответа", async t => {
+  assert.equal(cases.length, 29, "количество кейсов должно соответствовать самому корпусу");
+  assert.equal(new Set(cases.map(item => item.id)).size, cases.length,
+    "идентификаторы кейсов должны быть уникальны");
+  assert.equal(new Set(cases.map(item => item.prompt)).size, cases.length,
+    "каждый кейс должен содержать отдельный исходный запрос");
+
+  const { assistant, parserCalls, capturedErrors } = await createAssistantRuntime();
+  const areaResults = new Map();
+
+  for (const item of cases) {
+    await t.test(item.id + " [" + item.area + "]", async () => {
+      const parserCallsBefore = parserCalls();
+      const analysis = await assistant.semanticCore.analyze(item.prompt, {
+        turnId: "semantic-corpus-" + item.id,
+        includeLattice: false
+      });
+
+      assert.equal(analysis.schema, "knowcraft.semantic-analysis",
+        "semantic-core должен вернуть контракт SemanticAnalysis");
+      assert.equal(analysis.source?.text, item.prompt,
+        "текст запроса нельзя перефразовывать или подменять");
+      assert.equal(analysis.source?.origin, "corrected-message");
+      assert.equal(analysis.message?.schema, "knowcraft.semantic-message",
+        "SemanticMessage должен быть построен");
+      assert.equal(analysis.message?.source?.text, item.prompt,
+        "SemanticMessage должен сохранить тот же исправленный текст");
+
+      assert.ok(Array.isArray(analysis.lexical?.tokens) && analysis.lexical.tokens.length > 0,
+        "реальный морфологический анализ должен вернуть токены");
+      assert.equal(analysis.lexical.tokenCount, analysis.lexical.tokens.length,
+        "tokenCount должен совпадать с числом лексических токенов");
+
+      assert.ok(parserCalls() > parserCallsBefore,
+        "для запроса не был вызван зарегистрированный production syntaxParser");
+      assert.ok(analysis.syntax && typeof analysis.syntax === "object",
+        "semantic-core должен вернуть результат синтаксического этапа");
+      assert.ok(["built", "partial", "unparsed", "unsupported"].includes(analysis.syntax.status),
+        "синтаксический этап должен явно сообщить статус, а не пропустить его");
+      assert.ok(Array.isArray(analysis.syntax.parses),
+        "синтаксический результат должен содержать массив альтернатив разбора");
+      assert.ok(Array.isArray(analysis.syntax.diagnostics),
+        "синтаксический результат должен содержать диагностику");
+
+      assert.ok(Array.isArray(analysis.semanticRoles),
+        "семантический этап должен вернуть массив ролей");
+      assert.ok(analysis.discourse && typeof analysis.discourse.speechAct === "string",
+        "дискурсивный этап должен определить речевой акт или явно обозначить его тип");
+      assert.ok(analysis.intent && typeof analysis.intent === "object",
+        "семантический этап должен вернуть структуру намерения");
+
+      const previous = areaResults.get(item.area) || 0;
+      areaResults.set(item.area, previous + 1);
+
+      t.diagnostic(JSON.stringify({
+        id: item.id,
+        area: item.area,
+        lexicalStatus: analysis.lexical.status,
+        tokens: analysis.lexical.tokens.length,
+        syntaxStatus: analysis.syntax.status,
+        parseCount: analysis.syntax.parses.length,
+        syntaxDiagnostics: analysis.syntax.diagnostics,
+        speechAct: analysis.discourse.speechAct,
+        intent: analysis.intent.action || null,
+        semanticRoleCount: analysis.semanticRoles.length
+      }));
+    });
+  }
+
+  const expectedAreas = [
     "lexical", "syntax", "questions", "negation", "semantic-roles",
     "knowledge", "dialogue-memory", "temporal-causal", "response-generation"
   ];
-  for (const area of expected) {
-    assert.ok(cases.some(item => item.area === area), "Missing test area: " + area);
+  for (const area of expectedAreas) {
+    assert.ok(areaResults.has(area), "корпус не проверил область: " + area);
   }
-  assert.ok(cases.filter(item => item.area === "questions").length >= 4);
-  assert.ok(cases.filter(item => item.area === "dialogue-memory").length >= 4);
+
+  assert.deepEqual(capturedErrors, [],
+    "во время выполнения реальных модулей возникли ошибки: " + capturedErrors.join("\n"));
+
+  // This suite intentionally stops at the semantic-analysis boundary. It does
+  // not fabricate a response; response planning and realization are exercised
+  // by tests/assistant-dialogue.integration.test.cjs.
 });
 
-test("semantic core consumes corrected text and runs lexical plus syntax stages", () => {
-  const source = read(byPath.semanticCore);
-  assert.match(source, /async function analyze\(correctedText, options = \{\}\)/);
-  assert.match(source, /analyzeSentence\(text,\s*\{\s*parse:\s*true\s*\}\)/);
-  assert.match(source, /semanticSyntaxIntegration\.resolve\(/);
-  assert.match(source, /schema:\s*"knowcraft\.semantic-analysis"/);
-  assert.match(source, /source:\s*\{\s*text,\s*origin:\s*"corrected-message"\s*\}/);
-});
-
-test("question parser and general syntax parser are registered in the runtime manifest", () => {
-  const registry = read(byPath.registry);
-  assert.match(registry, /\["syntax-question-parser",\s*"engine\/syntax-question-parser\.js/);
-  assert.match(registry, /\["syntax-parser",\s*"engine\/syntax-parser\.js/);
-  assert.match(read(byPath.questionParser), /parseWhQuestion/);
-  assert.match(read(byPath.syntaxParser), /parse/);
-});
-
-test("turn runtime stores the complete semantic trace before optional claim extraction", () => {
-  const source = read(byPath.runtime);
-  const recordWrite = source.indexOf("submitSemanticRecord");
-  const claimWrite = source.indexOf("submitSemanticClaims");
-  assert.ok(recordWrite >= 0, "semantic record persistence is missing");
-  assert.ok(claimWrite > recordWrite, "claim extraction must remain downstream of full-turn persistence");
-  assert.match(source, /analysis\.source\?\.text/);
-  assert.match(source, /semantic-analysis-complete/);
-});
-
-test("answer planning and realization modules are present in the registered pipeline", () => {
-  const registry = read(byPath.registry);
-  assert.match(registry, /\["response-planner",\s*"engine\/response-planner\.js/);
-  assert.match(registry, /\["response-realizer",\s*"engine\/response-realizer\.js/);
-  assert.ok(fs.existsSync(path.join(root, byPath.responsePlanner)));
-  assert.ok(fs.existsSync(path.join(root, byPath.responseRealizer)));
-});
-
-test("the previous undefined words reference is absent from question polarity parsing", () => {
-  const source = read(byPath.questionParser);
-  assert.doesNotMatch(source, /words\s*\[\s*index\s*\]/);
-  assert.match(source, /tokens\[index\]\?\.(normalized|surface)/);
-});
-
-// Exported for a future browser-backed runner; prompts are never rewritten or substituted.
 module.exports = { cases };

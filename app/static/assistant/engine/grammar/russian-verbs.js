@@ -4,7 +4,7 @@
 
   // Verb frames, valency-driven constructors and slash/complement operations.
   // Shared grammar primitives and the VP constructor are injected by the owner.
-  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=13";
+  const VALENCY_URL = "/static/assistant/knowledge/russian-verb-valency.json?v=14";
 
   root.createRussianGrammarVerbs = function createRussianGrammarVerbs({
     node, normalize, normalizeFeatures, validCase, resolveClauseRelation,

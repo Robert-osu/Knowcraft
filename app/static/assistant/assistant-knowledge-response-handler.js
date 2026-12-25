@@ -199,6 +199,60 @@
       return gap;
     }
 
+    async function realizeKnowledgeGapResponse(analysis, dialogueContext, gap) {
+      const planner = root.utterancePlanner;
+      if (typeof planner?.realizeCommunicativePlan !== "function") return null;
+      const topic = dialogueContext?.topic || analysis?.message?.context?.topic || null;
+      const plan = {
+        schema: "knowcraft.communicative-content-plan",
+        version: 1,
+        communicativeGoal: "explain-knowledge-gap",
+        responseAct: "answer",
+        sourceSpeechAct: analysis?.discourse?.speechAct || "Question",
+        context: {
+          topic,
+          hasDialogueHistory: Boolean(dialogueContext?.recent?.length
+            || dialogueContext?.semanticHistory?.length),
+          previousAssistantAct: dialogueContext?.lastAssistant?.act || null,
+          dialogue: { move: "explain-insufficient-grounding", responsePurpose: "state-knowledge-limit" }
+        },
+        content: {
+          kind: "typed-knowledge-gap-response",
+          strategy: gap?.strategy || "insufficient-grounding-follow-up",
+          focus: Array.isArray(gap?.focus) ? gap.focus.slice(0, 3) : [],
+          proposition: {
+            kind: "verbal-proposition",
+            subject: {
+              name: "я", grammaticalCase: "nominative",
+              agreement: { person: 1, number: "singular" }
+            },
+            verb: { lemma: "иметь" },
+            complements: [{
+              role: "object",
+              value: { name: "достаточные сведения" }
+            }],
+            features: { tense: "present", mood: "indicative", polarity: "negative" },
+            punctuation: "."
+          },
+          source: "knowledge-gap-analysis"
+        },
+        grounding: { status: "not-available", factIds: [], provenance: [] },
+        contextPolicy: {
+          mayPresentAsFact: false,
+          requiresUncertaintyFraming: true,
+          doNotInventFacts: true
+        }
+      };
+      try {
+        const realized = await planner.realizeCommunicativePlan(plan);
+        const text = String(realized?.text || "").trim();
+        return text ? { ...realized, plan } : null;
+      } catch (error) {
+        console.warn("[Knowcraft knowledge gap] Typed response realization failed:", error);
+        return null;
+      }
+    }
+
     async function handleSemanticKnowledgeQuestion(analysis, detail = {}) {
       const correctedText = String(analysis?.source?.text || "").trim();
       if (!correctedText) throw new TypeError("Knowledge retrieval requires corrected semantic input.");
@@ -569,6 +623,8 @@
             conversationalGap.researchExecution = { attempted: false, error: String(error?.message || error) };
           }
         }
+        const gapResponse = await realizeKnowledgeGapResponse(analysis, dialogueContext, conversationalGap);
+        if (!isCurrent()) return;
         updateDiagnostic({
           responseDecision: "knowledge_gap",
           responseDecisionReason: responsePlan.reason,
@@ -587,10 +643,17 @@
           knowledgeGapResearchExecution: conversationalGap?.researchExecution || null,
           knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || [],
           knowledgeGapRetrievedPolarityContradictions: conversationalGap?.researchExecution?.retrievedPolarityContradictions || [],
-          knowledgeGapSourceLineageGraph: conversationalGap?.researchExecution?.sourceLineageGraph || null
+          knowledgeGapSourceLineageGraph: conversationalGap?.researchExecution?.sourceLineageGraph || null,
+          knowledgeGapResponseGeneration: gapResponse ? {
+            status: "realized", method: gapResponse.generationMethod || "gf-rgl-typed-proposition"
+          } : { status: "fallback-required" }
         });
-        // A knowledge gap is diagnostic state, not a prewritten reply.
-        // Do not substitute a template when no grounded utterance was realized.
+        // A missing knowledge answer is still a dialogue turn. Prefer a typed
+        // GF/RGL realization; retain a minimal spoken fallback only if the
+        // grammar pipeline itself cannot realize the response.
+        const gapText = gapResponse?.text
+          || "Я пока не располагаю достаточными сведениями, чтобы ответить на этот вопрос.";
+        respond(gapText, { act: "answer", topic: dialogueContext?.topic || null });
         return;
       }
 

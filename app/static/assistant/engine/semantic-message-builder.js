@@ -139,17 +139,17 @@
                 const subject = roles.get("subject");
                 const predicate = roles.get("predicate");
                 const object = roles.get("object");
-                if (discourse.speechAct !== "Statement"
+                if (discourse.speechAct !== "Statement" || normalizedSemanticRoles.length !== 3
                   || !subject?.lemma || !predicate?.lemma || !object?.lemma
                   || semanticAmbiguities.length || unresolvedReferences.length) return [];
                 return [{
-                  id: "dialogue:" + String(options.turnId || "turn"),
+                  id: "dialogue:" + String(options.turnId || Date.now()),
                   kind: "semantic-relation",
                   speechAct: "assertion",
                   assertion: true,
-                  subject: subject.surface || subject.lemma,
+                  subject: subject.lemma,
                   predicate: predicate.lemma,
-                  object: object.surface || object.lemma,
+                  object: object.lemma,
                   polarity: discourse.polarity === "negative" ? "negative" : "positive",
                   evidence: { text: String(text || ""), start: 0, end: String(text || "").length }
                 }];

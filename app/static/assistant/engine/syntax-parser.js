@@ -83,6 +83,8 @@
     normalize, WH_ADVERBS, getWhPronounReadings, getWhPrepositionalReadings,
     finiteVerbReading, parseVerbFrames, agreementScore, buildVerb,
     selectTenseName, overlaps, readingHasCase: syntaxPhraseBuilder.readingHasCase,
+    projectAdverbialRoles: syntaxPhraseBuilder.projectAdverbialRoles,
+    projectInterrogativeAdverbRole: syntaxPhraseBuilder.projectInterrogativeAdverbRole,
     realizeStructure: tree => root.syntaxGenerator?.realizeStructure?.(tree)
   });
   if (!syntaxQuestionParser) throw new Error("Syntax question parser module is unavailable.");
@@ -92,7 +94,8 @@
     tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,
     selectTenseName,parseWhQuestion,getGrammar:()=>root.russianGrammar,
     getMorphology:()=>root.morphologyEngine,
-    realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree),normalize
+    realizeStructure:tree=>root.syntaxGenerator?.realizeStructure?.(tree),normalize,
+    projectAdverbialRoles:syntaxPhraseBuilder.projectAdverbialRoles
   });
   if (!syntaxSentenceParser) throw new Error("Syntax sentence parser module is unavailable.");
   const { parseSingle } = syntaxSentenceParser;

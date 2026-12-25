@@ -17,13 +17,45 @@ assert.equal(plan({
 const unverifiedDialogue = plan({
   knowledgeEvidence: { decision: "answer", confidence: 0, reason: "recalled-unverified-dialogue-claim" },
   knowledgeAnswer: {
-    text: "Непроверенное утверждение",
+    text: "В одном из прошлых разговоров прозвучало: «Непроверенное утверждение».",
     unverified: true,
-    epistemicStatus: "unverified-dialogue-claim"
-  }
+    epistemicStatus: "unverified-dialogue-claim",
+    answerPlan: {
+      type: "dialogue-claim",
+      deferredRealization: false,
+      sourceType: "dialogue-user-claim"
+    }
+  },
+  dialogueClaim: { id: "claim-1", source: { type: "dialogue-user-claim" } }
 });
-assert.equal(unverifiedDialogue.decision, "request_unverified_consent");
-assert.equal(unverifiedDialogue.answerText, "Непроверенное утверждение");
+assert.equal(unverifiedDialogue.decision, "answer");
+assert.equal(unverifiedDialogue.answerText, "В одном из прошлых разговоров прозвучало: «Непроверенное утверждение».");
+assert.equal(unverifiedDialogue.epistemicStatus, "attributed");
+
+const deferredDialogue = plan({
+  knowledgeEvidence: { decision: "answer", confidence: 0, reason: "recalled-unverified-dialogue-claim" },
+  knowledgeAnswer: {
+    text: "",
+    unverified: true,
+    epistemicStatus: "unverified-dialogue-claim",
+    factProvenance: ["claim-2"],
+    answerPlan: {
+      type: "dialogue-claim",
+      deferredRealization: true,
+      sourceType: "dialogue-user-claim"
+    }
+  },
+  dialogueClaim: { id: "claim-2", source: { type: "dialogue-user-claim" } }
+});
+assert.equal(deferredDialogue.decision, "realize");
+assert.equal(deferredDialogue.epistemicStatus, "attributed");
+
+// Unverified external knowledge entries still require explicit consent.
+const unverifiedEntry = plan({
+  entry: { verification: { status: "pending" } },
+  knowledgeEvidence: { decision: "unknown" }
+}, { unverifiedCandidate: "Запись ожидает проверки" });
+assert.equal(unverifiedEntry.decision, "request_unverified_consent");
 
 assert.equal(plan({
   entry: { verification: { status: "pending" } },

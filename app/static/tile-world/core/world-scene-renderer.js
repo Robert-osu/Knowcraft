@@ -103,9 +103,46 @@
         const drawSprite = target => {
           target.save();
           target.translate(centerX, centerY + bob);
-          target.rotate(player.facingAngle + gait);
           target.scale(stretch, 1 / stretch);
-          target.drawImage(state.explorerImage, -size / 2, -size / 2, size, size);
+
+          if (state.playerSpritePath === "/static/worlds/2d/characters/robot/robots.png") {
+            // Atlas cells: down, up, up-right, right, down-right; cell six is unused.
+            // facingAngle uses 0=down, -PI/2=right, PI=up, +PI/2=left.
+            const angle = Math.atan2(Math.sin(player.facingAngle), Math.cos(player.facingAngle));
+            const absAngle = Math.abs(angle);
+            let cell = 0;
+            let mirror = false;
+            if (absAngle > Math.PI * 7 / 8) {
+              cell = 1;
+            } else if (absAngle > Math.PI * 5 / 8) {
+              cell = 2;
+              mirror = angle > 0;
+            } else if (absAngle > Math.PI * 3 / 8) {
+              cell = 3;
+              mirror = angle > 0;
+            } else if (absAngle > Math.PI / 8) {
+              cell = 4;
+              mirror = angle > 0;
+            }
+
+            const columns = 3;
+            const cellWidth = state.explorerImage.naturalWidth / columns;
+            const cellHeight = state.explorerImage.naturalHeight / 2;
+            const sourceX = (cell % columns) * cellWidth;
+            const sourceY = Math.floor(cell / columns) * cellHeight;
+            const drawWidth = size;
+            const drawHeight = size * Math.min(cellWidth / cellHeight, 1);
+            target.translate(0, (size - drawHeight) / 2);
+            if (mirror) target.scale(-1, 1);
+            target.drawImage(
+              state.explorerImage,
+              sourceX, sourceY, cellWidth, cellHeight,
+              -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight
+            );
+          } else {
+            target.rotate(player.facingAngle + gait);
+            target.drawImage(state.explorerImage, -size / 2, -size / 2, size, size);
+          }
           target.restore();
         };
 

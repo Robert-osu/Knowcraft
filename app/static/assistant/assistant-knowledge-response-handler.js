@@ -228,7 +228,6 @@
             },
             verb: { lemma: "иметь" },
             complements: [{
-              role: "object",
               value: { name: "достаточные сведения" }
             }],
             features: { tense: "present", mood: "indicative", polarity: "negative" },

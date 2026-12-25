@@ -58,16 +58,7 @@
         width: viewWidth,
         height: viewHeight,
         renderOptions,
-        splitY: player.y,
-        playerShadowBounds: (() => {
-          const spriteSize = state.playerSpriteSize || state.tileSize;
-          return {
-            x: (viewWidth - spriteSize) / 2,
-            y: (viewHeight - spriteSize) / 2,
-            width: spriteSize,
-            height: spriteSize
-          };
-        })()
+        splitY: player.y
       });
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
       state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);

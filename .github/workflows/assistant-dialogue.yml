@@ -14,6 +14,8 @@ on:
       - "app/static/assistant/**"
       - "app/static/assistant.js"
       - "tests/assistant-dialogue.integration.test.cjs"
+      - "app/tests/assistant-semantic-pipeline.test.cjs"
+      - "app/tests/README.md"
       - ".github/workflows/assistant-dialogue.yml"
   workflow_dispatch:
 

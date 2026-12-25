@@ -483,7 +483,7 @@
   }
 
   async function initializeTileWorld() {
-    const entityModule = await import("/static/worlds/2d/world-entities.js?v=rock-flat-protrusions-2");
+    const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
     const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-14");
     buildingSystem = createBuildingSystem({

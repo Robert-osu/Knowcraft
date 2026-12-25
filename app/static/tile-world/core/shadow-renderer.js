@@ -19,9 +19,9 @@
         const elevation = cluster[0]?.elevation || 0;
         if (!cluster.length || elevation <= 0) return;
         const direction = lighting.getShadowDirection();
-        const sourceDepth = Math.max(...cluster.map(cell =>
-          cell.y * tileHeight / zoom + tileHeight / zoom * 0.43
-        )) * zoom;
+        let maxCellY = -Infinity;
+        for (const cell of cluster) maxCellY = Math.max(maxCellY, cell.y);
+        const sourceDepth = (maxCellY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom;
         for (let step = 5; step >= 1; step -= 1) {
           const shadowDepth = sourceDepth +
             direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
@@ -264,25 +264,26 @@
             const clusterIndex = cell.clusterIndex;
             const cluster = clusters[clusterIndex];
             if (!cluster || !cluster.cells?.length) continue;
-            let path = byCluster.get(clusterIndex);
-            if (!path) {
-              path = new Path2D();
-              byCluster.set(clusterIndex, path);
+            let pathEntry = byCluster.get(clusterIndex);
+            if (!pathEntry) {
+              pathEntry = { path: new Path2D(), maxY: -Infinity };
+              byCluster.set(clusterIndex, pathEntry);
             }
-            path.rect(cell.x, cell.y, 1, 1);
+            pathEntry.path.rect(cell.x, cell.y, 1, 1);
+            pathEntry.maxY = Math.max(pathEntry.maxY, cell.y);
           }
           if (!byCluster.size) continue;
           const entries = [];
-          for (const [clusterIndex, path] of byCluster) {
+          for (const [clusterIndex, pathEntry] of byCluster) {
             const cluster = clusters[clusterIndex];
             const [chunkX, chunkY] = chunkKey.split(":").map(Number);
             entries.push({
               clusterIndex,
               chunkX,
               chunkY,
-              depth: cluster.depth,
+              maxY: pathEntry.maxY,
               elevation: cluster.cells[0]?.elevation || 0,
-              path
+              path: pathEntry.path
             });
           }
           pathsByChunk.set(chunkKey, entries);
@@ -296,7 +297,7 @@
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        const sourceDepth = entry.depth * zoom;
+        const sourceDepth = (entry.maxY * tileHeight + tileHeight * 0.43);
         for (let step = 5; step >= 1; step -= 1) {
           // Depth-sort the projected shadow, not only the rock that casts it.
           // A rear rock can cast its shadow forward across the explorer.

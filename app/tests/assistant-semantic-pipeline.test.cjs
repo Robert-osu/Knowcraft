@@ -288,6 +288,9 @@ test("29 запросов получают полный лексический, 
 
   for (const item of cases) {
     await t.test(item.id + " [" + item.area + "]", async () => {
+      const parserCallsBefore = parserCalls();
+      const previous = areaResults.get(item.area) || 0;
+      areaResults.set(item.area, previous + 1);
       if (item.id === "dialogue-01") assistant.conversationMemory.clear();
       assistant.conversationMemory.addTurn("user", item.prompt, { topic: "маяк" });
       const turnId = "semantic-corpus-" + item.id;
@@ -360,9 +363,6 @@ test("29 запросов получают полный лексический, 
         "речевой акт должен быть определён либо явно оставлен неопределённым");
       assert.ok(analysis.intent && typeof analysis.intent === "object",
         "семантический этап должен вернуть структуру намерения");
-
-      const previous = areaResults.get(item.area) || 0;
-      areaResults.set(item.area, previous + 1);
 
       const syntaxIncomplete = !["built", "parsed"].includes(analysis.syntax.status)
         || syntaxMessage.status === "partial" || syntaxMessage.status === "unparsed"

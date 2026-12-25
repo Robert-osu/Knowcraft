@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-7",
     "/static/tile-world/core/world-hud.js?v=world-hud-profile-clean-1",
-    "/static/tile-world/core/player-controller.js?v=corridor-sliding-2",
+    "/static/tile-world/core/player-controller.js?v=single-check-movement-1",
     "/static/tile-world/core/world-input.js?v=world-input-5",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-clearance-1",
@@ -49,7 +49,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=player-body-clearance-2",
+    "/static/new-world.js?v=player-footprint-clearance-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

@@ -342,6 +342,12 @@ html.standalone-game .island-game-frame canvas:active {
 
 /* Temporarily hide the skills and achievements entry points without removing their dialogs or data. */
 .island-skills-button,
+/* Temporarily hide the assistant laziness control without changing its setting or behavior. */
+.knowcraft-assistant-laziness-toggle,
+.knowcraft-assistant-laziness-panel {
+  display: none !important;
+}
+
 .island-achievements-button {
   display: none !important;
 }

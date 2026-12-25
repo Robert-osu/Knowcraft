@@ -473,7 +473,7 @@
               return {
                 text,
                 generated: true,
-                generationMethod: "post-consent-dialogue-claim-framing",
+                generationMethod: "post-plan-attributed-dialogue-recall-realization",
                 questionType: "recalled-dialogue-claim",
                 unverified: true,
                 epistemicStatus: "unverified-dialogue-claim",
@@ -481,7 +481,7 @@
                 answerPlan: { ...plan, deferredRealization: false },
                 validation: {
                   status: "unverified",
-                  reason: "attributed-to-dialogue-source-not-independently-verified"
+                  reason: "dialogue-source-attributed-without-asserting-independent-verification"
                 }
               };
             }

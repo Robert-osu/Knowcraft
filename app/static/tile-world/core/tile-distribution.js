@@ -20,11 +20,18 @@
     return hash >>> 0;
   }
 
-  function getTileId(x, y) {
+  function getTileId(x, y, groundVariant) {
     if (!Number.isInteger(x) || !Number.isInteger(y)) return "earth";
+
+    // Variants 0-3 (backgrounds 1-4) are rocky zones.
+    // Variant 4 (background 5) is a crystal-rich zone.
+    const crystalZone = groundVariant === 4;
+    const rockChance = crystalZone ? 45 : 245;
+    const crystalChance = crystalZone ? 235 : 12;
     const roll = hashCoordinates(x, y) % 1000;
-    if (roll < 140) return "stone-cliff";
-    if (roll < 190) return "crystal-cluster";
+
+    if (roll < rockChance) return "stone-cliff";
+    if (roll < rockChance + crystalChance) return "crystal-cluster";
     return "earth";
   }
 

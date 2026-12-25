@@ -77,6 +77,73 @@
     return { ...stored, turnId };
   }
 
+  async function submitBehaviorRule(analysis, requestId = null) {
+    const message = analysis?.message;
+    const discourse = analysis?.discourse || {};
+    const source = message?.source || {};
+    const provenance = source.provenance || {};
+    const instruction = String(source.text || analysis?.source?.text || "").trim();
+    const actions = Array.isArray(message?.outcomes?.actions) ? message.outcomes.actions : [];
+    const unresolved = Array.isArray(message?.meaning?.unresolved) ? message.meaning.unresolved : [];
+
+    if (!instruction) return { stored: false, reason: "missing-corrected-instruction" };
+    if (discourse.speechAct !== "Directive" || discourse.target !== "assistant"
+      || !["command", "request-action"].includes(discourse.function)) {
+      return { stored: false, reason: "not-an-assistant-behavior-directive" };
+    }
+    if (actions.length || analysis?.intent?.execution === true) {
+      return { stored: false, reason: "directive-routed-to-action-execution" };
+    }
+    if (unresolved.length || discourse.status !== "resolved") {
+      return { stored: false, reason: "directive-semantics-unresolved" };
+    }
+
+    const turnId = String(provenance.turnId || message?.id || requestId || "").trim();
+    if (!turnId) return { stored: false, reason: "missing-source-turn-id" };
+    const syntax = message?.syntax || {};
+    const rule = {
+      schema: "knowcraft.behavior-rule",
+      schemaVersion: 1,
+      kind: "assistant-behavior-directive",
+      instruction: instruction.slice(0, 2000),
+      scope: { type: "assistant-behavior", domain: "general" },
+      effect: { type: "follow-directive" },
+      semantic: {
+        speechAct: discourse.speechAct,
+        function: discourse.function,
+        syntax: {
+          status: syntax.status || null,
+          construction: syntax.construction || null,
+          predicate: syntax.details?.predicate || null,
+          arguments: Array.isArray(syntax.details?.arguments) ? syntax.details.arguments : [],
+          semanticRoles: Array.isArray(syntax.semanticRoles) ? syntax.semanticRoles : []
+        },
+        intent: analysis?.intent ? {
+          action: analysis.intent.action || null,
+          status: analysis.intent.status || null
+        } : null
+      }
+    };
+    const response = await fetch("/api/assistant/dialogue-memory/behavior-rules", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, turn_id: turnId, rule })
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.detail || "Не удалось сохранить поведенческое правило.");
+    }
+    return { stored: true, ...(await response.json()) };
+  }
+
+  async function loadBehaviorRules() {
+    const response = await fetch("/api/assistant/dialogue-memory/behavior-rules?session_id="
+      + encodeURIComponent(sessionId), { credentials: "same-origin" });
+    if (!response.ok) throw new Error("Не удалось загрузить поведенческие правила.");
+    const payload = await response.json();
+    return Array.isArray(payload.rules) ? payload.rules : [];
+  }
+
   async function submitSemanticClaims(message) {
     const provenance = message?.source?.provenance || {};
     const meaning = message?.meaning || {};
@@ -247,5 +314,8 @@
     return { match, claims: result.claims.length, hasMore: result.hasMore };
   }
 
-  root.dialogueKnowledge = Object.freeze({ recallClaims, submitDialogueClaims, submitSemanticRecord, submitSemanticClaims, submitLogicalProposition, queryLogicalProposition });
+  root.dialogueKnowledge = Object.freeze({
+    recallClaims, submitDialogueClaims, submitSemanticRecord, submitSemanticClaims,
+    submitBehaviorRule, loadBehaviorRules, submitLogicalProposition, queryLogicalProposition
+  });
 })();

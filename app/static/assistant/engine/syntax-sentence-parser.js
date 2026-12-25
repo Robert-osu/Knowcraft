@@ -118,6 +118,8 @@
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
                     ...argumentRoles,
                     ...[...vpResult.consumed].filter(index => index !== verbIndex
+                      && !(Number.isInteger(subject.start) && Number.isInteger(subject.end)
+                        && index >= subject.start && index <= subject.end)
                       && !argumentRoles.some(role => index >= role.tokenStart && index <= role.tokenEnd))
                       .map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
                   ],

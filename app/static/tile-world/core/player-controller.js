@@ -39,7 +39,7 @@
 
       let free = 0;
       let blocked = 1;
-      for (let iteration = 0; iteration < 12; iteration += 1) {
+      for (let iteration = 0; iteration < 8; iteration += 1) {
         const middle = (free + blocked) / 2;
         if (isClear(position + amount * middle)) free = middle;
         else blocked = middle;
@@ -52,33 +52,6 @@
       if (codeMap[event.code]) return codeMap[event.code];
       const key = String(event.key || "").toLowerCase();
       return ["w", "a", "s", "d"].includes(key) ? key : "";
-    }
-
-    function prepareTileSnap() {
-      const centerFor = (position, direction) => {
-        const tilePosition = (position - tileSize / 2) / tileSize;
-        if (direction > 0.001) return (Math.floor(tilePosition) + 1) * tileSize + tileSize / 2;
-        if (direction < -0.001) return (Math.ceil(tilePosition) - 1) * tileSize + tileSize / 2;
-        return Math.round(tilePosition) * tileSize + tileSize / 2;
-      };
-      state.settleTargetX = centerFor(state.player.x, state.lastMoveDx);
-      state.settleTargetY = centerFor(state.player.y, state.lastMoveDy);
-      if (!isPositionWalkable(state.settleTargetX, state.settleTargetY)) {
-        const currentCenterX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
-        const currentCenterY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
-        if (isPositionWalkable(currentCenterX, currentCenterY)) {
-          state.settleTargetX = currentCenterX;
-          state.settleTargetY = currentCenterY;
-        } else {
-          state.settleTargetX = state.player.x;
-          state.settleTargetY = state.player.y;
-        }
-      }
-      state.settling = Math.hypot(state.settleTargetX - state.player.x, state.settleTargetY - state.player.y) > 0.75;
-      if (!state.settling) {
-        state.player.x = state.settleTargetX;
-        state.player.y = state.settleTargetY;
-      }
     }
 
     function prepareActionAlignment() {
@@ -135,11 +108,11 @@
       if (!key) return false;
       state.pressedKeys.delete(key);
       if (!state.pressedKeys.size) {
-        // Releasing movement after an obstacle block must still complete the
-        // normal center-of-tile correction. The block only prevents further
-        // movement into the obstacle; it must not cancel the return to center.
+        // Keep the exact free-form position reached by collision resolution.
+        // Tile-center snapping causes unnecessary corrective movement along
+        // expanded obstacle boundaries and is not required for navigation.
         state.collisionBlockedDirection = null;
-        prepareTileSnap();
+        state.settling = false;
         onMovementLoop();
       }
       return true;
@@ -213,7 +186,7 @@
       return { moved, dx, dy };
     }
 
-    return { movementKey, prepareTileSnap, prepareActionAlignment, handleKeyDown, handleKeyUp, advance };
+    return { movementKey, prepareActionAlignment, handleKeyDown, handleKeyUp, advance };
   }
 
   namespace.PlayerController = Object.freeze({ create });

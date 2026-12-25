@@ -159,7 +159,7 @@ test("лексический анализ выполняется отдельн�
   assert.equal(result.status, "lexical-analysis-only");
   assert.equal(result.syntax, null, "лексический тест не должен запускать синтаксический парсер");
   assert.deepEqual(
-    result.tokens.map(token => token.surface),
+    Array.from(result.tokens, token => token.surface),
     ["Робот", "собирает", "кристаллы"]
   );
   assert.equal(result.tokens.some(token => token.unknown), false,
@@ -184,7 +184,7 @@ test("лексический корпус распознаёт все слова
     await t.test(item.id, async () => {
       const result = await morphology.analyzeSentence(item.prompt, { parse: false });
       assert.equal(result.syntax, null, "лексический этап не должен вызывать синтаксический парсер");
-      const unknown = result.tokens.filter(token => token.unknown).map(token => token.surface);
+      const unknown = Array.from(result.tokens.filter(token => token.unknown), token => token.surface);
       assert.deepEqual(unknown, [],
         "лексикон не распознал слова в фразе «" + item.prompt + "»: " + JSON.stringify(unknown));
     });
@@ -215,7 +215,7 @@ test("формы из lexical-03 и syntax-03 имеют ожидаемые ле
   }
 });
 
-test("лексический анализ сохраняет несколько допустимых чтений, а не схлопывает их", async () => {
+test("лексический анализ сохраняет местоименное чтение неоднозначного слова", async () => {
   const morphology = await createMorphologyRuntime();
   const result = await morphology.analyzeSentence("Что такое маяк?", { parse: false });
   const what = result.tokens.find(token => token.surface.toLocaleLowerCase("ru") === "что");

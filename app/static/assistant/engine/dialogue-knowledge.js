@@ -119,7 +119,10 @@
       originalText: String(message.source.originalText || "").slice(0, MAX_TEXT),
       correctedText: String(message.source.text || message.source.correctedText || "").slice(0, MAX_TEXT)
     }));
-    if (!submissions.length) return { submitted: 0 };
+    if (!submissions.length) return {
+      submitted: 0, reason: "no-eligible-semantic-claims",
+      extracted: claims.length, eligible: eligibleClaims.length
+    };
     const submissionId = sessionId + ":semantic:" + String(provenance.turnId || message.id || Date.now());
     const response = await fetch("/api/assistant/dialogue-claims", {
       method: "POST", credentials: "same-origin",
@@ -179,7 +182,10 @@
       submitted: evidenceResponses.filter(item => item.stored).length,
       matches: evidenceResponses
     };
-    return { submitted: submissions.length, submissionId, queue: queueResult, evidence: evidenceResult };
+    return {
+      submitted: submissions.length, submissionId, queue: queueResult,
+      evidence: evidenceResult, extracted: claims.length, eligible: eligibleClaims.length
+    };
   }
 
   async function recallClaims(subject, predicate = null) {

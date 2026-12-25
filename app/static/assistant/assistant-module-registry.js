@@ -73,7 +73,7 @@
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-5-relation-consistency", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-semantic-context-17-full-envelope", "dialogue"],
     ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
-    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-24-throttled-progress", "knowledge"],
+    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-25-no-thought-panel-events", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-59-general-wh-ellipsis", "semantic"],
     ["thought-method-registry", "engine/thought-method-registry.js?v=thought-method-registry-6-hypothesis-verification", "reasoning"],
     ["thought-evaluation", "engine/thought-evaluation.js?v=thought-evaluation-1", "reasoning"],

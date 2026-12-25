@@ -42,7 +42,7 @@
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-communicative-realizer-1", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-1", "dialogue"],
-    ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-8-isolated-validation", "dialogue"],
+    ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-9-response-act-decoupled", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-3-sequence-progress", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-11-rule-response-act", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-3-knowledge-lexicon", "input"],

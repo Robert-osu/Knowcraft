@@ -107,8 +107,11 @@
       if (shadow) {
         const direction = lighting.getShadowDirection();
         const shadowX = centerX - width / 2 + direction.x * width * 0.30;
+        // Crystal shadows are intentionally cast horizontally to the left.
+        // Do not inherit the sun's vertical component for this prop type.
+        const shadowDirectionY = /crystal/i.test(String(definition.id || "")) ? 0 : direction.y;
         const shadowY = baseY - height * 0.54 - height * 0.42
-          + direction.y * height * 0.30;
+          + shadowDirectionY * height * 0.30;
         const shadowWidth = width * 1.02;
         const shadowHeight = height * 0.72;
         // Layered crisp silhouettes create a directional shadow, not an oval.
@@ -116,7 +119,7 @@
           context.globalAlpha = 0.045 + (5 - step) * 0.018;
           context.drawImage(shadow,
             shadowX + direction.x * step * width * 0.105,
-            shadowY + direction.y * step * height * 0.105,
+            shadowY + shadowDirectionY * step * height * 0.105,
             shadowWidth, shadowHeight);
         }
         context.globalAlpha = 1;

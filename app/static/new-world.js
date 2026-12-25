@@ -254,7 +254,8 @@
   if (!tileDistribution) {
     throw new Error("Tile distribution module must load before the game renderer");
   }
-  const tileIdFor = tileDistribution.getTileId;
+  let buildingSystem = null;
+  const tileIdFor = (x, y) => buildingSystem?.at(x, y) ? "earth" : tileDistribution.getTileId(x, y);
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
@@ -455,6 +456,8 @@
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-entities-6");
     const entityRegistry = entityModule.createWorldEntityRegistry();
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-1");
+    buildingSystem = createBuildingSystem({ tileSize: TILE_SIZE, onReady: () => resize() });
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
       throw new Error("Tile World Core modules are not available");
@@ -499,13 +502,17 @@
       entityRegistry,
       defaultTileIdAt: tileIdFor
     });
+    const baseNavigation = navigation;
     tileWorld = {
       map,
       registry,
       variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
       renderer: api.TileRenderer.createRenderer({ background: GROUND_COLOR }),
       entityRegistry,
-      navigation
+      buildings: buildingSystem,
+      navigation: Object.freeze({
+        isTileWalkable: (x, y) => !buildingSystem.at(x, y) && baseNavigation.isTileWalkable(x, y)
+      })
     };
 
     resize();

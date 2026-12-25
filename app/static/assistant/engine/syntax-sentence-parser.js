@@ -77,6 +77,7 @@
                   score, tree, surface: surface || null,
                   roles: [
                     { role: subject.implicit ? "implicit-subject" : "subject", tokenStart: subject.start, tokenEnd: subject.end, lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null },
+                    ...(polarQuestion ? [{ role: "polar-question", tokenStart: verbIndex, tokenEnd: verbIndex }] : []),
                     { role: "predicate", tokenStart: verbIndex, tokenEnd: verbIndex, lemma: reading.lemma },
                     ...[...vpResult.consumed].filter(index => index !== verbIndex).map(index => ({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index }))
                   ],

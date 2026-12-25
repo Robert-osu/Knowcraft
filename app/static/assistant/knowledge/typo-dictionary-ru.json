@@ -1,5 +1,5 @@
 {
-  "version": 17,
+  "version": 18,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -7127,6 +7127,106 @@
           "imperative": {
             "singular": "открой",
             "plural": "откройте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "вчера",
+      "category": "temporal",
+      "partOfSpeech": "adverb",
+      "paradigm": {
+        "adverb": {
+          "forms": [
+            "вчера"
+          ]
+        }
+      }
+    },
+    {
+      "lemma": "необычный",
+      "category": "attribute",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "необычный",
+              "genitive": "необычного",
+              "dative": "необычному",
+              "accusative": "необычный",
+              "instrumental": "необычным",
+              "prepositional": "необычном"
+            },
+            "feminine": {
+              "nominative": "необычная",
+              "genitive": "необычной",
+              "dative": "необычной",
+              "accusative": "необычную",
+              "instrumental": "необычной",
+              "prepositional": "необычной"
+            },
+            "neuter": {
+              "nominative": "необычное",
+              "genitive": "необычного",
+              "dative": "необычному",
+              "accusative": "необычное",
+              "instrumental": "необычным",
+              "prepositional": "необычном"
+            },
+            "plural": {
+              "nominative": "необычные",
+              "genitive": "необычных",
+              "dative": "необычным",
+              "accusativeInanimate": "необычные",
+              "accusativeAnimate": "необычных",
+              "instrumental": "необычными",
+              "prepositional": "необычных"
+            }
+          },
+          "comparisonClass": "regular-ee"
+        }
+      }
+    },
+    {
+      "lemma": "предмет",
+      "category": "entity",
+      "partOfSpeech": "noun",
+      "gender": "masculine",
+      "nounClass": "masculine-hard",
+      "animate": false,
+      "paradigm": {
+        "noun": {
+          "stressSchema": "A"
+        }
+      }
+    },
+    {
+      "lemma": "остановиться",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "reflexive": true,
+      "paradigm": {
+        "verb": {
+          "infinitive": "остановиться",
+          "aspect": "perfective",
+          "future": {
+            "1-singular": "остановлюсь",
+            "2-singular": "остановишься",
+            "3-singular": "остановится",
+            "1-plural": "остановимся",
+            "2-plural": "остановитесь",
+            "3-plural": "остановятся"
+          },
+          "past": {
+            "masculine": "остановился",
+            "feminine": "остановилась",
+            "neuter": "остановилось",
+            "plural": "остановились"
+          },
+          "imperative": {
+            "singular": "остановись",
+            "plural": "остановитесь"
           }
         }
       }

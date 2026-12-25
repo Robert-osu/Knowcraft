@@ -89,10 +89,6 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   function draw(context, options) {
     const { worldX, worldY, width, height, front } = options;
-    // Draw the complete PNG once, after the ground/back obstacles and before
-    // the player. Do not split the transparent sprite into tile-sized masks:
-    // its full silhouette must remain visible over the cleared earth patch.
-    if (front) return;
     for (const b of instances) {
       const d = b.definition, image = images.get(d.id);
       if (!image?.complete || !image.naturalWidth) continue;
@@ -101,9 +97,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
       const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
-      // A previous renderer may have left non-default compositing state on
-      // the shared world context. Restore normal PNG alpha compositing locally:
-      // source pixels with alpha=0 reveal the earth patch beneath the building.
+
+      // The full transparent sprite belongs to the terrain pass. The rows
+      // marked in occlusionGrid are then redrawn as a foreground cap, so the
+      // roof/upper structure stays in front of the player and other world art.
       context.save();
       context.globalCompositeOperation = "source-over";
       context.globalAlpha = 1;
@@ -112,7 +109,22 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       context.shadowBlur = 0;
       context.shadowOffsetX = 0;
       context.shadowOffsetY = 0;
-      context.drawImage(image, x, y, w, h);
+      if (front) {
+        const grid = d.occlusionGrid;
+        let foregroundRows = 0;
+        while (foregroundRows < grid.length && grid[foregroundRows].every(Boolean)) {
+          foregroundRows += 1;
+        }
+        if (foregroundRows > 0) {
+          const foregroundBottom = (b.y + foregroundRows) * tileSize - worldY;
+          context.beginPath();
+          context.rect(x, y, w, Math.max(0, foregroundBottom - y));
+          context.clip();
+          context.drawImage(image, x, y, w, h);
+        }
+      } else {
+        context.drawImage(image, x, y, w, h);
+      }
       context.restore();
     }
   }

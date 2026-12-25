@@ -320,7 +320,7 @@
                 for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
                   const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subject.tree,vpResult.tree);
                   const question=clause&&grammar.mkQuestCl(clause),tense=tenseAndPolarity(reading.features);
-                  const negative=reading.features?.polarity==="negative"||[...vpResult.consumed].some(index=>words[index]==="не");
+                  const negative=reading.features?.polarity==="negative"||[...vpResult.consumed].some(index=>normalize(tokens[index]?.normalized || tokens[index]?.surface)==="не");
                   const polarity=grammar.mkPolarity(negative?"PNeg":"PPos");
                   const tree=question&&tense&&polarity?grammar.mkUseQCl(tense.temp,polarity,question):null;
                   if(!tree)continue;
@@ -350,7 +350,7 @@
                 for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
                   const vpResult=vpResults[candidateIndex],clause=grammar.mkCl(subjectTree,vpResult.tree);
                   const baseQuestion=clause&&grammar.mkQuestCl(clause),question=baseQuestion?{...baseQuestion,implicitSubject:true}:null,tense=tenseAndPolarity(reading.features);
-                  const negative=reading.features?.polarity==="negative"||[...vpResult.consumed].some(index=>words[index]==="не");
+                  const negative=reading.features?.polarity==="negative"||[...vpResult.consumed].some(index=>normalize(tokens[index]?.normalized || tokens[index]?.surface)==="не");
                   const polarity=grammar.mkPolarity(negative?"PNeg":"PPos");
                   const tree=question&&tense&&polarity?grammar.mkUseQCl(tense.temp,polarity,question):null;
                   if(!tree)continue;

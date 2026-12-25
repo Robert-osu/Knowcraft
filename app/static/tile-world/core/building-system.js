@@ -12,7 +12,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       visualWidth: 8,
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
-      shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.12 },
+      shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.37 },
       entrance: { x: 2, y: 5 },
       // Rows correspond to Y, columns to X. false cells remain walkable.
       collisionGrid: [

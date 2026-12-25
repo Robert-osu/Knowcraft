@@ -20,6 +20,20 @@
 
       const sideGeometryCache = new WeakMap();
 
+      function imageSize(texture) {
+        return {
+          width: texture?.naturalWidth || texture?.width || 0,
+          height: texture?.naturalHeight || texture?.height || 0
+        };
+      }
+
+      function pickTexture(textures, x, y, salt) {
+        if (!Array.isArray(textures) || !textures.length) return null;
+        const index = Math.min(textures.length - 1,
+          Math.floor(stableEdgeNoise(x, y, salt) * textures.length));
+        return textures[index] || null;
+      }
+
       function prepareSideGeometry(cluster, elevationAt) {
         const cached = sideGeometryCache.get(cluster);
         if (cached) return cached;
@@ -121,14 +135,27 @@
             rowContext.closePath();
             rowContext.clip();
 
+            const sideTexture = pickTexture(definition.rockSurfaceTextures?.side, first.x, first.y, 97);
+            const faceTexture = sideTexture || definition.texture;
+            const faceSize = imageSize(faceTexture);
+            const faceSource = sideTexture && faceSize.width && faceSize.height
+              ? { x: 0, y: Math.floor(faceSize.height * 0.16),
+                  width: faceSize.width, height: Math.max(1, Math.floor(faceSize.height * 0.68)) }
+              : source;
             rowContext.translate((left + right) / 2, top + faceHeight / 2);
-            rowContext.scale((right - left) / source.width, faceHeight / source.height);
-            if (turns) rowContext.rotate(turns * Math.PI / 2);
+            rowContext.scale((right - left) / faceSource.width, faceHeight / faceSource.height);
+            if (!sideTexture && turns) rowContext.rotate(turns * Math.PI / 2);
             rowContext.scale(transform.flipX ? -1 : 1, 1);
-            const cropHeight = Math.max(1, Math.floor(source.height * 0.38));
-            rowContext.drawImage(definition.texture,
-              source.x, source.y + source.height - cropHeight, source.width, cropHeight,
-              -source.width / 2, -source.height / 2, source.width, source.height);
+            if (sideTexture) {
+              rowContext.drawImage(faceTexture,
+                faceSource.x, faceSource.y, faceSource.width, faceSource.height,
+                -faceSource.width / 2, -faceSource.height / 2, faceSource.width, faceSource.height);
+            } else {
+              const cropHeight = Math.max(1, Math.floor(source.height * 0.38));
+              rowContext.drawImage(faceTexture,
+                source.x, source.y + source.height - cropHeight, source.width, cropHeight,
+                -source.width / 2, -source.height / 2, source.width, source.height);
+            }
             rowContext.restore();
 
             rowContext.save();
@@ -189,6 +216,13 @@
       function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY) {
         const elevation = cluster[0].elevation;
+        const firstCell = cluster[0];
+        const topTexture = pickTexture(definition.rockSurfaceTextures?.top,
+          firstCell.x, firstCell.y, 131) || definition.texture;
+        const topSize = imageSize(topTexture);
+        const topSource = topTexture === definition.texture
+          ? source
+          : { x: 0, y: 0, width: topSize.width, height: topSize.height };
         const rectangles = cluster.map(cell => {
           const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
           const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
@@ -209,8 +243,8 @@
   
         // Tile the source at a fixed world-space scale and origin. Neither the
         // cluster bounds nor its elevation can change the texture's size/phase.
-        const patternWidth = source.width;
-        const patternHeight = source.height;
+        const patternWidth = topSource.width;
+        const patternHeight = topSource.height;
         const firstWorldX = Math.floor((worldX + (bounds.left - offsetX) / zoom) / patternWidth) * patternWidth;
         const firstWorldY = Math.floor((worldY + (bounds.top - offsetY) / zoom) / patternHeight) * patternHeight;
         const lastWorldX = worldX + (bounds.right - offsetX) / zoom;
@@ -219,7 +253,7 @@
           for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
             const screenX = (x - worldX) * zoom + offsetX;
             const screenY = (y - worldY) * zoom + offsetY;
-            context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
+            context.drawImage(topTexture, topSource.x, topSource.y, topSource.width, topSource.height,
               screenX, screenY, patternWidth * zoom, patternHeight * zoom);
           }
         }

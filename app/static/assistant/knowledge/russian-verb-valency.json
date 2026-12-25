@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 10,
+  "version": 11,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -187,6 +187,19 @@
           "category": "S",
           "role": "proposition",
           "conjunction": "что"
+        }
+      ],
+      "alternatives": [
+        {
+          "category": "VPP",
+          "complements": [
+            {
+              "category": "PP",
+              "role": "topic",
+              "preposition": "о",
+              "case": "prepositional"
+            }
+          ]
         }
       ]
     },

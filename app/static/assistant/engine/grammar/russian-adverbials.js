@@ -23,6 +23,7 @@
         {lemma:"для",cases:["genitive"],forms:["для"]},
         {lemma:"у",cases:["genitive"],forms:["у"]},
         {lemma:"около",cases:["genitive"],forms:["около"]},
+        {lemma:"возле",cases:["genitive"],forms:["возле"]},
         {lemma:"вокруг",cases:["genitive"],forms:["вокруг"]},
         {lemma:"вдоль",cases:["genitive"],forms:["вдоль"]},
         {lemma:"среди",cases:["genitive"],forms:["среди"]},

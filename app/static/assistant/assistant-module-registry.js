@@ -111,7 +111,7 @@
     ["command-executor", "engine/command-executor.js?v=command-executor-goal-plan-5", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-2", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-goal-plan-3", "integration"],
-    ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-gap-no-canned-response-10-topic-context", "integration"],
+    ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-gap-no-canned-response-11-topic-disclosure", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-5-no-canned-fallbacks", "integration"],
     ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-6-behavior-rule-capture", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-9-social-sequence", "runtime"],

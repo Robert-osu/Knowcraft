@@ -90,19 +90,41 @@
         const travel = state.settling
           ? Math.min(moveSpeed * delta, settleDistance)
           : moveSpeed * delta;
-        const nextX = state.player.x + dx * travel;
-        const nextY = state.player.y + dy * travel;
-        const nextTileX = Math.floor(nextX / tileSize);
-        const nextTileY = Math.floor(nextY / tileSize);
-        const currentTileX = Math.floor(state.player.x / tileSize);
-        const currentTileY = Math.floor(state.player.y / tileSize);
-        const entersAnotherTile = nextTileX !== currentTileX || nextTileY !== currentTileY;
-        const blocked = entersAnotherTile && state.tileWorld?.navigation &&
-          !state.tileWorld.navigation.isTileWalkable(nextTileX, nextTileY);
+        const startX = state.player.x;
+        const startY = state.player.y;
+        const nextX = startX + dx * travel;
+        const nextY = startY + dy * travel;
+        const navigation = state.tileWorld?.navigation;
+        const sampleStep = Math.max(1, tileSize / 8);
+        const sampleCount = Math.max(1, Math.ceil(travel / sampleStep));
+        let safeX = startX;
+        let safeY = startY;
+        let blocked = false;
+
+        // Sweep the whole movement segment. Checking only the final tile can
+        // miss a blocked side tile during diagonal movement or a long frame.
+        for (let sample = 1; sample <= sampleCount; sample += 1) {
+          const progress = sample / sampleCount;
+          const sampleX = startX + (nextX - startX) * progress;
+          const sampleY = startY + (nextY - startY) * progress;
+          const tileX = Math.floor(sampleX / tileSize);
+          const tileY = Math.floor(sampleY / tileSize);
+          const previousTileX = Math.floor(safeX / tileSize);
+          const previousTileY = Math.floor(safeY / tileSize);
+          const entersAnotherTile = tileX !== previousTileX || tileY !== previousTileY;
+          if (entersAnotherTile && navigation && !navigation.isTileWalkable(tileX, tileY)) {
+            blocked = true;
+            break;
+          }
+          safeX = sampleX;
+          safeY = sampleY;
+        }
 
         if (blocked) {
-          // Stop at the current position. Never enter an obstacle tile and do not
-          // animate a retreat to the center of the previous tile.
+          // Keep the character in the last walkable tile; never commit a
+          // position inside the blocked tile.
+          state.player.x = safeX;
+          state.player.y = safeY;
           state.collisionBlockedDirection = { x: dx, y: dy };
           state.settling = false;
         } else {

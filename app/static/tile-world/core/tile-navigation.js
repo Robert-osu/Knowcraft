@@ -49,6 +49,7 @@
       for (const layerName of map.getLayers()) {
         const footprintWalkability = getFootprintWalkability(x, y, layerName);
         if (footprintWalkability === false) return false;
+        if (layerName === "ground" && footprintWalkability === true) foundGround = true;
         const cell = map.getTile(x, y, layerName);
         if (!cell) continue;
         if (layerName === "ground") foundGround = true;

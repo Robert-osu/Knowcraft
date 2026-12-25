@@ -15,25 +15,33 @@
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
 
       function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
-        zoom, worldX, worldY, offsetX, offsetY) {
+        zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth) {
         const elevation = cluster[0]?.elevation || 0;
         if (!cluster.length || elevation <= 0) return;
         const direction = lighting.getShadowDirection();
-        context.save();
+        const sourceDepth = Math.max(...cluster.map(cell =>
+          cell.y * tileHeight / zoom + tileHeight / zoom * 0.43
+        )) * zoom;
         for (let step = 5; step >= 1; step -= 1) {
-          context.globalAlpha = 0.035 + (6 - step) * 0.018;
-          context.fillStyle = "#171a20";
-          context.beginPath();
+          const shadowDepth = sourceDepth +
+            direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
+          const target = splitDepth !== null && shadowDepth > splitDepth
+            ? frontContext : context;
+          if (!target) continue;
+          target.save();
+          target.globalAlpha = 0.035 + (6 - step) * 0.018;
+          target.fillStyle = "#171a20";
+          target.beginPath();
           for (const cell of cluster) {
             const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX
               + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13);
             const y = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY
               + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
-            context.rect(x, y, tileWidth, tileHeight);
+            target.rect(x, y, tileWidth, tileHeight);
           }
-          context.fill();
+          target.fill();
+          target.restore();
         }
-        context.restore();
       }
 
       function createShadowBitmap(groups, tileWidth, tileHeight, zoom) {
@@ -283,25 +291,31 @@
         return pathsByChunk;
       }
 
-      function drawShadowPath(context, entry, tileWidth, tileHeight, zoom,
-        worldX, worldY, offsetX, offsetY) {
+      function drawShadowPath(context, frontContext, splitDepth, entry,
+        tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY) {
         if (!context || !entry || entry.elevation <= 0) return;
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
-        context.save();
-        context.scale(tileWidth, tileHeight);
+        const sourceDepth = entry.depth * zoom;
         for (let step = 5; step >= 1; step -= 1) {
-          context.globalAlpha = 0.035 + (6 - step) * 0.018;
-          context.fillStyle = "#171a20";
-          context.save();
-          context.translate(
+          // Depth-sort the projected shadow, not only the rock that casts it.
+          // A rear rock can cast its shadow forward across the explorer.
+          const shadowDepth = sourceDepth +
+            direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075);
+          const target = splitDepth !== null && shadowDepth > splitDepth
+            ? frontContext : context;
+          if (!target) continue;
+          target.save();
+          target.scale(tileWidth, tileHeight);
+          target.globalAlpha = 0.035 + (6 - step) * 0.018;
+          target.fillStyle = "#171a20";
+          target.translate(
             (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.48 + step * tileWidth * 0.13)) / tileWidth,
             (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.28 + step * tileHeight * 0.075)) / tileHeight
           );
-          context.fill(entry.path);
-          context.restore();
+          target.fill(entry.path);
+          target.restore();
         }
-        context.restore();
       }
 
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
@@ -341,10 +355,8 @@
             a.chunkY - b.chunkY || a.chunkX - b.chunkX
           );
           for (const entry of scratch) {
-            const isFront = splitDepth !== null && entry.depth > splitDepth;
-            const target = isFront ? frontContext : context;
-            drawShadowPath(target, entry, tileWidth, tileHeight, zoom,
-              worldX, worldY, offsetX, offsetY);
+            drawShadowPath(context, frontContext, splitDepth, entry,
+              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
           }
           return;
         }
@@ -398,11 +410,11 @@
         }
         for (const group of behindGroups) {
           drawRockClusterShadow(context, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY);
+            zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth);
         }
         for (const group of frontGroups) {
-          drawRockClusterShadow(frontContext, group, tileWidth, tileHeight,
-            zoom, worldX, worldY, offsetX, offsetY);
+          drawRockClusterShadow(context, group, tileWidth, tileHeight,
+            zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth);
         }
       }
 

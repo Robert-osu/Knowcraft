@@ -107,8 +107,11 @@
       }
 
       effects.push({
-        x: tileX * tileSize + tileSize / 2,
-        y: tileY * tileSize + tileSize / 2,
+        // Keep the visual impact on the exact cell the robot struck. For a
+        // multi-tile crystal this is the lower collision cell, not the
+        // entity's top-left artwork origin.
+        x: struckX * tileSize + tileSize / 2,
+        y: struckY * tileSize + tileSize / 2,
         tileX,
         tileY,
         angle: player.facingAngle,

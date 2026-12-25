@@ -207,6 +207,14 @@
   let collisionBlockedDirection = null;
   let trailClock = 0;
   const trailParticles = [];
+  const SPAWN_EFFECT_LIFETIME = 0.95;
+  let spawnEffect = null;
+  function triggerSpawnEffect() {
+    spawnEffect = { age: 0 };
+    startMovementLoop();
+    resize();
+  }
+  window.addEventListener("knowcraft:robot-spawned", triggerSpawnEffect);
   const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
   const miningEffects = [];
@@ -400,6 +408,7 @@
     sceneFrameState.tileWorld = tileWorld;
     sceneFrameState.obstacleSceneRevision = obstacleSceneRevision;
     sceneFrameState.explorerImage = explorerImage;
+    sceneFrameState.spawnEffect = spawnEffect;
     sceneFrameState.playerSpritePath = activePlayerSpritePath;
     sceneFrameState.playerSpriteSize = activePlayerSpriteSize;
     sceneFrameState.settling = settling;
@@ -526,6 +535,7 @@
       })
     };
 
+    triggerSpawnEffect();
     resize();
   }
 
@@ -612,10 +622,10 @@
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
     isPaused: () => modalPaused && miningState.mode === "off" &&
-      trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0,
+      trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0 && !spawnEffect,
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
-      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0,
+      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0 || Boolean(spawnEffect),
     onFrame: delta => updateWorldFrame(delta),
     onInactive: () => {
       trailParticles.length = 0;
@@ -771,6 +781,13 @@
         expiredEffects = true;
       }
     }
+    if (spawnEffect) {
+      spawnEffect.age += delta;
+      if (spawnEffect.age >= SPAWN_EFFECT_LIFETIME) {
+        spawnEffect = null;
+        expiredEffects = true;
+      }
+    }
     scanController.update(delta);
     for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
       scanRipples[i].age += delta;
@@ -800,7 +817,7 @@
     }
     if (movement.moved) {
       resize();
-    } else if (trailParticles.length || scanRipples.length || miningEffects.length || expiredEffects) {
+    } else if (trailParticles.length || scanRipples.length || miningEffects.length || spawnEffect || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.
       resize();
     } else if (miningState.mode !== "off") {
@@ -989,6 +1006,7 @@
     mineNearest: (types = ["crystal", "rock"]) => worldAgent.submitTask("mine", { types }),
     cancel: () => worldAgent.cancel(),
     getStatus: () => worldAgent.getStatus(),
+    playSpawnEffect: triggerSpawnEffect,
     waitForIdle: () => worldAgent.waitForIdle(),
     getActions: () => worldAgent.getActions(),
     findPath: goal => {

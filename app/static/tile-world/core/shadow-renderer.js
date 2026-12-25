@@ -23,9 +23,10 @@
         for (const cell of cluster) maxCellY = Math.max(maxCellY, cell.y);
         const sourceDepth = (maxCellY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom;
         for (let step = 8; step >= 1; step -= 1) {
-          // Rock shadows are ground overlays: keep every projected part on
-          // the foreground canvas so the player is shaded across the whole tile.
-          const target = frontContext || context;
+          const shadowDepth = sourceDepth +
+            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
+          const target = splitDepth !== null && shadowDepth > splitDepth
+            ? frontContext : context;
           if (!target) continue;
           target.save();
           target.globalAlpha = 0.025 + (9 - step) * 0.012;
@@ -258,29 +259,33 @@
         if (typeof Path2D === "undefined") return null;
         const pathsByChunk = new Map();
         for (const [chunkKey, chunk] of scene.shadowChunks || []) {
-          const byCluster = new Map();
+          const byClusterRow = new Map();
           for (const cell of chunk.cells) {
             const clusterIndex = cell.clusterIndex;
             const cluster = clusters[clusterIndex];
             if (!cluster || !cluster.cells?.length) continue;
-            let pathEntry = byCluster.get(clusterIndex);
+            const rowKey = clusterIndex + ":" + cell.y;
+            let pathEntry = byClusterRow.get(rowKey);
             if (!pathEntry) {
-              pathEntry = { path: new Path2D(), maxY: -Infinity };
-              byCluster.set(clusterIndex, pathEntry);
+              pathEntry = {
+                clusterIndex,
+                rowY: cell.y,
+                path: new Path2D()
+              };
+              byClusterRow.set(rowKey, pathEntry);
             }
             pathEntry.path.rect(cell.x, cell.y, 1, 1);
-            pathEntry.maxY = Math.max(pathEntry.maxY, cell.y);
           }
-          if (!byCluster.size) continue;
+          if (!byClusterRow.size) continue;
           const entries = [];
-          for (const [clusterIndex, pathEntry] of byCluster) {
-            const cluster = clusters[clusterIndex];
-            const [chunkX, chunkY] = chunkKey.split(":").map(Number);
+          const [chunkX, chunkY] = chunkKey.split(":").map(Number);
+          for (const pathEntry of byClusterRow.values()) {
+            const cluster = clusters[pathEntry.clusterIndex];
             entries.push({
-              clusterIndex,
+              clusterIndex: pathEntry.clusterIndex,
               chunkX,
               chunkY,
-              maxY: pathEntry.maxY,
+              maxY: pathEntry.rowY,
               elevation: cluster.cells[0]?.elevation || 0,
               path: pathEntry.path
             });
@@ -297,10 +302,11 @@
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
         for (let step = 8; step >= 1; step -= 1) {
-          // Rock shadows are ground overlays, not solid obstacle faces.
-          // Keep the complete shadow on the foreground layer so it shades
-          // the explorer uniformly, including the lower half of a tile.
-          const target = frontContext || context;
+          // Sort each row of the projected shadow at its own ground depth.
+          // This keeps shadows in front of the explorer only where they cross
+          // the player's depth, while foreground rock geometry remains above them.
+          const target = splitDepth !== null && shadowDepth > splitDepth
+            ? frontContext : context;
           if (!target) continue;
           target.save();
           target.scale(tileWidth, tileHeight);

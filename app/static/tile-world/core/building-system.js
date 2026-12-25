@@ -1,6 +1,6 @@
-// Building placement, per-tile collision and independent visual occlusion masks.
-// Coordinates and dimensions are expressed in world tiles.
-// collisionGrid[y][x] === true means blocked; occlusionGrid[y][x] === true means drawn over actors.
+// Building placement and per-tile collision.
+// The building texture is rendered as one transparent PNG overlay above terrain
+// and below the player. Coordinates and dimensions are expressed in world tiles.
 export function createBuildingSystem({ tileSize, onReady, definitions: suppliedDefinitions, placements: suppliedPlacements } = {}) {
   const defaultDefinitions = {
     headquarters: {
@@ -89,6 +89,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   function draw(context, options) {
     const { worldX, worldY, width, height, front } = options;
+    // Draw the complete PNG once, after the ground/back obstacles and before
+    // the player. Do not split the transparent sprite into tile-sized masks:
+    // its full silhouette must remain visible over the cleared earth patch.
+    if (front) return;
     for (const b of instances) {
       const d = b.definition, image = images.get(d.id);
       if (!image?.complete || !image.naturalWidth) continue;
@@ -97,30 +101,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
       const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
-
-      // Clip the same building texture to the configured tile cells. This lets
-      // one sprite have a rear section and an independently composited front
-      // section without splitting or duplicating the source image.
-      context.save();
-      context.beginPath();
-      let hasCells = false;
-      for (let row = 0; row < d.height; row += 1) {
-        for (let column = 0; column < d.width; column += 1) {
-          if (d.occlusionGrid[row][column] !== front) continue;
-          const visualOverhang = Math.max(0, (w / tileSize - d.width) / 2);
-          const leftExtension = column === 0 ? visualOverhang * tileSize : 0;
-          const rightExtension = column === d.width - 1 ? visualOverhang * tileSize : 0;
-          const cellX = (b.x + column) * tileSize - worldX - leftExtension;
-          const cellY = (b.y + row) * tileSize - worldY;
-          context.rect(cellX, cellY, tileSize + leftExtension + rightExtension, tileSize);
-          hasCells = true;
-        }
-      }
-      if (hasCells) {
-        context.clip();
-        context.drawImage(image, x, y, w, h);
-      }
-      context.restore();
+      context.drawImage(image, x, y, w, h);
     }
   }
 

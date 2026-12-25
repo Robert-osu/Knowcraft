@@ -8,7 +8,7 @@
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=tile-navigation-1",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-underlay-1",
-    "/static/tile-world/core/tile-distribution.js?v=ground-biomes-1",
+    ,
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=mining-effects-renderer-3",
@@ -49,7 +49,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=rock-surface-textures-1",
+    "/static/new-world.js?v=crystal-footprint-generation-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

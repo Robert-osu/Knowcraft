@@ -63,8 +63,33 @@
         // The style learner stores abstract features, never copies full user messages.
         root.speechStyleLearning?.observe?.(analysis);
 
-        // Persist complete semantic assertions from dialogue as unverified claims.
-        // They are source-attributed memory candidates, not verified knowledge.
+        // Persist the complete semantic trace for every corrected user utterance.
+        // Questions, directives, incomplete parses and unresolved fragments are retained too.
+        if (typeof root.dialogueKnowledge?.submitSemanticRecord === "function") {
+          try {
+            const semanticRecord = await root.dialogueKnowledge.submitSemanticRecord(analysis.message, analysis);
+            if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
+            updateDiagnostic({
+              dialogueSemanticStorage: {
+                status: semanticRecord?.stored ? "stored" : "skipped",
+                turnId: semanticRecord?.turnId || null,
+                reason: semanticRecord?.reason || null
+              }
+            });
+          } catch (error) {
+            console.error("[Knowcraft dialogue memory] Semantic record persistence failed:", error);
+            root.reportDiagnosticWarning?.(error, { stage: "dialogue-semantic-record-storage" });
+            updateDiagnostic({
+              dialogueSemanticStorage: {
+                status: "failed",
+                error: String(error?.message || error)
+              }
+            });
+          }
+        }
+
+        // Extracted propositions are a separate layer: only valid candidates enter
+        // the graph claim inbox, while the full utterance above is always retained.
         if (!analysis.causalClaim && analysis.message?.meaning?.claims?.length
           && typeof root.dialogueKnowledge?.submitSemanticClaims === "function") {
           try {

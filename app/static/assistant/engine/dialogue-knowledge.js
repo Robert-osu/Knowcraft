@@ -70,7 +70,11 @@
       })
     });
     if (!response.ok) throw new Error("Semantic dialogue record persistence failed: " + response.status);
-    return { ...(await response.json()), turnId };
+    const stored = await response.json();
+    root.conversationMemory?.rememberSemanticRecord?.({
+      turnId, semanticRecord, createdAt: stored.created_at || new Date().toISOString()
+    });
+    return { ...stored, turnId };
   }
 
   async function submitSemanticClaims(message) {

@@ -224,6 +224,7 @@
           return;
         }
     
+        const actionOutcomes = analysis.message?.outcomes?.actions || [];
         const speechAct = analysis.discourse?.speechAct || null;
         const shouldUseDiscourseResponse = analysis.intent?.action === "generate_communicative_response"
           || (!actionOutcomes.length && Boolean(speechAct)
@@ -247,7 +248,6 @@
           return;
         }
     
-        const actionOutcomes = analysis.message?.outcomes?.actions || [];
         if (!actionOutcomes.length && speechAct === "Question") {
           try {
             await knowledgeResponseHandler.handleSemanticKnowledgeQuestion(analysis, detail);

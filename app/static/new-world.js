@@ -273,10 +273,14 @@
     throw new Error("Tile distribution module must load before the game renderer");
   }
   let buildingSystem = null;
+  let groundVariationProvider = null;
   const BUILDING_CLEARANCE_RADIUS = 3;
   const tileIdFor = (x, y) => (
     buildingSystem?.at(x, y) || buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
-  ) ? "earth" : tileDistribution.getTileId(x, y);
+  ) ? "earth" : tileDistribution.getTileId(
+    x, y,
+    groundVariationProvider?.getGroundVariant(x, y) ?? 0
+  );
 
   function releaseCanvas(canvas) {
     if (!canvas) return;
@@ -522,6 +526,7 @@
         appearance: entity.appearance
       }));
     });
+    groundVariationProvider = api.TileVariationGenerator.create({ seed: 20261216 });
     const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
     // Keep the explorer on the original earth tile, away from scattered rock.
     map.setTile(0, 0, "earth", "ground");
@@ -534,7 +539,7 @@
     tileWorld = {
       map,
       registry,
-      variationProvider: api.TileVariationGenerator.create({ seed: 20261216 }),
+      variationProvider: groundVariationProvider,
       renderer: api.TileRenderer.createRenderer({
         background: GROUND_COLOR,
         groundTextures: GROUND_TEXTURE_SOURCES.map(src => loadedTextures.get(src)).filter(Boolean)

@@ -49,9 +49,8 @@
       tileX, tileY, variantAt(tileX, tileY)
     );
 
-    // Crystal art is 2x2 tiles, but its logical collision footprint is
-    // one tile wide and two tiles tall. Ground rocks are deliberately allowed
-    // beneath the artwork and remain stored/rendered on the ground layer.
+    // Crystal art is 2x2 tiles. Its lower row is a two-cell foundation:
+    // those ground cells must never independently generate a rock.
     function isCrystalCandidate(anchorX, anchorY) {
       return hashCoordinates(anchorX, anchorY) % 1000 >=
         (variantAt(anchorX, anchorY) === 4 ? 45 : 245) &&

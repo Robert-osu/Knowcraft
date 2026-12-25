@@ -63,6 +63,35 @@
         // The style learner stores abstract features, never copies full user messages.
         root.speechStyleLearning?.observe?.(analysis);
 
+        // Persist complete semantic assertions from dialogue as unverified claims.
+        // They are source-attributed memory candidates, not verified knowledge.
+        if (!analysis.causalClaim && analysis.message?.meaning?.claims?.length
+          && typeof root.dialogueKnowledge?.submitSemanticClaims === "function") {
+          try {
+            const storedClaims = await root.dialogueKnowledge.submitSemanticClaims(analysis.message);
+            if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
+            if (storedClaims?.submitted) {
+              updateDiagnostic({
+                dialogueKnowledgeStorage: {
+                  status: storedClaims.queue?.state || "queued",
+                  submitted: storedClaims.submitted,
+                  submissionId: storedClaims.submissionId || null,
+                  evidenceSubmitted: storedClaims.evidence?.submitted || 0
+                }
+              });
+            }
+          } catch (error) {
+            console.warn("[Knowcraft dialogue knowledge] Claim persistence failed:", error);
+            root.reportDiagnosticWarning?.(error, { stage: "dialogue-claim-storage" });
+            updateDiagnostic({
+              dialogueKnowledgeStorage: {
+                status: "failed",
+                error: String(error?.message || error)
+              }
+            });
+          }
+        }
+
         // Resolve pending dialogue prompts before ordinary semantic routing.
         // The semantic source is the corrected canonical user utterance.
         const correctedReply = analysis.source?.text || "";

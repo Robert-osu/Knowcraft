@@ -147,7 +147,7 @@
           // Resource tiles are rendered by the obstacle pass, but their ground
           // cell still needs the biome texture beneath them. Draw the selected
           // earth variant here before excluding the resource from this pass.
-          if (view.drawFilteredTileUnderlay && definition.id !== "earth" && defaultTile && !sceneCacheEnabled) {
+          if (view.drawFilteredTileUnderlay && layerName === "ground" && definition.id !== "earth" && defaultTile && !sceneCacheEnabled) {
             const screenX = (x * map.tileWidth - worldX) * zoom + offsetX;
             const screenY = (y * map.tileHeight - worldY) * zoom + offsetY;
             drawTile(context, defaultTile, screenX, screenY, tileWidth, tileHeight, transformFor(x, y));

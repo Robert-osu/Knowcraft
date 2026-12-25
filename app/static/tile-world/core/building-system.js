@@ -1,6 +1,6 @@
 // Static multi-tile buildings. Footprints use world tile coordinates;
 // artwork is anchored at the bottom centre of the footprint.
-export function createBuildingSystem({ tileSize }) {
+export function createBuildingSystem({ tileSize, onReady }) {
   const definitions = Object.freeze({
     headquarters: Object.freeze({
       id: "headquarters", name: "Штаб",
@@ -13,6 +13,8 @@ export function createBuildingSystem({ tileSize }) {
   const images = new Map();
   for (const { definition } of instances) {
     const image = new Image();
+    image.onload = () => onReady?.();
+    image.onerror = () => console.error('Building texture failed:', definition.src);
     image.src = definition.src;
     images.set(definition.id, image);
   }

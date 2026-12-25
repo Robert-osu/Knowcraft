@@ -108,9 +108,9 @@
       const targetTileX = Math.floor(targetX / tileSize);
       const targetTileY = Math.floor(targetY / tileSize);
       const navigation = state.tileWorld?.navigation;
-      if (navigation && !navigation.isTileWalkable(targetTileX, targetTileY)) {
-        targetX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
-        targetY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
+      if (navigation && !isPositionWalkable(targetX, targetY)) {
+        targetX = state.player.x;
+        targetY = state.player.y;
       }
 
       state.settleTargetX = targetX;
@@ -156,41 +156,18 @@
         const requestedX = dx * travel;
         const requestedY = dy * travel;
 
-        // In open space, preserve the exact diagonal vector instead of
-        // resolving it as two axis movements. Substeps keep collision checks
-        // swept and prevent large frame deltas from crossing blocked tiles.
-        const maxSubstep = Math.max(2, tileSize / 4);
-        const substeps = Math.max(1, Math.ceil(travel / maxSubstep));
-        const stepX = requestedX / substeps;
-        const stepY = requestedY / substeps;
+        // Keep the diagonal vector unchanged in open space. When blocked,
+        // resolve the dominant component first and project the remaining
+        // movement onto the free tangent axis. Each axis uses binary search
+        // against the complete player footprint, avoiding substep deadlocks.
         let nextX = startX;
         let nextY = startY;
-
-        for (let step = 0; step < substeps; step += 1) {
-          const targetX = nextX + stepX;
-          const targetY = nextY + stepY;
-          if (isPositionWalkable(targetX, targetY)) {
-            nextX = targetX;
-            nextY = targetY;
-            continue;
-          }
-
-          // At an obstacle, evaluate both slide orders and keep the one that
-          // makes the most progress. This avoids a permanent X-first bias on
-          // diagonal input while keeping the original obstacle footprint.
-          const xFirstX = moveAxis(nextX, stepX, nextY, "x");
-          const xFirstY = moveAxis(nextY, stepY, xFirstX, "y");
-          const yFirstY = moveAxis(nextY, stepY, nextX, "y");
-          const yFirstX = moveAxis(nextX, stepX, yFirstY, "x");
-          const xFirstDistance = (xFirstX - nextX) ** 2 + (xFirstY - nextY) ** 2;
-          const yFirstDistance = (yFirstX - nextX) ** 2 + (yFirstY - nextY) ** 2;
-          if (yFirstDistance > xFirstDistance + 0.0001) {
-            nextX = yFirstX;
-            nextY = yFirstY;
-          } else {
-            nextX = xFirstX;
-            nextY = xFirstY;
-          }
+        if (Math.abs(requestedX) >= Math.abs(requestedY)) {
+          nextX = moveAxis(startX, requestedX, startY, "x");
+          nextY = moveAxis(startY, requestedY, nextX, "y");
+        } else {
+          nextY = moveAxis(startY, requestedY, startX, "y");
+          nextX = moveAxis(startX, requestedX, nextY, "x");
         }
 
         state.player.x = nextX;

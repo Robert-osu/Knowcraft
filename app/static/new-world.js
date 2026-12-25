@@ -545,6 +545,14 @@
     }
     player.x = (initialSpawn.x + 0.5) * TILE_SIZE;
     player.y = (initialSpawn.y + 0.5) * TILE_SIZE;
+    // Face the camera (the atlas' front/down view) whenever the robot spawns.
+    player.facingAngle = 0;
+    savedFacingAngle = 0;
+    lastMoveDx = 0;
+    lastMoveDy = 1;
+    try {
+      localStorage.setItem(DIRECTION_STORAGE_KEY, "0");
+    } catch (_) { /* Storage may be unavailable. */ }
 
     triggerSpawnEffect();
     resize();

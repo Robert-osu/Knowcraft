@@ -113,115 +113,63 @@
           : moveSpeed * delta;
         const startX = state.player.x;
         const startY = state.player.y;
-        let nextX = startX + dx * travel;
-        let nextY = startY + dy * travel;
+        const targetX = startX + dx * travel;
+        const targetY = startY + dy * travel;
         const navigation = state.tileWorld?.navigation;
+        const isPositionWalkable = (x, y, fromX, fromY) => {
+          if (!navigation) return true;
+          const tileX = Math.floor(x / tileSize);
+          const tileY = Math.floor(y / tileSize);
+          const fromTileX = Math.floor(fromX / tileSize);
+          const fromTileY = Math.floor(fromY / tileSize);
+          if (tileX === fromTileX && tileY === fromTileY) return true;
+          return navigation.isTileWalkable(tileX, tileY);
+        };
 
-        // When the next tile in the movement direction is blocked, the
-        // character may approach the current tile's center, but must never
-        // pass it. Apply this before sweeping so no part of the frame can
-        // carry the player beyond the center.
-        if (navigation) {
-          const currentTileX = Math.floor(startX / tileSize);
-          const currentTileY = Math.floor(startY / tileSize);
-          const centerX = currentTileX * tileSize + tileSize / 2;
-          const centerY = currentTileY * tileSize + tileSize / 2;
-          const directionX = Math.sign(dx);
-          const directionY = Math.sign(dy);
-          const blockedX = directionX !== 0 && !navigation.isTileWalkable(
-            currentTileX + directionX, currentTileY
-          );
-          const blockedY = directionY !== 0 && !navigation.isTileWalkable(
-            currentTileX, currentTileY + directionY
-          );
-          const blockedDiagonal = directionX !== 0 && directionY !== 0
-            && !navigation.isTileWalkable(currentTileX + directionX, currentTileY + directionY);
-          // A side obstacle constrains movement along the lane only when
-          // the player is already offset toward that obstacle. Being in the
-          // center of a free tile must not block vertical/horizontal travel
-          // merely because a neighboring tile is occupied.
-          const blockedLeft = !navigation.isTileWalkable(currentTileX - 1, currentTileY);
-          const blockedRight = !navigation.isTileWalkable(currentTileX + 1, currentTileY);
-          const blockedAbove = !navigation.isTileWalkable(currentTileX, currentTileY - 1);
-          const blockedBelow = !navigation.isTileWalkable(currentTileX, currentTileY + 1);
-          const isOffsetTowardSide = (position, center, side) =>
-            side < 0 ? position < center - 0.75 : position > center + 0.75;
-          const blockedSideX = directionY !== 0 && (
-            (blockedLeft && isOffsetTowardSide(startX, centerX, -1)) ||
-            (blockedRight && isOffsetTowardSide(startX, centerX, 1)) ||
-            // Check the row we're about to enter as well. Otherwise the
-            // player can cross the tile seam first and only be constrained
-            // on the following frame, allowing movement along the obstacle's
-            // edge for one tile transition.
-            (!navigation.isTileWalkable(currentTileX - 1, currentTileY + directionY) &&
-              isOffsetTowardSide(startX, centerX, -1)) ||
-            (!navigation.isTileWalkable(currentTileX + 1, currentTileY + directionY) &&
-              isOffsetTowardSide(startX, centerX, 1))
-          );
-          const blockedSideY = directionX !== 0 && (
-            (blockedAbove && isOffsetTowardSide(startY, centerY, -1)) ||
-            (blockedBelow && isOffsetTowardSide(startY, centerY, 1)) ||
-            (!navigation.isTileWalkable(currentTileX + directionX, currentTileY - 1) &&
-              isOffsetTowardSide(startY, centerY, -1)) ||
-            (!navigation.isTileWalkable(currentTileX + directionX, currentTileY + 1) &&
-              isOffsetTowardSide(startY, centerY, 1))
-          );
-
-          if (blockedX || blockedDiagonal) {
-            if (directionX > 0) nextX = Math.min(nextX, centerX);
-            else if (directionX < 0) nextX = Math.max(nextX, centerX);
-          }
-          if (blockedY || blockedDiagonal || blockedSideX) {
-            if (directionY > 0) nextY = Math.min(nextY, centerY);
-            else if (directionY < 0) nextY = Math.max(nextY, centerY);
-          }
-          if (blockedSideY) {
-            if (directionX > 0) nextX = Math.min(nextX, centerX);
-            else if (directionX < 0) nextX = Math.max(nextX, centerX);
-          }
-        }
-
-        const effectiveTravel = Math.hypot(nextX - startX, nextY - startY);
+        // Sweep the movement in short increments. If the direct diagonal
+        // step hits an obstacle, try each component independently. This
+        // projects motion onto the free tangent instead of snapping the
+        // robot to a tile center or cancelling the whole direction.
         const sampleStep = Math.max(1, tileSize / 8);
-        const sampleCount = Math.max(1, Math.ceil(effectiveTravel / sampleStep));
+        const sampleCount = Math.max(1, Math.ceil(travel / sampleStep));
         let safeX = startX;
         let safeY = startY;
         let blocked = false;
-
-        // Sweep the whole movement segment. Checking only the final tile can
-        // miss a blocked side tile during diagonal movement or a long frame.
         for (let sample = 1; sample <= sampleCount; sample += 1) {
           const progress = sample / sampleCount;
-          const sampleX = startX + (nextX - startX) * progress;
-          const sampleY = startY + (nextY - startY) * progress;
-          const tileX = Math.floor(sampleX / tileSize);
-          const tileY = Math.floor(sampleY / tileSize);
-          const previousTileX = Math.floor(safeX / tileSize);
-          const previousTileY = Math.floor(safeY / tileSize);
-          const entersAnotherTile = tileX !== previousTileX || tileY !== previousTileY;
-          if (entersAnotherTile && navigation && !navigation.isTileWalkable(tileX, tileY)) {
-            blocked = true;
-            break;
+          const candidateX = startX + (targetX - startX) * progress;
+          const candidateY = startY + (targetY - startY) * progress;
+          if (isPositionWalkable(candidateX, candidateY, safeX, safeY)) {
+            safeX = candidateX;
+            safeY = candidateY;
+            continue;
           }
-          safeX = sampleX;
-          safeY = sampleY;
+
+          blocked = true;
+          const canMoveX = Math.abs(candidateX - safeX) > 0.0001 &&
+            isPositionWalkable(candidateX, safeY, safeX, safeY);
+          const canMoveY = Math.abs(candidateY - safeY) > 0.0001 &&
+            isPositionWalkable(safeX, candidateY, safeX, safeY);
+
+          if (canMoveX && canMoveY) {
+            // At a blocked corner, preserve the larger component first.
+            if (Math.abs(dx) >= Math.abs(dy)) safeX = candidateX;
+            else safeY = candidateY;
+          } else if (canMoveX) {
+            safeX = candidateX;
+          } else if (canMoveY) {
+            safeY = candidateY;
+          }
+          // If neither component is free, remain at the last safe point.
         }
 
-        if (blocked) {
-          const safeTileX = Math.floor(safeX / tileSize);
-          const safeTileY = Math.floor(safeY / tileSize);
-          state.player.x = safeTileX * tileSize + tileSize / 2;
-          state.player.y = safeTileY * tileSize + tileSize / 2;
-          state.collisionBlockedDirection = { x: dx, y: dy };
-          state.settling = false;
-        } else {
-          state.player.x = nextX;
-          state.player.y = nextY;
-          const reachedDirectionalCenter = effectiveTravel < travel - 0.001;
-          if (reachedDirectionalCenter) {
-            state.collisionBlockedDirection = { x: dx, y: dy };
-            state.settling = false;
-          }
+        state.player.x = safeX;
+        state.player.y = safeY;
+        const movedX = safeX - startX;
+        const movedY = safeY - startY;
+        moved = Math.hypot(movedX, movedY) > 0.0001;
+
+        if (moved) {
           if (hasMovementInput) state.player.facingAngle = Math.atan2(-dx, dy);
           state.movementPhase += delta * 11;
           state.trailClock += delta;
@@ -229,12 +177,17 @@
             emitTrail(dx, dy);
             state.trailClock -= 0.055;
           }
-          if (state.settling && travel >= settleDistance) {
-            state.player.x = state.settleTargetX;
-            state.player.y = state.settleTargetY;
-            state.settling = false;
-          }
-          moved = true;
+        }
+
+        // A collision constrains only the blocked component. Keep the
+        // original input active so the free component continues to slide.
+        if (blocked) {
+          state.collisionBlockedDirection = null;
+          state.settling = false;
+        } else if (state.settling && travel >= settleDistance) {
+          state.player.x = state.settleTargetX;
+          state.player.y = state.settleTargetY;
+          state.settling = false;
         }
         try { localStorage.setItem(directionStorageKey, String(state.player.facingAngle)); }
         catch (_) { /* Storage may be unavailable. */ }

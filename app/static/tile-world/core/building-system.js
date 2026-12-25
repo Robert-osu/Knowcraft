@@ -13,6 +13,11 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
       shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.37 },
+      // Local tile coordinates (x = column, y = row) reserved for robot spawning.
+      spawnPoints: [
+        { x: 2, y: 3 },
+        { x: 3, y: 3 }
+      ],
       // Rows correspond to Y, columns to X. false cells remain walkable.
       collisionGrid: [
         [false, true,  true,  true,  true,  false],
@@ -51,6 +56,14 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }
     if (!Number.isInteger(placement.x) || !Number.isInteger(placement.y)) {
       throw new TypeError("Building placement coordinates must be integer tile coordinates");
+    }
+    const spawnPoints = definition.spawnPoints || [];
+    if (!Array.isArray(spawnPoints) || spawnPoints.some(point =>
+      !Number.isInteger(point?.x) || !Number.isInteger(point?.y) ||
+      point.x < 0 || point.y < 0 || point.x >= width || point.y >= height ||
+      definition.collisionGrid[point.y][point.x]
+    )) {
+      throw new TypeError("Building spawnPoints must reference walkable tiles inside the building footprint: " + placement.id);
     }
     return Object.freeze({ definition, x: placement.x, y: placement.y });
   });
@@ -131,6 +144,16 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     });
   }
 
+  function getSpawnPoints(buildingId = null) {
+    return instances
+      .filter(building => !buildingId || building.definition.id === buildingId)
+      .flatMap(building => (building.definition.spawnPoints || []).map(point => ({
+        buildingId: building.definition.id,
+        x: building.x + point.x,
+        y: building.y + point.y
+      })));
+  }
+
   function draw(context, options) {
     const { worldX, worldY, width, height, front } = options;
     for (const b of instances) {
@@ -192,6 +215,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     at,
     isBlocked,
     isWithinClearance,
+    getSpawnPoints,
     draw,
     list: () => instances.map(b => ({
       id: b.definition.id,
@@ -201,6 +225,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       height: b.definition.height,
       collisionGrid: b.definition.collisionGrid.map(row => row.slice()),
       occlusionGrid: b.definition.occlusionGrid.map(row => row.slice()),
+      spawnPoints: getSpawnPoints(b.definition.id)
     }))
   });
 }

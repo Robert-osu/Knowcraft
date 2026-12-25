@@ -96,14 +96,16 @@
       state.forEachInBounds(minTileX, minTileY, maxTileX, maxTileY,
         (tileX, tileY, hitPoints) => {
           if (hitPoints <= 0) return;
-          const centerX = tileX * tileSize + tileSize / 2 - worldLeft;
-          const centerY = tileY * tileSize + tileSize / 2 - worldTop;
           const storedTile = tileWorld.map.getTile(tileX, tileY, "resources") ||
             tileWorld.map.getTile(tileX, tileY, "ground");
           const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
           const entity = tileWorld.entityRegistry.get(entityId);
+          const footprint = entity?.appearance?.footprint;
+          const footprintWidth = Math.max(1, Number(footprint?.width) || 1);
+          const centerX = (tileX + footprintWidth / 2) * tileSize - worldLeft;
+          const centerY = tileY * tileSize + tileSize / 2 - worldTop;
           const maxHitPoints = state.getMaxHitPoints(tileX, tileY, entityId, entity);
-          const barWidth = 24;
+          const barWidth = footprintWidth > 1 ? 40 : 24;
           const barX = centerX - barWidth / 2;
           const barY = centerY - 23;
 
@@ -117,21 +119,27 @@
         if (!(effect.damageDealt > 0)) continue;
         const fade = Math.max(0, 1 - effect.age / effectLifetime);
         if (fade <= 0) continue;
-        const centerX = effect.x - worldLeft;
-        const centerY = effect.y - worldTop;
+        const storedTile = tileWorld.map.getTile(effect.tileX, effect.tileY, "resources") ||
+          tileWorld.map.getTile(effect.tileX, effect.tileY, "ground");
+        const entityId = storedTile?.tileId || tileIdFor(effect.tileX, effect.tileY);
+        const entity = tileWorld.entityRegistry.get(entityId);
+        const footprintWidth = Math.max(1, Number(entity?.appearance?.footprint?.width) || 1);
+        const centerX = (effect.tileX + footprintWidth / 2) * tileSize - worldLeft;
+        const centerY = effect.tileY * tileSize + tileSize / 2 - worldTop;
+        const barWidth = footprintWidth > 1 ? 40 : 24;
         const barY = centerY - 23 + 1.5;
-        const rise = Math.min(effect.age / effectLifetime, 1) * tileSize * 0.55;
         const damageText = Number(effect.damageDealt.toFixed(2)).toString();
         context.save();
         context.globalAlpha = fade;
         context.font = "700 8px system-ui, sans-serif";
-        context.textAlign = "center";
+        context.textAlign = "left";
         context.textBaseline = "middle";
         context.lineWidth = 2.5;
         context.strokeStyle = "rgba(5, 12, 20, 0.95)";
-        context.strokeText(damageText, centerX, barY - rise);
+        const damageX = centerX + barWidth / 2 + 6;
+        context.strokeText(damageText, damageX, barY);
         context.fillStyle = "#8cefff";
-        context.fillText(damageText, centerX, barY - rise);
+        context.fillText(damageText, damageX, barY);
         context.restore();
       }
       context.restore();

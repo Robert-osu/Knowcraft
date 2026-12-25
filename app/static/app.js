@@ -1719,3 +1719,19 @@ if (notificationsDialog && notificationsButton) {
   sidebar.addEventListener("focusin", randomizeMotion);
   sidebar.addEventListener("focusout", randomizeMotion);
 })();
+
+
+/* Remove the obsolete background-work results panel from the DOM. */
+(() => {
+  const selector = ".knowcraft-assistant-thought-panel";
+  const removePanel = () => {
+    document.querySelectorAll(selector).forEach(panel => panel.remove());
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", removePanel, { once: true });
+  } else {
+    removePanel();
+  }
+  const observer = new MutationObserver(removePanel);
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+})();

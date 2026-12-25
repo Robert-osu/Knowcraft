@@ -23,10 +23,10 @@
       const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
       if (!directionX && !directionY) return;
 
-      const tileX = Math.floor(player.x / tileSize) + directionX;
-      const tileY = Math.floor(player.y / tileSize) + directionY;
-      const targetX = tileX * tileSize + tileSize / 2;
-      const targetY = tileY * tileSize + tileSize / 2;
+      let tileX = Math.floor(player.x / tileSize) + directionX;
+      let tileY = Math.floor(player.y / tileSize) + directionY;
+      const struckX = tileX;
+      const struckY = tileY;
       let breaks = false;
       let hitMineable = false;
       let remainingHitPoints = null;
@@ -34,7 +34,25 @@
       let damageDealt = 0;
 
       if (tileWorld?.map && tileWorld?.entityRegistry) {
-        const storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+        let storedTile = null;
+        // A multi-tile resource is stored only at its top-left anchor. Resolve
+        // a hit on any occupied cell back to that anchor before applying damage.
+        for (let offsetY = 0; offsetY < 2 && !storedTile; offsetY += 1) {
+          for (let offsetX = 0; offsetX < 2 && !storedTile; offsetX += 1) {
+            const candidate = tileWorld.map.getTile(struckX - offsetX, struckY - offsetY, "ground");
+            const candidateEntity = candidate && tileWorld.entityRegistry.get(candidate.tileId);
+            const footprint = candidateEntity?.appearance?.footprint;
+            if (footprint && struckX >= candidate.x && struckX < candidate.x + footprint.width &&
+                struckY >= candidate.y && struckY < candidate.y + footprint.height) {
+              storedTile = candidate;
+            }
+          }
+        }
+        if (!storedTile) storedTile = tileWorld.map.getTile(tileX, tileY, "ground");
+        if (storedTile) {
+          tileX = storedTile.x;
+          tileY = storedTile.y;
+        }
         const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
         const entity = tileWorld.entityRegistry.get(entityId);
         if (entity?.properties?.mineable && mineableIds.has(entityId)) {
@@ -57,8 +75,8 @@
       }
 
       effects.push({
-        x: targetX,
-        y: targetY,
+        x: tileX * tileSize + tileSize / 2,
+        y: tileY * tileSize + tileSize / 2,
         tileX,
         tileY,
         angle: player.facingAngle,

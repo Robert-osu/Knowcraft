@@ -6,9 +6,9 @@
   "description": "Потенциал к высокой скорости, точному управлению, автономности и новым способам взаимодействия.",
   "implementation": {
     "world_script": "app/static/new-world.js",
-    "sprite": "/static/worlds/2d/characters/explorer.svg",
-    "sprite_source": "app/static/worlds/2d/characters/explorer.svg",
-    "sprite_view_box": "0 0 32 32"
+    "sprite": "/static/worlds/2d/characters/robot/robots.png",
+    "sprite_source": "app/static/worlds/2d/characters/robot/robots.png",
+    "sprite_atlas": { "columns": 3, "rows": 2, "used_cells": 5, "directions": ["down", "up", "up-right", "right", "down-right"] }
   },
   "appearance": {
     "style": "top_down_2d",
@@ -34,7 +34,7 @@
     "entry_node_id": null
   },
   "notes": [
-    "Описание внешности основано на текущем explorer.svg.",
+    "Основной спрайт использует пять ракурсов из robots.png; шестая ячейка атласа не используется.",
     "Техническая ссылка фиксирует существующую реализацию; игровые механики и управление этим изменением не затрагиваются.",
     "Характеристики, навыки и способности начальной формы пока не переопределяются."
   ]

@@ -11,6 +11,8 @@
     const config = options || {};
     const background = config.background || "#78945f";
     const imageSmoothing = config.imageSmoothing !== false;
+    const lighting = root?.KnowcraftTileWorld?.Lighting;
+    if (!lighting) throw new Error("Lighting config must load before tile renderer");
     const silhouetteCache = new WeakMap();
     const preparedSceneCaches = new WeakMap();
     const bitmapCacheApi = root?.KnowcraftTileWorld?.BitmapCache;
@@ -103,15 +105,19 @@
       context.save();
       const shadow = getSilhouette(definition.texture, source);
       if (shadow) {
-        const shadowX = centerX - width / 2 - width * 0.30;
-        const shadowY = baseY - height * 0.54 - height * 0.42;
+        const direction = lighting.getShadowDirection();
+        const shadowX = centerX - width / 2 + direction.x * width * 0.30;
+        const shadowY = baseY - height * 0.54 - height * 0.42
+          + direction.y * height * 0.30;
         const shadowWidth = width * 1.02;
         const shadowHeight = height * 0.72;
         // Layered crisp silhouettes create a directional shadow, not an oval.
         for (let step = 4; step >= 1; step -= 1) {
           context.globalAlpha = 0.045 + (5 - step) * 0.018;
-          context.drawImage(shadow, shadowX - step * width * 0.105,
-            shadowY - step * height * 0.035, shadowWidth, shadowHeight);
+          context.drawImage(shadow,
+            shadowX + direction.x * step * width * 0.105,
+            shadowY + direction.y * step * height * 0.105,
+            shadowWidth, shadowHeight);
         }
         context.globalAlpha = 1;
       }

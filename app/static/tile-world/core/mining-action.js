@@ -51,8 +51,11 @@
               const candidateEntity = candidate && tileWorld.entityRegistry.get(candidate.tileId);
               const footprint = candidateEntity?.appearance?.collisionFootprint ||
                 candidateEntity?.appearance?.footprint;
-              if (footprint && struckX >= candidate.x && struckX < candidate.x + footprint.width &&
-                  struckY >= candidate.y && struckY < candidate.y + footprint.height) {
+              const collisionOffset = candidateEntity?.appearance?.collisionOffset || { x: 0, y: 0 };
+              const collisionX = candidate.x + (Number(collisionOffset.x) || 0);
+              const collisionY = candidate.y + (Number(collisionOffset.y) || 0);
+              if (footprint && struckX >= collisionX && struckX < collisionX + footprint.width &&
+                  struckY >= collisionY && struckY < collisionY + footprint.height) {
                 storedTile = { ...candidate, layerName };
               }
             }
@@ -71,8 +74,11 @@
         const entity = tileWorld.entityRegistry.get(entityId);
         const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint;
         const collisionGrid = entity?.appearance?.collisionGrid;
+        const collisionOffset = entity?.appearance?.collisionOffset || { x: 0, y: 0 };
+        const collisionX = tileX + (Number(collisionOffset.x) || 0);
+        const collisionY = tileY + (Number(collisionOffset.y) || 0);
         const isBlockedFootprintCell = footprint && Array.isArray(collisionGrid)
-          ? collisionGrid[struckY - tileY]?.[struckX - tileX] === true
+          ? collisionGrid[struckY - collisionY]?.[struckX - collisionX] === true
           : true;
         if (entity?.properties?.mineable && mineableIds.has(entityId) &&
             (!footprint || !Array.isArray(collisionGrid) || isBlockedFootprintCell)) {

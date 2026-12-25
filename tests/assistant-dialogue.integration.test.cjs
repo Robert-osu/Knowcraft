@@ -149,6 +149,22 @@ test("Комплекс проводит последовательный диа�
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
+  const lighthouseAnalysis = await root.semanticCore.analyze("знаешь о маяке", {
+    isolatedKnowledgeAnalysis: true,
+    includeLattice: false
+  });
+  assert.equal(lighthouseAnalysis.syntax.status, "built");
+  assert.ok(lighthouseAnalysis.semanticRoles.some(role =>
+    role.role === "topic" && role.lemma === "маяк"
+  ), "governed PP arguments must survive as semantic topic roles");
+  assert.match(root.factRealizer.buildUnverifiedCandidate({
+    id: "concept-lighthouse",
+    verification: { status: "unverified" },
+    sources: [{ type: "preloaded_knowledge" }],
+    answer: "Маяк помогает судам ориентироваться у берега."
+  }), /заранее внесённой записи/u,
+  "unverified preloaded entries with answer text must be surfaced for consent");
+
   // Morphology consumes preposition government through the public grammar API.
   // Keep both the canonical preposition and its phonological variant covered.
   assert.deepEqual(

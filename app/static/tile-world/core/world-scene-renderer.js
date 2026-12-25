@@ -131,8 +131,7 @@
             const sourceX = (cell % columns) * cellWidth;
             const sourceY = Math.floor(cell / columns) * cellHeight;
             const drawWidth = size;
-            const drawHeight = size * Math.min(cellWidth / cellHeight, 1);
-            target.translate(0, (size - drawHeight) / 2);
+            const drawHeight = size * Math.min(cellHeight / cellWidth, 1);
             if (mirror) target.scale(-1, 1);
             target.drawImage(
               state.explorerImage,

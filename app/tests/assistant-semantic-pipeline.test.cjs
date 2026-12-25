@@ -443,6 +443,17 @@ test("запросы на объяснение, рассказ и сравнен
       "ответ должен сообщать фактический способ генерации");
     assert.notEqual(realized.text.trim(), item.prompt,
       "система не должна возвращать исходный запрос вместо ответа");
+    const requiredAnswerTerms = {
+      "generation-01": [/маяк/iu, /башн/iu],
+      "generation-02": [/навигац/iu, /сигнал/iu],
+      "generation-03": [/маяк/iu, /радиомаяк/iu]
+    }[id];
+    for (const term of requiredAnswerTerms) {
+      assert.match(realized.text, term,
+        "ответ должен содержательно охватывать предмет запроса: " + term);
+    }
+    assert.ok(realized.text.trim().length >= 24,
+      "ответ не должен сводиться к пустому подтверждению или короткой заглушке");
   }
   assert.deepEqual(capturedErrors, [],
     "при генерации ответов возникли ошибки: " + capturedErrors.join("\\n"));

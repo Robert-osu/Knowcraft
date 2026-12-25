@@ -5,7 +5,7 @@
     const progressRingImage = new Image();
     progressRingImage.src = "/static/worlds/2d/ui/progress-cyrcle.png";
     const profileImage = new Image();
-    profileImage.src = "/static/worlds/2d/ui/profile.png";
+    profileImage.src = "/static/worlds/2d/ui/profile/profile-full.png";
     let characterProgress = null;
 
     async function loadCharacterProgress() {

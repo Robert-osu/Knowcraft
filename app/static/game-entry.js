@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-7",
     "/static/tile-world/core/world-hud.js?v=world-hud-profile-clean-1",
-    "/static/tile-world/core/player-controller.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/player-controller.js?v=simple-axis-collision-1",
     "/static/tile-world/core/world-input.js?v=world-input-5",
     "/static/tile-world/core/world-loop.js?v=world-loop-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-clearance-1",

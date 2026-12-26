@@ -182,7 +182,16 @@
             // Deterministic registry patterns are the fast path. Embeddings are
             // reserved for questions that cannot be resolved unambiguously.
             const exactMatch = matchExactQuestionIntent(query, registry);
-            if (exactMatch) return exactMatch;
+            if (exactMatch) {
+              // Warm the semantic fallback without making this answer wait.
+              // The worker marks prototype generation as background and yields
+              // between batches to interactive embedding requests.
+              void loadQuestionIntentPrototypes(registry).catch(error => {
+                reportWarning("[Knowcraft assistant] Question intent prototype warm-up failed:", error);
+                reportDegraded(error, "semantic-question-intent-warmup");
+              });
+              return exactMatch;
+            }
 
             let semanticAssessment = null;
             try {

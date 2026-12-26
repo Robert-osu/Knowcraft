@@ -24,7 +24,7 @@
     ["russian-grammar-utterances", "engine/grammar/russian-utterances.js?v=russian-utterances-1", "grammar"],
     ["russian-grammar-numerals", "engine/grammar/russian-numerals.js?v=russian-numerals-3", "grammar"],
     ["russian-grammar-clauses", "engine/grammar/russian-clauses.js?v=russian-clauses-1", "grammar"],
-    ["russian-coordination", "engine/grammar/russian-coordination.js?v=russian-coordination-1", "grammar"],
+    ["russian-coordination", "engine/grammar/russian-coordination.js?v=russian-coordination-2-compatible-verb-features", "grammar"],
     ["russian-grammar-verbs", "engine/grammar/russian-verbs.js?v=alternative-valency-3-core-transitive-frames", "grammar"],
     ["russian-interrogative-relative", "engine/grammar/russian-interrogative-relative.js?v=russian-interrogative-relative-7-morphology-owned-wh-forms", "grammar"],
     ["russian-grammar-structural", "engine/grammar/russian-structural.js?v=russian-structural-1", "grammar"],

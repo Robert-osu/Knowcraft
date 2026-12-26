@@ -938,12 +938,20 @@ def process_one_claim_batch() -> bool:
                                  "polarity": claim["polarity"]
                              }),
                              status="unverified", confidence=0.0,
-                             source_json=dump_json({"type": "dialogue-user-claim",
+                             source_json=dump_json({
+                                 "channel": "dialogue",
+                                 "type": "dialogue-user-claim",
+                                 "record_type": "assertion",
+                                 "source_id": claim.get("sourceMessageId") or claim.get("semanticClaimId")
+                                     or payload["submission_id"],
+                                 "message_id": claim.get("sourceMessageId"),
                                  "submission_id": payload["submission_id"],
                                  "source_turn": claim.get("sourceTurn"),
                                  "source_message_id": claim.get("sourceMessageId"),
                                  "speaker": claim.get("sourceSpeaker") or "user",
-                                 "origin": claim.get("sourceOrigin") or "conversation",
+                                 "author": claim.get("sourceSpeaker") or "user",
+                                 "origin": "dialogue",
+                                 "source_origin": claim.get("sourceOrigin") or "conversation",
                                  "recorded_at": claim.get("sourceRecordedAt"),
                                  "text": claim["text"],
                                  "original_text": claim.get("originalText"),

@@ -991,6 +991,77 @@ def serialize_node(node: GraphNode) -> dict[str, Any]:
     }
 
 
+
+def _fact_provenance_sources(fact: GraphFact) -> list[dict[str, Any]]:
+    """Return leaf provenance records; derived facts expose their inherited leaves."""
+    source = load_json(fact.source_json, {})
+    inherited = source.get("sources")
+    if isinstance(inherited, list) and inherited:
+        return [item for item in inherited if isinstance(item, dict)]
+    source_type = str(source.get("type") or source.get("source_type") or "").casefold()
+    channel = source.get("channel") or {
+        "knowledge-base": "preloaded_knowledge",
+        "ontology": "preloaded_knowledge",
+        "user-claim": "dialogue",
+        "dialogue-user-claim": "dialogue",
+        "dialogue-evidence": "dialogue",
+        "conversation": "dialogue",
+        "game-observation": "game_observation",
+        "game_observation": "game_observation",
+    }.get(source_type)
+    channel = {
+        "pre-entered-knowledge": "preloaded_knowledge",
+        "game-observation": "game_observation",
+    }.get(channel, channel)
+    if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
+        return []
+    return [{
+        "channel": channel,
+        "sourceId": str(source.get("source_id") or source.get("source_message_id")
+                         or source.get("message_id") or source.get("turn_id")
+                         or source.get("entry_id") or fact.logical_key),
+        "author": str(source.get("author") or source.get("speaker") or source.get("actor") or "system"),
+        "recordType": source.get("record_type") or (
+            "observation" if channel == "game_observation" else
+            "assertion" if channel == "dialogue" else "rule"
+        ),
+        "method": str(source.get("method") or source_type or "legacy-import"),
+    }]
+
+
+def build_derived_provenance(
+    db: Session, rule_fact: GraphFact, premise_fact_ids: list[str],
+    *, actor: str, derivation_type: str, source: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Propagate all leaf channels and source identities through a proof."""
+    dependencies = [rule_fact, *(db.get(GraphFact, item_id) for item_id in premise_fact_ids)]
+    leaf_sources: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    for dependency in dependencies:
+        if dependency is None:
+            continue
+        for item in _fact_provenance_sources(dependency):
+            key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+            if key in seen:
+                continue
+            seen.add(key)
+            leaf_sources.append(item)
+    channels = sorted({item["channel"] for item in leaf_sources if item.get("channel")})
+    return {
+        "type": "logical-derivation",
+        "channel": channels[0] if len(channels) == 1 else None,
+        "channels": channels,
+        "source_id": "derivation:" + str(uuid.uuid4()),
+        "author": actor,
+        "method": derivation_type,
+        "record_type": "inference",
+        "rule_fact_id": rule_fact.id,
+        "premise_fact_ids": list(premise_fact_ids),
+        "sources": leaf_sources,
+        "source": source or {},
+    }
+
+
 def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
     """Build a knowcraft.assertion v2 document from the legacy SQLite adapter."""
     value = load_json(fact.value_json)
@@ -1087,6 +1158,8 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         },
         "provenance": {
             "channel": channel,
+            "channels": provenance.get("channels") or ([channel] if channel else []),
+            "sources": provenance.get("sources") or [],
             "sourceId": source_id,
             "author": author,
             "recordedAt": fact.recorded_at,
@@ -1897,10 +1970,10 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
             logical_key=payload.logical_key, subject_id=payload.subject_id,
             predicate=payload.predicate, value_json=dump_json(payload.value),
             status="verified", confidence=confidence,
-            source_json=dump_json({
-                "type": "logical-derivation", "rule_fact_id": rule_fact.id,
-                "source": payload.source,
-            }),
+            source_json=dump_json(build_derived_provenance(
+                db, rule_fact, premise_ids, actor=payload.actor,
+                derivation_type="explicit-logical-derivation", source=payload.source,
+            )),
             context_json="{}", recorded_at=timestamp,
         )
         db.add(fact)
@@ -2056,8 +2129,11 @@ def create_relational_derivation(
             value_json=dump_json(value), status="verified",
             confidence=min([rule_fact.confidence, *[item.confidence for item in premises]]),
             source_json=dump_json({
-                "type": "logical-derivation", "rule_fact_id": rule_fact.id,
-                "rule_id": rule_id, "source": payload.source,
+                **build_derived_provenance(
+                    db, rule_fact, premise_ids, actor=payload.actor,
+                    derivation_type="relational-rule-inference", source=payload.source,
+                ),
+                "rule_id": rule_id,
             }),
             context_json="{}", recorded_at=timestamp,
         )

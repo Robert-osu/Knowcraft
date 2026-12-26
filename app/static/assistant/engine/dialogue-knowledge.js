@@ -36,6 +36,58 @@
     }).catch(error => console.error("[Knowcraft assistant]", error));
   }
 
+  function buildLearningItems(message, analysis = {}) {
+    const source = message?.source || {};
+    const provenance = source.provenance || {};
+    const text = String(source.text || analysis?.source?.text || "").trim();
+    const meaning = message?.meaning || {};
+    const items = [];
+    const add = (kind, content, metadata = {}) => {
+      if (content === null || content === undefined) return;
+      items.push({
+        id: String(metadata.id || ("learning-" + items.length)),
+        kind,
+        content: JSON.parse(JSON.stringify(content)),
+        source: {
+          channel: provenance.origin || "dialogue",
+          turnId: String(provenance.turnId || message?.id || ""),
+          speaker: String(provenance.speaker || "user")
+        },
+        context: metadata.context || null
+      });
+    };
+    // Keep the complete utterance as the primary learning unit. Typed items
+    // supplement it; they never replace or fragment the original episode.
+    add("utterance", { text, speechAct: analysis?.discourse?.speechAct
+      || message?.interpretation?.speechAct || null });
+    const acts = Array.isArray(message?.dialogue?.acts) ? message.dialogue.acts : [];
+    acts.forEach((act, index) => add("dialogue-act", act, { id: act?.id || ("act-" + index) }));
+    for (const [kind, values] of [
+      ["entity-mention", meaning.entities],
+      ["concept-mention", meaning.concepts],
+      ["semantic-relation", meaning.relations],
+      ["unresolved-semantic-fragment", meaning.unresolved],
+      ["semantic-role", analysis?.semanticRoles || message?.syntax?.semanticRoles]
+    ]) {
+      (Array.isArray(values) ? values : []).forEach((value, index) =>
+        add(kind, value, { id: value?.id || (kind + "-" + index) }));
+    }
+    if (message?.syntax || analysis?.syntax) add("syntactic-structure",
+      message?.syntax || analysis.syntax);
+    if (analysis?.intent) add("intent-interpretation", analysis.intent);
+    if (analysis?.dialogueIntent) add("dialogue-intent", analysis.dialogueIntent);
+    if (analysis?.taskResolution) add("task-resolution", analysis.taskResolution);
+    if (analysis?.contextResolution) add("context-resolution", analysis.contextResolution);
+    if (Array.isArray(analysis?.semanticAmbiguities)) {
+      analysis.semanticAmbiguities.forEach((item, index) =>
+        add("semantic-ambiguity", item, { id: "ambiguity-" + index }));
+    }
+    const corrections = Array.isArray(source.corrections) ? source.corrections : [];
+    corrections.forEach((correction, index) =>
+      add("correction", correction, { id: correction?.id || ("correction-" + index) }));
+    return items;
+  }
+
   async function submitSemanticRecord(message, analysis = {}, requestId = null) {
     const source = message?.source || {};
     const provenance = source.provenance || {};
@@ -83,6 +135,10 @@
         taskResolution: cloneSemanticValue(analysis?.taskResolution) || null,
         contextResolution: cloneSemanticValue(analysis?.contextResolution) || null,
         semanticAmbiguities: cloneSemanticValue(analysis?.semanticAmbiguities) || [],
+        // Typed learning items preserve questions, directives, assumptions,
+        // definitions, preferences, goals and incomplete parses without
+        // promoting them to verified facts.
+        items: buildLearningItems(message, analysis),
         capturedAt: new Date().toISOString()
       }
     };
@@ -238,59 +294,12 @@
     if (!response.ok) throw new Error("Semantic dialogue claim submission failed: " + response.status);
     const queueResult = await response.json();
 
-    // A semantic relation is not evidence by itself. Only explicit evidential
-    // wording opens the evidence path; ordinary assertions stay claims.
-    const sourceText = String(message.source.text || "");
-    const supportCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|наблюдал|наблюдала|видел|видела|измерил|измерила)|могу подтвердить|подтверждается|по документации|в документации указано|в исходном коде видно|в логах видно|на практике проверено|вот (?:ссылка|лог|результат|доказательство))/iu;
-    const refuteCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|обнаружил|обнаружила)\s+.{0,80}(?:ошибк|неверн|опроверг)|(?:это|утверждение|факт)\s+(?:неверно|ошибочно|не подтверждается|опровергнуто)|не соответствует действительности|проверка показала обратное)/iu;
-    function clauseForClaim(claim) {
-      const start = Number(claim?.evidence?.start), end = Number(claim?.evidence?.end);
-      if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start) return "";
-      const left = Math.max(sourceText.lastIndexOf(".", start - 1), sourceText.lastIndexOf("!", start - 1),
-        sourceText.lastIndexOf("?", start - 1), sourceText.lastIndexOf(";", start - 1),
-        sourceText.lastIndexOf("\n", start - 1)) + 1;
-      const stops = [".", "!", "?", ";", "\n"].map(mark => sourceText.indexOf(mark, end)).filter(pos => pos >= 0);
-      const right = stops.length ? Math.min(...stops) : sourceText.length;
-      return sourceText.slice(left, right).trim();
-    }
-    let evidenceResult = { submitted: 0, reason: "no_claim_scoped_evidence" };
-    const evidenceClaims = eligibleClaims.slice(0, 8);
-    const evidenceResponses = await Promise.all(evidenceClaims.map(async claim => {
-      const evidenceText = clauseForClaim(claim);
-      // Evidence cues outside the clause containing this exact semantic
-      // relation must never affect its stance.
-      if (!evidenceText || (!supportCue.test(evidenceText) && !refuteCue.test(evidenceText))) {
-        return { stored: false, reason: "no_evidence_cue_in_claim_clause" };
-      }
-      // Negation belongs to the extracted proposition. A refutation phrase
-      // whose scope cannot be resolved by the relation parser remains unclear.
-      const stance = claim.polarity === "negative" ? "refutes"
-        : refuteCue.test(evidenceText) ? "unclear" : "supports";
-      const evidenceResponse = await fetch("/api/assistant/dialogue-evidence/match", {
-        method: "POST", credentials: "same-origin",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          subject_concept_id: String(claim.subjectConceptId),
-          object_concept_id: String(claim.objectConceptId),
-          predicate: String(claim.predicate || ""),
-          stance,
-          evidence_text: evidenceText.slice(0, 3000),
-          source_key: sessionId,
-          source_message_id: String(provenance.turnId || message.id || ""),
-          source_speaker: String(provenance.speaker || "user"),
-          source_origin: String(provenance.origin || "conversation")
-        })
-      });
-      if (!evidenceResponse.ok) throw new Error("Dialogue evidence match failed: " + evidenceResponse.status);
-      return evidenceResponse.json();
-    }));
-    evidenceResult = {
-      submitted: evidenceResponses.filter(item => item.stored).length,
-      matches: evidenceResponses
-    };
+    // Evidence matching and proof admission are intentionally deferred.
+    // The dialogue episode and its typed learning items are already retained.
     return {
       submitted: submissions.length, submissionId, queue: queueResult,
-      evidence: evidenceResult, extracted: claims.length, eligible: eligibleClaims.length
+      evidence: { submitted: 0, reason: "verification-system-deferred" },
+      extracted: claims.length, eligible: eligibleClaims.length
     };
   }
 

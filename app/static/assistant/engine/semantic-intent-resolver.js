@@ -19,7 +19,7 @@
     
       async function loadGameConcepts() {
         if (!gameConceptsPromise) {
-          gameConceptsPromise = fetcher("/static/assistant/knowledge/game-concepts.json?v=agent-actions-1", {
+          gameConceptsPromise = fetcher("/static/assistant/knowledge/game-concepts.json?v=agent-actions-2", {
             credentials: "same-origin",
             cache: "force-cache"
           }).then(async response => {

@@ -263,7 +263,6 @@
     retrieveFormulaCandidates,
     loadFactReliability,
     clearFactReliabilityCache,
-    realizeLogicAtom,
     collectRuleFactReferences,
     buildRuleConclusionExpression,
     applyVerifiedRulesToRetrievedFacts
@@ -276,7 +275,6 @@
     resolveQuestionLogic,
     collectProofFactIds,
     retrieveFormulaCandidates,
-    realizeLogicAtom,
     applyVerifiedRulesToRetrievedFacts,
     buildArgumentationMap,
     retrieveGraphCandidates,

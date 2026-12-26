@@ -368,9 +368,9 @@
                 reason: fact.status === "verified" ? "verified-graph-fact" : "source-attributed-claim",
                 evidence: {
                   fact_id: fact.id,
-                  subject: fact.subject,
+                  subject: nodes.get(fact.subject.id) || fact.subject,
                   predicate: fact.predicate,
-                  object: fact.object,
+                  object: nodes.get(fact.object.id) || fact.object,
                   value: fact.value,
                   status: fact.status,
                   confidence: fact.confidence,

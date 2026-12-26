@@ -518,7 +518,7 @@
 
 
   function planKnowledgeGapClarification(analysis, context = {}, gap = null) {
-    const strategy = String(gap?.strategy || "");
+    const requestedStrategy = String(gap?.strategy || "");
     const supported = new Set([
       "unknown-lexical-item",
       "ambiguous-lexical-item",
@@ -530,12 +530,15 @@
       "causal-scope-clarification",
       "insufficient-grounding-follow-up"
     ]);
-    if (!supported.has(strategy)) return null;
+    // Unknown or absent gap classifications still receive a neutral,
+    // grammar-realized follow-up instead of silently suppressing the turn.
+    const strategy = supported.has(requestedStrategy)
+      ? requestedStrategy : "insufficient-grounding-follow-up";
 
     const message = analysis?.message || {};
-    const messageId = message.id || null;
+    const messageId = message.id || analysis?.turnId || message.source?.provenance?.turnId || null;
     const sourceText = String(message.source?.text || analysis?.source?.text || "").trim();
-    if (!messageId || !sourceText) return null;
+    if (!sourceText) return null;
 
     const focus = Array.isArray(gap?.focus) ? gap.focus.filter(Boolean).slice(0, 4) : [];
     const missingArgument = strategy === "missing-required-semantic-argument"
@@ -588,6 +591,7 @@
         },
         gap: {
           strategy,
+          requestedStrategy: requestedStrategy || null,
           focus,
           missingArguments: strategy === "missing-required-semantic-argument"
             ? (Array.isArray(gap?.missingArguments) ? gap.missingArguments.slice(0, 4) : []) : [],

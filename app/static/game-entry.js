@@ -32,7 +32,7 @@
     "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-clearance-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-1",
-    "/static/tile-world/core/world-mining-controller.js?v=world-mining-controller-4",
+    "/static/tile-world/core/world-mining-controller.js?v=finish-strike-5",
     "/static/tile-world/core/world-scan-controller.js?v=scanned-cell-coordinates-3",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-clearance-1",

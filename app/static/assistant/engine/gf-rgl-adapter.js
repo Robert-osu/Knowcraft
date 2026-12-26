@@ -102,6 +102,8 @@
     NumPl: "mkNumPl",
     NumCard: "mkNumCard",
     NumDigits: "mkNumDigits",
+    CoordinatePair: "mkCoordinatePair",
+    AgentVP: "mkAgentVP",
     NumDecimal: "mkNumDecimal",
     NumNumeral: "mkNumNumeral",
     AdNum: "mkAdNum",

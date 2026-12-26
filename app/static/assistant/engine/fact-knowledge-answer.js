@@ -539,8 +539,8 @@
       }
     
       async function buildFactAnswer(question, entry, knowledge) {
-        const partsAnswer = buildKnowledgePartsAnswer(question, entry, knowledge);
-        if (partsAnswer) return partsAnswer;
+        // knowledgeParts are source text, not generated propositions. They are
+        // deliberately excluded from ordinary answer construction.
         const atomicAnswer = await buildAtomicFactAnswer(question, entry);
         if (atomicAnswer) return atomicAnswer;
         const facts = entry?.facts;

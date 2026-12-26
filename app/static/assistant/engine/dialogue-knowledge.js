@@ -47,9 +47,10 @@
       items.push({
         id: String(metadata.id || ("learning-" + items.length)),
         kind,
-        content: JSON.parse(JSON.stringify(content)),
+        content: cloneLearningValue(content),
         source: {
-          channel: provenance.origin || "dialogue",
+          channel: "dialogue",
+          origin: String(provenance.origin || "dialogue"),
           turnId: String(provenance.turnId || message?.id || ""),
           speaker: String(provenance.speaker || "user")
         },

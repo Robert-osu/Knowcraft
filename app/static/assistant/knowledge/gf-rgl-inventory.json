@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.gf-rgl-inventory",
-  "version": 247,
+  "version": 248,
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -525,6 +525,16 @@
     {
       "name": "ListDAP",
       "sourceModule": "Conjunction",
+      "status": "partial"
+    },
+    {
+      "name": "CoordinatePair",
+      "sourceModule": "KnowcraftAgentActions",
+      "status": "partial"
+    },
+    {
+      "name": "AgentName",
+      "sourceModule": "KnowcraftAgentActions",
       "status": "partial"
     }
   ],

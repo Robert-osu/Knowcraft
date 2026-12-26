@@ -28,7 +28,8 @@
   if (!semanticIntentResolver) throw new Error("Semantic intent resolver module is unavailable.");
   const {
     resolveArgumentConstraint, detectAgentDirective,
-    detectStandaloneStopDirective, detectStandaloneGameDirective, detectCoordinatedDirective, buildIntentContract
+    detectStandaloneStopDirective, detectStandaloneGameDirective, detectTransitiveGameDirective,
+    detectCoordinatedDirective, buildIntentContract
   } = semanticIntentResolver;
 
   const semanticCausalClaims = root.SemanticCausalClaims?.create({
@@ -60,6 +61,7 @@
     detectStandaloneStopDirective,
     buildImperativeObjectUtterance,
     detectStandaloneGameDirective,
+    detectTransitiveGameDirective,
     detectAgentDirective,
     detectCoordinatedDirective,
     buildIntentContract

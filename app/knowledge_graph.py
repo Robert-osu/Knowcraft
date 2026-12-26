@@ -1037,7 +1037,6 @@ def _fact_provenance_sources(
 
     source_type = str(source.get("type") or source.get("source_type") or "").casefold()
     if source_type == "logical-derivation":
-        result: list[dict[str, Any]] = []
         derivations = db.scalars(select(GraphDerivation).where(
             GraphDerivation.derived_fact_id == fact.id,
             GraphDerivation.active.is_(True),
@@ -1086,10 +1085,7 @@ def _fact_provenance_sources(
                      or source.get("message_id") or source.get("turn_id")
                      or source.get("entry_id")),
         "author": source.get("author") or source.get("speaker") or source.get("actor"),
-        "recordType": source.get("record_type") or (
-            "observation" if channel == "game_observation" else
-            "assertion" if channel == "dialogue" else "rule"
-        ),
+        "recordType": source.get("record_type"),
         "method": source.get("method") or (source_type if source_type else None),
     }]
 
@@ -1707,10 +1703,13 @@ def initialize_knowledge_graph() -> None:
                         value_json=dump_json({"object_node_id": target_id}),
                         status=relation_status,
                         confidence=1.0 if relation_status == "verified" else 0.0,
-                        source_json=dump_json({
-                            "type": "ontology", "channel": "preloaded_knowledge",
-                            "file": "game-concepts.json",
-                        }),
+                        source_json=dump_json(build_provenance(
+                            channel="preloaded_knowledge",
+                            source_id="ontology:game-concepts.json", author=None,
+                            recorded_at=timestamp, method="ontology-import",
+                            record_type="assertion", type="ontology",
+                            file="game-concepts.json",
+                        )),
                         context_json="{}", recorded_at=timestamp,
                     )
                     db.add(assertion)
@@ -1849,8 +1848,16 @@ def initialize_knowledge_graph() -> None:
                             db, logical_key, subject_node.id, object_node.id, timestamp,
                         )
                         continue
-                provenance = {"type": "knowledge-base", "entry_id": entry.get("id"),
-                              "atomic_fact_id": atomic_id}
+                provenance = build_provenance(
+                    channel="preloaded_knowledge",
+                    source_id=("knowledge-base-entry:" + str(entry.get("id"))) if entry.get("id") else None,
+                    author=entry.get("author"),
+                    recorded_at=timestamp,
+                    method="knowledge-base-import",
+                    record_type="assertion",
+                    type="knowledge-base", entry_id=entry.get("id"),
+                    atomic_fact_id=atomic_id,
+                )
                 ensure_semantic_relation(
                     db, logical_key + ":relation", subject_node.id, object_node.id,
                     predicate, status, provenance, timestamp,
@@ -1915,8 +1922,15 @@ def initialize_knowledge_graph() -> None:
                     logical_key=logical_key, subject_id=node_id, predicate=str(predicate),
                     value_json=dump_json(value), status=status,
                     confidence=1.0 if status == "verified" else 0.0,
-                    source_json=dump_json({"type": "knowledge-base", "entry_id": entry.get("id"),
-                                           "review": (entry.get("verification") or {}).get("review")}),
+                    source_json=dump_json(build_provenance(
+                        channel="preloaded_knowledge",
+                        source_id=("knowledge-base-entry:" + str(entry.get("id"))) if entry.get("id") else None,
+                        author=entry.get("author"),
+                        recorded_at=timestamp, method="knowledge-base-import",
+                        record_type="assertion", type="knowledge-base",
+                        entry_id=entry.get("id"),
+                        review=(entry.get("verification") or {}).get("review"),
+                    )),
                     context_json="{}", recorded_at=timestamp,
                 )
                 db.add(fact)
@@ -3041,14 +3055,15 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
         uuid.NAMESPACE_URL, "knowcraft:explicit-causal-claim:" + identity
     ).hex
     timestamp = now_iso()
-    source = {
-        "type": "user-claim",
-        "origin": "conversation",
-        "speaker": "user",
-        "turn_id": payload.turn_id,
-        "corrected_text": payload.corrected_text,
-        "construction": "explicit-event-event-active-causative",
-    }
+    source = build_provenance(
+        channel="dialogue", source_id=payload.turn_id, author="user",
+        recorded_at=timestamp, method="semantic-causal-claim-parser",
+        record_type="assertion", type="user-claim",
+        origin="dialogue", turn_id=payload.turn_id,
+        corrected_text=payload.corrected_text,
+        construction="explicit-event-event-active-causative",
+        claim_id=claim_key,
+    )
     context = {"corrected_text": payload.corrected_text, "turn_id": payload.turn_id}
 
     event_class_id = semantic_node_id("explicit-event-class", "conversation")

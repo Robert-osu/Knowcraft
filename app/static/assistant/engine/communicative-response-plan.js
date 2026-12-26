@@ -210,12 +210,23 @@
     return next;
   }
 
+  function recordDelivery(plan, status = "delivered") {
+    const next = clone(plan);
+    if (!next || next.schema !== SCHEMA) throw new TypeError("A CommunicativeResponsePlan is required.");
+    if (!DELIVERY_STATES.has(status)) throw new TypeError("Invalid response delivery status: " + status);
+    next.delivery.status = status;
+    next.status = status === "delivered" ? "delivered"
+      : status === "failed" ? "delivery-failed" : next.status;
+    return next;
+  }
+
   root.communicativeResponsePlan = Object.freeze({
     schema: SCHEMA,
     version: VERSION,
     create,
     validate,
     recordRealization,
-    recordOutcome
+    recordOutcome,
+    recordDelivery
   });
 })();

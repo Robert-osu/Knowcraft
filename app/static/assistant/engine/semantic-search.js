@@ -22,7 +22,10 @@
   function stopWorker(error) {
     if (worker) worker.terminate();
     worker = null;
-    for (const request of pending.values()) request.reject(error);
+    for (const request of pending.values()) {
+      if (request.signal && request.abortHandler) request.signal.removeEventListener("abort", request.abortHandler);
+      request.reject(error);
+    }
     pending.clear();
   }
 

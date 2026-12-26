@@ -33,6 +33,7 @@
           === "verified-entry-derived-measurement";
         // knowledgeParts.text remains source material for explicit quotation,
         // but it is never promoted into ordinary answer propositions.
+        const sourceParts = Array.isArray(answerPlan.sourceParts) ? answerPlan.sourceParts : [];
         const assertions = Array.isArray(answerPlan.assertions) ? answerPlan.assertions : [];
         const proofClaims = proofTree.collectProofClaims(answerPlan.proofTree);
         const comparisonPlan = answerPlan.type === "concept-comparison" ? answerPlan : null;
@@ -170,6 +171,27 @@
             sourceChannel: runtimeSelection.source.channel,
             sourceType: runtimeSelection.source.kind,
             sourceId: runtimeSelection.source.id
+          });
+        }
+        // Preserve source lineage for stored knowledge-part references without
+        // copying their text into propositions or spoken content.
+        for (const part of sourceParts) {
+          if (!part?.sourceEntryId || !Number.isInteger(part.partIndex) || part.partIndex < 0) continue;
+          const factId = part.sourceEntryId + ":knowledgeParts:" + part.partIndex;
+          if (!provenance.includes(factId)) continue;
+          byFact.set(factId, {
+            factId,
+            structure: "source-fact-reference",
+            epistemicStatus: part.status === "known" ? "supported" : "unknown",
+            sourceEntryId: part.sourceEntryId,
+            source: {
+              channel: "preloaded-knowledge",
+              kind: "knowledge-part-reference",
+              id: part.sourceEntryId
+            },
+            sourceChannel: "preloaded-knowledge",
+            sourceType: "knowledge-part-reference",
+            sourceId: part.sourceEntryId
           });
         }
         const claims = [...byFact.values()];

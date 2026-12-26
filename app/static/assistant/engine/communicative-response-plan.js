@@ -144,6 +144,7 @@
         status: epistemicRules.status || "unknown",
         mayAssertAsFact: epistemicRules.mayAssertAsFact === true
           && contextPolicy.mayPresentAsFact !== false,
+        mayPresentUserClaimsAsFact: contextPolicy.mayPresentUserClaimsAsFact !== false,
         requiresAttribution: epistemicRules.requiresAttribution === true
           || contextPolicy.requiresUserAttribution === true,
         requiresUncertaintyFraming: epistemicRules.requiresUncertaintyFraming === true
@@ -224,10 +225,12 @@
       grounding: clone(value.grounding),
       epistemic: {
         ...clone(value.epistemic),
+        mayPresentUserClaimsAsFact: value.epistemic?.mayPresentUserClaimsAsFact !== false,
         constraints: unique([
           ...(value.epistemic?.requiresAttribution ? ["requires-attribution"] : []),
           ...(value.epistemic?.requiresUncertaintyFraming ? ["requires-uncertainty-framing"] : []),
-          ...(value.epistemic?.mayAssertAsFact === false ? ["must-not-assert-as-fact"] : [])
+          ...(value.epistemic?.mayAssertAsFact === false ? ["must-not-assert-as-fact"] : []),
+          ...(value.epistemic?.mayPresentUserClaimsAsFact === false ? ["must-not-present-user-claims-as-fact"] : [])
         ])
       },
       decision: {
@@ -283,7 +286,11 @@
     if (value.content?.semantic !== null && (typeof value.content?.semantic !== "object" || Array.isArray(value.content.semantic))) errors.push("content.semantic must be a typed plan or null");
     if (value.content?.semantic && Object.keys(value.content.semantic).length === 0) errors.push("content.semantic must not be an empty object");
     if (!value.grounding || !Array.isArray(value.grounding.factIds) || !Array.isArray(value.grounding.provenance) || !Array.isArray(value.grounding.sourceChannels)) errors.push("grounding collections are invalid");
-    if (!value.epistemic || typeof value.epistemic.mayAssertAsFact !== "boolean" || typeof value.epistemic.requiresAttribution !== "boolean" || typeof value.epistemic.requiresUncertaintyFraming !== "boolean" || !Array.isArray(value.epistemic.constraints)) errors.push("epistemic policy is invalid");
+    if (!value.epistemic || typeof value.epistemic.mayAssertAsFact !== "boolean"
+      || typeof value.epistemic.mayPresentUserClaimsAsFact !== "boolean"
+      || typeof value.epistemic.requiresAttribution !== "boolean"
+      || typeof value.epistemic.requiresUncertaintyFraming !== "boolean"
+      || !Array.isArray(value.epistemic.constraints)) errors.push("epistemic policy is invalid");
     if (!value.decision || !DECISION_STATES.has(value.decision.status)) errors.push("decision status is invalid");
     if (!value.realization || !REALIZATION_STATES.has(value.realization.status)) errors.push("realization status is invalid");
     if (value.realization?.engine !== "gf-rgl") errors.push("realization engine must be gf-rgl");

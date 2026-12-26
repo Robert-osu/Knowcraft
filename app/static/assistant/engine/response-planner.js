@@ -233,12 +233,25 @@
     const communicativePlan = root.communicativeContentPlanner?.planActionOutcome?.(
       intent, execution, context
     ) || null;
+    const semanticMessage = context.semanticMessage || null;
+    const responseContract = root.communicativeResponsePlan?.create?.({
+      plan: communicativePlan,
+      analysis: {
+        message: semanticMessage,
+        source: semanticMessage?.source,
+        intent,
+        turnId: semanticMessage?.source?.provenance?.turnId || null
+      },
+      context,
+      route: "action"
+    }) || null;
     return {
       decision: execution.alreadyActive === true ? "report_existing_action" : "acknowledge_action",
       act: execution.alreadyActive === true ? "report-action-status" : "acknowledge-command",
       action: intent?.action || null,
       taskId: execution.task?.taskId ?? null,
-      communicativePlan
+      communicativePlan,
+      communicativeResponseContract: responseContract
     };
   }
 

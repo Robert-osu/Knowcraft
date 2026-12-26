@@ -234,19 +234,9 @@
         });
       }
 
-      const answerText = String(entry.answer || "").trim();
-      if (answerText && !parts.length && entry.verification.status !== "planned") {
-        statements.push({
-          id: entry.id + ":answer",
-          entityId: concreteRef,
-          conceptIds: refs.slice(),
-          type: "answer_statement",
-          text: answerText,
-          status: entry.verification.status,
-          verification: clone(entry.verification),
-          source: sourceFor(entry, entry.id)
-        });
-      }
+      // entry.answer is legacy presentation text, not a knowledge assertion.
+      // It must not be promoted into the semantic registry; response generation
+      // must use structured facts and their provenance instead.
 
       const plannedText = String(entry.plannedAnswer || "").trim();
       if (plannedText && entry.verification.status === "planned") {

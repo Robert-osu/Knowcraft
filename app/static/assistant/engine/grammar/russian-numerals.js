@@ -238,14 +238,15 @@
         return node("Card", { kind, value: Number.isFinite(numeric) ? numeric : null, surface: surface == null ? String(value) : String(surface) });
       }
       function mkNumDigits(value) { return mkCard("digits", value); }
-      function mkCoordinatePair(first, second) {
+      function mkCoordinatePair(first, second, preposition = null) {
         if (first?.category !== "Card" || second?.category !== "Card"
           || first.kind !== "digits" || second.kind !== "digits"
           || !Number.isSafeInteger(Number(first.value)) || !Number.isSafeInteger(Number(second.value))) return null;
         return node("CoordinatePair", {
           x: Number(first.value), y: Number(second.value),
           members: Object.freeze([first, second]),
-          valueType: "integer-coordinate-pair"
+          valueType: "integer-coordinate-pair",
+          preposition: preposition === "в" ? "в" : null
         });
       }
       function mkNumDecimal(value) { return mkCard("decimal", value); }

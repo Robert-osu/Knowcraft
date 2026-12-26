@@ -98,7 +98,7 @@
     ["knowledge-research", "engine/knowledge-research.js?v=knowledge-research-1", "knowledge"],
     ["knowledge-logic", "engine/knowledge-logic.js?v=knowledge-logic-1", "knowledge"],
     ["fact-assertion-planner", "engine/fact-assertion-planner.js?v=fact-assertion-planner-1", "response"],
-    ["fact-knowledge-answer", "engine/fact-knowledge-answer.js?v=fact-knowledge-answer-7-unified-purpose-propositions", "response"],
+    ["fact-knowledge-answer", "engine/fact-knowledge-answer.js?v=fact-knowledge-answer-8-status-independent-entry-answers", "response"],
     ["fact-realizer", "engine/fact-realizer.js?v=fact-realizer-4-source-attributed-entry-realization", "response"],
     ["knowledge-gap-analysis", "engine/knowledge-gap-analysis.js?v=knowledge-gap-analysis-2-bounded", "response"],
     ["conversational-response-generator", "engine/conversational-response-generator.js?v=knowledge-gap-analysis-1", "response"],

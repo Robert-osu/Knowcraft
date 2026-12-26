@@ -6,19 +6,17 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createKnowledgeAnswerRealization({services,realizeLogicAtom,getUtterancePlanner,getResponseRealizer,getFactRealizer}={}) {
+  function createKnowledgeAnswerRealization({services,getUtterancePlanner,getFactRealizer}={}) {
     if(!services||typeof services.validateGeneratedAnswer!=="function"
       ||typeof services.findAnswer!=="function"||typeof services.assessKnowledgeEvidence!=="function"
       ||typeof services.loadRelationSemantics!=="function"
-      ||typeof getUtterancePlanner!=="function"||typeof getResponseRealizer!=="function"
-      ||typeof getFactRealizer!=="function"||typeof realizeLogicAtom!=="function") throw new Error("Knowledge answer realization dependencies are incomplete.");
+      ||typeof getUtterancePlanner!=="function"||typeof getFactRealizer!=="function") throw new Error("Knowledge answer realization dependencies are incomplete.");
     const {validateGeneratedAnswer,buildFactAnswer,buildTopicSuggestions,buildConceptComparison,findAnswer,assessKnowledgeEvidence,loadRelationSemantics,reportDegraded}=services;
 
           const authorizedUtterances = new WeakSet();
 
           async function realizePlannedAnswerInternal(result, question, knowledge, communicativePlan = null) {
             const utterancePlanner = getUtterancePlanner() || {};
-            const responseRealizer = getResponseRealizer() || {};
             const factRealizer = getFactRealizer() || {};
             const answer = result?.knowledgeAnswer || {};
             const plan = answer.answerPlan || {};
@@ -229,21 +227,10 @@
                   };
                 }
               }
-              const realized = await responseRealizer?.realizeLogicalProof(
-                plan.proofTree,
-                realizeLogicAtom,
-                { mode: plan.realizationMode || "logical-explanation" }
-              );
-              if (!realized?.text) return null;
-              const expectedFactIds = new Set(Array.isArray(answer.factProvenance) ? answer.factProvenance : []);
-              const realizedFactIds = Array.isArray(realized.factProvenance) ? realized.factProvenance : [];
-              if (!realizedFactIds.length || realizedFactIds.some(id => !expectedFactIds.has(id))) return null;
-              return {
-                ...realized,
-                generationMethod: "post-plan-logical-proof-realization",
-                answerPlan: { ...realized.answerPlan, ...plan, deferredRealization: false },
-                factProvenance: realizedFactIds
-              };
+              // A logical proof without a complete GF/RGL proposition tree is not
+              // surface-realized here. Do not fall back to string concatenation or
+              // a parallel grammar implementation.
+              return null;
             }
         
             // knowledgeParts.text is retained as source material/provenance,

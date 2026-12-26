@@ -115,7 +115,8 @@
       && Boolean(answer.answerPlan?.proofTree)
       && graphAssertionIds.length > 0
       && graphAssertionIds.every(id => uniqueIds(answer.factProvenance).includes(id));
-    if (evidence.decision === "answer" && deferredGraphComposition && !answerText) {
+    if ((evidence.decision === "answer" || answer.partial === true)
+      && deferredGraphComposition && !answerText) {
       return attachContentPlan({
         decision: "realize",
         answerText: "",

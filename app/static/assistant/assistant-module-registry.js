@@ -37,7 +37,7 @@
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-structure-realizer-2", "grammar"],
     ["utterance-concept-realizer", "engine/utterance-concept-realizer.js?v=utterance-concept-realizer-1", "dialogue"],
     ["utterance-relation-realizer", "engine/utterance-relation-realizer.js?v=utterance-relation-realizer-1", "dialogue"],
-    ["utterance-proposition-realizer", "engine/utterance-proposition-realizer.js?v=utterance-proposition-realizer-1", "dialogue"],
+    ["utterance-proposition-realizer", "engine/utterance-proposition-realizer.js?v=utterance-proposition-realizer-2-fact-realizer-scope", "dialogue"],
     ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-1", "dialogue"],
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-communicative-realizer-1", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],

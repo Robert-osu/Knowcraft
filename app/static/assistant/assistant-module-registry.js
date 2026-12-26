@@ -51,7 +51,7 @@
     ["ontology-loader", "engine/ontology-loader.js?v=ontology-loader-1", "knowledge"],
     ["knowledge-schema", "engine/knowledge-schema.js?v=knowledge-schema-15-multi-channel-provenance", "knowledge"],
     ["semantic-message", "engine/semantic-message.js?v=semantic-message-4-canonical-provenance", "semantic"],
-    ["communicative-response-plan", "engine/communicative-response-plan.js?v=communicative-response-plan-6-normalized-epistemic-status", "dialogue"],
+    ["communicative-response-plan", "engine/communicative-response-plan.js?v=communicative-response-plan-7-multi-channel-provenance", "dialogue"],
     ["logic-language", "engine/logic-language.js?v=logic-language-2", "reasoning"],
     ["confidence", "engine/confidence.js?v=assistant-engine-2", "semantic"],
     ["keyword-search", "engine/keyword-search.js?v=assistant-engine-4", "knowledge"],

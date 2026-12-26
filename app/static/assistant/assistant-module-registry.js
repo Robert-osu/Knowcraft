@@ -38,7 +38,7 @@
     ["utterance-concept-realizer", "engine/utterance-concept-realizer.js?v=utterance-concept-realizer-1", "dialogue"],
     ["utterance-relation-realizer", "engine/utterance-relation-realizer.js?v=utterance-relation-realizer-2-granular-diagnostics", "dialogue"],
     ["utterance-proposition-realizer", "engine/utterance-proposition-realizer.js?v=utterance-proposition-realizer-9-social-ack-policy", "dialogue"],
-    ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-3-typed-epistemic-adjuncts", "dialogue"],
+    ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-4-epistemic-punctuation", "dialogue"],
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-planner-4-contract-policy-forwarding", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-3-preserve-entity-grammar", "dialogue"],
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-6-canonical-epistemic-policy", "dialogue"],

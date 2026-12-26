@@ -553,7 +553,7 @@
               const topLevelStages = [
                 "questionLogicParse", "logicalFormulaRetrieval", "logicalFormulaCandidateSelection",
                 "graphRetrievalTotal", "verifiedRuleApplication", "questionLogicRelationSemanticsLoad",
-                "questionLogicResolution", "graphProofPlanning", "liveWorldAnswerBuild",
+                "questionLogicResolution", "graphProofPlanning", "argumentationMapBuild", "liveWorldAnswerBuild",
                 "countQuestionEntryLookup", "countFactAnswerBuild", "conceptComparisonLookup",
                 "exactSemanticTopicLookup", "semanticKnowledgeSearch", "lexicalKnowledgeSearch",
                 "dialogueClaimRecall", "dialogueClaimCandidateSelection", "knowledgeEvidenceAssessment",

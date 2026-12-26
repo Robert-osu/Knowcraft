@@ -100,7 +100,8 @@
         "породу",
         "породой"
       ],
-      "properties_ref": "world_entity_registry"
+      "properties_ref": "world_entity_registry",
+      "resource_type": "rock"
     },
     {
       "id": "mineral",
@@ -132,7 +133,8 @@
         "кристалле",
         "скопление кристаллов"
       ],
-      "properties_ref": "world_entity_registry"
+      "properties_ref": "world_entity_registry",
+      "resource_type": "crystal"
     },
     {
       "id": "earth",

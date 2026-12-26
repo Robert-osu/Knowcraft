@@ -21,7 +21,8 @@
         }[role] || role);
         for (const raw of parse?.roles || []) {
           const role = canonicalRole(raw.role);
-          if (!["subject", "predicate", "object", "topic", "location", "source", "goal", "recipient", "instrument", "manner", "cause", "agent"].includes(role)) continue;
+          if (!["subject", "predicate", "object", "topic", "location", "source", "goal", "recipient", "instrument", "manner", "cause", "agent",
+            "reference", "theme", "action", "effect_event", "proposition", "ability", "question"].includes(role)) continue;
           const start = Number(raw.tokenStart), end = Number(raw.tokenEnd);
           if (raw.role === "implicit-subject" && start === -1 && end === -1) {
             const lemma = raw.lemma
@@ -68,7 +69,8 @@
           if (!unique.has(key)) unique.set(key, role);
         }
         const roleOrder = ["subject", "predicate", "object", "topic", "location", "source", "goal",
-          "recipient", "instrument", "manner", "cause", "agent"];
+          "recipient", "instrument", "manner", "cause", "agent", "reference", "theme", "action",
+          "effect_event", "proposition", "ability", "question"];
         return [...unique.values()].sort((a, b) =>
           (roleOrder.indexOf(a.role) < 0 ? roleOrder.length : roleOrder.indexOf(a.role))
           - (roleOrder.indexOf(b.role) < 0 ? roleOrder.length : roleOrder.indexOf(b.role)));

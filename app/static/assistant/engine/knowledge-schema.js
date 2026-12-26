@@ -630,10 +630,15 @@
     }
     for (const [index, node] of nodes.entries()) {
       if (!isPlainObject(node)) continue;
-      for (const field of ["isA", "instanceOf"]) {
-        for (const id of Array.isArray(node[field]) ? node[field] : []) {
-          if (!nodeIds.has(id)) errors.push("nodes[" + index + "]." + field + " references missing node " + id);
-        }
+      for (const id of Array.isArray(node.isA) ? node.isA : []) {
+        const target = nodes.find(item => item?.id === id);
+        if (!target) errors.push("nodes[" + index + "].isA references missing node " + id);
+        else if (target.metaclass !== "concept") errors.push("nodes[" + index + "].isA must reference a concept node");
+      }
+      for (const id of Array.isArray(node.instanceOf) ? node.instanceOf : []) {
+        const target = nodes.find(item => item?.id === id);
+        if (!target) errors.push("nodes[" + index + "].instanceOf references missing node " + id);
+        else if (target.metaclass !== "concept") errors.push("nodes[" + index + "].instanceOf must reference a concept node");
       }
     }
     if (ontology.units !== undefined && (!Array.isArray(ontology.units)
@@ -762,9 +767,23 @@
         }
         for (const argument of args) {
           const value = argument?.value;
-          if (value && ["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)
-            && !ontology.nodes.some(node => node.id === value.id)) {
-            errors.push("argument references unknown ontology node: " + value.id);
+          const definition = predicate?.roles.find(role => role.id === argument?.role);
+          if (value && ["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)) {
+            const target = ontology.nodes.find(node => node.id === value.id);
+            if (!target) errors.push("argument references unknown ontology node: " + value.id);
+            else {
+              const expectedMetaclass = {
+                entity_ref: "entity", concept_ref: "concept",
+                event_ref: "event", action_ref: "action"
+              }[value.type];
+              if (target.metaclass !== expectedMetaclass) {
+                errors.push("argument " + argument.role + " references a node with incompatible metaclass");
+              }
+              if (definition?.targetMetaclasses?.length
+                && !definition.targetMetaclasses.includes(target.metaclass)) {
+                errors.push("argument " + argument.role + " references a disallowed target metaclass");
+              }
+            }
           }
           if (value?.type === "measurement" && !ontology.nodes.some(node => node.id === value.unit && node.metaclass === "unit")) {
             errors.push("measurement references unknown unit node: " + value.unit);

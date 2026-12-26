@@ -24,7 +24,7 @@
   if (!typoCandidateRanking) throw new Error("Typo candidate ranking module is unavailable.");
   const {
     preserveCase,grammaticalContextScore,collectCandidates,isProtectedToken,rankCandidates,
-    isCandidateAcceptable
+    isCandidateAcceptable,scorePhraseNaturalness
   } = typoCandidateRanking;
   // Public morphology API is owned by morphology-engine.js. Keep these
   // historical names as compatibility adapters for existing callers.

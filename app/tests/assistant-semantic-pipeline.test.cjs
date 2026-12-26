@@ -571,3 +571,24 @@ test("canonical knowledge-base v2 uses root Assertion v1 records and preserves d
   assert.ok(normalized.registry.assertions.every(assertion =>
     assertion.provenance.channel === "preloaded_knowledge" && assertion.epistemic.status !== "planned"));
 });
+
+test("canonical Assertion v1 read model restores legacy answer shape without mutating source entries", () => {
+  const source = fs.readFileSync(path.join(rootPath, "app/static/assistant/engine/knowledge-schema.js"), "utf8");
+  const sandbox = { window: { KnowcraftAssistant: {} } };
+  vm.runInNewContext(source, sandbox, { filename: "knowledge-schema.js" });
+  const schema = sandbox.window.KnowcraftAssistant.knowledgeSchema;
+  const knowledge = JSON.parse(fs.readFileSync(path.join(rootPath, "app/static/assistant/knowledge/knowledge-base.json"), "utf8"));
+  const ontology = JSON.parse(fs.readFileSync(path.join(rootPath, "app/static/assistant/knowledge/game-concepts.json"), "utf8"));
+  const normalized = schema.normalize(knowledge, ontology);
+  const entry = normalized.entries.find(item => item.id === "project-about");
+  assert.ok(entry && !("facts" in entry) && !("atomicFacts" in entry));
+  const view = schema.getEntryReadModel(normalized.registry, entry);
+  assert.equal(view.facts.name, entry.entity.name);
+  assert.equal(view.facts.properties.purpose, "обучение и развитие через практику");
+  assert.ok(view.atomicFacts.length > 0);
+  assert.ok(view.canonicalAssertions.length > 0);
+  assert.ok(view.atomicFacts.every(fact => fact.id && fact.subject && fact.predicate && fact.object));
+  assert.ok(view.canonicalAssertions.every(assertion => assertion.provenance.details.entryId === entry.id));
+  assert.ok(!("facts" in entry) && !("atomicFacts" in entry),
+    "the compatibility view must not mutate canonical source entries");
+});

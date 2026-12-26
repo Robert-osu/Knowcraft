@@ -708,7 +708,8 @@
   const PROVENANCE_CHANNELS = new Set([
     "game_observation", "dialogue", "preloaded_knowledge"
   ]);
-  const PROVENANCE_RECORD_TYPES = new Set(["observation", "assertion", "rule", "inference"]);
+  const ASSERTION_RECORD_TYPES = new Set(["observation", "assertion", "rule", "inference"]);
+  const PROVENANCE_RECORD_TYPES = new Set([...ASSERTION_RECORD_TYPES, "dialogue-act"]);
   const ONTOLOGY_METACLASSES = new Set([
     "entity", "concept", "event", "action", "property", "predicate", "role", "unit"
   ]);
@@ -1195,7 +1196,7 @@
     if (!isPlainObject(assertion.provenance)) errors.push("provenance must be an object");
     else {
       if (!PROVENANCE_CHANNELS.has(assertion.provenance.channel)) errors.push("provenance.channel is invalid");
-      if (!PROVENANCE_RECORD_TYPES.has(assertion.provenance.recordType)) errors.push("provenance.recordType is invalid");
+      if (!ASSERTION_RECORD_TYPES.has(assertion.provenance.recordType)) errors.push("provenance.recordType is invalid for a knowledge assertion");
       for (const field of ["sourceId", "author", "recordedAt", "method"]) {
         if (typeof assertion.provenance[field] !== "string" || !assertion.provenance[field].trim()) {
           errors.push("provenance." + field + " must be non-empty");
@@ -1323,6 +1324,7 @@
     epistemicPolicy,
     provenanceChannels: Object.freeze(Array.from(PROVENANCE_CHANNELS)),
     provenanceRecordTypes: Object.freeze(Array.from(PROVENANCE_RECORD_TYPES)),
+    assertionRecordTypes: Object.freeze(Array.from(ASSERTION_RECORD_TYPES)),
     assertionSchema: ASSERTION_SCHEMA, assertionVersion: ASSERTION_VERSION, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });

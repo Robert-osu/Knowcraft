@@ -161,6 +161,25 @@
             });
           }
         }
+        for (const proposition of verifiedEntrySelection?.propositions || []) {
+          if (proposition.kind !== "attribute-proposition") continue;
+          byFact.set(proposition.factId, {
+            factId: proposition.factId,
+            predicate: "attribute",
+            subject: result?.entry?.facts?.subject || result?.entry?.facts?.name || null,
+            value: proposition.value,
+            propertyLabel: proposition.label,
+            epistemicStatus: proposition.epistemicStatus || result?.entry?.verification?.status || "unknown",
+            source: {
+              channel: "preloaded-knowledge",
+              kind: "preloaded-claim",
+              id: verifiedEntrySelection.sourceEntryId
+            },
+            sourceChannel: "preloaded-knowledge",
+            sourceType: "preloaded-claim",
+            sourceId: verifiedEntrySelection.sourceEntryId
+          });
+        }
         for (const proposition of runtimeSelection?.propositions || []) {
           byFact.set(proposition.factId, {
             factId: proposition.factId,

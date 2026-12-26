@@ -40,13 +40,19 @@
     ]);
     const channels = [];
     for (const item of array(plan?.grounding?.provenance)) {
-      const channel = item?.channel || item?.source?.channel;
-      if (allowed.has(channel)) channels.push(channel);
+      const candidates = [
+        item?.channel, ...(Array.isArray(item?.channels) ? item.channels : []),
+        item?.source?.channel, ...(Array.isArray(item?.source?.channels) ? item.source.channels : [])
+      ];
+      for (const channel of candidates) if (allowed.has(channel)) channels.push(channel);
     }
     for (const claim of array(plan?.content?.claims)) {
-      const channel = claim?.source?.channel || claim?.sourceChannel
-        || claim?.provenance?.channel;
-      if (allowed.has(channel)) channels.push(channel);
+      const provenance = claim?.provenance || claim?.source;
+      const candidates = [
+        claim?.source?.channel, claim?.sourceChannel, claim?.provenance?.channel,
+        ...(Array.isArray(provenance?.channels) ? provenance.channels : [])
+      ];
+      for (const channel of candidates) if (allowed.has(channel)) channels.push(channel);
     }
     return unique(channels);
   }

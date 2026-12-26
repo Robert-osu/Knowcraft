@@ -190,7 +190,16 @@
       schema: plan.schema || GOAL_PLAN_SCHEMA,
       version: Number.isInteger(plan.version) ? plan.version : GOAL_PLAN_VERSION,
       steps: Array.isArray(plan.steps) ? plan.steps.map(step => ({ ...step })) : [],
-      intent: plan.intent && typeof plan.intent === "object" ? { ...plan.intent } : null,
+      intent: plan.intent && typeof plan.intent === "object" ? {
+        ...plan.intent,
+        schema: plan.intent.schema || "knowcraft.intent",
+        version: Number.isInteger(plan.intent.version) ? plan.intent.version : 1,
+        id: plan.intent.id || plan.id || null,
+        action: plan.intent.action || plan.action || null,
+        arguments: Array.isArray(plan.intent.arguments) ? plan.intent.arguments : [],
+        requiredArguments: Array.isArray(plan.intent.requiredArguments) ? plan.intent.requiredArguments : [],
+        missingArguments: Array.isArray(plan.intent.missingArguments) ? plan.intent.missingArguments : []
+      } : null,
       provenance: plan.provenance && typeof plan.provenance === "object" ? { ...plan.provenance } : {}
     };
   }
@@ -320,14 +329,21 @@
   async function finishGoalPlanInternal(status, details = {}) {
     if (!activeGoalPlan || !goalPlanActivityId) {
       if (activeGoalPlan) {
-        clearPendingGoalContext(activeGoalPlan.id, "goal-plan-" + status);
-        activeGoalPlan.status = status;
-        activeGoalPlan.finishedAt = new Date().toISOString();
-        lastGoalPlan = cloneGoalPlan(activeGoalPlan);
+        const terminal = ["completed", "failed", "interrupted", "cancelled"].includes(status) ? status : "failed";
+        const finishedAt = new Date().toISOString();
+        const steps = activeGoalPlan.steps.map(step => {
+          if (terminal !== "completed" && step.id === "execute-action" && ["pending", "running"].includes(step.status)) {
+            return { ...step, status: terminal };
+          }
+          return step;
+        });
+        const finalPlan = assertGoalPlan({ ...normalizeGoalPlan(activeGoalPlan), steps, status: terminal, finishedAt });
+        clearPendingGoalContext(finalPlan.id, "goal-plan-" + terminal);
+        lastGoalPlan = finalPlan;
         activeGoalPlan = null;
       }
       goalPlanActivityId = null;
-      return lastGoalPlan;
+      return cloneGoalPlan(lastGoalPlan);
     }
     const terminal = ["completed", "failed", "interrupted", "cancelled"].includes(status) ? status : "interrupted";
     const finishedAt = new Date().toISOString();
@@ -388,6 +404,7 @@
           }
         }
         activeGoalPlan.updatedAt = new Date().toISOString();
+        assertGoalPlan(activeGoalPlan);
         return cloneGoalPlan(activeGoalPlan);
       }
       if (activeGoalPlan) {
@@ -506,6 +523,7 @@
       activeGoalPlan.updatedAt = step.updatedAt;
       if (stepId === "resolve-arguments" && status === "completed") activeGoalPlan.status = "ready";
       if (stepId === "execute-action" && status === "running") activeGoalPlan.status = "running";
+      assertGoalPlan(activeGoalPlan);
       if (goalPlanActivityId && root.agentAwareness?.recordActivityEvent) {
         const persistedStatus = activeGoalPlan.status === "awaiting-arguments" ? "paused" : "running";
         await root.agentAwareness.recordActivityEvent(goalPlanActivityId, "goal-step-" + status, {

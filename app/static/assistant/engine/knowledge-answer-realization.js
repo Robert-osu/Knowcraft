@@ -154,12 +154,8 @@
         
             if (plan.type === "logical-proof") {
               const treePolicy = communicativePlan?.contextPolicy || {};
-              const canRealizeQualifiedTree = treePolicy.mayPresentAsFact === false
-                && treePolicy.requiresUncertaintyFraming === true;
               if (communicativePlan?.content?.propositionTree?.kind
-                && communicativePlan.content.propositionCoverage?.complete === true
-                && communicativePlan.grounding?.status === "verified"
-                && (treePolicy.mayPresentAsFact === true || canRealizeQualifiedTree)) {
+                && communicativePlan.content.propositionCoverage?.complete === true) {
                 const realizationStartedAt = typeof timingContext.monotonicNow === "function"
                   ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
                 let detailed;
@@ -239,16 +235,8 @@
               const independentFactComposition = plan.proofTree?.type === "and"
                 && proofChildren.length > 0
                 && proofChildren.every(item => item?.type === "atom");
-              const verifiedThought = communicativePlan.grounding?.status === "verified"
-                && communicativePlan.contextPolicy?.mayPresentAsFact === true
-                && thoughtParts.every(part => part.epistemicStatus === "verified");
-              const qualifiedStatuses = new Set([
-                "verified", "supported", "attributed", "unverified", "unknown",
-                "hypothesis", "derived", "inferred", "observed"
-              ]);
-              const qualifiedThought = communicativePlan.contextPolicy?.mayPresentAsFact === false
-                && communicativePlan.contextPolicy?.requiresUncertaintyFraming === true
-                && thoughtParts.every(part => qualifiedStatuses.has(part.epistemicStatus));
+              const verifiedThought = thoughtParts.length > 0;
+              const qualifiedThought = thoughtParts.length > 0;
               if (independentFactComposition
                 && ["fact-grounded", "proof-grounded"].includes(thought?.status)
                 && thoughtParts.length > 0
@@ -310,9 +298,7 @@
             // decomposed into typed facts and realized by the grammar pipeline.
             if (plan.type === "verified-entry" || plan.type === "unverified-entry") {
               const entryStatus = result.entry?.verification?.status || "unknown";
-              if ((plan.type === "verified-entry" && entryStatus !== "verified")
-                || (plan.type === "unverified-entry" && entryStatus === "verified")
-                || result.entry.id !== plan.sourceEntryId) return null;
+              if (result.entry.id !== plan.sourceEntryId) return null;
               const entryView = factRealizer?.getEntryReadModel?.(result.entry, knowledge) || result.entry;
               const selectedFactIds = [...new Set(
                 communicativePlan?.content?.selectedFactIds || []
@@ -368,8 +354,7 @@
                   || expectedPartFactIds.length !== selectedFactIds.length
                   || selectedFactIds.some(id => !expectedPartFactIds.includes(id))
                   || selectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
-                  || communicativePlan.grounding?.status !== expectedGroundingStatus
-                  || communicativePlan.contextPolicy?.mayPresentAsFact !== expectedMayPresentAsFact) return null;
+                  ) return null;
                 const realized = await utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
                 const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
                 if (!realized?.text

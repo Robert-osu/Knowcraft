@@ -339,8 +339,9 @@
         }
     
         try {
-          const actionIntent = actionOutcomes[0]?.intent || analysis.intent;
-          const managedActions = new Set(["mine", "move_to", "go_to_location", "save_location", "stop_current_action"]);
+          const actionIntent = analysis.intent.action === "execute_action_sequence"
+            ? analysis.intent : actionOutcomes[0]?.intent || analysis.intent;
+          const managedActions = new Set(["mine", "move_to", "go_to_location", "save_location", "stop_current_action", "execute_action_sequence"]);
           let goalPlanId = null;
           let goalPlanReady = false;
           if (managedActions.has(actionIntent.action) && actionIntent.status !== "unresolved") {

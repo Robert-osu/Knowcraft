@@ -514,9 +514,279 @@
     return { found: true, left: { id: left.id, name: left.name }, right: { id: right.id, name: right.name }, shared, different, unknown };
   }
 
+
+  // Canonical, versioned contracts shared by knowledge ingestion and retrieval.
+  // Legacy knowledge-base and ontology documents are not silently rewritten:
+  // callers can validate/migrate them explicitly before adopting these shapes.
+  const ASSERTION_SCHEMA = "knowcraft.assertion";
+  const ONTOLOGY_SCHEMA = "knowcraft.ontology";
+  const ASSERTION_KINDS = new Set([
+    "relation", "attribute", "measurement", "event", "action", "rule", "statement"
+  ]);
+  const EPISTEMIC_STATUSES = new Set([
+    "unverified", "verified", "unknown", "disputed", "hypothesis",
+    "supported", "refuted", "conflicting"
+  ]);
+  const PROVENANCE_CHANNELS = new Set([
+    "game_observation", "dialogue", "preloaded_knowledge"
+  ]);
+  const ONTOLOGY_METACLASSES = new Set([
+    "entity", "concept", "event", "action", "property", "predicate", "role", "unit"
+  ]);
+  const VALUE_TYPES = new Set([
+    "entity_ref", "concept_ref", "event_ref", "action_ref",
+    "string", "number", "boolean", "measurement"
+  ]);
+  const CONTEXT_KINDS = new Set([
+    "temporal", "spatial", "situation", "communicative", "conditions", "domain"
+  ]);
+
+  function isPlainObject(value) {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function validateTypedValue(value, path, errors) {
+    if (!isPlainObject(value)) {
+      errors.push(path + " must be a typed value object");
+      return;
+    }
+    if (!VALUE_TYPES.has(value.type)) {
+      errors.push(path + ".type is unsupported");
+      return;
+    }
+    if (["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)) {
+      if (typeof value.id !== "string" || !value.id.trim()) {
+        errors.push(path + ".id must be a non-empty canonical ID");
+      }
+    } else if (value.type === "string") {
+      if (typeof value.value !== "string") errors.push(path + ".value must be a string");
+    } else if (value.type === "number") {
+      if (!Number.isFinite(value.value)) errors.push(path + ".value must be a finite number");
+    } else if (value.type === "boolean") {
+      if (typeof value.value !== "boolean") errors.push(path + ".value must be a boolean");
+    } else if (value.type === "measurement") {
+      if (!Number.isFinite(value.value)) errors.push(path + ".value must be a finite number");
+      if (typeof value.unit !== "string" || !value.unit.trim()) {
+        errors.push(path + ".unit must be a non-empty canonical unit ID");
+      }
+    }
+  }
+
+  function validateOntology(ontology) {
+    const errors = [];
+    if (!isPlainObject(ontology)) return { valid: false, errors: ["ontology must be an object"] };
+    if (ontology.schema !== ONTOLOGY_SCHEMA) errors.push("schema must be " + ONTOLOGY_SCHEMA);
+    if (ontology.version !== 1) errors.push("unsupported ontology version");
+    if (!Array.isArray(ontology.nodes)) errors.push("nodes must be an array");
+    if (!Array.isArray(ontology.predicates)) errors.push("predicates must be an array");
+    const nodes = Array.isArray(ontology.nodes) ? ontology.nodes : [];
+    const predicates = Array.isArray(ontology.predicates) ? ontology.predicates : [];
+    const nodeIds = new Set(), predicateIds = new Set();
+    for (const [index, node] of nodes.entries()) {
+      const path = "nodes[" + index + "]";
+      if (!isPlainObject(node)) { errors.push(path + " must be an object"); continue; }
+      if (typeof node.id !== "string" || !node.id.trim()) errors.push(path + ".id must be a non-empty canonical ID");
+      else if (nodeIds.has(node.id)) errors.push(path + ".id must be unique");
+      else nodeIds.add(node.id);
+      if (typeof node.label !== "string" || !node.label.trim()) errors.push(path + ".label must be non-empty");
+      if (!ONTOLOGY_METACLASSES.has(node.metaclass)) errors.push(path + ".metaclass is invalid");
+      for (const field of ["isA", "instanceOf"]) {
+        if (node[field] !== undefined && (!Array.isArray(node[field])
+          || node[field].some(id => typeof id !== "string" || !id.trim()))) {
+          errors.push(path + "." + field + " must be an array of canonical IDs");
+        }
+      }
+      if (node.aliases !== undefined && (!Array.isArray(node.aliases)
+        || node.aliases.some(alias => typeof alias !== "string" || !alias.trim()))) {
+        errors.push(path + ".aliases must be an array of non-empty strings");
+      }
+    }
+    for (const [index, predicate] of predicates.entries()) {
+      const path = "predicates[" + index + "]";
+      if (!isPlainObject(predicate)) { errors.push(path + " must be an object"); continue; }
+      if (typeof predicate.id !== "string" || !predicate.id.trim()) errors.push(path + ".id must be a non-empty canonical ID");
+      else if (predicateIds.has(predicate.id)) errors.push(path + ".id must be unique");
+      else predicateIds.add(predicate.id);
+      if (!Array.isArray(predicate.roles) || predicate.roles.length === 0) {
+        errors.push(path + ".roles must be a non-empty array");
+        continue;
+      }
+      const roles = new Set();
+      for (const [roleIndex, role] of predicate.roles.entries()) {
+        const rolePath = path + ".roles[" + roleIndex + "]";
+        if (!isPlainObject(role)) { errors.push(rolePath + " must be an object"); continue; }
+        if (typeof role.id !== "string" || !role.id.trim()) errors.push(rolePath + ".id must be non-empty");
+        else if (roles.has(role.id)) errors.push(rolePath + ".id must be unique within predicate");
+        else roles.add(role.id);
+        if (!VALUE_TYPES.has(role.valueType)) errors.push(rolePath + ".valueType is invalid");
+        if (role.required !== undefined && typeof role.required !== "boolean") {
+          errors.push(rolePath + ".required must be boolean");
+        }
+        if (role.targetMetaclasses !== undefined && (!Array.isArray(role.targetMetaclasses)
+          || role.targetMetaclasses.some(item => !ONTOLOGY_METACLASSES.has(item)))) {
+          errors.push(rolePath + ".targetMetaclasses contains an invalid metaclass");
+        }
+      }
+    }
+    for (const [index, node] of nodes.entries()) {
+      if (!isPlainObject(node)) continue;
+      for (const field of ["isA", "instanceOf"]) {
+        for (const id of Array.isArray(node[field]) ? node[field] : []) {
+          if (!nodeIds.has(id)) errors.push("nodes[" + index + "]." + field + " references missing node " + id);
+        }
+      }
+    }
+    if (ontology.units !== undefined && (!Array.isArray(ontology.units)
+      || ontology.units.some(unit => typeof unit !== "string" || !unit.trim()))) {
+      errors.push("units must be an array of canonical unit IDs");
+    }
+    for (const [index, unit] of (ontology.units || []).entries()) {
+      if (nodes.some(node => node?.id === unit) === false) {
+        errors.push("units[" + index + "] must reference a unit node");
+      } else if (nodes.find(node => node.id === unit)?.metaclass !== "unit") {
+        errors.push("units[" + index + "] must reference a node with metaclass unit");
+      }
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
+  function validateAssertion(assertion, ontology = null) {
+    const errors = [];
+    if (!isPlainObject(assertion)) return { valid: false, errors: ["assertion must be an object"] };
+    if (assertion.schema !== ASSERTION_SCHEMA) errors.push("schema must be " + ASSERTION_SCHEMA);
+    if (assertion.version !== 1) errors.push("unsupported assertion version");
+    for (const field of ["id", "logicalKey"]) {
+      if (typeof assertion[field] !== "string" || !assertion[field].trim()) {
+        errors.push(field + " must be a non-empty stable identifier");
+      }
+    }
+    if (!ASSERTION_KINDS.has(assertion.kind)) errors.push("kind is invalid");
+    if (!isPlainObject(assertion.predicate) || typeof assertion.predicate.id !== "string"
+      || !assertion.predicate.id.trim()) errors.push("predicate.id must be a non-empty canonical predicate ID");
+    if (!Array.isArray(assertion.arguments) || assertion.arguments.length === 0) {
+      errors.push("arguments must be a non-empty array");
+    }
+    const args = Array.isArray(assertion.arguments) ? assertion.arguments : [];
+    const roleIds = new Set();
+    for (const [index, argument] of args.entries()) {
+      const path = "arguments[" + index + "]";
+      if (!isPlainObject(argument)) { errors.push(path + " must be an object"); continue; }
+      if (typeof argument.role !== "string" || !argument.role.trim()) errors.push(path + ".role must be non-empty");
+      else if (roleIds.has(argument.role)) errors.push(path + ".role must be unique");
+      else roleIds.add(argument.role);
+      validateTypedValue(argument.value, path + ".value", errors);
+    }
+    if (!isPlainObject(assertion.epistemic)) errors.push("epistemic must be an object");
+    else {
+      if (!EPISTEMIC_STATUSES.has(assertion.epistemic.status)) errors.push("epistemic.status is invalid");
+      if (assertion.epistemic.confidence !== undefined && assertion.epistemic.confidence !== null
+        && (!Number.isFinite(assertion.epistemic.confidence)
+          || assertion.epistemic.confidence < 0 || assertion.epistemic.confidence > 1)) {
+        errors.push("epistemic.confidence must be null or between 0 and 1");
+      }
+      if (typeof assertion.epistemic.scope !== "string" || !assertion.epistemic.scope.trim()) {
+        errors.push("epistemic.scope must state the verification scope");
+      }
+    }
+    if (!isPlainObject(assertion.provenance)) errors.push("provenance must be an object");
+    else {
+      if (!PROVENANCE_CHANNELS.has(assertion.provenance.channel)) errors.push("provenance.channel is invalid");
+      for (const field of ["sourceId", "author", "recordedAt", "method"]) {
+        if (typeof assertion.provenance[field] !== "string" || !assertion.provenance[field].trim()) {
+          errors.push("provenance." + field + " must be non-empty");
+        }
+      }
+      if (assertion.provenance.messageId !== undefined && assertion.provenance.messageId !== null
+        && typeof assertion.provenance.messageId !== "string") {
+        errors.push("provenance.messageId must be null or a string");
+      }
+      const span = assertion.provenance.textSpan;
+      if (span !== undefined && span !== null && (!isPlainObject(span)
+        || !Number.isInteger(span.start) || !Number.isInteger(span.end)
+        || span.start < 0 || span.end < span.start)) {
+        errors.push("provenance.textSpan must contain a valid half-open range");
+      }
+    }
+    if (!Array.isArray(assertion.context)) errors.push("context must be an array");
+    for (const [index, item] of (Array.isArray(assertion.context) ? assertion.context : []).entries()) {
+      if (!isPlainObject(item) || !CONTEXT_KINDS.has(item.kind)) {
+        errors.push("context[" + index + "].kind is invalid");
+        continue;
+      }
+      validateTypedValue(item.value, "context[" + index + "].value", errors);
+    }
+    for (const field of ["evidenceIds"]) {
+      if (!Array.isArray(assertion[field]) || assertion[field].some(id => typeof id !== "string" || !id.trim())) {
+        errors.push(field + " must be an array of non-empty IDs");
+      }
+    }
+    if (assertion.derivationId !== null && assertion.derivationId !== undefined
+      && (typeof assertion.derivationId !== "string" || !assertion.derivationId.trim())) {
+      errors.push("derivationId must be null or a non-empty ID");
+    }
+    if (assertion.validity !== undefined && assertion.validity !== null) {
+      const validity = assertion.validity;
+      if (!isPlainObject(validity)) errors.push("validity must be an object");
+      else {
+        for (const field of ["from", "to"]) {
+          if (validity[field] !== null && validity[field] !== undefined
+            && (typeof validity[field] !== "string" || !Number.isFinite(Date.parse(validity[field])))) {
+            errors.push("validity." + field + " must be null or an ISO-compatible timestamp");
+          }
+        }
+        if (validity.from && validity.to && Date.parse(validity.from) > Date.parse(validity.to)) {
+          errors.push("validity.from must not be later than validity.to");
+        }
+      }
+    }
+    if (ontology) {
+      const ontologyResult = validateOntology(ontology);
+      if (!ontologyResult.valid) errors.push("ontology is invalid: " + ontologyResult.errors.join("; "));
+      else {
+        const predicate = ontology.predicates.find(item => item.id === assertion.predicate?.id);
+        if (!predicate) errors.push("predicate.id is not defined in ontology");
+        else {
+          const definitions = new Map(predicate.roles.map(role => [role.id, role]));
+          for (const argument of args) {
+            const definition = definitions.get(argument?.role);
+            if (!definition) errors.push("argument role is not defined by predicate: " + argument?.role);
+            else if (argument?.value?.type !== definition.valueType) {
+              errors.push("argument " + argument.role + " must use value type " + definition.valueType);
+            }
+          }
+          for (const definition of predicate.roles) {
+            if (definition.required !== false && !roleIds.has(definition.id)) {
+              errors.push("required predicate role is missing: " + definition.id);
+            }
+          }
+        }
+        for (const argument of args) {
+          const value = argument?.value;
+          if (value && ["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)
+            && !ontology.nodes.some(node => node.id === value.id)) {
+            errors.push("argument references unknown ontology node: " + value.id);
+          }
+          if (value?.type === "measurement" && !ontology.nodes.some(node => node.id === value.unit && node.metaclass === "unit")) {
+            errors.push("measurement references unknown unit node: " + value.unit);
+          }
+        }
+        for (const item of assertion.context || []) {
+          const value = item?.value;
+          if (value && ["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)
+            && !ontology.nodes.some(node => node.id === value.id)) {
+            errors.push("context references unknown ontology node: " + value.id);
+          }
+        }
+      }
+    }
+    return { valid: errors.length === 0, errors };
+  }
+
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
     getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
+    validateAssertion, validateOntology,
+    assertionSchema: ASSERTION_SCHEMA, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

@@ -1654,13 +1654,35 @@ def initialize_knowledge_graph() -> None:
             if not dependency.premise_assertion_id:
                 dependency.premise_assertion_id = dependency.premise_fact_id
         for relation in db.scalars(select(GraphRelation)).all():
-            if not relation.assertion_id and relation.logical_key.endswith(":relation"):
+            if relation.assertion_id:
+                continue
+            linked_fact = None
+            if relation.logical_key.endswith(":relation"):
                 fact_key = relation.logical_key[:-len(":relation")]
                 linked_fact = db.scalar(select(GraphFact).where(
                     GraphFact.logical_key == fact_key, GraphFact.valid_to.is_(None)
                 ).order_by(GraphFact.recorded_at.desc()))
-                if linked_fact:
-                    relation.assertion_id = linked_fact.id
+            if linked_fact is None:
+                linked_fact = db.scalar(select(GraphFact).where(
+                    GraphFact.logical_key == relation.logical_key, GraphFact.valid_to.is_(None)
+                ).order_by(GraphFact.recorded_at.desc()))
+            if linked_fact is None:
+                linked_fact = GraphFact(
+                    logical_key=relation.logical_key, subject_id=relation.source_node_id,
+                    predicate=relation.relation_type,
+                    value_json=dump_json({"object_node_id": relation.target_node_id}),
+                    status=relation.status, confidence=relation.confidence,
+                    source_json=relation.source_json, context_json="{}",
+                    recorded_at=relation.recorded_at,
+                    valid_from=relation.valid_from, valid_to=relation.valid_to,
+                    supersedes_id=relation.supersedes_id,
+                )
+                db.add(linked_fact)
+                db.flush()
+                record_revision(db, "assertion", relation.logical_key, "adopt_legacy_relation", {
+                    "assertion_id": linked_fact.id, "legacy_relation_id": relation.id,
+                }, "graph_migration")
+            relation.assertion_id = linked_fact.id
         db.commit()
 
 
@@ -3721,9 +3743,12 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     for _ in range(payload.depth):
         if not frontier:
             break
-        relations = db.scalars(select(GraphRelation).where(
+        relations = db.scalars(select(GraphRelation).join(
+            GraphFact, GraphFact.id == GraphRelation.assertion_id
+        ).where(
             GraphRelation.valid_to.is_(None),
-            GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
+            GraphFact.valid_to.is_(None),
+            GraphFact.status == "verified" if not payload.include_unverified else GraphFact.status.in_(ALLOWED_STATUSES),
         )).all()
         next_frontier = set()
         for relation in relations:
@@ -3750,8 +3775,11 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
     }
     object_relations = []
     if object_ids:
-        object_relations = db.scalars(select(GraphRelation).where(
+        object_relations = db.scalars(select(GraphRelation).join(
+            GraphFact, GraphFact.id == GraphRelation.assertion_id
+        ).where(
             GraphRelation.valid_to.is_(None),
+            GraphFact.valid_to.is_(None),
             GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
             GraphRelation.source_node_id.in_(object_ids),
         )).all()

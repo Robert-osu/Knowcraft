@@ -227,8 +227,10 @@
         root.reportDiagnosticWarning?.(error, { stage: "playerSkillsLoad" });
       }
 
+      const dialogueContextStartedAt = monotonicNow();
       const dialogueContext = await (root.conversationMemory?.getContextAsync?.(correctedText)
         || Promise.resolve(root.conversationMemory?.getContext?.(correctedText)) || Promise.resolve({}));
+      recordStageTiming("dialogueContextLoad", dialogueContextStartedAt);
       const resolvedAbout = (analysis?.intent?.arguments || []).find(item =>
         item?.role === "about" && typeof item.value === "string" && item.value.trim()
       )?.value
@@ -256,10 +258,13 @@
       ].filter(Boolean).join(". ");
       const argumentationThreadId = buildArgumentationThreadId(dialogueContext.topic || resolvedAbout || correctedText);
       let priorArgumentationHistory = [];
+      const argumentationHistoryStartedAt = monotonicNow();
       try {
         priorArgumentationHistory = await root.knowledgeService.loadArgumentationHistory(argumentationThreadId, 12);
       } catch (error) {
         console.warn("[Knowcraft assistant] Persistent argumentation history unavailable:", error);
+      } finally {
+        recordStageTiming("argumentationHistoryLoad", argumentationHistoryStartedAt);
       }
       if (!isCurrent()) return;
       const liveWorldRequested = analysis.dialogueIntent?.liveViewCountQuestion === true;
@@ -302,8 +307,10 @@
 
       const answerFactIds = result?.knowledgeAnswer?.factProvenance || [];
       if (answerFactIds.length && root.knowledgeService?.assessAnswerEvidenceQuality) {
+        const evidenceQualityStartedAt = monotonicNow();
         result.knowledgeAnswer.evidenceQuality = await root.knowledgeService
           .assessAnswerEvidenceQuality(answerFactIds);
+        recordStageTiming("answerEvidenceQualityAssessment", evidenceQualityStartedAt);
         if (!isCurrent()) return;
       }
       if (result?.knowledgeAnswer?.evidenceQuality) {
@@ -356,19 +363,25 @@
       const argumentationMap = result?.knowledgeAnswer?.argumentationMap;
       if (argumentationMap?.schema === "knowcraft.argumentation-map"
         && root.responsePlanner?.analyzeArgumentationMap) {
+        const gapAnalysisStartedAt = monotonicNow();
         const initialGapAnalysis = root.responsePlanner.analyzeArgumentationMap(argumentationMap);
         argumentationMap.gapAnalysis = initialGapAnalysis;
+        recordStageTiming("initialArgumentationGapAnalysis", gapAnalysisStartedAt);
         if (initialGapAnalysis?.gaps?.length && root.knowledgeService?.researchArgumentationGaps) {
+          const gapResearchStartedAt = monotonicNow();
           const gapResearch = await root.knowledgeService.researchArgumentationGaps(
             argumentationMap, initialGapAnalysis,
             result.knowledgeAnswer.research || (result.knowledgeAnswer.research = { steps: [] }),
             correctedText, result.knowledgeAnswer, priorArgumentationHistory
           );
+          recordStageTiming("argumentationGapResearch", gapResearchStartedAt);
           if (!isCurrent()) return;
           const discoveredFactIds = gapResearch?.addedFactIds || [];
           if (discoveredFactIds.length && root.knowledgeService?.assessAnswerEvidenceQuality) {
             try {
+              const candidateEvidenceStartedAt = monotonicNow();
               const candidateEvidence = await root.knowledgeService.assessAnswerEvidenceQuality(discoveredFactIds);
+              recordStageTiming("gapCandidateEvidenceAssessment", candidateEvidenceStartedAt);
               if (!isCurrent()) return;
               if (candidateEvidence) {
                 gapResearch.evidenceAssessment = {
@@ -411,9 +424,11 @@
         argumentationMap.gapAnalysis = root.responsePlanner.analyzeArgumentationMap(argumentationMap);
       }
 
+      const responseContractPlanningStartedAt = monotonicNow();
       const plannedResponse = await root.communicativeContentPlanner?.planKnowledgeResponseContract?.(
         analysis, dialogueContext, result
       );
+      recordStageTiming("knowledgeResponseContractPlanning", responseContractPlanningStartedAt);
       const communicativePlan = plannedResponse?.communicativePlan || null;
       const thoughtProcessStartedAt = monotonicNow();
       const reasoningProcess = await enrichWithThoughtProcess(communicativePlan, result);
@@ -499,9 +514,11 @@
             argumentationMap: answer.argumentationMap || null,
             research: answer.research || null
           };
+          const revisionSaveStartedAt = monotonicNow();
           const persistedRevision = await root.knowledgeService.saveArgumentationRevision(
             argumentationThreadId, correctedText, snapshot
           );
+          recordStageTiming("argumentationRevisionSave", revisionSaveStartedAt);
           if (!isCurrent()) return;
           answer.argumentationPersistence = {
             status: "saved", threadId: argumentationThreadId,
@@ -621,13 +638,17 @@
           responseDecision: "knowledge_gap",
           answer: null
         });
+        const knowledgeGapGenerationStartedAt = monotonicNow();
         const conversationalGap = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(
           analysis, dialogueContext, result, knowledge
         ) || null;
+        recordStageTiming("knowledgeGapResponseGeneration", knowledgeGapGenerationStartedAt);
         if (conversationalGap?.argumentation?.researchPlan?.length
           && root.knowledgeService?.executeAlternativeResearchPlan) {
           try {
+            const gapExecutionStartedAt = monotonicNow();
             await executeKnowledgeGapResearch(conversationalGap);
+            recordStageTiming("knowledgeGapResearchExecution", gapExecutionStartedAt);
             if (!isCurrent()) return;
           } catch (error) {
             console.warn("[Knowcraft knowledge gap] Alternative research unavailable:", error);
@@ -643,7 +664,9 @@
         let clarificationRealization = null;
         if (clarificationContract && root.utterancePlanner?.realizeResponseContract) {
           try {
+            const clarificationStartedAt = monotonicNow();
             clarificationRealization = await root.utterancePlanner.realizeResponseContract(clarificationContract);
+            recordStageTiming("knowledgeGapClarificationRealization", clarificationStartedAt);
             if (!isCurrent()) return;
             clarificationContract = clarificationRealization?.responseContract || clarificationContract;
           } catch (error) {
@@ -730,7 +753,9 @@
       });
       if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "delivered");
       respond(responsePlan.answerText, { communicativeResponseContract: responseContract });
+      const verificationPromptStartedAt = monotonicNow();
       await verificationDialogue.offerNextVerificationPrompt(result);
+      recordStageTiming("nextVerificationPrompt", verificationPromptStartedAt);
     }
 
     return Object.freeze({

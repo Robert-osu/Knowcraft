@@ -226,7 +226,7 @@
               const qualifiedThought = communicativePlan.contextPolicy?.mayPresentAsFact === false
                 && communicativePlan.contextPolicy?.requiresUncertaintyFraming === true
                 && thoughtParts.every(part => qualifiedStatuses.has(part.epistemicStatus));
-              if (thought?.status === "fact-grounded"
+              if (["fact-grounded", "proof-grounded"].includes(thought?.status)
                 && thoughtParts.length > 0
                 && discourseSegments.length === thoughtParts.length
                 && expectedThoughtFactIds.length > 0

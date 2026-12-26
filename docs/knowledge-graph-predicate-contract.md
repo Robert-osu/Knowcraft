@@ -214,3 +214,25 @@ The dialogue history resolver does not filter semantic records by epistemic stat
 All downstream interpretation continues to consume corrected `source.text`
 as the only canonical utterance text; original pre-correction text is not used
 for claim text or semantic resolution.
+
+
+## Knowledge base v2 — Assertion v1 as the canonical source (2026-12-26)
+
+`knowledge-base.json` now uses `schema: knowcraft.knowledge-base` and version 2.
+All atomic relations and scalar/numeric properties are stored in the top-level
+`assertions` collection as `knowcraft.assertion` v1 records. Each record
+carries a stable ID and logical key, typed arguments, epistemic status and
+`preloaded_knowledge` provenance. Legacy `facts` and `atomicFacts`
+are removed from entries.
+
+Entry-level `entity` metadata retains names, descriptions, grammatical
+forms and property realization metadata. Questions, keywords, search summaries,
+answer presentation text, concept references and review metadata remain
+retrieval/presentation metadata, not assertions. `knowledgeParts` remain
+sourced descriptive statements, including `unknown` passages; they are
+not decomposed into factual assertions.
+
+The browser registry consumes root assertions directly. Relation edges and
+legacy fact views are projections linked to their source assertion. Canonical
+v2 input is rejected when assertions fail structural or ontology validation.
+The legacy importer remains available for older data during transition.

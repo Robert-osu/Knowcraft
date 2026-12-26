@@ -102,7 +102,7 @@
       },
       content: {
         kind: content.kind || null,
-        semantic: clone(content),
+        semantic: clone(sourcePlan),
         sourcePlanSchema: sourcePlan.schema || null
       },
       context: {

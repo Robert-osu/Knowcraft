@@ -29,29 +29,6 @@
 
   const responseEpistemic=root.ResponseEpistemicAnalysis?.create({uniqueIds}); if(!responseEpistemic)throw new Error("Response epistemic analysis module is unavailable."); const {assessEpistemicContent,describeEvidenceQuality,buildEvidenceFollowUp}=responseEpistemic;
   const responseArgumentation=root.ResponseArgumentationAnalysis?.create({uniqueIds}); if(!responseArgumentation)throw new Error("Response argumentation analysis module is unavailable."); const {analyzeArgumentationMap,describeArgumentation}=responseArgumentation;
-  function frameAnswerText(text, epistemic, evidenceQuality) {
-    const value = String(text || "").trim();
-    if (!value) return "";
-    const status = epistemic.status;
-    let framed = value;
-    if ((status === "hypothesis" || epistemic.validHypothesisCount > 0)
-      && !/^(?:возможно|вероятно|предположительно|одна из версий|возможное объяснение|есть несколько альтернативных гипотез|есть несколько гипотез)(?:[\s,:;.!?]|$)/iu.test(value)) {
-      framed = "Возможно, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
-    } else if ((status === "conflicting" || epistemic.hasConflictGrounding)
-      && !/^(?:есть противоречивые сведения|свидетельства расходятся)(?:[\s,:;.!?]|$)/iu.test(value)) {
-      framed = "Есть противоречивые сведения: " + value;
-    } else if ((epistemic.hasPartialGrounding || epistemic.unknownParts > 0)
-      && !/^(?:известна часть|при этом известно|точно известно)(?:[\s,:;.!?]|$)/iu.test(value)) {
-      framed = "Известна часть сведений: " + value;
-    } else if (status === "supported"
-      && !/^(?:судя по|имеющиеся сведения|несколько свидетельств)(?:[\s,:;.!?]|$)/iu.test(value)) {
-      framed = "Судя по имеющимся сведениям, " + value[0].toLocaleLowerCase("ru") + value.slice(1);
-    }
-    // Evidence diagnostics belong to the plan, not automatically to every
-    // spoken answer. Detailed provenance can be requested separately.
-    return framed;
-  }
-
   function plan(result, options = {}) {
     const evidence = result?.knowledgeEvidence || {};
     const answer = result?.knowledgeAnswer || {};
@@ -198,7 +175,9 @@
         || answer.epistemicStatus === "unverified")) {
       return attachContentPlan({
         decision: "answer",
-        answerText: frameAnswerText(answerText, epistemic, answer.evidenceQuality),
+        // Epistemic framing is part of the typed communicative plan and must be
+        // realized by GF/RGL; never prepend a second, hard-coded surface phrase.
+        answerText,
         reason: evidence.reason || (epistemic.hasPartialGrounding ? "grounded-partial-answer"
           : epistemic.hasHypothesisGrounding ? "grounded-hypothesis-answer"
             : "knowledge-evidence-accepted-with-uncertainty"),

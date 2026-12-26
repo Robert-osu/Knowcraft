@@ -198,7 +198,11 @@
       ["conversation-memory", "speech-style-learning"],
       ["speech-style-learning", "semantic-core"],
       ["social-communication-model", "social-situation-model"],
-      ["social-situation-model", "communicative-content-planner"]
+      ["social-situation-model", "communicative-content-planner"],
+      ["communicative-response-plan", "response-planner"],
+      ["communicative-response-plan", "assistant-discourse-handler"],
+      ["communicative-response-plan", "assistant-knowledge-response-handler"],
+      ["communicative-response-plan", "assistant-conversation-turn-runtime"]
     ];
     for (const [dependency, consumer] of dependencies) {
       if (!positions.has(dependency) || !positions.has(consumer) || positions.get(dependency) >= positions.get(consumer)) {

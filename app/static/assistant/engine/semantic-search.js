@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const WORKER_URL = "/static/assistant/engine/embedding-worker.js?v=embedding-worker-2";
+  const WORKER_URL = "/static/assistant/engine/embedding-worker.js?v=embedding-worker-3";
   let worker = null;
   let nextRequestId = 0;
   const pending = new Map();
@@ -41,10 +41,18 @@
       pending.delete(id);
       if (diagnostics) {
         const previous = root.__lastEmbeddingDiagnostics || {};
+        const roundTripMs = Math.max(0, performance.now() - Number(request.sentAt || performance.now()));
+        const taskDiagnostics = {
+          taskId: id,
+          taskType: request.taskType,
+          priority: request.priority,
+          mainThreadRoundTripMs: roundTripMs,
+          ...diagnostics
+        };
+        const byTask = { ...(previous.byTask || {}), [String(id)]: taskDiagnostics };
         root.__lastEmbeddingDiagnostics = {
           workerStartupMs: Number(previous.workerStartupMs || 0),
-          mainThreadRoundTripMs: Number(previous.mainThreadRoundTripMs || 0)
-            + Math.max(0, performance.now() - Number(request.sentAt || performance.now())),
+          mainThreadRoundTripMs: Number(previous.mainThreadRoundTripMs || 0) + roundTripMs,
           requestCount: Number(previous.requestCount || 0) + 1,
           textCount: Number(previous.textCount || 0) + Number(diagnostics.textCount || 0),
           batchCount: Number(previous.batchCount || 0) + Number(diagnostics.batchCount || 0),
@@ -54,7 +62,8 @@
           sessionLoadMs: Number(previous.sessionLoadMs || 0) + Number(diagnostics.sessionLoadMs || 0),
           tokenizationMs: Number(previous.tokenizationMs || 0) + Number(diagnostics.tokenizationMs || 0),
           sessionRunMs: Number(previous.sessionRunMs || 0) + Number(diagnostics.sessionRunMs || 0),
-          postprocessMs: Number(previous.postprocessMs || 0) + Number(diagnostics.postprocessMs || 0)
+          postprocessMs: Number(previous.postprocessMs || 0) + Number(diagnostics.postprocessMs || 0),
+          byTask
         };
       }
       if (error) request.reject(new Error(error));
@@ -67,14 +76,18 @@
     return worker;
   }
 
-  root.embedAssistantTexts = function embedAssistantTexts(texts, prefix) {
+  root.embedAssistantTexts = function embedAssistantTexts(texts, prefix, options = {}) {
     const values = Array.isArray(texts) ? texts : [texts];
     if (!values.length) return Promise.resolve([]);
+    const priority = options?.priority === "background" ? "background" : "interactive";
+    const taskType = typeof options?.taskType === "string" ? options.taskType : "unspecified";
     return new Promise((resolve, reject) => {
       const id = ++nextRequestId;
-      pending.set(id, { resolve, reject, sentAt: performance.now() });
+      pending.set(id, { resolve, reject, sentAt: performance.now(), priority, taskType });
       try {
-        getWorker().postMessage({ id, texts: values, prefix: prefix || "query: " });
+        getWorker().postMessage({
+          id, texts: values, prefix: prefix || "query: ", priority, taskType
+        });
       } catch (error) {
         pending.delete(id);
         reject(error);

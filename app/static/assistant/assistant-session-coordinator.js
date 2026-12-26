@@ -672,7 +672,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
       timings ? "Замеры: " + timings : null,
       embeddingSummary ? "Эмбеддинги: " + embeddingSummary : null,
-      "Время ответа: " + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
+      root.__lastKnowledgeIndexDiagnostics
+        ? "Семантический индекс: " + JSON.stringify(root.__lastKnowledgeIndexDiagnostics) : null,
+      "Время ответа: "  + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
     ].filter(Boolean).join("\n");
   };
 
@@ -864,8 +866,20 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     detail: { ready: true, identity }
   }));
 
-  // Build the semantic index only on the first real knowledge query.
-  // Startup must not initialize the embedding model while the game is rendering.
+  // Prepare the single semantic index after the initial page workload settles.
+  const scheduleKnowledgeIndexWarmup = () => {
+    const prepare = () => {
+      root.knowledgeService?.loadKnowledge?.()
+        .then(knowledge => root.prepareKnowledgeSearch?.(knowledge, { priority: "background" }))
+        .catch(error => console.warn("[Knowcraft assistant] Background knowledge index preparation failed:", error));
+    };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(prepare, { timeout: 8000 });
+    } else {
+      window.setTimeout(prepare, 3000);
+    }
+  };
+  scheduleKnowledgeIndexWarmup();
 
   };
 })();

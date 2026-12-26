@@ -71,6 +71,12 @@ def load_json(value: str | None, fallback: Any = None) -> Any:
         return fallback
 
 
+def provenance_source_key(item: dict[str, Any]) -> tuple[str, str]:
+    channel = str(item.get("channel") or "")
+    source_id = item.get("sourceId") or item.get("source_id")
+    return (channel, str(source_id)) if source_id else (channel, dump_json(item))
+
+
 class GraphNode(Base):
     __tablename__ = "knowledge_graph_nodes"
 
@@ -1070,7 +1076,7 @@ def _fact_provenance_sources(
     unique_sources = []
     seen_sources: set[tuple[str, str]] = set()
     for item in result:
-        key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+        key = provenance_source_key(item)
         if key not in seen_sources:
             seen_sources.add(key)
             unique_sources.append(item)
@@ -1111,7 +1117,7 @@ def merge_derivation_provenance(fact: GraphFact, incoming: dict[str, Any]) -> No
     for item in [*(current.get("sources") or []), *(incoming.get("sources") or [])]:
         if not isinstance(item, dict):
             continue
-        key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+        key = provenance_source_key(item)
         if key in seen:
             continue
         seen.add(key)
@@ -1155,7 +1161,7 @@ def build_derived_provenance(
         if dependency is None:
             continue
         for item in _fact_provenance_sources(db, dependency):
-            key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+            key = provenance_source_key(item)
             if key in seen:
                 continue
             seen.add(key)

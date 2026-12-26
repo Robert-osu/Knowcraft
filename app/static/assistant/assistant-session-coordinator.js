@@ -607,6 +607,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const embeddingSummary = embedding ? [
       "запросов " + Number(embedding.requestCount || 0),
       "текстов " + Number(embedding.textCount || 0),
+      "создание Worker " + Math.round(embedding.workerStartupMs || 0) + "мс",
+      "полный round-trip " + Math.round(embedding.mainThreadRoundTripMs || 0) + "мс",
       "очередь " + Math.round(embedding.queueWaitMs || 0) + "мс",
       "runtime " + Math.round(embedding.runtimeLoadMs || 0) + "мс",
       "tokenizer " + Math.round(embedding.tokenizerLoadMs || 0) + "мс",

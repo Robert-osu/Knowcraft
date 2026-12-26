@@ -347,7 +347,18 @@
     }
     const terminal = ["completed", "failed", "interrupted", "cancelled"].includes(status) ? status : "interrupted";
     const finishedAt = new Date().toISOString();
+    if (terminal === "completed") {
+      const hasResult = Object.prototype.hasOwnProperty.call(details, "result")
+        && details.result !== null && details.result !== undefined;
+      const explicitlyVerified = details.verification?.status === "verified";
+      if (!hasResult && !explicitlyVerified) {
+        throw new Error("GoalPlan completion requires a concrete result or explicit verification.");
+      }
+    }
     const finalSteps = activeGoalPlan.steps.map(step => {
+      if (terminal === "completed" && (step.id === "execute-action" || step.id === "verify-result")) {
+        return { ...step, status: "completed" };
+      }
       if (terminal !== "completed" && step.id === "execute-action"
         && ["pending", "running"].includes(step.status)) return { ...step, status: terminal };
       return step;

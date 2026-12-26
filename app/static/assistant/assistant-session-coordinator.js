@@ -874,9 +874,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         .catch(error => console.warn("[Knowcraft assistant] Background knowledge index preparation failed:", error));
     };
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(prepare, { timeout: 8000 });
+      window.requestIdleCallback(prepare, { timeout: 2500 });
     } else {
-      window.setTimeout(prepare, 3000);
+      window.setTimeout(prepare, 1000);
     }
   };
   scheduleKnowledgeIndexWarmup();

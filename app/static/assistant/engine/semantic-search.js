@@ -112,16 +112,15 @@
     }
     const keywords = clean((entry.keywords || []).join(". "));
     if (keywords) channels.push({ kind: "keywords", text: keywords, weight: 0.94 });
-    const summary = clean(entry.searchText || entry.answer || "");
+    // searchText is retrieval metadata only. A prepared answer is never a
+    // semantic-search passage: changing or removing entry.answer must not
+    // change which knowledge record is retrieved.
+    const summary = clean(entry.searchText || "");
     if (summary && !channels.some(channel => channel.text === summary)) {
       channels.push({ kind: "summary", text: summary, weight: 0.88 });
     }
     const conceptContext = clean(entryConceptContext(entry, conceptMap));
     if (conceptContext) channels.push({ kind: "concepts", text: conceptContext, weight: 0.92 });
-    if (!channels.length) {
-      const fallback = clean(entry.answer || "");
-      if (fallback) channels.push({ kind: "summary", text: fallback, weight: 0.88 });
-    }
     return channels;
   }
 

@@ -133,7 +133,7 @@
       },
       epistemic: {
         ...epistemicRules,
-        status: epistemicStatus,
+        status: epistemicRules.status || "unknown",
         mayAssertAsFact: epistemicRules.mayAssertAsFact === true
           && contextPolicy.mayPresentAsFact !== false,
         requiresAttribution: epistemicRules.requiresAttribution === true

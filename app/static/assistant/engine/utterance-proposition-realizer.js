@@ -249,12 +249,28 @@
 
         if (proposition?.kind === "interrogative-proposition") {
           if (!russianGrammar || !syntaxGenerator) return null;
-          const questionWord = proposition.questionWord === "кто" ? "кто" : "что";
-          const interrogative = russianGrammar.mkIP(questionWord, { grammaticalCase: "nominative" });
+          const questionWord = String(proposition.questionWord || "что");
           const focusAdverb = proposition.focusAdverb ? russianGrammar.mkAdv(proposition.focusAdverb) : null;
-          const focused = interrogative && focusAdverb
-            ? russianGrammar.mkAdvIP(interrogative, focusAdverb) : interrogative;
-          const utterance = focused && russianGrammar.mkUttIP(focused);
+          let utterance = null;
+          let questionCategory = null;
+          if (proposition.questionType === "interrogative-adverb") {
+            let interrogative = russianGrammar.mkIAdv(questionWord);
+            if (interrogative && focusAdverb) {
+              interrogative = russianGrammar.mkAdvIAdv(interrogative, focusAdverb);
+            }
+            utterance = interrogative && russianGrammar.mkUttIAdv(interrogative);
+            questionCategory = "IAdv";
+          } else {
+            const grammaticalCase = proposition.grammaticalCase || "nominative";
+            let interrogative = russianGrammar.mkIP(questionWord === "кто" ? "кто" : "что", {
+              grammaticalCase
+            });
+            if (interrogative && focusAdverb) {
+              interrogative = russianGrammar.mkAdvIP(interrogative, focusAdverb);
+            }
+            utterance = interrogative && russianGrammar.mkUttIP(interrogative);
+            questionCategory = "IP";
+          }
           if (!utterance) return null;
           const realized = String(await syntaxGenerator.realizeStructure(utterance) || "").trim();
           if (!realized) return null;
@@ -262,12 +278,16 @@
           return {
             text: body.charAt(0).toLocaleUpperCase("ru") + body.slice(1) + "?",
             generated: true,
-            generationMethod: "gf-rgl-typed-interrogative-proposition",
+            generationMethod: "gf-rgl-role-aware-interrogative",
             communicativePlan: plan,
             validation: {
               status: "typed-syntax-realized",
               propositionKind: proposition.kind,
+              questionCategory,
               questionWord,
+              grammaticalCase: proposition.grammaticalCase || null,
+              missingArgument: proposition.missingArgument || null,
+              predicateLemma: proposition.predicateLemma || null,
               focusAdverb: proposition.focusAdverb || null,
               clarificationStrategy: proposition.clarificationStrategy || null,
               sourceMessageId: proposition.sourceMessageId || null

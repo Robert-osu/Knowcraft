@@ -107,22 +107,27 @@
       }, options);
     }
 
-    const graphAssertionIds = uniqueIds((answer.answerPlan?.assertions || [])
-      .map(assertion => assertion?.factId));
-    const deferredGraphComposition = answer.answerPlan?.type === "logical-proof"
+    const proofFactIds = uniqueIds(answer.factProvenance);
+    const groundedFactIds = uniqueIds(options.communicativePlan?.grounding?.factIds);
+    const typedProofContent = Boolean(
+      options.communicativePlan?.content?.propositionTree?.kind
+      || options.communicativePlan?.content?.thought?.parts?.length
+      || options.communicativePlan?.content?.thought?.inferences?.length
+    );
+    const deferredLogicalProof = answer.answerPlan?.type === "logical-proof"
       && answer.answerPlan?.deferredRealization === true
-      && answer.answerPlan?.realizationMode === "fact-composition"
       && Boolean(answer.answerPlan?.proofTree)
-      && graphAssertionIds.length > 0
-      && graphAssertionIds.every(id => uniqueIds(answer.factProvenance).includes(id));
+      && proofFactIds.length > 0
+      && proofFactIds.every(id => groundedFactIds.includes(id))
+      && typedProofContent;
     if ((evidence.decision === "answer" || answer.partial === true)
-      && deferredGraphComposition && !answerText) {
+      && deferredLogicalProof && !answerText) {
       return attachContentPlan({
         decision: "realize",
         answerText: "",
-        reason: "source-attributed-graph-composition-ready-for-realization",
-        epistemicStatus: "source-attributed",
-        provenance: graphAssertionIds,
+        reason: "typed-logical-proof-ready-for-gf-rgl-realization",
+        epistemicStatus: options.communicativePlan?.content?.epistemicStatus || "unknown",
+        provenance: proofFactIds,
         epistemicAssessment: epistemic
       }, options);
     }

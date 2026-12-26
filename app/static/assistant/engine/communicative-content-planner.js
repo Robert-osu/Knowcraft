@@ -520,12 +520,15 @@
     const intent = analysis?.intent || {};
     const role = String(missingArgument?.role || "").trim().toLocaleLowerCase("ru");
     const roleToInterrogativeAdverb = {
-      destination: "куда", location: "где", place: "где", time: "когда",
-      reason: "почему", purpose: "зачем", manner: "как", direction: "куда"
+      destination: "куда", direction: "куда", goal: "куда",
+      location: "где", place: "где", source: "откуда", origin: "откуда",
+      time: "когда", temporal: "когда",
+      reason: "почему", cause: "почему", purpose: "зачем", manner: "как"
     };
     const interrogativeAdverb = roleToInterrogativeAdverb[role] || null;
+    const rawCase = missingArgument?.grammaticalCase || missingArgument?.case || null;
     const grammaticalCase = ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]
-      .includes(missingArgument?.grammaticalCase) ? missingArgument.grammaticalCase : "nominative";
+      .includes(rawCase) ? rawCase : "nominative";
     const communicativePlan = {
       schema: "knowcraft.communicative-content-plan",
       version: 1,
@@ -549,7 +552,8 @@
           missingArgument: missingArgument ? {
             role,
             grammaticalCase,
-            required: missingArgument.required !== false
+            required: missingArgument.required !== false,
+            animate: typeof missingArgument.animate === "boolean" ? missingArgument.animate : null
           } : null,
           predicateLemma: intent.predicate?.lemma || intent.action || null,
           clarificationStrategy: strategy,

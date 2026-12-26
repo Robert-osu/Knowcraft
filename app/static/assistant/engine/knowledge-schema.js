@@ -99,6 +99,7 @@
 
   function buildRegistry(knowledge, ontology = null) {
     const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
+    const hasCanonicalAssertions = Array.isArray(knowledge?.assertions);
     const ontologyIndex = indexOntology(ontology);
     const entities = [];
     const facts = [];
@@ -106,6 +107,7 @@
     const statements = [];
     const relations = [];
     const factKeys = new Set();
+    if (hasCanonicalAssertions) assertions.push(...knowledge.assertions.map(assertion => normalizeAssertion(assertion)));
 
     // Ontology concepts are the canonical nodes. Their parent/target/capability
     // links are retained as typed edges instead of being flattened into text.
@@ -155,61 +157,48 @@
       const entry = normalizeEntry(rawEntry);
       if (!entry) continue;
       const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs.filter(Boolean) : [];
-      const atomicSubjectRef = (entry.atomicFacts || []).find(fact =>
-        fact?.subject?.id && fact.subject.perspective !== "category"
-      )?.subject.id;
-      const concreteRef = refs.find(id => ontologyIndex.byId.get(id)?.type === "entity")
-        || atomicSubjectRef
-        || refs.find(id => ontologyIndex.byId.has(id)) || entry.id;
-      const entryAssertions = assertionsFromLegacyEntry(entry, concreteRef);
+      const linkedAssertions = hasCanonicalAssertions
+        ? assertions.filter(assertion => assertion.provenance?.details?.entryId === entry.id) : [];
+      const atomicSubjectRef = linkedAssertions.find(assertion => assertion.kind === "relation")
+        ?.arguments?.find(argument => argument.role === "subject")?.value?.id
+        || (entry.atomicFacts || []).find(fact => fact?.subject?.id && fact.subject.perspective !== "category")?.subject.id;
+      const concreteRef = entry.entity?.id
+        || refs.find(id => ontologyIndex.byId.get(id)?.type === "entity")
+        || atomicSubjectRef || refs.find(id => ontologyIndex.byId.has(id)) || entry.id;
+      const entryAssertions = hasCanonicalAssertions ? [] : assertionsFromLegacyEntry(entry, concreteRef);
       assertions.push(...entryAssertions);
-      for (const assertion of entryAssertions) {
-        if (assertion.kind !== "relation") continue;
-        const subject = assertion.arguments.find(argument => argument.role === "subject")?.value;
-        const object = assertion.arguments.find(argument => argument.role === "object")?.value;
-        if (!subject?.id || !object?.id) continue;
-        relations.push({
-          id: "assertion-projection:" + assertion.id,
-          assertionId: assertion.id,
-          from: subject.id, to: object.id, type: assertion.predicate.id,
-          verification: { status: assertion.epistemic.status },
-          source: { assertionId: assertion.id, provenance: clone(assertion.provenance) }
-        });
-      }
-      if (entry.facts && typeof entry.facts === "object") {
+      const entityMetadata = entry.entity || (entry.facts ? {
+        id: concreteRef, name: entry.facts.name || entry.facts.subject || entry.id,
+        kind: entry.facts.kind || null, grammar: entry.facts.grammar || {}
+      } : null);
+      if (entityMetadata && typeof entityMetadata === "object") {
         const factEntity = {
-          id: concreteRef,
-          entryId: entry.id,
-          name: entry.facts.name || entry.facts.subject || entry.id,
-          kind: entry.facts.kind || null,
-          grammar: clone(entry.facts.grammar || {}),
-          verification: clone(entry.verification),
-          source: sourceFor(entry, entry.id),
-          ontology: false
+          id: concreteRef, entryId: entry.id,
+          name: entityMetadata.name || entityMetadata.subjectLabel || entry.id,
+          kind: entityMetadata.kind || null, grammar: clone(entityMetadata.grammar || {}),
+          propertyMetadata: clone(entityMetadata.propertyMetadata || {}),
+          verification: clone(entry.verification), source: sourceFor(entry, entry.id), ontology: false
         };
         const existing = entities.find(item => item.id === concreteRef);
-        if (existing) {
-          Object.assign(existing, {
-            entryId: entry.id,
-            name: factEntity.name,
-            kind: factEntity.kind,
-            grammar: factEntity.grammar,
-            verification: factEntity.verification,
-            factSource: factEntity.source
-          });
-        } else entities.push(factEntity);
-
+        if (existing) Object.assign(existing, {
+          entryId: entry.id, name: factEntity.name, kind: factEntity.kind,
+          grammar: factEntity.grammar, propertyMetadata: factEntity.propertyMetadata,
+          verification: factEntity.verification, factSource: factEntity.source
+        });
+        else entities.push(factEntity);
+      }
+      if (entry.facts && typeof entry.facts === "object") {
         for (const key of ["name", "kind"]) {
-          const value = entry.facts[key];
-          if (typeof value !== "string" || !value.trim()) continue;
-          const fact = makeFact(entry, "facts." + key, value, {
+          const item = entry.facts[key];
+          if (typeof item !== "string" || !item.trim()) continue;
+          const fact = makeFact(entry, "facts." + key, item, {
             entityId: concreteRef, label: key, id: entry.id + ":facts:" + key
           });
           if (!factKeys.has(fact.id)) { facts.push(fact); factKeys.add(fact.id); }
         }
-        for (const [key, value] of Object.entries(entry.facts.properties || {})) {
-          if (!["string", "number", "boolean"].includes(typeof value) && value !== null) continue;
-          const fact = makeFact(entry, "properties." + key, value, {
+        for (const [key, item] of Object.entries(entry.facts.properties || {})) {
+          if (!["string", "number", "boolean"].includes(typeof item) && item !== null) continue;
+          const fact = makeFact(entry, "properties." + key, item, {
             entityId: concreteRef, label: key, id: entry.id + ":properties:" + key
           });
           if (!factKeys.has(fact.id)) { facts.push(fact); factKeys.add(fact.id); }
@@ -281,6 +270,20 @@
       }
     }
 
+    // Relation records are projections of canonical assertions, never independent facts.
+    for (const assertion of assertions) {
+      if (assertion.kind !== "relation") continue;
+      const subject = assertion.arguments.find(argument => argument.role === "subject")?.value;
+      const object = assertion.arguments.find(argument => argument.role === "object")?.value;
+      if (!subject?.id || !object?.id) continue;
+      relations.push({
+        id: "assertion-projection:" + assertion.id, assertionId: assertion.id,
+        from: subject.id, to: object.id, type: assertion.predicate.id,
+        verification: { status: assertion.epistemic.status },
+        source: { assertionId: assertion.id, provenance: clone(assertion.provenance) }
+      });
+    }
+
     // Attach ontology labels and aliases to fact-bearing entities and create
     // explicit entity-to-fact edges for graph traversal.
     for (const fact of facts) {
@@ -309,7 +312,19 @@
     if (!knowledge || typeof knowledge !== "object") throw new TypeError("Knowledge base must be an object.");
     const entries = Array.isArray(knowledge.entries) ? knowledge.entries.map(normalizeEntry).filter(Boolean) : [];
     const normalized = { ...knowledge, entries };
+    if (normalized.schema === "knowcraft.knowledge-base" && normalized.version !== 2) {
+      throw new TypeError("Unsupported canonical knowledge-base version.");
+    }
+    if (normalized.schema === "knowcraft.knowledge-base" && !Array.isArray(normalized.assertions)) {
+      throw new TypeError("Canonical knowledge base must contain an assertions array.");
+    }
     normalized.registry = buildRegistry(normalized, ontology);
+    const invalidAssertions = normalized.registry.assertionValidation.filter(item => !item.valid);
+    if (normalized.schema === "knowcraft.knowledge-base" && invalidAssertions.length) {
+      throw new TypeError("Invalid canonical knowledge assertions: " + invalidAssertions.map(item =>
+        item.id + ": " + item.errors.join(", ")
+      ).join("; "));
+    }
     normalized.ontology = ontology || null;
     return normalized;
   }

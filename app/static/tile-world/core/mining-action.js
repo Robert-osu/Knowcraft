@@ -15,7 +15,8 @@
       effects,
       onObstacleChanged,
       invalidateGroundChunk,
-      damagePerHit = 1
+      damagePerHit = 1,
+      onComplete
     }) {
       const forwardX = -Math.sin(player.facingAngle);
       const forwardY = Math.cos(player.facingAngle);
@@ -125,6 +126,7 @@
         remainingHitPoints,
         maxHitPoints,
         damageDealt,
+        onComplete: typeof onComplete === "function" ? onComplete : null,
         seed: (tileX * 73856093) ^ (tileY * 19349663)
       });
       if (effects.length > 8) effects.shift();

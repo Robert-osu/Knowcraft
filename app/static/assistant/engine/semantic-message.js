@@ -38,10 +38,25 @@
     const origin = nullableText(source.provenance?.origin) || "conversation";
     const speaker = nullableText(source.provenance?.speaker) || "unknown";
     const turnId = nullableText(source.provenance?.turnId);
-    const channel = source.provenance?.channel
-      || (["game", "game-observation", "game_observation"].includes(origin) ? "game_observation"
-        : ["knowledge-base", "preloaded-knowledge", "preloaded_knowledge"].includes(origin) ? "preloaded_knowledge"
-          : ["conversation", "dialogue"].includes(origin) ? "dialogue" : null);
+    // Normalize legacy provenance labels at the schema boundary. The stored
+    // graph uses exactly three canonical channels; book imports are preloaded
+    // knowledge, not a fourth channel.
+    const channelAliases = new Map([
+      ["game", "game_observation"],
+      ["game-observation", "game_observation"],
+      ["game_observation", "game_observation"],
+      ["knowledge-base", "preloaded_knowledge"],
+      ["preloaded-knowledge", "preloaded_knowledge"],
+      ["preloaded_knowledge", "preloaded_knowledge"],
+      ["pre-entered-knowledge", "preloaded_knowledge"],
+      ["pre_entered_knowledge", "preloaded_knowledge"],
+      ["conversation", "dialogue"],
+      ["dialogue", "dialogue"]
+    ]);
+    const explicitChannel = nullableText(source.provenance?.channel);
+    const channel = explicitChannel
+      ? (channelAliases.get(explicitChannel) || explicitChannel)
+      : (channelAliases.get(origin) || null);
     const provenance = {
       channel,
       sourceId: nullableText(source.provenance?.sourceId) || turnId || nullableText(input.id),

@@ -601,9 +601,20 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       }).join(" → ");
     const timings = Object.entries(latest.timingsMs || {})
       .filter(([, value]) => Number.isFinite(value))
-      .slice(0, 6)
       .map(([name, value]) => name + " " + Math.round(value) + "мс")
       .join(" · ");
+    const embedding = root.__lastEmbeddingDiagnostics || null;
+    const embeddingSummary = embedding ? [
+      "запросов " + Number(embedding.requestCount || 0),
+      "текстов " + Number(embedding.textCount || 0),
+      "очередь " + Math.round(embedding.queueWaitMs || 0) + "мс",
+      "runtime " + Math.round(embedding.runtimeLoadMs || 0) + "мс",
+      "tokenizer " + Math.round(embedding.tokenizerLoadMs || 0) + "мс",
+      "модель " + Math.round(embedding.sessionLoadMs || 0) + "мс",
+      "токенизация " + Math.round(embedding.tokenizationMs || 0) + "мс",
+      "ONNX " + Math.round(embedding.sessionRunMs || 0) + "мс/" + Number(embedding.batchCount || 0) + " batch",
+      "постобработка " + Math.round(embedding.postprocessMs || 0) + "мс"
+    ].join(" · ") : null;
     const errorSummary = failures
       ? [failures.code, failures.stage || latest.failedAtStage, failures.summary || failures.message]
           .filter(Boolean).join(" · ") || "есть (подробности во внутренней диагностике)"
@@ -639,7 +650,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
       timings ? "Замеры: " + timings : null,
-      "Время обработки: " + String(latest.totalElapsedMs ?? "—") + " мс"
+      embeddingSummary ? "Эмбеддинги: " + embeddingSummary : null,
+      "Время обработки: " + String(diagnosticStartedAt ? Math.round((monotonicNow() - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
     ].filter(Boolean).join("\n");
   };
 

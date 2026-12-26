@@ -40,8 +40,13 @@
           const resource = tileWorld.map.getTile(x, y, "resources");
           if (!resource || resource.tileId === "depleted-crystal") continue;
           const definition = tileWorld.entityRegistry.get(resource.tileId);
-          const footprint = definition?.appearance?.footprint || { width: 1, height: 1 };
-          if (offsetX >= footprint.width || offsetY >= footprint.height) continue;
+          const appearance = definition?.appearance;
+          const footprint = appearance?.collisionFootprint || appearance?.footprint || { width: 1, height: 1 };
+          const offset = appearance?.collisionOffset || { x: 0, y: 0 };
+          const localX = offsetX - (Number(offset.x) || 0);
+          const localY = offsetY - (Number(offset.y) || 0);
+          if (localX < 0 || localY < 0 || localX >= footprint.width || localY >= footprint.height) continue;
+          if (Array.isArray(appearance?.collisionGrid) && appearance.collisionGrid[localY]?.[localX] !== true) continue;
           anchorX = x; anchorY = y; entityId = resource.tileId;
         }
       }

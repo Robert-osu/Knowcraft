@@ -26,12 +26,14 @@
     pending.clear();
   }
 
-  function getWorker() {
+  function getWorker(priority = "interactive") {
     if (worker) return worker;
     if (typeof Worker !== "function") throw new Error("Web Worker не поддерживается браузером.");
     const workerStartedAt = performance.now();
     worker = new Worker(WORKER_URL, { type: "module", name: "knowcraft-assistant-embedding" });
-    root.__embeddingWorkerStartupStartedAt = { startedAt: workerStartedAt, epoch: Number(root.__embeddingDiagnosticsEpoch || 0) };
+    root.__embeddingWorkerStartupStartedAt = priority === "interactive"
+      ? { startedAt: workerStartedAt, epoch: Number(root.__embeddingDiagnosticsEpoch || 0) }
+      : null;
     worker.onmessage = event => {
       const payload = event.data || {};
       if (payload.type === "ready") {
@@ -117,7 +119,7 @@
       if (request.signal) request.signal.addEventListener("abort", request.abortHandler, { once: true });
       pending.set(id, request);
       try {
-        getWorker().postMessage({
+        getWorker(priority).postMessage({
           id, texts: values, prefix: prefix || "query: ", priority, taskType
         });
       } catch (error) {

@@ -74,7 +74,7 @@
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-6-action-sequence-outcomes", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-2-unverified-dialogue-provenance", "dialogue"],
     ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
-    ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-25-no-thought-panel-events", "knowledge"],
+    ["agent-awareness", "engine/agent-awareness.js??v=agent-awareness-identity-knowledge-2", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-61-transitive-game-objects", "semantic"],
     ["thought-method-registry", "engine/thought-method-registry.js?v=thought-method-registry-6-hypothesis-verification", "reasoning"],
     ["thought-evaluation", "engine/thought-evaluation.js?v=thought-evaluation-1", "reasoning"],

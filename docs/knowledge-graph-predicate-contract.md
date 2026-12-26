@@ -236,3 +236,18 @@ The browser registry consumes root assertions directly. Relation edges and
 legacy fact views are projections linked to their source assertion. Canonical
 v2 input is rejected when assertions fail structural or ontology validation.
 The legacy importer remains available for older data during transition.
+
+
+## End-to-end Assertion v1 consumption path (2026-12-26)
+
+The static browser knowledge path is now:
+
+1. `knowledge-base.json` v2 stores canonical Assertion v1 records at the root.
+2. `knowledge-service.loadKnowledge()` loads the source and ontology, then calls `knowledgeSchema.normalize()`. Canonical records are validated against the adapted ontology before the normalized registry is returned.
+3. `knowledge-schema.buildRegistry()` retains canonical assertions. Legacy relation and fact collections are request-time projections with `assertionId`; they are not written back to source JSON.
+4. `knowledgeSchema.getEntryReadModel(registry, entry)` is the explicit adapter for answer components that still need the former `facts`/`atomicFacts` shape. It reconstructs that shape from canonical assertions and source metadata, attaches canonical assertion IDs, and does not mutate the normalized entry.
+5. `knowledge-answer-search` and `fact-knowledge-answer` use this read model for exact-topic, count, property, and structured-relation answer planning. Answer provenance uses original assertion IDs, not synthetic legacy fact IDs.
+6. The local graph API serializes `GraphFact` with its `knowcraft.assertion v1` payload. Graph retrieval requests unverified records as candidates; graph answer construction preserves each fact's status and source provenance.
+7. Dialogue claims remain a separate dialogue-origin channel. A recalled claim is explicitly framed as something said in a conversation, not promoted to a verified preloaded-knowledge assertion.
+
+The read model is deliberately ephemeral. Canonical JSON entries do not regain `facts` or `atomicFacts`, and legacy import support in the schema remains only for older source documents during migration. Entity labels and grammatical metadata remain entity metadata; they are not silently treated as independently verified propositions. When an answer plan refers to a factual property or relation, its provenance points to the corresponding canonical assertion ID.

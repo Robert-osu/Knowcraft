@@ -257,7 +257,7 @@
                 : requestQuestion ? "request-directed-to-assistant" : "none";
           discourse.linkedTurn = explicitTopicReturn ? topicReturn.sourceTurn
             : pendingPromptResponse ? pendingPrompt.turnTimestamp
-              : previousAssistant && markerAct ? previousAssistant.timestamp || null : null;
+              : previousAssistant && markerAct ? (previousAssistant.id || previousAssistant.timestamp || null) : null;
           discourse.requiresResponse = ["Question", "Directive"].includes(discourse.speechAct)
             || requestQuestion || Boolean(markerAct);
           discourse.evidence = discourseEvidence;

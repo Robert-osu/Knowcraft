@@ -155,6 +155,9 @@ function scheduleNextTask() {
         task.offset += batch.length;
         if (task.offset < task.texts.length) {
           taskQueue.push(task);
+          // Yield to the worker event loop so newly arrived interactive work
+          // can enter the priority queue before the next background batch.
+          await new Promise(resolve => setTimeout(resolve, 0));
           continue;
         }
         self.postMessage({

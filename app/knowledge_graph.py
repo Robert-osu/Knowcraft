@@ -131,6 +131,7 @@ class GraphDependency(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     derivation_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_derivations.id"), nullable=False, index=True)
     premise_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    premise_assertion_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
 
 
 class GraphRevision(Base):

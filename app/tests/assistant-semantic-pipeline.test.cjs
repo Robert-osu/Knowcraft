@@ -565,4 +565,9 @@ test("canonical knowledge-base v2 uses root Assertion v1 records and preserves d
   assert.ok(normalized.registry.entities.some(entity => entity.id === "player" && entity.name === "игрок"));
   assert.ok(normalized.registry.relations.some(relation => relation.assertionId),
     "relation edges must be projections linked to canonical assertions");
+  assert.ok(normalized.registry.facts.length > 0
+    && normalized.registry.facts.every(fact => fact.assertionId && fact.origin === "assertion-projection"),
+    "legacy fact read models must link to canonical assertions");
+  assert.ok(normalized.registry.assertions.every(assertion =>
+    assertion.provenance.channel === "preloaded_knowledge" && assertion.epistemic.status !== "planned"));
 });

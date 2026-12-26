@@ -221,6 +221,9 @@ def synchronize_assertion_links(session: Session, _flush_context, _instances) ->
             link_id = record.id
         else:
             continue
+        if not link_id:
+            link_id = str(uuid.uuid4())
+            record.id = link_id
         fact = session.get(GraphFact, fact_id)
         if fact is None:
             continue

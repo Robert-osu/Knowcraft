@@ -367,10 +367,8 @@
             features: { ...(base.features || {}), aspect, voice } } : base;
           return valency.category === "V" ? verb : { ...valency, verb };
         }
-        return grammar.mkV(lemma, {
-          aspect: lexicalEntry?.aspect || fallbackFeatures.aspect || "unknown",
-          voice: lexicalEntry?.voice || fallbackFeatures.voice || "active"
-        });
+        // Missing or explicitly unknown valency is not evidence of an intransitive V frame.
+        return null;
       }
     
       function overlaps(np, start, end) { return np.start <= end && np.end >= start; }

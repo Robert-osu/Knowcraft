@@ -149,19 +149,8 @@
         "текущее состояние", "текущая задача", "состояние агента",
         "позиция игрока", "доступные действия", "активность игрока"
       ],
-      searchText: [
-        "Текущее состояние Комплекса: " + snapshot.agent.state,
-        "Подключено игровое окружение: " + snapshot.game.connected,
-        "Игровой мир готов: " + snapshot.game.ready,
-        "Ожидает сообщение игрока: " + snapshot.interaction.awaitingPlayerMessage,
-        "Текущая задача: " + (snapshot.agent.activeTask?.action || "нет"),
-        "Текущая цель: " + (snapshot.interaction.goalPlan?.goal || "нет"),
-        "Статус плана: " + (snapshot.interaction.goalPlan?.status || "нет"),
-        "Действия агента: " + snapshot.agent.availableActions.join(", "),
-        "Позиция игрока: " + (snapshot.game.player
-          ? snapshot.game.player.tileX + ", " + snapshot.game.player.tileY : "недоступна"),
-        "Активность игрока: " + (snapshot.game.activity ? JSON.stringify(snapshot.game.activity) : "недоступна")
-      ].join(". "),
+      // Stable retrieval description only; current values stay in live facts.
+      searchText: "Текущее состояние Комплекса, его активность, выполняемая задача, доступные действия и положение игрока в игровом мире.",
       facts: {
         name: "Текущее состояние Комплекса",
         subject: "Комплекс",
@@ -722,11 +711,9 @@
   });
   window.addEventListener("knowcraft:assistant-corrected-message", () => {
     scheduleReflection("player-message-received");
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "player-message-received" } }));
   });
   window.addEventListener("knowcraft:assistant-turn-complete", () => {
     scheduleReflection("dialogue-turn-complete");
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "dialogue-turn-complete" } }));
   });
 
   root.agentAwareness = Object.freeze({

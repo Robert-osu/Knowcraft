@@ -831,6 +831,7 @@ function bindTaskPrompt(turn, act) {
       const entities = Array.isArray(meaning.entities) ? meaning.entities : [];
       const roles = Array.isArray(analysis.semanticRoles) ? analysis.semanticRoles : [];
       const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
+      const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts : [];
       return {
         turnId: item.turnId,
         createdAt: item.createdAt || null,
@@ -839,6 +840,13 @@ function bindTaskPrompt(turn, act) {
         semanticRecord: JSON.parse(JSON.stringify(record)),
         text: cleanTurnText(record.source?.text || message.source?.text || "", "user"),
         speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || null,
+        dialogueActs: dialogueActs.map(act => ({
+          id: act.id || null, type: act.type || "undetermined",
+          function: act.function || "undetermined",
+          epistemicStatus: act.epistemicStatus || "not-applicable",
+          proposition: act.proposition ? JSON.parse(JSON.stringify(act.proposition)) : null,
+          unresolved: Array.isArray(act.unresolved) ? JSON.parse(JSON.stringify(act.unresolved)) : []
+        })),
         dialogueIntent: analysis.dialogueIntent || null,
         intent: analysis.intent || null,
         entities: entities.map(entity => ({
@@ -866,6 +874,9 @@ function bindTaskPrompt(turn, act) {
       const parts = [
         item.text ? "Реплика: " + item.text : "",
         item.speechAct ? "Речевой акт: " + item.speechAct : "",
+        item.dialogueActs?.length ? "Диалоговые акты: " + item.dialogueActs.map(act =>
+          act.type + (act.epistemicStatus && act.epistemicStatus !== "not-applicable" ? " (" + act.epistemicStatus + ")" : "")
+        ).join(", ") : "",
         item.entities.length ? "Сущности: " + item.entities.map(entity => entity.name).join(", ") : "",
         item.semanticRoles.length ? "Семантические роли: " + item.semanticRoles.map(role => role.role + "=" + role.lemma).join(", ") : "",
         item.relations.length ? "Связи: " + item.relations.map(relation => [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")).join("; ") : ""

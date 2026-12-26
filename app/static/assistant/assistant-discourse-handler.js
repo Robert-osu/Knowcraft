@@ -76,6 +76,7 @@
         knowledgeGapSourceLineageGraph: dialogueFallback?.researchExecution?.sourceLineageGraph || null
       });
       if (realized?.text) {
+        if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "delivered");
         respond(realized.text, {
           act: plan?.responseAct || null,
           topic: plan?.context?.topic || null,

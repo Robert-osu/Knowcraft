@@ -995,17 +995,31 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
     """Build a knowcraft.assertion v1 document from the legacy SQLite adapter."""
     value = load_json(fact.value_json)
     provenance = load_json(fact.source_json, {})
+    source_type = str(provenance.get("type") or provenance.get("source_type") or "").casefold()
     channel = provenance.get("channel") or {
         "knowledge-base": "preloaded_knowledge",
         "ontology": "preloaded_knowledge",
         "user-claim": "dialogue",
+        "dialogue-user-claim": "dialogue",
+        "dialogue-evidence": "dialogue",
         "conversation": "dialogue",
         "logical-derivation": "preloaded_knowledge",
         "game-observation": "game_observation",
         "game_observation": "game_observation",
-    }.get(provenance.get("type"), "preloaded_knowledge")
+    }.get(source_type)
     if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
-        channel = "preloaded_knowledge"
+        # Unknown origins remain explicitly unclassified; never relabel them
+        # as preloaded knowledge merely because a legacy source name is unfamiliar.
+        channel = None
+    record_type = provenance.get("record_type") or {
+        "dialogue-user-claim": "assertion",
+        "dialogue-evidence": "observation",
+        "game-observation": "observation",
+        "game_observation": "observation",
+        "logical-derivation": "inference",
+    }.get(source_type, "assertion")
+    if record_type not in {"observation", "assertion", "rule", "inference"}:
+        record_type = None
 
     arguments = [{"role": "subject", "value": {"type": "entity_ref", "id": fact.subject_id}}]
     if isinstance(value, dict) and value.get("object_node_id"):
@@ -1045,12 +1059,16 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
             "value": {"type": "string", "value": dump_json(context_value), "encoding": "json"},
         })
     source_id = str(
-        provenance.get("atomic_fact_id") or provenance.get("entry_id")
-        or provenance.get("turn_id") or provenance.get("turnId") or fact.logical_key
+        provenance.get("source_id") or provenance.get("source_message_id")
+        or provenance.get("message_id") or provenance.get("turn_id")
+        or provenance.get("turnId") or provenance.get("atomic_fact_id")
+        or provenance.get("entry_id") or fact.logical_key
     )
     author = str(provenance.get("speaker") or provenance.get("author")
                  or provenance.get("actor") or "system")
-    method = str(provenance.get("method") or provenance.get("type") or "legacy-import")
+    method = str(provenance.get("method") or source_type or "legacy-import")
+    message_id = (provenance.get("source_message_id") or provenance.get("message_id")
+                  or provenance.get("turn_id") or provenance.get("turnId"))
     return {
         "schema": "knowcraft.assertion",
         "version": 1,
@@ -1070,7 +1088,8 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
             "author": author,
             "recordedAt": fact.recorded_at,
             "method": method,
-            "messageId": provenance.get("turn_id") or provenance.get("turnId"),
+            "messageId": message_id,
+            "recordType": record_type,
             "details": provenance,
         },
         "context": context,

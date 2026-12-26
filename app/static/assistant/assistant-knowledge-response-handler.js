@@ -405,13 +405,13 @@
       const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
         analysis, dialogueContext, result
       ) || null;
-      let responseContract = root.communicativeResponsePlan?.create?.({
-        plan: communicativePlan, analysis, context: dialogueContext, route: "knowledge"
-      }) || null;
       const thoughtProcessStartedAt = monotonicNow();
       const reasoningProcess = await enrichWithThoughtProcess(communicativePlan, result);
       recordStageTiming("thoughtProcess", thoughtProcessStartedAt);
       if (!isCurrent()) return;
+      const responseContract = root.communicativeResponsePlan?.create?.({
+        plan: communicativePlan, analysis, context: dialogueContext, route: "knowledge"
+      }) || null;
       const responsePlan = root.responsePlanner?.plan(result, {
         communicativePlan
       }) || {

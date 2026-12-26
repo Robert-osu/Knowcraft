@@ -184,6 +184,10 @@
       const status = runtime.getStatus();
       const hadTask = Boolean(status?.activeTask) || Number(status?.queuedTasks || 0) > 0;
       const taskId = status?.activeTask?.taskId || status?.activeTask?.id || null;
+      // Manual world actions (notably the player's own mining cycle) are not
+      // agent tasks. A physical key must cancel autonomous work, but must not
+      // invoke stopWorldActions when there is nothing autonomous to interrupt.
+      if (!hadTask) return Promise.resolve(controlRevision);
       const shutdown = cancel();
       if (hadTask) {
         window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {

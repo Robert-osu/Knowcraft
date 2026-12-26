@@ -55,11 +55,20 @@
               ? "Farewell" : null;
           const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
           const coordinatedDirective = stopDirective ? null : await detectCoordinatedDirective(bestParses, tokens, text);
+          const transitiveGameDirective = stopDirective || coordinatedDirective
+            ? null : await detectTransitiveGameDirective(tokens, imperativeSyntax);
+          const standaloneGameDirective = stopDirective || coordinatedDirective
+            ? null : await detectStandaloneGameDirective(tokens);
+          // An explicit direct object must never degrade into an unqualified
+          // agent action (which may select a default/nearest resource).
+          const hasExplicitDirectObject = imperativeSyntax?.status === "built"
+            && imperativeSyntax.scope === "transitive-imperative-with-direct-object"
+            && imperativeSyntax.object?.partOfSpeech === "noun";
+          const agentDirective = stopDirective || coordinatedDirective
+            || hasExplicitDirectObject ? null : await detectAgentDirective(bestParses, tokens);
           const gameDirective = stopDirective ? null : coordinatedDirective
             ? { action: "execute_action_sequence", status: coordinatedDirective.status }
-            : (await detectStandaloneGameDirective(tokens))
-            || await detectTransitiveGameDirective(tokens, imperativeSyntax)
-            || await detectAgentDirective(bestParses, tokens);
+            : standaloneGameDirective || transitiveGameDirective || agentDirective;
       
           const interrogativeWords = new Set([
             "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",

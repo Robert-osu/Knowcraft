@@ -34,6 +34,8 @@ def recover_interrupted_activities() -> dict[str, int]:
 def initialize_database() -> None:
     """Create tables, apply lightweight schema migrations, and seed topics."""
     Base.metadata.create_all(bind=engine)
+    graph_fact_columns = {column["name"] for column in inspect(engine).get_columns("knowledge_graph_facts")}
+    graph_evidence_columns = {column["name"] for column in inspect(engine).get_columns("knowledge_graph_evidence")}
     derivation_columns = {
         column["name"] for column in inspect(engine).get_columns("knowledge_graph_derivations")
     }
@@ -41,6 +43,12 @@ def initialize_database() -> None:
         column["name"] for column in inspect(engine).get_columns("assistant_dialogue_turns")
     }
     with engine.begin() as connection:
+        if "assertion_json" not in graph_fact_columns:
+            connection.execute(text("ALTER TABLE knowledge_graph_facts ADD COLUMN assertion_json TEXT"))
+        if "assertion_id" not in graph_evidence_columns:
+            connection.execute(text("ALTER TABLE knowledge_graph_evidence ADD COLUMN assertion_id VARCHAR(36)"))
+        if "derived_assertion_id" not in derivation_columns:
+            connection.execute(text("ALTER TABLE knowledge_graph_derivations ADD COLUMN derived_assertion_id VARCHAR(36)"))
         if "act" not in dialogue_turn_columns:
             connection.execute(text(
                 "ALTER TABLE assistant_dialogue_turns ADD COLUMN act VARCHAR(100)"
@@ -67,6 +75,24 @@ def initialize_database() -> None:
         connection.execute(text(
             "CREATE INDEX IF NOT EXISTS ix_knowledge_graph_derivations_rule_fact_id "
             "ON knowledge_graph_derivations (rule_fact_id)"
+        ))
+
+    dependency_columns = {
+        column["name"] for column in inspect(engine).get_columns("knowledge_graph_dependencies")
+    }
+    with engine.begin() as connection:
+        if "premise_assertion_id" not in dependency_columns:
+            connection.execute(text("ALTER TABLE knowledge_graph_dependencies ADD COLUMN premise_assertion_id VARCHAR(36)"))
+        connection.execute(text(
+            "UPDATE knowledge_graph_evidence SET assertion_id = fact_id WHERE assertion_id IS NULL"
+        ))
+        connection.execute(text(
+            "UPDATE knowledge_graph_derivations SET derived_assertion_id = derived_fact_id "
+            "WHERE derived_assertion_id IS NULL"
+        ))
+        connection.execute(text(
+            "UPDATE knowledge_graph_dependencies SET premise_assertion_id = premise_fact_id "
+            "WHERE premise_assertion_id IS NULL"
         ))
 
     flashcard_columns = {

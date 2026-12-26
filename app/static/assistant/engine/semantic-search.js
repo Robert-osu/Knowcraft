@@ -6,6 +6,18 @@
   let worker = null;
   let nextRequestId = 0;
   const pending = new Map();
+  let dialogueIndexReadySignature = null;
+  let dialogueIndexReady = null;
+  let dialogueIndexRequestedRecords = null;
+  let dialogueIndexPreparationPromise = null;
+
+  root.resetEmbeddingDiagnostics = function resetEmbeddingDiagnostics() {
+    root.__embeddingDiagnosticsEpoch = Number(root.__embeddingDiagnosticsEpoch || 0) + 1;
+    root.__lastEmbeddingDiagnostics = null;
+  };
+  root.freezeEmbeddingDiagnostics = function freezeEmbeddingDiagnostics() {
+    root.__embeddingDiagnosticsEpoch = Number(root.__embeddingDiagnosticsEpoch || 0) + 1;
+  };
 
   function stopWorker(error) {
     if (worker) worker.terminate();
@@ -19,27 +31,29 @@
     if (typeof Worker !== "function") throw new Error("Web Worker не поддерживается браузером.");
     const workerStartedAt = performance.now();
     worker = new Worker(WORKER_URL, { type: "module", name: "knowcraft-assistant-embedding" });
-    root.__embeddingWorkerStartupStartedAt = workerStartedAt;
+    root.__embeddingWorkerStartupStartedAt = { startedAt: workerStartedAt, epoch: Number(root.__embeddingDiagnosticsEpoch || 0) };
     worker.onmessage = event => {
       const payload = event.data || {};
       if (payload.type === "ready") {
-        const startedAt = root.__embeddingWorkerStartupStartedAt;
-        if (Number.isFinite(startedAt)) {
+        const startup = root.__embeddingWorkerStartupStartedAt;
+        if (startup && startup.epoch === Number(root.__embeddingDiagnosticsEpoch || 0)) {
           const previous = root.__lastEmbeddingDiagnostics || {};
           root.__lastEmbeddingDiagnostics = {
             ...previous,
             workerStartupMs: Number(previous.workerStartupMs || 0)
-              + Math.max(0, performance.now() - startedAt)
+              + Math.max(0, performance.now() - startup.startedAt)
           };
         }
         root.__embeddingWorkerStartupStartedAt = null;
         return;
       }
-      const { id, vectors, error, diagnostics } = payload;
+      const { id, vectors, error, diagnostics, cancelled } = payload;
       const request = pending.get(id);
       if (!request) return;
       pending.delete(id);
-      if (diagnostics) {
+      if (request.signal && request.abortHandler) request.signal.removeEventListener("abort", request.abortHandler);
+      if (diagnostics && !request.cancelled && request.priority === "interactive"
+        && request.epoch === Number(root.__embeddingDiagnosticsEpoch || 0)) {
         const previous = root.__lastEmbeddingDiagnostics || {};
         const roundTripMs = Math.max(0, performance.now() - Number(request.sentAt || performance.now()));
         const taskDiagnostics = {
@@ -66,7 +80,8 @@
           byTask
         };
       }
-      if (error) request.reject(new Error(error));
+      if (cancelled || request.cancelled) request.reject(new DOMException("Embedding task was cancelled.", "AbortError"));
+      else if (error) request.reject(new Error(error));
       else request.resolve(vectors);
     };
     worker.onerror = event => {
@@ -83,13 +98,31 @@
     const taskType = typeof options?.taskType === "string" ? options.taskType : "unspecified";
     return new Promise((resolve, reject) => {
       const id = ++nextRequestId;
-      pending.set(id, { resolve, reject, sentAt: performance.now(), priority, taskType });
+      const request = {
+        resolve, reject, sentAt: performance.now(), priority, taskType,
+        epoch: Number(root.__embeddingDiagnosticsEpoch || 0),
+        signal: options?.signal || null, cancelled: false, abortHandler: null
+      };
+      if (request.signal?.aborted) {
+        reject(new DOMException("Embedding task was cancelled.", "AbortError"));
+        return;
+      }
+      request.abortHandler = () => {
+        request.cancelled = true;
+        if (pending.get(id) !== request) return;
+        pending.delete(id);
+        try { worker?.postMessage({ type: "cancel", id }); } catch (_) {}
+        reject(new DOMException("Embedding task was cancelled.", "AbortError"));
+      };
+      if (request.signal) request.signal.addEventListener("abort", request.abortHandler, { once: true });
+      pending.set(id, request);
       try {
         getWorker().postMessage({
           id, texts: values, prefix: prefix || "query: ", priority, taskType
         });
       } catch (error) {
         pending.delete(id);
+        if (request.signal && request.abortHandler) request.signal.removeEventListener("abort", request.abortHandler);
         reject(error);
       }
     });
@@ -370,10 +403,10 @@
     return indexPromise;
   }
 
-  async function embedQuery(question, taskType = "semantic-search-query") {
+  async function embedQuery(question, taskType = "semantic-search-query", options = {}) {
     const key = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
     if (queryVectorCache.has(key)) return queryVectorCache.get(key);
-    const [vector] = await root.embedAssistantTexts([question], "query: ", { priority: "interactive", taskType });
+    const [vector] = await root.embedAssistantTexts([question], "query: ", { priority: "interactive", taskType, signal: options.signal });
     queryVectorCache.set(key, vector);
     if (queryVectorCache.size > MAX_QUERY_CACHE) {
       queryVectorCache.delete(queryVectorCache.keys().next().value);
@@ -414,7 +447,9 @@
     return channels;
   }
 
-  async function buildDialogueIndex(records) {
+  async function buildDialogueIndex(records, options = {}) {
+    const priority = options.priority === "interactive" ? "interactive" : "background";
+    const isObsolete = typeof options.isObsolete === "function" ? options.isObsolete : () => false;
     const channels = records.map(dialogueChannels);
     const recordSignatures = records.map((record, index) =>
       "dialogue-record:" + signatureFingerprint(
@@ -454,17 +489,29 @@
       const embedded = [];
       for (let offset = 0; offset < flattened.length; offset += 4) {
         const batch = flattened.slice(offset, offset + 4);
-        embedded.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: ", { priority: "interactive", taskType: "dialogue-memory-index" }));
+        if (isObsolete()) return null;
+        embedded.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: ", { priority, taskType: "dialogue-memory-index" }));
+        if (isObsolete()) return null;
         if (offset + 4 < flattened.length) await root.workScheduler?.yield?.();
       }
       flattened.forEach((item, index) => grouped[item.recordIndex].vectors.push({
         kind: item.kind, weight: item.weight, vector: embedded[index]
       }));
+      if (isObsolete()) return null;
       await writePersistedIndexes(grouped.filter(item => item.needsEmbedding).map(item => ({
         signature: item.signature, vectors: item.vectors
       })));
       return grouped.map(({ record, vectors }) => ({ record, vectors }));
-    })().catch(error => {
+    })().then(result => {
+      if (result && dialogueIndexSignature === signature) {
+        dialogueIndexReadySignature = signature;
+        dialogueIndexReady = result;
+      } else if (!result && dialogueIndexSignature === signature) {
+        dialogueIndexSignature = null;
+        dialogueIndexPromise = null;
+      }
+      return result;
+    }).catch(error => {
       if (dialogueIndexSignature === signature) {
         dialogueIndexSignature = null;
         dialogueIndexPromise = null;
@@ -474,13 +521,44 @@
     return dialogueIndexPromise;
   }
 
-  root.searchDialogueSemantically = async function searchDialogueSemantically(question, records) {
+  root.prepareDialogueMemoryIndex = function prepareDialogueMemoryIndex(records) {
+    dialogueIndexRequestedRecords = Array.isArray(records) ? records.slice() : [];
+    if (dialogueIndexPreparationPromise) return dialogueIndexPreparationPromise;
+    dialogueIndexPreparationPromise = (async () => {
+      while (dialogueIndexRequestedRecords) {
+        const snapshot = dialogueIndexRequestedRecords;
+        dialogueIndexRequestedRecords = null;
+        const snapshotSignature = snapshot.map((record, index) => {
+          const channels = dialogueChannels(record);
+          return "dialogue-record:" + signatureFingerprint(String(record.turnId || index) + ":"
+            + channels.map(channel => channel.kind + "=" + channel.text).join("|"));
+        }).join("|");
+        if (snapshotSignature === dialogueIndexReadySignature) continue;
+        await buildDialogueIndex(snapshot, {
+          priority: "background",
+          isObsolete: () => dialogueIndexRequestedRecords !== null
+        });
+      }
+    })().finally(() => { dialogueIndexPreparationPromise = null; });
+    return dialogueIndexPreparationPromise;
+  };
+
+  root.searchDialogueSemantically = async function searchDialogueSemantically(question, records, options = {}) {
     const query = String(question || "").trim();
     if (query.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return [];
     const entries = Array.isArray(records) ? records.filter(item => dialogueChannels(item).length) : [];
     if (!entries.length || typeof root.embedAssistantTexts !== "function") return [];
-    const index = await buildDialogueIndex(entries);
-    const queryVector = await embedQuery(query, "dialogue-memory-query");
+    const recordSignature = entries.map((record, index) => {
+      const channels = dialogueChannels(record);
+      return "dialogue-record:" + signatureFingerprint(String(record.turnId || index) + ":"
+        + channels.map(channel => channel.kind + "=" + channel.text).join("|"));
+    }).join("|");
+    if (recordSignature !== dialogueIndexReadySignature || !Array.isArray(dialogueIndexReady)) return [];
+    const currentRecords = new Map(entries.map((record, index) => [String(record.turnId || index), record]));
+    const index = dialogueIndexReady.map((item, index) => ({
+      ...item, record: currentRecords.get(String(item.record?.turnId || index)) || item.record
+    }));
+    const queryVector = await embedQuery(query, "dialogue-memory-query", { signal: options.signal });
     return index.map(item => {
       const scores = item.vectors.map(channel => ({
         kind: channel.kind,

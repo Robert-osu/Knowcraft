@@ -177,3 +177,16 @@ The server persistence adapter has been advanced from the additive contract to a
 - `GraphDerivation` and `GraphDependency` retain their legacy `*_fact_id` columns as compatibility foreign keys. Their new assertion-ID columns are explicit aliases, not independent identities.
 - Historical `GraphRevision` rows are preserved. New writes from the relation endpoint are recorded as assertion revisions; old revision entity labels are not rewritten.
 - Legacy semantic nodes are consolidated only when their `semantic_id` resolves to an ID declared in the loaded ontology. Unresolved namespaced nodes are preserved rather than guessed or merged.
+
+## Browser ontology adapter — 2026-12-26
+
+The browser knowledge schema now adapts the legacy `game-concepts.json` document to `knowcraft.ontology` v1 without replacing the source file during this migration.
+
+- Legacy concept IDs are preserved as canonical node IDs. Labels and aliases are retained.
+- Explicit legacy `entity`, `action`, `event`, `attribute` and `unit` types map to the corresponding ontology metaclasses. Hierarchical legacy types such as `world_object`, `mineable_object`, `capability`, `profession` and `game_system` map to `concept`; their original type strings remain in node metadata instead of being mistaken for ontology metaclasses.
+- A legacy parent pointing to a concept becomes `isA`, except an entity's parent becomes `instanceOf`. Parent links that cannot be represented by those typed hierarchy fields (for example, an attribute whose legacy parent is the entity `robot`) remain explicitly preserved in `metadata.legacyParent` and the complete source concept.
+- Legacy relation declarations and target/action arrays generate predicate definitions. Predicates referenced by imported Assertion v1 records are completed from their actual typed argument roles; referenced entity/concept/action/event IDs are added as nodes when absent from the game ontology, retaining source metadata.
+- The full original ontology, roots, speech-act lexicon, profession configuration, descriptions, source declarations and unrecognized fields remain in ontology metadata. The original legacy object is still returned by the loader for existing consumers; the validated v1 representation is exposed as `canonicalOntology`.
+- The knowledge registry exposes `canonicalOntology` and per-assertion validation results. Logic-fact projection now reads verified attribute/measurement assertions first; the old fact projection remains only as a compatibility fallback when no canonical assertions are present.
+
+This is an adapter boundary, not yet a source-data migration: `game-concepts.json` remains legacy v1 until the later ontology-data migration step. The adapter intentionally does not infer a semantic metaclass from arbitrary legacy type names beyond the explicit mapping above.

@@ -231,6 +231,9 @@
         const syntax = syntaxGenerator;
         if (proposition.infinitiveComplement) {
           if (!grammar || !syntax) return null;
+          // Resolve lazily because the planner is initialized before every
+          // knowledge service has necessarily finished attaching its realizer.
+          const factRealizer = getFactRealizer?.() || null;
           const mainVerb = await grammar.getVerb(proposition.verb?.lemma);
           const recipientFrame = mainVerb?.complements?.find(frame => frame.role === "recipient")
             || { case: "dative", role: "recipient" };

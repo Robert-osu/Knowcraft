@@ -88,14 +88,25 @@
             return matches;
           }
         
-          async function searchDialogueClaims(question, limit = 5) {
+          async function searchDialogueClaims(question, limit = 5, timingContext = {}) {
+            const now = () => typeof timingContext.monotonicNow === "function"
+              ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+            const record = (name, startedAt) => {
+              if (typeof timingContext.recordStageTiming === "function") {
+                timingContext.recordStageTiming(name, startedAt);
+              }
+            };
+            const requestStartedAt = now();
             const response = await fetcher("/api/assistant/dialogue-recall/search", {
               method: "POST", credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ query: String(question || "").slice(0, 420), limit })
             });
+            record("dialogueClaimRequest", requestStartedAt);
             if (!response.ok) throw new Error("Dialogue claim search failed: " + response.status);
+            const parseStartedAt = now();
             const result = await response.json();
+            record("dialogueClaimResponseParse", parseStartedAt);
             return Array.isArray(result.claims) ? result.claims : [];
           }
         
@@ -109,14 +120,18 @@
             const searchKnowledgeSemantically = getSearchKnowledgeSemantically();
             const searchKnowledge = getSearchKnowledge();
             clearFactReliabilityCache();
+            const questionLogicParseStartedAt = stageNow();
             const parsedQuestionLogic = parseQuestionLogic(question);
+            recordStage("questionLogicParse", questionLogicParseStartedAt);
             let proofTree = context.logicProofTree || null;
             let proofFormula = null;
             if (!proofTree) {
               const formulaSearchStartedAt = stageNow();
               const formulaCandidates = await retrieveFormulaCandidates(question);
               recordStage("logicalFormulaRetrieval", formulaSearchStartedAt);
+              const formulaSelectionStartedAt = stageNow();
               proofFormula = formulaCandidates.find(item => item?.evaluation?.explanation && Number(item.match_score || 0) >= 0.35) || null;
+              recordStage("logicalFormulaCandidateSelection", formulaSelectionStartedAt);
               proofTree = proofFormula?.evaluation?.explanation || null;
             }
             if (proofTree) {
@@ -267,7 +282,9 @@
                 method: "fact-realizer-live-world"
               };
             }
+            const countLookupStartedAt = stageNow();
             const countEntries=findCountQuestionEntries(question,knowledge);
+            recordStage("countQuestionEntryLookup", countLookupStartedAt);
             if(countEntries.length>1){
               return {
                 entry:null,
@@ -326,7 +343,9 @@
                 method:"count-fact-unavailable"
               };
             }
+            const comparisonStartedAt = stageNow();
             const comparisonAnswer = buildConceptComparison(question, knowledge);
+            recordStage("conceptComparisonLookup", comparisonStartedAt);
             if (comparisonAnswer) {
               const validation = validateGeneratedAnswer(comparisonAnswer, knowledge);
               if (!validation.valid) return null;
@@ -342,7 +361,9 @@
             const topicTerms = (context.semanticAnalysis?.semanticRoles || [])
               .filter(role => role?.role === "topic" && typeof role.lemma === "string" && role.lemma.trim())
               .map(role => role.lemma.trim());
+            const exactTopicLookupStartedAt = stageNow();
             const exactTopicEntry = findExactTopicEntry(topicTerms, knowledge);
+            recordStage("exactSemanticTopicLookup", exactTopicLookupStartedAt);
             let result = exactTopicEntry ? {
               entry: exactTopicEntry,
               score: 1,
@@ -366,7 +387,9 @@
               }
             }
             if (!result) {
+              const lexicalSearchStartedAt = stageNow();
               const lexical = searchKnowledge(question, knowledge);
+              recordStage("lexicalKnowledgeSearch", lexicalSearchStartedAt);
               // Keyword-only retrieval is accepted only for a near-exact question match.
               if (lexical?.score >= 0.9) {
                 result = {
@@ -384,12 +407,14 @@
             if (!result || result.entry?.verification?.status !== "verified") {
               try {
                 const dialogueRecallStartedAt = stageNow();
-                const claims = await searchDialogueClaims(question, 5);
+                const claims = await searchDialogueClaims(question, 5, context);
                 recordStage("dialogueClaimRecall", dialogueRecallStartedAt);
+                const claimSelectionStartedAt = stageNow();
                 const candidate = claims.find(item => Number(item.match_score || 0) >= 0.25
                   && item.status === "unverified"
                   && typeof item.source?.text === "string"
                   && item.source.text.trim());
+                recordStage("dialogueClaimCandidateSelection", claimSelectionStartedAt);
                 if (candidate) {
                   const original = candidate.source.text.trim();
                   const deferred = context.deferRealization === true;
@@ -437,9 +462,13 @@
             // Do not compose an ordinary answer from knowledgeParts.text.
             // Unverified entries remain searchable and retain their provenance;
             // they need structured propositions before they can be realized.
+            const evidenceAssessmentStartedAt = stageNow();
             const evidence = assessKnowledgeEvidence(result);
+            recordStage("knowledgeEvidenceAssessment", evidenceAssessmentStartedAt);
+            const structuredSelectionStartedAt = stageNow();
             const structuredSelection = result.entry
               ? factRealizer?.selectVerifiedEntryPropositions?.(question, result.entry, knowledge) : null;
+            if (result.entry) recordStage("structuredEntryPropositionSelection", structuredSelectionStartedAt);
             if (context.deferRealization === true && structuredSelection?.factIds?.length
               && (evidence.decision === "answer"
                 || result.entry.verification?.status !== "verified")) {
@@ -482,7 +511,9 @@
                 questionType: "unsupported-realization"
               };
             }
+            const answerValidationStartedAt = stageNow();
             const answerValidation = validateGeneratedAnswer(answer, knowledge, result.entry);
+            recordStage("generatedAnswerValidation", answerValidationStartedAt);
             if (!answerValidation.valid) {
               answer = {
                 text: "",

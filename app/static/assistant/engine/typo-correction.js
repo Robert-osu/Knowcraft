@@ -63,34 +63,6 @@
     return text + original.slice(cursor);
   }
 
-  function scorePhraseNaturalness(text, tokens, words, dictionary) {
-    const normalized = words.map(normalizeWord);
-    if (!normalized.length) return 0;
-    let frequencyTotal = 0;
-    let grammarTotal = 0;
-    let grammarChecks = 0;
-
-    for (let index = 0; index < normalized.length; index += 1) {
-      const frequency = dictionary.frequencies.get(normalized[index]) || 1;
-      frequencyTotal += Math.log10(frequency + 1);
-      if (index > 0) {
-        grammarTotal += morphologicalAgreementScore(
-          normalized[index], normalized[index - 1], normalized[index + 1] || "", dictionary
-        );
-        grammarTotal += grammaticalContextScore(
-          normalized[index], normalized[index - 1], normalized[index + 1] || ""
-        );
-        grammarChecks += 1;
-      }
-    }
-
-    // Length-normalized features prevent short messages from receiving an
-    // artificial advantage. This score is used only as a delta from the
-    // untouched input, never as standalone evidence for a correction.
-    const meanFrequency = frequencyTotal / normalized.length;
-    const meanGrammar = grammarChecks ? grammarTotal / grammarChecks : 0;
-    return meanFrequency * 0.12 + meanGrammar * 0.3;
-  }
 
   function cosineSimilarity(left, right) {
     if (!left || !right || !left.length || !right.length) return 0;
@@ -108,9 +80,7 @@
 
   async function rankFinalBeams(beams, original, tokens, dictionary) {
     const baselineWords = tokens.map(item => item[0]);
-    const baselineNaturalness = scorePhraseNaturalness(
-      original, tokens, baselineWords, dictionary
-    );
+    const baselineNaturalness = scorePhraseNaturalness(baselineWords, dictionary);
     const candidates = [{
       words: baselineWords,
       changes: [],
@@ -122,9 +92,7 @@
       .map(beam => ({
         ...beam,
         text: buildBeamText(original, tokens, beam.words),
-        naturalness: scorePhraseNaturalness(
-          original, tokens, beam.words, dictionary
-        )
+        naturalness: scorePhraseNaturalness(beam.words, dictionary)
       }))];
     const semanticTexts = [original, ...candidates.slice(1).map(item => item.text)];
     let semanticVectors = null;

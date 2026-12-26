@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "language": "ru",
   "entries": [
     {
@@ -25,190 +25,20 @@
         "status": "verified",
         "review": "user-approved-project-positioning-2026-12-20"
       },
-      "facts": {
+      "searchText": "Создатель Knowcraft — Majin, пользователь, который создал проект.",
+      "entity": {
+        "id": "knowcraft",
         "name": "Knowcraft",
-        "subject": "Knowcraft",
-        "properties": {
-          "purpose": "обучение и развитие через практику",
-          "progress_evidence": "факты выполненных действий",
-          "gameplay_role": "игровые механики помогают поддерживать интерес",
-          "creator": "Majin",
-          "creator_role": "создатель Knowcraft",
-          "creator_is_user": true
-        },
+        "subjectLabel": "Knowcraft",
+        "kind": null,
         "grammar": {
           "gender": "m",
           "forms": [
             "Knowcraft"
           ]
-        }
-      },
-      "searchText": "Создатель Knowcraft — Majin, пользователь, который создал проект.",
-      "atomicFacts": [
-        {
-          "id": "project-type",
-          "subject": {
-            "id": "knowcraft",
-            "name": "Knowcraft",
-            "perspective": "third_person",
-            "gender": "masculine"
-          },
-          "predicate": "is_a",
-          "object": {
-            "type": "concept",
-            "id": "learning-tool",
-            "head": {
-              "lemma": "инструмент",
-              "gender": "masculine"
-            },
-            "modifiers": [
-              {
-                "lemma": "персональный",
-                "partOfSpeech": "adjective"
-              }
-            ],
-            "purpose": {
-              "preposition": "для",
-              "phrase": [
-                {
-                  "lemma": "обучение",
-                  "partOfSpeech": "noun",
-                  "features": {
-                    "case": "genitive",
-                    "number": "singular"
-                  }
-                },
-                {
-                  "lemma": "и",
-                  "partOfSpeech": "other"
-                },
-                {
-                  "lemma": "развитие",
-                  "partOfSpeech": "noun",
-                  "features": {
-                    "case": "genitive",
-                    "number": "singular"
-                  }
-                },
-                {
-                  "lemma": "через",
-                  "partOfSpeech": "other"
-                },
-                {
-                  "lemma": "практика",
-                  "partOfSpeech": "noun",
-                  "features": {
-                    "case": "accusative",
-                    "number": "singular"
-                  }
-                }
-              ]
-            }
-          }
         },
-        {
-          "id": "project-progress-evidence",
-          "subject": {
-            "id": "knowcraft",
-            "name": "Knowcraft",
-            "perspective": "third_person",
-            "gender": "masculine"
-          },
-          "predicate": "tracks_progress_by",
-          "object": {
-            "type": "method",
-            "phrase": [
-              {
-                "lemma": "по",
-                "partOfSpeech": "other"
-              },
-              {
-                "lemma": "факт",
-                "partOfSpeech": "noun",
-                "features": {
-                  "case": "dative",
-                  "number": "plural"
-                }
-              },
-              {
-                "lemma": "выполненный",
-                "partOfSpeech": "adjective",
-                "agreeWith": 3
-              },
-              {
-                "lemma": "действие",
-                "partOfSpeech": "noun",
-                "features": {
-                  "case": "genitive",
-                  "number": "plural"
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "project-gameplay-role",
-          "subject": {
-            "id": "knowcraft",
-            "name": "Knowcraft",
-            "perspective": "third_person",
-            "gender": "masculine"
-          },
-          "predicate": "uses_game_mechanics_for",
-          "object": {
-            "type": "purpose",
-            "phrase": [
-              {
-                "lemma": "для",
-                "partOfSpeech": "other"
-              },
-              {
-                "lemma": "поддержание",
-                "partOfSpeech": "noun",
-                "features": {
-                  "case": "genitive",
-                  "number": "singular"
-                }
-              },
-              {
-                "lemma": "интерес",
-                "partOfSpeech": "noun",
-                "features": {
-                  "case": "genitive",
-                  "number": "singular"
-                }
-              },
-              {
-                "lemma": "к",
-                "partOfSpeech": "other"
-              },
-              {
-                "lemma": "обучение",
-                "partOfSpeech": "noun",
-                "features": {
-                  "case": "dative",
-                  "number": "singular"
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "project-creator",
-          "subject": {
-            "id": "knowcraft",
-            "name": "Knowcraft",
-            "perspective": "third_person",
-            "gender": "masculine"
-          },
-          "predicate": "created_by",
-          "object": {
-            "type": "person",
-            "id": "creator-majin",
-            "name": "Majin"
-          }
-        }
-      ]
+        "propertyMetadata": {}
+      }
     },
     {
       "id": "assistant-role",
@@ -233,16 +63,11 @@
         "status": "verified",
         "review": "user-approved-role-definition-2026-12-20"
       },
-      "facts": {
+      "entity": {
+        "id": "assistant",
         "name": "Комплекс",
-        "subject": "Комплекс",
-        "properties": {
-          "role": "виртуальный помощник проекта Knowcraft",
-          "helps_new_players": true,
-          "helps_understand_game_mechanics": true,
-          "helps_take_first_steps": true,
-          "grammatical_gender": "feminine"
-        },
+        "subjectLabel": "Комплекс",
+        "kind": null,
         "grammar": {
           "gender": "f",
           "forms": [
@@ -253,246 +78,9 @@
             "Комплексом",
             "Комплексе"
           ]
-        }
-      },
-      "atomicFacts": [
-        {
-          "id": "assistant-role-type",
-          "subject": {
-            "id": "assistant",
-            "name": "Комплекс",
-            "perspective": "first_person"
-          },
-          "predicate": "is_a",
-          "object": {
-            "type": "concept",
-            "id": "virtual-assistant",
-            "head": {
-              "lemma": "помощник",
-              "gender": "masculine",
-              "animate": true
-            },
-            "modifiers": [
-              {
-                "lemma": "виртуальный",
-                "partOfSpeech": "adjective"
-              }
-            ]
-          }
         },
-        {
-          "id": "assistant-role-project",
-          "subject": {
-            "id": "assistant",
-            "name": "Комплекс",
-            "perspective": "first_person"
-          },
-          "predicate": "belongs_to",
-          "object": {
-            "type": "entity",
-            "id": "knowcraft",
-            "name": "Knowcraft",
-            "container": {
-              "lemma": "проект",
-              "grammaticalCase": "genitive"
-            }
-          }
-        },
-        {
-          "id": "assistant-role-help-onboard",
-          "subject": {
-            "id": "assistant",
-            "name": "Комплекс",
-            "perspective": "first_person"
-          },
-          "predicate": "helps",
-          "object": {
-            "type": "action",
-            "id": "onboarding",
-            "verb": {
-              "lemma": "освоиться",
-              "partOfSpeech": "verb",
-              "features": {
-                "form": "infinitive"
-              }
-            },
-            "participants": [
-              {
-                "role": "recipient",
-                "entity": {
-                  "id": "players",
-                  "lemma": "игрок",
-                  "partOfSpeech": "noun",
-                  "number": "plural",
-                  "grammaticalCase": "dative",
-                  "animate": true,
-                  "modifiers": [
-                    {
-                      "lemma": "новый",
-                      "partOfSpeech": "adjective"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "assistant-role-help-mechanics",
-          "subject": {
-            "id": "assistant",
-            "name": "Комплекс",
-            "perspective": "first_person"
-          },
-          "predicate": "helps",
-          "object": {
-            "type": "action",
-            "id": "understand-mechanics",
-            "verb": {
-              "lemma": "разобраться",
-              "partOfSpeech": "verb",
-              "features": {
-                "form": "infinitive"
-              }
-            },
-            "complements": [
-              {
-                "preposition": "в",
-                "phrase": [
-                  {
-                    "lemma": "основной",
-                    "partOfSpeech": "adjective",
-                    "agreeWith": 2
-                  },
-                  {
-                    "lemma": "игровой",
-                    "partOfSpeech": "adjective",
-                    "agreeWith": 2
-                  },
-                  {
-                    "lemma": "механика",
-                    "partOfSpeech": "noun",
-                    "features": {
-                      "case": "prepositional",
-                      "number": "plural"
-                    }
-                  }
-                ]
-              }
-            ],
-            "participants": [
-              {
-                "role": "recipient",
-                "entity": {
-                  "id": "players",
-                  "lemma": "игрок",
-                  "partOfSpeech": "noun",
-                  "number": "plural",
-                  "grammaticalCase": "dative",
-                  "animate": true,
-                  "modifiers": [
-                    {
-                      "lemma": "новый",
-                      "partOfSpeech": "adjective"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "assistant-role-help-start",
-          "subject": {
-            "id": "assistant",
-            "name": "Комплекс",
-            "perspective": "first_person"
-          },
-          "predicate": "helps",
-          "object": {
-            "type": "action",
-            "id": "first-steps",
-            "verb": {
-              "lemma": "сделать",
-              "partOfSpeech": "verb",
-              "features": {
-                "form": "infinitive"
-              }
-            },
-            "complements": [
-              {
-                "phrase": [
-                  {
-                    "lemma": "первый",
-                    "partOfSpeech": "adjective",
-                    "agreeWith": 1
-                  },
-                  {
-                    "lemma": "шаг",
-                    "partOfSpeech": "noun",
-                    "features": {
-                      "case": "accusative",
-                      "number": "plural"
-                    }
-                  }
-                ]
-              },
-              {
-                "preposition": "в",
-                "phrase": [
-                  {
-                    "lemma": "игра",
-                    "partOfSpeech": "noun",
-                    "features": {
-                      "case": "prepositional",
-                      "number": "singular"
-                    }
-                  }
-                ]
-              }
-            ],
-            "participants": [
-              {
-                "role": "recipient",
-                "entity": {
-                  "id": "players",
-                  "lemma": "игрок",
-                  "partOfSpeech": "noun",
-                  "number": "plural",
-                  "grammaticalCase": "dative",
-                  "animate": true,
-                  "modifiers": [
-                    {
-                      "lemma": "новый",
-                      "partOfSpeech": "adjective"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
-        {
-          "id": "virtual-assistant-function-help",
-          "subject": {
-            "id": "virtual-assistant",
-            "name": "Виртуальный помощник",
-            "perspective": "category"
-          },
-          "predicate": "defines_function",
-          "object": {
-            "type": "action",
-            "id": "helping",
-            "verb": {
-              "lemma": "помогать",
-              "partOfSpeech": "verb",
-              "features": {
-                "form": "infinitive"
-              }
-            }
-          }
-        }
-      ]
+        "propertyMetadata": {}
+      }
     },
     {
       "id": "assistant-conversation",
@@ -524,17 +112,12 @@
         "status": "verified",
         "review": "conversation-observed-2026-12-20"
       },
-      "facts": {
+      "searchText": "Комплекс отвечает на приветствия, поддерживает обычный разговор и может обсуждать Knowcraft. Общение с Комплексом не ограничено вопросами об игровых механиках. Для приветствия подходит доброжелательный и ненавязчивый тон.",
+      "entity": {
+        "id": "assistant-conversation",
         "name": "Комплекс",
-        "subject": "Комплекс",
+        "subjectLabel": "Комплекс",
         "kind": "виртуальный помощник, который может общаться с пользователем",
-        "properties": {
-          "responds_to_greetings": true,
-          "supports_general_conversation": true,
-          "can_discuss_knowcraft": true,
-          "greeting_tone": "доброжелательный и ненавязчивый",
-          "conversation_is_not_limited_to_gameplay_questions": true
-        },
         "grammar": {
           "gender": "f",
           "forms": [
@@ -545,9 +128,9 @@
             "Комплексом",
             "Комплексе"
           ]
-        }
-      },
-      "searchText": "Комплекс отвечает на приветствия, поддерживает обычный разговор и может обсуждать Knowcraft. Общение с Комплексом не ограничено вопросами об игровых механиках. Для приветствия подходит доброжелательный и ненавязчивый тон."
+        },
+        "propertyMetadata": {}
+      }
     },
     {
       "id": "assistant-observation",
@@ -611,27 +194,12 @@
         "status": "verified",
         "review": "source-audit-2026-12-19"
       },
-      "facts": {
+      "entity": {
+        "id": "assistant-observation",
         "name": "Комплекс",
-        "subject": "доступные Комплексу данные",
+        "subjectLabel": "доступные Комплексу данные",
         "kind": "снимок состояния игрового мира, передаваемый игровым помощнику",
-        "properties": {
-          "receives_robot_coordinates": true,
-          "receives_robot_cell": true,
-          "receives_robot_direction": true,
-          "local_map_radius_cells": 16,
-          "receives_rock_and_crystal_markers": true,
-          "receives_mining_state": true,
-          "receives_scan_state": true,
-          "receives_map_dimensions": true,
-          "receives_map_revision": true,
-          "receives_loaded_robot_attributes": true,
-          "has_computer_screen_access": false,
-          "observes_outside_knowcraft": false,
-          "receives_keyboard_events": false,
-          "receives_mouse_events": false,
-          "receives_full_action_history": false
-        },
+        "grammar": {},
         "propertyMetadata": {
           "local_map_radius_cells": {
             "label": "Радиус локальной карты",
@@ -715,15 +283,11 @@
         "status": "verified",
         "review": "source-audit-2026-12-19"
       },
-      "facts": {
+      "entity": {
+        "id": "robot",
         "name": "игрок",
-        "subject": "игрок",
+        "subjectLabel": "игрок",
         "kind": "пользователь, который управляет роботом в игровом мире Knowcraft",
-        "properties": {
-          "role": "player",
-          "controls": "robot",
-          "game_world": "Knowcraft"
-        },
         "grammar": {
           "gender": "m",
           "forms": [
@@ -733,7 +297,8 @@
             "игроком",
             "игроке"
           ]
-        }
+        },
+        "propertyMetadata": {}
       }
     },
     {
@@ -1051,11 +616,11 @@
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
       },
-      "facts": {
+      "entity": {
+        "id": "robot",
         "name": "робот",
-        "subject": "Робот",
+        "subjectLabel": "Робот",
         "kind": "игровой персонаж, которым ты управляешь в мире Knowcraft",
-        "properties": {},
         "grammar": {
           "gender": "m",
           "forms": [
@@ -1079,7 +644,8 @@
             "роботами",
             "роботах"
           ]
-        }
+        },
+        "propertyMetadata": {}
       }
     },
     {
@@ -1104,15 +670,11 @@
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
       },
-      "facts": {
+      "entity": {
+        "id": "stone-cliff",
         "name": "скала",
-        "subject": "Скала",
+        "subjectLabel": "Скала",
         "kind": "выступ твёрдой каменной породы",
-        "properties": {
-          "minable": true,
-          "passable": false,
-          "occupiesCell": true
-        },
         "grammar": {
           "gender": "f",
           "forms": [
@@ -1172,7 +734,8 @@
               }
             }
           ]
-        }
+        },
+        "propertyMetadata": {}
       }
     },
     {
@@ -1196,15 +759,11 @@
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
       },
-      "facts": {
+      "entity": {
+        "id": "crystal-cluster",
         "name": "кристалл",
-        "subject": "Кристалл",
+        "subjectLabel": "Кристалл",
         "kind": "ресурс",
-        "properties": {
-          "minable": true,
-          "passable": false,
-          "occupiesCell": true
-        },
         "grammar": {
           "gender": "m",
           "forms": [
@@ -1228,7 +787,8 @@
             "кристаллами",
             "кристаллах"
           ]
-        }
+        },
+        "propertyMetadata": {}
       }
     },
     {
@@ -1261,15 +821,11 @@
         "status": "verified",
         "review": "world-entity-registry-2026-12-19"
       },
-      "facts": {
+      "entity": {
+        "id": "earth",
         "name": "земля",
-        "subject": "Земля",
+        "subjectLabel": "Земля",
         "kind": "плотный слой сухой земли с мелкими камнями",
-        "properties": {
-          "occupiesCell": true,
-          "passable": true,
-          "minable": false
-        },
         "grammar": {
           "gender": "f",
           "forms": [
@@ -1283,7 +839,8 @@
             "землею"
           ],
           "pluralForms": []
-        }
+        },
+        "propertyMetadata": {}
       }
     },
     {
@@ -1342,21 +899,11 @@
           "reference": null
         }
       ],
-      "facts": {
+      "entity": {
+        "id": "lighthouse",
         "name": "маяк",
-        "subject": "Маяк",
+        "subjectLabel": "Маяк",
         "kind": "навигационное сооружение для подачи световых сигналов",
-        "properties": {
-          "purpose": "помогать суднам ориентироваться и предупреждать об опасностях",
-          "signal": "световой сигнал",
-          "typical_locations": [
-            "берег",
-            "мыс",
-            "остров",
-            "рядом с навигационными опасностями"
-          ],
-          "may_identify": "конкретный маяк по характерному ритму или цвету светового сигнала"
-        },
         "grammar": {
           "gender": "m",
           "forms": [
@@ -1373,8 +920,4473 @@
             "маяками",
             "маяках"
           ]
-        }
+        },
+        "propertyMetadata": {}
       }
+    }
+  ],
+  "schema": "knowcraft.knowledge-base",
+  "assertions": [
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:property:purpose",
+      "logicalKey": "knowledge-base:project-about:property:purpose",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.purpose"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "обучение и развитие через практику",
+            "metadata": {
+              "key": "properties.purpose",
+              "label": "purpose",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-about:property:purpose",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "purpose",
+            "value": "обучение и развитие через практику",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:property:progress_evidence",
+      "logicalKey": "knowledge-base:project-about:property:progress_evidence",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.progress_evidence"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "факты выполненных действий",
+            "metadata": {
+              "key": "properties.progress_evidence",
+              "label": "progress_evidence",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-about:property:progress_evidence",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "progress_evidence",
+            "value": "факты выполненных действий",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:property:gameplay_role",
+      "logicalKey": "knowledge-base:project-about:property:gameplay_role",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.gameplay_role"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "игровые механики помогают поддерживать интерес",
+            "metadata": {
+              "key": "properties.gameplay_role",
+              "label": "gameplay_role",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-about:property:gameplay_role",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "gameplay_role",
+            "value": "игровые механики помогают поддерживать интерес",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:property:creator",
+      "logicalKey": "knowledge-base:project-about:property:creator",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.creator"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "Majin",
+            "metadata": {
+              "key": "properties.creator",
+              "label": "creator",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-about:property:creator",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "creator",
+            "value": "Majin",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:property:creator_role",
+      "logicalKey": "knowledge-base:project-about:property:creator_role",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.creator_role"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "создатель Knowcraft",
+            "metadata": {
+              "key": "properties.creator_role",
+              "label": "creator_role",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-about:property:creator_role",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "creator_role",
+            "value": "создатель Knowcraft",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:property:creator_is_user",
+      "logicalKey": "knowledge-base:project-about:property:creator_is_user",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.creator_is_user"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.creator_is_user",
+              "label": "creator_is_user",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-about:property:creator_is_user",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "creator_is_user",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:project-type",
+      "logicalKey": "knowledge-base:project-about:atomic:project-type",
+      "kind": "relation",
+      "predicate": {
+        "id": "is_a"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft",
+            "metadata": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "concept_ref",
+            "id": "learning-tool",
+            "metadata": {
+              "type": "concept",
+              "id": "learning-tool",
+              "head": {
+                "lemma": "инструмент",
+                "gender": "masculine"
+              },
+              "modifiers": [
+                {
+                  "lemma": "персональный",
+                  "partOfSpeech": "adjective"
+                }
+              ],
+              "purpose": {
+                "preposition": "для",
+                "phrase": [
+                  {
+                    "lemma": "обучение",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "genitive",
+                      "number": "singular"
+                    }
+                  },
+                  {
+                    "lemma": "и",
+                    "partOfSpeech": "other"
+                  },
+                  {
+                    "lemma": "развитие",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "genitive",
+                      "number": "singular"
+                    }
+                  },
+                  {
+                    "lemma": "через",
+                    "partOfSpeech": "other"
+                  },
+                  {
+                    "lemma": "практика",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "accusative",
+                      "number": "singular"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-type",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "project-type",
+            "subject": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            },
+            "predicate": "is_a",
+            "object": {
+              "type": "concept",
+              "id": "learning-tool",
+              "head": {
+                "lemma": "инструмент",
+                "gender": "masculine"
+              },
+              "modifiers": [
+                {
+                  "lemma": "персональный",
+                  "partOfSpeech": "adjective"
+                }
+              ],
+              "purpose": {
+                "preposition": "для",
+                "phrase": [
+                  {
+                    "lemma": "обучение",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "genitive",
+                      "number": "singular"
+                    }
+                  },
+                  {
+                    "lemma": "и",
+                    "partOfSpeech": "other"
+                  },
+                  {
+                    "lemma": "развитие",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "genitive",
+                      "number": "singular"
+                    }
+                  },
+                  {
+                    "lemma": "через",
+                    "partOfSpeech": "other"
+                  },
+                  {
+                    "lemma": "практика",
+                    "partOfSpeech": "noun",
+                    "features": {
+                      "case": "accusative",
+                      "number": "singular"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:project-progress-evidence",
+      "logicalKey": "knowledge-base:project-about:atomic:project-progress-evidence",
+      "kind": "relation",
+      "predicate": {
+        "id": "tracks_progress_by"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft",
+            "metadata": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "string",
+            "value": "по факт выполненный действие",
+            "metadata": {
+              "type": "method",
+              "phrase": [
+                {
+                  "lemma": "по",
+                  "partOfSpeech": "other"
+                },
+                {
+                  "lemma": "факт",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "dative",
+                    "number": "plural"
+                  }
+                },
+                {
+                  "lemma": "выполненный",
+                  "partOfSpeech": "adjective",
+                  "agreeWith": 3
+                },
+                {
+                  "lemma": "действие",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "plural"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-progress-evidence",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "project-progress-evidence",
+            "subject": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            },
+            "predicate": "tracks_progress_by",
+            "object": {
+              "type": "method",
+              "phrase": [
+                {
+                  "lemma": "по",
+                  "partOfSpeech": "other"
+                },
+                {
+                  "lemma": "факт",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "dative",
+                    "number": "plural"
+                  }
+                },
+                {
+                  "lemma": "выполненный",
+                  "partOfSpeech": "adjective",
+                  "agreeWith": 3
+                },
+                {
+                  "lemma": "действие",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "plural"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:project-gameplay-role",
+      "logicalKey": "knowledge-base:project-about:atomic:project-gameplay-role",
+      "kind": "relation",
+      "predicate": {
+        "id": "uses_game_mechanics_for"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft",
+            "metadata": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "string",
+            "value": "для поддержание интерес к обучение",
+            "metadata": {
+              "type": "purpose",
+              "phrase": [
+                {
+                  "lemma": "для",
+                  "partOfSpeech": "other"
+                },
+                {
+                  "lemma": "поддержание",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                },
+                {
+                  "lemma": "интерес",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                },
+                {
+                  "lemma": "к",
+                  "partOfSpeech": "other"
+                },
+                {
+                  "lemma": "обучение",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "dative",
+                    "number": "singular"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-gameplay-role",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "project-gameplay-role",
+            "subject": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            },
+            "predicate": "uses_game_mechanics_for",
+            "object": {
+              "type": "purpose",
+              "phrase": [
+                {
+                  "lemma": "для",
+                  "partOfSpeech": "other"
+                },
+                {
+                  "lemma": "поддержание",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                },
+                {
+                  "lemma": "интерес",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "genitive",
+                    "number": "singular"
+                  }
+                },
+                {
+                  "lemma": "к",
+                  "partOfSpeech": "other"
+                },
+                {
+                  "lemma": "обучение",
+                  "partOfSpeech": "noun",
+                  "features": {
+                    "case": "dative",
+                    "number": "singular"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "project-about:assertion:project-creator",
+      "logicalKey": "knowledge-base:project-about:atomic:project-creator",
+      "kind": "relation",
+      "predicate": {
+        "id": "created_by"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft",
+            "metadata": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "entity_ref",
+            "id": "creator-majin",
+            "metadata": {
+              "type": "person",
+              "id": "creator-majin",
+              "name": "Majin"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "project-creator",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "project-about",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-project-positioning-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "project-creator",
+            "subject": {
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "perspective": "third_person",
+              "gender": "masculine"
+            },
+            "predicate": "created_by",
+            "object": {
+              "type": "person",
+              "id": "creator-majin",
+              "name": "Majin"
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:property:role",
+      "logicalKey": "knowledge-base:assistant-role:property:role",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.role"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "виртуальный помощник проекта Knowcraft",
+            "metadata": {
+              "key": "properties.role",
+              "label": "role",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role:property:role",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "role",
+            "value": "виртуальный помощник проекта Knowcraft",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:property:helps_new_players",
+      "logicalKey": "knowledge-base:assistant-role:property:helps_new_players",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.helps_new_players"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.helps_new_players",
+              "label": "helps_new_players",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role:property:helps_new_players",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "helps_new_players",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:property:helps_understand_game_mechanics",
+      "logicalKey": "knowledge-base:assistant-role:property:helps_understand_game_mechanics",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.helps_understand_game_mechanics"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.helps_understand_game_mechanics",
+              "label": "helps_understand_game_mechanics",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role:property:helps_understand_game_mechanics",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "helps_understand_game_mechanics",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:property:helps_take_first_steps",
+      "logicalKey": "knowledge-base:assistant-role:property:helps_take_first_steps",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.helps_take_first_steps"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.helps_take_first_steps",
+              "label": "helps_take_first_steps",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role:property:helps_take_first_steps",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "helps_take_first_steps",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:property:grammatical_gender",
+      "logicalKey": "knowledge-base:assistant-role:property:grammatical_gender",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.grammatical_gender"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "feminine",
+            "metadata": {
+              "key": "properties.grammatical_gender",
+              "label": "grammatical_gender",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role:property:grammatical_gender",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "grammatical_gender",
+            "value": "feminine",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:assistant-role-type",
+      "logicalKey": "knowledge-base:assistant-role:atomic:assistant-role-type",
+      "kind": "relation",
+      "predicate": {
+        "id": "is_a"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant",
+            "metadata": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "concept_ref",
+            "id": "virtual-assistant",
+            "metadata": {
+              "type": "concept",
+              "id": "virtual-assistant",
+              "head": {
+                "lemma": "помощник",
+                "gender": "masculine",
+                "animate": true
+              },
+              "modifiers": [
+                {
+                  "lemma": "виртуальный",
+                  "partOfSpeech": "adjective"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role-type",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "assistant-role-type",
+            "subject": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            },
+            "predicate": "is_a",
+            "object": {
+              "type": "concept",
+              "id": "virtual-assistant",
+              "head": {
+                "lemma": "помощник",
+                "gender": "masculine",
+                "animate": true
+              },
+              "modifiers": [
+                {
+                  "lemma": "виртуальный",
+                  "partOfSpeech": "adjective"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:assistant-role-project",
+      "logicalKey": "knowledge-base:assistant-role:atomic:assistant-role-project",
+      "kind": "relation",
+      "predicate": {
+        "id": "belongs_to"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant",
+            "metadata": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "entity_ref",
+            "id": "knowcraft",
+            "metadata": {
+              "type": "entity",
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "container": {
+                "lemma": "проект",
+                "grammaticalCase": "genitive"
+              }
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role-project",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "assistant-role-project",
+            "subject": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            },
+            "predicate": "belongs_to",
+            "object": {
+              "type": "entity",
+              "id": "knowcraft",
+              "name": "Knowcraft",
+              "container": {
+                "lemma": "проект",
+                "grammaticalCase": "genitive"
+              }
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:assistant-role-help-onboard",
+      "logicalKey": "knowledge-base:assistant-role:atomic:assistant-role-help-onboard",
+      "kind": "relation",
+      "predicate": {
+        "id": "helps"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant",
+            "metadata": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "action_ref",
+            "id": "onboarding",
+            "metadata": {
+              "type": "action",
+              "id": "onboarding",
+              "verb": {
+                "lemma": "освоиться",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              },
+              "participants": [
+                {
+                  "role": "recipient",
+                  "entity": {
+                    "id": "players",
+                    "lemma": "игрок",
+                    "partOfSpeech": "noun",
+                    "number": "plural",
+                    "grammaticalCase": "dative",
+                    "animate": true,
+                    "modifiers": [
+                      {
+                        "lemma": "новый",
+                        "partOfSpeech": "adjective"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role-help-onboard",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "assistant-role-help-onboard",
+            "subject": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            },
+            "predicate": "helps",
+            "object": {
+              "type": "action",
+              "id": "onboarding",
+              "verb": {
+                "lemma": "освоиться",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              },
+              "participants": [
+                {
+                  "role": "recipient",
+                  "entity": {
+                    "id": "players",
+                    "lemma": "игрок",
+                    "partOfSpeech": "noun",
+                    "number": "plural",
+                    "grammaticalCase": "dative",
+                    "animate": true,
+                    "modifiers": [
+                      {
+                        "lemma": "новый",
+                        "partOfSpeech": "adjective"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:assistant-role-help-mechanics",
+      "logicalKey": "knowledge-base:assistant-role:atomic:assistant-role-help-mechanics",
+      "kind": "relation",
+      "predicate": {
+        "id": "helps"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant",
+            "metadata": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "action_ref",
+            "id": "understand-mechanics",
+            "metadata": {
+              "type": "action",
+              "id": "understand-mechanics",
+              "verb": {
+                "lemma": "разобраться",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              },
+              "complements": [
+                {
+                  "preposition": "в",
+                  "phrase": [
+                    {
+                      "lemma": "основной",
+                      "partOfSpeech": "adjective",
+                      "agreeWith": 2
+                    },
+                    {
+                      "lemma": "игровой",
+                      "partOfSpeech": "adjective",
+                      "agreeWith": 2
+                    },
+                    {
+                      "lemma": "механика",
+                      "partOfSpeech": "noun",
+                      "features": {
+                        "case": "prepositional",
+                        "number": "plural"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "participants": [
+                {
+                  "role": "recipient",
+                  "entity": {
+                    "id": "players",
+                    "lemma": "игрок",
+                    "partOfSpeech": "noun",
+                    "number": "plural",
+                    "grammaticalCase": "dative",
+                    "animate": true,
+                    "modifiers": [
+                      {
+                        "lemma": "новый",
+                        "partOfSpeech": "adjective"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role-help-mechanics",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "assistant-role-help-mechanics",
+            "subject": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            },
+            "predicate": "helps",
+            "object": {
+              "type": "action",
+              "id": "understand-mechanics",
+              "verb": {
+                "lemma": "разобраться",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              },
+              "complements": [
+                {
+                  "preposition": "в",
+                  "phrase": [
+                    {
+                      "lemma": "основной",
+                      "partOfSpeech": "adjective",
+                      "agreeWith": 2
+                    },
+                    {
+                      "lemma": "игровой",
+                      "partOfSpeech": "adjective",
+                      "agreeWith": 2
+                    },
+                    {
+                      "lemma": "механика",
+                      "partOfSpeech": "noun",
+                      "features": {
+                        "case": "prepositional",
+                        "number": "plural"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "participants": [
+                {
+                  "role": "recipient",
+                  "entity": {
+                    "id": "players",
+                    "lemma": "игрок",
+                    "partOfSpeech": "noun",
+                    "number": "plural",
+                    "grammaticalCase": "dative",
+                    "animate": true,
+                    "modifiers": [
+                      {
+                        "lemma": "новый",
+                        "partOfSpeech": "adjective"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:assistant-role-help-start",
+      "logicalKey": "knowledge-base:assistant-role:atomic:assistant-role-help-start",
+      "kind": "relation",
+      "predicate": {
+        "id": "helps"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant",
+            "metadata": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "action_ref",
+            "id": "first-steps",
+            "metadata": {
+              "type": "action",
+              "id": "first-steps",
+              "verb": {
+                "lemma": "сделать",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              },
+              "complements": [
+                {
+                  "phrase": [
+                    {
+                      "lemma": "первый",
+                      "partOfSpeech": "adjective",
+                      "agreeWith": 1
+                    },
+                    {
+                      "lemma": "шаг",
+                      "partOfSpeech": "noun",
+                      "features": {
+                        "case": "accusative",
+                        "number": "plural"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "preposition": "в",
+                  "phrase": [
+                    {
+                      "lemma": "игра",
+                      "partOfSpeech": "noun",
+                      "features": {
+                        "case": "prepositional",
+                        "number": "singular"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "participants": [
+                {
+                  "role": "recipient",
+                  "entity": {
+                    "id": "players",
+                    "lemma": "игрок",
+                    "partOfSpeech": "noun",
+                    "number": "plural",
+                    "grammaticalCase": "dative",
+                    "animate": true,
+                    "modifiers": [
+                      {
+                        "lemma": "новый",
+                        "partOfSpeech": "adjective"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-role-help-start",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "assistant-role-help-start",
+            "subject": {
+              "id": "assistant",
+              "name": "Комплекс",
+              "perspective": "first_person"
+            },
+            "predicate": "helps",
+            "object": {
+              "type": "action",
+              "id": "first-steps",
+              "verb": {
+                "lemma": "сделать",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              },
+              "complements": [
+                {
+                  "phrase": [
+                    {
+                      "lemma": "первый",
+                      "partOfSpeech": "adjective",
+                      "agreeWith": 1
+                    },
+                    {
+                      "lemma": "шаг",
+                      "partOfSpeech": "noun",
+                      "features": {
+                        "case": "accusative",
+                        "number": "plural"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "preposition": "в",
+                  "phrase": [
+                    {
+                      "lemma": "игра",
+                      "partOfSpeech": "noun",
+                      "features": {
+                        "case": "prepositional",
+                        "number": "singular"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "participants": [
+                {
+                  "role": "recipient",
+                  "entity": {
+                    "id": "players",
+                    "lemma": "игрок",
+                    "partOfSpeech": "noun",
+                    "number": "plural",
+                    "grammaticalCase": "dative",
+                    "animate": true,
+                    "modifiers": [
+                      {
+                        "lemma": "новый",
+                        "partOfSpeech": "adjective"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-role:assertion:virtual-assistant-function-help",
+      "logicalKey": "knowledge-base:assistant-role:atomic:virtual-assistant-function-help",
+      "kind": "relation",
+      "predicate": {
+        "id": "defines_function"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "concept_ref",
+            "id": "virtual-assistant",
+            "metadata": {
+              "id": "virtual-assistant",
+              "name": "Виртуальный помощник",
+              "perspective": "category"
+            }
+          }
+        },
+        {
+          "role": "object",
+          "value": {
+            "type": "action_ref",
+            "id": "helping",
+            "metadata": {
+              "type": "action",
+              "id": "helping",
+              "verb": {
+                "lemma": "помогать",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "virtual-assistant-function-help",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-role",
+          "verification": {
+            "status": "verified",
+            "review": "user-approved-role-definition-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "id": "virtual-assistant-function-help",
+            "subject": {
+              "id": "virtual-assistant",
+              "name": "Виртуальный помощник",
+              "perspective": "category"
+            },
+            "predicate": "defines_function",
+            "object": {
+              "type": "action",
+              "id": "helping",
+              "verb": {
+                "lemma": "помогать",
+                "partOfSpeech": "verb",
+                "features": {
+                  "form": "infinitive"
+                }
+              }
+            }
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-conversation:assertion:property:responds_to_greetings",
+      "logicalKey": "knowledge-base:assistant-conversation:property:responds_to_greetings",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.responds_to_greetings"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-conversation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.responds_to_greetings",
+              "label": "responds_to_greetings",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-conversation:property:responds_to_greetings",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-conversation",
+          "verification": {
+            "status": "verified",
+            "review": "conversation-observed-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "responds_to_greetings",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-conversation:assertion:property:supports_general_conversation",
+      "logicalKey": "knowledge-base:assistant-conversation:property:supports_general_conversation",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.supports_general_conversation"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-conversation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.supports_general_conversation",
+              "label": "supports_general_conversation",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-conversation:property:supports_general_conversation",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-conversation",
+          "verification": {
+            "status": "verified",
+            "review": "conversation-observed-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "supports_general_conversation",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-conversation:assertion:property:can_discuss_knowcraft",
+      "logicalKey": "knowledge-base:assistant-conversation:property:can_discuss_knowcraft",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.can_discuss_knowcraft"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-conversation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.can_discuss_knowcraft",
+              "label": "can_discuss_knowcraft",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-conversation:property:can_discuss_knowcraft",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-conversation",
+          "verification": {
+            "status": "verified",
+            "review": "conversation-observed-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "can_discuss_knowcraft",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-conversation:assertion:property:greeting_tone",
+      "logicalKey": "knowledge-base:assistant-conversation:property:greeting_tone",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.greeting_tone"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-conversation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "доброжелательный и ненавязчивый",
+            "metadata": {
+              "key": "properties.greeting_tone",
+              "label": "greeting_tone",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-conversation:property:greeting_tone",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-conversation",
+          "verification": {
+            "status": "verified",
+            "review": "conversation-observed-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "greeting_tone",
+            "value": "доброжелательный и ненавязчивый",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-conversation:assertion:property:conversation_is_not_limited_to_gameplay_questions",
+      "logicalKey": "knowledge-base:assistant-conversation:property:conversation_is_not_limited_to_gameplay_questions",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.conversation_is_not_limited_to_gameplay_questions"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-conversation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.conversation_is_not_limited_to_gameplay_questions",
+              "label": "conversation_is_not_limited_to_gameplay_questions",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-conversation:property:conversation_is_not_limited_to_gameplay_questions",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-conversation",
+          "verification": {
+            "status": "verified",
+            "review": "conversation-observed-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "conversation_is_not_limited_to_gameplay_questions",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_robot_coordinates",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_robot_coordinates",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_robot_coordinates"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_robot_coordinates",
+              "label": "receives_robot_coordinates",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_robot_coordinates",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_robot_coordinates",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_robot_cell",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_robot_cell",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_robot_cell"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_robot_cell",
+              "label": "receives_robot_cell",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_robot_cell",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_robot_cell",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_robot_direction",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_robot_direction",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_robot_direction"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_robot_direction",
+              "label": "receives_robot_direction",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_robot_direction",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_robot_direction",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:local_map_radius_cells",
+      "logicalKey": "knowledge-base:assistant-observation:property:local_map_radius_cells",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.local_map_radius_cells"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "number",
+            "value": 16,
+            "metadata": {
+              "key": "properties.local_map_radius_cells",
+              "label": "Радиус локальной карты",
+              "aliases": [
+                "радиус локальной карты",
+                "в каком радиусе доступна локальная карта"
+              ],
+              "unit": "клеток"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:local_map_radius_cells",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "local_map_radius_cells",
+            "value": 16,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_rock_and_crystal_markers",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_rock_and_crystal_markers",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_rock_and_crystal_markers"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_rock_and_crystal_markers",
+              "label": "receives_rock_and_crystal_markers",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_rock_and_crystal_markers",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_rock_and_crystal_markers",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_mining_state",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_mining_state",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_mining_state"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_mining_state",
+              "label": "receives_mining_state",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_mining_state",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_mining_state",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_scan_state",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_scan_state",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_scan_state"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_scan_state",
+              "label": "receives_scan_state",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_scan_state",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_scan_state",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_map_dimensions",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_map_dimensions",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_map_dimensions"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_map_dimensions",
+              "label": "receives_map_dimensions",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_map_dimensions",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_map_dimensions",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_map_revision",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_map_revision",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_map_revision"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_map_revision",
+              "label": "receives_map_revision",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_map_revision",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_map_revision",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_loaded_robot_attributes",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_loaded_robot_attributes",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_loaded_robot_attributes"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.receives_loaded_robot_attributes",
+              "label": "receives_loaded_robot_attributes",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_loaded_robot_attributes",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_loaded_robot_attributes",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:has_computer_screen_access",
+      "logicalKey": "knowledge-base:assistant-observation:property:has_computer_screen_access",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.has_computer_screen_access"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.has_computer_screen_access",
+              "label": "Доступ к экрану компьютера",
+              "aliases": [
+                "ты видишь мой экран",
+                "доступ к экрану компьютера"
+              ],
+              "trueText": "есть",
+              "falseText": "отсутствует"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:has_computer_screen_access",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "has_computer_screen_access",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:observes_outside_knowcraft",
+      "logicalKey": "knowledge-base:assistant-observation:property:observes_outside_knowcraft",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.observes_outside_knowcraft"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.observes_outside_knowcraft",
+              "label": "Наблюдение вне Knowcraft",
+              "aliases": [
+                "наблюдаешь за мной вне knowcraft",
+                "наблюдение вне игры"
+              ],
+              "trueText": "ведётся",
+              "falseText": "не ведётся"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:observes_outside_knowcraft",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "observes_outside_knowcraft",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_keyboard_events",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_keyboard_events",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_keyboard_events"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.receives_keyboard_events",
+              "label": "Передача событий клавиатуры",
+              "aliases": [
+                "получаешь нажатия клавиш",
+                "события клавиатуры"
+              ],
+              "trueText": "передаётся",
+              "falseText": "не передаётся"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_keyboard_events",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_keyboard_events",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_mouse_events",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_mouse_events",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_mouse_events"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.receives_mouse_events",
+              "label": "Передача событий мыши",
+              "aliases": [
+                "получаешь события мыши",
+                "события мыши"
+              ],
+              "trueText": "передаётся",
+              "falseText": "не передаётся"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_mouse_events",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_mouse_events",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:property:receives_full_action_history",
+      "logicalKey": "knowledge-base:assistant-observation:property:receives_full_action_history",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.receives_full_action_history"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant-observation"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.receives_full_action_history",
+              "label": "Полная история действий",
+              "aliases": [
+                "полная история действий",
+                "полную историю моих действий"
+              ],
+              "trueText": "передаётся",
+              "falseText": "не передаётся"
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:property:receives_full_action_history",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "receives_full_action_history",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "player-identity:assertion:property:role",
+      "logicalKey": "knowledge-base:player-identity:property:role",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.role"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "robot"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "player",
+            "metadata": {
+              "key": "properties.role",
+              "label": "role",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "player-identity:property:role",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "player-identity",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "role",
+            "value": "player",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "player-identity:assertion:property:controls",
+      "logicalKey": "knowledge-base:player-identity:property:controls",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.controls"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "robot"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "robot",
+            "metadata": {
+              "key": "properties.controls",
+              "label": "controls",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "player-identity:property:controls",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "player-identity",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "controls",
+            "value": "robot",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "player-identity:assertion:property:game_world",
+      "logicalKey": "knowledge-base:player-identity:property:game_world",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.game_world"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "robot"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "Knowcraft",
+            "metadata": {
+              "key": "properties.game_world",
+              "label": "game_world",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "player-identity:property:game_world",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "player-identity",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "game_world",
+            "value": "Knowcraft",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-rock:assertion:property:minable",
+      "logicalKey": "knowledge-base:concept-rock:property:minable",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.minable"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "stone-cliff"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.minable",
+              "label": "minable",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-rock:property:minable",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-rock",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "minable",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-rock:assertion:property:passable",
+      "logicalKey": "knowledge-base:concept-rock:property:passable",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.passable"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "stone-cliff"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.passable",
+              "label": "passable",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-rock:property:passable",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-rock",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "passable",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-rock:assertion:property:occupiesCell",
+      "logicalKey": "knowledge-base:concept-rock:property:occupiesCell",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.occupiesCell"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "stone-cliff"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.occupiesCell",
+              "label": "occupiesCell",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-rock:property:occupiesCell",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-rock",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "occupiesCell",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-crystal:assertion:property:minable",
+      "logicalKey": "knowledge-base:concept-crystal:property:minable",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.minable"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "crystal-cluster"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.minable",
+              "label": "minable",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-crystal:property:minable",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-crystal",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "minable",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-crystal:assertion:property:passable",
+      "logicalKey": "knowledge-base:concept-crystal:property:passable",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.passable"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "crystal-cluster"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.passable",
+              "label": "passable",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-crystal:property:passable",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-crystal",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "passable",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-crystal:assertion:property:occupiesCell",
+      "logicalKey": "knowledge-base:concept-crystal:property:occupiesCell",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.occupiesCell"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "crystal-cluster"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.occupiesCell",
+              "label": "occupiesCell",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-crystal:property:occupiesCell",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-crystal",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "occupiesCell",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-earth:assertion:property:occupiesCell",
+      "logicalKey": "knowledge-base:concept-earth:property:occupiesCell",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.occupiesCell"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "earth"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.occupiesCell",
+              "label": "occupiesCell",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-earth:property:occupiesCell",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-earth",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "occupiesCell",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-earth:assertion:property:passable",
+      "logicalKey": "knowledge-base:concept-earth:property:passable",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.passable"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "earth"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": true,
+            "metadata": {
+              "key": "properties.passable",
+              "label": "passable",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-earth:property:passable",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-earth",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "passable",
+            "value": true,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-earth:assertion:property:minable",
+      "logicalKey": "knowledge-base:concept-earth:property:minable",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.minable"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "earth"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "boolean",
+            "value": false,
+            "metadata": {
+              "key": "properties.minable",
+              "label": "minable",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-earth:property:minable",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-earth",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "minable",
+            "value": false,
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:purpose",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:purpose",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.purpose"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "помогать суднам ориентироваться и предупреждать об опасностях",
+            "metadata": {
+              "key": "properties.purpose",
+              "label": "purpose",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:purpose",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "purpose",
+            "value": "помогать суднам ориентироваться и предупреждать об опасностях",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:signal",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:signal",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.signal"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "световой сигнал",
+            "metadata": {
+              "key": "properties.signal",
+              "label": "signal",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:signal",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "signal",
+            "value": "световой сигнал",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:typical_locations:item:0",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:typical_locations:item:0",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.typical_locations"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "берег",
+            "metadata": {
+              "key": "properties.typical_locations",
+              "label": "typical_locations",
+              "aliases": [],
+              "collection": "set",
+              "index": 0,
+              "count": 4
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:typical_locations:item:0",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "typical_locations",
+            "value": "берег",
+            "index": 0
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:typical_locations:item:1",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:typical_locations:item:1",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.typical_locations"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "мыс",
+            "metadata": {
+              "key": "properties.typical_locations",
+              "label": "typical_locations",
+              "aliases": [],
+              "collection": "set",
+              "index": 1,
+              "count": 4
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:typical_locations:item:1",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "typical_locations",
+            "value": "мыс",
+            "index": 1
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:typical_locations:item:2",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:typical_locations:item:2",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.typical_locations"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "остров",
+            "metadata": {
+              "key": "properties.typical_locations",
+              "label": "typical_locations",
+              "aliases": [],
+              "collection": "set",
+              "index": 2,
+              "count": 4
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:typical_locations:item:2",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "typical_locations",
+            "value": "остров",
+            "index": 2
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:typical_locations:item:3",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:typical_locations:item:3",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.typical_locations"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "рядом с навигационными опасностями",
+            "metadata": {
+              "key": "properties.typical_locations",
+              "label": "typical_locations",
+              "aliases": [],
+              "collection": "set",
+              "index": 3,
+              "count": 4
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:typical_locations:item:3",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "typical_locations",
+            "value": "рядом с навигационными опасностями",
+            "index": 3
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:property:may_identify",
+      "logicalKey": "knowledge-base:concept-lighthouse:property:may_identify",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.may_identify"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "конкретный маяк по характерному ритму или цвету светового сигнала",
+            "metadata": {
+              "key": "properties.may_identify",
+              "label": "may_identify",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:property:may_identify",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [
+            {
+              "id": "preloaded-general-knowledge-lighthouse",
+              "type": "preloaded_knowledge",
+              "reference": null
+            }
+          ],
+          "record": {
+            "key": "may_identify",
+            "value": "конкретный маяк по характерному ритму или цвету светового сигнала",
+            "index": null
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
     }
   ]
 }

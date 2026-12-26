@@ -1090,7 +1090,161 @@ function bindTaskPrompt(turn, act) {
     }).filter(item => item.text || item.entities.length || item.semanticRoles.length);
   }
 
-  function getContext(query = "", preferredTurnIds = null) {
+  function collectDialogueTurnReferences(record) {
+    const semantic = record?.semanticRecord || {};
+    const message = semantic.message || {};
+    const analysis = semantic.analysis || {};
+    const learning = semantic.learning || {};
+    const references = [];
+    const add = (value, relation) => {
+      if (value === null || value === undefined || value === "") return;
+      if (typeof value === "string" || typeof value === "number") {
+        references.push({ turnId: String(value), relation });
+        return;
+      }
+      if (Array.isArray(value)) {
+        value.forEach(item => add(item, relation));
+        return;
+      }
+      if (typeof value === "object") {
+        for (const key of ["turnId", "turn_id", "linkedTurn", "sourceTurn", "targetTurn", "promptTurn"]) {
+          if (value[key] !== undefined) add(value[key], relation);
+        }
+        if (value.id && /turn|dialogue|revision/i.test(String(value.type || value.kind || ""))) {
+          add(value.id, relation);
+        }
+      }
+    };
+    add(analysis.discourse?.linkedTurn, "discourse-link");
+    add(message.context?.discourse?.linkedTurn, "discourse-link");
+    add(learning.revision?.targetTurnId, "correction-target");
+    add(learning.revision?.sourceTurnId, "correction-source");
+    add(learning.taskResolution?.sourceTurn, "task-continuation");
+    add(message.context?.dialogueState?.pendingTask?.sourceTurn, "task-continuation");
+    add(message.context?.dialogueState?.pendingTask?.promptTurn, "task-prompt");
+    add(message.context?.dialogueState?.pendingPrompt?.turnTimestamp, "prompt-response");
+    add(message.context?.relatedTurns, "related-turn");
+    const unique = new Map();
+    references.forEach(item => {
+      if (item.turnId) unique.set(item.turnId, item);
+    });
+    return [...unique.values()];
+  }
+
+  function resolveDialogueChains(rankedMatches, records) {
+    const all = Array.isArray(records) ? records : [];
+    const byId = new Map(all.map(item => [String(item.turnId), item]));
+    const turnById = new Map(turns.map((turn, index) => [String(turn.id || ""), { turn, index }])
+      .filter(([id]) => id));
+    const recordByTurnIndex = new Map();
+    for (const record of all) {
+      const turn = turnById.get(String(record.turnId));
+      if (turn) recordByTurnIndex.set(turn.index, String(record.turnId));
+    }
+    const reverse = new Map();
+    const references = new Map();
+    for (const record of all) {
+      const sourceId = String(record.turnId);
+      const links = collectDialogueTurnReferences(record);
+      references.set(sourceId, links);
+      for (const link of links) {
+        const resolved = turns.find(turn => String(turn.id || "") === link.turnId
+          || String(turn.timestamp) === link.turnId);
+        const targetId = byId.has(link.turnId) ? link.turnId
+          : resolved && byId.has(String(resolved.id || "")) ? String(resolved.id) : null;
+        if (!targetId) continue;
+        if (!reverse.has(targetId)) reverse.set(targetId, []);
+        reverse.get(targetId).push({ turnId: sourceId, relation: link.relation });
+      }
+    }
+
+    const scores = new Map();
+    const relations = new Map();
+    const queue = [];
+    for (const match of (rankedMatches || []).slice(0, 12)) {
+      const id = String(match.turnId || "");
+      if (!byId.has(id)) continue;
+      scores.set(id, Number(match.score || 0));
+      relations.set(id, { type: "semantic-match", rootTurnId: id, depth: 0 });
+      queue.push({ id, depth: 0, rootTurnId: id });
+    }
+    const visited = new Set(queue.map(item => item.id));
+    while (queue.length && scores.size < 24) {
+      const current = queue.shift();
+      if (current.depth >= 2) continue;
+      const neighbors = [
+        ...(references.get(current.id) || []),
+        ...(reverse.get(current.id) || [])
+      ];
+      for (const neighbor of neighbors) {
+        const resolvedTurn = turns.find(turn => String(turn.id || "") === neighbor.turnId
+          || String(turn.timestamp) === neighbor.turnId);
+        const id = byId.has(neighbor.turnId) ? neighbor.turnId
+          : resolvedTurn && byId.has(String(resolvedTurn.id || "")) ? String(resolvedTurn.id) : null;
+        if (!id || visited.has(id)) continue;
+        visited.add(id);
+        scores.set(id, 0);
+        relations.set(id, {
+          type: neighbor.relation || "linked-dialogue-turn",
+          rootTurnId: current.rootTurnId,
+          depth: current.depth + 1
+        });
+        queue.push({ id, depth: current.depth + 1, rootTurnId: current.rootTurnId });
+        if (scores.size >= 24) break;
+      }
+    }
+
+    const chainTurns = new Map();
+    const addTurn = (turn, relation, rootTurnId) => {
+      if (!turn) return;
+      const id = String(turn.id || turn.timestamp || "");
+      if (!id) return;
+      const previous = chainTurns.get(id);
+      if (!previous || previous.relation === "adjacent-dialogue-turn") {
+        chainTurns.set(id, {
+          id, role: turn.role, text: turn.text, topic: turn.topic || null,
+          timestamp: turn.timestamp, createdAt: turn.createdAt || null,
+          relation, rootTurnId
+        });
+      }
+    };
+    for (const [id, relation] of relations) {
+      const turnEntry = turnById.get(id);
+      if (!turnEntry) continue;
+      addTurn(turnEntry.turn, relation.type, relation.rootTurnId);
+      // Restore the local exchange around each semantic episode, including the
+      // assistant's response and the user's immediate continuation.
+      for (const offset of [-1, 1, 2]) {
+        const adjacent = turns[turnEntry.index + offset];
+        if (adjacent) addTurn(adjacent, "adjacent-dialogue-turn", relation.rootTurnId);
+      }
+    }
+    for (const [id, relation] of relations) {
+      const record = byId.get(id);
+      for (const link of references.get(id) || []) {
+        const turn = turns.find(item => String(item.id || "") === link.turnId
+          || String(item.timestamp) === link.turnId);
+        addTurn(turn, link.relation, relation.rootTurnId);
+      }
+    }
+    const orderedTurnIds = [...scores.keys()].sort((a, b) => {
+      const left = byId.get(a), right = byId.get(b);
+      return String(left?.createdAt || "").localeCompare(String(right?.createdAt || ""))
+        || a.localeCompare(b);
+    });
+    return {
+      turnIds: orderedTurnIds,
+      matches: [...scores].map(([turnId, score]) => ({
+        turnId, score, ...relations.get(turnId)
+      })),
+      turns: [...chainTurns.values()].sort((a, b) =>
+        Number(a.timestamp || 0) - Number(b.timestamp || 0)),
+      links: [...relations].filter(([id, relation]) => relation.type !== "semantic-match")
+        .map(([turnId, relation]) => ({ turnId, ...relation }))
+    };
+  }
+
+  function getContext(query = "", preferredTurnIds = null, dialogueChain = null) {
     const recent = turns.slice(-8);
     const lastUser = [...recent].reverse().find(turn => turn.role === "user");
     const relevantFacts = [...facts.values()].slice(-12);
@@ -1107,6 +1261,8 @@ function bindTaskPrompt(turn, act) {
         item.relations.length ? "Связи: " + item.relations.map(relation => [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")).join("; ") : "",
         item.learningItems?.length ? "Материал обучения: " + item.learningItems.slice(0, 16).map(entry =>
           entry.kind + "=" + JSON.stringify(entry.content).slice(0, 500)).join("; ") : "",
+        dialogueChain?.matches?.some(match => match.turnId === item.turnId)
+          ? "Связь в цепочке диалога: " + (dialogueChain.matches.find(match => match.turnId === item.turnId)?.type || "related") : "",
         item.revision ? "Исправление контекста: " + (item.isActiveRevision ? "актуальное" : "историческое")
           + "; относится к реплике " + (item.revision.targetTurnId || "без установленной связи")
           + (item.revision.targetText ? "; исходный контекст: " + item.revision.targetText : "")
@@ -1118,6 +1274,7 @@ function bindTaskPrompt(turn, act) {
     });
     return {
       topic: currentTopic, recent, facts: relevantFacts, semanticHistory,
+      dialogueChain: dialogueChain ? JSON.parse(JSON.stringify(dialogueChain)) : null,
       lastUserMessage: lastUser?.text || "", lastAssistant: lastAssistantAct,
       pendingPrompt: pendingPrompt ? { ...pendingPrompt } : null,
       pendingTask: pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null,
@@ -1129,6 +1286,10 @@ function bindTaskPrompt(turn, act) {
         relevantFacts.length ? "Изученный материал из диалога: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
         recent.length ? "Последние реплики: " + recent.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text).join(" | ") : "",
         semanticContextText.length ? "Полный семантический контекст диалога: " + semanticContextText.join(" || ") : "",
+        dialogueChain?.turns?.length ? "Восстановленная цепочка диалога: " + dialogueChain.turns.map(turn =>
+          (turn.role === "assistant" ? "Комплекс: " : "Пользователь: ") + turn.text
+          + (turn.relation !== "adjacent-dialogue-turn" ? " [" + turn.relation + "]" : "")
+        ).join(" | ") : "",
         activeGoalPlan ? "Текущая цель: " + activeGoalPlan.goal + " (статус: " + activeGoalPlan.status + ")" : "",
         query ? "Новый вопрос: " + clean(query) : ""
       ].filter(Boolean).join("\n")
@@ -1142,8 +1303,9 @@ function bindTaskPrompt(turn, act) {
         turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
       }));
       const ranked = await root.searchDialogueSemantically(query, records);
-      const ids = ranked.map(item => item.turnId).filter(Boolean);
-      return ids.length ? getContext(query, ids) : fallback;
+      if (!ranked.length) return fallback;
+      const chain = resolveDialogueChains(ranked, records);
+      return chain.turnIds.length ? getContext(query, chain.turnIds, chain) : fallback;
     } catch (error) {
       console.warn("[Knowcraft assistant] Semantic dialogue retrieval unavailable; using lexical context:", error);
       return fallback;

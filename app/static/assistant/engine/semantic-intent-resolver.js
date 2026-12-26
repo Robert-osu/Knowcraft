@@ -220,7 +220,7 @@
             if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
             args.x = x;
             args.y = y;
-          } else if (argument.role === "location") {
+          } else if (argument.role === "location" || argument.role === "name") {
             const name = String(argument.lemma || argument.value || "").trim();
             if (!name) return null;
             args.name = name;

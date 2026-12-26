@@ -407,6 +407,15 @@
               resolution: { ...gameAction.resolution, targetConcept: target?.id || null }
             };
           }
+          if (directive.sourceSpan) {
+            directive = {
+              ...directive,
+              sourceSpan: {
+                start: directive.sourceSpan.start + startOffset,
+                end: directive.sourceSpan.end + startOffset
+              }
+            };
+          }
           const action = directive.action;
           const isMining = action === "mine";
           const args = isMining
@@ -470,8 +479,8 @@
           steps,
           grammar: {
             status: "partial",
-            category: "VP",
-            construction: "coordinated-imperative-action-sequence",
+            category: null,
+            construction: "coordinated-imperative-lexical-sequence",
             connector: "и"
           },
           certainty: {

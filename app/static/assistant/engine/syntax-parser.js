@@ -201,5 +201,39 @@
     };
   }
 
-  root.syntaxParser = Object.freeze({ version: 1, interrogativeAdverbs: Object.freeze([...WH_ADVERBS]), parse: syntaxClauseParser.parse, describeDiagnostics });
+  // Parse a nominal answer using the same GF/RGL-backed NP builder as sentences.
+  // Accept only a complete NP, optionally preceded by a licensed preposition.
+  async function parseNominalFragment(tokens) {
+    if (!Array.isArray(tokens) || !tokens.length) return [];
+    const grammar = root.russianGrammar, morphology = root.morphologyEngine;
+    if (!grammar || !morphology) return [];
+    const readings = tokens.map(syntaxPhraseBuilder.tokenCandidates);
+    const phrases = await syntaxPhraseBuilder.nounPhrases(tokens, readings, grammar, morphology);
+    const results = [];
+    for (const np of phrases) {
+      if (np.end !== tokens.length - 1 || np.relativePronoun || !np.tree?.cn?.head) continue;
+      let prep = null;
+      if (np.start !== 0) {
+        const match = grammar.matchPrepositionBefore(tokens, np.start, np.grammaticalCase, null);
+        if (!match || match.start !== 0) continue;
+        prep = match.text;
+      }
+      const head = tokens[np.headIndex];
+      const lemma = np.tree.cn.head.lemma;
+      const candidate = (head?.candidates || []).find(c => c.partOfSpeech === "noun"
+        && normalize(c.lemma) === normalize(lemma));
+      if (!candidate) continue;
+      results.push({
+        token: head, candidate, grammaticalCase: np.grammaticalCase,
+        phrase: {
+          preposition: prep, tree: np.tree,
+          sourceSpan: tokens[0].span && tokens[tokens.length - 1].span
+            ? { start: tokens[0].span.start, end: tokens[tokens.length - 1].span.end } : null
+        }
+      });
+    }
+    return results;
+  }
+
+  root.syntaxParser = Object.freeze({ version: 2, interrogativeAdverbs: Object.freeze([...WH_ADVERBS]), parse: syntaxClauseParser.parse, parseNominalFragment, describeDiagnostics });
 })();

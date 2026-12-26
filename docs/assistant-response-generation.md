@@ -667,3 +667,20 @@ Cross-entry knowledge-part answers now enter the same provenance-bound thought a
 ### Derived numeric measurements retain rule and premise lineage — 2026-12-22
 
 Deterministic numeric derivations from the allowlisted preloaded formulas are now represented as inferred measurement propositions, not stored verified facts. The thought graph retains the derived conclusion ID, the exact verified input fact IDs, and the verified rule ID. GF/RGL realization explicitly marks the value as a calculation (`По расчёту`); the response planner preserves the `derived` epistemic status and does not promote it to a verified fact or add a duplicate uncertainty wrapper. Unsupported formulas, missing inputs, or mismatched provenance fail closed.
+
+## Prepared-answer elimination and realization authority — 2026-12-26
+
+The ordinary knowledge-answer route now treats a stored answer string as legacy presentation data, not as semantic content:
+
+- entry.answer is excluded from semantic-search passages and is no longer promoted to an answer_statement in the knowledge registry.
+- Search retrieval returns a deferred structured-entry plan for supported propositions. The selector can use a sourced facts.kind proposition even when the entry verification status is unverified; that status remains attached to the proposition, thought, grounding, and realized utterance.
+- knowledgeParts.text remains source material and can retain source lineage, but it is no longer converted into ordinary thought propositions or preserved as an ordinary answer. source-text-proposition is not an ordinary realization route.
+- buildFactAnswer() no longer falls back to copying knowledgeParts.text. The deferred knowledge realizer no longer falls back to the legacy prose buildFactAnswer() path when typed proposition selection fails.
+- The response planner accepts ordinary knowledge text only when the exact returned utterance object carries a private realization receipt. The receipt is held in a closure-private WeakSet inside the knowledge realization factory; downstream code can verify membership but cannot mint a receipt through the exported API. A caller-created object with generated=true, a validation object, and fabricated provenance is insufficient.
+- The knowledge response handler supplies that verifier only after the realization stage. Attributed dialogue recall remains a distinct source-attributed route; operational progress, confirmations, and errors remain separate operational messages.
+
+The receipt is an application-level invariant against accidental or ordinary module-level bypasses, not a security boundary against arbitrary malicious JavaScript executing in the same browser realm.
+
+The first structured unverified-entry slice currently covers entity name/kind facts and their supported is_a realization. Other unverified property shapes, arbitrary knowledgeParts, unsupported relation constructions, and broad source quotations still require explicit typed proposition/quotation contracts. If a required proposition cannot be selected or realized, the knowledge route must return a gap rather than reuse prepared prose.
+
+The existing tests/assistant-dialogue.integration.test.cjs was updated to cover the lighthouse structured-unverified path, rejection of source-text realization, and rejection of forged realization receipts. JavaScript syntax was checked for the modified runtime modules and integration test. The integration test and browser runtime were not executed.

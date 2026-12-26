@@ -172,10 +172,12 @@
         kind: entry.facts.kind || null, grammar: entry.facts.grammar || {}
       } : null);
       if (entityMetadata && typeof entityMetadata === "object") {
+        const kindAssertion = linkedAssertions.find(assertion => assertion.predicate?.id === "property.kind");
+        const canonicalKind = kindAssertion?.arguments?.find(argument => argument.role === "value")?.value?.value;
         const factEntity = {
           id: concreteRef, entryId: entry.id,
           name: entityMetadata.name || entityMetadata.subjectLabel || entry.id,
-          kind: entityMetadata.kind || null, grammar: clone(entityMetadata.grammar || {}),
+          kind: entityMetadata.kind || canonicalKind || null, grammar: clone(entityMetadata.grammar || {}),
           propertyMetadata: clone(entityMetadata.propertyMetadata || {}),
           verification: clone(entry.verification), source: sourceFor(entry, entry.id), ontology: false
         };

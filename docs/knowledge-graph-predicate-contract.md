@@ -251,3 +251,5 @@ The static browser knowledge path is now:
 7. Dialogue claims remain a separate dialogue-origin channel. A recalled claim is explicitly framed as something said in a conversation, not promoted to a verified preloaded-knowledge assertion.
 
 The read model is deliberately ephemeral. Canonical JSON entries do not regain `facts` or `atomicFacts`, and legacy import support in the schema remains only for older source documents during migration. Entity labels and grammatical metadata remain entity metadata; they are not silently treated as independently verified propositions. When an answer plan refers to a factual property or relation, its provenance points to the corresponding canonical assertion ID.
+
+The entity classification/description formerly stored as `entity.kind` is now a `property.kind` Assertion v1. The entity entry retains only identity and grammatical/display metadata; the runtime registry/read model derives its kind projection from that assertion.

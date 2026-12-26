@@ -41,10 +41,20 @@
     
     
     
+    function mkAgentName(objectPhrase, namePhrase, marker = "как") {
+      if (objectPhrase != null && objectPhrase.category !== "NP") return null;
+      if (namePhrase?.category !== "NP" || marker !== "как") return null;
+      return node("AgentName", {
+        objectPhrase: objectPhrase || null,
+        namePhrase,
+        marker
+      });
+    }
+
     function mkAgentVP(verb, complement = null, role = null) {
       if (verb?.category !== "V") return null;
       const allowed = new Set(["destination", "location", "name"]);
-      if (complement != null && !["CoordinatePair", "NP", "PP", "Adv"].includes(complement.category)) return null;
+      if (complement != null && !["CoordinatePair", "NP", "PP", "Adv", "AgentName"].includes(complement.category)) return null;
       if (role != null && !allowed.has(role)) return null;
       if ((complement == null) !== (role == null)) return null;
       const features = mergeFeatures(verb.features || {}, {
@@ -63,6 +73,6 @@
       });
     }
 
-    return Object.freeze({ mkVP, mkAgentVP });
+    return Object.freeze({ mkVP, mkAgentVP, mkAgentName });
   };
 })();

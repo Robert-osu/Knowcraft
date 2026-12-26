@@ -688,6 +688,7 @@ def enqueue_dialogue_evidence(
         type="dialogue-evidence", origin=payload.source_origin,
         source_key_hash=hashlib.sha256(payload.source_key.encode("utf-8")).hexdigest(),
         source_message_id=payload.source_message_id,
+        source_recorded_at=payload.observed_at,
     )
     content_check = assess_dialogue_evidence_content(fact, payload.evidence_text, db)
     details = {

@@ -451,6 +451,7 @@
         const receivedAt = new Date().toISOString();
         await root.conversationMemory?.ready;
         diagnostics.diagnosticStartedAt = monotonicNow();
+        root.resetEmbeddingDiagnostics?.();
         for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
         diagnostics.latestDiagnostic = {
           receivedAt: new Date().toISOString(),

@@ -47,16 +47,21 @@ class CrossSourceReviewSubmission(BaseModel):
 
 def _thought_source_channel(source: dict) -> str | None:
     channel = source.get("channel")
-    if channel in {"pre-entered-knowledge", "dialogue", "game-observation"}:
+    aliases = {
+        "pre-entered-knowledge": "preloaded_knowledge",
+        "game-observation": "game_observation",
+    }
+    channel = aliases.get(channel, channel)
+    if channel in {"preloaded_knowledge", "dialogue", "game_observation"}:
         return channel
     source_type = str(source.get("source_type") or source.get("type") or "").casefold()
     origin = str(source.get("origin") or "").casefold()
     if source_type == "book" or source_type in {"book-claim", "book_learning"}:
-        return "pre-entered-knowledge"
+        return "preloaded_knowledge"
     if source_type in {"dialogue-user-claim", "dialogue-evidence"} or origin in {"conversation", "dialogue"}:
         return "dialogue"
-    if "game" in source_type or origin in {"game", "game-observation"}:
-        return "game-observation"
+    if "game" in source_type or origin in {"game", "game-observation", "game_observation"}:
+        return "game_observation"
     return None
 
 
@@ -78,7 +83,7 @@ def get_cross_source_thought_context(limit: int = 240, db: Session = Depends(get
 
     claims = []
     fact_ids = []
-    counts = {"pre-entered-knowledge": 0, "dialogue": 0, "game-observation": 0}
+    counts = {"preloaded_knowledge": 0, "dialogue": 0, "game_observation": 0}
     for fact in facts:
         source = load_json(fact.source_json, {})
         channel = _thought_source_channel(source)

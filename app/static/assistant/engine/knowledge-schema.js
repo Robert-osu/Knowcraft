@@ -759,7 +759,7 @@
     const channel = entry.provenance?.channel || entry.source?.channel || "preloaded_knowledge";
     const recordedAt = entry.recordedAt || entry.updatedAt || entry.createdAt || "1970-01-01T00:00:00.000Z";
     return {
-      channel: PROVENANCE_CHANNELS.has(channel) ? channel : "preloaded_knowledge",
+      channel: PROVENANCE_CHANNELS.has(channel) ? channel : null,
       sourceId: String(recordId || entry.id || "knowledge-base"),
       author: String(entry.author || entry.source?.author || "knowledge-base"),
       recordedAt,

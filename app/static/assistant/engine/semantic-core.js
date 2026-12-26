@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 52;
+  const VERSION = 53;
 
   const semanticDialogueIntents = root.SemanticDialogueIntents;
   if (!semanticDialogueIntents || typeof semanticDialogueIntents.resolve !== "function") {
@@ -28,7 +28,7 @@
   if (!semanticIntentResolver) throw new Error("Semantic intent resolver module is unavailable.");
   const {
     resolveArgumentConstraint, detectAgentDirective,
-    detectStandaloneStopDirective, detectStandaloneGameDirective, buildIntentContract
+    detectStandaloneStopDirective, detectStandaloneGameDirective, detectCoordinatedDirective, buildIntentContract
   } = semanticIntentResolver;
 
   const semanticCausalClaims = root.SemanticCausalClaims?.create({
@@ -61,6 +61,7 @@
     buildImperativeObjectUtterance,
     detectStandaloneGameDirective,
     detectAgentDirective,
+    detectCoordinatedDirective,
     buildIntentContract
   });
   if (!semanticDiscourseAnalysis) throw new Error("Semantic discourse analysis module is unavailable.");

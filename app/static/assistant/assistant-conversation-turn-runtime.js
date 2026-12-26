@@ -228,7 +228,7 @@
             analysis,
             context: await (root.conversationMemory?.getContextAsync?.(
               analysis.source?.text,
-              analysis.message?.source?.provenance?.turnId || analysis.message?.id || null
+              analysis.message?.source?.provenance?.turnId || analysis.message?.id || detail.requestId || analysis.requestId || null
             ) || Promise.resolve(root.conversationMemory?.getContext?.(analysis.source?.text)) || Promise.resolve({})),
             route: "clarification"
           }) || null;

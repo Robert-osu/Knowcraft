@@ -133,7 +133,6 @@
         fetcher: (...args) => fetch(...args),
         clearFactReliabilityCache,
         getFactRealizer: () => root.factRealizer,
-        getResponseRealizer: () => root.responseRealizer,
         getSearchKnowledgeSemantically: () => root.searchKnowledgeSemantically,
         getSearchKnowledge: () => root.searchKnowledge
       });

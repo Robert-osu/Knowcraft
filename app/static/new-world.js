@@ -461,6 +461,12 @@
       damagePerHit: robotAttributes.get("power") ?? 1,
       onComplete
     });
+    if (typeof onComplete === "function" &&
+        !miningEffects.some(effect => effect.onComplete === onComplete)) {
+      // A strike with no valid facing direction creates no visual effect.
+      // Do not leave the mining controller waiting for a completion that cannot arrive.
+      onComplete();
+    }
     if (hitMineable) {
       window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit");
       fetch("/api/game/skills/rock_destruction/award", { method: "POST" })

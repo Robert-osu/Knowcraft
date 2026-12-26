@@ -8,6 +8,7 @@
     }
 
     function mkConjVP(phrases, conjunction = "и") {
+      phrases=coordinationMembers(phrases,"VP");
       const spec=normalizeCoordinationConjunction(conjunction);
       if(!Array.isArray(phrases)||phrases.length<2
         ||phrases.some(item=>!["VP","ConjVP"].includes(item?.category))
@@ -27,7 +28,7 @@
     }
 
   
-    const COORDINATION_CATEGORIES = Object.freeze({ S: "S", RS: "RS", Adv: "Adv", AdV: "AdV", IAdv: "IAdv", AP: "AP", DAP: "DAP", NP: "NP", CN: "CN" });
+    const COORDINATION_CATEGORIES = Object.freeze({ S: "S", RS: "RS", Adv: "Adv", AdV: "AdV", IAdv: "IAdv", AP: "AP", DAP: "DAP", NP: "NP", CN: "CN", VP: "VP" });
     function coordinationMembers(value, kind) {
       if (Array.isArray(value)) return value;
       return value?.category === "List" + kind && Array.isArray(value.members) ? value.members : null;

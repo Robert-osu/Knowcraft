@@ -43,6 +43,9 @@
         }
         const pronoun = PRONOUN_FORMS[surface];
         if (pronoun) values.push({ id: "closed:" + surface, lemma: pronoun[0], partOfSpeech: "pronoun", features: { cases: pronoun[1] } });
+        if (surface === "как") values.push({
+          id: "closed:name-marker:как", lemma: "как", partOfSpeech: "name-marker", features: {}
+        });
         const prepositionCases=root.russianGrammar?.getPrepositionCases?.(surface);
         if (prepositionCases?.length) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "preposition", features: { cases: prepositionCases } });
         if (ADVERBS.has(surface)) values.push({ id: "closed:" + surface, lemma: surface, partOfSpeech: "adverb", features: {} });

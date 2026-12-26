@@ -107,7 +107,7 @@
     ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-11-unrestricted-logical-rule-recall", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-2-canonical-rule-source", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
-    ["response-planner", "engine/response-planner.js?v=response-planner-17-plan-content-admission", "response"],
+    ["response-planner", "engine/response-planner.js?v=response-planner-18-no-evidence-admission", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-5-game-observation-learning-episodes", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=command-executor-response-contract-3-sequence-lifecycle", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-empty-guard-5", "speech"],

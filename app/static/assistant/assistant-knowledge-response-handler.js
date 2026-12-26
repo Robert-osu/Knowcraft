@@ -448,11 +448,13 @@
           } else {
             responsePlan.decision = "knowledge_gap";
             responsePlan.answerText = "";
+            responsePlan.realizationFailed = true;
             responsePlan.reason = "realized-content-failed-epistemic-replanning";
           }
         } else {
           responsePlan.decision = "knowledge_gap";
           responsePlan.answerText = "";
+          responsePlan.realizationFailed = true;
           responsePlan.reason = "planned-content-could-not-be-realized";
         }
       }
@@ -578,6 +580,21 @@
         });
         if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "delivered");
         respond(prompt, { act: "question", topic, communicativeResponseContract: responseContract });
+        return;
+      }
+
+      if (responsePlan.realizationFailed === true) {
+        pendingUnverifiedAnswer = null;
+        if (responseContract) {
+          responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "suppressed");
+        }
+        updateDiagnostic({
+          stage: "knowledge-answer-realization-failed",
+          responseDecision: "no-realization",
+          responseDecisionReason: responsePlan.reason,
+          answerSourceEntryId: result?.entry?.id || result?.knowledgeAnswer?.answerPlan?.sourceEntryId || null,
+          answerFactIds: result?.knowledgeAnswer?.factProvenance || []
+        });
         return;
       }
 

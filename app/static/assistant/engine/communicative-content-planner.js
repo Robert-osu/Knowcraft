@@ -621,17 +621,27 @@
         doNotPresentAdjacentKnowledgeAsAnAnswer: true
       }
     };
-    const responseContract = root.communicativeResponsePlan?.create?.({
+    const api = root.communicativeResponsePlan;
+    const draft = api?.createV2?.({
       plan: communicativePlan, analysis, context, route: "knowledge-gap-clarification"
     }) || null;
+    const responseContract = draft ? api.recordDecision(draft, {
+      status: "clarification-required", reason: "knowledge-gap"
+    }) : null;
     return { communicativePlan, responseContract };
   }
 
   async function planResponse(analysis, context = {}, knowledge = null, route = "discourse") {
     const communicativePlan = await plan(analysis, context, knowledge);
-    const responseContract = root.communicativeResponsePlan?.create?.({
+    const api = root.communicativeResponsePlan;
+    const draft = api?.createV2?.({
       plan: communicativePlan, analysis, context, route
     }) || null;
+    // Social responses acknowledge a dialogue act, not the truth of a user claim.
+    const responseContract = draft ? api.recordDecision(draft, {
+      status: communicativePlan ? "allow" : "reject",
+      reason: communicativePlan ? "dialogue-response-planned" : "no-dialogue-content"
+    }) : null;
     return { communicativePlan, responseContract };
   }
 

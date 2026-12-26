@@ -181,22 +181,9 @@
                   return score(right) - score(left);
                 })
                 .slice(0, 3);
-              const partialClauses = [];
-              const partialFacts = [];
-              for (const fact of directlyMatchedFacts) {
-                const objectText = await realizeGraphObject(fact.object, graph);
-                if (!objectText) continue;
-                const subjectNode = nodes.get(fact.subject.id) || fact.subject;
-                const realized = await realizeRelation(
-                  String(fact.predicate || ""),
-                  subjectNode.name || "Сущность",
-                  objectText,
-                  subjectNode.id === "semantic:assistant" || subjectNode.metadata?.perspective === "first_person"
-                );
-                if (!realized?.text) continue;
-                partialClauses.push(realized.text);
-                partialFacts.push(fact);
-              }
+              const partialFacts = directlyMatchedFacts.filter(fact =>
+                Boolean(fact?.id && fact.subject?.id && fact.object?.id && fact.predicate)
+              );
               if (!partialFacts.length) return null;
               const partialFactIds = [...new Set(partialFacts.map(fact => fact.id))];
               const partialProofTree = {

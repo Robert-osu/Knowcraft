@@ -1413,17 +1413,40 @@ def initialize_knowledge_graph() -> None:
                 exists = db.scalar(select(GraphRelation.id).where(
                     GraphRelation.logical_key == logical_key, GraphRelation.valid_to.is_(None)
                 ))
+                assertion = db.scalar(select(GraphFact).where(
+                    GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+                ).order_by(GraphFact.recorded_at.desc()))
+                if assertion is None:
+                    assertion = GraphFact(
+                        logical_key=logical_key, subject_id=source_id,
+                        predicate=relation_type,
+                        value_json=dump_json({"object_node_id": target_id}),
+                        status=relation_status,
+                        confidence=1.0 if relation_status == "verified" else 0.0,
+                        source_json=dump_json({
+                            "type": "ontology", "channel": "preloaded_knowledge",
+                            "file": "game-concepts.json",
+                        }),
+                        context_json="{}", recorded_at=timestamp,
+                    )
+                    db.add(assertion)
+                    db.flush()
+                    record_revision(db, "fact", logical_key, "import_ontology_assertion", {
+                        "assertion_id": assertion.id, "subject_id": source_id,
+                        "predicate": relation_type, "object_node_id": target_id,
+                        "status": relation_status,
+                    })
                 if not exists:
-                    db.add(GraphRelation(
+                    projection = GraphRelation(
                         logical_key=logical_key, source_node_id=source_id,
                         target_node_id=target_id, relation_type=relation_type,
-                        status=relation_status, confidence=1.0 if relation_status == "verified" else 0.0,
-                        source_json=dump_json({"type": "ontology", "file": "game-concepts.json"}),
-                        recorded_at=timestamp,
-                    ))
-                    record_revision(db, "relation", logical_key, "import", {
-                        "source_node_id": source_id, "target_node_id": target_id,
-                        "relation_type": relation_type, "status": relation_status,
+                        assertion_id=assertion.id,
+                        status=assertion.status, confidence=assertion.confidence,
+                        source_json=assertion.source_json, recorded_at=timestamp,
+                    )
+                    db.add(projection)
+                    record_revision(db, "relation_projection", logical_key, "materialize", {
+                        "assertion_id": assertion.id,
                     })
         db.flush()
 

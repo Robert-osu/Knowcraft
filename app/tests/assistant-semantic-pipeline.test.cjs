@@ -589,6 +589,10 @@ test("canonical Assertion v1 read model restores legacy answer shape without mut
   assert.ok(view.canonicalAssertions.length > 0);
   assert.ok(view.atomicFacts.every(fact => fact.id && fact.subject && fact.predicate && fact.object));
   assert.ok(view.canonicalAssertions.every(assertion => assertion.provenance.details.entryId === entry.id));
+  assert.ok(view.assertionIds["properties.purpose"]?.length === 1);
+  assert.ok(view.canonicalAssertions.some(assertion => assertion.id === view.assertionIds["properties.purpose"][0]));
+  assert.ok(view.atomicFacts.every(fact => view.canonicalAssertions.some(assertion => assertion.id === fact.assertionId)),
+    "atomic fact compatibility records must retain their canonical assertion IDs");
   assert.ok(!("facts" in entry) && !("atomicFacts" in entry),
     "the compatibility view must not mutate canonical source entries");
 });

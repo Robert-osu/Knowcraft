@@ -982,13 +982,25 @@ function bindTaskPrompt(turn, act) {
       }));
   }
 
-  function buildSemanticHistory(limit = 12, query = "") {
+  function buildSemanticHistory(limit = 12, query = "", preferredTurnIds = null) {
     const allRecords = [...semanticRecords.values()]
       .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
         || String(a.turnId).localeCompare(String(b.turnId)));
     const queryTokens = [...new Set(normalize(query).split(/\s+/u).filter(token => token.length > 1))];
     let selectedRecords = allRecords.slice(-limit);
-    if (queryTokens.length) {
+    if (Array.isArray(preferredTurnIds) && preferredTurnIds.length) {
+      const byId = new Map(allRecords.map(item => [String(item.turnId), item]));
+      selectedRecords = preferredTurnIds.map(id => byId.get(String(id))).filter(Boolean).slice(0, limit);
+      const selectedIds = new Set(selectedRecords.map(item => String(item.turnId)));
+      for (const item of allRecords.slice().reverse()) {
+        if (selectedRecords.length >= limit) break;
+        if (selectedIds.has(String(item.turnId))) continue;
+        selectedRecords.push(item);
+        selectedIds.add(String(item.turnId));
+      }
+      selectedRecords.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
+        || String(a.turnId).localeCompare(String(b.turnId)));
+    } else if (queryTokens.length) {
       const ranked = allRecords.map(item => {
         const record = item.semanticRecord || {};
         const message = record.message || {};
@@ -1078,11 +1090,11 @@ function bindTaskPrompt(turn, act) {
     }).filter(item => item.text || item.entities.length || item.semanticRoles.length);
   }
 
-  function getContext(query = "") {
+  function getContext(query = "", preferredTurnIds = null) {
     const recent = turns.slice(-8);
     const lastUser = [...recent].reverse().find(turn => turn.role === "user");
     const relevantFacts = [...facts.values()].slice(-12);
-    const semanticHistory = buildSemanticHistory(24, query);
+    const semanticHistory = buildSemanticHistory(24, query, preferredTurnIds);
     const semanticContextText = semanticHistory.map(item => {
       const parts = [
         item.text ? "Реплика: " + item.text : "",
@@ -1122,6 +1134,22 @@ function bindTaskPrompt(turn, act) {
       ].filter(Boolean).join("\n")
     };
   }
+  async function getContextAsync(query = "") {
+    const fallback = getContext(query);
+    if (!String(query || "").trim() || typeof root.searchDialogueSemantically !== "function") return fallback;
+    try {
+      const records = [...semanticRecords.values()].map(item => ({
+        turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
+      }));
+      const ranked = await root.searchDialogueSemantically(query, records);
+      const ids = ranked.map(item => item.turnId).filter(Boolean);
+      return ids.length ? getContext(query, ids) : fallback;
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Semantic dialogue retrieval unavailable; using lexical context:", error);
+      return fallback;
+    }
+  }
+
   function isTechnicalFallback(value) {
     const text = String(value || "").trim();
     return /^по запросу\s+.+\s+генератор не наш[её]л достаточн\w+ подтвержденн\w+ фактов/iu.test(text)
@@ -1323,7 +1351,7 @@ function bindTaskPrompt(turn, act) {
     }).catch(() => {});
   });
   root.conversationMemory = Object.freeze({
-    ready, addTurn, getContext, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
+    ready, addTurn, getContext, getContextAsync, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
     rememberSemanticRecord({ turnId, semanticRecord, createdAt = null, updatedAt = null } = {}) {
       const id = String(turnId || "").trim();
       if (!id || !semanticRecord || typeof semanticRecord !== "object") return false;

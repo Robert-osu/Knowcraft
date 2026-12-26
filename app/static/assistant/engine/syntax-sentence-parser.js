@@ -293,6 +293,9 @@
             if (ownership.has(member.connectorIndex)) return;
             ownership.add(member.connectorIndex);
           }
+          for (let index = 0; index < tokens.length; index++) {
+            if (/^[.!?？！…,:;]+$/u.test(String(tokens[index]?.surface || ""))) ownership.add(index);
+          }
           if (ownership.size !== tokens.length) return;
           const coordinated = grammar.mkConjVP(chosen.map(item => item.tree), "и");
           const imperative = coordinated && grammar.mkImpVP(coordinated, {

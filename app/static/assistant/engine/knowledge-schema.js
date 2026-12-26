@@ -703,7 +703,7 @@
   ]);
   const EPISTEMIC_STATUSES = new Set([
     "unverified", "verified", "unknown", "disputed", "hypothesis",
-    "supported", "refuted", "conflicting"
+    "supported", "refuted", "conflicting", "observed"
   ]);
   const PROVENANCE_CHANNELS = new Set([
     "game_observation", "dialogue", "preloaded_knowledge"
@@ -785,11 +785,13 @@
     const sources = Array.isArray(provenance) ? provenance : [provenance];
     const channels = new Set(sources.map(item => item?.channel || item?.source?.channel)
       .filter(channel => PROVENANCE_CHANNELS.has(channel)));
+    const directlyObservedGameState = normalizedStatus === "observed"
+      && channels.has("game_observation");
     return {
       status: normalizedStatus,
-      mayAssertAsFact: normalizedStatus === "verified",
+      mayAssertAsFact: normalizedStatus === "verified" || directlyObservedGameState,
       requiresAttribution: channels.has("dialogue"),
-      requiresUncertaintyFraming: normalizedStatus !== "verified"
+      requiresUncertaintyFraming: normalizedStatus !== "verified" && !directlyObservedGameState
     };
   }
 

@@ -449,7 +449,7 @@
   }
 
 
-  function startMining() {
+  function startMining(onComplete) {
     const hitMineable = miningAction.strike({
       player,
       tileWorld,
@@ -458,7 +458,8 @@
       effects: miningEffects,
       onObstacleChanged: () => { obstacleSceneRevision += 1; },
       invalidateGroundChunk,
-      damagePerHit: robotAttributes.get("power") ?? 1
+      damagePerHit: robotAttributes.get("power") ?? 1,
+      onComplete
     });
     if (hitMineable) {
       window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit");
@@ -883,6 +884,9 @@
       // The tile is removed as soon as its final hit point is consumed.
       // Keep the lightning and debris animation purely visual.
       if (effect.age >= MINING_EFFECT_LIFETIME) {
+        const onComplete = effect.onComplete;
+        effect.onComplete = null;
+        onComplete?.();
         miningEffects.splice(i, 1);
         expiredEffects = true;
       }

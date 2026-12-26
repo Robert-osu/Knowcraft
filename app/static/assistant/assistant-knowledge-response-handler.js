@@ -466,8 +466,15 @@
         responseContract = root.communicativeResponsePlan.recordOutcome(responseContract, {
           decision: responsePlan.decision,
           reason: responsePlan.reason,
-          text: responsePlan.answerText
+          epistemicAssessment: responsePlan.epistemicAssessment
         });
+        // The knowledge service has already realized and validated this text.
+        // A decision alone is not a realization receipt.
+        if (responsePlan.decision === "answer" && String(responsePlan.answerText || "").trim()) {
+          responseContract = root.communicativeResponsePlan.recordRealization(responseContract, {
+            text: responsePlan.answerText
+          });
+        }
       }
 
       const answer = result?.knowledgeAnswer || {};
@@ -581,7 +588,7 @@
           answer: prompt,
           communicativeResponseContract: responseContract
         });
-        if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "delivered");
+        if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "suppressed");
         respond(prompt, { act: "question", topic, communicativeResponseContract: responseContract });
         return;
       }

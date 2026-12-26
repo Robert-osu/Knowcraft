@@ -9,6 +9,204 @@
     const required=[tokenCandidates,nounPhrases,finiteVerbReading,agreementScore,parseVerbFrames,buildVerb,collectParticipleAdverbials,selectTenseName,parseWhQuestion,getGrammar,getMorphology,normalize,projectAdverbialRoles];
     if(required.some(value=>typeof value!=="function")||typeof realizeStructure!=="function") throw new Error("Syntax sentence parser dependencies are incomplete.");
 
+      function coordinatedVerbReadings(candidateSets, tokens) {
+        const readings = [];
+        for (let index = 0; index < candidateSets.length; index++) {
+          const finite = candidateSets[index].filter(finiteVerbReading);
+          if (finite.length > 1) return null;
+          if (finite.length === 1) readings.push({ index, reading: finite[0] });
+        }
+        if (readings.length < 2) return null;
+        for (let index = 1; index < readings.length; index++) {
+          const connectorIndex = readings[index].index - 1;
+          const connector = normalize(tokens[connectorIndex]?.normalized || tokens[connectorIndex]?.surface);
+          if (connector !== "и") return null;
+          readings[index].connectorIndex = connectorIndex;
+        }
+        return readings;
+      }
+
+      async function parseCoordinatedVerbGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options) {
+        if (typeof grammar.mkConjVP !== "function") return [];
+        const chain = coordinatedVerbReadings(candidateSets, tokens);
+        if (!chain) return [];
+        const first = chain[0];
+        const subjects = nps.filter(np => np.grammaticalCase === "nominative"
+          && (np.end < first.index || np.start > first.index))
+          .map(np => ({ ...np, agreement: agreementScore(np, first.reading.features),
+            positionScore: np.end < first.index ? 0.15 : 0 }))
+          .filter(np => np.agreement > -1)
+          .sort((left, right) => right.agreement + right.positionScore - left.agreement - left.positionScore
+            || Math.abs(left.start - first.index) - Math.abs(right.start - first.index)
+            || right.score - left.score);
+        if (!subjects.length && first.reading.features?.person === 2 && first.reading.features?.tense !== "past") {
+          const tree = grammar.mkImplicitSubject?.(first.reading.features);
+          if (tree?.pronoun?.lemma) subjects.push({
+            tree, start: -1, end: -1, grammaticalCase: "nominative", implicit: true,
+            agreement: agreementScore({ tree }, first.reading.features), positionScore: 0, score: 0
+          });
+        }
+        const results = [];
+        for (const subject of subjects) {
+          const segmentAlternatives = [];
+          let valid = true;
+          for (let memberIndex = 0; memberIndex < chain.length; memberIndex++) {
+            const member = chain[memberIndex];
+            const start = member.index;
+            const end = memberIndex + 1 < chain.length
+              ? chain[memberIndex + 1].connectorIndex : tokens.length;
+            if (end <= start) { valid = false; break; }
+            const segmentTokens = tokens.slice(start, end);
+            const segmentCandidates = candidateSets.slice(start, end);
+            const segmentNps = nps.filter(np => np.start >= start && np.end < end
+              && !(np.start <= subject.end && np.end >= subject.start))
+              .map(np => ({ ...np, start: np.start - start, end: np.end - start }));
+            const implicitSubject = { ...subject, start: -1, end: -1, implicit: true };
+            const segmentLattice = {
+              ...lattice,
+              tokens: segmentTokens,
+              source: segmentTokens.map(token => token.surface || token.normalized || "").join(" ")
+            };
+            const alternatives = await parseVerbFrames(
+              member.reading, 0, segmentLattice, segmentTokens, segmentCandidates,
+              segmentNps, implicitSubject, grammar, morphology, options
+            );
+            if (!alternatives.length) { valid = false; break; }
+            segmentAlternatives.push(alternatives.slice(0, 8).map(item => ({
+              ...item,
+              globalConsumed: new Set([...item.consumed].map(index => index + start)),
+              globalVerbIndex: member.index,
+              reading: member.reading,
+              segmentStart: start,
+              segmentEnd: end
+            })));
+          }
+          if (!valid || segmentAlternatives.length !== chain.length) continue;
+          const chosen = [];
+          const build = async memberIndex => {
+            if (results.length >= 32) return;
+            if (memberIndex < segmentAlternatives.length) {
+              for (const alternative of segmentAlternatives[memberIndex]) {
+                chosen.push(alternative);
+                await build(memberIndex + 1);
+                chosen.pop();
+                if (results.length >= 32) break;
+              }
+              return;
+            }
+            const ownership = new Set();
+            for (const item of chosen) {
+              for (const index of item.globalConsumed) {
+                if (ownership.has(index)) return;
+                ownership.add(index);
+              }
+            }
+            for (const item of chain) {
+              if (ownership.has(item.connectorIndex)) return;
+              ownership.add(item.connectorIndex);
+            }
+            if (!subject.implicit) {
+              for (let index = subject.start; index <= subject.end; index++) ownership.add(index);
+            }
+            const coordinated = grammar.mkConjVP(chosen.map(item => item.tree), "и");
+            if (!coordinated) return;
+            const subjectTree = first.reading.features?.tense !== "past"
+              && ["я", "ты"].includes(subject.tree.pronoun?.lemma)
+              ? { ...subject.tree, agreement: { ...subject.tree.agreement, gender: null },
+                  features: { ...subject.tree.features, gender: null }, animate: true }
+              : subject.tree;
+            const clause = grammar.mkCl(subjectTree, coordinated, {
+              features: first.reading.features, punctuation: /[?？]\s*$/u.test(lattice.source)
+                ? "?" : "."
+            });
+            if (!clause) return;
+            const tense = grammar.mkTense(selectTenseName(first.reading.features?.tense));
+            const anteriority = grammar.mkAnteriority("ASimul");
+            const temp = tense && anteriority && grammar.mkTTAnt(tense, anteriority);
+            const polarity = grammar.mkPolarity("PPos");
+            const tree = temp && polarity ? grammar.mkUseCl(temp, polarity, clause) : null;
+            if (!tree) return;
+            const roles = [{
+              role: subject.implicit ? "implicit-subject" : "subject",
+              tokenStart: subject.start, tokenEnd: subject.end,
+              lemma: subject.tree.cn?.head?.lemma || subject.tree.pronoun?.lemma || null
+            }];
+            const argumentRoles = [], adverbialRoles = [];
+            const findNominalHead = (value, seen = new Set()) => {
+              if (!value || typeof value !== "object" || seen.has(value)) return null;
+              seen.add(value);
+              if (["N", "Pron", "PN"].includes(value.category) && value.lemma) return value.lemma;
+              for (const child of Object.values(value)) {
+                const found = findNominalHead(child, seen);
+                if (found) return found;
+              }
+              return null;
+            };
+            for (const item of chosen) {
+              const globalConsumed = [...item.globalConsumed];
+              roles.push({
+                role: "predicate", tokenStart: item.globalVerbIndex, tokenEnd: item.globalVerbIndex,
+                lemma: item.reading.lemma
+              });
+              for (let frameIndex = 0; frameIndex < (item.verb?.complements || []).length; frameIndex++) {
+                const frame = item.verb.complements[frameIndex];
+                if (!frame?.role) continue;
+                const complement = item.tree?.complements?.[frameIndex];
+                const phrase = complement?.category === "PP" ? complement.phrase : complement;
+                const lemma = findNominalHead(phrase);
+                if (!lemma) continue;
+                const np = nps.find(candidate => candidate.tree === phrase);
+                const headIndexes = globalConsumed.filter(tokenIndex =>
+                  candidateSets[tokenIndex]?.some(candidate =>
+                    ["noun", "pronoun"].includes(candidate.partOfSpeech)
+                    && normalize(candidate.lemma) === normalize(lemma)
+                  )
+                ).sort((left, right) => left - right);
+                const headIndex = headIndexes[headIndexes.length - 1];
+                if (!Number.isInteger(headIndex)) continue;
+                const prepMatch = frame.preposition
+                  ? grammar.matchPrepositionBefore(tokens, np?.start ?? headIndex, frame.case, frame.preposition)
+                  : null;
+                argumentRoles.push({
+                  role: frame.role,
+                  tokenStart: prepMatch?.start ?? np?.start ?? headIndex,
+                  tokenEnd: np?.end ?? headIndex,
+                  lemma, grammaticalCase: frame.case || null,
+                  predicateTokenStart: item.globalVerbIndex,
+                  predicateLemma: item.reading.lemma
+                });
+              }
+              adverbialRoles.push(...projectAdverbialRoles(item, tokens, candidateSets, grammar, nps)
+                .map(role => ({ ...role, predicateTokenStart: item.globalVerbIndex, predicateLemma: item.reading.lemma })));
+            }
+            roles.push(...argumentRoles, ...adverbialRoles);
+            const coveredRoles = [...argumentRoles, ...adverbialRoles];
+            for (const index of ownership) {
+              if ((index >= subject.start && index <= subject.end)
+                || coveredRoles.some(role => index >= role.tokenStart && index <= role.tokenEnd)
+                || roles.some(role => role.role === "predicate" && role.tokenStart === index)) continue;
+              roles.push({ role: "complement-or-adverbial", tokenStart: index, tokenEnd: index });
+            }
+            const surface = await realizeStructure?.(tree);
+            const consumed = [...ownership].sort((left, right) => left - right);
+            results.push({
+              id: "coordinated-" + chain.map(item => item.index + "-" + item.reading.lemma).join("-"),
+              score: Math.round((consumed.length / tokens.length * 0.75
+                + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000,
+              tree, surface: surface || null, roles,
+              consumedTokenIndexes: consumed,
+              unconsumedTokenIndexes: tokens.map((_, index) => index).filter(index => !ownership.has(index)),
+              verbGroups: chosen.map(item => ({
+                lemma: item.reading.lemma, tokenIndex: item.globalVerbIndex,
+                consumedTokenIndexes: [...item.globalConsumed].sort((a,b)=>a-b)
+              }))
+            });
+          };
+          await build(0);
+        }
+        return results;
+      }
+
       async function parseSingle(lattice, options = {}) {
         if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) {
           return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["invalid-lexical-lattice"] };
@@ -25,6 +223,7 @@
         const whParse=await parseWhQuestion(lattice,candidateSets,nps,grammar,morphology,options);
         if (whParse) return whParse;
         const parses = [];
+        parses.push(...await parseCoordinatedVerbGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options));
         for (let verbIndex = 0; verbIndex < tokens.length; verbIndex++) {
           for (const reading of candidateSets[verbIndex]) {
             if (!finiteVerbReading(reading)) continue;

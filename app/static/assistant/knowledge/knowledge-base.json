@@ -114,7 +114,7 @@
       },
       "searchText": "Комплекс отвечает на приветствия, поддерживает обычный разговор и может обсуждать Knowcraft. Общение с Комплексом не ограничено вопросами об игровых механиках. Для приветствия подходит доброжелательный и ненавязчивый тон.",
       "entity": {
-        "id": "assistant-conversation",
+        "id": "assistant",
         "name": "Комплекс",
         "subjectLabel": "Комплекс",
         "kind": "виртуальный помощник, который может общаться с пользователем",
@@ -195,7 +195,7 @@
         "review": "source-audit-2026-12-19"
       },
       "entity": {
-        "id": "assistant-observation",
+        "id": "assistant",
         "name": "Комплекс",
         "subjectLabel": "доступные Комплексу данные",
         "kind": "снимок состояния игрового мира, передаваемый игровым помощнику",
@@ -284,7 +284,7 @@
         "review": "source-audit-2026-12-19"
       },
       "entity": {
-        "id": "robot",
+        "id": "player",
         "name": "игрок",
         "subjectLabel": "игрок",
         "kind": "пользователь, который управляет роботом в игровом мире Knowcraft",
@@ -2901,7 +2901,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-conversation"
+            "id": "assistant"
           }
         },
         {
@@ -2963,7 +2963,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-conversation"
+            "id": "assistant"
           }
         },
         {
@@ -3025,7 +3025,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-conversation"
+            "id": "assistant"
           }
         },
         {
@@ -3087,7 +3087,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-conversation"
+            "id": "assistant"
           }
         },
         {
@@ -3149,7 +3149,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-conversation"
+            "id": "assistant"
           }
         },
         {
@@ -3211,7 +3211,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3273,7 +3273,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3335,7 +3335,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3397,7 +3397,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3463,7 +3463,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3525,7 +3525,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3587,7 +3587,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3649,7 +3649,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3711,7 +3711,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3773,7 +3773,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3835,7 +3835,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3902,7 +3902,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -3969,7 +3969,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -4036,7 +4036,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -4103,7 +4103,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "assistant-observation"
+            "id": "assistant"
           }
         },
         {
@@ -4170,7 +4170,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "robot"
+            "id": "player"
           }
         },
         {
@@ -4232,7 +4232,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "robot"
+            "id": "player"
           }
         },
         {
@@ -4294,7 +4294,7 @@
           "role": "subject",
           "value": {
             "type": "entity_ref",
-            "id": "robot"
+            "id": "player"
           }
         },
         {

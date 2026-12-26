@@ -231,8 +231,10 @@
         ])
       },
       decision: {
-        status: "pending",
-        reason: null,
+        status: value.status === "blocked" ? "reject"
+          : realization.status === "clarification-required" ? "clarification-required"
+            : ["realized", "failed", "unsupported"].includes(realization.status) ? "allow" : "pending",
+        reason: value.status === "blocked" ? "legacy-plan-blocked" : null,
         assessment: null
       },
       realization: {
@@ -245,9 +247,13 @@
       },
       diagnostics: clone(value.diagnostics || [])
     };
-    if (value.status === "blocked") {
-      next.decision.status = "reject";
-      next.decision.reason = "legacy-plan-blocked";
+    if (value.delivery?.status === "delivered"
+      && (next.realization.status !== "realized" || !String(next.realization.utterance || "").trim())) {
+      next.delivery.status = "suppressed";
+      next.diagnostics.push({
+        stage: "v1-migration",
+        code: "legacy-delivery-had-no-realized-utterance"
+      });
     }
     return next;
   }
@@ -278,6 +284,7 @@
     if (!value.realization || !REALIZATION_STATES.has(value.realization.status)) errors.push("realization status is invalid");
     if (!value.delivery || !DELIVERY_STATES.has(value.delivery.status)) errors.push("delivery status is invalid");
     if (value.delivery?.status === "delivered" && (value.realization?.status !== "realized" || !String(value.realization?.utterance || "").trim())) errors.push("delivered response requires a realized non-empty utterance");
+    if (value.delivery?.status === "delivered" && !["allow", "clarification-required", "not-applicable"].includes(value.decision?.status)) errors.push("delivered response requires an allowed or clarification decision");
     if (value.decision?.status === "allow" && !value.content?.semantic) errors.push("allowed response requires semantic content");
     return { valid: errors.length === 0, errors };
   }
@@ -393,6 +400,9 @@
     if (next.version === VERSION_2) {
       if (status === "delivered" && (next.realization?.status !== "realized" || !String(next.realization?.utterance || "").trim())) {
         throw new Error("Cannot mark a response delivered before successful non-empty realization.");
+      }
+      if (status === "delivered" && !["allow", "clarification-required", "not-applicable"].includes(next.decision?.status)) {
+        throw new Error("Cannot deliver a response before an allowing decision.");
       }
       if (next.delivery?.status !== "pending" && next.delivery?.status !== status) {
         throw new Error("Response delivery is already terminal and cannot be changed.");

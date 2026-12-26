@@ -85,6 +85,7 @@ class GraphRelation(Base):
     source_node_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), nullable=False, index=True)
     target_node_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), nullable=False, index=True)
     relation_type: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    assertion_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified", index=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -203,6 +204,24 @@ class GraphEvidence(Base):
     valid_to: Mapped[str | None] = mapped_column(String(40), nullable=True)
     review_after: Mapped[str | None] = mapped_column(String(40), nullable=True)
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+
+
+@event.listens_for(GraphEvidence, "before_insert")
+@event.listens_for(GraphEvidence, "before_update")
+def synchronize_evidence_assertion(_mapper, _connection, evidence: GraphEvidence) -> None:
+    evidence.assertion_id = evidence.fact_id
+
+
+@event.listens_for(GraphDerivation, "before_insert")
+@event.listens_for(GraphDerivation, "before_update")
+def synchronize_derivation_assertion(_mapper, _connection, derivation: GraphDerivation) -> None:
+    derivation.derived_assertion_id = derivation.derived_fact_id
+
+
+@event.listens_for(GraphDependency, "before_insert")
+@event.listens_for(GraphDependency, "before_update")
+def synchronize_dependency_assertion(_mapper, _connection, dependency: GraphDependency) -> None:
+    dependency.premise_assertion_id = dependency.premise_fact_id
 
 
 class NodeCreate(BaseModel):
@@ -1006,7 +1025,7 @@ def semantic_node_id(value: Any, prefix: str = "semantic") -> str:
         safe = str(uuid.uuid5(uuid.NAMESPACE_URL, dump_json(value)))
     if len(safe) > 160:
         safe = str(uuid.uuid5(uuid.NAMESPACE_URL, raw))
-    return f"{prefix}:{safe}"[:180]
+    return (f"{prefix}:{safe}" if prefix else safe)[:180]
 
 
 def ensure_semantic_node(db: Session, node_id: str, node_type: str, name: str,

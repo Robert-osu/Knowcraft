@@ -42,14 +42,22 @@
 
       if (node.type !== "and" && node.type !== "or") return null;
       const children = Array.isArray(node.children) ? node.children : [];
-      const selectedIndexes = Array.isArray(node.relevant_children)
-        ? node.relevant_children
-        : children.map((_, index) => index);
+      if (!children.length) return null;
+      // AND requires every child. OR may use a selected sufficient branch.
+      const selectedIndexes = node.type === "and"
+        ? children.map((_, index) => index)
+        : (Array.isArray(node.relevant_children)
+          ? node.relevant_children : children.map((_, index) => index));
+      if (!selectedIndexes.length || new Set(selectedIndexes).size !== selectedIndexes.length
+        || selectedIndexes.some(index => !Number.isInteger(index) || index < 0 || index >= children.length)) {
+        return null;
+      }
       const realizedChildren = [];
       for (const index of selectedIndexes) {
-        if (!Number.isInteger(index) || index < 0 || index >= children.length) continue;
         const child = await realizeNode(children[index]);
-        if (child) realizedChildren.push(child);
+        // Never silently drop a required conjunct or selected proof branch.
+        if (!child) return null;
+        realizedChildren.push(child);
       }
       if (!realizedChildren.length) return null;
       const separator = node.type === "and" ? " и " : " или ";

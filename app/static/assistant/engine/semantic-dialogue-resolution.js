@@ -53,31 +53,49 @@
       return null;
     }
 
+    // Build a single nominal phrase, retaining the head and its modifiers.
+    // Coordinated heads are not silently reduced to one value.
     function buildNounCandidates(tokens, expected) {
-      const lexicalTokens = (Array.isArray(tokens) ? tokens : [])
-        .filter(token => token && token.surface && !/^[\p{P}\p{S}]+$/u.test(token.surface));
-      const candidates = lexicalTokens.flatMap(token =>
-        (token.candidates || [])
-          .filter(candidate => candidate.partOfSpeech === "noun"
-            && (!expected?.grammaticalCase
-              || (candidate.features?.cases || []).includes(expected.grammaticalCase)))
-          .map(candidate => ({ token, candidate })));
-      if (!candidates.length) return [];
-
-      // A multiword noun phrase is eligible only when it contains one unambiguous
-      // noun head and every other lexical token is morphologically an adjective,
-      // numeral, or preposition. The head remains the value checked by selectional
-      // constraints; the full phrase is retained as provenance.
-      const nounHeadTokens = new Set(candidates.map(item => item.token));
-      if (nounHeadTokens.size !== 1) return [];
-      const allowedModifierParts = new Set(["adjective", "numeral", "preposition", "particle"]);
-      const hasUnsupportedToken = lexicalTokens.some(token => {
-        if (nounHeadTokens.has(token)) return false;
-        const parts = (token.candidates || []).map(candidate => candidate.partOfSpeech);
-        return !parts.some(part => allowedModifierParts.has(part));
-      });
-      if (hasUnsupportedToken) return [];
-      return candidates;
+      const words = (Array.isArray(tokens) ? tokens : [])
+        .filter(token => token?.surface && !/^[\\p{P}\\p{S}]+$/u.test(token.surface));
+      if (!words.length) return [];
+      const candidates = token => Array.isArray(token.candidates) ? token.candidates : [];
+      const heads = words.filter(token => candidates(token).some(c => c.partOfSpeech === "noun"));
+      if (heads.length !== 1) return [];
+      const head = heads[0];
+      const headIndex = words.indexOf(head);
+      const prefix = words.slice(0, headIndex);
+      const suffix = words.slice(headIndex + 1);
+      // Only a single leading preposition is supported; a second phrase or
+      // conjunction requires clarification rather than a guessed attachment.
+      if (suffix.length) return [];
+      let preposition = null;
+      for (let i = 0; i < prefix.length; i++) {
+        const token = prefix[i];
+        const parts = candidates(token).map(c => c.partOfSpeech);
+        if (i === 0 && parts.includes("preposition")) {
+          preposition = token.surface.toLocaleLowerCase("ru");
+        } else if (!parts.some(p => ["adjective", "numeral", "particle"].includes(p))) {
+          return [];
+        }
+      }
+      const allowedPrepositions = expected?.prepositions || expected?.allowedPrepositions;
+      if (Array.isArray(allowedPrepositions) && allowedPrepositions.length
+        && (!preposition || !allowedPrepositions.includes(preposition))) return [];
+      return candidates(head)
+        .filter(candidate => candidate.partOfSpeech === "noun"
+          && (!expected?.grammaticalCase
+            || (candidate.features?.cases || []).includes(expected.grammaticalCase)))
+        .map(candidate => ({
+          token: head, candidate,
+          phrase: {
+            preposition,
+            modifiers: prefix.filter(token => token.surface.toLocaleLowerCase("ru") !== preposition)
+              .map(token => ({ surface: token.surface, span: token.span ? { ...token.span } : null })),
+            sourceSpan: words[0].span && head.span
+              ? { start: words[0].span.start, end: head.span.end } : null
+          }
+        }));
     }
 
     function applyArgumentToExecution(intent, suppliedArgument) {
@@ -144,7 +162,7 @@
         let suppliedArgument = explicitValue;
 
         if (selected) {
-          const { token, candidate, compatibility } = selected;
+          const { token, candidate, compatibility, phrase } = selected;
           suppliedArgument = {
             role: expected.role,
             value: {
@@ -153,7 +171,7 @@
               partOfSpeech: "noun"
             },
             grammaticalCase: expected.grammaticalCase || null,
-            sourceSpan: { ...token.span },
+            sourceSpan: phrase?.sourceSpan || (token.span ? { ...token.span } : null),
             semanticCompatibility: compatibility,
             provenance: { origin: "conversation", speaker: "user", turnId: options.turnId || null, status: "user-provided" }
           };

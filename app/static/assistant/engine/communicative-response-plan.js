@@ -10,6 +10,8 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const SCHEMA = "knowcraft.communicative-response-plan";
   const VERSION = 1;
+  const VERSION_2 = 2;
+  const DECISION_STATES = new Set(["pending", "allow", "clarification-required", "reject", "not-applicable"]);
   const REALIZATION_STATES = new Set([
     "not-started", "pending", "realized", "unsupported", "failed", "clarification-required"
   ]);
@@ -172,7 +174,114 @@
     };
   }
 
+  function toV2(value, metadata = {}) {
+    if (!value || value.schema !== SCHEMA || value.version !== VERSION) {
+      throw new TypeError("A version 1 CommunicativeResponsePlan is required for migration.");
+    }
+    const source = object(value.source);
+    const goal = object(value.goal);
+    const content = object(value.content);
+    const context = object(value.context);
+    const realization = object(value.realization);
+    const delivery = object(value.delivery);
+    const message = object(metadata.analysis?.message);
+    const semanticContext = object(message.context);
+    const semanticSource = object(message.source);
+    const hasSemanticContent = Boolean(content.semantic && typeof content.semantic === "object");
+    const next = {
+      schema: SCHEMA,
+      version: VERSION_2,
+      id: value.id || message.id || source.turnId || "",
+      route: value.route || "dialogue",
+      source: {
+        semanticMessageId: value.semanticMessage?.id || message.id || context.semanticMessageId || null,
+        correctedText: String(source.correctedText || ""),
+        turnId: source.turnId || semanticSource.provenance?.turnId || null,
+        speechAct: source.speechAct || null,
+        intent: clone(source.intent),
+        provenance: clone(source.provenance || semanticSource.provenance || {})
+      },
+      goal: {
+        id: goal.id || null,
+        responseAct: goal.responseAct || goal.speechAct || null,
+        dialogueMove: goal.dialogueMove || null,
+        target: clone(goal.target)
+      },
+      content: {
+        kind: content.kind || null,
+        semantic: hasSemanticContent ? clone(content.semantic) : null,
+        sourcePlanSchema: content.sourcePlanSchema || null
+      },
+      context: {
+        topic: context.topic || null,
+        relation: context.relation || null,
+        linkedTurnId: context.linkedTurnId || null,
+        pendingPrompt: clone(context.pendingPrompt),
+        references: clone(message.references || []),
+        unresolvedReferences: clone(context.unresolvedReferences || []),
+        dialogueState: clone(semanticContext.discourse?.dialogueState || {})
+      },
+      grounding: clone(value.grounding),
+      epistemic: {
+        ...clone(value.epistemic),
+        constraints: unique([
+          ...(value.epistemic?.requiresAttribution ? ["requires-attribution"] : []),
+          ...(value.epistemic?.requiresUncertaintyFraming ? ["requires-uncertainty-framing"] : []),
+          ...(value.epistemic?.mayAssertAsFact === false ? ["must-not-assert-as-fact"] : [])
+        ])
+      },
+      decision: {
+        status: "pending",
+        reason: null,
+        assessment: null
+      },
+      realization: {
+        ...clone(realization),
+        structure: null
+      },
+      delivery: {
+        ...clone(delivery),
+        receipt: null
+      },
+      diagnostics: clone(value.diagnostics || [])
+    };
+    if (value.status === "blocked") {
+      next.decision.status = "reject";
+      next.decision.reason = "legacy-plan-blocked";
+    }
+    return next;
+  }
+
+  function createV2(input = {}) {
+    return toV2(create(input), input);
+  }
+
+  function validateV2(value) {
+    const errors = [];
+    if (!value || typeof value !== "object" || Array.isArray(value)) {
+      return { valid: false, errors: ["plan must be an object"] };
+    }
+    if (value.schema !== SCHEMA) errors.push("schema mismatch");
+    if (value.version !== VERSION_2) errors.push("unsupported version");
+    if (typeof value.id !== "string" || !value.id.trim()) errors.push("id must be a non-empty string");
+    if (typeof value.route !== "string" || !value.route.trim()) errors.push("route must be a non-empty string");
+    if (!value.source || typeof value.source.correctedText !== "string") errors.push("source.correctedText must be a string");
+    if (!value.source || !Object.prototype.hasOwnProperty.call(value.source, "semanticMessageId")) errors.push("source.semanticMessageId is required");
+    if (!value.goal || typeof value.goal !== "object" || Array.isArray(value.goal)) errors.push("goal must be an object");
+    if (!value.content || typeof value.content !== "object" || Array.isArray(value.content)) errors.push("content must be an object");
+    if (value.content?.semantic !== null && (typeof value.content?.semantic !== "object" || Array.isArray(value.content.semantic))) errors.push("content.semantic must be a typed plan or null");
+    if (!value.grounding || !Array.isArray(value.grounding.factIds) || !Array.isArray(value.grounding.provenance) || !Array.isArray(value.grounding.sourceChannels)) errors.push("grounding collections are invalid");
+    if (!value.epistemic || typeof value.epistemic.mayAssertAsFact !== "boolean" || typeof value.epistemic.requiresAttribution !== "boolean" || typeof value.epistemic.requiresUncertaintyFraming !== "boolean" || !Array.isArray(value.epistemic.constraints)) errors.push("epistemic policy is invalid");
+    if (!value.decision || !DECISION_STATES.has(value.decision.status)) errors.push("decision status is invalid");
+    if (!value.realization || !REALIZATION_STATES.has(value.realization.status)) errors.push("realization status is invalid");
+    if (!value.delivery || !DELIVERY_STATES.has(value.delivery.status)) errors.push("delivery status is invalid");
+    if (value.delivery?.status === "delivered" && (value.realization?.status !== "realized" || !String(value.realization?.utterance || "").trim())) errors.push("delivered response requires a realized non-empty utterance");
+    if (value.decision?.status === "allow" && !value.content?.semantic) errors.push("allowed response requires semantic content");
+    return { valid: errors.length === 0, errors };
+  }
+
   function validate(value) {
+    if (value?.version === VERSION_2) return validateV2(value);
     const errors = [];
     if (!value || typeof value !== "object" || Array.isArray(value)) {
       return { valid: false, errors: ["plan must be an object"] };
@@ -200,6 +309,17 @@
     const next = clone(plan);
     if (!next || next.schema !== SCHEMA) throw new TypeError("A CommunicativeResponsePlan is required.");
     const text = String(result?.text || "").trim();
+    if (next.version === VERSION_2) {
+      if (!["allow", "clarification-required", "not-applicable"].includes(next.decision?.status)) {
+        throw new Error("Response decision must allow realization before recording it.");
+      }
+      next.realization.status = text ? "realized" : result?.unsupported === true ? "unsupported" : "failed";
+      next.realization.utterance = text || null;
+      next.realization.diagnostics = clone(array(result?.diagnostics));
+      if (result?.structure !== undefined) next.realization.structure = clone(result.structure);
+      if (result?.diagnostics?.length) next.diagnostics.push(...clone(result.diagnostics));
+      return next;
+    }
     next.realization.status = text ? "realized"
       : result?.unsupported === true ? "unsupported" : "failed";
     next.realization.utterance = text || null;
@@ -208,7 +328,30 @@
     return next;
   }
 
+  function recordDecision(plan, decision = {}) {
+    const next = clone(plan);
+    if (!next || next.schema !== SCHEMA || next.version !== VERSION_2) {
+      throw new TypeError("A version 2 CommunicativeResponsePlan is required.");
+    }
+    const value = String(decision.status || "");
+    if (!DECISION_STATES.has(value)) throw new TypeError("Invalid response decision status: " + value);
+    if (value === "allow" && !next.content?.semantic) throw new Error("Cannot allow a response without semantic content.");
+    next.decision = {
+      status: value,
+      reason: decision.reason ? String(decision.reason) : null,
+      assessment: clone(decision.assessment)
+    };
+    return next;
+  }
+
   function recordOutcome(plan, outcome = {}) {
+    if (plan?.version === VERSION_2) {
+      const decision = String(outcome.decision || "");
+      const status = ["answer", "generated", "realize"].includes(decision) ? "allow"
+        : ["request_unverified_consent", "clarification_required"].includes(decision) ? "clarification-required"
+          : ["not-applicable"].includes(decision) ? "not-applicable" : "reject";
+      return recordDecision(plan, { status, reason: outcome.reason, assessment: outcome.epistemicAssessment || null });
+    }
     const next = clone(plan);
     if (!next || next.schema !== SCHEMA) throw new TypeError("A CommunicativeResponsePlan is required.");
     const decision = String(outcome.decision || "");
@@ -230,10 +373,18 @@
     return next;
   }
 
-  function recordDelivery(plan, status = "delivered") {
+  function recordDelivery(plan, status = "delivered", receipt = null) {
     const next = clone(plan);
     if (!next || next.schema !== SCHEMA) throw new TypeError("A CommunicativeResponsePlan is required.");
     if (!DELIVERY_STATES.has(status)) throw new TypeError("Invalid response delivery status: " + status);
+    if (next.version === VERSION_2) {
+      if (status === "delivered" && (next.realization?.status !== "realized" || !String(next.realization?.utterance || "").trim())) {
+        throw new Error("Cannot mark a response delivered before successful non-empty realization.");
+      }
+      next.delivery.status = status;
+      next.delivery.receipt = clone(receipt);
+      return next;
+    }
     next.delivery.status = status;
     next.status = status === "delivered" ? "delivered"
       : status === "failed" ? "delivery-failed" : next.status;
@@ -242,9 +393,14 @@
 
   root.communicativeResponsePlan = Object.freeze({
     schema: SCHEMA,
-    version: VERSION,
+    version: VERSION_2,
+    legacyVersion: VERSION,
     create,
+    createV2,
+    toV2,
     validate,
+    validateV2,
+    recordDecision,
     recordRealization,
     recordOutcome,
     recordDelivery

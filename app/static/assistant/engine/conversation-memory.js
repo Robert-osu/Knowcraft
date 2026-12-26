@@ -1310,8 +1310,19 @@ function bindTaskPrompt(turn, act) {
       const records = [...semanticRecords.values()].map(item => ({
         turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
       }));
-      const ranked = await root.searchDialogueSemantically(query, records);
-      if (!ranked.length) return fallback;
+      // Semantic archive indexing can be substantial on the first run. It must
+      // never hold the live conversation pipeline indefinitely: keep lexical and
+      // recent-turn context as a bounded fallback while the shared index builds.
+      let timeoutId = null;
+      const ranked = await Promise.race([
+        root.searchDialogueSemantically(query, records),
+        new Promise(resolve => {
+          timeoutId = setTimeout(() => resolve(null), 1200);
+        })
+      ]).finally(() => {
+        if (timeoutId !== null) clearTimeout(timeoutId);
+      });
+      if (!ranked || !ranked.length) return fallback;
       const chain = resolveDialogueChains(ranked, records);
       return chain.turnIds.length ? getContext(query, chain.turnIds, chain) : fallback;
     } catch (error) {

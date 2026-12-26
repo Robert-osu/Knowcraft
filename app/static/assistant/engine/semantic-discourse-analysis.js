@@ -150,7 +150,7 @@
             ? {
                 speechAct: "Directive",
                 status: "resolved",
-                source: stopDirective ? "licensed-standalone-stop-directive" : gameDirective ? "licensed-standalone-game-imperative" : "imperative-transitive-construction"
+                source: stopDirective ? "licensed-standalone-stop-directive" : coordinatedDirective ? "coordinated-imperative-action-sequence" : gameDirective ? "licensed-standalone-game-imperative" : "imperative-transitive-construction"
               }
             : markerAct
               ? { speechAct: markerAct, status: "resolved", source: "contextual-discourse-marker",

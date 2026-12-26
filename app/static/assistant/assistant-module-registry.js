@@ -41,7 +41,7 @@
     ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-6-mixed-discourse-completeness", "dialogue"],
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-planner-4-contract-policy-forwarding", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-3-preserve-entity-grammar", "dialogue"],
-    ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-10-status-independent-learning", "dialogue"],
+    ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-11-no-epistemic-admission", "dialogue"],
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-9-response-act-decoupled", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-3-sequence-progress", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-24-knowledge-v2", "dialogue"],

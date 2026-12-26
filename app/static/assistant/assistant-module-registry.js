@@ -55,7 +55,7 @@
     ["logic-language", "engine/logic-language.js?v=logic-language-2", "reasoning"],
     ["confidence", "engine/confidence.js?v=assistant-engine-2", "semantic"],
     ["keyword-search", "engine/keyword-search.js?v=assistant-engine-4", "knowledge"],
-    ["semantic-search", "engine/semantic-search.js?v=semantic-search-19-priority-worker-jobs", "knowledge"],
+    ["semantic-search", "engine/semantic-search.js?v=semantic-search-20-priority-worker-batch-yield", "knowledge"],
     ["syntax-phrase-builder", "engine/syntax-phrase-builder.js?v=numeric-lattice-name-marker-3-bounded-adjunct-expansion", "grammar"],
     ["syntax-question-parser", "engine/syntax-question-parser.js?v=syntax-question-parser-11-purpose-adjunct", "grammar"],
     ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-8-no-static-wh-pronouns", "grammar"],

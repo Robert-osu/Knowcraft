@@ -152,10 +152,8 @@
           const explicitCorrection = /^(?:(?:нет|не так)[, ]+)?(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|точнее|вернее|поправка)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const explicitTopicChange = /^(?:давай сменим тему|сменим тему|перейдем к|перейдём к|другая тема)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const topicReturn = isolatedKnowledgeAnalysis ? null : (conversationMemory?.resolveTopicReturn?.(text) || null);
-          if (topicReturn && !isolatedKnowledgeAnalysis) Object.assign(context, await (
-            conversationMemory?.getContextAsync?.(text)
-            || Promise.resolve(conversationMemory?.getContext?.() || {})
-          ));
+          // dialogueContext was already retrieved once by SemanticCore. Reuse it
+          // here rather than starting a second full-archive semantic search.
           const explicitTopicReturn = Boolean(topicReturn);
           const explicitContinuation = /^(?:продолжай|продолжи|расскажи дальше|что дальше|дальше)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const explicitObjection = /^(?:нет|неверно|неправильно|не так|это не так)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);

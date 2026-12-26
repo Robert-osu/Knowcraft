@@ -453,16 +453,29 @@ test("Комплекс проводит последовательный диа�
     entries: [sourceKnowledgeIndex, sourceKnowledgeA, sourceKnowledgeB]
   };
   const sourceKnowledgeQuestionText = "Расскажи об игровом цикле.";
-  const sourceKnowledgeAnswer = root.factRealizer.buildKnowledgePartsAnswer(
-    sourceKnowledgeQuestionText, sourceKnowledgeIndex, sourceKnowledge
-  );
-  const sourceKnowledgeValidation = root.knowledgeService.validateGeneratedAnswer(
-    sourceKnowledgeAnswer, sourceKnowledge, sourceKnowledgeIndex
-  );
-  assert.equal(sourceKnowledgeValidation.valid, true);
+  assert.equal(root.factRealizer.buildKnowledgePartsAnswer, undefined,
+    "prepared knowledge-parts prose must not be exposed as an answer builder");
   const preparedSourceKnowledgeAnswer = {
-    ...sourceKnowledgeAnswer,
-    validation: { ...sourceKnowledgeAnswer.validation, ...sourceKnowledgeValidation }
+    text: sourceKnowledgeA.knowledgeParts[0].text + " " + sourceKnowledgeB.knowledgeParts[0].text,
+    generated: true,
+    generationMethod: "legacy-prepared-source-prose",
+    questionType: "knowledge-parts",
+    sourceEntryId: sourceKnowledgeIndex.id,
+    answerPlan: {
+      type: "verified-source-knowledge-parts",
+      deferredRealization: true,
+      status: "verified",
+      sourceParts: [
+        { sourceEntryId: sourceKnowledgeA.id, partIndex: 0, text: sourceKnowledgeA.knowledgeParts[0].text },
+        { sourceEntryId: sourceKnowledgeB.id, partIndex: 0, text: sourceKnowledgeB.knowledgeParts[0].text }
+      ]
+    },
+    factProvenance: [
+      sourceKnowledgeA.id + ":knowledgeParts:0",
+      sourceKnowledgeB.id + ":knowledgeParts:0"
+    ],
+    validation: { status: "verified", valid: true },
+    epistemicStatus: "verified"
   };
   const sourceKnowledgeAnalysis = {
     source: { text: sourceKnowledgeQuestionText },

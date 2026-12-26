@@ -1090,6 +1090,7 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
             "method": method,
             "messageId": message_id,
             "recordType": record_type,
+            "sourceRecordedAt": provenance.get("recorded_at"),
             "details": provenance,
         },
         "context": context,

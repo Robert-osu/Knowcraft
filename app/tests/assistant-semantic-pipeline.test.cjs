@@ -585,9 +585,11 @@ test("canonical Assertion v1 read model restores legacy answer shape without mut
   const view = schema.getEntryReadModel(normalized.registry, entry);
   assert.equal(view.facts.name, entry.entity.name);
   assert.equal(view.facts.properties.purpose, "обучение и развитие через практику");
-  assert.equal(view.facts.kind, entry.entity.kind);
-  assert.ok(view.assertionIds["entity.kind"]?.length === 1);
   assert.ok(view.atomicFacts.length > 0);
+  const kindEntry = normalized.entries.find(item => item.id === "concept-rock");
+  const kindView = schema.getEntryReadModel(normalized.registry, kindEntry);
+  assert.equal(kindView.facts.kind, kindEntry.entity.kind);
+  assert.ok(kindView.assertionIds["entity.kind"]?.length === 1);
   assert.ok(view.canonicalAssertions.length > 0);
   assert.ok(view.atomicFacts.every(fact => fact.id && fact.subject && fact.predicate && fact.object));
   assert.ok(view.canonicalAssertions.every(assertion => assertion.provenance.details.entryId === entry.id));

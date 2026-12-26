@@ -106,7 +106,7 @@
     ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-8-social-rule-cache", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
-    ["response-planner", "engine/response-planner.js?v=response-planner-5-status-neutral-deferred-graph", "response"],
+    ["response-planner", "engine/response-planner.js?v=response-planner-6-provenance-gated-entry-answer", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-7-behavior-rules", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=command-executor-goal-plan-5", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-2", "speech"],

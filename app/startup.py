@@ -36,6 +36,7 @@ def initialize_database() -> None:
     Base.metadata.create_all(bind=engine)
     graph_fact_columns = {column["name"] for column in inspect(engine).get_columns("knowledge_graph_facts")}
     graph_evidence_columns = {column["name"] for column in inspect(engine).get_columns("knowledge_graph_evidence")}
+    graph_relation_columns = {column["name"] for column in inspect(engine).get_columns("knowledge_graph_relations")}
     derivation_columns = {
         column["name"] for column in inspect(engine).get_columns("knowledge_graph_derivations")
     }
@@ -47,6 +48,8 @@ def initialize_database() -> None:
             connection.execute(text("ALTER TABLE knowledge_graph_facts ADD COLUMN assertion_json TEXT"))
         if "assertion_id" not in graph_evidence_columns:
             connection.execute(text("ALTER TABLE knowledge_graph_evidence ADD COLUMN assertion_id VARCHAR(36)"))
+        if "assertion_id" not in graph_relation_columns:
+            connection.execute(text("ALTER TABLE knowledge_graph_relations ADD COLUMN assertion_id VARCHAR(36)"))
         if "derived_assertion_id" not in derivation_columns:
             connection.execute(text("ALTER TABLE knowledge_graph_derivations ADD COLUMN derived_assertion_id VARCHAR(36)"))
         if "act" not in dialogue_turn_columns:
@@ -85,6 +88,13 @@ def initialize_database() -> None:
             connection.execute(text("ALTER TABLE knowledge_graph_dependencies ADD COLUMN premise_assertion_id VARCHAR(36)"))
         connection.execute(text(
             "UPDATE knowledge_graph_evidence SET assertion_id = fact_id WHERE assertion_id IS NULL"
+        ))
+        connection.execute(text(
+            "UPDATE knowledge_graph_relations SET assertion_id = (" 
+            "SELECT f.id FROM knowledge_graph_facts f "
+            "WHERE knowledge_graph_relations.logical_key = f.logical_key || ':relation' "
+            "AND f.valid_to IS NULL ORDER BY f.recorded_at DESC LIMIT 1) "
+            "WHERE assertion_id IS NULL"
         ))
         connection.execute(text(
             "UPDATE knowledge_graph_derivations SET derived_assertion_id = derived_fact_id "

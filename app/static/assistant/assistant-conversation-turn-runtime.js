@@ -117,7 +117,9 @@
 
         // Extracted propositions are a separate layer: only valid candidates enter
         // the graph claim inbox, while the full utterance above is always retained.
-        if (!analysis.causalClaim && analysis.message?.meaning?.claims?.length
+        const assertionActs = (analysis.message?.dialogue?.acts || [])
+          .filter(act => act?.type === "assertion" && act.proposition?.complete);
+        if (!analysis.causalClaim && assertionActs.length
           && typeof root.dialogueKnowledge?.submitSemanticClaims === "function") {
           try {
             const storedClaims = await root.dialogueKnowledge.submitSemanticClaims(analysis.message);
@@ -127,7 +129,7 @@
                 status: storedClaims?.submitted
                   ? (storedClaims.queue?.state || "queued") : "not-submitted",
                 submitted: storedClaims?.submitted || 0,
-                extracted: storedClaims?.extracted ?? analysis.message.meaning.claims.length,
+                extracted: storedClaims?.extracted ?? assertionActs.length,
                 eligible: storedClaims?.eligible ?? 0,
                 reason: storedClaims?.reason || null,
                 submissionId: storedClaims?.submissionId || null,

@@ -157,9 +157,18 @@
                 && communicativePlan.content.propositionCoverage?.complete === true
                 && communicativePlan.grounding?.status === "verified"
                 && communicativePlan.contextPolicy?.mayPresentAsFact === true) {
-                const realized = await utterancePlanner?.realizePropositionTree?.(
+                const detailed = await utterancePlanner?.realizePropositionTreeDetailed?.(
                   communicativePlan.content.propositionTree, communicativePlan
                 );
+                const realized = detailed?.realization || null;
+                if (!detailed?.ok) {
+                  const diagnostic = detailed?.diagnostic || {
+                    stage: "proposition-realization",
+                    reason: "detailed-realizer-unavailable"
+                  };
+                  answer.realizationDiagnostic = diagnostic;
+                  console.warn("[Knowcraft assistant] Typed proposition realization failed:", diagnostic);
+                }
                 const expectedFactIds = new Set(
                   communicativePlan.content.propositionCoverage.expectedFactIds || []
                 );

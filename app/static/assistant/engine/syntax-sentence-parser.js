@@ -209,6 +209,186 @@
         return results;
       }
 
+      function coordinatedImperativeReadings(candidateSets, tokens) {
+        const readings = [];
+        for (let index = 0; index < candidateSets.length; index++) {
+          const imperative = candidateSets[index].filter(candidate =>
+            candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+          if (imperative.length > 1) return null;
+          if (imperative.length === 1) readings.push({ index, reading: imperative[0] });
+        }
+        if (readings.length < 2 || readings[0].index !== 0) return null;
+        for (let index = 1; index < readings.length; index++) {
+          const connectorIndex = readings[index].index - 1;
+          const connector = candidateSets[connectorIndex].filter(candidate =>
+            candidate.partOfSpeech === "conjunction"
+            && normalize(candidate.lemma || tokens[connectorIndex]?.normalized
+              || tokens[connectorIndex]?.surface) === "и");
+          if (connector.length !== 1) return null;
+          readings[index].connectorIndex = connectorIndex;
+        }
+        return readings;
+      }
+
+      async function parseCoordinatedImperativeGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options) {
+        if (typeof grammar.mkConjVP !== "function" || typeof grammar.mkImpVP !== "function") return [];
+        const chain = coordinatedImperativeReadings(candidateSets, tokens);
+        if (!chain) return [];
+        const segments = [];
+        for (let memberIndex = 0; memberIndex < chain.length; memberIndex++) {
+          const member = chain[memberIndex];
+          const end = memberIndex + 1 < chain.length ? chain[memberIndex + 1].connectorIndex : tokens.length;
+          const indexes = Array.from({ length: end - member.index }, (_, offset) => member.index + offset)
+            .filter(index => !/^[.!?？！…,:;]+$/u.test(String(tokens[index]?.surface || "")));
+          if (!indexes.length || indexes[0] !== member.index) return [];
+          const segmentTokens = indexes.map(index => tokens[index]);
+          const segmentCandidates = indexes.map(index => candidateSets[index]);
+          const segmentNps = nps.filter(np => indexes.includes(np.start) && indexes.includes(np.end))
+            .map(np => ({
+              ...np,
+              start: indexes.indexOf(np.start),
+              end: indexes.indexOf(np.end),
+              headIndex: indexes.indexOf(np.headIndex)
+            }));
+          const segmentLattice = {
+            ...lattice,
+            tokens: segmentTokens,
+            source: segmentTokens.map(token => token.surface || token.normalized || "").join(" ")
+          };
+          const alternatives = await parseVerbFrames(
+            member.reading, 0, segmentLattice, segmentTokens, segmentCandidates,
+            segmentNps, null, grammar, morphology, options
+          );
+          const complete = alternatives.filter(item => indexes.every((_, localIndex) => item.consumed.has(localIndex)));
+          if (!complete.length) return [];
+          segments.push(complete.slice(0, 8).map(item => ({
+            ...item,
+            globalConsumed: new Set([...item.consumed].map(localIndex => indexes[localIndex])),
+            globalVerbIndex: member.index,
+            reading: member.reading,
+            segmentIndexes: indexes
+          })));
+        }
+        const results = [];
+        const chosen = [];
+        const build = async memberIndex => {
+          if (results.length >= 32) return;
+          if (memberIndex < segments.length) {
+            for (const alternative of segments[memberIndex]) {
+              chosen.push(alternative);
+              await build(memberIndex + 1);
+              chosen.pop();
+              if (results.length >= 32) break;
+            }
+            return;
+          }
+          const ownership = new Set();
+          for (const item of chosen) {
+            for (const index of item.globalConsumed) {
+              if (ownership.has(index)) return;
+              ownership.add(index);
+            }
+          }
+          for (const member of chain) {
+            if (ownership.has(member.connectorIndex)) return;
+            ownership.add(member.connectorIndex);
+          }
+          if (ownership.size !== tokens.length) return;
+          const coordinated = grammar.mkConjVP(chosen.map(item => item.tree), "и");
+          const imperative = coordinated && grammar.mkImpVP(coordinated, {
+            polarity: "positive",
+            number: chosen[0].reading.features?.number || "singular"
+          });
+          if (!imperative) return;
+          const roles = [], verbGroups = [];
+          const findNominalHead = (value, seen = new Set()) => {
+            if (!value || typeof value !== "object" || seen.has(value)) return null;
+            seen.add(value);
+            if (["N", "Pron", "PN"].includes(value.category) && value.lemma) return value.lemma;
+            for (const child of Object.values(value)) {
+              const found = findNominalHead(child, seen);
+              if (found) return found;
+            }
+            return null;
+          };
+          for (const item of chosen) {
+            roles.push({
+              role: "predicate",
+              tokenStart: item.globalVerbIndex,
+              tokenEnd: item.globalVerbIndex,
+              lemma: item.reading.lemma
+            });
+            const groupArguments = [];
+            for (let frameIndex = 0; frameIndex < (item.verb?.complements || []).length; frameIndex++) {
+              const frame = item.verb.complements[frameIndex];
+              if (!frame?.role) continue;
+              const complement = item.tree?.complements?.[frameIndex];
+              const phrase = complement?.category === "PP" ? complement.phrase : complement;
+              const lemma = findNominalHead(phrase);
+              if (!lemma) continue;
+              const headIndex = [...item.globalConsumed].filter(tokenIndex =>
+                candidateSets[tokenIndex]?.some(candidate =>
+                  ["noun", "pronoun"].includes(candidate.partOfSpeech)
+                  && normalize(candidate.lemma) === normalize(lemma)))
+                .sort((left, right) => left - right).pop();
+              if (!Number.isInteger(headIndex)) continue;
+              const role = {
+                role: frame.role,
+                tokenStart: headIndex,
+                tokenEnd: headIndex,
+                lemma,
+                grammaticalCase: frame.case || null,
+                predicateTokenStart: item.globalVerbIndex,
+                predicateLemma: item.reading.lemma
+              };
+              roles.push(role);
+              groupArguments.push(role);
+            }
+            const adverbials = projectAdverbialRoles(item, tokens, candidateSets, grammar, nps)
+              .map(role => ({ ...role, predicateTokenStart: item.globalVerbIndex,
+                predicateLemma: item.reading.lemma }));
+            roles.push(...adverbials);
+            verbGroups.push({
+              lemma: item.reading.lemma,
+              tokenIndex: item.globalVerbIndex,
+              consumedTokenIndexes: [...item.globalConsumed].sort((a, b) => a - b),
+              arguments: groupArguments,
+              adverbials
+            });
+          }
+          const covered = new Set(roles.filter(role => role.role !== "predicate")
+            .flatMap(role => Array.from({ length: role.tokenEnd - role.tokenStart + 1 },
+              (_, offset) => role.tokenStart + offset)));
+          for (const item of chosen) {
+            for (const index of item.globalConsumed) {
+              if (index === item.globalVerbIndex || covered.has(index)) continue;
+              roles.push({
+                role: "complement-or-adverbial",
+                tokenStart: index,
+                tokenEnd: index,
+                predicateTokenStart: item.globalVerbIndex,
+                predicateLemma: item.reading.lemma
+              });
+            }
+          }
+          const surface = await realizeStructure?.(imperative);
+          const consumed = [...ownership].sort((a, b) => a - b);
+          results.push({
+            id: "coordinated-imperative-" + chain.map(item =>
+              item.index + "-" + item.reading.lemma).join("-"),
+            score: Math.round(consumed.length / tokens.length * 1000) / 1000,
+            tree: imperative,
+            surface: surface || null,
+            roles,
+            consumedTokenIndexes: consumed,
+            unconsumedTokenIndexes: [],
+            verbGroups
+          });
+        };
+        await build(0);
+        return results;
+      }
+
       async function parseSingle(lattice, options = {}) {
         if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) {
           return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["invalid-lexical-lattice"] };
@@ -225,6 +405,7 @@
         const whParse=await parseWhQuestion(lattice,candidateSets,nps,grammar,morphology,options);
         if (whParse) return whParse;
         const parses = [];
+        parses.push(...await parseCoordinatedImperativeGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options));
         parses.push(...await parseCoordinatedVerbGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options));
         for (let verbIndex = 0; verbIndex < tokens.length; verbIndex++) {
           for (const reading of candidateSets[verbIndex]) {

@@ -711,14 +711,36 @@ function bindTaskPrompt(turn, act) {
     const value = clean(text), key = normalize(value);
     if (!key || key.length < 5) return;
     facts.delete(key);
+    const sourceTurn = details.sourceTurn || null;
+    const sourceMessage = turns.find(turn => turn.timestamp === sourceTurn) || null;
+    const sourceMessageId = String(details.sourceMessageId || sourceMessage?.id || "").trim()
+      || (sourceTurn !== null ? "dialogue-turn:" + sourceTurn : "dialogue-memory:" + key);
+    const recordedAt = details.sourceRecordedAt || sourceMessage?.createdAt || new Date().toISOString();
     facts.set(key, {
-      text: value, kind, confidence, updatedAt: ++sequence,
+      schema: "knowcraft.dialogue-memory-record",
+      schemaVersion: 1,
+      recordType: "assertion",
+      text: value, kind, confidence: null,
+      extractionConfidence: Number.isFinite(confidence) ? confidence : null,
+      epistemic: { status: "unverified", confidence: null, scope: "user-dialogue-statement" },
+      provenance: {
+        channel: "dialogue",
+        sourceId: sourceMessageId,
+        author: "user",
+        recordedAt,
+        method: "dialogue-memory-extraction",
+        messageId: sourceMessageId,
+        recordType: "assertion"
+      },
+      updatedAt: ++sequence,
       subject: details.subject || "user",
       predicate: details.predicate || kind,
       value: details.value || value,
       polarity: details.polarity || "positive",
       temporalScope: details.temporalScope || "unspecified",
-      sourceTurn: details.sourceTurn || null,
+      sourceTurn,
+      sourceMessageId,
+      sourceRecordedAt: recordedAt,
       references: Array.isArray(details.references) ? details.references : []
     });
     while (facts.size > MAX_FACTS) facts.delete(facts.keys().next().value);
@@ -832,7 +854,18 @@ function bindTaskPrompt(turn, act) {
       occurredOn: parseRelativeDate(when, recordedAt),
       timeExpression: when, sourceText: value, sourceTurn,
       sourceRecordedAt: recordedAt || new Date().toISOString(),
-      source: "user-reported", verification: "not_independently_verified"
+      source: "user-reported", verification: "not_independently_verified",
+      recordType: "assertion",
+      epistemic: { status: "unverified", confidence: null, scope: "user-reported-personal-event" },
+      provenance: {
+        channel: "dialogue",
+        sourceId: String(turns.find(turn => turn.timestamp === sourceTurn)?.id || "dialogue-turn:" + sourceTurn),
+        author: "user",
+        recordedAt: recordedAt || new Date().toISOString(),
+        method: "user-reported-event",
+        messageId: String(turns.find(turn => turn.timestamp === sourceTurn)?.id || "dialogue-turn:" + sourceTurn),
+        recordType: "assertion"
+      }
     };
     const key = [event.eventType, event.action, normalize(event.object), event.occurredOn].join("|");
     personalEvents.set(key, event);
@@ -1005,7 +1038,7 @@ function bindTaskPrompt(turn, act) {
       lastResolvedPrompt: resolvedPrompts[resolvedPrompts.length - 1] || null,
       text: [
         currentTopic ? "Текущая тема: " + currentTopic : "",
-        relevantFacts.length ? "Известные сведения: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
+        relevantFacts.length ? "Непроверенные сведения из диалога (сообщения пользователя, не подтверждённые факты): " + relevantFacts.map(item => "[" + item.kind + "; статус: " + (item.epistemic?.status || "unverified") + "] " + item.text).join(" | ") : "",
         recent.length ? "Последние реплики: " + recent.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text).join(" | ") : "",
         semanticContextText.length ? "Полный семантический контекст диалога: " + semanticContextText.join(" || ") : "",
         activeGoalPlan ? "Текущая цель: " + activeGoalPlan.goal + " (статус: " + activeGoalPlan.status + ")" : "",

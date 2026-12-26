@@ -143,7 +143,7 @@
         getFactRealizer:()=>root.factRealizer
       });
       if (!answerRealization) throw new Error("Knowledge answer realization module is unavailable.");
-      const { realizePlannedAnswer } = answerRealization;
+      const { realizePlannedAnswer, isAuthorizedRealizedUtterance } = answerRealization;
     return Object.freeze({
       buildFactAnswer,
       buildTopicSuggestions,
@@ -153,7 +153,8 @@
       findCountQuestionEntries,
       searchDialogueClaims,
       findAnswer,
-      realizePlannedAnswer
+      realizePlannedAnswer,
+      isAuthorizedRealizedUtterance
     });
   };
 })();

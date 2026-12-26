@@ -3361,9 +3361,11 @@ def create_game_observation(payload: GameObservationCreate, db: Session = Depend
         raise HTTPException(status_code=422, detail="Состояние истощения должно соответствовать остаточной прочности.")
 
     timestamp = payload.observed_at or now_iso()
-    if not isinstance(timestamp, str) or not timestamp.strip() or not re.fullmatch(
-        r"\d{4}-\d{2}-\d{2}T.*", timestamp
-    ):
+    try:
+        observed_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+        if observed_time.tzinfo is None:
+            raise ValueError("timezone is required")
+    except (AttributeError, TypeError, ValueError):
         raise HTTPException(status_code=422, detail="Некорректное время игрового наблюдения.")
 
     logical_key = "game-observation:" + payload.event_id

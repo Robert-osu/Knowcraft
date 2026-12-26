@@ -157,7 +157,21 @@
       const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs.filter(Boolean) : [];
       const concreteRef = refs.find(id => ontologyIndex.byId.get(id)?.type === "entity")
         || refs.find(id => ontologyIndex.byId.has(id)) || entry.id;
-      assertions.push(...assertionsFromLegacyEntry(entry, concreteRef));
+      const entryAssertions = assertionsFromLegacyEntry(entry, concreteRef);
+      assertions.push(...entryAssertions);
+      for (const assertion of entryAssertions) {
+        if (assertion.kind !== "relation") continue;
+        const subject = assertion.arguments.find(argument => argument.role === "subject")?.value;
+        const object = assertion.arguments.find(argument => argument.role === "object")?.value;
+        if (!subject?.id || !object?.id) continue;
+        relations.push({
+          id: "assertion-projection:" + assertion.id,
+          assertionId: assertion.id,
+          from: subject.id, to: object.id, type: assertion.predicate.id,
+          verification: { status: assertion.epistemic.status },
+          source: { assertionId: assertion.id, provenance: clone(assertion.provenance) }
+        });
+      }
       if (entry.facts && typeof entry.facts === "object") {
         const factEntity = {
           id: concreteRef,
@@ -445,8 +459,32 @@
 
   function getEntityFacts(registry, entityId, options = {}) {
     const includeUnverified = options.includeUnverified === true;
-    return (registry?.facts || []).filter(fact =>
-      fact.entityId === entityId && (includeUnverified || fact.verification?.status === "verified")
+    const assertions = (registry?.assertions || []).filter(assertion =>
+      assertion.kind === "attribute" || assertion.kind === "measurement"
+    );
+    const projected = assertions.flatMap(assertion => {
+      const subject = assertion.arguments?.find(argument => argument.role === "subject")?.value;
+      const valueArgument = assertion.arguments?.find(argument => argument.role === "value");
+      const typed = valueArgument?.value;
+      if (subject?.id !== entityId || !typed) return [];
+      const metadata = typed.metadata || {};
+      const key = metadata.key || assertion.predicate.id;
+      const status = assertion.epistemic?.status || "unverified";
+      return [{
+        id: assertion.id, assertionId: assertion.id, entityId, key,
+        value: typed.value, label: metadata.label || key,
+        unit: typed.unit || "", aliases: clone(metadata.aliases || []),
+        verification: { status, confidence: assertion.epistemic?.confidence ?? null },
+        source: { entryId: assertion.provenance?.details?.entryId || null, assertionId: assertion.id },
+        assertion: clone(assertion)
+      }];
+    });
+    const projectedKeys = new Set(projected.map(fact => fact.key));
+    const legacyMetadata = (registry?.facts || []).filter(fact =>
+      fact.entityId === entityId && !projectedKeys.has(fact.key)
+    );
+    return [...projected, ...legacyMetadata].filter(fact =>
+      includeUnverified || fact.verification?.status === "verified"
     );
   }
 
@@ -655,7 +693,7 @@
         kind: "attribute", predicate: { id: "property." + key },
         arguments: [
           { role: "subject", value: { type: "entity_ref", id: entityId } },
-          { role: "value", value: typedValue(value, { key, label: key }) }
+          { role: "value", value: typedValue(value, { key: "properties." + key, label: key }) }
         ],
         epistemic, provenance: assertionSource(entry, entry.id + ":property:" + key),
         context: [], evidenceIds: [], derivationId: null
@@ -670,7 +708,7 @@
         predicate: { id: "property." + key },
         arguments: [
           { role: "subject", value: { type: "entity_ref", id: entityId } },
-          { role: "value", value: typedValue(record.value, { key, label: record.label || key, aliases: record.aliases || [] }, record.unit) }
+          { role: "value", value: typedValue(record.value, { key: "numericProperties." + key, label: record.label || key, aliases: record.aliases || [] }, record.unit) }
         ],
         epistemic, provenance: assertionSource(entry, entry.id + ":numeric:" + key, record),
         context: [], evidenceIds: [], derivationId: null

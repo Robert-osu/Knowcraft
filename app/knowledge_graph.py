@@ -3785,7 +3785,7 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
         ).where(
             GraphRelation.valid_to.is_(None),
             GraphFact.valid_to.is_(None),
-            GraphRelation.status == "verified" if not payload.include_unverified else GraphRelation.status.in_(ALLOWED_STATUSES),
+            GraphFact.status == "verified" if not payload.include_unverified else GraphFact.status.in_(ALLOWED_STATUSES),
             GraphRelation.source_node_id.in_(object_ids),
         )).all()
         object_relations = object_relations[:payload.limit * 12]

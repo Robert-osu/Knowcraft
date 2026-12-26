@@ -358,6 +358,13 @@
         result: { aggregated: true, observations },
         context: { aggregation_window_ms: GAME_OBSERVATION_MAX_WAIT_MS }
       });
+      // Game observations use the same learning-episode contract and archive
+      // as dialogue; activity history remains the operational event log.
+      await root.dialogueKnowledge?.submitObservationEpisode?.(observations, {
+        activityId: activity.id,
+        eventId: "game-observation-batch:" + activity.id,
+        aggregationWindowMs: GAME_OBSERVATION_MAX_WAIT_MS
+      });
       return activity;
     })().catch(error => {
       console.warn("[Knowcraft activity memory] Aggregated observation persistence failed:", error);

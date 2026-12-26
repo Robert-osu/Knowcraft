@@ -18,7 +18,7 @@
     session.promise = awareness.startActivity({
       action_type: "speech-output", initiator: "assistant",
       goal: "Озвучить сформированный ответ Комплекса.",
-      context: { text_length: String(text || "").trim().length,
+      context: { text_length: normalizedText.length,
         dialogue_activity_id: window.KnowcraftAssistant?.conversationMemory?.getCurrentActivityId?.() || null },
       provenance: { channel: "dialogue", source_type: "assistant-speech" }
     }).then(activity => { session.id = activity.id; return activity.id; })
@@ -132,9 +132,14 @@
   }
 
   async function speak(text) {
+    const normalizedText = String(text ?? "").trim();
+    if (!normalizedText) {
+      console.warn("[Knowcraft TTS] Пустой текст пропущен; запрос синтеза не отправлен.");
+      return;
+    }
     stop();
     const current = sequence;
-    speech = startSpeechActivity(text);
+    speech = startSpeechActivity(normalizedText);
     const controller = new AbortController();
     activeController = controller;
     try {
@@ -142,7 +147,7 @@
       const response = await fetch("/api/tts/synthesize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: String(text || "").trim() }),
+        body: JSON.stringify({ text: normalizedText }),
         signal: controller.signal
       });
       if (!response.ok) {

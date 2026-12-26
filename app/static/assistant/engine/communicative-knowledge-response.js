@@ -435,6 +435,8 @@
         }
         const dialogueClaim = result?.dialogueClaim || null;
         const unverified = answer.unverified === true
+          || answer.epistemicStatus === "unverified"
+          || answer.epistemicStatus === "unknown"
           || answer.epistemicStatus === "unverified-dialogue-claim";
         const epistemicCounts = claims.reduce((counts, claim) => {
           const status = claim.epistemicStatus || "unknown";

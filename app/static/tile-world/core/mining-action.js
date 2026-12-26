@@ -129,7 +129,9 @@
         onComplete: typeof onComplete === "function" ? onComplete : null,
         seed: (tileX * 73856093) ^ (tileY * 19349663)
       });
-      if (effects.length > 8) effects.shift();
+      // Effects own completion callbacks used by the mining controller.
+      // Never evict an unfinished effect: its callback would be lost and the
+      // controller could remain in the stopping state indefinitely.
       return hitMineable;
     }
 

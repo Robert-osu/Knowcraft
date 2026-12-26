@@ -25,9 +25,15 @@
       const plan = await root.communicativeContentPlanner?.plan?.(
         analysis, dialogueContext, communicativeKnowledge
       );
+      let responseContract = root.communicativeResponsePlan?.create?.({
+        plan, analysis, context: dialogueContext, route: "discourse"
+      }) || null;
       let realized = plan
         ? await root.utterancePlanner?.realizeCommunicativePlan?.(plan)
         : null;
+      if (responseContract) {
+        responseContract = root.communicativeResponsePlan.recordRealization(responseContract, realized);
+      }
       let dialogueFallback = null;
       if (!realized?.text && analysis?.discourse?.speechAct === "Question") {
         dialogueFallback = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(
@@ -52,6 +58,7 @@
         semanticSpeechAct: analysis?.discourse?.speechAct || null,
         semanticIntent: analysis?.intent || null,
         communicativePlan: plan,
+        communicativeResponseContract: responseContract,
         dialogueResolution: plan?.context?.dialogue || realized?.dialogueResolution || null,
         answerGenerationMethod: realized?.generationMethod || null,
         answer: realized?.text || null,
@@ -76,7 +83,8 @@
           act: plan?.responseAct || null,
           topic: plan?.context?.topic || null,
           socialRuleId: plan?.socialInference?.ruleId || null,
-          socialStepId: plan?.socialInference?.stepId || null
+          socialStepId: plan?.socialInference?.stepId || null,
+          communicativeResponseContract: responseContract
         });
         return;
       }

@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 51;
+  const VERSION = 52;
 
   const semanticDialogueIntents = root.SemanticDialogueIntents;
   if (!semanticDialogueIntents || typeof semanticDialogueIntents.resolve !== "function") {
@@ -74,6 +74,7 @@
   } = semanticParseResolution;
   const semanticSyntaxIntegration = root.SemanticSyntaxIntegration?.create({
     morphologyEngine: root.morphologyEngine,
+    russianGrammar: root.russianGrammar,
     resolveContextualParseAlternatives,
     normalizeCoreRoleAssignment
   });

@@ -63,7 +63,7 @@
     ["syntax-clause-parser", "engine/syntax-clause-parser.js?v=syntax-clause-parser-3-prepositional-wh-readings", "grammar"],
     ["syntax-sentence-parser", "engine/syntax-sentence-parser.js?v=agent-imperative-typed-3", "grammar"],
     ["syntax-parser", "engine/syntax-parser.js?v=numeric-lattice-2", "grammar"],
-    ["semantic-intent-resolver", "engine/semantic-intent-resolver.js?v=7-syntax-owned-agent-arguments", "semantic"],
+    ["semantic-intent-resolver", "engine/semantic-intent-resolver.js?v=8-transitive-game-object-resolution", "semantic"],
     ["semantic-causal-claims", "engine/semantic-causal-claims.js?v=semantic-causal-claims-2", "semantic"],
     ["semantic-parse-resolution", "engine/semantic-parse-resolution.js?v=semantic-parse-resolution-5-coordinated-predicate-signatures", "semantic"],
     ["semantic-lexical-construction", "engine/semantic-lexical-construction.js?v=semantic-lexical-construction-2", "semantic"],

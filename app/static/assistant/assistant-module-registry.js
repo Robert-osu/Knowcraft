@@ -84,7 +84,7 @@
     ["intent-dispatcher", "engine/intent-dispatcher.js?v=compound-actions-3-extensible-action-validation", "routing"],
     ["fact-inference", "engine/fact-inference.js?v=fact-inference-1", "reasoning"],
     ["logic-engine", "engine/logic-engine.js?v=logic-engine-1", "reasoning"],
-    ["knowledge-graph-retrieval", "engine/knowledge-graph-retrieval.js?v=knowledge-graph-retrieval-3-natural-language-query", "knowledge"],
+    ["knowledge-graph-retrieval", "engine/knowledge-graph-retrieval.js?v=knowledge-graph-retrieval-4-skip-redundant-identity-research", "knowledge"],
     ["knowledge-graph-question-intent", "engine/knowledge-graph-question-intent.js?v=knowledge-graph-question-intent-2", "knowledge"],
     ["knowledge-graph-evidence", "engine/knowledge-graph-evidence.js?v=knowledge-graph-evidence-1", "knowledge"],
     ["knowledge-graph-argumentation", "engine/knowledge-graph-argumentation.js?v=knowledge-graph-argumentation-1", "knowledge"],

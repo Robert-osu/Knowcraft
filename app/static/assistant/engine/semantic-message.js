@@ -3,7 +3,7 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const SCHEMA = "knowcraft.semantic-message";
-  const VERSION = 2;
+  const VERSION = 3;
   const MODES = new Set(["information", "conversation", "action", "unknown"]);
 
   function clone(value) {
@@ -94,6 +94,12 @@
         margin: Number.isFinite(interpretation.margin) ? interpretation.margin : null,
         method: nullableText(interpretation.method),
         alternatives: clone(arrayOrEmpty(interpretation.alternatives))
+      },
+      dialogue: {
+        acts: clone(arrayOrEmpty(input.dialogue?.acts)).map(act => ({
+          ...objectOrEmpty(act),
+          provenance: clone(objectOrEmpty(act).provenance || provenance)
+        }))
       },
       meaning: {
         entities: clone(arrayOrEmpty(meaning.entities)),
@@ -224,6 +230,22 @@
       }
       if (!Array.isArray(message.interpretation.alternatives)) {
         errors.push("interpretation.alternatives must be an array");
+      }
+    }
+    if (!message.dialogue || typeof message.dialogue !== "object" || Array.isArray(message.dialogue)) {
+      errors.push("dialogue must be an object");
+    } else {
+      if (!Array.isArray(message.dialogue.acts)) errors.push("dialogue.acts must be an array");
+      for (const [index, act] of (Array.isArray(message.dialogue.acts) ? message.dialogue.acts : []).entries()) {
+        if (!act || typeof act !== "object" || Array.isArray(act)) {
+          errors.push("dialogue.acts[" + index + "] must be an object");
+          continue;
+        }
+        if (typeof act.type !== "string" || !act.type) errors.push("dialogue.acts[" + index + "].type must be a non-empty string");
+        if (typeof act.text !== "string" || !act.text.trim()) errors.push("dialogue.acts[" + index + "].text must be a non-empty corrected string");
+        if (!act.provenance || typeof act.provenance !== "object" || Array.isArray(act.provenance)) {
+          errors.push("dialogue.acts[" + index + "].provenance must be an object");
+        }
       }
     }
     if (!message.meaning || typeof message.meaning !== "object") {

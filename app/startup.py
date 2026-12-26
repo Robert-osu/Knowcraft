@@ -92,7 +92,7 @@ def initialize_database() -> None:
         connection.execute(text(
             "UPDATE knowledge_graph_relations SET assertion_id = (" 
             "SELECT f.id FROM knowledge_graph_facts f "
-            "WHERE knowledge_graph_relations.logical_key = f.logical_key || ':relation' "
+            "WHERE knowledge_graph_relations.logical_key = f.logical_key || char(58) || 'relation' "
             "AND f.valid_to IS NULL ORDER BY f.recorded_at DESC LIMIT 1) "
             "WHERE assertion_id IS NULL"
         ))

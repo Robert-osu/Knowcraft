@@ -133,7 +133,9 @@
               for(const reading of candidateSets[verbIndex]){
                 if(!finiteVerbReading(reading))continue;
                 const verb=await buildVerb(reading.lemma,grammar,morphology,reading.features);
-                const frames=verb?.complements||[];
+                const frameVerbs=verb?[verb,...(verb.alternatives||[])]:[];
+                for(const frameVerb of frameVerbs){
+                const frames=frameVerb.complements||[];
                 const gapIndex=frames.findIndex(frame=>
                   frame.case===whCase&&grammar.matchesVerbComplementFrame(frame,placeholderNP,prepText)
                 );
@@ -169,7 +171,7 @@
                     const assignment=assignments[assignmentIndex],consumed=new Set(assignment.consumed);
                     for(let index=subject.start;index<=subject.end;index++)consumed.add(index);
                     const features={tense:reading.features?.tense||"present",mood:"indicative",polarity:"positive",...(reading.features?.aspect?{aspect:reading.features.aspect}:{})};
-                    const vp=grammar.mkVP(verb,assignment.trees,{features});
+                    const vp=grammar.mkVP(frameVerb,assignment.trees,{features});
                     const slash=vp&&grammar.mkVPSlashPrep(vp,prep);
                     const clauseSlash=slash&&grammar.mkSlashVP(subject.tree,slash);
                     const question=clauseSlash&&grammar.mkQuestSlash(interrogative,clauseSlash);
@@ -190,6 +192,7 @@
                           &&(index<subject.start||index>subject.end)).map(index=>({role:"explicit-complement",tokenStart:index,tokenEnd:index}))],
                       consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed});
                   }
+                }
                 }
               }
             }

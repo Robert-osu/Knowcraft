@@ -33,13 +33,17 @@ test("валентность имеет один канонический ист
 
 test("каждая глагольная лексема имеет явный статус валентности в каноническом лексиконе", () => {
   const unresolved = morphologyVerbs
-    .filter(entry => !valencyByLemma.has(entry.lemma))
+    .filter(entry => {
+      const record = valencyByLemma.get(entry.lemma);
+      return !record || !(record.status === "unknown"
+        || (record.category && Array.isArray(record.complements)));
+    })
     .map(entry => entry.lemma);
 
   assert.deepEqual(
     unresolved,
     [],
-    "Отсутствие frame нельзя трактовать как непереходность: добавьте frame V либо явную запись unknown в канонический лексикон"
+    "Для каждой глагольной лексемы нужна каноническая запись: известный frame (включая V) либо явный status=unknown"
   );
 });
 
@@ -88,6 +92,16 @@ test("отсутствующая valency не превращается в нея
   );
 });
 
+test("вопросительный парсер перебирает альтернативные frames глагола", () => {
+  const source = readSource("engine/syntax-question-parser.js");
+
+  assert.match(
+    source,
+    /verb\\.alternatives|resolveVerbFrames|getVerbFrames/,
+    "Wh-разбор должен использовать общий список primary + alternative frames, а не только основной category/complements"
+  );
+});
+
 test("wh-комплемент V2 определяется падежом frame, а не только винительным падежом", () => {
   const source = readSource("engine/syntax-question-parser.js");
 
@@ -125,7 +139,8 @@ test("передать не имеет конфликтующей второй �
   ];
   const hasRecipientAndTheme = frames.some(frame => frame.category === "V3"
     && frame.complements?.some(item => item.case === "dative" && item.role === "recipient")
-    && frame.complements?.some(item => item.case === "accusative" && item.role === "theme"));
+    && frame.complements?.some(item => item.case === "accusative"
+      && ["theme", "object"].includes(item.role)));
 
   assert.ok(hasRecipientAndTheme,
     "Канонический V3 frame передать должен различать получателя (дательный) и тему/объект (винительный)");

@@ -55,10 +55,10 @@
 
     // Grammar owns NP structure and agreement. The task contract only
     // constrains the resulting case and preposition; it does not parse words.
-    async function buildNounCandidates(tokens, expected) {
+    async function buildNounCandidates(tokens, expected, sharedPreposition = null) {
       const parser = window.KnowcraftAssistant?.syntaxParser;
       if (typeof parser?.parseNominalFragment !== "function") return [];
-      const phrases = await parser.parseNominalFragment(tokens);
+      const phrases = await parser.parseNominalFragment(tokens, { sharedPreposition });
       const allowed = expected?.prepositions || expected?.allowedPrepositions;
       return phrases.filter(item =>
         (!expected?.grammaticalCase || item.grammaticalCase === expected.grammaticalCase)
@@ -142,9 +142,18 @@
           if (invalidList) groups.length = 0;
         }
         const checkedGroups = [];
-        for (const group of groups) {
-          const candidates = await buildNounCandidates(group, expected);
-          checkedGroups.push(await resolveArgumentConstraint(pendingTask, expected, candidates));
+        let sharedPreposition = null;
+        for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+          const group = groups[groupIndex];
+          const candidates = await buildNounCandidates(group, expected, sharedPreposition);
+          const checked = await resolveArgumentConstraint(pendingTask, expected, candidates);
+          checkedGroups.push(checked);
+          if (groupIndex === 0) {
+            const prepositions = [...new Set(checked
+              .filter(item => ["compatible", "not-constrained"].includes(item.compatibility.status))
+              .map(item => item.phrase?.preposition).filter(Boolean))];
+            if (prepositions.length === 1) sharedPreposition = prepositions[0];
+          }
         }
         const checkedCandidates = checkedGroups.flat();
         const selectedGroups = checkedGroups.map(items => {
@@ -169,7 +178,34 @@
           return distinct.size === 1 ? [...distinct.values()][0] : null;
         });
         let suppliedArgument = explicitValue;
-        if (!suppliedArgument && selectedGroups.length && selectedGroups.every(Boolean)) {
+        let coordinatedPhrase = null;
+        if (!suppliedArgument && expected?.multiple && selectedGroups.length > 1
+          && selectedGroups.every(Boolean)) {
+          const grammar = window.KnowcraftAssistant?.russianGrammar;
+          const members = selectedGroups.map(item => item.phrase?.tree).filter(Boolean);
+          const coordinatedNP = members.length === selectedGroups.length
+            ? grammar?.mkConjNP?.(members, "и") : null;
+          if (coordinatedNP) {
+            const preposition = selectedGroups[0].phrase?.preposition || null;
+            const ppPrep = preposition ? grammar.mkPrep?.(preposition, coordinatedNP.grammaticalCase) : null;
+            const ppTree = preposition ? (ppPrep && grammar.mkPP?.(ppPrep, coordinatedNP)) : null;
+            if (!preposition || ppTree) {
+              coordinatedPhrase = {
+                category: preposition ? "PP" : "NP",
+                conjunction: "и",
+                preposition,
+                tree: coordinatedNP,
+                ppTree,
+                members: selectedGroups.map(item => item.phrase),
+                sourceSpan: groups[0][0]?.span && groups[groups.length - 1].at(-1)?.span
+                  ? { start: groups[0][0].span.start, end: groups[groups.length - 1].at(-1).span.end }
+                  : null
+              };
+            }
+          }
+        }
+        if (!suppliedArgument && selectedGroups.length && selectedGroups.every(Boolean)
+          && (selectedGroups.length === 1 || !expected?.multiple || coordinatedPhrase)) {
           const values = selectedGroups.map(({ token, candidate, compatibility, phrase }) => ({
             value: {
               lemma: candidate.lemma,
@@ -191,6 +227,7 @@
             semanticCompatibility: expected.multiple
               ? { status: "compatible", members: values.map(item => item.semanticCompatibility) }
               : single.semanticCompatibility,
+            ...(coordinatedPhrase ? { phrase: coordinatedPhrase } : {}),
             provenance: { origin: "conversation", speaker: "user", turnId: options.turnId || null, status: "user-provided" }
           };
         }

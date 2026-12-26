@@ -1052,6 +1052,11 @@ function bindTaskPrompt(turn, act) {
       }));
       const activeRevision = revisionHistory.length
         ? revisionHistory[revisionHistory.length - 1] : null;
+      const targetRevisionHistory = getRevisionHistory(item.turnId).map((entry, index, history) => ({
+        ...entry, status: index === history.length - 1 ? "active" : "superseded"
+      }));
+      const activeTargetRevision = targetRevisionHistory.length
+        ? targetRevisionHistory[targetRevisionHistory.length - 1] : null;
       const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts
         : Array.isArray(record.learning?.dialogueActs) ? record.learning.dialogueActs : [];
       return {
@@ -1063,6 +1068,8 @@ function bindTaskPrompt(turn, act) {
         revision: revision ? JSON.parse(JSON.stringify(revision)) : null,
         revisionHistory,
         activeRevision,
+        targetRevisionHistory,
+        activeTargetRevision,
         isActiveRevision: Boolean(revision && activeRevision?.id === revision.id),
         text: cleanTurnText(record.source?.text || message.source?.text || record.learning?.text || "", "user"),
         speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || record.learning?.speechAct || null,
@@ -1262,6 +1269,8 @@ function bindTaskPrompt(turn, act) {
           entry.kind + "=" + JSON.stringify(entry.content).slice(0, 500)).join("; ") : "",
         dialogueChain?.matches?.some(match => match.turnId === item.turnId)
           ? "Связь в цепочке диалога: " + (dialogueChain.matches.find(match => match.turnId === item.turnId)?.type || "related") : "",
+        item.activeTargetRevision?.correctedText
+          ? "Актуальное исправленное понимание реплики " + item.turnId + ": " + item.activeTargetRevision.correctedText : "",
         item.revision ? "Исправление контекста: " + (item.isActiveRevision ? "актуальное" : "историческое")
           + "; относится к реплике " + (item.revision.targetTurnId || "без установленной связи")
           + (item.revision.targetText ? "; исходный контекст: " + item.revision.targetText : "")
@@ -1454,12 +1463,18 @@ function bindTaskPrompt(turn, act) {
       item.text || item.entities?.length || item.semanticRoles?.length
     );
     if (latestSemantic) {
+      const activeCorrection = latestSemantic.activeTargetRevision
+        ? (context.semanticHistory || []).find(item =>
+            item.turnId === latestSemantic.activeTargetRevision.sourceRecordId) : null;
+      const referentRecord = activeCorrection
+        && (activeCorrection.entities?.length || activeCorrection.semanticRoles?.length)
+        ? activeCorrection : latestSemantic;
       const candidates = new Map();
-      for (const item of latestSemantic.entities || []) {
+      for (const item of referentRecord.entities || []) {
         if (!item.name || item.type === "event-predicate") continue;
         candidates.set(normalize(item.name), item.name);
       }
-      for (const role of latestSemantic.semanticRoles || []) {
+      for (const role of referentRecord.semanticRoles || []) {
         if (!role.lemma || role.role === "predicate") continue;
         candidates.set(normalize(role.lemma), role.lemma);
       }
@@ -1469,7 +1484,7 @@ function bindTaskPrompt(turn, act) {
           ...context,
           resolvedReference: {
             entity: names[0], source: "semantic-dialogue-record",
-            sourceTurn: latestSemantic.turnId || null
+            sourceTurn: referentRecord.turnId || latestSemantic.turnId || null
           },
           unresolvedReferences: []
         };

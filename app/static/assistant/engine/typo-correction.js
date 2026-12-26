@@ -208,7 +208,6 @@
           const ranked = rankCandidates(word, candidates, dictionary, context);
           if (!ranked.length) continue;
 
-          const originalIsKnown = dictionary.frequencies.has(word);
           for (let candidateIndex = 0;
                candidateIndex < Math.min(MAX_BEAM_CANDIDATES, ranked.length);
                candidateIndex += 1) {

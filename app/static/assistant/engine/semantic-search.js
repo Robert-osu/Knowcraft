@@ -2,7 +2,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const WORKER_URL = "/static/assistant/engine/embedding-worker.js?v=embedding-worker-1";
+  const WORKER_URL = "/static/assistant/engine/embedding-worker.js?v=embedding-worker-2";
   let worker = null;
   let nextRequestId = 0;
   const pending = new Map();
@@ -21,17 +21,28 @@
     worker = new Worker(WORKER_URL, { type: "module", name: "knowcraft-assistant-embedding" });
     root.__embeddingWorkerStartupStartedAt = workerStartedAt;
     worker.onmessage = event => {
-      const { id, vectors, error, diagnostics } = event.data || {};
+      const payload = event.data || {};
+      if (payload.type === "ready") {
+        const startedAt = root.__embeddingWorkerStartupStartedAt;
+        if (Number.isFinite(startedAt)) {
+          const previous = root.__lastEmbeddingDiagnostics || {};
+          root.__lastEmbeddingDiagnostics = {
+            ...previous,
+            workerStartupMs: Number(previous.workerStartupMs || 0)
+              + Math.max(0, performance.now() - startedAt)
+          };
+        }
+        root.__embeddingWorkerStartupStartedAt = null;
+        return;
+      }
+      const { id, vectors, error, diagnostics } = payload;
       const request = pending.get(id);
       if (!request) return;
       pending.delete(id);
       if (diagnostics) {
         const previous = root.__lastEmbeddingDiagnostics || {};
-        const workerStartupMs = Number.isFinite(root.__embeddingWorkerStartupStartedAt)
-          ? Math.max(0, performance.now() - root.__embeddingWorkerStartupStartedAt) : 0;
-        root.__embeddingWorkerStartupStartedAt = null;
         root.__lastEmbeddingDiagnostics = {
-          workerStartupMs: Number(previous.workerStartupMs || 0) + workerStartupMs,
+          workerStartupMs: Number(previous.workerStartupMs || 0),
           mainThreadRoundTripMs: Number(previous.mainThreadRoundTripMs || 0)
             + Math.max(0, performance.now() - Number(request.sentAt || performance.now())),
           requestCount: Number(previous.requestCount || 0) + 1,

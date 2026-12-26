@@ -70,27 +70,74 @@
       }
     }, { label: "остановка текущего действия", minimumCertainty: "high" });
 
-    const labels = {
-      mine: "добыча ближайшего ресурса",
-      move_to: "перемещение к координатам",
-      go_to_location: "переход к сохранённой точке",
-      save_location: "сохранение текущей точки"
-    };
-    for (const action of Object.keys(labels)) {
-      intentDispatcher.register(action, (intent, context) => commandExecutor.execute(
-        { action, args: intent.execution?.args || {} },
-        browserWindow.KnowcraftGameAgent,
-        context.requestId,
-        {
-          compoundPart: Boolean(context.compoundPart),
-          sequenceId: context.sequenceId || null,
-          sequenceIndex: Number.isInteger(context.sequenceIndex) ? context.sequenceIndex : null,
-          sequenceLength: Number.isInteger(context.sequenceLength) ? context.sequenceLength : null,
-          goalPlanId: context.goalPlanId || null,
-          isCurrentRequest: context.isCurrentRequest,
-          planResponse: outcome => planActionOutcome(intent, context, outcome)
-        }
-      ), { label: labels[action], minimumCertainty: "high" });
+    function registerAction(definition) {
+      if (!definition || typeof definition.id !== "string" || !definition.id.trim()
+        || typeof definition.execute !== "function"
+        || typeof definition.validateArguments !== "function") {
+        throw new TypeError("An action requires id, execute and validateArguments.");
+      }
+      const id = definition.id.trim();
+      return intentDispatcher.register(id, (intent, context) => definition.execute({
+        intent,
+        args: intent.execution?.args || {},
+        context,
+        gameAgent: browserWindow.KnowcraftGameAgent,
+        commandExecutor,
+        respond,
+        planOutcome: outcome => planActionOutcome(intent, context, outcome)
+      }), {
+        label: definition.label || id,
+        minimumCertainty: definition.minimumCertainty || "high",
+        validateArguments: definition.validateArguments,
+        sequenceAllowed: definition.sequenceAllowed !== false
+      });
+    }
+
+    assistant.registerAction = registerAction;
+
+    const gameActions = [
+      {
+        id: "mine",
+        label: "добыча ближайшего ресурса",
+        validateArguments: args => Array.isArray(args.types) && args.types.length > 0
+          && args.types.every(type => type === "crystal" || type === "rock")
+      },
+      {
+        id: "move_to",
+        label: "перемещение к координатам",
+        validateArguments: args => Number.isSafeInteger(args.x) && Number.isSafeInteger(args.y)
+      },
+      {
+        id: "go_to_location",
+        label: "переход к сохранённой точке",
+        validateArguments: args => typeof args.name === "string" && Boolean(args.name.trim())
+      },
+      {
+        id: "save_location",
+        label: "сохранение текущей точки",
+        validateArguments: args => typeof args.name === "string" && Boolean(args.name.trim())
+      }
+    ];
+
+    for (const definition of gameActions) {
+      registerAction({
+        ...definition,
+        execute: ({ intent, args, context, gameAgent, planOutcome }) =>
+          commandExecutor.execute(
+            { action: intent.action, args },
+            gameAgent,
+            context.requestId,
+            {
+              compoundPart: Boolean(context.compoundPart),
+              sequenceId: context.sequenceId || null,
+              sequenceIndex: Number.isInteger(context.sequenceIndex) ? context.sequenceIndex : null,
+              sequenceLength: Number.isInteger(context.sequenceLength) ? context.sequenceLength : null,
+              goalPlanId: context.goalPlanId || null,
+              isCurrentRequest: context.isCurrentRequest,
+              planResponse: planOutcome
+            }
+          )
+      });
     }
     return commandExecutor;
   };

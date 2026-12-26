@@ -41,7 +41,7 @@
     const channel = source.provenance?.channel
       || (["game", "game-observation", "game_observation"].includes(origin) ? "game_observation"
         : ["knowledge-base", "preloaded-knowledge", "preloaded_knowledge"].includes(origin) ? "preloaded_knowledge"
-          : "dialogue");
+          : ["conversation", "dialogue"].includes(origin) ? "dialogue" : null);
     const provenance = {
       channel,
       sourceId: nullableText(source.provenance?.sourceId) || turnId || nullableText(input.id),

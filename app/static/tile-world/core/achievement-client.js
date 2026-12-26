@@ -2,6 +2,7 @@
   "use strict";
 
   const endpoint = "/api/game/achievements/events";
+  const observationEndpoint = "/api/knowledge-graph/game-observations";
   let queue = Promise.resolve();
 
   async function send(detail) {
@@ -20,12 +21,38 @@
     return result;
   }
 
+  async function sendObservation(data) {
+    const response = await fetch(observationEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        event_id: data.eventId,
+        world_session_id: data.worldSessionId,
+        tile_x: data.tileX,
+        tile_y: data.tileY,
+        resource_id: data.resourceId,
+        hit_points_remaining: data.hitPointsRemaining,
+        max_hit_points: data.maxHitPoints,
+        damage_dealt: data.damageDealt,
+        depleted: data.depleted,
+        observed_at: data.observedAt
+      })
+    });
+    if (!response.ok) throw new Error("Не удалось сохранить наблюдение игрового мира");
+    return response.json();
+  }
+
   const gameEvents = window.KnowcraftTileWorld?.GameEvents;
   if (!gameEvents) throw new Error("GameEvents must be loaded before AchievementClient");
 
   gameEvents.on("rock_hit", detail => {
     queue = queue.then(() => send({ event: detail.event, amount: detail.amount }))
       .catch(error => console.error("[Knowcraft achievements]", error));
+    if (detail.data?.eventId && detail.data?.worldSessionId) {
+      sendObservation(detail.data).catch(error =>
+        console.error("[Knowcraft game observations]", error)
+      );
+    }
   });
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

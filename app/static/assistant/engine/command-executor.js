@@ -86,9 +86,7 @@
       const contract = responsePlan.communicativeResponseContract;
       const generated = contract
         ? await root.utterancePlanner?.realizeResponseContract?.(contract)
-        : responsePlan.communicativePlan
-          ? await root.utterancePlanner?.realizeCommunicativePlan?.(responsePlan.communicativePlan)
-          : null;
+        : null;
       return {
         text: generated?.text || "",
         responseContract: generated?.responseContract || contract || null

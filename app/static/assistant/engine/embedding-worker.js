@@ -11,6 +11,7 @@ let tokenizerPromise = null;
 let sessionPromise = null;
 const taskQueue = [];
 let queueRunning = false;
+let activeTask = null;
 const PRIORITY = { background: 0, interactive: 10 };
 
 function loadRuntime(metrics) {
@@ -137,6 +138,7 @@ function scheduleNextTask() {
         right.priority - left.priority || left.sequence - right.sequence
       );
       const task = taskQueue.shift();
+      activeTask = task;
       try {
         if (!task.started) {
           task.started = true;
@@ -145,6 +147,11 @@ function scheduleNextTask() {
         const batch = task.texts.slice(task.offset, task.offset + BATCH_SIZE);
         task.vectors.push(...await embedBatch(batch, task.prefix, task.metrics));
         task.offset += batch.length;
+        if (task.cancelled) {
+          self.postMessage({ id: task.id, cancelled: true });
+          activeTask = null;
+          continue;
+        }
         if (task.offset < task.texts.length) {
           taskQueue.push(task);
           // Yield to the worker event loop so newly arrived interactive work
@@ -162,6 +169,11 @@ function scheduleNextTask() {
           }
         });
       } catch (error) {
+        if (task.cancelled) {
+          self.postMessage({ id: task.id, cancelled: true });
+          activeTask = null;
+          continue;
+        }
         self.postMessage({
           id: task.id,
           error: error?.message || "Ошибка фонового семантического анализа.",
@@ -171,6 +183,7 @@ function scheduleNextTask() {
             priority: task.priorityName
           }
         });
+        activeTask = null;
       }
     }
   })().finally(() => {
@@ -180,7 +193,19 @@ function scheduleNextTask() {
 }
 
 self.onmessage = event => {
-  const { id, texts, prefix, priority, taskType } = event.data || {};
+  const payload = event.data || {};
+  if (payload.type === "cancel") {
+    const id = payload.id;
+    const queuedIndex = taskQueue.findIndex(task => task.id === id);
+    if (queuedIndex >= 0) {
+      taskQueue.splice(queuedIndex, 1);
+      self.postMessage({ id, cancelled: true });
+    } else if (activeTask?.id === id) {
+      activeTask.cancelled = true;
+    }
+    return;
+  }
+  const { id, texts, prefix, priority, taskType } = payload;
   if (!Number.isInteger(id) || !Array.isArray(texts)) return;
   if (!texts.length) {
     self.postMessage({ id, vectors: [], diagnostics: {

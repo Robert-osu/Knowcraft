@@ -153,17 +153,29 @@
             }
         
             if (plan.type === "logical-proof") {
+              const treePolicy = communicativePlan?.contextPolicy || {};
+              const canRealizeQualifiedTree = treePolicy.mayPresentAsFact === false
+                && treePolicy.requiresUncertaintyFraming === true;
               if (communicativePlan?.content?.propositionTree?.kind
                 && communicativePlan.content.propositionCoverage?.complete === true
                 && communicativePlan.grounding?.status === "verified"
-                && communicativePlan.contextPolicy?.mayPresentAsFact === true) {
+                && (treePolicy.mayPresentAsFact === true || canRealizeQualifiedTree)) {
                 const realizationStartedAt = typeof timingContext.monotonicNow === "function"
                   ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
                 let detailed;
                 try {
-                  detailed = await utterancePlanner?.realizePropositionTreeDetailed?.(
-                    communicativePlan.content.propositionTree, communicativePlan
-                  );
+                  if (treePolicy.mayPresentAsFact === true) {
+                    detailed = await utterancePlanner?.realizePropositionTreeDetailed?.(
+                      communicativePlan.content.propositionTree, communicativePlan
+                    );
+                  } else {
+                    const qualified = await utterancePlanner?.realizeCommunicativePlan?.(
+                      communicativePlan
+                    );
+                    detailed = qualified
+                      ? { ok: true, realization: qualified }
+                      : { ok: false, diagnostic: { stage: "qualified-proposition-realization", reason: "policy-aware-realizer-returned-no-utterance" } };
+                  }
                 } finally {
                   if (typeof timingContext.recordStageTiming === "function") {
                     timingContext.recordStageTiming("gfRglPropositionRealization", realizationStartedAt);
@@ -194,13 +206,20 @@
                   && realizedFactIds.every(id => expectedFactIds.has(id))) {
                   return {
                     ...realized,
-                    generationMethod: "post-plan-gf-rgl-verified-proposition-realization",
+                    generationMethod: treePolicy.mayPresentAsFact === true
+                      ? "post-plan-gf-rgl-verified-proposition-realization"
+                      : "post-plan-gf-rgl-qualified-proposition-realization",
                     questionType: answer.questionType || "logical-proof",
+                    epistemicStatus: treePolicy.mayPresentAsFact === true
+                      ? "verified" : communicativePlan.content?.epistemicStatus || "unknown",
                     factProvenance: [...new Set(realizedFactIds)],
                     answerPlan: { ...plan, deferredRealization: false },
                     validation: {
-                      status: "verified",
-                      reason: "typed-propositions-realized-from-verified-proof-facts",
+                      status: treePolicy.mayPresentAsFact === true
+                        ? "verified" : "typed-syntax-realized",
+                      reason: treePolicy.mayPresentAsFact === true
+                        ? "typed-propositions-realized-from-verified-proof-facts"
+                        : "complete-proposition-tree-realized-with-explicit-uncertainty-framing",
                       checkedAssertions: realizedFactIds.length
                     }
                   };
@@ -216,6 +235,10 @@
               const expectedInferenceIds = (Array.isArray(thought?.inferences) ? thought.inferences : [])
                 .filter(item => item.status === "hypothesis")
                 .map(item => item.id);
+              const proofChildren = Array.isArray(plan.proofTree?.children) ? plan.proofTree.children : [];
+              const independentFactComposition = plan.proofTree?.type === "and"
+                && proofChildren.length > 0
+                && proofChildren.every(item => item?.type === "atom");
               const verifiedThought = communicativePlan.grounding?.status === "verified"
                 && communicativePlan.contextPolicy?.mayPresentAsFact === true
                 && thoughtParts.every(part => part.epistemicStatus === "verified");
@@ -226,7 +249,8 @@
               const qualifiedThought = communicativePlan.contextPolicy?.mayPresentAsFact === false
                 && communicativePlan.contextPolicy?.requiresUncertaintyFraming === true
                 && thoughtParts.every(part => qualifiedStatuses.has(part.epistemicStatus));
-              if (["fact-grounded", "proof-grounded"].includes(thought?.status)
+              if (independentFactComposition
+                && ["fact-grounded", "proof-grounded"].includes(thought?.status)
                 && thoughtParts.length > 0
                 && discourseSegments.length === thoughtParts.length
                 && expectedThoughtFactIds.length > 0

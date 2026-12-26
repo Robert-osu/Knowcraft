@@ -234,7 +234,7 @@
       intent, execution, context
     ) || null;
     const semanticMessage = context.semanticMessage || null;
-    const responseContract = root.communicativeResponsePlan?.create?.({
+    const responseContract = root.communicativeResponsePlan?.createV2?.({
       plan: communicativePlan,
       analysis: {
         message: semanticMessage,
@@ -245,13 +245,17 @@
       context,
       route: "action"
     }) || null;
+    const decidedContract = responseContract
+      ? root.communicativeResponsePlan.recordDecision(responseContract, {
+        status: "allow", reason: "runtime-action-accepted"
+      }) : null;
     return {
       decision: execution.alreadyActive === true ? "report_existing_action" : "acknowledge_action",
       act: execution.alreadyActive === true ? "report-action-status" : "acknowledge-command",
       action: intent?.action || null,
       taskId: execution.task?.taskId ?? null,
       communicativePlan,
-      communicativeResponseContract: responseContract
+      communicativeResponseContract: decidedContract
     };
   }
 

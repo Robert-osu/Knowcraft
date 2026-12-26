@@ -21,7 +21,7 @@
       || typeof projectAdverbialRoles !== "function" || typeof projectInterrogativeAdverbRole !== "function") {
       throw new Error("Syntax question parser dependencies are incomplete.");
     }
-      async function parseWhQuestion(lattice, candidateSets, nps, grammar, morphology, options = {}) {
+      const parseWhQuestion = async (lattice, candidateSets, nps, grammar, morphology, options = {}) => {
         const tokens = lattice.tokens, first = normalize(tokens[0]?.normalized || tokens[0]?.surface);
         const questionMark = /[?？]\s*$/u.test(lattice.source || "");
         // A leading wh-expression licenses an interrogative clause even when
@@ -509,7 +509,7 @@
         }
     
         return null;
-      }
+      };
     return Object.freeze({ parseWhQuestion });
   }
   root.SyntaxQuestionParser = Object.freeze({ create: createSyntaxQuestionParser });

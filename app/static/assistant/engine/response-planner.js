@@ -122,6 +122,25 @@
       }, options);
     }
 
+    const graphAssertionIds = uniqueIds((answer.answerPlan?.assertions || [])
+      .map(assertion => assertion?.factId));
+    const deferredGraphComposition = answer.answerPlan?.type === "logical-proof"
+      && answer.answerPlan?.deferredRealization === true
+      && answer.answerPlan?.realizationMode === "fact-composition"
+      && Boolean(answer.answerPlan?.proofTree)
+      && graphAssertionIds.length > 0
+      && graphAssertionIds.every(id => uniqueIds(answer.factProvenance).includes(id));
+    if (evidence.decision === "answer" && deferredGraphComposition && !answerText) {
+      return attachContentPlan({
+        decision: "realize",
+        answerText: "",
+        reason: "source-attributed-graph-composition-ready-for-realization",
+        epistemicStatus: "source-attributed",
+        provenance: graphAssertionIds,
+        epistemicAssessment: epistemic
+      }, options);
+    }
+
     const deferredVerifiedEntry = answer.answerPlan?.type === "verified-entry"
       && answer.answerPlan?.deferredRealization === true
       && result?.entry?.verification?.status === "verified"

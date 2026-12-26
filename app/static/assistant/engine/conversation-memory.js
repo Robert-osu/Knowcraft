@@ -629,6 +629,7 @@
     const restored = Array.isArray(result.turns) ? result.turns : [];
     for (const item of restored) {
       const turn = {
+        id: item.id || item.turn_id || null,
         role: item.role, text: cleanTurnText(item.text, item.role), topic: item.topic || null,
         timestamp: ++sequence, createdAt: item.created_at || null,
         ...(item.role === "assistant" && item.act ? { act: item.act } : {}),

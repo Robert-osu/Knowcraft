@@ -1107,7 +1107,7 @@ function bindTaskPrompt(turn, act) {
         return;
       }
       if (typeof value === "object") {
-        for (const key of ["turnId", "turn_id", "linkedTurn", "sourceTurn", "targetTurn", "promptTurn"]) {
+        for (const key of ["turnId", "turn_id", "linkedTurn", "sourceTurn", "targetTurn", "promptTurn", "timestamp"]) {
           if (value[key] !== undefined) add(value[key], relation);
         }
         if (value.id && /turn|dialogue|revision/i.test(String(value.type || value.kind || ""))) {
@@ -1120,6 +1120,11 @@ function bindTaskPrompt(turn, act) {
     add(learning.revision?.targetTurnId, "correction-target");
     add(learning.revision?.sourceTurnId, "correction-source");
     add(learning.taskResolution?.sourceTurn, "task-continuation");
+    add(analysis.taskResolution?.sourceTurn, "task-continuation");
+    add(analysis.contextResolution?.sourceTurn, "context-resolution");
+    add(learning.contextResolution?.resolvedReference?.sourceTurn, "context-resolution");
+    add(message.context?.resolution?.references, "resolved-reference");
+    add(message.references, "resolved-reference");
     add(message.context?.dialogueState?.pendingTask?.sourceTurn, "task-continuation");
     add(message.context?.dialogueState?.pendingTask?.promptTurn, "task-prompt");
     add(message.context?.dialogueState?.pendingPrompt?.turnTimestamp, "prompt-response");
@@ -1136,11 +1141,6 @@ function bindTaskPrompt(turn, act) {
     const byId = new Map(all.map(item => [String(item.turnId), item]));
     const turnById = new Map(turns.map((turn, index) => [String(turn.id || ""), { turn, index }])
       .filter(([id]) => id));
-    const recordByTurnIndex = new Map();
-    for (const record of all) {
-      const turn = turnById.get(String(record.turnId));
-      if (turn) recordByTurnIndex.set(turn.index, String(record.turnId));
-    }
     const reverse = new Map();
     const references = new Map();
     for (const record of all) {
@@ -1220,7 +1220,6 @@ function bindTaskPrompt(turn, act) {
       }
     }
     for (const [id, relation] of relations) {
-      const record = byId.get(id);
       for (const link of references.get(id) || []) {
         const turn = turns.find(item => String(item.id || "") === link.turnId
           || String(item.timestamp) === link.turnId);

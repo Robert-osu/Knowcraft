@@ -238,6 +238,49 @@
             }
           }
         }
+        // Relational nouns take only lexically licensed complements. Build from
+        // complete adjacent NPs, retaining the head index and the full span.
+        // A bounded number of passes permits nested genitives without an
+        // unbounded search over ambiguous morphology.
+        if (typeof grammar.getRelationalNoun === "function"
+          && typeof grammar.mkComplN2 === "function") {
+          const relationalHeads = new Map();
+          for (const base of result.slice()) {
+            if (!base.tree?.cn?.head || base.relativePronoun
+              || base.tree.cn.modifiers?.length || base.tree.cn.relationalComplements?.length) continue;
+            const lemma = base.tree.cn.head.lemma;
+            if (!relationalHeads.has(lemma)) {
+              relationalHeads.set(lemma, await grammar.getRelationalNoun(lemma));
+            }
+          }
+          let frontier = result.slice();
+          for (let depth = 0; depth < 3 && frontier.length; depth++) {
+            const added = [];
+            const available = result.slice();
+            for (const base of available) {
+              const cn = base.tree?.cn;
+              const noun = relationalHeads.get(cn?.head?.lemma);
+              if (!cn || base.relativePronoun || noun?.category !== "N2"
+                || noun.complement?.preposition || cn.modifiers?.length
+                || cn.relationalComplements?.length || cn.postModifiers?.length) continue;
+              for (const complement of frontier) {
+                if (complement.start !== base.end + 1
+                  || complement.grammaticalCase !== noun.complement.case
+                  || complement.relativePronoun) continue;
+                const joined = grammar.mkComplN2(noun, complement.tree);
+                const tree = joined && grammar.mkNP(joined, {
+                  grammaticalCase: base.grammaticalCase, number: base.number,
+                  gender: base.gender, animate: base.animate
+                });
+                if (!tree) continue;
+                added.push({ ...base, tree, end: complement.end,
+                  score: base.score + complement.score + 0.15 });
+              }
+            }
+            result.push(...added);
+            frontier = added;
+          }
+        }
         // Attach post-nominal full participles through the GF/RGL constructors.
         // The parser only finds lexical spans and arguments; agreement and
         // government remain owned by the grammar.

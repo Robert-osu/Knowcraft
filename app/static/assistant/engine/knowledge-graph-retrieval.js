@@ -97,7 +97,21 @@
               };
               const initialNames = [...new Set((graph.matched_nodes || [])
                 .map(node => String(node.name || "").trim()).filter(Boolean))].slice(0, 4);
-              if (initialNames.length) {
+              const directIdentityFacts = (graph.facts || []).filter(fact =>
+                fact?.status === "verified"
+                && fact.subject?.id === "semantic:assistant"
+                && fact.predicate === "is_a"
+                && fact.id
+              );
+              const hasSufficientIdentityFact = identityQuestion
+                && directIdentityFacts.length === 1
+                && !(graph.facts || []).some(fact =>
+                  fact?.subject?.id === "semantic:assistant"
+                  && fact.predicate === "is_a"
+                  && fact.status !== "retired"
+                  && fact.id !== directIdentityFacts[0].id
+                );
+              if (initialNames.length && !hasSufficientIdentityFact) {
                 research.attempted = true;
                 const focusedQuery = [
                   ...initialNames,

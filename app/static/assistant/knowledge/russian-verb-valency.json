@@ -658,6 +658,17 @@
       "status": "unknown",
       "aspect": "perfective",
       "complements": []
+    },
+    {
+      "lemma": "заниматься",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "topic",
+          "case": "instrumental"
+        }
+      ]
     }
   ]
 }

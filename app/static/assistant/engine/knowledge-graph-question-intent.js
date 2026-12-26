@@ -120,10 +120,11 @@
           }
 
           function matchExactQuestionIntent(query, registry) {
+            const paddedQuery = " " + query + " ";
             const matches = (registry?.questionIntents || []).flatMap(intent =>
               (intent.patterns || []).map(pattern => ({
                 intent, pattern: normalizeQuestionText(pattern)
-              })).filter(item => item.pattern && query.includes(item.pattern))
+              })).filter(item => item.pattern && paddedQuery.includes(" " + item.pattern + " "))
             ).sort((left, right) => right.pattern.length - left.pattern.length);
             if (!matches.length) return null;
             const longest = matches[0].pattern.length;

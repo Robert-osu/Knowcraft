@@ -89,7 +89,8 @@
         const mustAttribute = policy.requiresAttribution === true
           || policy.mayPresentUserClaimsAsFact === false;
         const mustQualify = policy.requiresUncertaintyFraming === true
-          || policy.mayPresentAsFact === false
+          || (policy.mayPresentAsFact === false
+            && plan?.content?.kind !== "typed-social-response")
           || proposition?.epistemicStatus === "inferred";
         let sentence = structure;
         if (mustQualify) {

@@ -53,10 +53,11 @@
             } catch (error) {
               reportWarning("[Knowcraft assistant] Relation semantics unavailable:", error);
             }
-            const causalAnswer = facts.every(fact => fact.status === "verified")
-              ? buildExplicitCausalAnswer(
+            // Verification status does not decide whether remembered material
+            // can participate in retrieval or answer construction.
+            const causalAnswer = buildExplicitCausalAnswer(
               context.questionText || question, graph, facts, nodes, matched, relationRegistry, context
-            ) : null;
+            );
             if (causalAnswer) return causalAnswer;
         
             const questionSelectionStartedAt = typeof context.monotonicNow === "function"

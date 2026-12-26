@@ -13,6 +13,8 @@
   const onceKeys = new Set();
   let currentTopic = null, currentTopicTurn = null, sequence = 0, lastAssistantAct = null;
   let knowledgeContext = null;
+  let asyncContextQuery = null;
+  let asyncContextPromise = null;
   let pendingPrompt = null;
   let pendingTask = null;
   const topicHistory = [];
@@ -1304,31 +1306,39 @@ function bindTaskPrompt(turn, act) {
     };
   }
   async function getContextAsync(query = "") {
+    const normalizedQuery = normalize(query);
+    if (asyncContextQuery === normalizedQuery && asyncContextPromise) {
+      return asyncContextPromise;
+    }
     const fallback = getContext(query);
     if (!String(query || "").trim() || typeof root.searchDialogueSemantically !== "function") return fallback;
-    try {
-      const records = [...semanticRecords.values()].map(item => ({
-        turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
-      }));
-      // Semantic archive indexing can be substantial on the first run. It must
-      // never hold the live conversation pipeline indefinitely: keep lexical and
-      // recent-turn context as a bounded fallback while the shared index builds.
-      let timeoutId = null;
-      const ranked = await Promise.race([
-        root.searchDialogueSemantically(query, records),
-        new Promise(resolve => {
-          timeoutId = setTimeout(() => resolve(null), 1200);
-        })
-      ]).finally(() => {
-        if (timeoutId !== null) clearTimeout(timeoutId);
-      });
-      if (!ranked || !ranked.length) return fallback;
-      const chain = resolveDialogueChains(ranked, records);
-      return chain.turnIds.length ? getContext(query, chain.turnIds, chain) : fallback;
-    } catch (error) {
-      console.warn("[Knowcraft assistant] Semantic dialogue retrieval unavailable; using lexical context:", error);
-      return fallback;
-    }
+    asyncContextQuery = normalizedQuery;
+    asyncContextPromise = (async () => {
+      try {
+        const records = [...semanticRecords.values()].map(item => ({
+          turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
+        }));
+        // Semantic archive indexing can be substantial on the first run. It must
+        // never hold the live conversation pipeline indefinitely: keep lexical and
+        // recent-turn context as a bounded fallback while the shared index builds.
+        let timeoutId = null;
+        const ranked = await Promise.race([
+          root.searchDialogueSemantically(query, records),
+          new Promise(resolve => {
+            timeoutId = setTimeout(() => resolve(null), 1200);
+          })
+        ]).finally(() => {
+          if (timeoutId !== null) clearTimeout(timeoutId);
+        });
+        if (!ranked || !ranked.length) return fallback;
+        const chain = resolveDialogueChains(ranked, records);
+        return chain.turnIds.length ? getContext(query, chain.turnIds, chain) : fallback;
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Semantic dialogue retrieval unavailable; using lexical context:", error);
+        return fallback;
+      }
+    })();
+    return asyncContextPromise;
   }
 
   function isTechnicalFallback(value) {

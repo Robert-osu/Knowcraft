@@ -422,6 +422,19 @@
 
 
 
+  function runtimeActionProvenance(intent, execution = {}) {
+    const sourceId = String(execution.task?.taskId || intent?.id
+      || "runtime-action:" + String(intent?.action || "unknown"));
+    return [{
+      channel: "game_observation",
+      sourceId,
+      author: "game-runtime",
+      recordedAt: new Date().toISOString(),
+      method: "agent-runtime-action-result",
+      recordType: "observation"
+    }];
+  }
+
   function planActionOutcome(intent, execution = {}, context = {}) {
     if (execution.accepted !== true) {
       return {
@@ -430,7 +443,7 @@
         sourceSpeechAct: "Directive",
         intent: { id: intent?.id || null, action: intent?.action || null },
         content: { kind: "action-state", action: intent?.action || null, state: "rejected" },
-        grounding: { status: "live-runtime", source: "agent-runtime" },
+        grounding: { status: "verified", source: "agent-runtime", provenance: runtimeActionProvenance(intent, execution) },
         contextPolicy: { mayPresentAsFact: true, requiresUncertaintyFraming: false }
       };
     }
@@ -466,7 +479,7 @@
             semanticRoles: { agent: "assistant", action, patient: target }
           }
         },
-        grounding: { status: "live-runtime", source: "agent-runtime", taskId },
+        grounding: { status: "verified", source: "agent-runtime", taskId, provenance: runtimeActionProvenance(intent, execution) },
         contextPolicy: { mayPresentAsFact: true, requiresUncertaintyFraming: false, requiresLiveStateValidation: true }
       };
     }

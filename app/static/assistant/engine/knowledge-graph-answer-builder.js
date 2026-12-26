@@ -59,12 +59,18 @@
             ) : null;
             if (causalAnswer) return causalAnswer;
         
+            const questionSelectionStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const questionSelection = await selectFactsForQuestion(
               context.questionText || question,
               selectedGroup.facts,
               relationRegistry,
-              context.dialogueContext || ""
+              context.dialogueContext || "",
+              context
             );
+            if (typeof context.recordStageTiming === "function") {
+              context.recordStageTiming("questionIntentAndFactSelection", questionSelectionStartedAt);
+            }
             const selectedFacts = questionSelection.facts;
             const questionIntent = questionSelection.intent;
             if (context.questionText && questionSelection.method) {

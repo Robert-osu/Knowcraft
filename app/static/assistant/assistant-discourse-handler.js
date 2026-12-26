@@ -22,12 +22,11 @@
           console.warn("[Knowcraft communicative response] Knowledge grounding unavailable:", error);
         }
       }
-      const plan = await root.communicativeContentPlanner?.plan?.(
-        analysis, dialogueContext, communicativeKnowledge
+      const plannedResponse = await root.communicativeContentPlanner?.planResponse?.(
+        analysis, dialogueContext, communicativeKnowledge, "discourse"
       );
-      let responseContract = root.communicativeResponsePlan?.create?.({
-        plan, analysis, context: dialogueContext, route: "discourse"
-      }) || null;
+      const plan = plannedResponse?.communicativePlan || null;
+      let responseContract = plannedResponse?.responseContract || null;
       let realized = plan && responseContract
         ? await root.utterancePlanner?.realizeResponseContract?.(responseContract)
         : null;

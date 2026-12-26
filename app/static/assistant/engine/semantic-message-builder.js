@@ -90,82 +90,83 @@
               mode: contextualIntent.execution ? "action" : discourse.speechAct ? "conversation" : "unknown",
               method: "semantic-core"
             },
-            meaning: causalClaim ? {
-              entities: [
+            meaning: {
+              entities: causalClaim ? [
                 { name: causalClaim.causeEvent, type: "event", role: "cause_event", sourceSpan: causalClaim.sourceSpans.cause },
                 { name: causalClaim.effectEvent, type: "event", role: "effect_event", sourceSpan: causalClaim.sourceSpans.effect }
-              ],
-              relations: [{
-                predicate: "causes",
-                subject: causalClaim.causeEvent,
-                object: causalClaim.effectEvent,
-                polarity: "positive",
-                status: "unverified",
-                construction: causalClaim.construction
-              }],
-              claims: [{
-                type: "causal",
-                predicate: "causes",
-                causeEvent: causalClaim.causeEvent,
-                effectEvent: causalClaim.effectEvent,
-                status: "unverified",
-                provenance: {
-                  origin: "conversation",
-                  speaker: "user",
-                  turnId: options.turnId || null,
-                  correctedText: text
-                }
-              }]
-            } : {
-              entities: normalizedSemanticRoles.filter(role => role.lemma).map(role => ({
+              ] : normalizedSemanticRoles.filter(role => role.lemma).map(role => ({
                 name: role.lemma,
                 type: role.role === "predicate" ? "event-predicate" : "entity",
                 role: role.role,
                 sourceSpan: role.sourceSpan
               })),
-              relations: (() => {
+              relations: causalClaim ? [{
+                predicate: "causes", subject: causalClaim.causeEvent, object: causalClaim.effectEvent,
+                polarity: "positive", status: "semantic-candidate", construction: causalClaim.construction
+              }] : (() => {
                 const subjects = normalizedSemanticRoles.filter(role => role.role === "subject" && role.lemma);
                 const predicates = normalizedSemanticRoles.filter(role => role.role === "predicate" && role.lemma);
                 const objects = normalizedSemanticRoles.filter(role => role.role === "object" && role.lemma);
                 if (subjects.length !== 1 || predicates.length !== 1 || objects.length !== 1) return [];
                 return [{
-                  predicate: predicates[0].lemma,
-                  subject: subjects[0].lemma,
-                  object: objects[0].lemma,
-                  status: "semantic-candidate",
-                  evidence: "normalized-syntax-roles"
+                  predicate: predicates[0].lemma, subject: subjects[0].lemma, object: objects[0].lemma,
+                  status: "semantic-candidate", evidence: "normalized-syntax-roles"
                 }];
               })(),
-              // Store complete, unambiguous declarative relations. Additional
-              // adjunct/oblique roles do not invalidate an otherwise unique
-              // subject-predicate-object core. These remain attributed dialogue
-              // claims with unverified provenance, never verified facts.
-              claims: (() => {
-                const subjects = normalizedSemanticRoles.filter(role => role.role === "subject" && role.lemma);
-                const predicates = normalizedSemanticRoles.filter(role => role.role === "predicate" && role.lemma);
-                const objects = normalizedSemanticRoles.filter(role => role.role === "object" && role.lemma);
-                if (discourse.speechAct !== "Statement"
-                  || subjects.length !== 1 || predicates.length !== 1 || objects.length !== 1
-                  || semanticAmbiguities.length || unresolvedReferences.length) return [];
-                const subject = subjects[0], predicate = predicates[0], object = objects[0];
-                return [{
-                  id: "dialogue:" + String(options.turnId || Date.now()),
-                  kind: "semantic-relation",
-                  speechAct: "assertion",
-                  assertion: true,
-                  subject: subject.lemma,
-                  subjectConceptId: subject.conceptId || subject.concept_id || null,
-                  predicate: predicate.lemma,
-                  object: object.lemma,
-                  objectConceptId: object.conceptId || object.concept_id || null,
-                  polarity: discourse.polarity === "negative" ? "negative" : "positive",
-                  evidence: { text: String(text || ""), start: 0, end: String(text || "").length }
-                }];
-              })(),
+              // Dialogue propositions are not stored as knowledge assertions here.
+              // The dialogue act below retains attribution and epistemic status.
+              claims: [],
               unresolved: [
                 ...semanticAmbiguities,
                 ...unresolvedReferences.map(item => ({ type: "dialogue-reference", ...item }))
               ]
+            },
+            dialogue: {
+              acts: [(() => {
+                const speechAct = discourse.speechAct || "Undetermined";
+                const normalizedAct = String(speechAct).toLocaleLowerCase("en");
+                const type = causalClaim ? "assertion"
+                  : normalizedAct === "statement" ? "assertion"
+                  : normalizedAct === "question" ? "question"
+                  : normalizedAct === "directive" ? "command"
+                  : normalizedAct === "hypothesis" || normalizedAct === "assumption" ? "assumption"
+                  : normalizedAct === "conditional" ? "conditional"
+                  : normalizedAct === "exclamation" ? "exclamation" : "undetermined";
+                const subjects = normalizedSemanticRoles.filter(role => role.role === "subject" && role.lemma);
+                const predicates = normalizedSemanticRoles.filter(role => role.role === "predicate" && role.lemma);
+                const objects = normalizedSemanticRoles.filter(role => role.role === "object" && role.lemma);
+                const completeRelation = !causalClaim && type === "assertion"
+                  && subjects.length === 1 && predicates.length === 1 && objects.length === 1
+                  && !semanticAmbiguities.length && !unresolvedReferences.length;
+                const proposition = causalClaim ? {
+                  predicate: "causes", subject: causalClaim.causeEvent, object: causalClaim.effectEvent,
+                  polarity: "positive", complete: true, status: "candidate"
+                } : completeRelation ? {
+                  subject: subjects[0].lemma, subjectConceptId: subjects[0].conceptId || subjects[0].concept_id || null,
+                  predicate: predicates[0].lemma, object: objects[0].lemma,
+                  objectConceptId: objects[0].conceptId || objects[0].concept_id || null,
+                  polarity: discourse.polarity === "negative" ? "negative" : "positive",
+                  complete: true, status: "candidate"
+                } : null;
+                return {
+                  id: "dialogue-act:" + String(options.turnId || "current"),
+                  type, speechAct, function: discourse.function || "undetermined",
+                  directness: discourse.directness || "unspecified",
+                  polarity: discourse.polarity || "neutral",
+                  text: String(text || ""),
+                  proposition,
+                  semanticRoles: normalizedSemanticRoles,
+                  references: reference ? [reference] : [],
+                  unresolved: [...semanticAmbiguities, ...unresolvedReferences],
+                  epistemicStatus: ["assertion", "assumption"].includes(type) ? "unverified" : "not-applicable",
+                  provenance: {
+                    origin: options.provenance?.origin || "conversation",
+                    speaker: options.provenance?.speaker || "user",
+                    turnId: options.provenance?.turnId || options.turnId || null,
+                    recordedAt: options.provenance?.recordedAt || options.receivedAt || null
+                  }
+                };
+              })()]
             },
             context: {
               topic: context.topic || null,

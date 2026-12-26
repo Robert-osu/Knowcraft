@@ -159,6 +159,67 @@
     return { ...stored, turnId };
   }
 
+  async function submitObservationEpisode(observations, context = {}) {
+    const items = (Array.isArray(observations) ? observations : []).map((observation, index) => ({
+      id: "game-observation-" + index,
+      kind: "game-observation",
+      content: cloneLearningValue(observation),
+      source: { channel: "game-observation", author: "Комплекс" }
+    }));
+    if (!items.length) return { stored: false, reason: "empty-observation-batch" };
+    const activityId = String(context.activityId || context.eventId || Date.now());
+    const turnId = "game-observation:" + activityId;
+    const capturedAt = new Date().toISOString();
+    const text = "Игровые наблюдения: " + items.map(item => String(item.content?.event || "событие")).join(", ");
+    const semanticRecord = {
+      schema: "knowcraft.dialogue-semantic-record",
+      schemaVersion: 2,
+      recordType: "learning-episode",
+      source: {
+        text,
+        provenance: {
+          turnId, speaker: "Комплекс", origin: "game-observation",
+          sourceType: "aggregated-world-events", recordedAt: capturedAt
+        },
+        corrections: []
+      },
+      message: {
+        source: { text, provenance: { turnId, speaker: "Комплекс", origin: "game-observation" } },
+        dialogue: { acts: [] },
+        meaning: { entities: [], concepts: [], relations: [], unresolved: [] },
+        observation: cloneLearningValue(observations)
+      },
+      analysis: { source: { text }, observationContext: cloneLearningValue(context) || {} },
+      learning: {
+        schema: "knowcraft.dialogue-learning-content",
+        schemaVersion: 1,
+        text, speaker: "Комплекс", speechAct: "observation",
+        dialogueActs: [], meaning: { entities: [], concepts: [], relations: [], unresolved: [] },
+        syntax: {}, semanticRoles: [], entities: [], relations: [], unresolved: [],
+        intent: null, dialogueIntent: null, taskResolution: null,
+        contextResolution: cloneLearningValue(context) || {},
+        semanticAmbiguities: [], items, capturedAt
+      }
+    };
+    const response = await fetch("/api/assistant/dialogue-memory/semantic", {
+      method: "POST", credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ session_id: sessionId, turn_id: turnId, semantic_record: semanticRecord })
+    });
+    if (!response.ok) throw new Error("Game observation learning episode persistence failed: " + response.status);
+    const stored = await response.json();
+    root.conversationMemory?.rememberSemanticRecord?.({
+      turnId, semanticRecord, createdAt: stored.created_at || capturedAt
+    });
+    return { ...stored, turnId, itemCount: items.length };
+  }
+
+  function cloneLearningValue(value) {
+    if (value === undefined) return null;
+    try { return JSON.parse(JSON.stringify(value)); }
+    catch (_) { return null; }
+  }
+
   async function submitBehaviorRule(analysis, requestId = null) {
     const message = analysis?.message;
     const discourse = analysis?.discourse || {};
@@ -363,7 +424,7 @@
   }
 
   root.dialogueKnowledge = Object.freeze({
-    recallClaims, submitDialogueClaims, submitSemanticRecord, submitSemanticClaims,
+    recallClaims, submitDialogueClaims, submitSemanticRecord, submitSemanticClaims, submitObservationEpisode,
     submitBehaviorRule, loadBehaviorRules, submitLogicalProposition, queryLogicalProposition
   });
 })();

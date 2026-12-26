@@ -51,9 +51,9 @@ def _thought_source_channel(source: dict) -> str | None:
         "pre-entered-knowledge": "preloaded_knowledge",
         "game-observation": "game_observation",
     }
-    channel = aliases.get(channel, channel)
-    if channel in {"preloaded_knowledge", "dialogue", "game_observation"}:
-        return channel
+    if channel is not None:
+        channel = aliases.get(channel, channel)
+        return channel if channel in {"preloaded_knowledge", "dialogue", "game_observation"} else None
     source_type = str(source.get("source_type") or source.get("type") or "").casefold()
     origin = str(source.get("origin") or "").casefold()
     if source_type in {

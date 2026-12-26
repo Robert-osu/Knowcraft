@@ -965,36 +965,67 @@ function bindTaskPrompt(turn, act) {
     found.returnedAt = ++sequence;
     return { topic: currentTopic, sourceTurn: found.turnTimestamp || null, previousTopic };
   }
-  function buildSemanticHistory(limit = 12) {
-    return [...semanticRecords.values()]
+  function buildSemanticHistory(limit = 12, query = "") {
+    const allRecords = [...semanticRecords.values()]
       .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
-        || String(a.turnId).localeCompare(String(b.turnId)))
-      .slice(-limit).map(item => {
+        || String(a.turnId).localeCompare(String(b.turnId)));
+    const queryTokens = [...new Set(normalize(query).split(/\\s+/u).filter(token => token.length > 1))];
+    let selectedRecords = allRecords.slice(-limit);
+    if (queryTokens.length) {
+      const ranked = allRecords.map(item => {
+        const record = item.semanticRecord || {};
+        const message = record.message || {};
+        const meaning = message.meaning || record.learning?.meaning || {};
+        const learning = record.learning || {};
+        const searchText = normalize([
+          record.source?.text, message.source?.text, learning.text,
+          ...(meaning.entities || []).map(entity => entity?.name || entity?.lemma || ""),
+          ...(meaning.relations || []).flatMap(relation => [relation?.subject, relation?.predicate, relation?.object]),
+          ...(record.analysis?.semanticRoles || learning.semanticRoles || []).map(role => role?.lemma || ""),
+          ...(record.analysis?.discourse?.speechAct || []),
+        ].filter(Boolean).join(" "));
+        const score = queryTokens.reduce((total, token) => total + (searchText.includes(token) ? 1 : 0), 0);
+        return { item, score };
+      }).filter(entry => entry.score > 0)
+        .sort((a, b) => b.score - a.score
+          || String(b.item.createdAt || "").localeCompare(String(a.item.createdAt || "")));
+      selectedRecords = ranked.slice(0, limit).map(entry => entry.item);
+      const selectedIds = new Set(selectedRecords.map(item => item.turnId));
+      for (const item of allRecords.slice().reverse()) {
+        if (selectedRecords.length >= limit) break;
+        if (selectedIds.has(item.turnId)) continue;
+        selectedRecords.push(item);
+        selectedIds.add(item.turnId);
+      }
+      selectedRecords.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
+        || String(a.turnId).localeCompare(String(b.turnId)));
+    }
+    return selectedRecords.map(item => {
       const record = item.semanticRecord || {};
       const message = record.message || {};
       const analysis = record.analysis || {};
-      const meaning = message.meaning || {};
+      const meaning = message.meaning || record.learning?.meaning || {};
       const entities = Array.isArray(meaning.entities) ? meaning.entities : [];
-      const roles = Array.isArray(analysis.semanticRoles) ? analysis.semanticRoles : [];
+      const roles = Array.isArray(analysis.semanticRoles) ? analysis.semanticRoles
+        : Array.isArray(record.learning?.semanticRoles) ? record.learning.semanticRoles : [];
       const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
-      const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts : [];
+      const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts
+        : Array.isArray(record.learning?.dialogueActs) ? record.learning.dialogueActs : [];
       return {
         turnId: item.turnId,
         createdAt: item.createdAt || null,
-        // Keep the complete semantic envelope available to downstream planners;
-        // the compact fields below are only an index for context resolution/UI.
         semanticRecord: JSON.parse(JSON.stringify(record)),
-        text: cleanTurnText(record.source?.text || message.source?.text || "", "user"),
-        speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || null,
+        learning: record.learning ? JSON.parse(JSON.stringify(record.learning)) : null,
+        text: cleanTurnText(record.source?.text || message.source?.text || record.learning?.text || "", "user"),
+        speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || record.learning?.speechAct || null,
         dialogueActs: dialogueActs.map(act => ({
           id: act.id || null, type: act.type || "undetermined",
           function: act.function || "undetermined",
-          epistemicStatus: act.epistemicStatus || "not-applicable",
           proposition: act.proposition ? JSON.parse(JSON.stringify(act.proposition)) : null,
           unresolved: Array.isArray(act.unresolved) ? JSON.parse(JSON.stringify(act.unresolved)) : []
         })),
-        dialogueIntent: analysis.dialogueIntent || null,
-        intent: analysis.intent || null,
+        dialogueIntent: analysis.dialogueIntent || record.learning?.dialogueIntent || null,
+        intent: analysis.intent || record.learning?.intent || null,
         entities: entities.map(entity => ({
           name: clean(entity?.name || entity?.lemma),
           type: entity?.type || null,
@@ -1015,13 +1046,13 @@ function bindTaskPrompt(turn, act) {
     const recent = turns.slice(-8);
     const lastUser = [...recent].reverse().find(turn => turn.role === "user");
     const relevantFacts = [...facts.values()].slice(-12);
-    const semanticHistory = buildSemanticHistory(12);
+    const semanticHistory = buildSemanticHistory(24, query);
     const semanticContextText = semanticHistory.map(item => {
       const parts = [
         item.text ? "Реплика: " + item.text : "",
         item.speechAct ? "Речевой акт: " + item.speechAct : "",
         item.dialogueActs?.length ? "Диалоговые акты: " + item.dialogueActs.map(act =>
-          act.type + (act.epistemicStatus && act.epistemicStatus !== "not-applicable" ? " (" + act.epistemicStatus + ")" : "")
+          act.type + (act.function ? " / " + act.function : "")
         ).join(", ") : "",
         item.entities.length ? "Сущности: " + item.entities.map(entity => entity.name).join(", ") : "",
         item.semanticRoles.length ? "Семантические роли: " + item.semanticRoles.map(role => role.role + "=" + role.lemma).join(", ") : "",
@@ -1039,7 +1070,7 @@ function bindTaskPrompt(turn, act) {
       lastResolvedPrompt: resolvedPrompts[resolvedPrompts.length - 1] || null,
       text: [
         currentTopic ? "Текущая тема: " + currentTopic : "",
-        relevantFacts.length ? "Непроверенные сведения из диалога (сообщения пользователя, не подтверждённые факты): " + relevantFacts.map(item => "[" + item.kind + "; статус: " + (item.epistemic?.status || "unverified") + "] " + item.text).join(" | ") : "",
+        relevantFacts.length ? "Изученный материал из диалога: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
         recent.length ? "Последние реплики: " + recent.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text).join(" | ") : "",
         semanticContextText.length ? "Полный семантический контекст диалога: " + semanticContextText.join(" || ") : "",
         activeGoalPlan ? "Текущая цель: " + activeGoalPlan.goal + " (статус: " + activeGoalPlan.status + ")" : "",

@@ -1425,7 +1425,17 @@ function bindTaskPrompt(turn, act) {
       }] };
     }
 
-    const previousAssistant = [...context.recent].reverse().find(turn => turn.role === "assistant");
+    const matchedRoot = (context.dialogueChain?.matches || [])
+      .filter(match => match.type === "semantic-match")
+      .sort((a, b) => Number(b.score || 0) - Number(a.score || 0))[0] || null;
+    const rootTurn = matchedRoot
+      ? (context.dialogueChain?.turns || []).find(turn => turn.id === matchedRoot.turnId) : null;
+    const chainAssistant = rootTurn
+      ? [...(context.dialogueChain?.turns || [])].reverse().find(turn =>
+          turn.role === "assistant" && Number(turn.timestamp || 0) < Number(rootTurn.timestamp || 0))
+      : null;
+    const previousAssistant = chainAssistant
+      || [...context.recent].reverse().find(turn => turn.role === "assistant");
     if (entity && previousAssistant && evidenceTerm
       && normalize(previousAssistant.text).includes(normalize(evidenceTerm))) {
       return {
@@ -1438,7 +1448,9 @@ function bindTaskPrompt(turn, act) {
     // Full semantic records are first-class dialogue context. Their epistemic
     // status is intentionally ignored here: verification applies to knowledge
     // claims, never to whether a prior utterance may be recalled or referenced.
-    const latestSemantic = [...(context.semanticHistory || [])].reverse().find(item =>
+    const matchedSemantic = matchedRoot
+      ? (context.semanticHistory || []).find(item => item.turnId === matchedRoot.turnId) : null;
+    const latestSemantic = matchedSemantic || [...(context.semanticHistory || [])].reverse().find(item =>
       item.text || item.entities?.length || item.semanticRoles?.length
     );
     if (latestSemantic) {

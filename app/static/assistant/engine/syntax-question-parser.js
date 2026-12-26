@@ -480,6 +480,7 @@
           }
           const objectParse = finishWhParses(results, "wh-object-partial");
           if (objectParse) return objectParse;
+        }
         if(wh.role==="subject"||wh.allowSubject){
           const results=[],seen=new Set();
           for(let verbIndex=1;verbIndex<tokens.length;verbIndex++){

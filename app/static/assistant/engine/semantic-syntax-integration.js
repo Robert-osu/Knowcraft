@@ -41,7 +41,8 @@
             normalizeCoreRoleAssignment(parse, tokens));
           const normalizedRoleSignature = roles => JSON.stringify((roles || []).map(role => ({
             role: role.role, lemma: role.lemma, tokenStart: role.tokenStart,
-            tokenEnd: role.tokenEnd, grammaticalCase: role.grammaticalCase
+            tokenEnd: role.tokenEnd, grammaticalCase: role.grammaticalCase,
+            predicateTokenStart: role.predicateTokenStart ?? null
           })));
           const normalizedSignatures = new Set(normalizedRoleSets.map(normalizedRoleSignature));
           const normalizedSemanticRoles = contextualParseResolution.status === "resolved"
@@ -50,21 +51,22 @@
           // Only resolve a token when every retained complete parse agrees on its grammatical role
           // and that role licenses a unique reading. Preserve the original lattice.
           const resolution = [];
-          const predicateRoles = bestParses.map(parse =>
-            (parse.roles || []).find(role => role.role === "predicate" && role.lemma) || null);
-          // A single arbitrarily selected parse must not impose its valency on other
-          // retained interpretations.
-          const predicateRole = predicateRoles.length && predicateRoles.every(role =>
-            role && role.lemma === predicateRoles[0]?.lemma
-            && role.tokenStart === predicateRoles[0]?.tokenStart)
-            ? predicateRoles[0] : null;
-          const predicateValency = predicateRole?.lemma
-            && typeof russianGrammar?.getVerbValency === "function"
-            ? await russianGrammar.getVerbValency(predicateRole.lemma)
-            : null;
-          const complementCases = predicateValency?.status === "known"
-            ? [...new Set((predicateValency.complements || []).map(item => item.case).filter(Boolean))]
-            : [];
+          const predicateRoleSets = bestParses.map(parse => (parse.roles || [])
+            .filter(role => role.role === "predicate" && role.lemma)
+            .map(role => ({ lemma: role.lemma, tokenStart: role.tokenStart }))
+            .sort((left, right) => left.tokenStart - right.tokenStart));
+          const predicateSignatures = new Set(predicateRoleSets.map(items => JSON.stringify(items)));
+          // Valency is attached to each predicate only when every retained parse
+          // agrees on the complete coordinated predicate chain.
+          const agreedPredicateRoles = predicateRoleSets.length && predicateSignatures.size === 1
+            ? predicateRoleSets[0] : [];
+          const predicateValencies = new Map();
+          if (typeof russianGrammar?.getVerbValency === "function") {
+            for (const predicate of agreedPredicateRoles) {
+              predicateValencies.set(predicate.tokenStart,
+                await russianGrammar.getVerbValency(predicate.lemma));
+            }
+          }
           for (const token of tokens) {
             const roleSets = bestParses.map(p => (p.roles || []).filter(r =>
               r.tokenStart >= 0 && r.tokenStart <= token.index && r.tokenEnd >= token.index
@@ -97,12 +99,20 @@
             // Use verb valency to resolve noun/pronoun readings in parser-identified
             // complement spans. Never guess when the lexicon does not define a frame
             // or when no candidate satisfies it; modifiers and adverbials stay intact.
+            const agreedRoleHead = heads.length === bestParses.length
+              && heads.length && heads.every(head => head.lemma === heads[0].lemma)
+              ? heads[0] : null;
+            const predicateStart = agreedRoleHead?.predicateTokenStart
+              ?? (agreedPredicateRoles.length === 1 ? agreedPredicateRoles[0].tokenStart : null);
+            const predicateValency = Number.isInteger(predicateStart)
+              ? predicateValencies.get(predicateStart) : null;
+            const complementCases = predicateValency?.status === "known"
+              ? [...new Set((predicateValency.complements || []).map(item => item.case).filter(Boolean))]
+              : [];
             if (["explicit-complement", "complement-or-adverbial"].includes(role)
               && complementCases.length && candidates.length > 1) {
               const nominal = candidates.filter(candidate => ["noun", "pronoun"].includes(candidate.partOfSpeech));
-              const compatible = nominal.filter(candidate => {
-                return hasCompatibleCase(candidate,complementCases,false);
-              });
+              const compatible = nominal.filter(candidate => hasCompatibleCase(candidate, complementCases, false));
               if (compatible.length) {
                 const nonNominal = candidates.filter(candidate => !["noun", "pronoun"].includes(candidate.partOfSpeech));
                 candidates = [...nonNominal, ...compatible];
@@ -124,7 +134,7 @@
             for (const parse of bestParses) {
               const roles = (parse.roles || []).filter(role => coreRoles.has(role.role))
                 .map(role => ({ role: role.role, start: role.tokenStart, end: role.tokenEnd,
-                  lemma: role.lemma || null }))
+                  lemma: role.lemma || null, predicateTokenStart: role.predicateTokenStart ?? null }))
                 .sort((a, b) => a.role.localeCompare(b.role) || a.start - b.start);
               if (!roles.some(role => role.role === "predicate")) continue;
               const signature = JSON.stringify(roles);

@@ -588,8 +588,11 @@ test("canonical Assertion v1 read model restores legacy answer shape without mut
   assert.ok(view.atomicFacts.length > 0);
   const kindEntry = normalized.entries.find(item => item.id === "concept-rock");
   const kindView = schema.getEntryReadModel(normalized.registry, kindEntry);
-  assert.equal(kindView.facts.kind, kindEntry.entity.kind);
+  const kindAssertion = kindView.canonicalAssertions.find(assertion => assertion.predicate.id === "property.kind");
+  assert.equal(kindView.facts.kind, kindAssertion.arguments.find(argument => argument.role === "value").value.value);
   assert.ok(kindView.assertionIds["entity.kind"]?.length === 1);
+  assert.ok(!Object.prototype.hasOwnProperty.call(kindEntry.entity, "kind"),
+    "entity kind must not be duplicated outside its canonical assertion");
   assert.ok(view.canonicalAssertions.length > 0);
   assert.ok(view.atomicFacts.every(fact => fact.id && fact.subject && fact.predicate && fact.object));
   assert.ok(view.canonicalAssertions.every(assertion => assertion.provenance.details.entryId === entry.id));

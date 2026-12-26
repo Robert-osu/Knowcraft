@@ -588,6 +588,10 @@
       if (!key) continue;
       if (!Array.isArray(assertionIds[rawKey])) assertionIds[rawKey] = [];
       assertionIds[rawKey].push(assertion.id);
+      if (rawKey === "entity.kind") {
+        facts.kind = typed.value;
+        continue;
+      }
       if (isNumeric) {
         facts.numericProperties[key] = {
           value: typed.value,

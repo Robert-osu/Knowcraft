@@ -246,6 +246,34 @@
             }
           };
         }
+
+        if (proposition?.kind === "interrogative-proposition") {
+          if (!russianGrammar || !syntaxGenerator) return null;
+          const questionWord = proposition.questionWord === "кто" ? "кто" : "что";
+          const interrogative = russianGrammar.mkIP(questionWord, { grammaticalCase: "nominative" });
+          const focusAdverb = proposition.focusAdverb ? russianGrammar.mkAdv(proposition.focusAdverb) : null;
+          const focused = interrogative && focusAdverb
+            ? russianGrammar.mkAdvIP(interrogative, focusAdverb) : interrogative;
+          const utterance = focused && russianGrammar.mkUttIP(focused);
+          if (!utterance) return null;
+          const realized = String(await syntaxGenerator.realizeStructure(utterance) || "").trim();
+          if (!realized) return null;
+          const body = realized.replace(/[.!?]+$/u, "");
+          return {
+            text: body.charAt(0).toLocaleUpperCase("ru") + body.slice(1) + "?",
+            generated: true,
+            generationMethod: "gf-rgl-typed-interrogative-proposition",
+            communicativePlan: plan,
+            validation: {
+              status: "typed-syntax-realized",
+              propositionKind: proposition.kind,
+              questionWord,
+              focusAdverb: proposition.focusAdverb || null,
+              clarificationStrategy: proposition.clarificationStrategy || null,
+              sourceMessageId: proposition.sourceMessageId || null
+            }
+          };
+        }
         if (proposition?.kind !== "verbal-proposition") return null;
         const grammar = russianGrammar;
         const syntax = syntaxGenerator;

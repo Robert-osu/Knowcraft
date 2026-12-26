@@ -237,9 +237,14 @@ async function createAssistantRuntime() {
   for (const filename of engineScripts) {
     const fullPath = path.join(rootPath, "app/static/assistant/engine", filename);
     assert.ok(fs.existsSync(fullPath), "manifest module is missing: " + filename);
-    vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {
-      filename: "assistant/engine/" + filename
-    });
+    try {
+      vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {
+        filename: "assistant/engine/" + filename
+      });
+    } catch (error) {
+      error.message = "Failed to load assistant engine module " + filename + ": " + error.message;
+      throw error;
+    }
   }
 
   // assistant.js is the page bootstrap: it creates the full session

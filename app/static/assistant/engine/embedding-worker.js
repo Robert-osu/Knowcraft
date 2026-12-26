@@ -156,3 +156,5 @@ self.onmessage = event => {
   });
   queue = task.catch(() => undefined);
 };
+
+self.postMessage({ type: "ready" });

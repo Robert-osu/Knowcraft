@@ -458,30 +458,9 @@
               }
             }
             if (!result) return null;
-            if (result.entry && result.entry.verification?.status !== "verified") {
-              const sourcedAnswer = await factRealizer?.buildKnowledgePartsAnswer?.(
-                question, result.entry, knowledge
-              );
-              if (sourcedAnswer) {
-                const validation = validateGeneratedAnswer(sourcedAnswer, knowledge, result.entry);
-                if (validation.valid) {
-                  return {
-                    ...result,
-                    knowledgeAnswer: {
-                      ...sourcedAnswer,
-                      validation: { ...sourcedAnswer.validation, ...validation }
-                    },
-                    knowledgeEvidence: {
-                      decision: "answer",
-                      confidence: 0.9,
-                      reason: "answer-composed-from-retrieved-knowledge-entry",
-                      level: "high"
-                    },
-                    method: "knowledge-entry-source-composition"
-                  };
-                }
-              }
-            }
+            // Do not compose an ordinary answer from knowledgeParts.text.
+            // Unverified entries remain searchable and retain their provenance;
+            // they need structured propositions before they can be realized.
             const evidence = assessKnowledgeEvidence(result);
             if (context.deferRealization === true && result.entry.verification?.status === "verified"
               && evidence.decision === "answer") {

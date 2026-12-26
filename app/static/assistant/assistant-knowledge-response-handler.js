@@ -413,7 +413,8 @@
         plan: communicativePlan, analysis, context: dialogueContext, route: "knowledge"
       }) || null;
       const responsePlan = root.responsePlanner?.plan(result, {
-        communicativePlan
+        communicativePlan,
+        responseContract
       }) || {
         decision: "knowledge_gap",
         reason: "response-planner-unavailable",

@@ -57,7 +57,7 @@
       const entity = tileWorld.entityRegistry.get(entityId) || { name: "Неизвестная сущность", description: "Для этого участка мира пока нет описания." };
       const maxHitPoints = durabilityState.getMaxHitPoints(anchorX, anchorY, entityId, entity);
       const currentHitPoints = durabilityState.getHitPoints(anchorX, anchorY, maxHitPoints);
-      return { ...entity, tileX: anchorX, tileY: anchorY, maxHitPoints, currentHitPoints };
+      return { ...entity, tileX, tileY, anchorX, anchorY, maxHitPoints, currentHitPoints };
     }
     function start() {
       if (!canScan()) { stop(); return; }

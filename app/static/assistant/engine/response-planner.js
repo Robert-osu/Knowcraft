@@ -196,7 +196,7 @@
           : epistemic.hasHypothesisGrounding ? "grounded-hypothesis-answer"
             : "knowledge-evidence-accepted-with-uncertainty"),
         // Retrieval acceptance does not establish truth or verification.
-        epistemicStatus: epistemic.status,
+        epistemicStatus: answer.epistemicStatus || epistemic.status,
         confidence: Number.isFinite(evidence.confidence) ? evidence.confidence : null,
         provenance: epistemic.provenance,
         requiresUncertaintyFraming: epistemic.requiresUncertaintyFraming,

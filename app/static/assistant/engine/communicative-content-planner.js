@@ -519,16 +519,28 @@
 
   function planKnowledgeGapClarification(analysis, context = {}, gap = null) {
     const strategy = String(gap?.strategy || "");
-    const supported = new Set(["unknown-lexical-item", "ambiguous-lexical-item",
-      "missing-required-semantic-argument", "contextual-topic-clarification"]);
+    const supported = new Set([
+      "unknown-lexical-item",
+      "ambiguous-lexical-item",
+      "missing-required-semantic-argument",
+      "contextual-topic-clarification",
+      "cross-entry-verified-fact-chain",
+      "adjacent-verified-fact-chain",
+      "adjacent-verified-knowledge",
+      "causal-scope-clarification",
+      "insufficient-grounding-follow-up"
+    ]);
     if (!supported.has(strategy)) return null;
+
     const message = analysis?.message || {};
     const messageId = message.id || null;
     const sourceText = String(message.source?.text || analysis?.source?.text || "").trim();
     if (!messageId || !sourceText) return null;
+
     const focus = Array.isArray(gap?.focus) ? gap.focus.filter(Boolean).slice(0, 4) : [];
     const missingArgument = strategy === "missing-required-semantic-argument"
-      ? (Array.isArray(gap?.missingArguments) ? gap.missingArguments.find(item => item && item.required !== false) : null)
+      ? (Array.isArray(gap?.missingArguments)
+        ? gap.missingArguments.find(item => item && item.required !== false) : null)
       : null;
     const intent = analysis?.intent || {};
     const role = String(missingArgument?.role || "").trim().toLocaleLowerCase("ru");
@@ -538,7 +550,8 @@
       time: "когда", temporal: "когда",
       reason: "почему", cause: "почему", purpose: "зачем", manner: "как"
     };
-    const interrogativeAdverb = roleToInterrogativeAdverb[role] || null;
+    const strategyQuestion = strategy === "causal-scope-clarification" ? "почему" : null;
+    const interrogativeAdverb = strategyQuestion || roleToInterrogativeAdverb[role] || null;
     const rawCase = missingArgument?.grammaticalCase || missingArgument?.case || null;
     const grammaticalCase = ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]
       .includes(rawCase) ? rawCase : "nominative";
@@ -581,7 +594,14 @@
           unresolvedLexicalItems: strategy === "unknown-lexical-item"
             ? (Array.isArray(gap?.unresolvedLexicalItems) ? gap.unresolvedLexicalItems.slice(0, 3) : []) : [],
           unresolvedSemanticAmbiguities: strategy === "ambiguous-lexical-item"
-            ? (Array.isArray(gap?.unresolvedSemanticAmbiguities) ? gap.unresolvedSemanticAmbiguities.slice(0, 3) : []) : []
+            ? (Array.isArray(gap?.unresolvedSemanticAmbiguities)
+              ? gap.unresolvedSemanticAmbiguities.slice(0, 3) : []) : [],
+          sourceEntryIds: Array.isArray(gap?.sourceEntryIds) ? gap.sourceEntryIds.slice(0, 8) : [],
+          sourceFactIds: Array.isArray(gap?.sourceFactIds) ? gap.sourceFactIds.slice(0, 16) : [],
+          epistemicStatus: gap?.epistemicStatus || null,
+          researchPlanAvailable: Array.isArray(gap?.researchPlan) && gap.researchPlan.length > 0,
+          relationAnalysisAvailable: Boolean(gap?.relationAnalysis),
+          argumentationAvailable: Boolean(gap?.argumentation)
         }
       },
       grounding: {
@@ -593,7 +613,8 @@
         mayPresentUserClaimsAsFact: false,
         requiresUserAttribution: false,
         requiresUncertaintyFraming: false,
-        doNotInferMotives: true
+        doNotInferMotives: true,
+        doNotPresentAdjacentKnowledgeAsAnAnswer: true
       }
     };
     const responseContract = root.communicativeResponsePlan?.create?.({

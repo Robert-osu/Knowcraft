@@ -84,7 +84,7 @@
         if (structure?.category === "Text") return realizeText(structure);
         if (structure?.category === "Phr") return realizePhr(structure, embedded);
         if (structure?.category === "Utt") return realizeUtt(structure);
-        if (structure?.category === "ConjRS") { const parts=[]; for(const x of structure.members||[]){const p=await realizeRelativeClause(x,{gender:"masculine",number:"singular"});if(!p)return null;parts.push(p);}return coordinate(parts,structure.conjunction); }
+        if (structure?.category === "ConjRS") { const parts=[]; for(const x of structure.members||[]){const p=await realizeRelativeClause(x,{gender:"masculine",number:"singular"});if(!p)return null;parts.push(p);} return grammar.formatCoordination?.(parts,structure.conjunction) || null; }
         if (structure?.coordination) {
           const first = await realizeStructure(structure.coordination.first, true);
           const second = await realizeStructure(structure.coordination.second, true);
@@ -99,7 +99,7 @@
             if (!sentence) return null;
             parts.push(sentence.replace(/[.!?]+$/u, ""));
           }
-          const text = coordinate(parts, structure.conjunction);
+          const text = grammar.formatCoordination?.(parts, structure.conjunction) || null;
           return text ? (embedded ? text : capitalize(text) + ".") : null;
         }
         if (structure?.category === "RS") {

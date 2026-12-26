@@ -284,6 +284,25 @@
       });
     }
 
+    // Legacy fact records are read-model projections of canonical attribute
+    // assertions. Each projection links back to its sole source via assertionId.
+    for (const assertion of assertions) {
+      if (assertion.kind !== "attribute" && assertion.kind !== "measurement") continue;
+      const subject = assertion.arguments.find(argument => argument.role === "subject")?.value;
+      const typed = assertion.arguments.find(argument => argument.role === "value")?.value;
+      if (!subject?.id || !typed) continue;
+      const metadata = typed.metadata || {};
+      facts.push({
+        id: assertion.id, assertionId: assertion.id, entityId: subject.id,
+        key: metadata.key || assertion.predicate.id, value: clone(typed.value),
+        label: metadata.label || metadata.key || assertion.predicate.id,
+        unit: typed.unit || "", aliases: clone(metadata.aliases || []),
+        verification: { status: assertion.epistemic.status, confidence: assertion.epistemic.confidence ?? null },
+        source: { entryId: assertion.provenance?.details?.entryId || null, assertionId: assertion.id },
+        provenance: clone(assertion.provenance), origin: "assertion-projection"
+      });
+    }
+
     // Attach ontology labels and aliases to fact-bearing entities and create
     // explicit entity-to-fact edges for graph traversal.
     for (const fact of facts) {

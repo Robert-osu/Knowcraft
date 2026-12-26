@@ -477,7 +477,7 @@
                       reason: "answer-composed-from-retrieved-knowledge-entry",
                       level: "high"
                     },
-                    method: "verified-source-knowledge-composition"
+                    method: "knowledge-entry-source-composition"
                   };
                 }
               }

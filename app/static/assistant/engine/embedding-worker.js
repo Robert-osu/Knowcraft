@@ -11,13 +11,16 @@ let tokenizerPromise = null;
 let sessionPromise = null;
 let queue = Promise.resolve();
 
-function loadRuntime() {
+function loadRuntime(metrics) {
   if (!runtimePromise) {
+    const startedAt = performance.now();
     runtimePromise = import(ONNX_RUNTIME_URL).then(ort => {
       ort.env.wasm.numThreads = 1;
       ort.env.wasm.proxy = false;
+      metrics.runtimeLoadMs += performance.now() - startedAt;
       return ort;
     }).catch(error => {
+      metrics.runtimeLoadMs += performance.now() - startedAt;
       runtimePromise = null;
       throw error;
     });
@@ -25,14 +28,19 @@ function loadRuntime() {
   return runtimePromise;
 }
 
-function loadTokenizer() {
+function loadTokenizer(metrics) {
   if (!tokenizerPromise) {
+    const startedAt = performance.now();
     tokenizerPromise = import(TRANSFORMERS_URL).then(async transformers => {
       transformers.env.localModelPath = "/static/models/";
       transformers.env.allowLocalModels = true;
       transformers.env.allowRemoteModels = false;
       return transformers.AutoTokenizer.from_pretrained(MODEL_ID, { local_files_only: true });
+    }).then(tokenizer => {
+      metrics.tokenizerLoadMs += performance.now() - startedAt;
+      return tokenizer;
     }).catch(error => {
+      metrics.tokenizerLoadMs += performance.now() - startedAt;
       tokenizerPromise = null;
       throw error;
     });
@@ -40,11 +48,16 @@ function loadTokenizer() {
   return tokenizerPromise;
 }
 
-function loadSession() {
+function loadSession(metrics) {
   if (!sessionPromise) {
-    sessionPromise = loadRuntime().then(ort =>
+    const startedAt = performance.now();
+    sessionPromise = loadRuntime(metrics).then(ort =>
       ort.InferenceSession.create(MODEL_PATH, { executionProviders: ["wasm"] })
-    ).catch(error => {
+    ).then(session => {
+      metrics.sessionLoadMs += performance.now() - startedAt;
+      return session;
+    }).catch(error => {
+      metrics.sessionLoadMs += performance.now() - startedAt;
       sessionPromise = null;
       throw error;
     });
@@ -86,27 +99,37 @@ function meanPool(output, mask, batchSize, sequenceLength, hiddenSize) {
   return vectors;
 }
 
-async function embedBatch(texts, prefix) {
-  const [ort, tokenizer, session] = await Promise.all([loadRuntime(), loadTokenizer(), loadSession()]);
+async function embedBatch(texts, prefix, metrics) {
+  const [ort, tokenizer, session] = await Promise.all([
+    loadRuntime(metrics), loadTokenizer(metrics), loadSession(metrics)
+  ]);
+  let startedAt = performance.now();
   const encoded = await tokenizer(texts.map(value => prefix + String(value || "").trim()), {
     padding: true, truncation: true, max_length: 512
   });
+  metrics.tokenizationMs += performance.now() - startedAt;
   const inputIds = encoded.input_ids;
   const attentionMask = encoded.attention_mask;
   const tokenTypeIds = encoded.token_type_ids || createTokenTypeIds(ort, inputIds);
+  startedAt = performance.now();
   const output = await session.run({
     input_ids: inputIds,
     attention_mask: attentionMask,
     token_type_ids: tokenTypeIds
   });
+  metrics.sessionRunMs += performance.now() - startedAt;
+  metrics.batchCount += 1;
+  startedAt = performance.now();
   const [batch, sequence, hidden] = output.last_hidden_state.dims;
-  return meanPool(output, attentionMask, batch, sequence, hidden);
+  const vectors = meanPool(output, attentionMask, batch, sequence, hidden);
+  metrics.postprocessMs += performance.now() - startedAt;
+  return vectors;
 }
 
-async function embed(texts, prefix) {
+async function embed(texts, prefix, metrics) {
   const vectors = [];
   for (let offset = 0; offset < texts.length; offset += BATCH_SIZE) {
-    vectors.push(...await embedBatch(texts.slice(offset, offset + BATCH_SIZE), prefix));
+    vectors.push(...await embedBatch(texts.slice(offset, offset + BATCH_SIZE), prefix, metrics));
   }
   return vectors;
 }
@@ -114,9 +137,20 @@ async function embed(texts, prefix) {
 self.onmessage = event => {
   const { id, texts, prefix } = event.data || {};
   if (!Number.isInteger(id) || !Array.isArray(texts)) return;
+  const receivedAt = performance.now();
   const task = queue.then(async () => {
-    const vectors = await embed(texts, prefix || "query: ");
-    self.postMessage({ id, vectors });
+    const metrics = {
+      textCount: texts.length, batchCount: 0,
+      queueWaitMs: performance.now() - receivedAt,
+      runtimeLoadMs: 0, tokenizerLoadMs: 0, sessionLoadMs: 0,
+      tokenizationMs: 0, sessionRunMs: 0, postprocessMs: 0
+    };
+    try {
+      const vectors = await embed(texts, prefix || "query: ", metrics);
+      self.postMessage({ id, vectors, diagnostics: metrics });
+    } catch (error) {
+      self.postMessage({ id, error: error?.message || "Ошибка фонового семантического анализа.", diagnostics: metrics });
+    }
   }).catch(error => {
     self.postMessage({ id, error: error?.message || "Ошибка фонового семантического анализа." });
   });

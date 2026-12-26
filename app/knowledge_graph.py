@@ -1013,8 +1013,12 @@ def _fact_provenance_sources(
             GraphDerivation.active.is_(True),
         )).all()
         for derivation in derivations:
+            dependency_rows = db.scalars(select(GraphDependency).where(
+                GraphDependency.derivation_id == derivation.id
+            )).all()
             dependency_ids = list(dict.fromkeys([
                 *(load_json(derivation.premise_fact_ids_json, []) or []),
+                *(row.premise_fact_id for row in dependency_rows),
                 *([derivation.rule_fact_id] if derivation.rule_fact_id else []),
             ]))
             for dependency_id in dependency_ids:
@@ -1099,9 +1103,13 @@ def merge_derivation_provenance(fact: GraphFact, incoming: dict[str, Any]) -> No
 def build_derived_provenance(
     db: Session, rule_fact: GraphFact, premise_fact_ids: list[str],
     *, actor: str, derivation_type: str, source: dict[str, Any] | None = None,
+    dependency_fact_ids: list[str] | None = None,
 ) -> dict[str, Any]:
     """Propagate all leaf channels and source identities through a proof."""
-    dependencies = [rule_fact, *(db.get(GraphFact, item_id) for item_id in premise_fact_ids)]
+    dependency_ids = list(dict.fromkeys([
+        *premise_fact_ids, *(dependency_fact_ids or []),
+    ]))
+    dependencies = [rule_fact, *(db.get(GraphFact, item_id) for item_id in dependency_ids)]
     leaf_sources: list[dict[str, Any]] = []
     seen: set[tuple[str, str]] = set()
     for dependency in dependencies:
@@ -2098,6 +2106,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
         fact, build_derived_provenance(
             db, rule_fact, premise_ids, actor=payload.actor,
             derivation_type="explicit-logical-derivation", source=payload.source,
+            dependency_fact_ids=watched_fact_ids,
         )
     )
     for premise_id in watched_fact_ids:
@@ -2259,6 +2268,7 @@ def create_relational_derivation(
         fact, build_derived_provenance(
             db, rule_fact, premise_ids, actor=payload.actor,
             derivation_type="relational-rule-inference", source=payload.source,
+            dependency_fact_ids=watched_ids,
         )
     )
     for premise_id in watched_ids:

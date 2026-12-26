@@ -578,6 +578,17 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
 
   function respond(text, options = {}) {
     const output = String(text ?? "");
+    if (!output.trim()) {
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
+      updateDiagnostic({
+        stage: "response-suppressed-empty",
+        answer: null,
+        responseDecision: "no-realization",
+        responseDecisionReason: "empty-response-not-delivered"
+      });
+      console.warn("[Knowcraft assistant] Пустой ответ подавлен до записи в диалог и отправки TTS.");
+      return;
+    }
     const isProgress = /^(?:сейчас (?:определю|попробую)|сейчас попробую разобраться|прокладываю путь|сохраняю текущие координаты|ищу точку)/i.test(output);
     if (isProgress) {
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));

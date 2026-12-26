@@ -90,9 +90,7 @@
                 if (!Array.isArray(hypothesis.basisFactIds) || !hypothesis.basisFactIds.length
                   || !hypothesis.basisFactIds.every(id => provenance.includes(id))
                   || (hypothesis.ruleFactId && (
-                    !hypothesis.ruleFactVerified
-                    || hypothesis.ruleFactSource?.channel !== "preloaded_knowledge"
-                    || hypothesis.ruleFactSource?.id !== hypothesis.ruleFactId
+                    hypothesis.ruleFactSource?.id !== hypothesis.ruleFactId
                     || !provenance.includes(hypothesis.ruleFactId)
                     || !hypothesis.basisFactIds.includes(hypothesis.ruleFactId)))
                   || !hypothesis.derivedFactId

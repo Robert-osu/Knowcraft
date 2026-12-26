@@ -3,7 +3,7 @@
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   const SCHEMA = "knowcraft.semantic-message";
-  const VERSION = 3;
+  const VERSION = 4;
   const MODES = new Set(["information", "conversation", "action", "unknown"]);
 
   function clone(value) {
@@ -35,10 +35,21 @@
     const outcomes = objectOrEmpty(input.outcomes);
     const communication = objectOrEmpty(outcomes.communication);
     const confidence = interpretation.confidence;
+    const origin = nullableText(source.provenance?.origin) || "conversation";
+    const speaker = nullableText(source.provenance?.speaker) || "unknown";
+    const turnId = nullableText(source.provenance?.turnId);
+    const channel = source.provenance?.channel
+      || (["game", "game-observation", "game_observation"].includes(origin) ? "game_observation"
+        : ["knowledge-base", "preloaded-knowledge", "preloaded_knowledge"].includes(origin) ? "preloaded_knowledge"
+          : "dialogue");
     const provenance = {
-      origin: nullableText(source.provenance?.origin) || "conversation",
-      speaker: nullableText(source.provenance?.speaker) || "unknown",
-      turnId: nullableText(source.provenance?.turnId),
+      channel,
+      sourceId: nullableText(source.provenance?.sourceId) || turnId || nullableText(input.id),
+      author: nullableText(source.provenance?.author) || speaker,
+      recordType: nullableText(source.provenance?.recordType) || "dialogue-act",
+      origin,
+      speaker,
+      turnId,
       recordedAt: nullableText(source.provenance?.recordedAt)
     };
 
@@ -96,10 +107,18 @@
         alternatives: clone(arrayOrEmpty(interpretation.alternatives))
       },
       dialogue: {
-        acts: clone(arrayOrEmpty(input.dialogue?.acts)).map(act => ({
-          ...objectOrEmpty(act),
-          provenance: clone(objectOrEmpty(act).provenance || provenance)
-        }))
+        acts: clone(arrayOrEmpty(input.dialogue?.acts)).map(act => {
+          const value = objectOrEmpty(act);
+          const actProvenance = objectOrEmpty(value.provenance);
+          return {
+            ...value,
+            provenance: {
+              ...provenance,
+              ...clone(actProvenance),
+              recordType: ["assertion", "assumption"].includes(value.type) ? "assertion" : "dialogue-act"
+            }
+          };
+        })
       },
       meaning: {
         entities: clone(arrayOrEmpty(meaning.entities)),
@@ -107,7 +126,11 @@
         relations: clone(arrayOrEmpty(meaning.relations)),
         claims: clone(arrayOrEmpty(meaning.claims)).map(claim => ({
           ...objectOrEmpty(claim),
-          provenance: clone(objectOrEmpty(claim).provenance || provenance)
+          provenance: {
+            ...provenance,
+            ...clone(objectOrEmpty(claim).provenance),
+            recordType: "assertion"
+          }
         })),
         unresolved: clone(arrayOrEmpty(meaning.unresolved))
       },
@@ -171,12 +194,18 @@
       if (!message.source.provenance || typeof message.source.provenance !== "object"
         || Array.isArray(message.source.provenance)) errors.push("source.provenance must be an object");
       else {
-        for (const key of ["origin", "speaker"]) {
+        for (const key of ["origin", "speaker", "channel", "recordType"]) {
           if (typeof message.source.provenance[key] !== "string" || !message.source.provenance[key]) {
             errors.push("source.provenance." + key + " must be a non-empty string");
           }
         }
-        for (const key of ["turnId", "recordedAt"]) {
+        if (!["game_observation", "dialogue", "preloaded_knowledge"].includes(message.source.provenance.channel)) {
+          errors.push("source.provenance.channel is invalid");
+        }
+        if (!["observation", "assertion", "rule", "inference", "dialogue-act"].includes(message.source.provenance.recordType)) {
+          errors.push("source.provenance.recordType is invalid");
+        }
+        for (const key of ["sourceId", "author", "turnId", "recordedAt"]) {
           if (message.source.provenance[key] !== null && typeof message.source.provenance[key] !== "string") {
             errors.push("source.provenance." + key + " must be null or a string");
           }

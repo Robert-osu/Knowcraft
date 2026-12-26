@@ -591,6 +591,11 @@
   }
 
 
+  function epistemicStatusFromLegacy(value) {
+    const status = normalizeStatus(value);
+    return status === "planned" ? "unverified" : status;
+  }
+
   function typedValue(value, metadata = null, unit = null) {
     let result;
     if (typeof value === "boolean") result = { type: "boolean", value };
@@ -680,7 +685,7 @@
         { role: "subject", value: { type: "entity_ref", id: String(atomicFact.subject.id || entry.id), metadata: clone(atomicFact.subject) } },
         { role: "object", value: legacyObjectValue(atomicFact.object) }
       ],
-      epistemic: { status: normalizeStatus(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") },
+      epistemic: { status: epistemicStatusFromLegacy(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") },
       provenance: assertionSource(entry, id, atomicFact),
       context: [], evidenceIds: [], derivationId: null
     });

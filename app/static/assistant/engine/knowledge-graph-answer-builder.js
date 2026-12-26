@@ -378,7 +378,7 @@
                 }
               }))
             };
-            const logicalComposition = context.deferRealization === true || !allSelectedFactsVerified
+            const logicalComposition = context.deferRealization === true
               ? null
               : await responseRealizer?.realizeLogicalProof(
                 proofTree,

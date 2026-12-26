@@ -93,9 +93,22 @@
           );
           // A wh-word inside an embedded declarative clause ("я знаю, что...")
           // does not turn the whole corrected utterance into a question.
+          const hasPrepositionalWhPrefix = tokens.length > 1
+            && (tokens[0]?.candidates || []).some(preposition => preposition.partOfSpeech === "preposition"
+              && (tokens[1]?.candidates || []).some(pronoun => {
+                if (pronoun.partOfSpeech !== "pronoun"
+                  || !["кто", "что"].includes(String(pronoun.lemma || "").toLocaleLowerCase("ru").replace(/ё/g, "е"))) return false;
+                const prepCases = Array.isArray(preposition.features?.cases) ? preposition.features.cases
+                  : preposition.features?.case ? [preposition.features.case] : [];
+                const pronounCases = Array.isArray(pronoun.features?.cases) ? pronoun.features.cases
+                  : pronoun.features?.case ? [pronoun.features.case] : [];
+                return prepCases.some(grammaticalCase => pronounCases.includes(grammaticalCase));
+              }));
           const leadingInterrogative = tokens.find(token =>
             isInterrogativeToken(token)
-            && (token.index === 0 || (token.index === 1 && ["а", "и"].includes(tokens[0]?.normalized)))
+            && (token.index === 0
+              || (token.index === 1 && ["а", "и"].includes(tokens[0]?.normalized))
+              || (token.index === 1 && hasPrepositionalWhPrefix))
           );
           const interrogativeToken = parserMarksWhQuestion
             ? tokens.find(isInterrogativeToken) || leadingInterrogative

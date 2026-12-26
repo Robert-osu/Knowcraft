@@ -1,7 +1,7 @@
 {
   "schema": "knowcraft.gf-rgl-coverage",
-  "version": 256,
-  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=247",
+  "version": 257,
+  "inventory": "/static/assistant/knowledge/gf-rgl-inventory.json?v=248",
   "upstream": {
     "repository": "https://github.com/GrammaticalFramework/gf-rgl",
     "ref": "master",
@@ -52,7 +52,8 @@
     "excluded": [
       "GF compiler/runtime",
       "abstract modules not included by Russian GrammarRus",
-      "raw test lexicon and treebank examples"
+      "raw test lexicon and treebank examples",
+      "Knowcraft-local agent-action grammar extensions"
     ],
     "rule": "Abstract constructors, public categories, module-local categories and Russian paradigmatic mechanisms are measured separately."
   },

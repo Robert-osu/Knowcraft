@@ -89,7 +89,7 @@
       }
     
       async function buildAtomicFactAnswer(question, entry) {
-        if (entry?.verification?.status !== "verified" || !Array.isArray(entry.atomicFacts)) return null;
+        if (!Array.isArray(entry?.atomicFacts)) return null;
         const q = normalize(question);
         const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель)/u.test(q);
         const assistantPurposeQuestion = isAssistantPurposeQuestion(q);
@@ -665,7 +665,7 @@
         const atomicAnswer = await buildAtomicFactAnswer(question, entry);
         if (atomicAnswer) return atomicAnswer;
         const facts = entry?.facts;
-        if (entry?.verification?.status !== "verified" || !facts?.subject || !facts?.name) return null;
+        if (!facts?.subject || !facts?.name) return null;
     
         const entity = await resolveEntity(question, facts);
         if (!entity) return null;

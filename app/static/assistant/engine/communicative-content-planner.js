@@ -232,7 +232,7 @@
       const inferredResponseAct = socialInference?.status === "matched"
         ? socialInference.responseAct : null;
       const socialProposition = buildGroundedSocialProposition(socialSituation);
-      const dialogueAcknowledgement = !inferredResponseAct
+      const dialogueAcknowledgement = !socialProposition
         ? buildDialogueAcknowledgementProposition(analysis, dialogueMove) : null;
       const responseAct = inferredResponseAct || (dialogueAcknowledgement
         ? "acknowledge-dialogue-contribution" : null);

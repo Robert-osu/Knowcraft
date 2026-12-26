@@ -54,7 +54,7 @@
           const coordinatedDirective = stopDirective ? null : await detectCoordinatedDirective(bestParses, tokens, text);
           const gameDirective = stopDirective ? null : coordinatedDirective
             ? { action: "execute_action_sequence", status: coordinatedDirective.status }
-            : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(tokens, text);
+            : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(bestParses, tokens);
       
           const interrogativeWords = new Set([
             "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",

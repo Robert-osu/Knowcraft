@@ -294,7 +294,8 @@
     findCountQuestionEntries,
     searchDialogueClaims,
     findAnswer,
-    realizePlannedAnswer
+    realizePlannedAnswer,
+    isAuthorizedRealizedUtterance
   } = knowledgeAnswerPipeline;
 
   root.knowledgeService = Object.freeze({
@@ -353,6 +354,7 @@
     findAnswer,
     validateGeneratedAnswer,
     realizePlannedAnswer,
+    isAuthorizedRealizedUtterance,
     buildFactAnswer,
     buildLogicExplanation(proofTree, realizeAtom, options) {
       return root.responseRealizer?.realizeLogicalProof(proofTree, realizeAtom, options) || Promise.resolve(null);

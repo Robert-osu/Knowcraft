@@ -468,6 +468,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   const diagnosticHistory = [];
   let latestDiagnostic = {};
   let diagnosticStartedAt = 0;
+  let diagnosticCompletedAt = 0;
   const diagnosticTimings = {};
   const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now() : Date.now();
@@ -604,19 +605,28 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       .map(([name, value]) => name + " " + Math.round(value) + "мс")
       .join(" · ");
     const embedding = root.__lastEmbeddingDiagnostics || null;
+    const embeddingJobs = embedding?.byTask
+      ? Object.values(embedding.byTask).map(item =>
+        String(item.taskType || "unspecified") + "/" + String(item.priority || "interactive")
+        + ": очередь " + Math.round(item.queueWaitMs || 0) + "мс"
+        + ", round-trip " + Math.round(item.mainThreadRoundTripMs || 0) + "мс"
+        + ", ONNX " + Math.round(item.sessionRunMs || 0) + "мс/" + Number(item.batchCount || 0) + " batch"
+      )
+      : [];
     const embeddingSummary = embedding ? [
       "запросов " + Number(embedding.requestCount || 0),
       "текстов " + Number(embedding.textCount || 0),
       "создание Worker " + Math.round(embedding.workerStartupMs || 0) + "мс",
-      "полный round-trip " + Math.round(embedding.mainThreadRoundTripMs || 0) + "мс",
-      "очередь " + Math.round(embedding.queueWaitMs || 0) + "мс",
+      "суммарный round-trip задач " + Math.round(embedding.mainThreadRoundTripMs || 0) + "мс",
+      "очередь суммарно " + Math.round(embedding.queueWaitMs || 0) + "мс",
       "runtime " + Math.round(embedding.runtimeLoadMs || 0) + "мс",
       "tokenizer " + Math.round(embedding.tokenizerLoadMs || 0) + "мс",
       "модель " + Math.round(embedding.sessionLoadMs || 0) + "мс",
       "токенизация " + Math.round(embedding.tokenizationMs || 0) + "мс",
       "ONNX " + Math.round(embedding.sessionRunMs || 0) + "мс/" + Number(embedding.batchCount || 0) + " batch",
-      "постобработка " + Math.round(embedding.postprocessMs || 0) + "мс"
-    ].join(" · ") : null;
+      "постобработка " + Math.round(embedding.postprocessMs || 0) + "мс",
+      embeddingJobs.length ? "задачи: " + embeddingJobs.join(" | ") : null
+    ].filter(Boolean).join(" · ") : null;
     const errorSummary = failures
       ? [failures.code, failures.stage || latest.failedAtStage, failures.summary || failures.message]
           .filter(Boolean).join(" · ") || "есть (подробности во внутренней диагностике)"
@@ -653,7 +663,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
       timings ? "Замеры: " + timings : null,
       embeddingSummary ? "Эмбеддинги: " + embeddingSummary : null,
-      "Время обработки: " + String(diagnosticStartedAt ? Math.round((monotonicNow() - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
+      "Время ответа: " + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
     ].filter(Boolean).join("\n");
   };
 
@@ -690,18 +700,27 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     if (activeCollector && activeCollector.requestId === turnController.getRequestId()) {
       activeCollector.answers.push(output);
       recordDiagnosticTurn("assistant", output);
-      updateDiagnostic({ answer: output, stage: "answered" });
+      diagnosticCompletedAt = monotonicNow();
+      updateDiagnostic({
+        answer: output,
+        stage: "answered",
+        totalElapsedMs: diagnosticStartedAt
+          ? Math.round((diagnosticCompletedAt - diagnosticStartedAt) * 100) / 100
+          : null,
+        timingsMs: { ...diagnosticTimings }
+      });
       return;
     }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
     root.conversationMemory?.addTurn("assistant", output, { act: options.act, topic: options.topic, socialRuleId: options.socialRuleId, socialStepId: options.socialStepId });
     if (!isProgress) {
       recordDiagnosticTurn("assistant", output);
+      diagnosticCompletedAt = monotonicNow();
       updateDiagnostic({
         answer: output,
         stage: "answered",
         totalElapsedMs: diagnosticStartedAt
-          ? Math.round((monotonicNow() - diagnosticStartedAt) * 100) / 100
+          ? Math.round((diagnosticCompletedAt - diagnosticStartedAt) * 100) / 100
           : null,
         timingsMs: { ...diagnosticTimings }
       });

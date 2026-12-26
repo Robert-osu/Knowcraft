@@ -13,7 +13,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .database import Base, SessionLocal, get_db
 from .assistant_activity import AssistantActivity, AssistantActivityEvent
-from .knowledge_graph import (GraphEvidence, GraphFact, GraphNode, dump_json, load_json, now_iso, record_revision, run_relational_inference)
+from .knowledge_graph import (GraphEvidence, GraphFact, GraphNode, build_provenance, dump_json, load_json, now_iso, record_revision, run_relational_inference)
 from .thought_scheduler import ThoughtScheduler
 from .logic_engine import explain_formula
 from .storage import ASSISTANT_LIBRARY_DIR
@@ -180,7 +180,7 @@ def save_cross_source_thought_review(payload: CrossSourceReviewSubmission,
                                      db: Session = Depends(get_db)):
     """Persist cross-source thought artifacts without promoting them to graph facts."""
     channels = sorted(set(payload.source_channels) & {
-        "pre-entered-knowledge", "dialogue", "game-observation"
+        "preloaded_knowledge", "dialogue", "game_observation"
     })
     records = []
     for item in payload.records:
@@ -229,7 +229,7 @@ def save_cross_source_thought_review(payload: CrossSourceReviewSubmission,
         "source_counts": {
             key: max(0, min(int(value), 300))
             for key, value in payload.source_counts.items()
-            if key in {"pre-entered-knowledge", "dialogue", "game-observation"}
+            if key in {"preloaded_knowledge", "dialogue", "game_observation"}
         },
         "source_fact_ids": payload.source_fact_ids[:300],
         "records": records[:40],
@@ -681,13 +681,14 @@ def enqueue_dialogue_evidence(
     independence_group = "dialogue:" + hashlib.sha256(
         (payload.source_origin + ":" + payload.source_key).encode("utf-8")
     ).hexdigest()
-    source = {
-        "type": "dialogue-evidence",
-        "origin": payload.source_origin,
-        "speaker": payload.source_speaker,
-        "source_key_hash": hashlib.sha256(payload.source_key.encode("utf-8")).hexdigest(),
-        "source_message_id": payload.source_message_id,
-    }
+    source = build_provenance(
+        channel="dialogue", source_id=payload.source_message_id,
+        author=payload.source_speaker, recorded_at=now_iso(),
+        method="dialogue-evidence-submission", record_type="observation",
+        type="dialogue-evidence", origin=payload.source_origin,
+        source_key_hash=hashlib.sha256(payload.source_key.encode("utf-8")).hexdigest(),
+        source_message_id=payload.source_message_id,
+    )
     content_check = assess_dialogue_evidence_content(fact, payload.evidence_text, db)
     details = {
         "evidence_text": payload.evidence_text.strip(),
@@ -943,24 +944,26 @@ def process_one_claim_batch() -> bool:
                                  "polarity": claim["polarity"]
                              }),
                              status="unverified", confidence=0.0,
-                             source_json=dump_json({
-                                 "channel": "dialogue",
-                                 "type": "dialogue-user-claim",
-                                 "record_type": "assertion",
-                                 "source_id": claim.get("sourceMessageId") or claim.get("semanticClaimId")
-                                     or payload["submission_id"],
-                                 "message_id": claim.get("sourceMessageId"),
-                                 "submission_id": payload["submission_id"],
-                                 "source_turn": claim.get("sourceTurn"),
-                                 "source_message_id": claim.get("sourceMessageId"),
-                                 "speaker": claim.get("sourceSpeaker") or "user",
-                                 "author": claim.get("sourceSpeaker") or "user",
-                                 "origin": "dialogue",
-                                 "source_origin": claim.get("sourceOrigin") or "conversation",
-                                 "recorded_at": claim.get("sourceRecordedAt"),
-                                 "text": claim["text"],
-                                 "original_text": claim.get("originalText"),
-                                 "corrected_text": claim.get("correctedText")}),
+                             source_json=dump_json(build_provenance(
+                                  channel="dialogue",
+                                  source_id=claim.get("sourceMessageId") or payload["submission_id"],
+                                  author=claim.get("sourceSpeaker") or "user",
+                                  recorded_at=now_iso(),
+                                  method="semantic-core-dialogue-claim-extraction",
+                                  record_type="assertion",
+                                  type="dialogue-user-claim",
+                                  message_id=claim.get("sourceMessageId"),
+                                  submission_id=payload["submission_id"],
+                                  source_turn=claim.get("sourceTurn"),
+                                  source_message_id=claim.get("sourceMessageId"),
+                                  speaker=claim.get("sourceSpeaker") or "user",
+                                  origin="dialogue",
+                                  source_origin=claim.get("sourceOrigin") or "conversation",
+                                  source_recorded_at=claim.get("sourceRecordedAt"),
+                                  text=claim["text"],
+                                  original_text=claim.get("originalText"),
+                                  corrected_text=claim.get("correctedText"),
+                              )),
                              context_json=dump_json({"kind": claim["kind"],
                                  "speech_act": claim.get("speechAct"),
                                  "semantic_claim_id": claim.get("semanticClaimId"),

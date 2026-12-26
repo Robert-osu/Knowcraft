@@ -68,7 +68,14 @@
         respond("Не удалось остановить действия робота. " + String(error?.message || error));
         return { cancelled: false, reason: "cancel-failed" };
       }
-    }, { label: "остановка текущего действия", minimumCertainty: "high" });
+    }, {
+      label: "остановка текущего действия",
+      description: "Прервать выполняемое или ожидающее действие робота.",
+      capability: "task-control",
+      validateArguments: () => true,
+      sequenceAllowed: false,
+      minimumCertainty: "high"
+    });
 
     function registerAction(definition) {
       if (!definition || typeof definition.id !== "string" || !definition.id.trim()
@@ -88,6 +95,9 @@
       }), {
         label: definition.label || id,
         minimumCertainty: definition.minimumCertainty || "high",
+        description: definition.description || "",
+        capability: definition.capability || "",
+        requiredArguments: definition.requiredArguments || [],
         validateArguments: definition.validateArguments,
         sequenceAllowed: definition.sequenceAllowed !== false
       });
@@ -99,22 +109,34 @@
       {
         id: "mine",
         label: "добыча ближайшего ресурса",
+        description: "Найти доступный ресурс, добыть его и подтвердить получение.",
+        capability: "resource-gathering",
+        requiredArguments: [{ role: "target", required: false }],
         validateArguments: args => Array.isArray(args.types) && args.types.length > 0
           && args.types.every(type => type === "crystal" || type === "rock")
       },
       {
         id: "move_to",
         label: "перемещение к координатам",
+        description: "Переместить робота к целочисленным координатам мира.",
+        capability: "movement",
+        requiredArguments: [{ role: "destination", required: true, shape: "integer-coordinate-pair" }],
         validateArguments: args => Number.isSafeInteger(args.x) && Number.isSafeInteger(args.y)
       },
       {
         id: "go_to_location",
         label: "переход к сохранённой точке",
+        description: "Переместить робота к ранее сохранённой именованной точке.",
+        capability: "movement",
+        requiredArguments: [{ role: "location", required: true, shape: "saved-location-name" }],
         validateArguments: args => typeof args.name === "string" && Boolean(args.name.trim())
       },
       {
         id: "save_location",
         label: "сохранение текущей точки",
+        description: "Сохранить текущие координаты робота под заданным именем.",
+        capability: "world-memory",
+        requiredArguments: [{ role: "name", required: true, shape: "location-name" }],
         validateArguments: args => typeof args.name === "string" && Boolean(args.name.trim())
       }
     ];

@@ -3845,9 +3845,12 @@ def graph_history(logical_key: str, db: Session = Depends(get_db)):
         } for item in revisions],
         "facts": [serialize_fact(item, db.get(GraphNode, item.subject_id)) for item in facts],
         "relations": [{
-            "id": item.id, "source_node_id": item.source_node_id,
+            "id": item.id, "assertion_id": item.assertion_id,
+            "source_node_id": item.source_node_id,
             "target_node_id": item.target_node_id, "relation_type": item.relation_type,
-            "status": item.status, "recorded_at": item.recorded_at,
+            "status": (db.get(GraphFact, item.assertion_id).status
+                       if item.assertion_id and db.get(GraphFact, item.assertion_id) else "unknown"),
+            "recorded_at": item.recorded_at,
             "valid_from": item.valid_from, "valid_to": item.valid_to,
             "supersedes_id": item.supersedes_id,
         } for item in relations],

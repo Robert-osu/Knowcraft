@@ -41,6 +41,28 @@
     
     
     
-    return Object.freeze({ mkVP });
+    function mkAgentVP(verb, complement = null, role = null) {
+      if (verb?.category !== "V") return null;
+      const allowed = new Set(["destination", "location", "name"]);
+      if (complement != null && !["CoordinatePair", "NP", "PP", "Adv"].includes(complement.category)) return null;
+      if (role != null && !allowed.has(role)) return null;
+      if ((complement == null) !== (role == null)) return null;
+      const features = mergeFeatures(verb.features || {}, {
+        tense: "present", mood: "imperative", polarity: "positive", voice: "active"
+      });
+      if (!features) return null;
+      return node("VP", {
+        verb,
+        complements: Object.freeze(complement ? [complement] : []),
+        adverbials: Object.freeze([]),
+        postModifiers: Object.freeze([]),
+        features,
+        mood: "imperative",
+        agentAction: true,
+        agentArgumentRole: role
+      });
+    }
+
+    return Object.freeze({ mkVP, mkAgentVP });
   };
 })();

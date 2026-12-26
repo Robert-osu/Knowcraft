@@ -3792,12 +3792,15 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
         select(GraphNode).where(GraphNode.id.in_(visited | related_ids))
     ).all()}
     def serialize_relation(relation: GraphRelation) -> dict[str, Any]:
+        assertion = db.get(GraphFact, relation.assertion_id) if relation.assertion_id else None
         return {
-            "id": relation.id, "source_node_id": relation.source_node_id,
+            "id": relation.id, "assertion_id": relation.assertion_id,
+            "source_node_id": relation.source_node_id,
             "target_node_id": relation.target_node_id, "type": relation.relation_type,
-            "status": relation.status, "confidence": relation.confidence,
-            "source": load_json(relation.source_json, {}),
-            "recorded_at": relation.recorded_at,
+            "status": assertion.status if assertion else "unknown",
+            "confidence": assertion.confidence if assertion else 0.0,
+            "source": load_json(assertion.source_json, {}) if assertion else {},
+            "recorded_at": assertion.recorded_at if assertion else relation.recorded_at,
         }
     serialized_facts = []
     for fact in facts:

@@ -645,7 +645,10 @@
       || ontology.units.some(unit => typeof unit !== "string" || !unit.trim()))) {
       errors.push("units must be an array of canonical unit IDs");
     }
+    const unitIds = new Set();
     for (const [index, unit] of (ontology.units || []).entries()) {
+      if (unitIds.has(unit)) errors.push("units[" + index + "] must be unique");
+      unitIds.add(unit);
       if (nodes.some(node => node?.id === unit) === false) {
         errors.push("units[" + index + "] must reference a unit node");
       } else if (nodes.find(node => node.id === unit)?.metaclass !== "unit") {
@@ -701,6 +704,10 @@
           errors.push("provenance." + field + " must be non-empty");
         }
       }
+      if (typeof assertion.provenance.recordedAt === "string"
+        && !Number.isFinite(Date.parse(assertion.provenance.recordedAt))) {
+        errors.push("provenance.recordedAt must be an ISO-compatible timestamp");
+      }
       if (assertion.provenance.messageId !== undefined && assertion.provenance.messageId !== null
         && typeof assertion.provenance.messageId !== "string") {
         errors.push("provenance.messageId must be null or a string");
@@ -723,6 +730,8 @@
     for (const field of ["evidenceIds"]) {
       if (!Array.isArray(assertion[field]) || assertion[field].some(id => typeof id !== "string" || !id.trim())) {
         errors.push(field + " must be an array of non-empty IDs");
+      } else if (new Set(assertion[field]).size !== assertion[field].length) {
+        errors.push(field + " must not contain duplicate IDs");
       }
     }
     if (assertion.derivationId !== null && assertion.derivationId !== undefined
@@ -791,9 +800,18 @@
         }
         for (const item of assertion.context || []) {
           const value = item?.value;
-          if (value && ["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)
-            && !ontology.nodes.some(node => node.id === value.id)) {
-            errors.push("context references unknown ontology node: " + value.id);
+          if (value && ["entity_ref", "concept_ref", "event_ref", "action_ref"].includes(value.type)) {
+            const target = ontology.nodes.find(node => node.id === value.id);
+            if (!target) errors.push("context references unknown ontology node: " + value.id);
+            else {
+              const expectedMetaclass = {
+                entity_ref: "entity", concept_ref: "concept",
+                event_ref: "event", action_ref: "action"
+              }[value.type];
+              if (target.metaclass !== expectedMetaclass) {
+                errors.push("context reference has an incompatible metaclass: " + value.id);
+              }
+            }
           }
         }
       }

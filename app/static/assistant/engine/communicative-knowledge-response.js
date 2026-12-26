@@ -70,9 +70,7 @@
             && typeof item.proposition.object?.name === "string" && item.proposition.object.name.trim()
             && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
             && item.basisFactIds.every(id => provenance.includes(id))
-            && (!item.ruleFactId || (item.ruleFactVerified === true
-              && item.ruleFactSource?.channel === "preloaded_knowledge"
-              && item.ruleFactSource?.id === item.ruleFactId
+            && (!item.ruleFactId || (item.ruleFactSource?.id === item.ruleFactId
               && provenance.includes(item.ruleFactId)
               && item.basisFactIds.includes(item.ruleFactId)))
             && (!item.derivedFactId || !provenance.includes(item.derivedFactId)));
@@ -220,13 +218,11 @@
           .map(claim => claim.factId).filter(Boolean))];
         const claimsById = new Map(proofClaims.map(claim => [claim.factId, claim]));
         const propositionTree = proofTree.buildTypedProofTree(answerPlan.proofTree, claimsById);
-        const answerableClaimStatuses = new Set([
-          "verified", "supported", "attributed", "unverified", "unknown",
-          "hypothesis", "derived", "inferred", "observed"
-        ]);
         const propositions = [
           ...proofClaims
-          .filter(claim => answerableClaimStatuses.has(claim.epistemicStatus || "unknown")
+          // Only retired lifecycle records are excluded from the active view;
+          // proof/verification labels do not restrict learning or response.
+          .filter(claim => claim.epistemicStatus !== "retired"
             && claim.factId
             && !claim.causalLink
             && claim.subject && typeof claim.subject === "object"

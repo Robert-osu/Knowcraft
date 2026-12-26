@@ -473,14 +473,23 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   const monotonicNow = () => typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now() : Date.now();
 
-  function recordStageTiming(name, startedAt) {
-    diagnosticTimings[name] = Math.round((monotonicNow() - startedAt) * 100) / 100;
+  function publishDiagnosticTimings() {
     updateDiagnostic({
       timingsMs: { ...diagnosticTimings },
       totalElapsedMs: diagnosticStartedAt
         ? Math.round((monotonicNow() - diagnosticStartedAt) * 100) / 100
         : null
     });
+  }
+
+  function recordStageTiming(name, startedAt) {
+    diagnosticTimings[name] = Math.round((monotonicNow() - startedAt) * 100) / 100;
+    publishDiagnosticTimings();
+  }
+
+  function recordStageDuration(name, durationMs) {
+    diagnosticTimings[name] = Math.round(Math.max(0, Number(durationMs) || 0) * 100) / 100;
+    publishDiagnosticTimings();
   }
 
   let diagnosticStageTrace = [];
@@ -753,6 +762,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     updateDiagnostic,
     monotonicNow,
     recordStageTiming,
+    recordStageDuration,
     buildArgumentationThreadId,
     rememberAnswer,
     verificationDialogue

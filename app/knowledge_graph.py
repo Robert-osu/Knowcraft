@@ -1003,7 +1003,6 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         "dialogue-user-claim": "dialogue",
         "dialogue-evidence": "dialogue",
         "conversation": "dialogue",
-        "logical-derivation": "preloaded_knowledge",
         "game-observation": "game_observation",
         "game_observation": "game_observation",
     }.get(source_type)

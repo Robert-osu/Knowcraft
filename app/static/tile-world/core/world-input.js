@@ -44,8 +44,10 @@
             onPlayerInput({ type: "mining", code: event.code });
             toggleMiningMode();
           } else {
+            // Stopping manual mining is a graceful controller transition. Do not
+            // route this key through agent interruption: that path shuts down all
+            // world actions immediately and truncates the active strike effect.
             toggleMiningMode();
-            onPlayerInput({ type: "mining", code: event.code });
           }
         }
         return;

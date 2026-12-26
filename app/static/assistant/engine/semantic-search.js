@@ -329,11 +329,13 @@
 
   async function buildDialogueIndex(records) {
     const channels = records.map(dialogueChannels);
-    const signature = records.map((record, index) =>
-      String(record.turnId || index) + ":" + channels[index].map(channel =>
-        channel.kind + "=" + channel.text).join("|")
-    ).join("\n");
-    const signatureId = "dialogue:" + signatureFingerprint(signature);
+    const recordSignatures = records.map((record, index) =>
+      "dialogue-record:" + signatureFingerprint(
+        String(record.turnId || index) + ":" + channels[index].map(channel =>
+          channel.kind + "=" + channel.text).join("|")
+      )
+    );
+    const signature = recordSignatures.join("|");
     if (dialogueIndexSignature === signature && dialogueIndexPromise) {
       const cached = await dialogueIndexPromise;
       const current = new Map(records.map((record, index) => [String(record.turnId || index), record]));
@@ -342,29 +344,38 @@
       }));
     }
     dialogueIndexSignature = signature;
-    const flattened = [];
-    channels.forEach((items, recordIndex) => items.forEach(channel =>
-      flattened.push({ recordIndex, ...channel })));
     dialogueIndexPromise = (async () => {
-      const persisted = await readPersistedIndex(signatureId);
-      const vectors = persisted.vectors;
-      const valid = Array.isArray(vectors) && vectors.length === records.length
-        && vectors.every((items, index) => Array.isArray(items)
-          && items.length === channels[index].length
-          && items.every(item => Array.isArray(item.vector) && item.vector.length > 0));
-      if (valid) return records.map((record, index) => ({ record, vectors: vectors[index] }));
+      // Cache each immutable dialogue episode independently. Adding one new
+      // turn therefore embeds only that turn, not the complete archive again.
+      const persisted = await Promise.all(recordSignatures.map(key => readPersistedIndex(key)));
+      const grouped = records.map((record, index) => {
+        const cached = persisted[index].vectors;
+        const valid = Array.isArray(cached) && cached.length === channels[index].length
+          && cached.every(item => Array.isArray(item.vector) && item.vector.length > 0);
+        return {
+          record,
+          signature: recordSignatures[index],
+          vectors: valid ? cached : [],
+          needsEmbedding: !valid
+        };
+      });
+      const flattened = [];
+      grouped.forEach((item, recordIndex) => {
+        if (!item.needsEmbedding) return;
+        channels[recordIndex].forEach(channel => flattened.push({ recordIndex, ...channel }));
+      });
       const embedded = [];
       for (let offset = 0; offset < flattened.length; offset += 4) {
         const batch = flattened.slice(offset, offset + 4);
         embedded.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: "));
         if (offset + 4 < flattened.length) await root.workScheduler?.yield?.();
       }
-      const grouped = records.map(record => ({ record, vectors: [] }));
       flattened.forEach((item, index) => grouped[item.recordIndex].vectors.push({
         kind: item.kind, weight: item.weight, vector: embedded[index]
       }));
-      await writePersistedIndex(signatureId, grouped.map(item => item.vectors));
-      return grouped;
+      await Promise.all(grouped.filter(item => item.needsEmbedding).map(item =>
+        writePersistedIndex(item.signature, item.vectors)));
+      return grouped.map(({ record, vectors }) => ({ record, vectors }));
     })().catch(error => {
       if (dialogueIndexSignature === signature) {
         dialogueIndexSignature = null;

@@ -43,29 +43,47 @@
     if (!correctedText) return { stored: false, reason: "missing-corrected-text" };
     const turnId = String(provenance.turnId || message?.id || requestId || analysis?.requestId || "").trim();
     if (!turnId) throw new Error("Semantic dialogue record requires a stable turn id.");
+    const cloneSemanticValue = value => {
+      if (value === undefined) return null;
+      try { return JSON.parse(JSON.stringify(value)); }
+      catch (_) { return null; }
+    };
+    const fullMessage = cloneSemanticValue(message);
+    const fullAnalysis = cloneSemanticValue(analysis) || {};
+    const dialogueActs = Array.isArray(message?.dialogue?.acts) ? message.dialogue.acts : [];
+    const meaning = message?.meaning && typeof message.meaning === "object" ? message.meaning : {};
     const semanticRecord = {
       schema: "knowcraft.dialogue-semantic-record",
-      schemaVersion: 1,
+      schemaVersion: 2,
+      recordType: "learning-episode",
       source: {
         text: correctedText,
-        provenance,
-        corrections: Array.isArray(source.corrections) ? source.corrections : []
+        provenance: cloneSemanticValue(provenance) || {},
+        corrections: Array.isArray(source.corrections) ? cloneSemanticValue(source.corrections) || [] : []
       },
-      message: message && typeof message === "object" ? message : null,
-      analysis: {
-        schema: analysis.schema || null,
-        version: analysis.version ?? null,
-        lexical: analysis.lexical || null,
-        syntax: analysis.syntax || null,
-        discourse: analysis.discourse || null,
-        intent: analysis.intent || null,
-        dialogueIntent: analysis.dialogueIntent || null,
-        taskResolution: analysis.taskResolution || null,
-        semanticAmbiguities: analysis.semanticAmbiguities || [],
-        resolution: analysis.resolution || null,
-        contextResolution: analysis.contextResolution || null,
-        semanticRoles: analysis.semanticRoles || [],
-        causalClaim: analysis.causalClaim || null
+      // Preserve the complete parser output. A partial or unresolved parse is
+      // still a learning episode and must remain available for later context.
+      message: fullMessage,
+      analysis: fullAnalysis,
+      learning: {
+        schema: "knowcraft.dialogue-learning-content",
+        schemaVersion: 1,
+        text: correctedText,
+        speaker: String(provenance.speaker || "user"),
+        speechAct: analysis?.discourse?.speechAct || message?.interpretation?.speechAct || null,
+        dialogueActs: cloneSemanticValue(dialogueActs) || [],
+        meaning: cloneSemanticValue(meaning) || {},
+        syntax: cloneSemanticValue(message?.syntax || analysis?.syntax) || {},
+        semanticRoles: cloneSemanticValue(analysis?.semanticRoles || message?.syntax?.semanticRoles) || [],
+        entities: cloneSemanticValue(meaning.entities) || [],
+        relations: cloneSemanticValue(meaning.relations) || [],
+        unresolved: cloneSemanticValue(meaning.unresolved) || [],
+        intent: cloneSemanticValue(analysis?.intent) || null,
+        dialogueIntent: cloneSemanticValue(analysis?.dialogueIntent) || null,
+        taskResolution: cloneSemanticValue(analysis?.taskResolution) || null,
+        contextResolution: cloneSemanticValue(analysis?.contextResolution) || null,
+        semanticAmbiguities: cloneSemanticValue(analysis?.semanticAmbiguities) || [],
+        capturedAt: new Date().toISOString()
       }
     };
     const response = await fetch("/api/assistant/dialogue-memory/semantic", {

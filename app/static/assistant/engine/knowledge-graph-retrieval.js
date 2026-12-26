@@ -111,7 +111,7 @@
               const initialNames = [...new Set((graph.matched_nodes || [])
                 .map(node => String(node.name || "").trim()).filter(Boolean))].slice(0, 4);
               const directIdentityFacts = (graph.facts || []).filter(fact =>
-                fact?.status === "verified"
+                fact?.status !== "retired"
                 && fact.subject?.id === "semantic:assistant"
                 && fact.predicate === "is_a"
                 && fact.id

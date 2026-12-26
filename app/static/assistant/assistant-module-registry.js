@@ -110,7 +110,7 @@
     ["response-planner", "engine/response-planner.js?v=response-planner-11-action-response-contract", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2-attributed-claims-7-behavior-rules", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=command-executor-response-contract-3-sequence-lifecycle", "execution"],
-    ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-2", "speech"],
+    ["tts-client", "engine/tts-client.js?v=server-tts-validation-details-3", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-5-extensible-capability-registry", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-19-distinguish-realization-failure", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-7-delivery-lifecycle", "integration"],

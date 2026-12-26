@@ -14,7 +14,9 @@
       ||typeof getFactRealizer!=="function") throw new Error("Knowledge answer realization dependencies are incomplete.");
     const {validateGeneratedAnswer,buildFactAnswer,buildTopicSuggestions,buildConceptComparison,findAnswer,assessKnowledgeEvidence,loadRelationSemantics,reportDegraded}=services;
 
-          async function realizePlannedAnswer(result, question, knowledge, communicativePlan = null) {
+          const authorizedUtterances = new WeakSet();
+
+          async function realizePlannedAnswerInternal(result, question, knowledge, communicativePlan = null) {
             const utterancePlanner = getUtterancePlanner() || {};
             const responseRealizer = getResponseRealizer() || {};
             const factRealizer = getFactRealizer() || {};
@@ -426,7 +428,18 @@
             return null;
           }
 
-    return Object.freeze({realizePlannedAnswer});
+    async function realizePlannedAnswer(result, question, knowledge, communicativePlan = null) {
+      const utterance = await realizePlannedAnswerInternal(result, question, knowledge, communicativePlan);
+      if (!utterance || typeof utterance !== "object" || !String(utterance.text || "").trim()) return null;
+      authorizedUtterances.add(utterance);
+      return utterance;
+    }
+
+    function isAuthorizedRealizedUtterance(value) {
+      return Boolean(value && typeof value === "object" && authorizedUtterances.has(value));
+    }
+
+    return Object.freeze({ realizePlannedAnswer, isAuthorizedRealizedUtterance });
   }
   root.KnowledgeAnswerRealization=Object.freeze({create:createKnowledgeAnswerRealization});
 })();

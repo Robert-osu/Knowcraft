@@ -16,10 +16,6 @@
   }) {
     let pendingUnverifiedAnswer = null;
 
-    function buildUnverifiedCandidate(result) {
-      return root.factRealizer?.buildUnverifiedCandidate?.(result?.entry) || "";
-    }
-
     function buildThoughtProcessClaims(communicativePlan) {
       const content = communicativePlan?.content || {};
       const allowedFactIds = new Set([
@@ -414,7 +410,6 @@
       recordStageTiming("thoughtProcess", thoughtProcessStartedAt);
       if (!isCurrent()) return;
       const responsePlan = root.responsePlanner?.plan(result, {
-        unverifiedCandidate: buildUnverifiedCandidate(result),
         communicativePlan
       }) || {
         decision: "knowledge_gap",
@@ -440,7 +435,6 @@
           realizedAnswer.research = result.knowledgeAnswer?.research || null;
           result.knowledgeAnswer = realizedAnswer;
           const realizedResponsePlan = root.responsePlanner?.plan?.(result, {
-            unverifiedCandidate: buildUnverifiedCandidate(result),
             communicativePlan
           });
           if (realizedResponsePlan?.decision === "answer") {
@@ -508,6 +502,23 @@
         answerGenerationMethod: answer.generationMethod || result?.method || null,
         answerQuestionType: answer.questionType || null,
         factProvenance: answer.factProvenance || [],
+        answerPlanType: answer.answerPlan?.type || null,
+        answerAssertions: (Array.isArray(answer.answerPlan?.assertions)
+          ? answer.answerPlan.assertions : []).map(assertion => ({
+            factId: assertion.factId || null,
+            epistemicStatus: assertion.epistemicStatus || assertion.status || "unknown",
+            predicate: assertion.predicate || null,
+            subjectNodeId: assertion.subjectNodeId || null,
+            objectNodeId: assertion.objectNodeId || null,
+            source: assertion.source ? {
+              type: assertion.source.type || null,
+              channel: assertion.source.channel || null,
+              id: assertion.source.id || assertion.source.entryId || assertion.source.entry_id || null
+            } : null
+          })),
+        answerGraphEvidence: answer.graphEvidence || null,
+        answerEntryVerificationStatus: result?.entry?.verification?.status || null,
+        answerSource: result?.method || (result?.entry ? "knowledge-entry" : "knowledge-retrieval"),
         answerValidation: answer.validation || null,
         knownParts: answer.knownParts ?? 0,
         unknownParts: answer.unknownParts ?? 0,
@@ -607,8 +618,14 @@
       updateDiagnostic({
         stage: "answer-generated",
         answer: responsePlan.answerText,
-        answerSource: "verified-knowledge",
-        answerProvenance: responsePlan.provenance || answer.factProvenance || []
+        answerSource: result?.method || (result?.entry ? "knowledge-entry" : "knowledge-retrieval"),
+        answerProvenance: responsePlan.provenance || answer.factProvenance || [],
+        responseDecision: responsePlan.decision,
+        responseDecisionReason: responsePlan.reason,
+        responseEpistemicStatus: responsePlan.epistemicStatus || answer.epistemicStatus || "unknown",
+        answerGenerationMethod: answer.generationMethod || result?.method || null,
+        answerQuestionType: answer.questionType || null,
+        answerPlanType: answer.answerPlan?.type || null
       });
       respond(responsePlan.answerText);
       await verificationDialogue.offerNextVerificationPrompt(result);

@@ -24,7 +24,17 @@
               const verbs = new Map();
               for (const entry of data.verbs) {
                 const frameTypes = { V: [], V2: ["NP"], V3: ["NP", "NP"], VV: ["VP"], VS: ["S"], VQ: ["QS"], VA: ["AP"], V2V: ["NP", "VP"], V2S: ["NP", "S"], V2Q: ["NP", "QS"], V2A: ["NP", "AP"] };
-                if (!entry?.lemma || !Object.prototype.hasOwnProperty.call(frameTypes, entry.category)
+                if (!entry?.lemma) continue;
+                if (entry.status === "unknown") {
+                  if (entry.category != null || entry.complements?.length) continue;
+                  const key = normalize(entry.lemma);
+                  if (!verbs.has(key)) verbs.set(key, Object.freeze({
+                    lemma: key, status: "unknown", aspect: entry.aspect || "unknown",
+                    category: null, complements: Object.freeze([]), alternatives: Object.freeze([])
+                  }));
+                  continue;
+                }
+                if (!Object.prototype.hasOwnProperty.call(frameTypes, entry.category)
                   || !["imperfective","perfective"].includes(entry.aspect)) continue;
                 const validateFrame = (category, complements) => {
                   const expectedTypes = frameTypes[category];
@@ -262,10 +272,19 @@
         });
       }
     
-      async function getVerb(lemma) {
+      async function getVerbValency(lemma) {
         const { verbs } = await loadValencyLexicon();
         const entry = verbs.get(normalize(lemma));
-        if (!entry) return null;
+        if (!entry) return Object.freeze({ status: "unknown", lemma: normalize(lemma),
+          category: null, complements: Object.freeze([]), alternatives: Object.freeze([]) });
+        if (entry.status === "unknown") return entry;
+        return Object.freeze({ status: "known", ...entry });
+      }
+
+      async function getVerb(lemma) {
+        const valency = await getVerbValency(lemma);
+        if (valency.status !== "known") return null;
+        const entry = valency;
         const base = mkV(entry.lemma, entry);
         const createFrameVerb = frame => {
           if (frame.category === "V") return base;
@@ -311,7 +330,8 @@
       mkV2A,
       mkV2,
       mkV3,
-      getVerb
+      getVerb,
+      getVerbValency
     });
   };
 })();

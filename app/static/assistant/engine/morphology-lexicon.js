@@ -7,7 +7,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createMorphologyLexicon({fetcher,getPrepositionCases}={}) {
     if(typeof fetcher!=="function") throw new Error("Morphology lexicon fetcher is required.");
-      const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=106";
+      const URL = "/static/assistant/knowledge/typo-dictionary-ru.json?v=107";
       const CASES = ["nominative","genitive","dative","accusative","instrumental","prepositional"];
       const MINOR_CASES = ["locative","partitive","vocative"];
       const norm = value => String(value || "").toLocaleLowerCase("ru").replace(/ё/g,"е").trim();

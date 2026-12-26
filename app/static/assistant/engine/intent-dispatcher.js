@@ -61,7 +61,8 @@
 
     async function dispatchSequence(intent, context) {
       const steps = intent.execution?.args?.steps;
-      if (intent.status !== "resolved" || !Array.isArray(steps) || steps.length < 2) {
+      if (intent.status !== "resolved" || intent.certainty?.level !== "high"
+        || !Array.isArray(steps) || steps.length < 2) {
         const result = intent.status === "incomplete"
           ? await onClarification(intent, { ...context, reason: "sequence-not-fully-resolved" })
           : await onUnresolved(intent, { ...context, reason: "invalid-or-unresolved-action-sequence" });

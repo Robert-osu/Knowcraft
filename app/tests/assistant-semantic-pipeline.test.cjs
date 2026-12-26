@@ -552,6 +552,10 @@ test("canonical knowledge-base v2 uses root Assertion v1 records and preserves d
   assert.ok(Array.isArray(knowledge.assertions) && knowledge.assertions.length > 0);
   assert.ok(knowledge.entries.every(entry => !("facts" in entry) && !("atomicFacts" in entry)));
   assert.ok(knowledge.assertions.every(assertion => assertion.schema === "knowcraft.assertion" && assertion.version === 1));
+  assert.ok(knowledge.assertions.some(assertion => assertion.predicate.id === "property.kind"));
+  assert.ok(knowledge.entries.filter(entry => entry.entity).every(entry =>
+    !Object.prototype.hasOwnProperty.call(entry.entity, "kind")),
+    "entity kind claims must live in canonical assertions, not duplicated entry metadata");
   assert.ok(knowledge.assertions.every(assertion => assertion.provenance.channel === "preloaded_knowledge"));
   assert.ok(knowledge.entries.some(entry => entry.entity?.grammar?.forms?.length));
   assert.ok(knowledge.entries.some(entry => entry.knowledgeParts?.some(part => part.status === "unknown")));

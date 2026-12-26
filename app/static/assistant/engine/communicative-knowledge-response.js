@@ -21,7 +21,7 @@
         const answer = result?.knowledgeAnswer || {};
         const dialogueMove = resolveDialogueMove(analysis, context);
         const answerPlan = answer.answerPlan || {};
-        const verifiedEntrySelection = result?.entry?.verification?.status === "verified"
+        const verifiedEntrySelection = result?.entry
           ? factRealizer?.selectVerifiedEntryPropositions?.(
             analysis.source?.text || "", result.entry
           ) : null;
@@ -158,19 +158,22 @@
               subject: isConclusion ? proposition.subject || null : null,
               object: isConclusion ? (proposition.object || (proposition.value ?? null)) : null,
               structure: isConclusion && proposition.epistemicStatus === "inferred"
-                ? "derived-measurement-conclusion" : isRule ? "verified-rule" : "verified-entry-proposition",
+                ? "derived-measurement-conclusion" : isRule ? "verified-rule" : "entry-proposition",
               epistemicStatus: isConclusion
-                ? (proposition.epistemicStatus || "verified") : "verified",
+                ? (proposition.epistemicStatus || result?.entry?.verification?.status || "unknown")
+                : (result?.entry?.verification?.status || "unknown"),
               sourceEntryId: verifiedEntrySelection.sourceEntryId,
               source: {
                 channel: "preloaded-knowledge",
                 kind: isConclusion && proposition.epistemicStatus === "inferred"
-                  ? "derived-conclusion" : isRule ? "verified-rule" : "verified-fact",
+                  ? "derived-conclusion" : isRule ? "verified-rule"
+                    : result?.entry?.verification?.status === "verified" ? "verified-fact" : "preloaded-claim",
                 id: verifiedEntrySelection.sourceEntryId
               },
               sourceChannel: "preloaded-knowledge",
               sourceType: isConclusion && proposition.epistemicStatus === "inferred"
-                ? "derived-conclusion" : isRule ? "verified-rule" : "verified-fact",
+                ? "derived-conclusion" : isRule ? "verified-rule"
+                  : result?.entry?.verification?.status === "verified" ? "verified-fact" : "preloaded-claim",
               sourceId: verifiedEntrySelection.sourceEntryId
             });
           }
@@ -466,7 +469,9 @@
         const contentKind = dialogueClaim ? "attributed-dialogue-claim"
           : comparisonPlan ? "verified-concept-comparison"
             : verifiedRuntimeSource ? "verified-runtime-snapshot"
-              : verifiedEntrySelection ? "verified-entry-typed-facts"
+              : verifiedEntrySelection
+                ? (result?.entry?.verification?.status === "verified"
+                  ? "verified-entry-typed-facts" : "unverified-entry-typed-facts")
                 : sourceTextSelection ? "verified-source-text-composition"
                   : answerPlan.type === "verified-entry" ? "verified-knowledge-entry"
               : claims.some(claim => claim.predicate || claim.subject || claim.subjectNodeId)

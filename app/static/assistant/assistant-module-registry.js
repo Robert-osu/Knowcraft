@@ -41,7 +41,7 @@
     ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-2-no-source-text", "dialogue"],
     ["utterance-planner", "engine/utterance-planner.js?v=response-contract-realization-2", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],
-    ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-5-inherited-epistemic-status", "dialogue"],
+    ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-6-canonical-epistemic-policy", "dialogue"],
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-9-response-act-decoupled", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-3-sequence-progress", "dialogue"],
     ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-19-semantic-role-map", "dialogue"],

@@ -236,7 +236,7 @@
         )?.lemma
         || "";
       const semanticDialogueHistory = Array.isArray(dialogueContext.semanticHistory)
-        ? dialogueContext.semanticHistory.slice(-8) : [];
+        ? dialogueContext.semanticHistory.slice(0, 24) : [];
       const semanticDialogueSummary = semanticDialogueHistory.map(item => {
         const details = [
           item.text,

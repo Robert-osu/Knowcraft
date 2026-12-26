@@ -220,8 +220,7 @@
                 "verified", "supported", "attributed", "unverified", "unknown",
                 "hypothesis", "derived", "inferred", "observed"
               ]);
-              const qualifiedThought = communicativePlan.grounding?.status !== "verified"
-                && communicativePlan.contextPolicy?.mayPresentAsFact === false
+              const qualifiedThought = communicativePlan.contextPolicy?.mayPresentAsFact === false
                 && communicativePlan.contextPolicy?.requiresUncertaintyFraming === true
                 && thoughtParts.every(part => qualifiedStatuses.has(part.epistemicStatus));
               if (thought?.status === "fact-grounded"

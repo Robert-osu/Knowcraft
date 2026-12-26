@@ -191,7 +191,7 @@
     const next = {
       schema: SCHEMA,
       version: VERSION_2,
-      id: value.id || message.id || source.turnId || "",
+      id: value.id || metadata.id || message.id || source.turnId || "",
       route: value.route || "dialogue",
       source: {
         semanticMessageId: value.semanticMessage?.id || message.id || context.semanticMessageId || null,
@@ -273,8 +273,12 @@
     if (typeof value.route !== "string" || !value.route.trim()) errors.push("route must be a non-empty string");
     if (!value.source || typeof value.source.correctedText !== "string") errors.push("source.correctedText must be a string");
     if (!value.source || !Object.prototype.hasOwnProperty.call(value.source, "semanticMessageId")) errors.push("source.semanticMessageId is required");
+    if (value.source?.provenance === null || typeof value.source?.provenance !== "object" || Array.isArray(value.source.provenance)) errors.push("source.provenance must be an object");
+    if (value.source?.intent !== null && value.source?.intent !== undefined && (typeof value.source.intent !== "object" || Array.isArray(value.source.intent))) errors.push("source.intent must be an object or null");
     if (!value.goal || typeof value.goal !== "object" || Array.isArray(value.goal)) errors.push("goal must be an object");
     if (!value.content || typeof value.content !== "object" || Array.isArray(value.content)) errors.push("content must be an object");
+    if (!value.context || typeof value.context !== "object" || Array.isArray(value.context)) errors.push("context must be an object");
+    if (!Array.isArray(value.context?.references) || !Array.isArray(value.context?.unresolvedReferences)) errors.push("context reference collections are invalid");
     if (value.content?.kind !== null && typeof value.content?.kind !== "string") errors.push("content.kind must be a string or null");
     if (value.content?.semantic !== null && (typeof value.content?.semantic !== "object" || Array.isArray(value.content.semantic))) errors.push("content.semantic must be a typed plan or null");
     if (value.content?.semantic && Object.keys(value.content.semantic).length === 0) errors.push("content.semantic must not be an empty object");
@@ -282,7 +286,14 @@
     if (!value.epistemic || typeof value.epistemic.mayAssertAsFact !== "boolean" || typeof value.epistemic.requiresAttribution !== "boolean" || typeof value.epistemic.requiresUncertaintyFraming !== "boolean" || !Array.isArray(value.epistemic.constraints)) errors.push("epistemic policy is invalid");
     if (!value.decision || !DECISION_STATES.has(value.decision.status)) errors.push("decision status is invalid");
     if (!value.realization || !REALIZATION_STATES.has(value.realization.status)) errors.push("realization status is invalid");
+    if (value.realization?.engine !== "gf-rgl") errors.push("realization engine must be gf-rgl");
+    if (value.realization?.utterance !== null && typeof value.realization?.utterance !== "string") errors.push("realization utterance must be a string or null");
+    if (!Array.isArray(value.realization?.diagnostics)) errors.push("realization diagnostics must be an array");
+    if (value.realization?.status === "realized" && !String(value.realization?.utterance || "").trim()) errors.push("realized response requires a non-empty utterance");
     if (!value.delivery || !DELIVERY_STATES.has(value.delivery.status)) errors.push("delivery status is invalid");
+    if (typeof value.delivery?.required !== "boolean" || typeof value.delivery?.channel !== "string") errors.push("delivery contract is invalid");
+    if (value.delivery?.status === "not-required" && value.delivery?.required !== false) errors.push("not-required delivery must set required=false");
+    if (value.delivery?.required === false && value.delivery?.status === "pending") errors.push("optional delivery cannot remain pending");
     if (value.delivery?.status === "delivered" && (value.realization?.status !== "realized" || !String(value.realization?.utterance || "").trim())) errors.push("delivered response requires a realized non-empty utterance");
     if (value.delivery?.status === "delivered" && !["allow", "clarification-required", "not-applicable"].includes(value.decision?.status)) errors.push("delivered response requires an allowed or clarification decision");
     if (value.decision?.status === "allow" && !value.content?.semantic) errors.push("allowed response requires semantic content");

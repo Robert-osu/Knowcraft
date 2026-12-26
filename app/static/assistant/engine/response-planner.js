@@ -171,7 +171,9 @@
     // Ordinary knowledge text is deliverable only after a typed realization.
     // A source entry's answer/text/provenance alone is never a realization receipt.
     // Verification remains epistemic metadata, not a permission gate.
-    const typedRealization = answer.generated === true
+    const typedRealization = typeof options.isAuthorizedRealizedUtterance === "function"
+      && options.isAuthorizedRealizedUtterance(answer) === true
+      && answer.generated === true
       && answer.answerPlan?.deferredRealization === false
       && Boolean(answer.validation?.status)
       && answer.validation.status !== "source-text-preserved"

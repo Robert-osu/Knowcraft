@@ -227,7 +227,8 @@
         root.reportDiagnosticWarning?.(error, { stage: "playerSkillsLoad" });
       }
 
-      const dialogueContext = root.conversationMemory?.getContext?.(correctedText) || {};
+      const dialogueContext = await (root.conversationMemory?.getContextAsync?.(correctedText)
+        || Promise.resolve(root.conversationMemory?.getContext?.(correctedText)) || Promise.resolve({}));
       const resolvedAbout = (analysis?.intent?.arguments || []).find(item =>
         item?.role === "about" && typeof item.value === "string" && item.value.trim()
       )?.value

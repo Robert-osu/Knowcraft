@@ -464,8 +464,9 @@
             const evidence = assessKnowledgeEvidence(result);
             const structuredSelection = result.entry
               ? factRealizer?.selectVerifiedEntryPropositions?.(question, result.entry) : null;
-            if (context.deferRealization === true && evidence.decision === "answer"
-              && structuredSelection?.factIds?.length) {
+            if (context.deferRealization === true && structuredSelection?.factIds?.length
+              && (evidence.decision === "answer"
+                || result.entry.verification?.status !== "verified")) {
               const entryStatus = result.entry.verification?.status || "unknown";
               const isVerifiedEntry = entryStatus === "verified";
               return {

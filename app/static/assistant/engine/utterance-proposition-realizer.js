@@ -83,12 +83,75 @@
         return null;
       }
     
-      async function realizePropositionTree(tree, plan = null) {
-        const structure = await buildPropositionTreeStructure(tree);
-        if (!structure) return null;
-        const realized = await syntaxGenerator?.realizeStructure?.(structure);
+      async function realizePropositionTreeDetailed(tree, plan = null) {
+        const fail = (stage, reason, details = {}) => ({
+          ok: false,
+          diagnostic: {
+            stage,
+            reason,
+            propositionTreeKind: tree?.kind || null,
+            ...details
+          }
+        });
+        if (!tree || typeof tree !== "object") {
+          return fail("proposition-tree", "missing-or-invalid-proposition-tree");
+        }
+        let structure = null;
+        try {
+          structure = await buildPropositionTreeStructure(tree);
+        } catch (error) {
+          return fail("proposition-structure", "structure-builder-threw", {
+            error: String(error?.message || error)
+          });
+        }
+        if (!structure) {
+          const locateFailure = async node => {
+            if (!node || typeof node !== "object") return null;
+            if (node.kind === "relation-proposition") {
+              const config = await loadRelationConfig();
+              const syntax = config?.relations?.[node.predicate]?.syntax;
+              if (!syntax) return {
+                predicate: node.predicate || null,
+                reason: "relation-syntax-not-configured"
+              };
+              return {
+                predicate: node.predicate,
+                reason: "relation-sentence-plan-unavailable",
+                syntaxKind: syntax.kind,
+                subjectId: node.subject?.id || null,
+                objectId: node.object?.id || null
+              };
+            }
+            if (node.kind === "negation-proposition") {
+              return locateFailure(node.child) || { reason: "unsupported-negation-proposition" };
+            }
+            if (node.kind === "causal-proposition") {
+              return await locateFailure(node.cause) || await locateFailure(node.effect)
+                || { reason: "causal-structure-construction-failed" };
+            }
+            if (Array.isArray(node.children)) {
+              for (const child of node.children) {
+                const detail = await locateFailure(child);
+                if (detail) return detail;
+              }
+            }
+            return { reason: "unsupported-proposition-tree-construction" };
+          };
+          return fail("proposition-structure", "typed-structure-not-built", {
+            failure: await locateFailure(tree)
+          });
+        }
+        let realized = null;
+        try {
+          realized = await syntaxGenerator?.realizeStructure?.(structure);
+        } catch (error) {
+          return fail("gf-rgl-realization", "syntax-generator-threw", {
+            error: String(error?.message || error)
+          });
+        }
         const text = String(realized || "").trim();
-        if (!text) return null;
+        if (!text) return fail("gf-rgl-realization", "syntax-generator-returned-empty-text");
+
         const factIds = [];
         const collect = node => {
           if (!node || typeof node !== "object") return;
@@ -103,16 +166,24 @@
         };
         collect(tree);
         return {
-          text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
-          generated: true,
-          generationMethod: "gf-rgl-typed-complex-proposition",
-          communicativePlan: plan,
-          validation: {
-            status: "typed-syntax-realized",
-            propositionTreeKind: tree.kind,
-            factIds: [...new Set(factIds)]
+          ok: true,
+          realization: {
+            text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
+            generated: true,
+            generationMethod: "gf-rgl-typed-complex-proposition",
+            communicativePlan: plan,
+            validation: {
+              status: "typed-syntax-realized",
+              propositionTreeKind: tree.kind,
+              factIds: [...new Set(factIds)]
+            }
           }
         };
+      }
+
+      async function realizePropositionTree(tree, plan = null) {
+        const result = await realizePropositionTreeDetailed(tree, plan);
+        return result.ok ? result.realization : null;
       }
     
       async function realizeProposition(proposition, plan = null) {
@@ -418,7 +489,7 @@
       }
     
 
-    return Object.freeze({buildPropositionStructure,buildPropositionTreeStructure,realizePropositionTree,realizeProposition});
+    return Object.freeze({buildPropositionStructure,buildPropositionTreeStructure,realizePropositionTree,realizePropositionTreeDetailed,realizeProposition});
   }
   root.UtterancePropositionRealizer=Object.freeze({create:createUtterancePropositionRealizer});
 })();

@@ -402,16 +402,15 @@
         argumentationMap.gapAnalysis = root.responsePlanner.analyzeArgumentationMap(argumentationMap);
       }
 
-      const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
+      const plannedResponse = await root.communicativeContentPlanner?.planKnowledgeResponseContract?.(
         analysis, dialogueContext, result
-      ) || null;
+      );
+      const communicativePlan = plannedResponse?.communicativePlan || null;
       const thoughtProcessStartedAt = monotonicNow();
       const reasoningProcess = await enrichWithThoughtProcess(communicativePlan, result);
       recordStageTiming("thoughtProcess", thoughtProcessStartedAt);
       if (!isCurrent()) return;
-      let responseContract = root.communicativeResponsePlan?.create?.({
-        plan: communicativePlan, analysis, context: dialogueContext, route: "knowledge"
-      }) || null;
+      let responseContract = plannedResponse?.responseContract || null;
       const responsePlan = root.responsePlanner?.plan(result, {
         communicativePlan,
         responseContract

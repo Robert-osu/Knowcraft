@@ -229,7 +229,7 @@
 
       root.resetEmbeddingDiagnostics?.();
       const currentTurnId = analysis?.message?.source?.provenance?.turnId
-        || analysis?.message?.id || null;
+        || analysis?.message?.id || detail.requestId || analysis?.requestId || null;
       const dialogueContextStartedAt = monotonicNow();
       const dialogueContext = await (root.conversationMemory?.getContextAsync?.(correctedText, currentTurnId)
         || Promise.resolve(root.conversationMemory?.getContext?.(correctedText)) || Promise.resolve({}));

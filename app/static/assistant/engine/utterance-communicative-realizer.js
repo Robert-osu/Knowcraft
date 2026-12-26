@@ -136,24 +136,27 @@
             || !expectedFactIds.every(id => plan.grounding.factIds.includes(id))
             || orderedSegments.length !== thought.parts.length + inferences.length) return null;
           const realizedSegments = [];
+          const realizedPartIds = new Set();
           const realizedInferenceIds = [];
           const realizedDerivedFactIds = [];
           for (const segment of orderedSegments) {
             if (segment.segmentType === "fact") {
               const part = parts.get(segment.partId);
-              if (!part || !part.factIds?.length
+              if (!part || realizedPartIds.has(part.id) || !part.factIds?.length
                 || !part.factIds.every(id => plan.grounding.factIds.includes(id))
                 || !Array.isArray(segment.factIds)
                 || !segment.factIds.length
                 || !segment.factIds.every(id => part.factIds.includes(id))) return null;
               const item = await realizePropositionWithPolicy(part.proposition, plan);
               if (!item?.text) return null;
+              realizedPartIds.add(part.id);
               realizedSegments.push(item.text);
               continue;
             }
             const inference = inferences.find(item => item.id === segment.inferenceId);
             const basisFactIds = [...new Set(inference?.basisFactIds || [])];
-            if (!inference || inference.status !== "hypothesis"
+            if (!inference || realizedInferenceIds.includes(inference.id)
+              || inference.status !== "hypothesis"
               || !inference.proposition
               || inference.proposition.factId !== inference.derivedFactId
               || !inference.derivedFactId
@@ -169,7 +172,9 @@
             realizedInferenceIds.push(inference.id);
             realizedDerivedFactIds.push(inference.derivedFactId);
           }
-          if (realizedInferenceIds.length !== inferences.length) return null;
+          if (realizedPartIds.size !== thought.parts.length
+            || realizedInferenceIds.length !== inferences.length
+            || new Set(realizedInferenceIds).size !== inferences.length) return null;
           const verificationQuestion = (discourse?.followUpSegments || [])
             .find(item => item.kind === "verification-question"
               && typeof item.text === "string" && item.text.trim())?.text || null;

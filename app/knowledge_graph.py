@@ -1110,7 +1110,14 @@ def _fact_provenance_sources(
                      or source.get("message_id") or source.get("turn_id")
                      or source.get("entry_id")),
         "author": source.get("author") or source.get("speaker") or source.get("actor"),
-        "recordType": source.get("record_type"),
+        "recordType": source.get("record_type") or {
+            "dialogue-user-claim": "assertion",
+            "dialogue-evidence": "observation",
+            "game-observation": "observation",
+            "game_observation": "observation",
+            "knowledge-base": "assertion",
+            "ontology": "assertion",
+        }.get(source_type),
         "method": source.get("method"),
     }]
 
@@ -1215,7 +1222,7 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         "game_observation": "observation",
         "logical-derivation": "inference",
         "knowledge-base": "assertion",
-        "ontology": "rule",
+        "ontology": "assertion",
     }.get(source_type)
     if record_type not in {"observation", "assertion", "rule", "inference"}:
         record_type = None
@@ -3395,7 +3402,7 @@ def create_game_observation(payload: GameObservationCreate, db: Session = Depend
         channel="game_observation", source_id=payload.event_id,
         author="game-runtime", recorded_at=timestamp,
         method="tile-world-mining-observation", record_type="observation",
-        world_session_id=payload.world_session_id,
+        type="game-observation", world_session_id=payload.world_session_id,
         tile_x=payload.tile_x, tile_y=payload.tile_y,
         resource_id=payload.resource_id, event_id=payload.event_id,
     )

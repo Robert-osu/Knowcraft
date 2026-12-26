@@ -480,7 +480,9 @@
                   status: allSelectedFactsVerified ? "verified" : "source-grounded",
                   reason: selectedHypotheses.length
                     ? "verified-facts-with-separately-labeled-rule-grounded-hypotheses"
-                    : "logical-conjunction-grounded-in-current-verified-graph-facts",
+                    : allSelectedFactsVerified
+                      ? "logical-conjunction-grounded-in-current-verified-graph-facts"
+                      : "source-fact-composition-with-verification-status-preserved-in-provenance",
                   checkedAssertions: uniqueFacts.length
                 },
                 graphEvidence: {

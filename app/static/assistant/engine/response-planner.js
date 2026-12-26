@@ -6,6 +6,12 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  // Capture the verifier from the already-initialized knowledge service. It is
+  // not caller-supplied, so a caller cannot authorize arbitrary answer objects.
+  const isAuthorizedRealizedUtterance = root.knowledgeService?.isAuthorizedRealizedUtterance;
+  if (typeof isAuthorizedRealizedUtterance !== "function") {
+    throw new Error("Private knowledge realization verifier is unavailable.");
+  }
 
   function attachContentPlan(value, options) {
     if (!value) return value;
@@ -178,8 +184,7 @@
     // Ordinary knowledge text is deliverable only after a typed realization.
     // A source entry's answer/text/provenance alone is never a realization receipt.
     // Verification remains epistemic metadata, not a permission gate.
-    const typedRealization = typeof options.isAuthorizedRealizedUtterance === "function"
-      && options.isAuthorizedRealizedUtterance(answer) === true
+    const typedRealization = isAuthorizedRealizedUtterance(answer) === true
       && answer.generated === true
       && answer.answerPlan?.deferredRealization === false
       && Boolean(answer.validation?.status)

@@ -33,7 +33,7 @@
   });
   if (!utterancePropositionRealizer) throw new Error("Utterance proposition realizer module is unavailable.");
   const {
-    buildPropositionStructure,buildPropositionTreeStructure,realizePropositionTree,realizeProposition
+    buildPropositionStructure,buildPropositionTreeStructure,realizePropositionTree,realizePropositionTreeDetailed,realizeProposition
   } = utterancePropositionRealizer;
   const utteranceCommunicativeRealizer = root.UtteranceCommunicativeRealizer?.create({
     morphologyEngine: root.morphologyEngine,russianGrammar: root.russianGrammar,
@@ -73,6 +73,7 @@
     realizeResponseContract,
     realizeProposition,
     realizePropositionTree,
+    realizePropositionTreeDetailed,
     realizeConceptComparison
   });
 })();

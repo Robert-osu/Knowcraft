@@ -982,6 +982,8 @@ function bindTaskPrompt(turn, act) {
           ...(meaning.entities || []).map(entity => entity?.name || entity?.lemma || ""),
           ...(meaning.relations || []).flatMap(relation => [relation?.subject, relation?.predicate, relation?.object]),
           ...(record.analysis?.semanticRoles || learning.semanticRoles || []).map(role => role?.lemma || ""),
+          ...(Array.isArray(learning.items) ? learning.items.map(entry =>
+            [entry?.kind, JSON.stringify(entry?.content ?? "")].filter(Boolean).join(" ")) : []),
           record.analysis?.discourse?.speechAct,
         ].filter(Boolean).join(" "));
         const score = queryTokens.reduce((total, token) => total + (searchText.includes(token) ? 1 : 0), 0);
@@ -1009,6 +1011,7 @@ function bindTaskPrompt(turn, act) {
       const roles = Array.isArray(analysis.semanticRoles) ? analysis.semanticRoles
         : Array.isArray(record.learning?.semanticRoles) ? record.learning.semanticRoles : [];
       const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
+      const learningItems = Array.isArray(record.learning?.items) ? record.learning.items : [];
       const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts
         : Array.isArray(record.learning?.dialogueActs) ? record.learning.dialogueActs : [];
       return {
@@ -1016,6 +1019,7 @@ function bindTaskPrompt(turn, act) {
         createdAt: item.createdAt || null,
         semanticRecord: JSON.parse(JSON.stringify(record)),
         learning: record.learning ? JSON.parse(JSON.stringify(record.learning)) : null,
+        learningItems: JSON.parse(JSON.stringify(learningItems)),
         text: cleanTurnText(record.source?.text || message.source?.text || record.learning?.text || "", "user"),
         speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || record.learning?.speechAct || null,
         dialogueActs: dialogueActs.map(act => ({
@@ -1056,7 +1060,9 @@ function bindTaskPrompt(turn, act) {
         ).join(", ") : "",
         item.entities.length ? "Сущности: " + item.entities.map(entity => entity.name).join(", ") : "",
         item.semanticRoles.length ? "Семантические роли: " + item.semanticRoles.map(role => role.role + "=" + role.lemma).join(", ") : "",
-        item.relations.length ? "Связи: " + item.relations.map(relation => [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")).join("; ") : ""
+        item.relations.length ? "Связи: " + item.relations.map(relation => [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")).join("; ") : "",
+        item.learningItems?.length ? "Материал обучения: " + item.learningItems.slice(0, 16).map(entry =>
+          entry.kind + "=" + JSON.stringify(entry.content).slice(0, 500)).join("; ") : ""
       ].filter(Boolean);
       return parts.join("; ");
     });

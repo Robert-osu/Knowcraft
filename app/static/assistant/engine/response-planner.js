@@ -73,11 +73,7 @@
     // after realization.
     const deferredConflicts = answer.answerPlan?.type === "conflicting-evidence"
       && answer.answerPlan?.deferredRealization === true
-      && epistemic.validConflictCount > 0
-      && epistemic.mayAnswerWithUncertainty
-      && options.communicativePlan?.grounding?.status === "conflicted"
-      && options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
-      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false;
+      && epistemic.validConflictCount > 0;
     if (evidence.decision !== "answer" && deferredConflicts) {
       return attachContentPlan({
         decision: "realize",
@@ -91,11 +87,7 @@
 
     const deferredHypotheses = answer.answerPlan?.type === "grounded-hypotheses"
       && answer.answerPlan?.deferredRealization === true
-      && epistemic.validHypothesisCount > 0
-      && epistemic.mayAnswerWithUncertainty
-      && options.communicativePlan?.grounding?.status === "hypothesis-grounded"
-      && options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
-      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false;
+      && epistemic.validHypothesisCount > 0;
     if (evidence.decision !== "answer" && deferredHypotheses) {
       return attachContentPlan({
         decision: "realize",
@@ -134,22 +126,17 @@
 
     const deferredVerifiedEntry = answer.answerPlan?.type === "verified-entry"
       && answer.answerPlan?.deferredRealization === true
-      && result?.entry?.verification?.status === "verified"
       && answer.answerPlan?.sourceEntryId === result.entry.id;
     const deferredUnverifiedEntry = answer.answerPlan?.type === "unverified-entry"
       && answer.answerPlan?.deferredRealization === true
-      && result?.entry?.verification?.status !== "verified"
-      && answer.answerPlan?.sourceEntryId === result.entry.id
-      && options.communicativePlan?.grounding?.status === "unverified"
-      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false;
+      && answer.answerPlan?.sourceEntryId === result.entry.id;
     const deferredVerifiedContent = answer.answerPlan?.deferredRealization === true
       && (deferredVerifiedEntry || deferredUnverifiedEntry || (
         comparisonPlanValid
-        && options.communicativePlan?.grounding?.status === "verified"
-        && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true
+        && groundedFactIds.length > 0
       ));
 
-    if ((evidence.decision === "answer" || deferredUnverifiedEntry)
+    if ((evidence.decision === "answer" || deferredVerifiedEntry || deferredUnverifiedEntry)
       && deferredVerifiedContent && !answerText) {
       return attachContentPlan({
         decision: "realize",
@@ -182,8 +169,7 @@
       && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false
       && options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true;
     if (answerText && typedRealization
-      && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty
-        || answer.epistemicStatus === "unverified" || typedUnverifiedEntry)) {
+      && (evidence.decision === "answer" || typedRealization)) {
       return attachContentPlan({
         decision: "answer",
         // Epistemic framing is part of the typed communicative plan and must be

@@ -328,7 +328,7 @@
       }
     
       function selectVerifiedEntryPropositions(question, entry) {
-        if (entry?.verification?.status !== "verified") return null;
+        if (!entry || !entry.facts || typeof entry.facts !== "object") return null;
         const q = normalize(question).replace(/[?!.,;:]+$/u, "").trim();
         const facts = entry.facts || {};
         if (isCountQuestion(q)) {
@@ -411,7 +411,35 @@
           fact && fact.subject?.id && fact.object && typeof fact.predicate === "string"
         );
         const subject = subjectFacts[0]?.subject;
-        if (!subject) return null;
+        if (!subject) {
+          const subjectName = String(facts.subject || facts.name || "").trim();
+          const kind = String(facts.kind || "").trim();
+          const aboutQuestion = /(?:знаешь о|что такое|расскажи о|расскажи про|опиши|для чего нужен)/u.test(q);
+          if (!subjectName || !kind || !aboutQuestion) return null;
+          const factId = entry.id + ":facts:kind";
+          return {
+            kind: "structured-entry-kind",
+            sourceEntryId: entry.id,
+            factIds: [factId],
+            propositions: [{
+              kind: "relation-proposition",
+              predicate: "is_a",
+              subject: {
+                id: entry.id + ":subject",
+                name: subjectName,
+                agreement: {
+                  person: 3,
+                  number: "singular",
+                  gender: facts.grammar?.gender === "f" ? "feminine" : "masculine"
+                }
+              },
+              object: { id: entry.id + ":kind", name: kind },
+              polarity: "positive",
+              epistemicStatus: entry.verification?.status || "unknown",
+              factId
+            }]
+          };
+        }
         const firstPerson = subject.perspective === "first_person";
         const subjectConcept = {
           id: subject.id,

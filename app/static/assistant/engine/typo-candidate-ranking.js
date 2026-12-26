@@ -12,7 +12,6 @@
   }={}) {
     const required=[normalizeWord,deleteVariants,editDistance,loadDictionary,analyzeMorphology,morphologicalAgreementScore,getAnalyzeRussianWord,getAnalyzeRussianText,getMorphologyEngine,reportDiagnosticWarning];
     if(required.some(value=>typeof value!=="function")||!Number.isFinite(MAX_EDIT_DISTANCE)) throw new Error("Typo candidate ranking dependencies are incomplete.");
-    const MIN_WORD_LENGTH=3,MAX_CORRECTIONS_PER_MESSAGE=2,MAX_BEAM_WIDTH=8,MAX_BEAM_CANDIDATES=3;
     const KEY_ROWS=["йцукенгшщзхъ","фывапролджэ","ячсмитьбю"];
     const CONTEXT_PATTERNS=[
       {pattern:/(?:^|[^а-яё])какая(?:\s+\S+){0,3}\s+помо[щш]ь?(?=$|[^а-яё])/u,expected:"помощь",weight:7},
@@ -390,52 +389,46 @@
         return ranked;
       }
     
-      function correctWord(rawWord, dictionary, context) {
-        const word = normalizeWord(rawWord);
-        if (word.length < MIN_WORD_LENGTH) return null;
-    
-        const candidates = collectCandidates(word, dictionary);
-        if (!candidates.size) return null;
-    
-        const ranked = rankCandidates(word, candidates, dictionary, context);
-        if (!ranked.length) return null;
-    
-        const best = ranked[0];
-        const originalIsKnown = dictionary.frequencies.has(word);
-        const runnerUp = ranked[1];
-        const margin = runnerUp ? best.score - runnerUp.score : 99;
-    
-        const originalContext = grammaticalContextScore(
-          word, context.leftWord, context.rightWord
-        ) + phraseContextScore(
-          word, word, context.fullText, context.start, context.end
-        ) + morphologicalAgreementScore(
-          word, context.leftWord, context.rightWord, dictionary
-        ) + extendedMorphologyContextScore(word, context, dictionary);
-        const candidateContext = best.grammar + best.phrase + best.morphologyAgreement + best.extendedAgreement;
-        const contextGain = candidateContext - originalContext;
-    
-        // A known word is preserved. Contextual fluency is not sufficient
-        // evidence to replace it with another valid word and change the user's meaning.
-        if (originalIsKnown) return null;
-    
-        if (best.distance === 1) {
-          if (best.frequency < (word.length <= 3 ? 100000 : 500)) return null;
-          if (margin < (originalIsKnown ? 1.5 : 0.45)) return null;
-          if (best.score < (originalIsKnown ? 7 : 2.2)) return null;
-        } else {
-          if (word.length < 5 || best.frequency < 10000) return null;
-          if (margin < 1.4 || best.score < 4.2) return null;
+      function isCandidateAcceptable(word, candidate, runnerUp, dictionary) {
+        // A known spelling is never replaced: contextual fluency alone must not
+        // change the user's valid word, tense, polarity, or intended meaning.
+        if (dictionary.frequencies.has(word)) {
+          return { accepted: false, reason: "known-original" };
         }
-    
-        return preserveCase(rawWord, best.word);
+
+        const margin = runnerUp ? candidate.score - runnerUp.score : 99;
+        let minimumScore;
+        let minimumMargin;
+
+        if (candidate.distance === 1) {
+          const minimumFrequency = word.length <= 3 ? 100000 : 500;
+          if (candidate.frequency < minimumFrequency) {
+            return { accepted: false, reason: "frequency" };
+          }
+          minimumMargin = 0.45;
+          minimumScore = 2.2;
+        } else {
+          if (word.length < 5 || candidate.frequency < 10000) {
+            return { accepted: false, reason: "frequency-or-length" };
+          }
+          const strongSubjectAgreement = candidate.extendedAgreement >= 2.5;
+          minimumMargin = strongSubjectAgreement ? 1.2 : 1.4;
+          minimumScore = strongSubjectAgreement ? 3.2 : 4.2;
+        }
+
+        if (margin < minimumMargin) {
+          return { accepted: false, reason: "ambiguous-margin", margin, minimumMargin };
+        }
+        if (candidate.score < minimumScore) {
+          return { accepted: false, reason: "low-score", score: candidate.score, minimumScore };
+        }
+        return { accepted: true, margin, minimumMargin, minimumScore };
       }
 
+
     return Object.freeze({
-      preserveCase,keyboardDistance,suffixProfile,morphologyScore,phraseContextScore,grammaticalContextScore,
-      isAdjectiveLikeModifier,isTransparentContextWord,adjectiveFormSupportsCase,findGoverningPreposition,
-      extendedMorphologyContextScore,collectCandidates,editEvidence,isProtectedToken,rankCandidates,correctWord,
-      MIN_WORD_LENGTH,MAX_CORRECTIONS_PER_MESSAGE,MAX_BEAM_WIDTH,MAX_BEAM_CANDIDATES
+      preserveCase,grammaticalContextScore,collectCandidates,isProtectedToken,
+      rankCandidates,isCandidateAcceptable
     });
   }
   root.TypoCandidateRanking=Object.freeze({create:createTypoCandidateRanking});

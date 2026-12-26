@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .database import get_db
-from .knowledge_graph import GraphEvidence, GraphFact, GraphNode, dump_json, now_iso, record_revision
+from .knowledge_graph import GraphEvidence, GraphFact, GraphNode, build_provenance, dump_json, now_iso, record_revision
 from .storage import ASSISTANT_LIBRARY_DIR
 
 router = APIRouter(prefix="/api/assistant/library", tags=["assistant-library"])
@@ -317,17 +317,17 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
 
     filename = str(data.get("filename") or data.get("stored_filename") or book_id)
     title = str(data.get("title") or Path(filename).stem)
-    source_base = {
-        "type": "book-text-assertion",
-        "origin": "pre-entered-knowledge",
-        "channel": "pre-entered-knowledge",
-        "source_type": "book",
-        "book_id": book_id,
-        "title": title,
-        "filename": filename,
-        "chunk_index": payload.cursor,
-        "activity_id": payload.activity_id,
-    }
+    source_base = build_provenance(
+        channel="preloaded_knowledge", source_id=book_id, author=None,
+        recorded_at=now_iso(), method="semantic-core-gf-rgl-parse",
+        record_type="assertion", type="book-text-assertion",
+        origin="preloaded_knowledge", source_type="book",
+        book_id=book_id, title=title, filename=filename,
+        chunk_index=payload.cursor, activity_id=payload.activity_id,
+        uploaded_at=data.get("uploaded_at"),
+        document_sha256=data.get("sha256"),
+        recorded_by="book_learning",
+    )
     created = 0
     duplicates = 0
     for index, proposition in enumerate(payload.propositions):
@@ -371,8 +371,6 @@ def save_book_analysis(book_id: str, payload: BookAnalysisSubmission, db: Sessio
         fact_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "knowcraft:" + logical_key))
         source = {
             **source_base,
-            "author": None,
-            "record_type": "assertion",
             "sentence_index": proposition.sentence_index,
             "excerpt": proposition.excerpt,
             "parser": "KnowcraftSemanticCore/GF-RGL",

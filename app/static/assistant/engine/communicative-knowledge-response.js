@@ -466,9 +466,9 @@
           });
         }
     
-        const verifiedClaimCount = claims.filter(claim =>
+        const allClaimsVerified = claims.length > 0 && claims.every(claim =>
           claim.epistemicStatus === "verified" || claim.epistemicStatus === "true"
-        ).length;
+        );
         const verifiedEntrySource = answerPlan.type === "verified-entry"
           && result?.entry?.verification?.status === "verified"
           && answerPlan.sourceEntryId === result.entry.id;
@@ -500,8 +500,11 @@
               : epistemicCounts.attributed ? "attributed"
                 : epistemicCounts.supported ? "supported"
                   : hasDerivedMeasurement ? "derived"
-                    : verifiedClaimCount ? "verified"
-                      : runtimeSelection ? "observed" : (answer.epistemicStatus || "unknown");
+                    : allClaimsVerified ? "verified"
+                      : runtimeSelection ? "observed"
+                        : epistemicCounts.unverified ? "unverified"
+                          : epistemicCounts.unknown ? "unknown"
+                            : (answer.epistemicStatus || "unknown");
         const epistemicPolicy = root.knowledgeSchema?.epistemicPolicy?.(
           responseEpistemicStatus, policyProvenance
         ) || {
@@ -575,7 +578,7 @@
                 : hasHypotheses ? "hypothesis-grounded"
                   : hasDerivedMeasurement ? "derived"
                     : runtimeSelection ? "runtime-observed"
-                      : (verifiedClaimCount || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
+                      : (allClaimsVerified || verifiedEntrySource || verifiedRuntimeSource) ? "verified"
                       : factIds.length ? "referenced-only" : "not-available",
             factIds,
             provenance: provenance.slice(),

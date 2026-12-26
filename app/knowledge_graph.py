@@ -1025,7 +1025,7 @@ def semantic_node_id(value: Any, prefix: str = "semantic") -> str:
         safe = str(uuid.uuid5(uuid.NAMESPACE_URL, dump_json(value)))
     if len(safe) > 160:
         safe = str(uuid.uuid5(uuid.NAMESPACE_URL, raw))
-    return (f"{prefix}:{safe}" if prefix else safe)[:180]
+    return f"{prefix}:{safe}"[:180]
 
 
 def ensure_semantic_node(db: Session, node_id: str, node_type: str, name: str,
@@ -1477,7 +1477,7 @@ def initialize_knowledge_graph() -> None:
                 if isinstance(item, dict) and isinstance(item.get("subject"), dict)
                 and item["subject"].get("id")
             ), None)
-            node_id = semantic_node_id(structured_subject["id"]) if structured_subject else entry_node_id
+            node_id = (str(structured_subject["id"]) if str(structured_subject["id"]) in concept_ids else semantic_node_id(structured_subject["id"])) if structured_subject else entry_node_id
             node_name = str((structured_subject or {}).get("name") or name)
             if structured_subject:
                 node = ensure_semantic_node(

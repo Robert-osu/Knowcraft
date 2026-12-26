@@ -51,7 +51,7 @@
     ["ontology-loader", "engine/ontology-loader.js?v=ontology-loader-1", "knowledge"],
     ["knowledge-schema", "engine/knowledge-schema.js?v=knowledge-schema-16-explicit-unknown-provenance", "knowledge"],
     ["semantic-message", "engine/semantic-message.js?v=semantic-message-4-canonical-provenance", "semantic"],
-    ["communicative-response-plan", "engine/communicative-response-plan.js?v=communicative-response-plan-8-v2-api", "dialogue"],
+    ["communicative-response-plan", "engine/communicative-response-plan.js?v=communicative-response-plan-9-v2-state-invariants", "dialogue"],
     ["logic-language", "engine/logic-language.js?v=logic-language-2", "reasoning"],
     ["confidence", "engine/confidence.js?v=assistant-engine-2", "semantic"],
     ["keyword-search", "engine/keyword-search.js?v=assistant-engine-4", "knowledge"],
@@ -239,6 +239,7 @@
     const methodContracts = [
       ["communicativeContentPlanner", ["planKnowledgeGapClarification", "planKnowledgeResponseContract"]],
       ["utterancePlanner", ["realizeResponseContract", "realizeCommunicativePlan", "realizePropositionTree"]],
+      ["communicativeResponsePlan", ["create", "createV2", "toV2", "validate", "validateV2", "recordDecision", "recordRealization", "recordOutcome", "recordDelivery"]],
       ["responseRealizer", ["realizeLogicalProof"]],
       ["CommunicativeProofTree", ["selectedProofChildren", "collectProofClaims", "buildTypedProofTree"]],
       ["KnowledgeAnswerRealization", ["create"]]

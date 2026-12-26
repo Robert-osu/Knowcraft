@@ -128,14 +128,6 @@ async function embedBatch(texts, prefix, metrics) {
   return vectors;
 }
 
-async function embed(texts, prefix, metrics) {
-  const vectors = [];
-  for (let offset = 0; offset < texts.length; offset += BATCH_SIZE) {
-    vectors.push(...await embedBatch(texts.slice(offset, offset + BATCH_SIZE), prefix, metrics));
-  }
-  return vectors;
-}
-
 function scheduleNextTask() {
   if (queueRunning) return;
   queueRunning = true;

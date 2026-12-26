@@ -18,6 +18,14 @@
     const resize = typeof config.resize === "function" ? config.resize : () => {};
     if (!state) throw new TypeError("Mining state is required");
     const stopWaiters = new Set();
+    const strikeDurationMs = Math.max(0, Number(config.strikeDurationMs) || 720);
+    let lastStrikeAt = -Infinity;
+    let pendingStopAt = 0;
+
+    function strike(now) {
+      lastStrikeAt = now;
+      startMining();
+    }
 
     function resolveStopWaiters() {
       for (const resolve of stopWaiters) resolve();
@@ -25,6 +33,8 @@
     }
 
     function stopImmediately() {
+      pendingStopAt = 0;
+      lastStrikeAt = -Infinity;
       state.mode = "off";
       state.transitionEndsAt = 0;
       state.transitionDuration = transitionDuration;
@@ -33,12 +43,28 @@
       resize();
     }
 
+    function requestStop() {
+      const now = Date.now();
+      const end = lastStrikeAt + strikeDurationMs;
+      if (end > now) {
+        pendingStopAt = end;
+        state.nextMiningAt = Number.POSITIVE_INFINITY;
+        startMovementLoop();
+      } else {
+        setMode("disabling");
+      }
+    }
+
     function stopAndWait() {
       if (state.mode === "off") return Promise.resolve();
       if (state.mode === "disabling") {
         return new Promise(resolve => stopWaiters.add(resolve));
       }
 
+      if (state.mode === "active") {
+        if (!pendingStopAt) requestStop();
+        return new Promise(resolve => stopWaiters.add(resolve));
+      }
       const now = Date.now();
       let duration = transitionDuration;
       if (state.mode === "preparing") {
@@ -74,7 +100,7 @@
         state.transitionEndsAt = now + transitionDuration * 1000;
       } else if (nextMode === "active") {
         state.transitionEndsAt = 0;
-        startMining();
+        strike(now);
         state.nextMiningAt = now + interval * 1000;
       } else {
         state.transitionEndsAt = 0;
@@ -104,7 +130,7 @@
           resize();
         }
       } else if (state.mode === "active") {
-        setMode("disabling");
+        requestStop();
       } else if (state.mode === "disabling") {
         // Once shutdown has begun, a toggle cannot restart mining mid-transition.
         return;
@@ -115,18 +141,25 @@
 
     function update(now) {
       const timestamp = Number.isFinite(now) ? now : Date.now();
+      if (state.mode === "active" && pendingStopAt) {
+        if (timestamp >= pendingStopAt) {
+          pendingStopAt = 0;
+          setMode("disabling");
+        }
+        return;
+      }
       if ((state.mode === "preparing" || state.mode === "disabling") &&
           timestamp >= state.transitionEndsAt) {
         if (state.mode === "preparing") {
           state.mode = "active";
           state.transitionEndsAt = 0;
-          startMining();
+          strike(timestamp);
           state.nextMiningAt = timestamp + interval * 1000;
         } else {
           stopImmediately();
         }
       } else if (state.mode === "active" && timestamp >= state.nextMiningAt) {
-        startMining();
+        strike(timestamp);
         state.nextMiningAt = timestamp + interval * 1000;
       }
     }

@@ -415,7 +415,7 @@
             const realizedFactText = logicalComposition?.text || sourceAnswerText;
             const competingAlternatives = selectedHypotheses.length > 1 && distinctConclusions.size > 1;
             const verificationPlan = buildHypothesisVerificationPlan(selectedHypotheses);
-            const hypothesisText = selectedHypotheses.length
+            const hypothesisText = selectedHypotheses.length && context.deferRealization !== true
               ? (competingAlternatives
                 ? "Есть несколько альтернативных гипотез; имеющихся оснований недостаточно, чтобы выбрать одну: "
                 : "Возможное объяснение, которое пока не подтверждено отдельно: ")

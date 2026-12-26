@@ -17,45 +17,71 @@
       }
     
       async function buildSentencePlan(input, relationConfig, options = {}) {
-        if (!input || typeof input !== "object") return null;
+        const diagnose = (stage, reason, details = {}) => {
+          if (options.diagnostic && typeof options.diagnostic === "object") {
+            Object.assign(options.diagnostic, { stage, reason, predicate: input?.predicate || null, ...details });
+          }
+          return null;
+        };
+        if (!input || typeof input !== "object") return diagnose("relation-input", "missing-or-invalid-relation-input");
         const grammar = russianGrammar;
         const syntax = relationConfig?.relations?.[input.predicate]?.syntax;
-        if (!grammar || !syntax) return null;
+        if (!grammar) return diagnose("relation-grammar", "russian-grammar-unavailable");
+        if (!syntax) return diagnose("relation-semantics", "relation-syntax-not-configured");
     
         const subjectCase = syntax.kind === "relational-noun"
           ? (syntax.subjectCase || "genitive") : "nominative";
         const subject = await toNP(input.subject, subjectCase);
-        if (!subject) return null;
+        if (!subject) return diagnose("subject-noun-phrase", "subject-np-realization-failed", {
+          subjectId: input.subject?.id || null,
+          subjectName: input.subject?.name || null,
+          grammaticalCase: subjectCase
+        });
     
         if (syntax.kind === "copula") {
           const complement = await toNP(input.object, "nominative");
-          if (!complement) return null;
+          if (!complement) return diagnose("object-noun-phrase", "object-np-realization-failed", {
+            objectId: input.object?.id || null,
+            objectName: input.object?.name || null,
+            grammaticalCase: "nominative"
+          });
           const clause = grammar.mkCl(subject, grammar.mkComp(complement, { copula: "dash" }), {
             punctuation: input.punctuation || "."
           });
-          return grammar.mkS(clause);
+          if (!clause) return diagnose("copula-clause", "copula-clause-construction-failed");
+          const sentence = grammar.mkS(clause);
+          return sentence || diagnose("sentence-structure", "sentence-structure-construction-failed");
         }
     
         if (syntax.kind === "relational-noun") {
           const complement = await toNP(input.object, "nominative");
           const nounEntry = await morphologyEngine?.getLexicalEntry?.(syntax.nounLemma);
-          if (!complement || nounEntry?.partOfSpeech !== "noun") return null;
+          if (!complement) return diagnose("object-noun-phrase", "relational-object-np-realization-failed");
+          if (nounEntry?.partOfSpeech !== "noun") return diagnose("relational-noun", "relational-noun-lexeme-unavailable", {
+            nounLemma: syntax.nounLemma || null
+          });
           const relationalNoun = grammar.mkN2(
             grammar.mkN(nounEntry.lemma, nounEntry),
             { case: syntax.subjectCase || "genitive", role: "described-entity" }
           );
           const relationalCN = grammar.mkComplN2(relationalNoun, subject);
           const nominalSubject = grammar.mkNP(relationalCN, { grammaticalCase: "nominative" });
-          if (!nominalSubject) return null;
+          if (!nominalSubject) return diagnose("relational-subject", "relational-subject-construction-failed");
           const clause = grammar.mkCl(nominalSubject, grammar.mkComp(complement, { copula: "dash" }), {
             punctuation: input.punctuation || "."
           });
-          return grammar.mkS(clause);
+          if (!clause) return diagnose("relational-clause", "relational-clause-construction-failed");
+          const sentence = grammar.mkS(clause);
+          return sentence || diagnose("sentence-structure", "sentence-structure-construction-failed");
         }
     
-        if (syntax.kind !== "verb" || !syntax.verbLemma) return null;
+        if (syntax.kind !== "verb" || !syntax.verbLemma) return diagnose("relation-syntax", "unsupported-relation-syntax-kind", {
+          syntaxKind: syntax.kind || null
+        });
         const verb = options.verb || await grammar.getVerb(syntax.verbLemma);
-        if (!verb) return null;
+        if (!verb) return diagnose("relation-verb", "relation-verb-unavailable", {
+          verbLemma: syntax.verbLemma
+        });
         const supplied = Array.isArray(input.arguments)
           ? input.arguments
           : [input.object, ...(input.argumentsAfterObject || [])];
@@ -63,7 +89,11 @@
         for (let index = 0; index < verb.complements.length; index += 1) {
           const frame = verb.complements[index];
           const np = await toNP(supplied[index], frame.case);
-          if (!np) return null;
+          if (!np) return diagnose("relation-complement", "relation-complement-np-realization-failed", {
+            complementIndex: index,
+            grammaticalCase: frame.case || null,
+            role: frame.role || null
+          });
           complements.push(np);
         }
         const adverbials = (input.adverbials || []).map(value =>
@@ -76,8 +106,11 @@
           adverbials,
           postModifiers: input.complements || []
         });
-        if (!vp) return null;
-        return grammar.mkS(grammar.mkCl(subject, vp, { punctuation: input.punctuation || "." }));
+        if (!vp) return diagnose("verb-phrase", "relation-vp-construction-failed");
+        const clause = grammar.mkCl(subject, vp, { punctuation: input.punctuation || "." });
+        if (!clause) return diagnose("relation-clause", "relation-clause-construction-failed");
+        const sentence = grammar.mkS(clause);
+        return sentence || diagnose("sentence-structure", "sentence-structure-construction-failed");
       }
     
       async function realizeRelation(input, options = {}) {

@@ -26,8 +26,36 @@ router = APIRouter(prefix="/api/knowledge-graph", tags=["knowledge-graph"])
 ALLOWED_STATUSES = {"verified", "unverified", "planned", "unknown", "disputed"}
 
 
+PROVENANCE_CHANNELS = frozenset({"game_observation", "dialogue", "preloaded_knowledge"})
+PROVENANCE_RECORD_TYPES = frozenset({"observation", "assertion", "rule", "inference"})
+
+
 def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+def build_provenance(
+    *, channel: str, source_id: str | None, author: str | None,
+    recorded_at: str, method: str | None, record_type: str | None,
+    **details: Any,
+) -> dict[str, Any]:
+    """Create canonical provenance without inventing missing source metadata."""
+    if channel not in PROVENANCE_CHANNELS:
+        raise ValueError(f"Unsupported provenance channel: {channel!r}")
+    if not isinstance(recorded_at, str) or not recorded_at.strip():
+        raise ValueError("Provenance recorded_at must be a non-empty timestamp")
+    if record_type is not None and record_type not in PROVENANCE_RECORD_TYPES:
+        raise ValueError(f"Unsupported provenance record type: {record_type!r}")
+    result = {
+        "channel": channel,
+        "source_id": source_id.strip() if isinstance(source_id, str) and source_id.strip() else None,
+        "author": author.strip() if isinstance(author, str) and author.strip() else None,
+        "recorded_at": recorded_at,
+        "method": method.strip() if isinstance(method, str) and method.strip() else None,
+        "record_type": record_type,
+    }
+    result.update({key: value for key, value in details.items() if value is not None})
+    return result
 
 
 def dump_json(value: Any) -> str:
@@ -1002,8 +1030,10 @@ def _fact_provenance_sources(
     visited.add(fact.id)
     source = load_json(fact.source_json, {})
     inherited = source.get("sources")
-    if isinstance(inherited, list) and inherited:
-        return [item for item in inherited if isinstance(item, dict)]
+    result: list[dict[str, Any]] = (
+        [item for item in inherited if isinstance(item, dict)]
+        if isinstance(inherited, list) else []
+    )
 
     source_type = str(source.get("type") or source.get("source_type") or "").casefold()
     if source_type == "logical-derivation":
@@ -1024,16 +1054,16 @@ def _fact_provenance_sources(
             for dependency_id in dependency_ids:
                 dependency = db.get(GraphFact, dependency_id)
                 if dependency is not None:
-                    result.extend(_fact_provenance_sources(db, dependency, visited))
-        unique_sources = []
-        seen_sources: set[tuple[str, str]] = set()
-        for item in result:
-            key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
-            if key not in seen_sources:
-                seen_sources.add(key)
-                unique_sources.append(item)
-        if unique_sources:
-            return unique_sources
+                    result.extend(_fact_provenance_sources(db, dependency, visited.copy()))
+    unique_sources = []
+    seen_sources: set[tuple[str, str]] = set()
+    for item in result:
+        key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+        if key not in seen_sources:
+            seen_sources.add(key)
+            unique_sources.append(item)
+    if unique_sources:
+        return unique_sources
     channel = source.get("channel") or {
         "knowledge-base": "preloaded_knowledge",
         "ontology": "preloaded_knowledge",
@@ -1052,15 +1082,15 @@ def _fact_provenance_sources(
         return []
     return [{
         "channel": channel,
-        "sourceId": str(source.get("source_id") or source.get("source_message_id")
-                         or source.get("message_id") or source.get("turn_id")
-                         or source.get("entry_id") or fact.logical_key),
-        "author": str(source.get("author") or source.get("speaker") or source.get("actor") or "system"),
+        "sourceId": (source.get("source_id") or source.get("source_message_id")
+                     or source.get("message_id") or source.get("turn_id")
+                     or source.get("entry_id")),
+        "author": source.get("author") or source.get("speaker") or source.get("actor"),
         "recordType": source.get("record_type") or (
             "observation" if channel == "game_observation" else
             "assertion" if channel == "dialogue" else "rule"
         ),
-        "method": str(source.get("method") or source_type or "legacy-import"),
+        "method": source.get("method") or (source_type if source_type else None),
     }]
 
 
@@ -1166,7 +1196,9 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         "game-observation": "observation",
         "game_observation": "observation",
         "logical-derivation": "inference",
-    }.get(source_type, "assertion")
+        "knowledge-base": "assertion",
+        "ontology": "rule",
+    }.get(source_type)
     if record_type not in {"observation", "assertion", "rule", "inference"}:
         record_type = None
 
@@ -1207,15 +1239,14 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
             "kind": "domain",
             "value": {"type": "string", "value": dump_json(context_value), "encoding": "json"},
         })
-    source_id = str(
+    source_id = (
         provenance.get("source_id") or provenance.get("source_message_id")
         or provenance.get("message_id") or provenance.get("turn_id")
         or provenance.get("turnId") or provenance.get("atomic_fact_id")
-        or provenance.get("entry_id") or fact.logical_key
+        or provenance.get("entry_id")
     )
-    author = str(provenance.get("speaker") or provenance.get("author")
-                 or provenance.get("actor") or "system")
-    method = str(provenance.get("method") or source_type or "legacy-import")
+    author = provenance.get("speaker") or provenance.get("author") or provenance.get("actor")
+    method = provenance.get("method") or (source_type if source_type else None)
     message_id = (provenance.get("source_message_id") or provenance.get("message_id")
                   or provenance.get("turn_id") or provenance.get("turnId"))
     return {
@@ -3257,10 +3288,12 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
             status_code=403,
             detail="Пользовательское утверждение нельзя подтвердить через этот endpoint. Нужна отдельная проверка.",
         )
-    submitted_source = {
-        "type": "user-claim",
-        "submitted_source": payload.source,
-    }
+    submitted_source = build_provenance(
+        channel="dialogue", source_id=uuid.uuid4().hex, author="user",
+        recorded_at=timestamp, method="knowledge-graph-facts-api",
+        record_type="assertion", type="user-claim",
+        submitted_source=payload.source,
+    )
     fact = GraphFact(
         logical_key=payload.logical_key, subject_id=payload.subject_id,
         predicate=payload.predicate, value_json=dump_json(payload.value),
@@ -3879,8 +3912,12 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
             predicate=payload.relation_type,
             value_json=dump_json({"object_node_id": payload.target_node_id}),
             status="unverified", confidence=0.0,
-            source_json=dump_json({"type": "user-claim", "channel": "dialogue",
-                                   "submitted_source": payload.source}),
+            source_json=dump_json(build_provenance(
+                channel="dialogue", source_id=uuid.uuid4().hex, author="user",
+                recorded_at=timestamp, method="knowledge-graph-relations-api",
+                record_type="assertion", type="user-claim",
+                submitted_source=payload.source,
+            )),
             context_json="{}", recorded_at=timestamp,
         )
         db.add(fact)
@@ -3892,8 +3929,12 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
         fact.value_json = dump_json({"object_node_id": payload.target_node_id})
         fact.status = "unverified"
         fact.confidence = 0.0
-        fact.source_json = dump_json({"type": "user-claim", "channel": "dialogue",
-                                      "submitted_source": payload.source})
+        fact.source_json = dump_json(build_provenance(
+            channel="dialogue", source_id=uuid.uuid4().hex, author="user",
+            recorded_at=timestamp, method="knowledge-graph-relations-api",
+            record_type="assertion", type="user-claim",
+            submitted_source=payload.source,
+        ))
         fact.recorded_at = timestamp
         operation = "update"
     relation = db.scalar(select(GraphRelation).where(

@@ -9,10 +9,15 @@
 
     function selectedProofChildren(node) {
       const children = Array.isArray(node?.children) ? node.children : [];
-      const indexes = Array.isArray(node?.relevant_children)
+      if (!children.length || (node?.type !== "and" && node?.type !== "or")) return [];
+      // Every conjunct is mandatory. Relevance filtering may select a sufficient
+      // OR branch, but must never weaken an AND expression.
+      if (node.type === "and") return children.slice();
+      const indexes = Array.isArray(node.relevant_children)
         ? node.relevant_children : children.map((_, index) => index);
-      return indexes.filter(index => Number.isInteger(index) && index >= 0 && index < children.length)
-        .map(index => children[index]);
+      if (!indexes.length || new Set(indexes).size !== indexes.length
+        || indexes.some(index => !Number.isInteger(index) || index < 0 || index >= children.length)) return [];
+      return indexes.map(index => children[index]);
     }
   
     function collectProofClaims(node, output = []) {

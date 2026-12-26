@@ -158,13 +158,14 @@
         && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true
       ));
 
-    if (evidence.decision === "answer" && deferredVerifiedContent && !answerText) {
+    if ((evidence.decision === "answer" || deferredUnverifiedEntry)
+      && deferredVerifiedContent && !answerText) {
       return attachContentPlan({
         decision: "realize",
         answerText: "",
-        reason: deferredVerifiedEntry
-          ? "verified-entry-ready-for-fact-realization"
-          : "verified-content-plan-ready-for-surface-realization",
+        reason: deferredVerifiedEntry ? "verified-entry-ready-for-fact-realization"
+          : deferredUnverifiedEntry ? "unverified-entry-ready-for-typed-realization"
+            : "verified-content-plan-ready-for-surface-realization",
         epistemicStatus: deferredUnverifiedEntry ? "unverified" : "verified",
         provenance: deferredVerifiedEntry || deferredUnverifiedEntry
           ? (answer.factProvenance || [answer.answerPlan.sourceEntryId])

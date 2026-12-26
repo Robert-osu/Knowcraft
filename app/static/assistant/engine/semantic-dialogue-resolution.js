@@ -55,7 +55,7 @@
 
     function buildNounCandidates(tokens, expected) {
       const lexicalTokens = (Array.isArray(tokens) ? tokens : [])
-        .filter(token => token && token.surface && !/^[,;:()[\]{}]+$/u.test(token.surface));
+        .filter(token => token && token.surface && !/^[\p{P}\p{S}]+$/u.test(token.surface));
       const candidates = lexicalTokens.flatMap(token =>
         (token.candidates || [])
           .filter(candidate => candidate.partOfSpeech === "noun"

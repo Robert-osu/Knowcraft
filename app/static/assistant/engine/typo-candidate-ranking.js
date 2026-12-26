@@ -277,6 +277,34 @@
         return bestScore;
       }
     
+      function scorePhraseNaturalness(words, dictionary) {
+        const normalized = words.map(normalizeWord);
+        if (!normalized.length) return 0;
+        let frequencyTotal = 0;
+        let grammarTotal = 0;
+        let grammarChecks = 0;
+
+        for (let index = 0; index < normalized.length; index += 1) {
+          const frequency = dictionary.frequencies.get(normalized[index]) || 1;
+          frequencyTotal += Math.log10(frequency + 1);
+          if (index > 0) {
+            grammarTotal += morphologicalAgreementScore(
+              normalized[index], normalized[index - 1], normalized[index + 1] || "", dictionary
+            );
+            grammarTotal += grammaticalContextScore(
+              normalized[index], normalized[index - 1], normalized[index + 1] || ""
+            );
+            grammarChecks += 1;
+          }
+        }
+
+        // Normalize by phrase length; this is a delta signal, not standalone
+        // authorization to alter a user's spelling.
+        const meanFrequency = frequencyTotal / normalized.length;
+        const meanGrammar = grammarChecks ? grammarTotal / grammarChecks : 0;
+        return meanFrequency * 0.12 + meanGrammar * 0.3;
+      }
+
       function collectCandidates(word, dictionary) {
         const candidates = new Set();
         for (const signature of deleteVariants(word)) {
@@ -427,7 +455,7 @@
 
 
     return Object.freeze({
-      preserveCase,grammaticalContextScore,collectCandidates,isProtectedToken,
+      preserveCase,grammaticalContextScore,scorePhraseNaturalness,collectCandidates,isProtectedToken,
       rankCandidates,isCandidateAcceptable
     });
   }

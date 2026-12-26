@@ -47,7 +47,7 @@
               action: "stop_current_action"
             });
             await assistant.conversationMemory?.finishGoalPlan?.("completed", {
-              action: "stop_current_action", had_active_task: hadActiveTask
+              action: "stop_current_action", had_active_task: hadActiveTask, result: { stopped: true, had_active_task: hadActiveTask }, verification: { status: "verified", method: "stop-command-result" }
             });
           } catch (error) {
             console.warn("[Knowcraft goal plan] Stop action completed but its plan could not be persisted:", error);

@@ -179,6 +179,14 @@
           });
         } else entities.push(factEntity);
 
+        for (const key of ["name", "kind"]) {
+          const value = entry.facts[key];
+          if (typeof value !== "string" || !value.trim()) continue;
+          const fact = makeFact(entry, "facts." + key, value, {
+            entityId: concreteRef, label: key, id: entry.id + ":facts:" + key
+          });
+          if (!factKeys.has(fact.id)) { facts.push(fact); factKeys.add(fact.id); }
+        }
         for (const [key, value] of Object.entries(entry.facts.properties || {})) {
           if (!["string", "number", "boolean"].includes(typeof value) && value !== null) continue;
           const fact = makeFact(entry, "properties." + key, value, {

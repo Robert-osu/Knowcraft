@@ -71,7 +71,7 @@
             && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
             && item.basisFactIds.every(id => provenance.includes(id))
             && (!item.ruleFactId || (item.ruleFactVerified === true
-              && item.ruleFactSource?.channel === "preloaded-knowledge"
+              && item.ruleFactSource?.channel === "preloaded_knowledge"
               && item.ruleFactSource?.id === item.ruleFactId
               && provenance.includes(item.ruleFactId)
               && item.basisFactIds.includes(item.ruleFactId)))
@@ -116,11 +116,11 @@
               epistemicStatus: "verified",
               sourceEntryId: sourceId,
               source: {
-                channel: "preloaded-knowledge",
+                channel: "preloaded_knowledge",
                 kind: "verified-entry",
                 id: sourceId
               },
-              sourceChannel: "preloaded-knowledge",
+              sourceChannel: "preloaded_knowledge",
               sourceType: "verified-entry",
               sourceId
             });
@@ -147,13 +147,13 @@
                 : (result?.entry?.verification?.status || "unknown"),
               sourceEntryId: verifiedEntrySelection.sourceEntryId,
               source: {
-                channel: "preloaded-knowledge",
+                channel: "preloaded_knowledge",
                 kind: isConclusion && proposition.epistemicStatus === "inferred"
                   ? "derived-conclusion" : isRule ? "verified-rule"
                     : result?.entry?.verification?.status === "verified" ? "verified-fact" : "preloaded-claim",
                 id: verifiedEntrySelection.sourceEntryId
               },
-              sourceChannel: "preloaded-knowledge",
+              sourceChannel: "preloaded_knowledge",
               sourceType: isConclusion && proposition.epistemicStatus === "inferred"
                 ? "derived-conclusion" : isRule ? "verified-rule"
                   : result?.entry?.verification?.status === "verified" ? "verified-fact" : "preloaded-claim",
@@ -171,11 +171,11 @@
             propertyLabel: proposition.label,
             epistemicStatus: proposition.epistemicStatus || result?.entry?.verification?.status || "unknown",
             source: {
-              channel: "preloaded-knowledge",
+              channel: "preloaded_knowledge",
               kind: "preloaded-claim",
               id: verifiedEntrySelection.sourceEntryId
             },
-            sourceChannel: "preloaded-knowledge",
+            sourceChannel: "preloaded_knowledge",
             sourceType: "preloaded-claim",
             sourceId: verifiedEntrySelection.sourceEntryId
           });
@@ -204,11 +204,11 @@
             epistemicStatus: part.status === "known" ? "supported" : "unknown",
             sourceEntryId: part.sourceEntryId,
             source: {
-              channel: "preloaded-knowledge",
+              channel: "preloaded_knowledge",
               kind: "knowledge-part-reference",
               id: part.sourceEntryId
             },
-            sourceChannel: "preloaded-knowledge",
+            sourceChannel: "preloaded_knowledge",
             sourceType: "knowledge-part-reference",
             sourceId: part.sourceEntryId
           });
@@ -339,7 +339,7 @@
                 basisFactIds: item.supportFactIds || [],
                 ruleFactId: item.ruleFactId || null,
                 ruleFactVerified: true,
-                ruleFactSource: "preloaded-knowledge",
+                ruleFactSource: "preloaded_knowledge",
                 derivedFactId: item.factId,
                 formula: item.formula || null
               }))
@@ -424,7 +424,7 @@
                 + thought.conflicts.length + index,
               function: "request-verification",
               text: question,
-              source: "preloaded-knowledge"
+              source: "preloaded_knowledge"
             }))
         };
         const representedFactIds = proofTree.collectTypedTreeFactIds(propositionTree);

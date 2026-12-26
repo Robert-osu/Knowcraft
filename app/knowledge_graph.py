@@ -1286,6 +1286,57 @@ def verified_event_proposition(db: Session, event_node: GraphNode) -> GraphFact 
     return fact
 
 
+def migrate_semantic_node_identities(db: Session, canonical_ids: set[str], timestamp: str) -> int:
+    """Merge legacy semantic:<ontology-id> nodes into their canonical ontology identities."""
+    migrated = 0
+    legacy_nodes = db.scalars(select(GraphNode).where(GraphNode.id.like("semantic:%"))).all()
+    for legacy in legacy_nodes:
+        metadata = load_json(legacy.metadata_json, {})
+        canonical_id = str(metadata.get("semantic_id") or legacy.id.removeprefix("semantic:"))
+        if canonical_id not in canonical_ids or canonical_id == legacy.id:
+            continue
+        canonical = db.get(GraphNode, canonical_id)
+        if canonical is None:
+            canonical = GraphNode(
+                id=canonical_id, node_type=legacy.node_type, name=legacy.name,
+                aliases_json=legacy.aliases_json, metadata_json=legacy.metadata_json,
+                created_at=legacy.created_at, updated_at=timestamp,
+            )
+            db.add(canonical)
+            db.flush()
+        else:
+            aliases = list(dict.fromkeys([
+                *load_json(canonical.aliases_json, []),
+                legacy.name,
+                *load_json(legacy.aliases_json, []),
+            ]))
+            canonical.aliases_json = dump_json(aliases)
+            canonical_metadata = load_json(canonical.metadata_json, {})
+            canonical.metadata_json = dump_json({**metadata, **canonical_metadata})
+            canonical.updated_at = timestamp
+
+        for fact in db.scalars(select(GraphFact).where(GraphFact.subject_id == legacy.id)).all():
+            fact.subject_id = canonical_id
+        for fact in db.scalars(select(GraphFact)).all():
+            value = load_json(fact.value_json)
+            if isinstance(value, dict) and value.get("object_node_id") == legacy.id:
+                value["object_node_id"] = canonical_id
+                fact.value_json = dump_json(value)
+        for relation in db.scalars(select(GraphRelation)).all():
+            if relation.source_node_id == legacy.id:
+                relation.source_node_id = canonical_id
+            if relation.target_node_id == legacy.id:
+                relation.target_node_id = canonical_id
+        record_revision(db, "node", canonical_id, "merge_legacy_semantic_identity", {
+            "merged_node_id": legacy.id, "canonical_node_id": canonical_id,
+        }, "ontology_migration")
+        db.delete(legacy)
+        migrated += 1
+    if migrated:
+        db.flush()
+    return migrated
+
+
 def initialize_knowledge_graph() -> None:
     """Import existing assistant knowledge once, without overwriting graph edits."""
     from .database import SessionLocal
@@ -1334,6 +1385,7 @@ def initialize_knowledge_graph() -> None:
 
         db.flush()
         concept_ids = {str(item["id"]) for item in concepts}
+        migrate_semantic_node_identities(db, concept_ids, timestamp)
         for concept in concepts:
             source_id = str(concept["id"])
             declared = []
@@ -1566,6 +1618,26 @@ def initialize_knowledge_graph() -> None:
                 })
                 imported += 1
 
+        for fact in db.scalars(select(GraphFact)).all():
+            if not fact.assertion_json:
+                fact.assertion_json = dump_json(assertion_from_fact(fact))
+        for evidence in db.scalars(select(GraphEvidence)).all():
+            if not evidence.assertion_id:
+                evidence.assertion_id = evidence.fact_id
+        for derivation in db.scalars(select(GraphDerivation)).all():
+            if not derivation.derived_assertion_id:
+                derivation.derived_assertion_id = derivation.derived_fact_id
+        for dependency in db.scalars(select(GraphDependency)).all():
+            if not dependency.premise_assertion_id:
+                dependency.premise_assertion_id = dependency.premise_fact_id
+        for relation in db.scalars(select(GraphRelation)).all():
+            if not relation.assertion_id and relation.logical_key.endswith(":relation"):
+                fact_key = relation.logical_key[:-len(":relation")]
+                linked_fact = db.scalar(select(GraphFact).where(
+                    GraphFact.logical_key == fact_key, GraphFact.valid_to.is_(None)
+                ).order_by(GraphFact.recorded_at.desc()))
+                if linked_fact:
+                    relation.assertion_id = linked_fact.id
         db.commit()
 
 

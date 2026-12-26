@@ -603,6 +603,53 @@
         }
         if (!isCurrent()) return;
         if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "suppressed");
+        const clarificationPlan = root.communicativeContentPlanner?.planKnowledgeGapClarification?.(
+          analysis, dialogueContext, conversationalGap
+        ) || null;
+        let clarificationContract = clarificationPlan?.responseContract || null;
+        let clarificationRealization = null;
+        if (clarificationContract && root.utterancePlanner?.realizeResponseContract) {
+          try {
+            clarificationRealization = await root.utterancePlanner.realizeResponseContract(clarificationContract);
+            if (!isCurrent()) return;
+            clarificationContract = clarificationRealization?.responseContract || clarificationContract;
+          } catch (error) {
+            clarificationRealization = {
+              text: "",
+              diagnostics: ["clarification-realization-error:" + String(error?.message || error)]
+            };
+          }
+        }
+        const clarificationText = String(clarificationRealization?.text || "").trim();
+        if (clarificationText) {
+          clarificationContract = root.communicativeResponsePlan.recordDelivery(
+            clarificationContract, "delivered"
+          );
+          updateDiagnostic({
+            stage: "knowledge-gap-clarification-delivered",
+            responseDecision: "clarification_required",
+            responseDecisionReason: responsePlan.reason,
+            knowledgeGapStrategy: conversationalGap?.strategy || null,
+            knowledgeGapFocus: conversationalGap?.focus || [],
+            knowledgeGapResponseGeneration: {
+              status: "realized-and-delivered",
+              method: clarificationRealization.generationMethod || null,
+              validation: clarificationRealization.validation || null
+            },
+            communicativeResponseContract: clarificationContract
+          });
+          respond(clarificationText, {
+            act: "question",
+            topic: dialogueContext.topic || result?.entry?.topic || null,
+            communicativeResponseContract: clarificationContract
+          });
+          return;
+        }
+        if (clarificationContract) {
+          clarificationContract = root.communicativeResponsePlan.recordDelivery(
+            clarificationContract, "suppressed"
+          );
+        }
         updateDiagnostic({
           stage: "knowledge-gap",
           responseDecision: "knowledge_gap",
@@ -623,7 +670,7 @@
           knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || [],
           knowledgeGapRetrievedPolarityContradictions: conversationalGap?.researchExecution?.retrievedPolarityContradictions || [],
           knowledgeGapSourceLineageGraph: conversationalGap?.researchExecution?.sourceLineageGraph || null,
-          knowledgeGapResponseGeneration: { status: "not-realized", reason: "no-grounded-answer-and-no-content-plan-realization" },
+          knowledgeGapResponseGeneration: { status: "not-realized", reason: "no-grounded-answer-and-clarification-not-realizable", clarificationDiagnostics: clarificationRealization?.diagnostics || [], clarificationContract: clarificationContract || null },
           communicativeResponseContract: responseContract
         });
         return;

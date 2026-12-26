@@ -1204,9 +1204,9 @@
       const provenanceChannels = Array.isArray(assertion.provenance.channels)
         ? assertion.provenance.channels : [];
       const hasCanonicalChannel = PROVENANCE_CHANNELS.has(assertion.provenance.channel);
-      const hasCanonicalChannelSet = provenanceChannels.length > 0
-        && provenanceChannels.every(channel => PROVENANCE_CHANNELS.has(channel))
-        && new Set(provenanceChannels).size === provenanceChannels.length;
+      const hasCanonicalChannelSet = provenanceChannels.length === 0
+        || (provenanceChannels.every(channel => PROVENANCE_CHANNELS.has(channel))
+          && new Set(provenanceChannels).size === provenanceChannels.length);
       if (!hasCanonicalChannel && !(assertion.provenance.channel === null && hasCanonicalChannelSet)) {
         errors.push("provenance.channel or provenance.channels is invalid");
       }
@@ -1214,11 +1214,21 @@
         && (!hasCanonicalChannelSet || !provenanceChannels.includes(assertion.provenance.channel))) {
         errors.push("provenance.channels must be a unique canonical set containing provenance.channel");
       }
-      if (!ASSERTION_RECORD_TYPES.has(assertion.provenance.recordType)) errors.push("provenance.recordType is invalid for a knowledge assertion");
-      for (const field of ["sourceId", "author", "recordedAt", "method"]) {
-        if (typeof assertion.provenance[field] !== "string" || !assertion.provenance[field].trim()) {
-          errors.push("provenance." + field + " must be non-empty");
+      if (assertion.provenance.recordType !== null
+        && assertion.provenance.recordType !== undefined
+        && !ASSERTION_RECORD_TYPES.has(assertion.provenance.recordType)) {
+        errors.push("provenance.recordType is invalid for a knowledge assertion");
+      }
+      for (const field of ["sourceId", "author", "method"]) {
+        const value = assertion.provenance[field];
+        if (value !== undefined && value !== null
+          && (typeof value !== "string" || !value.trim())) {
+          errors.push("provenance." + field + " must be a non-empty string or null");
         }
+      }
+      if (assertion.provenance.recordedAt !== undefined
+        && (typeof assertion.provenance.recordedAt !== "string" || !assertion.provenance.recordedAt.trim())) {
+        errors.push("provenance.recordedAt must be a non-empty timestamp");
       }
       if (typeof assertion.provenance.recordedAt === "string"
         && !Number.isFinite(Date.parse(assertion.provenance.recordedAt))) {

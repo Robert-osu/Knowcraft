@@ -272,6 +272,9 @@
                   ...(Object.keys(result.entry.facts?.derivedProperties || {}).map(key =>
                     result.entry.id + ":derived:" + key
                   )),
+                  ...(Object.keys(result.entry.facts?.properties || {}).map(key =>
+                    result.entry.id + ":properties:" + key
+                  )),
                   ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : []),
                   ...(result.entry.facts?.kind ? [result.entry.id + ":facts:kind"] : [])
                 ]);

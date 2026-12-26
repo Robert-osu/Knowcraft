@@ -183,6 +183,7 @@
     buildFactAnswer,
     realizeAction,
     selectVerifiedEntryPropositions,
+    getEntryReadModel,
     buildKnowledgePartsAnswer,
     buildLiveWorldAnswer,
     selectLiveWorldQuantityPropositions,

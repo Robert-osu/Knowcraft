@@ -831,6 +831,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       get latestDiagnostic() { return latestDiagnostic; },
       set latestDiagnostic(value) {
         latestDiagnostic = value || {};
+        diagnosticCompletedAt = 0;
         diagnosticStageTrace = latestDiagnostic.stage
           ? [{ stage: latestDiagnostic.stage, durationMs: null }]
           : [];

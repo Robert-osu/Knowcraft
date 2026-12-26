@@ -83,6 +83,32 @@
         return null;
       }
     
+      function applyEpistemicPolicy(structure, plan = null, proposition = null) {
+        if (!structure || structure.category !== "S") return null;
+        const policy = plan?.contextPolicy || {};
+        const mustAttribute = policy.requiresAttribution === true
+          || policy.mayPresentUserClaimsAsFact === false;
+        const mustQualify = policy.requiresUncertaintyFraming === true
+          || policy.mayPresentAsFact === false
+          || proposition?.epistemicStatus === "inferred";
+        let sentence = structure;
+        if (mustQualify) {
+          const marker = proposition?.epistemicStatus === "inferred"
+            ? "по расчёту"
+            : plan?.grounding?.status === "conflicted"
+              ? "по имеющимся сведениям" : "возможно";
+          const adverb = russianGrammar.mkAdv(marker);
+          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence);
+          if (!sentence) return null;
+        }
+        if (mustAttribute) {
+          const adverb = russianGrammar.mkAdv("по словам пользователя");
+          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence);
+          if (!sentence) return null;
+        }
+        return sentence;
+      }
+
       async function realizePropositionTreeDetailed(tree, plan = null) {
         const fail = (stage, reason, details = {}) => ({
           ok: false,
@@ -207,8 +233,9 @@
             copula: "dash"
           }), { punctuation: "." });
           const structure = clause && russianGrammar.mkS(clause);
-          if (!structure) return null;
-          const realized = String(await syntaxGenerator.realizeStructure(structure) || "").trim();
+          const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
+          if (!responseStructure) return null;
+          const realized = String(await syntaxGenerator.realizeStructure(responseStructure) || "").trim();
           if (!realized) return null;
           return {
             text: realized.charAt(0).toLocaleUpperCase("ru")
@@ -246,14 +273,13 @@
             punctuation: "."
           });
           const structure = clause && grammar.mkS(clause);
-          if (!structure) return null;
-          const realized = String(await syntax.realizeStructure(structure) || "").trim();
+          const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
+          if (!responseStructure) return null;
+          const realized = String(await syntax.realizeStructure(responseStructure) || "").trim();
           if (!realized) return null;
           const surface = realized.charAt(0).toLocaleUpperCase("ru")
             + realized.slice(1).replace(/[.!?]+$/u, "") + ".";
-          const text = proposition.epistemicStatus === "inferred"
-            ? "По расчёту, " + surface.charAt(0).toLocaleLowerCase("ru") + surface.slice(1)
-            : surface;
+          const text = surface;
           return {
             text,
             generated: true,
@@ -401,8 +427,9 @@
             punctuation: proposition.punctuation || "."
           });
           const structure = clause && grammar.mkS(clause);
-          if (!structure) return null;
-          const realized = String(await syntax.realizeStructure(structure) || "").trim();
+          const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
+          if (!responseStructure) return null;
+          const realized = String(await syntax.realizeStructure(responseStructure) || "").trim();
           if (!realized) return null;
           return {
             text: realized.charAt(0).toLocaleUpperCase("ru") + realized.slice(1).replace(/[.!?]+$/u, "") + ".",
@@ -468,8 +495,9 @@
           punctuation: proposition.punctuation || "."
         });
         const structure = clause && grammar.mkS(clause);
-        if (!structure) return null;
-        const realized = await syntax.realizeStructure(structure);
+        const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
+        if (!responseStructure) return null;
+        const realized = await syntax.realizeStructure(responseStructure);
         const text = String(realized || "").trim();
         if (!text) return null;
     

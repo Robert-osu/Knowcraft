@@ -53,49 +53,17 @@
       return null;
     }
 
-    // Build a single nominal phrase, retaining the head and its modifiers.
-    // Coordinated heads are not silently reduced to one value.
-    function buildNounCandidates(tokens, expected) {
-      const words = (Array.isArray(tokens) ? tokens : [])
-        .filter(token => token?.surface && !/^[\\p{P}\\p{S}]+$/u.test(token.surface));
-      if (!words.length) return [];
-      const candidates = token => Array.isArray(token.candidates) ? token.candidates : [];
-      const heads = words.filter(token => candidates(token).some(c => c.partOfSpeech === "noun"));
-      if (heads.length !== 1) return [];
-      const head = heads[0];
-      const headIndex = words.indexOf(head);
-      const prefix = words.slice(0, headIndex);
-      const suffix = words.slice(headIndex + 1);
-      // Only a single leading preposition is supported; a second phrase or
-      // conjunction requires clarification rather than a guessed attachment.
-      if (suffix.length) return [];
-      let preposition = null;
-      for (let i = 0; i < prefix.length; i++) {
-        const token = prefix[i];
-        const parts = candidates(token).map(c => c.partOfSpeech);
-        if (i === 0 && parts.includes("preposition")) {
-          preposition = token.surface.toLocaleLowerCase("ru");
-        } else if (!parts.some(p => ["adjective", "numeral", "particle"].includes(p))) {
-          return [];
-        }
-      }
-      const allowedPrepositions = expected?.prepositions || expected?.allowedPrepositions;
-      if (Array.isArray(allowedPrepositions) && allowedPrepositions.length
-        && (!preposition || !allowedPrepositions.includes(preposition))) return [];
-      return candidates(head)
-        .filter(candidate => candidate.partOfSpeech === "noun"
-          && (!expected?.grammaticalCase
-            || (candidate.features?.cases || []).includes(expected.grammaticalCase)))
-        .map(candidate => ({
-          token: head, candidate,
-          phrase: {
-            preposition,
-            modifiers: prefix.filter(token => token.surface.toLocaleLowerCase("ru") !== preposition)
-              .map(token => ({ surface: token.surface, span: token.span ? { ...token.span } : null })),
-            sourceSpan: words[0].span && head.span
-              ? { start: words[0].span.start, end: head.span.end } : null
-          }
-        }));
+    // Grammar owns NP structure and agreement. The task contract only
+    // constrains the resulting case and preposition; it does not parse words.
+    async function buildNounCandidates(tokens, expected) {
+      const parser = window.KnowcraftAssistant?.syntaxParser;
+      if (typeof parser?.parseNominalFragment !== "function") return [];
+      const phrases = await parser.parseNominalFragment(tokens);
+      const allowed = expected?.prepositions || expected?.allowedPrepositions;
+      return phrases.filter(item =>
+        (!expected?.grammaticalCase || item.grammaticalCase === expected.grammaticalCase)
+        && (!Array.isArray(allowed) || !allowed.length || allowed.includes(item.phrase.preposition))
+      );
     }
 
     function applyArgumentToExecution(intent, suppliedArgument) {
@@ -157,7 +125,7 @@
         let invalidList = false;
         if (expected && !explicitValue) {
           const words = (Array.isArray(tokens) ? tokens : [])
-            .filter(t => t?.surface && !/^[\\p{P}\\p{S}]+$/u.test(t.surface));
+            .filter(t => t?.surface && !/^[\p{P}\p{S}]+$/u.test(t.surface));
           let group = [];
           for (const token of words) {
             const conjunction = (token.candidates || []).some(c => c.partOfSpeech === "conjunction")
@@ -175,7 +143,7 @@
         }
         const checkedGroups = [];
         for (const group of groups) {
-          const candidates = buildNounCandidates(group, expected);
+          const candidates = await buildNounCandidates(group, expected);
           checkedGroups.push(await resolveArgumentConstraint(pendingTask, expected, candidates));
         }
         const checkedCandidates = checkedGroups.flat();

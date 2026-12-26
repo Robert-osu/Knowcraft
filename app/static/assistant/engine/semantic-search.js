@@ -356,7 +356,8 @@
     }
     const previousSignature = indexedSignature;
     const invalidationReason = previousSignature
-      ? "signature-changed" : "initial-build";
+      ? (previousSignature === signature ? "same-signature-rebuild" : "signature-changed")
+      : "initial-build";
     indexedSignature = signature;
     const generation = ++indexGeneration;
     lastIndexCacheInfo = { status: "checking-indexeddb", signature: signatureId, entryCount: entries.length, invalidationReason };

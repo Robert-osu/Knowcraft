@@ -785,13 +785,16 @@
     const sources = Array.isArray(provenance) ? provenance : [provenance];
     const channels = new Set(sources.map(item => item?.channel || item?.source?.channel)
       .filter(channel => PROVENANCE_CHANNELS.has(channel)));
+    const hasKnownChannel = channels.size > 0;
     const directlyObservedGameState = normalizedStatus === "observed"
       && channels.has("game_observation");
+    const mayAssertAsFact = hasKnownChannel
+      && (normalizedStatus === "verified" || directlyObservedGameState);
     return {
       status: normalizedStatus,
-      mayAssertAsFact: normalizedStatus === "verified" || directlyObservedGameState,
+      mayAssertAsFact,
       requiresAttribution: channels.has("dialogue"),
-      requiresUncertaintyFraming: normalizedStatus !== "verified" && !directlyObservedGameState
+      requiresUncertaintyFraming: !mayAssertAsFact
     };
   }
 

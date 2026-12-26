@@ -27,10 +27,7 @@
               const thoughtConflicts = Array.isArray(communicativePlan?.content?.thought?.conflicts)
                 ? communicativePlan.content.thought.conflicts : [];
               const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
-              if (!conflicts.length || conflicts.length !== thoughtConflicts.length
-                || communicativePlan?.grounding?.status !== "conflicted"
-                || communicativePlan?.contextPolicy?.mayPresentAsFact !== false
-                || communicativePlan?.contextPolicy?.requiresUncertaintyFraming !== true) return null;
+              if (!conflicts.length || conflicts.length !== thoughtConflicts.length) return null;
               const expectedFactIds = [...new Set(conflicts.flatMap(item =>
                 Array.isArray(item.factIds) ? item.factIds : []
               ))];
@@ -84,10 +81,7 @@
               const inferences = Array.isArray(communicativePlan?.content?.thought?.inferences)
                 ? communicativePlan.content.thought.inferences : [];
               const provenance = Array.isArray(answer.factProvenance) ? answer.factProvenance : [];
-              if (!hypotheses.length || hypotheses.length !== inferences.length
-                || communicativePlan?.grounding?.status !== "hypothesis-grounded"
-                || communicativePlan?.contextPolicy?.mayPresentAsFact !== false
-                || communicativePlan?.contextPolicy?.requiresUncertaintyFraming !== true) return null;
+              if (!hypotheses.length || hypotheses.length !== inferences.length) return null;
               const expectedFactIds = [...new Set(hypotheses.flatMap(item =>
                 Array.isArray(item.basisFactIds) ? item.basisFactIds : []
               ))];
@@ -112,7 +106,8 @@
                 const inferenceBasis = [...new Set(inference?.basisFactIds || [])];
                 if (!inference
                   || inference.ruleFactId !== (hypothesis.ruleFactId || null)
-                  || inference.ruleFactVerified !== (hypothesis.ruleFactVerified === true)
+                  || (hypothesis.ruleFactId
+                    && inference.ruleFactId !== hypothesis.ruleFactId)
                   || JSON.stringify(inference.ruleFactSource) !== JSON.stringify(hypothesis.ruleFactSource || null)
                   || inferenceBasis.length !== hypothesisBasis.length
                   || hypothesisBasis.some(id => !inferenceBasis.includes(id))

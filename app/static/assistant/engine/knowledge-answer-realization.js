@@ -359,11 +359,13 @@
                     ? "post-plan-gf-rgl-verified-entry-fact-realization"
                     : "post-plan-gf-rgl-unverified-entry-fact-realization",
                   questionType: answer.questionType || selection.kind,
-                  epistemicStatus: isDerivedMeasurement ? "derived" : entryStatus,
+                  epistemicStatus: isDerivedMeasurement ? "derived"
+                    : entryStatus === "verified" ? "verified" : "unverified",
                   factProvenance: selectedFactIds,
                   answerPlan: { ...plan, deferredRealization: false },
                   validation: {
-                    status: isDerivedMeasurement ? "derived" : entryStatus,
+                    status: isDerivedMeasurement ? "derived"
+                      : entryStatus === "verified" ? "verified" : "unverified",
                     reason: isDerivedMeasurement
                       ? "numeric-measurement-derived-from-verified-premises-and-preloaded-rule"
                       : "typed-propositions-realized-from-structured-entry",

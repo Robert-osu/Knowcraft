@@ -110,7 +110,7 @@
             return Array.isArray(result.claims) ? result.claims : [];
           }
         
-          async function findAnswer(question, knowledge, context = {}) {
+          async function findAnswerInternal(question, knowledge, context = {}) {
             const stageNow = () => typeof context.monotonicNow === "function"
               ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const recordStage = (name, startedAt) => {
@@ -531,6 +531,43 @@
             return { ...result, knowledgeEvidence: finalEvidence, knowledgeAnswer: answer };
           }
         
+
+          async function findAnswer(question, knowledge, context = {}) {
+            const now = () => typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+            const startedAt = now();
+            const measuredStages = {};
+            const timingContext = {
+              ...context,
+              recordStageTiming(name, stageStartedAt) {
+                const duration = Math.max(0, now() - stageStartedAt);
+                measuredStages[name] = duration;
+                context.recordStageTiming?.(name, stageStartedAt);
+              }
+            };
+            try {
+              return await findAnswerInternal(question, knowledge, timingContext);
+            } finally {
+              // Count only sequential top-level phases. Nested graph and dialogue
+              // timings are intentionally excluded to avoid double-counting.
+              const topLevelStages = [
+                "questionLogicParse", "logicalFormulaRetrieval", "logicalFormulaCandidateSelection",
+                "graphRetrievalTotal", "verifiedRuleApplication", "questionLogicRelationSemanticsLoad",
+                "questionLogicResolution", "graphProofPlanning", "liveWorldAnswerBuild",
+                "countQuestionEntryLookup", "countFactAnswerBuild", "conceptComparisonLookup",
+                "exactSemanticTopicLookup", "semanticKnowledgeSearch", "lexicalKnowledgeSearch",
+                "dialogueClaimRecall", "dialogueClaimCandidateSelection", "knowledgeEvidenceAssessment",
+                "structuredEntryPropositionSelection", "factAnswerBuild", "generatedAnswerValidation"
+              ];
+              const measuredTotal = topLevelStages.reduce((sum, name) =>
+                sum + Number(measuredStages[name] || 0), 0);
+              const elapsed = Math.max(0, now() - startedAt);
+              context.recordStageDuration?.(
+                "knowledgeSearchUnaccounted",
+                Math.max(0, elapsed - measuredTotal)
+              );
+            }
+          }
 
     return Object.freeze({findCountQuestionEntries,searchDialogueClaims,findAnswer});
   }

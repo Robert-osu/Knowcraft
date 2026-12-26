@@ -32,6 +32,15 @@
           } else values.push(candidate);
         }
         const surface = normalize(token?.normalized || token?.surface);
+        if (/^-?\\d+$/u.test(surface)) {
+          const value = Number(surface);
+          if (Number.isSafeInteger(value)) values.push({
+            id: "numeric:" + surface,
+            lemma: String(value),
+            partOfSpeech: "numeral",
+            features: { kind: "digits", value, numericType: "integer" }
+          });
+        }
         const pronoun = PRONOUN_FORMS[surface];
         if (pronoun) values.push({ id: "closed:" + surface, lemma: pronoun[0], partOfSpeech: "pronoun", features: { cases: pronoun[1] } });
         const prepositionCases=root.russianGrammar?.getPrepositionCases?.(surface);

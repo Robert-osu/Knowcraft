@@ -401,20 +401,16 @@
         const lexical = await morphology.getLexicalEntry(reading.lemma, "verb");
         const descriptor = lexical?.agentAction;
         if (!descriptor || !["navigate", "save_location"].includes(descriptor.action)) return [];
-        if (descriptor.action !== "navigate") return [];
         const contentIndexes = tokens.map((token, index) => ({ token, index }))
           .filter(({ token }) => !/^[.!?？！…,:;]+$/u.test(String(token?.surface || "")))
           .map(({ index }) => index);
         if (contentIndexes[0] !== 0) return [];
         const argumentIndexes = contentIndexes.slice(1);
-        let complement = null, role = null, action = "move_to", value = null;
-        let argumentStart = null, argumentEnd = null, construction = "imperative.navigation.awaiting-destination";
-        if (!argumentIndexes.length) {
-          role = null;
-        } else {
-          const numericIndexes = argumentIndexes.filter(index =>
-            candidateSets[index].some(candidate => candidate.partOfSpeech === "numeral"
-              && candidate.features?.numericType === "integer"));
+        let complement = null, role = null, action = descriptor.action === "save_location" ? "save_location" : "move_to";
+        let value = null, lemma = null, argumentStart = null, argumentEnd = null;
+        let construction = descriptor.action === "save_location"
+          ? "imperative.location.save-awaiting-name" : "imperative.navigation.awaiting-destination";
+        if (argumentIndexes.length && descriptor.action === "navigate") {
           const coordinateStart = normalize(tokens[argumentIndexes[0]]?.normalized || tokens[argumentIndexes[0]]?.surface) === "в"
             ? 1 : 0;
           const coordinateIndexes = argumentIndexes.slice(coordinateStart);
@@ -461,11 +457,36 @@
             role = "location";
             value = tokens.slice(np.start, np.end + 1)
               .map(token => String(token.surface || token.normalized || "")).join(" ").trim();
+            lemma = np.tree.cn.head.lemma;
             argumentStart = prep.start;
             argumentEnd = np.end;
             action = "go_to_location";
             construction = "imperative.navigation.saved-location-pp";
           }
+        } else if (argumentIndexes.length && descriptor.action === "save_location") {
+          const markerIndexes = argumentIndexes.filter(index =>
+            candidateSets[index].some(candidate => candidate.partOfSpeech === "name-marker"
+              && candidate.lemma === "как"));
+          if (markerIndexes.length !== 1) return [];
+          const markerIndex = markerIndexes[0];
+          const finalIndex = argumentIndexes[argumentIndexes.length - 1];
+          const nameCandidates = nps.filter(np => np.start === markerIndex + 1
+            && np.end === finalIndex && np.tree?.category === "NP" && np.tree?.cn?.head?.lemma);
+          if (nameCandidates.length !== 1) return [];
+          const objectCandidates = nps.filter(np => np.start === argumentIndexes[0]
+            && np.end === markerIndex - 1 && np.tree?.category === "NP");
+          if (objectCandidates.length > 1) return [];
+          const namePhrase = nameCandidates[0];
+          complement = grammar.mkAgentName(objectCandidates[0]?.tree || null, namePhrase.tree, "как");
+          if (!complement) return [];
+          role = "name";
+          value = tokens.slice(namePhrase.start, namePhrase.end + 1)
+            .map(token => String(token.surface || token.normalized || "")).join(" ").trim();
+          lemma = namePhrase.tree.cn.head.lemma;
+          argumentStart = markerIndex + 1;
+          argumentEnd = namePhrase.end;
+          action = "save_location";
+          construction = "imperative.location.save-named";
         }
         const verb = grammar.mkV(reading.lemma, {
           aspect: reading.features?.aspect || lexical?.aspect || "unknown",
@@ -484,14 +505,10 @@
         }];
         const argumentsList = [];
         if (role && Number.isInteger(argumentStart) && Number.isInteger(argumentEnd)) {
-          const argument = {
-            role, tokenStart: argumentStart, tokenEnd: argumentEnd,
-            value, lemma: role === "location" && complement?.phrase?.cn?.head?.lemma
-              ? complement.phrase.cn.head.lemma : null
-          };
+          const argument = { role, tokenStart: argumentStart, tokenEnd: argumentEnd, value, lemma };
           roles.push(argument);
           argumentsList.push({
-            role, value, tokenStart: argumentStart, tokenEnd: argumentEnd,
+            role, value, lemma, tokenStart: argumentStart, tokenEnd: argumentEnd,
             source: "syntax-grammar-role"
           });
         }
@@ -500,7 +517,8 @@
           if (/^[.!?？！…,:;]+$/u.test(String(tokens[index]?.surface || ""))) consumed.push(index);
         }
         if (consumed.length !== tokens.length) return [];
-        const requiredRole = action === "move_to" ? "destination" : "location";
+        const requiredRole = action === "move_to" ? "destination"
+          : action === "go_to_location" ? "location" : "name";
         const missingArguments = role ? [] : [{ role: requiredRole, required: true }];
         const surface = await realizeStructure?.(tree);
         return [{

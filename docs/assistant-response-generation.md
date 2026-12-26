@@ -684,3 +684,31 @@ The receipt is an application-level invariant against accidental or ordinary mod
 The first structured unverified-entry slice currently covers entity name/kind facts and their supported is_a realization. Other unverified property shapes, arbitrary knowledgeParts, unsupported relation constructions, and broad source quotations still require explicit typed proposition/quotation contracts. If a required proposition cannot be selected or realized, the knowledge route must return a gap rather than reuse prepared prose.
 
 The existing tests/assistant-dialogue.integration.test.cjs was updated to cover the lighthouse structured-unverified path, rejection of source-text realization, and rejection of forged realization receipts. JavaScript syntax was checked for the modified runtime modules and integration test. The integration test and browser runtime were not executed.
+
+## Typed scalar properties and explicit atomic-fact question mappings — 2026-12-26
+
+The structured-entry selector now supports an additional typed shape: `attribute-proposition`. A scalar string property is eligible for ordinary realization only when its knowledge entry declares explicit question aliases and a display label:
+
+```json
+{
+  "facts": {
+    "properties": {
+      "purpose": "обучение и развитие через практику"
+    },
+    "propertyMetadata": {
+      "purpose": {
+        "label": "Назначение",
+        "aliases": ["для чего нужен проект", "назначение проекта"]
+      }
+    }
+  }
+}
+```
+
+Boolean properties are accepted only when their metadata explicitly supplies `trueText` and `falseText`; otherwise the selector refuses to guess the natural-language meaning of a boolean key. Numeric values continue through the existing validated numeric-property path. All selected properties receive stable `<entry-id>:properties:<key>` provenance IDs and retain the entry epistemic status.
+
+Atomic facts can also declare `questions` or `aliases` on the fact itself. Such a relation is eligible only when one of those explicit phrases matches the corrected question and the relation object can be converted to a typed concept. The shared relation realization route still validates that the predicate has a supported grammar construction.
+
+The new `attribute-proposition` is realized through the shared Russian grammar API (NP + copular clause); it is not assembled from a stored answer sentence. The final realization boundary allowlists its property provenance IDs. A regression scenario covers an unverified property, verifies that its status remains unverified, and checks that the realized utterance carries a private delivery receipt.
+
+This is deliberately metadata-driven rather than guessing aliases or translating arbitrary property keys. Existing knowledge entries that need ordinary property answers should be migrated by adding reviewed `propertyMetadata` or explicit atomic-fact `questions`/`aliases`. Unmapped properties remain retrievable as evidence but do not become spoken answers until their semantics and wording are specified.

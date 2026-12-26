@@ -6,7 +6,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createFactKnowledgeAnswer({assertionPlanner,morphologyEngine=null,utterancePlanner=null}={}) {
+  function createFactKnowledgeAnswer({assertionPlanner,morphologyEngine=null,utterancePlanner=null,getEntryReadModel=null}={}) {
     if(!assertionPlanner||typeof assertionPlanner.resolveEntity!=="function"
       ||typeof assertionPlanner.validateAssertionPlan!=="function") throw new Error("Fact knowledge answer requires assertion planning.");
     const {
@@ -15,6 +15,16 @@
       realizeKind,realizeOccupancy,buildAssertionPlan,validateAssertionPlan,
       selectAssertions,detectQuestionPolarity,joinAssertions
     } = assertionPlanner;
+
+      function canonicalEntryView(entry, knowledge) {
+        if (!entry) return null;
+        if (entry.facts || Array.isArray(entry.atomicFacts)) return entry;
+        const registry = knowledge?.registry
+          || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology);
+        return getEntryReadModel?.(registry, entry)
+          || root.knowledgeSchema?.getEntryReadModel?.(registry, entry)
+          || entry;
+      }
 
       function buildKnowledgePartsAnswer(question, entry, knowledge) {
         const ownParts = Array.isArray(entry?.knowledgeParts) ? entry.knowledgeParts : [];
@@ -327,7 +337,8 @@
         return null;
       }
     
-      function selectVerifiedEntryPropositions(question, entry) {
+      function selectVerifiedEntryPropositions(question, entry, knowledge = null) {
+        entry = canonicalEntryView(entry, knowledge);
         if (!entry || !entry.facts || typeof entry.facts !== "object") return null;
         const q = normalize(question).replace(/[?!.,;:]+$/u, "").trim();
         const facts = entry.facts || {};
@@ -649,6 +660,7 @@
       }
     
       async function buildFactAnswer(question, entry, knowledge) {
+        entry = canonicalEntryView(entry, knowledge);
         // knowledgeParts are source text, not generated propositions. They are
         // deliberately excluded from ordinary answer construction.
         const atomicAnswer = await buildAtomicFactAnswer(question, entry);

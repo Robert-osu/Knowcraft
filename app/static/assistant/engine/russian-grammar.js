@@ -103,7 +103,7 @@
     node, normalize, normalizeFeatures, validCase, resolveClauseRelation, mkVP, CASES
   });
   const {
-    loadValencyLexicon, matchesVerbComplementFrame, mkV, mkVV, mkVS, mkVerbComplementType, mkModalVP, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkVQ, mkV2Q, insertSlashComplement, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkVA, mkV2V, mkV2S, mkV2A, mkV2, mkV3, getVerb
+    loadValencyLexicon, getVerbValency, matchesVerbComplementFrame, mkV, mkVV, mkVS, mkVerbComplementType, mkModalVP, mkComplVV, mkComplVS, mkComplVQ, mkComplVA, mkVQ, mkV2Q, insertSlashComplement, mkSlashV2a, mkSlash2V3, mkSlash3V3, mkSlashV2V, mkSlashV2S, mkSlashV2Q, mkSlashV2A, mkSlashVV, mkVPSlashPrep, mkComplSlash, mkSlashV2VNP, mkVA, mkV2V, mkV2S, mkV2A, mkV2, mkV3, getVerb
   } = grammarVerbs;
 
   const russianSentenceConstructions = root.createRussianSentenceConstructions({

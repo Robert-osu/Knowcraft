@@ -226,8 +226,10 @@
               }
             },
             analysis,
-            context: await (root.conversationMemory?.getContextAsync?.(analysis.source?.text)
-              || Promise.resolve(root.conversationMemory?.getContext?.(analysis.source?.text)) || Promise.resolve({})),
+            context: await (root.conversationMemory?.getContextAsync?.(
+              analysis.source?.text,
+              analysis.message?.source?.provenance?.turnId || analysis.message?.id || null
+            ) || Promise.resolve(root.conversationMemory?.getContext?.(analysis.source?.text)) || Promise.resolve({})),
             route: "clarification"
           }) || null;
           if (clarificationContract) {

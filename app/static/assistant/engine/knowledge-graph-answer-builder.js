@@ -199,30 +199,52 @@
               }
               if (!partialFacts.length) return null;
               const partialFactIds = [...new Set(partialFacts.map(fact => fact.id))];
+              const partialProofTree = {
+                type: "and",
+                truth: "unknown",
+                reason: "directly-matched-source-facts-without-complete-question-coverage",
+                relevant_children: partialFacts.map((_, index) => index),
+                children: partialFacts.map(fact => ({
+                  type: "atom",
+                  fact_id: fact.id,
+                  truth: fact.status === "verified" ? "true" : "unknown",
+                  reason: fact.status === "verified" ? "verified-graph-fact" : "source-attributed-claim",
+                  evidence: {
+                    fact_id: fact.id,
+                    subject: nodes.get(fact.subject.id) || fact.subject,
+                    predicate: fact.predicate,
+                    object: nodes.get(fact.object.id) || fact.object,
+                    status: fact.status || "unknown",
+                    source: fact.source || fact.provenance || null
+                  }
+                }))
+              };
               return {
                 entry: null,
                 knowledgeAnswer: {
-                  text: partialClauses.join(" "),
+                  text: "",
                   generated: true,
-                  generationMethod: "graph-grounded-partial-answer",
+                  generationMethod: "deferred-graph-grounded-partial-answer",
                   questionType: questionIntent?.id || "partial-knowledge",
                   knownParts: partialFacts.length,
                   unknownParts: 1,
                   partial: true,
                   epistemicStatus: "source-attributed",
                   answerPlan: {
-                    type: "partial-graph-assertions",
+                    type: "logical-proof",
+                    realizationMode: "fact-composition",
                     assertions: partialFacts.map(fact => ({
                       factId: fact.id,
                       predicate: fact.predicate,
                       subjectNodeId: fact.subject.id,
                       objectNodeId: fact.object.id,
                       epistemicStatus: fact.status || "unknown",
-                      source: fact.source || null,
+                      source: fact.source || fact.provenance || null,
                       role: "source-context"
                     })),
+                    proofTree: partialProofTree,
                     unresolvedQuestionIntent: questionIntent?.id || null,
-                    deferredRealization: false
+                    deferredRealization: true
                   },
                   factProvenance: partialFactIds,
                   validation: {

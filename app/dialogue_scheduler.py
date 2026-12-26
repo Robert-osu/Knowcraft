@@ -56,7 +56,10 @@ def _thought_source_channel(source: dict) -> str | None:
         return channel
     source_type = str(source.get("source_type") or source.get("type") or "").casefold()
     origin = str(source.get("origin") or "").casefold()
-    if source_type == "book" or source_type in {"book-claim", "book_learning"}:
+    if source_type in {
+        "book", "book-claim", "book_learning",
+        "knowledge-base", "ontology", "curated-logical-rule",
+    }:
         return "preloaded_knowledge"
     if source_type in {"dialogue-user-claim", "dialogue-evidence"} or origin in {"conversation", "dialogue"}:
         return "dialogue"
@@ -112,6 +115,10 @@ def get_cross_source_thought_context(limit: int = 240, db: Session = Depends(get
                 "source_type": source.get("source_type") or source.get("type"),
                 "filename": source.get("filename"),
                 "book_id": source.get("book_id"),
+                "entry_id": source.get("entry_id"),
+                "atomic_fact_id": source.get("atomic_fact_id"),
+                "registry": source.get("registry"),
+                "rule_type": source.get("rule_type"),
                 "chunk_index": source.get("chunk_index"),
                 "origin": source.get("origin"),
                 "speaker": source.get("speaker"),

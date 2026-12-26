@@ -54,6 +54,26 @@ class DialogueMemoryPersistenceTests(unittest.TestCase):
         self.assertEqual([turn["role"] for turn in result["turns"]], ["user", "assistant"])
         self.assertEqual(result["turns"][0]["text"], "Я перенёс сервер на другой компьютер.")
 
+    def test_assistant_turn_accepts_full_response_length(self):
+        payload = DialogueTurnPayload(
+            session_id="browser-session-123456",
+            turn_id="turn-assistant-long-001",
+            role="assistant",
+            text="Маяк помогает судам ориентироваться. " * 35,
+        )
+        result = store_dialogue_turn(payload, self.db)
+        self.assertTrue(result["stored"])
+        self.assertGreater(len(self.db.get(DialogueTurn, payload.turn_id).text), 420)
+
+    def test_user_turn_keeps_short_message_limit(self):
+        with self.assertRaises(Exception):
+            DialogueTurnPayload(
+                session_id="browser-session-123456",
+                turn_id="turn-user-too-long-001",
+                role="user",
+                text="x" * 421,
+            )
+
     def test_same_turn_id_is_idempotent(self):
         payload = DialogueTurnPayload(
             session_id="browser-session-123456", turn_id="turn-duplicate-001",

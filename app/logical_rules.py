@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from .database import SessionLocal
 from .logic_engine import FormulaValidationError, match_relation_rule
 from .knowledge_graph import (
-    GraphFact, GraphNode, ALLOWED_STATUSES, dump_json, load_json, now_iso,
+    GraphFact, GraphNode, ALLOWED_STATUSES, build_provenance, dump_json, load_json, now_iso,
     normalize_formula_expression, validate_formula_expression, record_revision,
 )
 
@@ -201,13 +201,17 @@ def import_curated_logical_rules() -> dict[str, int]:
                 "conclusion": conclusion,
                 "schema_version": 3 if relational else 2,
             }
-            source = {
-                "type": "curated-logical-rule",
-                "registry": "app/static/assistant/knowledge/logical-rules.json",
-                "review": review,
-                "referenced_fact_ids": references,
-                "rule_type": "relational" if relational else "propositional",
-            }
+            source = build_provenance(
+                channel="preloaded_knowledge", source_id="curated-rule:" + rule_id,
+                author=review.get("reviewer"), recorded_at=timestamp,
+                method="curated-logical-rule-registry-import", record_type="rule",
+                type="curated-logical-rule",
+                registry="app/static/assistant/knowledge/logical-rules.json",
+                registry_schema_version=payload.get("schema_version"),
+                review=review,
+                referenced_fact_ids=references,
+                rule_type="relational" if relational else "propositional",
+            )
             if existing is None:
                 existing = GraphFact(
                     logical_key=logical_key, subject_id=RULES_NODE_ID,

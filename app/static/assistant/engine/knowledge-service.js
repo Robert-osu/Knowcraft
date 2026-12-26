@@ -170,7 +170,7 @@
 
   function loadVerifiedLogicalRules() {
     if (!logicalRulesPromise) {
-      logicalRulesPromise = fetch("/api/knowledge-graph/rules?verified_only=true", {
+      logicalRulesPromise = fetch("/api/knowledge-graph/rules?verified_only=false", {
         credentials: "same-origin"
       })
         .then(response => {

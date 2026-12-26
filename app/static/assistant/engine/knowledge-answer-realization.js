@@ -166,7 +166,6 @@
                     stage: "proposition-realization",
                     reason: "detailed-realizer-unavailable"
                   };
-                  answer.realizationDiagnostic = diagnostic;
                   console.warn("[Knowcraft assistant] Typed proposition realization failed:", diagnostic);
                 }
                 const expectedFactIds = new Set(
@@ -174,6 +173,13 @@
                 );
                 const realizedFactIds = Array.isArray(realized?.validation?.factIds)
                   ? realized.validation.factIds : [];
+                if (realized?.text && (realizedFactIds.length !== expectedFactIds.size
+                  || realizedFactIds.some(id => !expectedFactIds.has(id)))) {
+                  console.warn("[Knowcraft assistant] Realized proposition provenance mismatch:", {
+                    expectedFactIds: [...expectedFactIds],
+                    realizedFactIds
+                  });
+                }
                 if (realized?.text && realizedFactIds.length
                   && realizedFactIds.length === expectedFactIds.size
                   && realizedFactIds.every(id => expectedFactIds.has(id))) {

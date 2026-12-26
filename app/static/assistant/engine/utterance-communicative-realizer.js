@@ -115,6 +115,81 @@
         const inferences = Array.isArray(thought?.inferences) ? thought.inferences : [];
         const epistemicSegments = Array.isArray(discourse?.epistemicSegments)
           ? discourse.epistemicSegments : [];
+        if (thought?.parts?.length > 0
+          && discourse?.segments?.length === thought.parts.length
+          && inferences.length > 0
+          && epistemicSegments.length === inferences.length
+          && epistemicSegments.every(segment => segment.kind === "hypothesis")
+          && inferences.every(item => item.status === "hypothesis")
+          && plan.grounding?.status === "hypothesis-grounded"
+          && plan.contextPolicy?.mayPresentAsFact === false
+          && plan.contextPolicy?.requiresUncertaintyFraming === true) {
+          const parts = new Map(thought.parts.map(part => [part.id, part]));
+          const orderedSegments = [
+            ...discourse.segments.map(segment => ({ ...segment, segmentType: "fact" })),
+            ...epistemicSegments.map(segment => ({ ...segment, segmentType: "hypothesis" }))
+          ].sort((left, right) => left.order - right.order);
+          const expectedFactIds = [...new Set(thought.parts.flatMap(part =>
+            Array.isArray(part.factIds) ? part.factIds : []
+          ))];
+          if (!expectedFactIds.length
+            || !expectedFactIds.every(id => plan.grounding.factIds.includes(id))
+            || orderedSegments.length !== thought.parts.length + inferences.length) return null;
+          const realizedSegments = [];
+          const realizedInferenceIds = [];
+          const realizedDerivedFactIds = [];
+          for (const segment of orderedSegments) {
+            if (segment.segmentType === "fact") {
+              const part = parts.get(segment.partId);
+              if (!part || !part.factIds?.length
+                || !part.factIds.every(id => plan.grounding.factIds.includes(id))
+                || !Array.isArray(segment.factIds)
+                || !segment.factIds.length
+                || !segment.factIds.every(id => part.factIds.includes(id))) return null;
+              const item = await realizePropositionWithPolicy(part.proposition, plan);
+              if (!item?.text) return null;
+              realizedSegments.push(item.text);
+              continue;
+            }
+            const inference = inferences.find(item => item.id === segment.inferenceId);
+            const basisFactIds = [...new Set(inference?.basisFactIds || [])];
+            if (!inference || inference.status !== "hypothesis"
+              || !inference.proposition
+              || inference.proposition.factId !== inference.derivedFactId
+              || !inference.derivedFactId
+              || plan.grounding.factIds.includes(inference.derivedFactId)
+              || !basisFactIds.length
+              || !basisFactIds.every(id => plan.grounding.factIds.includes(id))
+              || !Array.isArray(segment.factIds)
+              || segment.factIds.length !== basisFactIds.length
+              || !segment.factIds.every(id => basisFactIds.includes(id))) return null;
+            const item = await realizePropositionWithPolicy(inference.proposition, plan);
+            if (!item?.text) return null;
+            realizedSegments.push(item.text);
+            realizedInferenceIds.push(inference.id);
+            realizedDerivedFactIds.push(inference.derivedFactId);
+          }
+          if (realizedInferenceIds.length !== inferences.length) return null;
+          const verificationQuestion = (discourse?.followUpSegments || [])
+            .find(item => item.kind === "verification-question"
+              && typeof item.text === "string" && item.text.trim())?.text || null;
+          const verificationPrompt = verificationQuestion
+            ? " Для проверки нужно уточнить: " + verificationQuestion : "";
+          return {
+            text: realizedSegments.join(" ") + verificationPrompt,
+            generated: true,
+            generationMethod: "gf-rgl-mixed-grounded-hypothesis-realization",
+            communicativePlan: plan,
+            dialogueResolution,
+            validation: {
+              status: "hypothesis",
+              factIds: expectedFactIds,
+              inferenceIds: realizedInferenceIds,
+              derivedFactIds: realizedDerivedFactIds,
+              verificationQuestion
+            }
+          };
+        }
         if (thought?.status === "epistemic-grounded"
           && thought.parts?.length === 0
           && inferences.length > 0

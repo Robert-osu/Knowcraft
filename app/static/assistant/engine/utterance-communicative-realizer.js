@@ -67,7 +67,11 @@
       }
 
       async function realizePropositionWithPolicy(proposition, plan) {
-        if (!hasEpistemicSurfacePolicy(plan)) return realizeProposition(proposition, plan);
+        if (!hasEpistemicSurfacePolicy(plan)
+          || ["verbal-proposition", "attribute-proposition", "measurement-proposition"]
+            .includes(proposition?.kind)) {
+          return realizeProposition(proposition, plan);
+        }
         const structure = await buildPropositionStructure(proposition);
         return realizeStructureWithPolicy(structure, plan, {
           factIds: proposition?.factId ? [proposition.factId] : []

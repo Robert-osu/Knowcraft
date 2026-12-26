@@ -447,7 +447,6 @@
                       }
                     }
                   }
-                }
       
                 if (frameVerb?.category !== "V2") continue;
                 const frame = frameVerb.complements?.[0];

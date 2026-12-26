@@ -49,7 +49,7 @@
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-5-centralized-phrase-scoring", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-correction-5-beam-orchestration-only", "input"],
     ["ontology-loader", "engine/ontology-loader.js?v=ontology-loader-1", "knowledge"],
-    ["knowledge-schema", "engine/knowledge-schema.js?v=knowledge-schema-9-canonical-assertion-ontology-v1", "knowledge"],
+    ["knowledge-schema", "engine/knowledge-schema.js?v=knowledge-schema-10-canonical-contract-validation", "knowledge"],
     ["semantic-message", "engine/semantic-message.js?v=semantic-message-2", "semantic"],
     ["logic-language", "engine/logic-language.js?v=logic-language-2", "reasoning"],
     ["confidence", "engine/confidence.js?v=assistant-engine-2", "semantic"],

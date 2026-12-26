@@ -179,7 +179,7 @@
       && String(claim.predicate || "").trim()
     );
     const submissions = eligibleClaims.slice(0, 32).map(claim => ({
-      text: String(claim.evidence?.text || message.source.text || message.source.correctedText || "").slice(0, MAX_TEXT),
+      text: String(claim.evidence?.text || message.source.text || "").slice(0, MAX_TEXT),
       kind: claim.kind || "claim",
       subject: claim.resolvedSubject.slice(0, 180),
       predicate: String(claim.predicate || "related_to").slice(0, 160),
@@ -197,7 +197,7 @@
       sourceOrigin: String(provenance.origin || "conversation").slice(0, 80),
       sourceRecordedAt: String(provenance.recordedAt || "").slice(0, 40) || null,
       originalText: String(message.source.text || "").slice(0, MAX_TEXT),
-      correctedText: String(message.source.text || message.source.correctedText || "").slice(0, MAX_TEXT)
+      correctedText: String(message.source.text || "").slice(0, MAX_TEXT)
     }));
     if (!submissions.length) return {
       submitted: 0, reason: "no-eligible-semantic-claims",

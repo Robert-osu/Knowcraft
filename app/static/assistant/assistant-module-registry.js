@@ -51,7 +51,7 @@
     ["ontology-loader", "engine/ontology-loader.js?v=ontology-loader-1", "knowledge"],
     ["knowledge-schema", "engine/knowledge-schema.js?v=knowledge-schema-10-canonical-contract-validation", "knowledge"],
     ["semantic-message", "engine/semantic-message.js?v=semantic-message-2", "semantic"],
-    ["communicative-response-plan", "engine/communicative-response-plan.js?v=communicative-response-plan-3-delivery-lifecycle", "dialogue"],
+    ["communicative-response-plan", "engine/communicative-response-plan.js?v=communicative-response-plan-4-full-semantic-plan", "dialogue"],
     ["logic-language", "engine/logic-language.js?v=logic-language-2", "reasoning"],
     ["confidence", "engine/confidence.js?v=assistant-engine-2", "semantic"],
     ["keyword-search", "engine/keyword-search.js?v=assistant-engine-4", "knowledge"],

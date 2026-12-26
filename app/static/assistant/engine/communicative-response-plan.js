@@ -52,9 +52,10 @@
 
   function create({ plan = null, analysis = null, context = {}, route = "dialogue" } = {}) {
     const sourcePlan = object(plan);
-    const source = object(analysis?.message?.source || analysis?.source);
-    const interpretation = object(analysis?.message?.interpretation);
-    const semanticContext = object(analysis?.message?.context);
+    const semanticMessage = object(analysis?.message);
+    const source = object(semanticMessage.source || analysis?.source);
+    const interpretation = object(semanticMessage.interpretation);
+    const semanticContext = object(semanticMessage.context);
     const syntax = object(analysis?.message?.syntax);
     const grammar = object(analysis?.message?.grammar);
     const dialogue = object(sourcePlan.context?.dialogue || semanticContext.discourse);
@@ -82,6 +83,11 @@
       id: String(analysis?.message?.id || analysis?.turnId || sourcePlan.intent?.id || ""),
       route: String(route || "dialogue"),
       status: hasContent ? "planned" : "blocked",
+      semanticMessage: {
+        schema: semanticMessage.schema || null,
+        schemaVersion: semanticMessage.schemaVersion || null,
+        id: semanticMessage.id || analysis?.message?.id || null
+      },
       source: {
         correctedText: sourceText,
         turnId: source.provenance?.turnId || analysis?.turnId || null,
@@ -104,10 +110,8 @@
         relation: dialogue.move || dialogue.relation || null,
         linkedTurnId: dialogue.sourceTurn || dialogue.promptTurn || null,
         pendingPrompt: clone(context.pendingPrompt || semanticContext.discourse?.dialogueState?.pendingPrompt || null),
-        relatedTurns: clone(semanticContext.relatedTurns || context.semanticHistory || []),
-        references: clone(analysis?.references || analysis?.message?.references || []),
-        dialogueActs: clone(analysis?.message?.dialogue?.acts || []),
-        unresolvedReferences: clone(unresolved)
+        semanticMessageId: semanticMessage.id || null,
+        unresolvedReferences: clone(semanticContext.unresolvedReferences || unresolved)
       },
       grounding: {
         status: grounding.status || "not-available",
@@ -131,9 +135,10 @@
           syntaxStatus: syntax.status || null,
           syntaxCategory: syntax.category || null,
           construction: syntax.construction || null,
-          grammarSource: grammar.source || null,
-          grammarRuntime: grammar.runtime || null,
-          coverageLoaded: grammar.coverageLoaded === true
+          grammarSource: analysis?.grammar?.source || grammar.source || null,
+          grammarRuntime: analysis?.grammar?.runtime || grammar.runtime || null,
+          grammarVersion: analysis?.grammar?.adapterVersion || null,
+          coverageLoaded: (analysis?.grammar?.coverageLoaded ?? grammar.coverageLoaded) === true
         },
         utterance: null,
         diagnostics: clone(syntax.diagnostics || [])

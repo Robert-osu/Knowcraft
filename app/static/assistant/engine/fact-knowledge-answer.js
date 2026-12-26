@@ -16,6 +16,14 @@
       selectAssertions,detectQuestionPolarity,joinAssertions
     } = assertionPlanner;
 
+      function entryAssertionId(entry, key, fallback) {
+        const ids = entry?.assertionIds?.[key];
+        return Array.isArray(ids) && ids.length ? ids[0] : fallback;
+      }
+      function atomicAssertionId(entry, fact) {
+        return fact?.assertionId || entry.id + ":atomicFacts:" + fact?.id;
+      }
+
       function canonicalEntryView(entry, knowledge) {
         if (!entry) return null;
         if (entry.facts || Array.isArray(entry.atomicFacts)) return entry;
@@ -188,7 +196,7 @@
               status: "verified",
               assertions: [{ factKey: "facts.name", predicate: "name", value: name, text: name }]
             },
-            factProvenance: [entry.id + ":facts:name"],
+            factProvenance: [entry.id + ":entity:name"],
             validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
           };
         }
@@ -292,7 +300,7 @@
           answerPlan: { status: "verified", assertions: selected.map(fact => ({
             factKey: fact.id, predicate: fact.predicate, value: fact.object, text: fact.id
           })) },
-          factProvenance: selected.map(fact => entry.id + ":atomicFacts:" + fact.id),
+          factProvenance: selected.map(fact => atomicAssertionId(entry, fact)),
           validation: { status: "verified", reason: "structured-semantic-relations", checkedAssertions: selected.length }
         };
       }
@@ -348,7 +356,7 @@
           const lemma = facts.grammar?.lemma || facts.name;
           if (!countFact || !validation.valid || !lemma
             || !Number.isSafeInteger(countFact.value) || countFact.value < 0) return null;
-          const factId = entry.id + ":numericProperties:" + countFact.key;
+          const factId = entryAssertionId(entry, "numericProperties." + countFact.key, entry.id + ":numericProperties:" + countFact.key);
           return {
             kind: "verified-entry-count",
             sourceEntryId: entry.id,
@@ -367,7 +375,7 @@
           const numericValidation = validateNumericFact(numericFact, facts, entry);
           const rule = facts.derivedProperties?.[numericFact.key];
           const supportFactIds = (numericFact.provenance || []).map(key =>
-            entry.id + ":numericProperties:" + key
+            entryAssertionId(entry, "numericProperties." + key, entry.id + ":numericProperties:" + key)
           );
           const ruleFactId = entry.id + ":derivedProperties:" + numericFact.key;
           const derivedFactId = entry.id + ":derived:" + numericFact.key;
@@ -403,7 +411,7 @@
           const storageKey = source?.[0] || null;
           const label = String(numericFact.label || numericFact.key || storageKey || "").trim();
           if (numericValidation.valid && storageKey && label) {
-            const factId = entry.id + ":numericProperties:" + storageKey;
+            const factId = entryAssertionId(entry, "numericProperties." + storageKey, entry.id + ":numericProperties:" + storageKey);
             return {
               kind: "verified-entry-measurement",
               sourceEntryId: entry.id,
@@ -431,7 +439,7 @@
           if (!aliases.length || !aliases.some(alias => q.includes(alias))) continue;
           const label = String(metadata.label || facts.propertyLabels?.[key] || "").trim();
           if (!label) continue;
-          const factId = entry.id + ":properties:" + key;
+          const factId = entryAssertionId(entry, "properties." + key, entry.id + ":properties:" + key);
           if (typeof value === "number" && Number.isFinite(value)) {
             return {
               kind: "structured-entry-numeric-property",
@@ -511,7 +519,7 @@
         if (mappedAtomicFact) {
           const object = atomicFactObjectConcept(mappedAtomicFact.object);
           if (!object) return null;
-          const factId = entry.id + ":atomicFacts:" + mappedAtomicFact.id;
+          const factId = atomicAssertionId(entry, mappedAtomicFact);
           return {
             kind: "structured-entry-atomic-relation",
             sourceEntryId: entry.id,
@@ -543,7 +551,7 @@
         };
         const nameQuestion = /^(?:как тебя зовут|твое имя(?: комплекс)?|как зовут комплекс|имя комплекса)$/u.test(q);
         if (nameQuestion && entry.facts?.name) {
-          const factId = entry.id + ":facts:name";
+          const factId = entry.id + ":entity:name";
           return {
             kind: "verified-entry-name",
             sourceEntryId: entry.id,
@@ -563,7 +571,7 @@
           const creatorFact = subjectFacts.find(fact => fact.predicate === "created_by");
           const object = atomicFactObjectConcept(creatorFact?.object);
           if (!creatorFact || !object) return null;
-          const factId = entry.id + ":atomicFacts:" + creatorFact.id;
+          const factId = atomicAssertionId(entry, creatorFact);
           return {
             kind: "verified-entry-creator",
             sourceEntryId: entry.id,
@@ -625,7 +633,7 @@
                 verb: { lemma: fact.object.verb.lemma },
                 complements: fact.object.complements || []
               },
-              factId: entry.id + ":atomicFacts:" + fact.id
+              factId: atomicAssertionId(entry, fact)
             };
           });
           if (propositions.some(item => !item)) return null;
@@ -642,14 +650,14 @@
         if (!typeFact) return null;
         const object = atomicFactObjectConcept(typeFact.object, "nominative");
         if (!object) return null;
-        const factIds = [entry.id + ":atomicFacts:" + typeFact.id];
+        const factIds = [atomicAssertionId(entry, typeFact)];
         const proposition = {
           kind: "relation-proposition",
           predicate: typeFact.predicate,
           subject: subjectConcept,
           object,
           polarity: "positive",
-          factId: entry.id + ":atomicFacts:" + typeFact.id
+          factId: atomicAssertionId(entry, typeFact)
         };
         return {
           kind: "verified-entry-atomic-facts",
@@ -697,7 +705,7 @@
               entityId:facts.grammar?.lemma||facts.name,
               assertions:[{factKey:"numericProperties."+countFact.key,value:countFact.value,text:countedPhrase}]
             },
-            factProvenance:[countFact.key],
+            factProvenance:[entryAssertionId(entry, "numericProperties." + countFact.key, entry.id + ":numericProperties:" + countFact.key)],
             validation:{
               status:"verified",
               reason:countValidation.reason,
@@ -723,7 +731,8 @@
             questionType: numericFact.origin === "derived" ? "derived-numeric-property" : "numeric-property",
             factOrigin: numericFact.origin || "stored",
             factFormula: numericFact.formula || null,
-            factProvenance: Array.isArray(numericFact.provenance) ? numericFact.provenance : [numericFact.key].filter(Boolean),
+            factProvenance: [entryAssertionId(entry, "numericProperties." + numericFact.key,
+            entry.id + ":numericProperties:" + numericFact.key)],
             validation: {
               status: "verified",
               reason: numericValidation.reason,
@@ -818,7 +827,8 @@
             reason: validation.reason,
             checkedAssertions: validation.checked
           },
-          factProvenance: selected.map(assertion => assertion.factKey)
+          factProvenance: selected.map(assertion => entryAssertionId(entry, assertion.factKey,
+            entry.id + ":entity-metadata:" + assertion.factKey))
         };
       }
     

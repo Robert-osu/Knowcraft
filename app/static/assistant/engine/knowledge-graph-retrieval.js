@@ -11,9 +11,16 @@
       throw new Error("Knowledge graph retrieval dependencies are incomplete.");
     }
 
-          async function retrieveGraphCandidates(question, knowledge) {
+          async function retrieveGraphCandidates(question, knowledge, timingContext = {}) {
             if (typeof fetch !== "function") return null;
-            const requestGraph = async query => {
+            const stageNow = () => typeof timingContext.monotonicNow === "function"
+              ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+            const recordStage = (name, startedAt) => {
+              if (typeof timingContext.recordStageTiming === "function") timingContext.recordStageTiming(name, startedAt);
+            };
+            const requestGraph = async (query, timingName = "graphQuery") => {
+              const queryStartedAt = stageNow();
+              try {
               const response = await fetcher("/api/knowledge-graph/query", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
@@ -54,6 +61,9 @@
                 fact.object = literal;
               }
               return graph;
+              } finally {
+                recordStage(timingName, queryStartedAt);
+              }
             };
             const mergeGraph = (target, incoming) => {
               const mergeRecords = (primary, secondary) => {
@@ -81,7 +91,10 @@
               const rawQuestion = String(question || "").trim();
               const normalized = rawQuestion.toLocaleLowerCase("ru").replace(/ё/g, "е");
               const identityQuestion = /(?:кто\s+ты|кто\s+такая|кто\s+такой|твоя\s+роль|твоя\s+задача)/u.test(normalized);
-              const graph = await requestGraph(identityQuestion ? rawQuestion + " Комплекс" : rawQuestion);
+              const graph = await requestGraph(
+                identityQuestion ? rawQuestion + " Комплекс" : rawQuestion,
+                "initialGraphQuery"
+              );
               const research = {
                 attempted: false,
                 queryCount: 1,
@@ -120,7 +133,7 @@
                   "метод получения и дата"
                 ].join(" ");
                 try {
-                  const additional = await requestGraph(focusedQuery);
+                  const additional = await requestGraph(focusedQuery, "evidenceFacetQuery");
                   research.queryCount += 1;
                   const knownFactIds = new Set((graph.facts || []).map(item => item.id));
                   const knownRelationIds = new Set((graph.relations || []).map(item => item.id));
@@ -179,6 +192,7 @@
               research.directionPriorities = researchDirections.map(item => ({
                 stage: item.stage, priority: item.priority, reason: item.priorityReason
               }));
+              const iterativeResearchStartedAt = stageNow();
               const exploredNodeIds = new Set(research.focusNodeIds);
               for (const direction of researchDirections) {
                 const seeds = (graph.matched_nodes || [])
@@ -195,7 +209,7 @@
                 const query = [...new Set(seeds.map(node => String(node.name).trim())
                   .concat(direction.terms))].join(" ");
                 try {
-                  const incoming = await requestGraph(query);
+                  const incoming = await requestGraph(query, "iterativeResearchQuery");
                   research.queryCount += 1;
                   const knownFactIds = new Set((graph.facts || []).map(item => item.id));
                   const knownRelationIds = new Set((graph.relations || []).map(item => item.id));
@@ -259,6 +273,7 @@
                   research.steps.push({ stage: direction.stage, status: "failed", priority: direction.priority });
                 }
               }
+              recordStage("iterativeEvidenceResearch", iterativeResearchStartedAt);
               research.finalFactIds = (graph.facts || []).map(fact => fact.id).filter(Boolean);
               research.finalRelationIds = (graph.relations || []).map(relation => relation.id).filter(Boolean);
               return {

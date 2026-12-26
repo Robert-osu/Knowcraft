@@ -254,29 +254,21 @@
               if ((plan.type === "verified-entry" && entryStatus !== "verified")
                 || (plan.type === "unverified-entry" && entryStatus === "verified")
                 || result.entry.id !== plan.sourceEntryId) return null;
+              const entryView = factRealizer?.getEntryReadModel?.(result.entry, knowledge) || result.entry;
               const selectedFactIds = [...new Set(
                 communicativePlan?.content?.selectedFactIds || []
               )];
               if (selectedFactIds.length) {
+                const assertionIdsFor = key => Array.isArray(entryView.assertionIds?.[key])
+                  ? entryView.assertionIds[key] : [];
                 const allowedFactIds = new Set([
-                  ...(result.entry.atomicFacts || []).map(fact =>
-                    result.entry.id + ":atomicFacts:" + fact.id
-                  ),
-                  ...(Object.entries(result.entry.facts?.numericProperties || {}).flatMap(([key, fact]) => [
-                    result.entry.id + ":numericProperties:" + key,
-                    result.entry.id + ":numericProperties:" + (fact?.key || key)
-                  ])),
-                  ...(Object.keys(result.entry.facts?.derivedProperties || {}).map(key =>
-                    result.entry.id + ":derivedProperties:" + key
-                  )),
-                  ...(Object.keys(result.entry.facts?.derivedProperties || {}).map(key =>
-                    result.entry.id + ":derived:" + key
-                  )),
-                  ...(Object.keys(result.entry.facts?.properties || {}).map(key =>
-                    result.entry.id + ":properties:" + key
-                  )),
-                  ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : []),
-                  ...(result.entry.facts?.kind ? [result.entry.id + ":facts:kind"] : [])
+                  ...(entryView.atomicFacts || []).map(fact => fact.assertionId || entryView.id + ":atomicFacts:" + fact.id),
+                  ...Object.keys(entryView.facts?.numericProperties || {}).flatMap(key => assertionIdsFor("numericProperties." + key).length ? assertionIdsFor("numericProperties." + key) : [entryView.id + ":numericProperties:" + key]),
+                  ...(Object.keys(entryView.facts?.derivedProperties || {}).map(key => entryView.id + ":derivedProperties:" + key)),
+                  ...(Object.keys(entryView.facts?.derivedProperties || {}).map(key => entryView.id + ":derived:" + key)),
+                  ...Object.keys(entryView.facts?.properties || {}).flatMap(key => assertionIdsFor("properties." + key).length ? assertionIdsFor("properties." + key) : [entryView.id + ":properties:" + key]),
+                  ...(entryView.facts?.name ? [entryView.id + ":entity:name"] : []),
+                  ...(entryView.facts?.kind ? (assertionIdsFor("entity.kind").length ? assertionIdsFor("entity.kind") : [entryView.id + ":entity-metadata:kind"]) : [])
                 ]);
                 const thought = communicativePlan.content?.thought;
                 const parts = Array.isArray(thought?.parts) ? thought.parts : [];
@@ -284,7 +276,7 @@
                   Array.isArray(part.factIds) ? part.factIds : []
                 ))];
                 const selection = factRealizer?.selectVerifiedEntryPropositions?.(
-                  question, result.entry
+                  question, result.entry, knowledge
                 );
                 const expectedPropositions = Array.isArray(selection?.propositions)
                   ? selection.propositions : [];

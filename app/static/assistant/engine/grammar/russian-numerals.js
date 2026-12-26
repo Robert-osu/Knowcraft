@@ -238,6 +238,16 @@
         return node("Card", { kind, value: Number.isFinite(numeric) ? numeric : null, surface: surface == null ? String(value) : String(surface) });
       }
       function mkNumDigits(value) { return mkCard("digits", value); }
+      function mkCoordinatePair(first, second) {
+        if (first?.category !== "Card" || second?.category !== "Card"
+          || first.kind !== "digits" || second.kind !== "digits"
+          || !Number.isSafeInteger(Number(first.value)) || !Number.isSafeInteger(Number(second.value))) return null;
+        return node("CoordinatePair", {
+          x: Number(first.value), y: Number(second.value),
+          members: Object.freeze([first, second]),
+          valueType: "integer-coordinate-pair"
+        });
+      }
       function mkNumDecimal(value) { return mkCard("decimal", value); }
       function mkNumNumeral(value) { return mkCard("numeral", value?.category === "Numeral" ? value.value : value, value?.surface || value?.text || null); }
       function mkNumeral(value, surface = null) {
@@ -283,7 +293,7 @@
     return Object.freeze({
       numeralAgreement, renderRussianCardinal, renderRussianCardinalInflected,
       renderRussianOrdinalParts, mkNum, mkNumeralConstructor, mkNumCN, realizeNumeralCN,
-      mkNumSg, mkNumPl, mkNumCard, mkACard, mkCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkMU, mkAdNum, mkOrd, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl
+      mkNumSg, mkNumPl, mkNumCard, mkACard, mkCard, mkNumDigits, mkNumDecimal, mkNumNumeral, mkNumeral, mkCoordinatePair, mkMU, mkAdNum, mkOrd, mkOrdDigits, mkOrdNumeral, mkOrdSuperl, mkOrdNumeralSuperl
     });
   };
 })();

@@ -16,7 +16,8 @@
       onObstacleChanged,
       invalidateGroundChunk,
       damagePerHit = 1,
-      onComplete
+      onComplete,
+      onObservation
     }) {
       const forwardX = -Math.sin(player.facingAngle);
       const forwardY = Math.cos(player.facingAngle);
@@ -33,6 +34,7 @@
       let remainingHitPoints = null;
       let maxHitPoints = null;
       let damageDealt = 0;
+      let hitEntityId = null;
 
       if (tileWorld?.map && tileWorld?.entityRegistry) {
         let storedTile = null;
@@ -86,6 +88,7 @@
         if (entity?.properties?.mineable && mineableIds.has(entityId) &&
             (!footprint || !Array.isArray(collisionGrid) || isBlockedFootprintCell)) {
           hitMineable = true;
+          hitEntityId = entityId;
           maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
           const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
           const requestedDamage = Math.max(0, Number(damagePerHit) || 1);
@@ -109,6 +112,18 @@
             durabilityState.clearTile(tileX, tileY);
           }
         }
+      }
+
+      if (hitMineable) {
+        onObservation?.({
+          resourceId: hitEntityId,
+          tileX,
+          tileY,
+          hitPointsRemaining: remainingHitPoints,
+          maxHitPoints,
+          damageDealt,
+          depleted: breaks
+        });
       }
 
       effects.push({

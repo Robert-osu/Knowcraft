@@ -26,6 +26,10 @@
         run: handler,
         label: String(config.label || key),
         minimumCertainty: config.minimumCertainty || "high",
+        description: String(config.description || ""),
+        capability: String(config.capability || ""),
+        requiredArguments: Array.isArray(config.requiredArguments)
+          ? config.requiredArguments.map(item => ({ ...item })) : [],
         validateArguments: typeof config.validateArguments === "function" ? config.validateArguments : null,
         sequenceAllowed: config.sequenceAllowed !== false
       });
@@ -187,7 +191,28 @@
     return Object.freeze({
       register,
       dispatch,
-      hasHandler: action => handlers.has(String(action || ""))
+      hasHandler: action => handlers.has(String(action || "")),
+      getAction: action => {
+        const handler = handlers.get(String(action || ""));
+        return handler ? {
+          id: String(action),
+          label: handler.label,
+          description: handler.description,
+          capability: handler.capability,
+          requiredArguments: handler.requiredArguments.map(item => ({ ...item })),
+          minimumCertainty: handler.minimumCertainty,
+          sequenceAllowed: handler.sequenceAllowed
+        } : null;
+      },
+      listActions: () => [...handlers.entries()].map(([id, handler]) => ({
+        id,
+        label: handler.label,
+        description: handler.description,
+        capability: handler.capability,
+        requiredArguments: handler.requiredArguments.map(item => ({ ...item })),
+        minimumCertainty: handler.minimumCertainty,
+        sequenceAllowed: handler.sequenceAllowed
+      }))
     });
   }
 

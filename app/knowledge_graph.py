@@ -207,6 +207,34 @@ class GraphEvidence(Base):
     recorded_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
 
 
+@event.listens_for(Session, "before_flush")
+def synchronize_assertion_links(session: Session, _flush_context, _instances) -> None:
+    """Keep assertion evidence/proof links synchronized with their canonical rows."""
+    for record in list(session.new) + list(session.dirty):
+        if isinstance(record, GraphEvidence):
+            fact_id = record.fact_id
+            link_kind = "evidence"
+            link_id = record.id
+        elif isinstance(record, GraphDerivation):
+            fact_id = record.derived_fact_id
+            link_kind = "derivation"
+            link_id = record.id
+        else:
+            continue
+        fact = session.get(GraphFact, fact_id)
+        if fact is None:
+            continue
+        assertion = load_json(fact.assertion_json, {}) if fact.assertion_json else assertion_from_fact(fact)
+        if link_kind == "evidence":
+            evidence_ids = list(assertion.get("evidenceIds") or [])
+            if link_id and link_id not in evidence_ids:
+                evidence_ids.append(link_id)
+            assertion["evidenceIds"] = evidence_ids
+        elif not assertion.get("derivationId") and link_id:
+            assertion["derivationId"] = link_id
+        fact.assertion_json = dump_json(assertion)
+
+
 @event.listens_for(GraphEvidence, "before_insert")
 @event.listens_for(GraphEvidence, "before_update")
 def synchronize_evidence_assertion(_mapper, _connection, evidence: GraphEvidence) -> None:

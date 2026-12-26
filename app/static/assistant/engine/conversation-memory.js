@@ -552,7 +552,7 @@
       }
       if (agentStatus.lastResult?.taskId != null && expectedTaskId
         && String(agentStatus.lastResult.taskId) === expectedTaskId) {
-        return finishGoalPlanInternal("completed", { recovered_result: agentStatus.lastResult.result || null });
+        return finishGoalPlanInternal("completed", { result: agentStatus.lastResult.result || agentStatus.lastResult, verification: { status: "verified", method: "recovered-agent-result" } });
       }
       if (agentStatus.lastError?.taskId != null && expectedTaskId
         && String(agentStatus.lastError.taskId) === expectedTaskId) {
@@ -1211,7 +1211,8 @@ function bindTaskPrompt(turn, act) {
       return JSON.parse(JSON.stringify(pendingTask));
     },
     getPendingTask() { return pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null; },
-    beginGoalPlan, updateGoalPlanStep, finishGoalPlan, getGoalPlan, reconcileGoalPlan,\n    validateGoalPlan,
+    beginGoalPlan, updateGoalPlanStep, finishGoalPlan, getGoalPlan, reconcileGoalPlan,
+    validateGoalPlan,
     clearPendingTask(taskId = null) {
       if (taskId && pendingTask?.id !== taskId) return false;
       pendingTask = null;

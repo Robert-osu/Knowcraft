@@ -35,7 +35,7 @@
           object: proposition.object,
           polarity: proposition.polarity || "positive",
           punctuation: "."
-        }, relationConfig);
+        }, relationConfig, { diagnostic: options.diagnostic });
       }
     
       async function buildPropositionTreeStructure(tree, options = {}) {
@@ -96,9 +96,10 @@
         if (!tree || typeof tree !== "object") {
           return fail("proposition-tree", "missing-or-invalid-proposition-tree");
         }
+        const structureDiagnostic = {};
         let structure = null;
         try {
-          structure = await buildPropositionTreeStructure(tree);
+          structure = await buildPropositionTreeStructure(tree, { diagnostic: structureDiagnostic });
         } catch (error) {
           return fail("proposition-structure", "structure-builder-threw", {
             error: String(error?.message || error)
@@ -137,9 +138,11 @@
             }
             return { reason: "unsupported-proposition-tree-construction" };
           };
-          return fail("proposition-structure", "typed-structure-not-built", {
-            failure: await locateFailure(tree)
-          });
+          return fail(structureDiagnostic.stage || "proposition-structure",
+            structureDiagnostic.reason || "typed-structure-not-built", {
+              failure: Object.keys(structureDiagnostic).length
+                ? structureDiagnostic : await locateFailure(tree)
+            });
         }
         let realized = null;
         try {

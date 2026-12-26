@@ -809,7 +809,7 @@
     if (input.validity !== undefined) assertion.validity = clone(input.validity);
     const validation = validateAssertion(assertion, ontology);
     if (!validation.valid) {
-      const error = new TypeError("Invalid Assertion v1: " + validation.errors.join("; "));
+      const error = new TypeError("Invalid Assertion v2: " + validation.errors.join("; "));
       error.validation = validation;
       throw error;
     }

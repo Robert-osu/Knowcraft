@@ -6,7 +6,7 @@ import time
 import uuid
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from typing import Literal
 from sqlalchemy import String, Text, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -317,11 +317,20 @@ class DialogueTurnPayload(BaseModel):
     session_id: str = Field(min_length=8, max_length=100)
     turn_id: str = Field(min_length=1, max_length=36)
     role: Literal["user", "assistant"]
-    text: str = Field(min_length=1, max_length=420)
+    # The browser stores assistant answers up to MAX_ASSISTANT_TEXT (4000),
+    # while player messages intentionally remain capped at MAX_TEXT (420).
+    text: str = Field(min_length=1, max_length=4000)
     topic: str | None = Field(default=None, max_length=180)
     act: str | None = Field(default=None, max_length=100)
     social_rule_id: str | None = Field(default=None, max_length=180)
     social_step_id: str | None = Field(default=None, max_length=100)
+
+    @model_validator(mode="after")
+    def validate_role_text_length(self):
+        limit = 420 if self.role == "user" else 4000
+        if len(self.text) > limit:
+            raise ValueError(f"text for {self.role} turns must not exceed {limit} characters")
+        return self
 
 
 class DialogueSemanticRecord(Base):

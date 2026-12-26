@@ -199,10 +199,14 @@
             errors.push("source.provenance." + key + " must be a non-empty string");
           }
         }
-        if (!["game_observation", "dialogue", "preloaded_knowledge"].includes(message.source.provenance.channel)) {
+        const allowedChannels = root.knowledgeSchema?.provenanceChannels
+          || ["game_observation", "dialogue", "preloaded_knowledge"];
+        const allowedRecordTypes = root.knowledgeSchema?.provenanceRecordTypes
+          || ["observation", "assertion", "rule", "inference", "dialogue-act"];
+        if (!allowedChannels.includes(message.source.provenance.channel)) {
           errors.push("source.provenance.channel is invalid");
         }
-        if (!["observation", "assertion", "rule", "inference", "dialogue-act"].includes(message.source.provenance.recordType)) {
+        if (!allowedRecordTypes.includes(message.source.provenance.recordType)) {
           errors.push("source.provenance.recordType is invalid");
         }
         for (const key of ["sourceId", "author", "turnId", "recordedAt"]) {

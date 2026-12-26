@@ -227,8 +227,11 @@
         root.reportDiagnosticWarning?.(error, { stage: "playerSkillsLoad" });
       }
 
+      root.resetEmbeddingDiagnostics?.();
+      const currentTurnId = analysis?.message?.source?.provenance?.turnId
+        || analysis?.message?.id || null;
       const dialogueContextStartedAt = monotonicNow();
-      const dialogueContext = await (root.conversationMemory?.getContextAsync?.(correctedText)
+      const dialogueContext = await (root.conversationMemory?.getContextAsync?.(correctedText, currentTurnId)
         || Promise.resolve(root.conversationMemory?.getContext?.(correctedText)) || Promise.resolve({}));
       recordStageTiming("dialogueContextLoad", dialogueContextStartedAt);
       const resolvedAbout = (analysis?.intent?.arguments || []).find(item =>
@@ -280,7 +283,6 @@
         retrievalSource: "knowledge-service"
       });
 
-      root.__lastEmbeddingDiagnostics = null;
       const searchStartedAt = monotonicNow();
       const result = await root.knowledgeService.findAnswer(correctedText, knowledge, {
         liveWorldRequested,

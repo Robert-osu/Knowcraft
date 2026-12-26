@@ -200,6 +200,46 @@
     });
   }
 
+  async function readPersistedIndexes(signatures) {
+    const db = await openIndexDb();
+    if (!db) return signatures.map(() => null);
+    return new Promise(resolve => {
+      try {
+        const transaction = db.transaction(INDEX_STORE_NAME, "readonly");
+        const store = transaction.objectStore(INDEX_STORE_NAME);
+        const results = new Array(signatures.length).fill(null);
+        signatures.forEach((signature, index) => {
+          const request = store.get(signature);
+          request.onsuccess = () => { results[index] = request.result?.vectors || null; };
+        });
+        transaction.oncomplete = () => resolve(results);
+        transaction.onerror = () => resolve(results);
+        transaction.onabort = () => resolve(results);
+      } catch (_) {
+        resolve(signatures.map(() => null));
+      }
+    });
+  }
+
+  async function writePersistedIndexes(entries) {
+    const db = await openIndexDb();
+    if (!db || !entries.length) return;
+    await new Promise(resolve => {
+      try {
+        const transaction = db.transaction(INDEX_STORE_NAME, "readwrite");
+        const store = transaction.objectStore(INDEX_STORE_NAME);
+        entries.forEach(item => store.put({
+          signature: item.signature, vectors: item.vectors, savedAt: Date.now()
+        }));
+        transaction.oncomplete = () => resolve();
+        transaction.onerror = () => resolve();
+        transaction.onabort = () => resolve();
+      } catch (_) {
+        resolve();
+      }
+    });
+  }
+
   function knowledgeSignature(entries, channels) {
     return entries.map((entry, index) =>
       String(entry.id || index) + ":" + channels[index].map(channel => channel.kind + "=" + channel.text).join("|")
@@ -347,9 +387,9 @@
     dialogueIndexPromise = (async () => {
       // Cache each immutable dialogue episode independently. Adding one new
       // turn therefore embeds only that turn, not the complete archive again.
-      const persisted = await Promise.all(recordSignatures.map(key => readPersistedIndex(key)));
+      const persistedVectors = await readPersistedIndexes(recordSignatures);
       const grouped = records.map((record, index) => {
-        const cached = persisted[index].vectors;
+        const cached = persistedVectors[index];
         const valid = Array.isArray(cached) && cached.length === channels[index].length
           && cached.every(item => Array.isArray(item.vector) && item.vector.length > 0);
         return {
@@ -373,8 +413,9 @@
       flattened.forEach((item, index) => grouped[item.recordIndex].vectors.push({
         kind: item.kind, weight: item.weight, vector: embedded[index]
       }));
-      await Promise.all(grouped.filter(item => item.needsEmbedding).map(item =>
-        writePersistedIndex(item.signature, item.vectors)));
+      await writePersistedIndexes(grouped.filter(item => item.needsEmbedding).map(item => ({
+        signature: item.signature, vectors: item.vectors
+      })));
       return grouped.map(({ record, vectors }) => ({ record, vectors }));
     })().catch(error => {
       if (dialogueIndexSignature === signature) {

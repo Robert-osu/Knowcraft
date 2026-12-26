@@ -50,7 +50,9 @@
     }
 
       function buildLexicalNode(reading, lexical) {
-        const grammar = russianGrammar;
+        // Grammar modules may finish initialization after this factory is created.
+        // Resolve the live canonical grammar instead of retaining an early placeholder.
+        const grammar = root.russianGrammar || russianGrammar;
         const adapter = gfRglAdapter;
         if (!grammar || !adapter || !lexical) return null;
     
@@ -111,7 +113,11 @@
           candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
         if (!verbReading) return null;
         const lexicalVerb = await morphologyEngine.getLexicalEntry(verbReading.lemma, "verb");
-        const valency = await russianGrammar.getVerbValency(verbReading.lemma);
+        const grammar = root.russianGrammar || russianGrammar;
+        if (typeof grammar?.getVerbValency !== "function") {
+          throw new Error("Russian grammar valency API is unavailable after grammar initialization.");
+        }
+        const valency = await grammar.getVerbValency(verbReading.lemma);
         if (valency?.status !== "known" || valency.category !== "V2"
           || !Array.isArray(valency.complements) || valency.complements.length !== 1) return null;
         const objectReading = objectToken.candidates.find(candidate =>
@@ -120,7 +126,7 @@
           && hasCompatibleCase(candidate,valency.complements[0].case));
         if (!objectReading) return null;
     
-        const grammar = russianGrammar, adapter = gfRglAdapter;
+        const adapter = gfRglAdapter;
         const verb = grammar.mkV(verbReading.lemma, {
           aspect: lexicalVerb.aspect || lexicalVerb.paradigm?.verb?.aspect || "unknown",
           reflexive: Boolean(lexicalVerb.reflexive)

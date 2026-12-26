@@ -1086,7 +1086,7 @@ def _fact_provenance_sources(
                      or source.get("entry_id")),
         "author": source.get("author") or source.get("speaker") or source.get("actor"),
         "recordType": source.get("record_type"),
-        "method": source.get("method") or (source_type if source_type else None),
+        "method": source.get("method"),
     }]
 
 
@@ -1242,7 +1242,7 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         or provenance.get("entry_id")
     )
     author = provenance.get("speaker") or provenance.get("author") or provenance.get("actor")
-    method = provenance.get("method") or (source_type if source_type else None)
+    method = provenance.get("method")
     message_id = (provenance.get("source_message_id") or provenance.get("message_id")
                   or provenance.get("turn_id") or provenance.get("turnId"))
     return {
@@ -1268,7 +1268,7 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
             "method": method,
             "messageId": message_id,
             "recordType": record_type,
-            "sourceRecordedAt": provenance.get("recorded_at"),
+            "sourceRecordedAt": provenance.get("source_recorded_at"),
             "details": provenance,
         },
         "context": context,

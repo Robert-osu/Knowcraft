@@ -12,7 +12,6 @@
     const PROJECT_DICTIONARY_URL="/static/assistant/knowledge/typo-dictionary-ru.json?v=99";
     const MAX_DICTIONARY_WORDS=40000;
     const MAX_EDIT_DISTANCE=2;
-    const MIN_WORD_LENGTH=3;
     let dictionaryPromise=null;
 
       function normalizeWord(value) {

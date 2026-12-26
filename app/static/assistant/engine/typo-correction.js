@@ -7,25 +7,6 @@
   const MAX_BEAM_WIDTH = 8;
   const MAX_BEAM_CANDIDATES = 3;
 
-
-  // Project vocabulary is maintained in a dedicated JSON file.
-
-  const KEY_ROWS = [
-    "йцукенгшщзхъ",
-    "фывапролджэ",
-    "ячсмитьбю"
-  ];
-
-  const CONTEXT_PATTERNS = [
-    { pattern: /(?:^|[^а-яё])какая(?:\s+\S+){0,3}\s+помо[щш]ь?(?=$|[^а-яё])/u, expected: "помощь", weight: 7 },
-    { pattern: /(?:^|[^а-яё])добудь\s+кристал{1,2}(?=$|[^а-яё])/u, expected: "добудь", weight: 7 },
-    { pattern: /(?:^|[^а-яё])что\s+ты\s+уме[её]ш[ьъ]?(?=$|[^а-яё])/u, expected: "умеешь", weight: 7 },
-    { pattern: /(?:^|[^а-яё])привет(?=$|[^а-яё])/u, expected: "привет", weight: 5 },
-    { pattern: /(?:^|[^а-яё])расс?кажи\s+о\s+себе(?=$|[^а-яё])/u, expected: "расскажи", weight: 5 },
-    { pattern: /(?:^|[^а-яё])добуд[ьи]?\s+кристал{1,2}(?=$|[^а-яё])/u, expected: "кристалл", weight: 6 },
-    { pattern: /(?:^|[^а-яё])добуд[ьи]?\s+скал[ауые]?(?=$|[^а-яё])/u, expected: "скалу", weight: 5 }
-  ];
-
   const typoLexicon = root.TypoLexicon?.create({
     fetcher:(...args)=>fetch(...args),getMorphologyEngine:()=>root.morphologyEngine,
     reportDiagnosticWarning:(...args)=>root.reportDiagnosticWarning?.(...args),
@@ -42,9 +23,8 @@
   });
   if (!typoCandidateRanking) throw new Error("Typo candidate ranking module is unavailable.");
   const {
-    preserveCase,keyboardDistance,suffixProfile,morphologyScore,phraseContextScore,grammaticalContextScore,
-    isAdjectiveLikeModifier,isTransparentContextWord,adjectiveFormSupportsCase,findGoverningPreposition,
-    extendedMorphologyContextScore,collectCandidates,editEvidence,isProtectedToken,rankCandidates,correctWord
+    preserveCase,grammaticalContextScore,collectCandidates,isProtectedToken,rankCandidates,
+    isCandidateAcceptable
   } = typoCandidateRanking;
   // Public morphology API is owned by morphology-engine.js. Keep these
   // historical names as compatibility adapters for existing callers.
@@ -229,43 +209,17 @@
           if (!ranked.length) continue;
 
           const originalIsKnown = dictionary.frequencies.has(word);
-          const originalContext =
-            grammaticalContextScore(word, leftWord, rightWord) +
-            phraseContextScore(word, word, original, start, end) +
-            morphologicalAgreementScore(word, leftWord, rightWord, dictionary) +
-            extendedMorphologyContextScore(word, context, dictionary);
-
           for (let candidateIndex = 0;
                candidateIndex < Math.min(MAX_BEAM_CANDIDATES, ranked.length);
                candidateIndex += 1) {
             const candidate = ranked[candidateIndex];
             const runnerUp = ranked[candidateIndex + 1];
-            const margin = runnerUp ? candidate.score - runnerUp.score : 99;
-            const candidateContext = candidate.grammar + candidate.phrase +
-              candidate.morphologyAgreement + candidate.extendedAgreement;
-            const contextGain = candidateContext - originalContext;
-            const originalPhrase = phraseContextScore(
-              word, word, original, start, end
+            const decision = isCandidateAcceptable(
+              word, candidate, runnerUp, dictionary
             );
-            // Never replace a known word based only on a higher contextual score.
-            // A different valid word can change tense, polarity, or the user's intent.
-            if (originalIsKnown) continue;
+            if (!decision.accepted) continue;
 
-            let minimumScore;
-            let minimumMargin;
-            if (candidate.distance === 1) {
-              if (candidate.frequency < (word.length <= 3 ? 100000 : 500)) continue;
-              minimumMargin = originalIsKnown ? 1.5 : 0.45;
-              minimumScore = originalIsKnown ? 7 : 2.2;
-            } else {
-              if (word.length < 5 || candidate.frequency < 10000) continue;
-              const strongSubjectAgreement = candidate.extendedAgreement >= 2.5;
-              minimumMargin = strongSubjectAgreement ? 1.2 : 1.4;
-              minimumScore = strongSubjectAgreement ? 3.2 : 4.2;
-            }
-            if (margin < minimumMargin || candidate.score < minimumScore) continue;
-
-            let gain = candidate.score - minimumScore;
+            let gain = candidate.score - decision.minimumScore;
             // A choice may also improve agreement with the preceding word.
             if (previousWords.length) {
               const previous = normalizeWord(previousWords[previousWords.length - 1]);

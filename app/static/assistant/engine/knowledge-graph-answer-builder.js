@@ -165,7 +165,7 @@
                   graphSelectedFacts: basisFactIds
                 };
               }
-              // Preserve directly relevant verified facts even when the graph cannot
+              // Preserve directly relevant source facts even when the graph cannot
               // answer the full question intent. This is a partial answer, not a guess.
               const directlyMatchedFacts = facts
                 .filter(fact => matched.has(fact.subject.id) || matched.has(fact.object.id))

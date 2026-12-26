@@ -35,18 +35,19 @@
   }
 
   function inferSourceChannels(plan) {
+    const allowed = new Set(root.knowledgeSchema?.provenanceChannels || [
+      "game_observation", "dialogue", "preloaded_knowledge"
+    ]);
     const channels = [];
     for (const item of array(plan?.grounding?.provenance)) {
-      const channel = typeof item === "string" ? null : item?.channel || item?.source?.channel;
-      if (channel) channels.push(channel);
+      const channel = item?.channel || item?.source?.channel;
+      if (allowed.has(channel)) channels.push(channel);
     }
     for (const claim of array(plan?.content?.claims)) {
       const channel = claim?.source?.channel || claim?.sourceChannel
-        || claim?.provenance?.channel || claim?.source?.type;
-      if (channel) channels.push(channel);
+        || claim?.provenance?.channel;
+      if (allowed.has(channel)) channels.push(channel);
     }
-    const groundingSource = plan?.grounding?.source;
-    if (typeof groundingSource === "string") channels.push(groundingSource);
     return unique(channels);
   }
 
@@ -76,6 +77,17 @@
       ...array(context?.unresolvedReferences)
     ];
     const sourceText = String(source.text || analysis?.source?.text || "").trim();
+    const sourceProvenance = [
+      ...array(grounding.provenance),
+      ...array(content.claims).map(claim => claim?.provenance || claim?.source).filter(Boolean)
+    ];
+    const epistemicRules = root.knowledgeSchema?.epistemicPolicy?.(epistemicStatus, sourceProvenance)
+      || {
+        status: epistemicStatus,
+        mayAssertAsFact: epistemicStatus === "verified",
+        requiresAttribution: false,
+        requiresUncertaintyFraming: epistemicStatus !== "verified"
+      };
 
     return {
       schema: SCHEMA,
@@ -120,12 +132,14 @@
         sourceChannels: inferSourceChannels(sourcePlan)
       },
       epistemic: {
+        ...epistemicRules,
         status: epistemicStatus,
-        mayAssertAsFact: contextPolicy.mayPresentAsFact === true,
-        requiresAttribution: contextPolicy.requiresUserAttribution === true
-          || epistemicStatus === "attributed",
-        requiresUncertaintyFraming: contextPolicy.requiresUncertaintyFraming === true
-          || ["unverified", "unknown", "hypothesis", "conflicted", "conflicting", "supported", "derived"].includes(epistemicStatus)
+        mayAssertAsFact: epistemicRules.mayAssertAsFact === true
+          && contextPolicy.mayPresentAsFact !== false,
+        requiresAttribution: epistemicRules.requiresAttribution === true
+          || contextPolicy.requiresUserAttribution === true,
+        requiresUncertaintyFraming: epistemicRules.requiresUncertaintyFraming === true
+          || contextPolicy.requiresUncertaintyFraming === true
       },
       realization: {
         language: "ru",

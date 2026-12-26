@@ -83,17 +83,29 @@
     }
     async function realizeResponse(responsePlan) {
       if (!responsePlan) return null;
-      const generated = responsePlan.communicativePlan
-        ? await root.utterancePlanner?.realizeCommunicativePlan?.(responsePlan.communicativePlan) : null;
-      return generated?.text || null;
+      const contract = responsePlan.communicativeResponseContract;
+      const generated = contract
+        ? await root.utterancePlanner?.realizeResponseContract?.(contract)
+        : responsePlan.communicativePlan
+          ? await root.utterancePlanner?.realizeCommunicativePlan?.(responsePlan.communicativePlan)
+          : null;
+      return {
+        text: generated?.text || "",
+        responseContract: generated?.responseContract || contract || null
+      };
     }
     async function sendActionResponse(context, outcome) {
       const responsePlan = context.planResponse?.(outcome);
-      const responseText = await realizeResponse(responsePlan);
-      if (responseText) respond(responseText, {
-        act: responsePlan?.act || (outcome.completed ? "action-completion" : "action-acknowledgement"),
-        topic: "gameplay"
-      });
+      const generated = await realizeResponse(responsePlan);
+      if (generated.text) {
+        const responseContract = generated.responseContract
+          ? root.communicativeResponsePlan.recordDelivery(generated.responseContract, "delivered") : null;
+        respond(generated.text, {
+          act: responsePlan?.act || (outcome.completed ? "action-completion" : "action-acknowledgement"),
+          topic: "gameplay",
+          communicativeResponseContract: responseContract
+        });
+      }
       return responsePlan;
     }
     function throwIfTaskAlreadyFailed(gameAgent, task) {

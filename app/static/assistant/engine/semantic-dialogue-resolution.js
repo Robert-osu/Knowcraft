@@ -154,6 +154,7 @@
         // Lists are accepted only for explicitly plural slots. Each member
         // must resolve independently; never pick one member from a list.
         const groups = [];
+        let invalidList = false;
         if (expected && !explicitValue) {
           const words = (Array.isArray(tokens) ? tokens : [])
             .filter(t => t?.surface && !/^[\\p{P}\\p{S}]+$/u.test(t.surface));
@@ -163,12 +164,14 @@
               && /^(?:и|или)$/iu.test(token.surface);
             if (conjunction) {
               if (!expected.multiple || token.surface.toLocaleLowerCase("ru") !== "и" || !group.length) {
-                groups.length = 0; group = []; break;
+                groups.length = 0; group = []; invalidList = true; break;
               }
               groups.push(group); group = [];
             } else group.push(token);
           }
           if (group.length) groups.push(group);
+          else if (groups.length) invalidList = true;
+          if (invalidList) groups.length = 0;
         }
         const checkedGroups = [];
         for (const group of groups) {

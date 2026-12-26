@@ -65,11 +65,22 @@
           || !claim.subject?.id || !claim.subject?.name
           || !claim.object?.id || !claim.object?.name
           || typeof claim.predicate !== "string" || !claim.predicate) return null;
+        const preserveConcept = value => ({
+          id: value.id,
+          name: value.name,
+          ...(value.grammar && typeof value.grammar === "object" ? { grammar: value.grammar } : {}),
+          ...(value.metadata && typeof value.metadata === "object"
+            && value.metadata.grammar && typeof value.metadata.grammar === "object"
+            ? { metadata: { grammar: value.metadata.grammar } } : {}),
+          ...(value.agreement && typeof value.agreement === "object" ? { agreement: value.agreement } : {}),
+          ...(value.number ? { number: value.number } : {}),
+          ...(value.gender ? { gender: value.gender } : {})
+        });
         return {
           kind: "relation-proposition",
           predicate: claim.predicate,
-          subject: { id: claim.subject.id, name: claim.subject.name },
-          object: { id: claim.object.id, name: claim.object.name },
+          subject: preserveConcept(claim.subject),
+          object: preserveConcept(claim.object),
           polarity: "positive",
           factId
         };

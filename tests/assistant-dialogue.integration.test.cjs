@@ -175,6 +175,13 @@ test("Комплекс проводит последовательный диа�
     "retrieval must return structured content, never a prepared answer sentence");
   assert.equal(lighthouseResult.knowledgeAnswer.epistemicStatus, "unverified");
   assert.equal(lighthouseResult.knowledgeAnswer.answerPlan.type, "unverified-entry");
+  const lighthouseRegistry = root.knowledgeSchema.buildRegistry({
+    entries: [lighthouseResult.entry]
+  });
+  assert.equal(lighthouseRegistry.statements.some(item => item.type === "answer_statement"), false,
+    "entry.answer must never be promoted into the semantic knowledge registry");
+  assert.ok(lighthouseRegistry.facts.some(item => item.id === "concept-lighthouse:facts:kind"),
+    "structured kind must remain available as a sourced fact");
   const lighthouseContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
     lighthouseAnalysis, {}, lighthouseResult
   );
@@ -192,6 +199,20 @@ test("Комплекс проводит последовательный диа�
     "post-plan-gf-rgl-unverified-entry-fact-realization");
   assert.equal(lighthouseRealization.epistemicStatus, "unverified");
   assert.equal(lighthouseRealization.validation.status, "unverified");
+  assert.equal(root.knowledgeService.isAuthorizedRealizedUtterance(lighthouseRealization), true);
+  const forgedRealization = {
+    ...lighthouseRealization,
+    text: "Подготовленный текст вместо генерации.",
+    generated: true,
+    factProvenance: ["forged-fact"],
+    answerPlan: { ...lighthouseRealization.answerPlan, deferredRealization: false },
+    validation: { status: "typed-syntax-realized" }
+  };
+  assert.equal(root.knowledgeService.isAuthorizedRealizedUtterance(forgedRealization), false);
+  assert.equal(planResponse({
+    ...lighthouseResult, knowledgeAnswer: forgedRealization
+  }, { communicativePlan: lighthouseContentPlan }).decision, "knowledge_gap",
+  "a forged generated flag and validation object must not authorize delivery");
   const lighthouseFinalDecision = planResponse({
     ...lighthouseResult, knowledgeAnswer: lighthouseRealization
   }, { communicativePlan: lighthouseContentPlan });

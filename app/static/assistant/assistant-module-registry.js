@@ -93,7 +93,7 @@
     ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-3-ignore-nongraph-facts", "knowledge"],
     ["knowledge-answer-validation", "engine/knowledge-answer-validation.js?v=knowledge-answer-validation-1", "knowledge"],
     ["knowledge-answer-search", "engine/knowledge-answer-search.js?v=knowledge-answer-search-12-granular-stage-timings", "knowledge"],
-    ["knowledge-answer-realization", "engine/knowledge-answer-realization.js?v=knowledge-answer-realization-13-mixed-hypothesis-receipts", "knowledge"],
+    ["knowledge-answer-realization", "engine/knowledge-answer-realization.js?v=knowledge-answer-realization-14-proof-grounded-independent-fallback", "knowledge"],
     ["knowledge-answer-pipeline", "engine/knowledge-answer-pipeline.js?v=knowledge-answer-pipeline-4-no-legacy-atom-realizer", "knowledge"],
     ["knowledge-research", "engine/knowledge-research.js?v=knowledge-research-1", "knowledge"],
     ["knowledge-logic", "engine/knowledge-logic.js?v=knowledge-logic-1", "knowledge"],

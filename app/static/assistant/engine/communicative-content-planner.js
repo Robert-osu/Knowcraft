@@ -179,7 +179,8 @@
       clarification: { verb: "учитывать", object: "уточнение", gender: "neuter", role: "clarification" },
       agreement: { verb: "принимать", object: "согласие", gender: "neuter", role: "agreement" },
       objection: { verb: "рассматривать", object: "возражение", gender: "neuter", role: "objection" },
-      exclamation: { verb: "рассматривать", object: "высказывание", gender: "neuter", role: "exclamation" }
+      exclamation: { verb: "рассматривать", object: "высказывание", gender: "neuter", role: "exclamation" },
+      continuation: { verb: "продолжать", object: "тема", gender: "feminine", role: "continuation" }
     };
     const selected = concepts[type] || concepts[speechAct];
     if (!selected || !message.id || !message.source?.text) return null;
@@ -211,7 +212,6 @@
         turnId: message.source.provenance?.turnId || null,
         actId: act.id || null,
         actType: type || speechAct,
-        correctedText: message.source.text,
         provenance: act.provenance || message.source.provenance || null,
         dialogueMove: dialogueMove?.move || null
       }

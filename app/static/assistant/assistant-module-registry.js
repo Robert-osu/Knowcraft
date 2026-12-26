@@ -72,7 +72,7 @@
     ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=8-prepositional-wh-questions", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-6-coordinated-arguments", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-6-action-sequence-outcomes", "semantic"],
-    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-3-queryable-learning-archive", "dialogue"],
+    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-4-queryable-typed-learning-items", "dialogue"],
     ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
     ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-runtime-capabilities-3", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-61-transitive-game-objects", "semantic"],

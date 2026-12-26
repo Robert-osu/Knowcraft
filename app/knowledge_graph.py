@@ -63,6 +63,7 @@ class GraphFact(Base):
     subject_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_nodes.id"), nullable=False, index=True)
     predicate: Mapped[str] = mapped_column(String(160), nullable=False, index=True)
     value_json: Mapped[str] = mapped_column(Text, nullable=False)
+    assertion_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified", index=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     source_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
@@ -111,6 +112,7 @@ class GraphDerivation(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     derived_fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    derived_assertion_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     expression_json: Mapped[str] = mapped_column(Text, nullable=False)
     rule_fact_id: Mapped[str | None] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=True, index=True)
     premise_fact_ids_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
@@ -189,6 +191,7 @@ class GraphEvidence(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     fact_id: Mapped[str] = mapped_column(ForeignKey("knowledge_graph_facts.id"), nullable=False, index=True)
+    assertion_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     stance: Mapped[str] = mapped_column(String(16), nullable=False)
     strength: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     independence_group: Mapped[str] = mapped_column(String(240), nullable=False, index=True)
@@ -936,12 +939,59 @@ def serialize_node(node: GraphNode) -> dict[str, Any]:
     }
 
 
+def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
+    """Build the canonical assertion view; GraphFact remains its SQLite persistence adapter."""
+    value = load_json(fact.value_json)
+    provenance = load_json(fact.source_json, {})
+    channel = provenance.get("channel") or {
+        "knowledge-base": "preloaded_knowledge",
+        "user-claim": "dialogue",
+        "conversation": "dialogue",
+        "logical-derivation": "preloaded_knowledge",
+        "game-observation": "game_observation",
+    }.get(provenance.get("type"), "preloaded_knowledge")
+    arguments = [{"role": "subject", "value": {"type": "node_ref", "id": fact.subject_id}}]
+    if isinstance(value, dict) and value.get("object_node_id"):
+        arguments.append({"role": "object", "value": {"type": "node_ref", "id": str(value["object_node_id"])}})
+        kind = "relation"
+    else:
+        if isinstance(value, bool):
+            typed = {"type": "boolean", "value": value}
+        elif isinstance(value, (int, float)) and not isinstance(value, bool):
+            typed = {"type": "number", "value": value}
+        elif isinstance(value, str):
+            typed = {"type": "string", "value": value}
+        else:
+            typed = {"type": "structured_value", "value": value}
+        arguments.append({"role": "value", "value": typed})
+        kind = "proposition"
+    return {
+        "schema": "knowcraft.assertion", "version": 1, "id": fact.id,
+        "logicalKey": fact.logical_key, "kind": kind,
+        "predicate": {"id": fact.predicate}, "arguments": arguments,
+        "epistemic": {"status": fact.status, "confidence": fact.confidence},
+        "provenance": {"channel": channel, "source": provenance},
+        "context": load_json(fact.context_json, {}), "evidenceIds": [],
+        "derivationId": None,
+        "temporal": {"recordedAt": fact.recorded_at, "validFrom": fact.valid_from,
+                     "validTo": fact.valid_to, "supersedesId": fact.supersedes_id},
+    }
+
+
+@event.listens_for(GraphFact, "before_insert")
+@event.listens_for(GraphFact, "before_update")
+def synchronize_fact_assertion(_mapper, _connection, fact: GraphFact) -> None:
+    fact.assertion_json = dump_json(assertion_from_fact(fact))
+
+
 def serialize_fact(fact: GraphFact, node: GraphNode | None = None) -> dict[str, Any]:
     return {
         "id": fact.id, "logical_key": fact.logical_key,
         "subject": serialize_node(node) if node else {"id": fact.subject_id},
         "subject_id": fact.subject_id, "predicate": fact.predicate,
-        "value": load_json(fact.value_json), "status": fact.status,
+        "value": load_json(fact.value_json),
+        "assertion": load_json(fact.assertion_json) or assertion_from_fact(fact),
+        "status": fact.status,
         "confidence": fact.confidence, "source": load_json(fact.source_json, {}),
         "context": load_json(fact.context_json, {}),
         "recorded_at": fact.recorded_at,
@@ -1371,7 +1421,7 @@ def initialize_knowledge_graph() -> None:
                 logical_key = str(entry.get("id", node_id)) + ":atomic:" + atomic_id
                 fact_subject = atomic_fact.get("subject") if isinstance(atomic_fact.get("subject"), dict) else {}
                 subject_key = fact_subject.get("id") or node_id
-                subject_node_id = semantic_node_id(subject_key) if fact_subject.get("id") else node_id
+                subject_node_id = str(subject_key) if db.get(GraphNode, str(subject_key)) else semantic_node_id(subject_key) if fact_subject.get("id") else node_id
                 subject_node = ensure_semantic_node(
                     db, subject_node_id, str(fact_subject.get("type") or "entity"),
                     str(fact_subject.get("name") or name),
@@ -1380,7 +1430,7 @@ def initialize_knowledge_graph() -> None:
                 )
                 object_value = value if isinstance(value, dict) else {"value": value}
                 object_key = object_value.get("id") or atomic_id
-                object_node_id = semantic_node_id(object_key)
+                object_node_id = str(object_key) if db.get(GraphNode, str(object_key)) else semantic_node_id(object_key)
                 object_name = (
                     object_value.get("name")
                     or object_value.get("head", {}).get("lemma")
@@ -1653,6 +1703,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
 
     derivation = GraphDerivation(
         derived_fact_id=fact.id,
+        derived_assertion_id=fact.id,
         expression_json=dump_json(conclusion),
         rule_fact_id=rule_fact.id,
         premise_fact_ids_json=dump_json(premise_ids),
@@ -1663,7 +1714,7 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     db.add(derivation)
     db.flush()
     for premise_id in watched_fact_ids:
-        db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
+        db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id, premise_assertion_id=premise_id))
     db.flush()
     # Every new logical conclusion enters human corroboration, but the question
     # remains neutral and can be specialized by the inference layer when available.
@@ -2828,7 +2879,7 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
         raise HTTPException(status_code=404, detail="Факт не найден.")
     timestamp = now_iso()
     evidence = GraphEvidence(
-        fact_id=fact_id, stance=payload.stance, strength=payload.strength,
+        fact_id=fact_id, assertion_id=fact_id, stance=payload.stance, strength=payload.strength,
         independence_group=payload.independence_group.strip(),
         assessment_status="pending", source_json=dump_json(payload.source),
         details_json=dump_json(payload.details), observed_at=payload.observed_at,

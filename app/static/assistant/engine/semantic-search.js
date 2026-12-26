@@ -259,9 +259,9 @@
           found: Boolean(request.result),
           vectors: request.result?.vectors || null
         });
-        request.onerror = () => resolve({ available: true, found: false, vectors: null });
+        request.onerror = () => resolve({ available: false, found: false, vectors: null, error: "read-failed" });
       } catch (_) {
-        resolve({ available: true, found: false, vectors: null });
+        resolve({ available: false, found: false, vectors: null, error: "read-failed" });
       }
     });
   }
@@ -346,8 +346,12 @@
     const signature = knowledgeSignature(entries, channels);
     const signatureId = signatureFingerprint(signature);
     if (indexedSignature === signature && indexPromise) {
-      lastIndexCacheInfo = { status: "memory-hit", signature: signatureId, entryCount: entries.length };
       const cachedIndex = await indexPromise;
+      lastIndexCacheInfo = {
+        status: "memory-hit", signature: signatureId, entryCount: entries.length,
+        vectorCount: cachedIndex.reduce((sum, item) => sum + item.vectors.length, 0),
+        writeStatus: "not-needed"
+      };
       const currentEntriesById = new Map(entries.map((entry, index) => [String(entry.id || index), entry]));
       return cachedIndex.map((item, index) => ({
         ...item,
@@ -633,14 +637,17 @@
     }
     // Queue the interactive query before awaiting a background index build.
     stageStartedAt = now();
-    const queryEmbeddingPromise = embedQuery(cleanQuestion, "knowledge-search-query");
+    const queryEmbeddingPromise = embedQuery(cleanQuestion, "knowledge-search-query")
+      .then(vector => ({ vector }), error => ({ error }));
     const index = await buildIndex(knowledge, ontology);
     mark("knowledgeIndexBuild", stageStartedAt);
     timingsMs.indexCache = { ...lastIndexCacheInfo };
     root.__lastKnowledgeIndexDiagnostics = { ...timingsMs.indexCache };
     if (!index.length) return null;
     stageStartedAt = now();
-    const queryVector = await queryEmbeddingPromise;
+    const queryEmbeddingResult = await queryEmbeddingPromise;
+    if (queryEmbeddingResult.error) throw queryEmbeddingResult.error;
+    const queryVector = queryEmbeddingResult.vector;
     mark("queryEmbedding", stageStartedAt);
     stageStartedAt = now();
     const ranked = index.map(item => {

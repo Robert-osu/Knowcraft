@@ -61,9 +61,14 @@
             }
             // Verification status does not decide whether remembered material
             // can participate in retrieval or answer construction.
+            const causalAnswerStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const causalAnswer = buildExplicitCausalAnswer(
               context.questionText || question, graph, facts, nodes, matched, relationRegistry, context
             );
+            if (typeof context.recordStageTiming === "function") {
+              context.recordStageTiming("explicitCausalAnswerCheck", causalAnswerStartedAt);
+            }
             if (causalAnswer) return causalAnswer;
         
             const questionSelectionStartedAt = typeof context.monotonicNow === "function"
@@ -89,6 +94,8 @@
                 selectedFactIds: questionSelection.facts.map(fact => fact.id)
               });
             }
+            const hypothesisFilterStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const groundedHypotheses = (retrieval.hypotheses || []).filter(item =>
               (matched.has(item.subjectNodeId) || matched.has(item.objectNodeId))
               && item.proposition?.kind === "relation-proposition"
@@ -106,6 +113,9 @@
               && (!item.derivedFactId || !graph.facts.some(fact =>
                 fact.id === item.derivedFactId && fact.status === "verified"))
             );
+            if (typeof context.recordStageTiming === "function") {
+              context.recordStageTiming("groundedHypothesisFiltering", hypothesisFilterStartedAt);
+            }
             if (!selectedFacts.length) {
               if (groundedHypotheses.length) {
                 const groups = new Map();
@@ -257,7 +267,12 @@
               };
             }
         
+            const conflictResolutionStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const conflictResolution = resolveFactConflicts(facts, relationRegistry);
+            if (typeof context.recordStageTiming === "function") {
+              context.recordStageTiming("factConflictResolution", conflictResolutionStartedAt);
+            }
             const selectedSubjects = new Set(selectedFacts.map(fact => fact.subject?.id).filter(Boolean));
             const selectedPredicates = new Set(selectedFacts.map(fact => fact.predicate));
             const focusedPredicates = new Set(Object.entries(relationRegistry?.relations || {})
@@ -340,12 +355,17 @@
               };
             }
         
+            const connectedPathsStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const composition = buildConnectedFactPaths(
               selectedFacts,
               conflictResolution.facts,
               relationRegistry,
               questionIntent
             );
+            if (typeof context.recordStageTiming === "function") {
+              context.recordStageTiming("connectedFactPathBuild", connectedPathsStartedAt);
+            }
             const answerFacts = composition.facts;
             const clauses = [];
             const used = [];
@@ -399,6 +419,8 @@
                 }
               }))
             };
+            const proofRealizationStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             const logicalComposition = context.deferRealization === true
               ? null
               : await responseRealizer?.realizeLogicalProof(
@@ -406,6 +428,9 @@
                 realizeLogicAtom,
                 { mode: "fact-composition" }
               );
+            if (context.deferRealization !== true && typeof context.recordStageTiming === "function") {
+              context.recordStageTiming("logicalProofRealization", proofRealizationStartedAt);
+            }
             const hypothesisGroups = new Map();
             for (const item of groundedHypotheses) {
               const key = String(item.subjectNodeId) + ":" + String(item.predicate);

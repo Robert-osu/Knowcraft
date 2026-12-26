@@ -17,7 +17,9 @@
   function getWorker() {
     if (worker) return worker;
     if (typeof Worker !== "function") throw new Error("Web Worker не поддерживается браузером.");
+    const workerStartedAt = performance.now();
     worker = new Worker(WORKER_URL, { type: "module", name: "knowcraft-assistant-embedding" });
+    root.__embeddingWorkerStartupStartedAt = workerStartedAt;
     worker.onmessage = event => {
       const { id, vectors, error, diagnostics } = event.data || {};
       const request = pending.get(id);
@@ -25,7 +27,13 @@
       pending.delete(id);
       if (diagnostics) {
         const previous = root.__lastEmbeddingDiagnostics || {};
+        const workerStartupMs = Number.isFinite(root.__embeddingWorkerStartupStartedAt)
+          ? Math.max(0, performance.now() - root.__embeddingWorkerStartupStartedAt) : 0;
+        root.__embeddingWorkerStartupStartedAt = null;
         root.__lastEmbeddingDiagnostics = {
+          workerStartupMs: Number(previous.workerStartupMs || 0) + workerStartupMs,
+          mainThreadRoundTripMs: Number(previous.mainThreadRoundTripMs || 0)
+            + Math.max(0, performance.now() - Number(request.sentAt || performance.now())),
           requestCount: Number(previous.requestCount || 0) + 1,
           textCount: Number(previous.textCount || 0) + Number(diagnostics.textCount || 0),
           batchCount: Number(previous.batchCount || 0) + Number(diagnostics.batchCount || 0),
@@ -53,7 +61,7 @@
     if (!values.length) return Promise.resolve([]);
     return new Promise((resolve, reject) => {
       const id = ++nextRequestId;
-      pending.set(id, { resolve, reject });
+      pending.set(id, { resolve, reject, sentAt: performance.now() });
       try {
         getWorker().postMessage({ id, texts: values, prefix: prefix || "query: " });
       } catch (error) {

@@ -193,6 +193,7 @@
                 stage: item.stage, priority: item.priority, reason: item.priorityReason
               }));
               const iterativeResearchStartedAt = stageNow();
+              let iterativeQueryIndex = 0;
               const exploredNodeIds = new Set(research.focusNodeIds);
               for (const direction of researchDirections) {
                 const seeds = (graph.matched_nodes || [])
@@ -209,7 +210,7 @@
                 const query = [...new Set(seeds.map(node => String(node.name).trim())
                   .concat(direction.terms))].join(" ");
                 try {
-                  const incoming = await requestGraph(query, "iterativeResearchQuery");
+                  const incoming = await requestGraph(query, "iterativeResearchQuery" + (++iterativeQueryIndex));
                   research.queryCount += 1;
                   const knownFactIds = new Set((graph.facts || []).map(item => item.id));
                   const knownRelationIds = new Set((graph.relations || []).map(item => item.id));

@@ -30,7 +30,6 @@
         "id": "knowcraft",
         "name": "Knowcraft",
         "subjectLabel": "Knowcraft",
-        "kind": null,
         "grammar": {
           "gender": "m",
           "forms": [
@@ -67,7 +66,6 @@
         "id": "assistant",
         "name": "Комплекс",
         "subjectLabel": "Комплекс",
-        "kind": null,
         "grammar": {
           "gender": "f",
           "forms": [
@@ -117,7 +115,6 @@
         "id": "assistant",
         "name": "Комплекс",
         "subjectLabel": "Комплекс",
-        "kind": "виртуальный помощник, который может общаться с пользователем",
         "grammar": {
           "gender": "f",
           "forms": [
@@ -198,7 +195,6 @@
         "id": "assistant",
         "name": "Комплекс",
         "subjectLabel": "доступные Комплексу данные",
-        "kind": "снимок состояния игрового мира, передаваемый игровым помощнику",
         "grammar": {},
         "propertyMetadata": {
           "local_map_radius_cells": {
@@ -287,7 +283,6 @@
         "id": "player",
         "name": "игрок",
         "subjectLabel": "игрок",
-        "kind": "пользователь, который управляет роботом в игровом мире Knowcraft",
         "grammar": {
           "gender": "m",
           "forms": [
@@ -620,7 +615,6 @@
         "id": "robot",
         "name": "робот",
         "subjectLabel": "Робот",
-        "kind": "игровой персонаж, которым ты управляешь в мире Knowcraft",
         "grammar": {
           "gender": "m",
           "forms": [
@@ -674,7 +668,6 @@
         "id": "stone-cliff",
         "name": "скала",
         "subjectLabel": "Скала",
-        "kind": "выступ твёрдой каменной породы",
         "grammar": {
           "gender": "f",
           "forms": [
@@ -763,7 +756,6 @@
         "id": "crystal-cluster",
         "name": "кристалл",
         "subjectLabel": "Кристалл",
-        "kind": "ресурс",
         "grammar": {
           "gender": "m",
           "forms": [
@@ -825,7 +817,6 @@
         "id": "earth",
         "name": "земля",
         "subjectLabel": "Земля",
-        "kind": "плотный слой сухой земли с мелкими камнями",
         "grammar": {
           "gender": "f",
           "forms": [
@@ -903,7 +894,6 @@
         "id": "lighthouse",
         "name": "маяк",
         "subjectLabel": "Маяк",
-        "kind": "навигационное сооружение для подачи световых сигналов",
         "grammar": {
           "gender": "m",
           "forms": [

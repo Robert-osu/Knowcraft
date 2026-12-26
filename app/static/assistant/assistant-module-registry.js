@@ -44,7 +44,7 @@
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-5-inherited-epistemic-status", "dialogue"],
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-9-response-act-decoupled", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-3-sequence-progress", "dialogue"],
-    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-15-typed-dialogue-acts", "dialogue"],
+    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-16-continuation-semantic-link", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-4-single-length-policy", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-5-centralized-phrase-scoring", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-correction-5-beam-orchestration-only", "input"],

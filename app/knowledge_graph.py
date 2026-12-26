@@ -1007,6 +1007,10 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         "game-observation": "game_observation",
         "game_observation": "game_observation",
     }.get(source_type)
+    channel = {
+        "pre-entered-knowledge": "preloaded_knowledge",
+        "game-observation": "game_observation",
+    }.get(channel, channel)
     if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
         # Unknown origins remain explicitly unclassified; never relabel them
         # as preloaded knowledge merely because a legacy source name is unfamiliar.

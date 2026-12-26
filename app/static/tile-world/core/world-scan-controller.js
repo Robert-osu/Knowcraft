@@ -31,14 +31,28 @@
       const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
       const tileX = Math.floor(player.x / tileSize) + directionX;
       const tileY = Math.floor(player.y / tileSize) + directionY;
-      const storedTile = tileWorld.map.getTile(tileX, tileY, "resources") ||
-        tileWorld.map.getTile(tileX, tileY - 1, "resources") ||
-        tileWorld.map.getTile(tileX, tileY, "ground");
-      const entityId = typeof storedTile === "string" ? storedTile : storedTile?.id || storedTile?.tileId || tileIdFor(tileX, tileY);
+      // Resource anchors are the top-left of their artwork, not every occupied
+      // cell. Resolve the whole footprint before falling back to the ground.
+      let anchorX = tileX, anchorY = tileY, entityId = null;
+      for (let offsetY = 0; offsetY < 2 && !entityId; offsetY += 1) {
+        for (let offsetX = 0; offsetX < 2 && !entityId; offsetX += 1) {
+          const x = tileX - offsetX, y = tileY - offsetY;
+          const resource = tileWorld.map.getTile(x, y, "resources");
+          if (!resource || resource.tileId === "depleted-crystal") continue;
+          const definition = tileWorld.entityRegistry.get(resource.tileId);
+          const footprint = definition?.appearance?.footprint || { width: 1, height: 1 };
+          if (offsetX >= footprint.width || offsetY >= footprint.height) continue;
+          anchorX = x; anchorY = y; entityId = resource.tileId;
+        }
+      }
+      if (!entityId) {
+        const ground = tileWorld.map.getTile(tileX, tileY, "ground");
+        entityId = ground?.tileId || tileIdFor(tileX, tileY);
+      }
       const entity = tileWorld.entityRegistry.get(entityId) || { name: "Неизвестная сущность", description: "Для этого участка мира пока нет описания." };
-      const maxHitPoints = durabilityState.getMaxHitPoints(tileX, tileY, entityId, entity);
-      const currentHitPoints = durabilityState.getHitPoints(tileX, tileY, maxHitPoints);
-      return { ...entity, tileX, tileY, maxHitPoints, currentHitPoints };
+      const maxHitPoints = durabilityState.getMaxHitPoints(anchorX, anchorY, entityId, entity);
+      const currentHitPoints = durabilityState.getHitPoints(anchorX, anchorY, maxHitPoints);
+      return { ...entity, tileX: anchorX, tileY: anchorY, maxHitPoints, currentHitPoints };
     }
     function start() {
       if (!canScan()) { stop(); return; }

@@ -92,7 +92,7 @@
     ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-3-ignore-nongraph-facts", "knowledge"],
     ["knowledge-answer-validation", "engine/knowledge-answer-validation.js?v=knowledge-answer-validation-1", "knowledge"],
     ["knowledge-answer-search", "engine/knowledge-answer-search.js?v=knowledge-answer-search-9-unverified-deferred-facts", "knowledge"],
-    ["knowledge-answer-realization", "engine/knowledge-answer-realization.js?v=knowledge-answer-realization-dialogue-4-unverified-typed-entry", "knowledge"],
+    ["knowledge-answer-realization", "engine/knowledge-answer-realization.js?v=knowledge-answer-realization-dialogue-5-gf-rgl-only-receipts", "knowledge"],
     ["knowledge-answer-pipeline", "engine/knowledge-answer-pipeline.js?v=knowledge-answer-pipeline-4-realization-authority", "knowledge"],
     ["knowledge-research", "engine/knowledge-research.js?v=knowledge-research-1", "knowledge"],
     ["knowledge-logic", "engine/knowledge-logic.js?v=knowledge-logic-1", "knowledge"],

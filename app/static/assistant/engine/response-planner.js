@@ -169,8 +169,14 @@
     }
 
     // Verification status is provenance metadata, not a permission gate for dialogue.
-    // A retrieved knowledge entry may be used when its answer text is grounded in that entry.
-    if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty || result?.entry)) {
+    // Entry text is accepted only when the answer retains that entry's provenance.
+    const entryGroundedAnswer = Boolean(result?.entry?.id && (
+      answer.sourceEntryId === result.entry.id
+      || (Array.isArray(answer.factProvenance)
+        && answer.factProvenance.some(id => typeof id === "string"
+          && id.startsWith(result.entry.id + ":")))
+    ));
+    if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty || entryGroundedAnswer)) {
       return attachContentPlan({
         decision: "answer",
         answerText: frameAnswerText(answerText, epistemic, answer.evidenceQuality),

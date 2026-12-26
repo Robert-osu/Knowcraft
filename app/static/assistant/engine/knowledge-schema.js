@@ -696,6 +696,7 @@
   // Legacy knowledge-base and ontology documents are not silently rewritten:
   // callers can validate/migrate them explicitly before adopting these shapes.
   const ASSERTION_SCHEMA = "knowcraft.assertion";
+  const ASSERTION_VERSION = 2;
   const ONTOLOGY_SCHEMA = "knowcraft.ontology";
   const ASSERTION_KINDS = new Set([
     "relation", "attribute", "measurement", "event", "action", "rule", "statement"
@@ -790,7 +791,7 @@
 
   function createAssertion(input, ontology = null) {
     const assertion = {
-      schema: ASSERTION_SCHEMA, version: 1,
+      schema: ASSERTION_SCHEMA, version: ASSERTION_VERSION,
       id: String(input.id || ""), logicalKey: String(input.logicalKey || input.id || ""),
       kind: input.kind || "attribute",
       predicate: { id: String(input.predicate?.id || input.predicate || "") },
@@ -1148,7 +1149,7 @@
     const errors = [];
     if (!isPlainObject(assertion)) return { valid: false, errors: ["assertion must be an object"] };
     if (assertion.schema !== ASSERTION_SCHEMA) errors.push("schema must be " + ASSERTION_SCHEMA);
-    if (assertion.version !== 1) errors.push("unsupported assertion version");
+    if (assertion.version !== ASSERTION_VERSION) errors.push("unsupported assertion version");
     for (const field of ["id", "logicalKey"]) {
       if (typeof assertion[field] !== "string" || !assertion[field].trim()) {
         errors.push(field + " must be a non-empty stable identifier");
@@ -1313,7 +1314,7 @@
     epistemicPolicy,
     provenanceChannels: Object.freeze(Array.from(PROVENANCE_CHANNELS)),
     provenanceRecordTypes: Object.freeze(Array.from(PROVENANCE_RECORD_TYPES)),
-    assertionSchema: ASSERTION_SCHEMA, ontologySchema: ONTOLOGY_SCHEMA,
+    assertionSchema: ASSERTION_SCHEMA, assertionVersion: ASSERTION_VERSION, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });
 })();

@@ -551,6 +551,70 @@
     );
   }
 
+  // Build an ephemeral compatibility view for consumers that still expect
+  // the former entry shape. Canonical assertions remain the only stored source.
+  function getEntryReadModel(registry, entry) {
+    if (!entry || typeof entry !== "object") return null;
+    const entryId = String(entry.id || "");
+    const assertions = (registry?.assertions || []).filter(assertion =>
+      assertion.provenance?.details?.entryId === entryId
+    );
+    const entity = entry.entity || {};
+    const facts = {
+      name: entity.name || entity.subjectLabel || entryId,
+      subject: entity.subjectLabel || entity.name || entryId,
+      kind: entity.kind || null,
+      grammar: clone(entity.grammar || {}),
+      propertyMetadata: clone(entity.propertyMetadata || {}),
+      properties: {},
+      numericProperties: {},
+      derivedProperties: {}
+    };
+    const atomicFacts = [];
+    for (const assertion of assertions) {
+      if (assertion.kind === "relation") {
+        const original = assertion.provenance?.details?.record;
+        if (original && typeof original === "object") atomicFacts.push(clone(original));
+        continue;
+      }
+      if (assertion.kind !== "attribute" && assertion.kind !== "measurement") continue;
+      const typed = assertion.arguments?.find(argument => argument.role === "value")?.value;
+      if (!typed) continue;
+      const metadata = typed.metadata || {};
+      const rawKey = String(metadata.key || assertion.predicate?.id || "");
+      const isNumeric = rawKey.startsWith("numericProperties.") || assertion.kind === "measurement";
+      const key = rawKey.replace(/^(?:properties|numericProperties)\./u, "");
+      if (!key) continue;
+      if (isNumeric) {
+        facts.numericProperties[key] = {
+          value: typed.value,
+          ...(typed.unit ? { unit: typed.unit } : {}),
+          ...(metadata.label ? { label: metadata.label } : {}),
+          ...(Array.isArray(metadata.aliases) ? { aliases: clone(metadata.aliases) } : {})
+        };
+      } else if (metadata.collection === "set") {
+        const values = Array.isArray(facts.properties[key]) ? facts.properties[key] : [];
+        values[Number.isInteger(metadata.index) ? metadata.index : values.length] = typed.value;
+        facts.properties[key] = values;
+      } else {
+        facts.properties[key] = typed.value;
+      }
+    }
+    for (const values of Object.values(facts.properties)) {
+      if (Array.isArray(values)) {
+        for (let index = 0; index < values.length; index += 1) {
+          if (values[index] === undefined) values[index] = null;
+        }
+      }
+    }
+    return {
+      ...entry,
+      facts,
+      atomicFacts,
+      canonicalAssertions: assertions
+    };
+  }
+
   function getRelatedConcepts(registry, conceptId, options = {}) {
     const allowed = Array.isArray(options.types) ? new Set(options.types) : null;
     const includeUnverified = options.includeUnverified === true;
@@ -1218,7 +1282,7 @@
 
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
-    getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
+    getEntityFacts, getEntryReadModel, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
     createAssertion, normalizeAssertion, validateAssertion, validateOntology, adaptLegacyOntology,
     assertionSchema: ASSERTION_SCHEMA, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))

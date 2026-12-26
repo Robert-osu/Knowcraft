@@ -100,6 +100,11 @@
           }
         
           async function findAnswer(question, knowledge, context = {}) {
+            const stageNow = () => typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+            const recordStage = (name, startedAt) => {
+              if (typeof context.recordStageTiming === "function") context.recordStageTiming(name, startedAt);
+            };
             const factRealizer = getFactRealizer() || {};
             const searchKnowledgeSemantically = getSearchKnowledgeSemantically();
             const searchKnowledge = getSearchKnowledge();
@@ -108,7 +113,9 @@
             let proofTree = context.logicProofTree || null;
             let proofFormula = null;
             if (!proofTree) {
+              const formulaSearchStartedAt = stageNow();
               const formulaCandidates = await retrieveFormulaCandidates(question);
+              recordStage("logicalFormulaRetrieval", formulaSearchStartedAt);
               proofFormula = formulaCandidates.find(item => item?.evaluation?.explanation && Number(item.match_score || 0) >= 0.35) || null;
               proofTree = proofFormula?.evaluation?.explanation || null;
             }
@@ -147,9 +154,13 @@
               }
             }
 
-            const graphRetrieval = await retrieveGraphCandidates(question, knowledge);
+            const graphRetrievalStartedAt = stageNow();
+            const graphRetrieval = await retrieveGraphCandidates(question, knowledge, context);
+            recordStage("graphRetrievalTotal", graphRetrievalStartedAt);
             if (graphRetrieval) {
+              const ruleApplicationStartedAt = stageNow();
               await applyVerifiedRulesToRetrievedFacts(graphRetrieval);
+              recordStage("verifiedRuleApplication", ruleApplicationStartedAt);
             }
             if (parsedQuestionLogic && countLogicAtoms(parsedQuestionLogic) > 1 && graphRetrieval?.graph?.facts?.length) {
               try {
@@ -198,7 +209,9 @@
               reportDegraded(error, "question-logic-resolution");
               }
             }
+            const graphPlanningStartedAt = stageNow();
             const graphAnswer = await buildGraphCandidateAnswer(question, graphRetrieval, context);
+            recordStage("graphProofPlanning", graphPlanningStartedAt);
             if (graphAnswer) {
               if (graphAnswer.knowledgeAnswer) {
                 graphAnswer.knowledgeAnswer.research = graphRetrieval?.research || null;

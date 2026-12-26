@@ -965,6 +965,17 @@ function bindTaskPrompt(turn, act) {
     found.returnedAt = ++sequence;
     return { topic: currentTopic, sourceTurn: found.turnTimestamp || null, previousTopic };
   }
+  function getRevisionHistory(targetTurnId) {
+    const target = String(targetTurnId ?? "");
+    if (!target) return [];
+    return [...semanticRecords.values()]
+      .map(item => item.semanticRecord?.learning?.revision)
+      .filter(revision => revision && String(revision.targetTurnId || "") === target)
+      .sort((a, b) => Number(a.revisionNumber || 0) - Number(b.revisionNumber || 0)
+        || String(a.sourceTurnId || "").localeCompare(String(b.sourceTurnId || "")))
+      .map(revision => JSON.parse(JSON.stringify(revision)));
+  }
+
   function buildSemanticHistory(limit = 12, query = "") {
     const allRecords = [...semanticRecords.values()]
       .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
@@ -985,6 +996,9 @@ function bindTaskPrompt(turn, act) {
           ...(Array.isArray(learning.items) ? learning.items.map(entry =>
             [entry?.kind, JSON.stringify(entry?.content ?? "")].filter(Boolean).join(" ")) : []),
           record.analysis?.discourse?.speechAct,
+          learning.revision?.targetText,
+          learning.revision?.targetTurnId,
+          learning.revision?.kind
         ].filter(Boolean).join(" "));
         const score = queryTokens.reduce((total, token) => total + (searchText.includes(token) ? 1 : 0), 0);
         return { item, score };
@@ -1012,6 +1026,11 @@ function bindTaskPrompt(turn, act) {
         : Array.isArray(record.learning?.semanticRoles) ? record.learning.semanticRoles : [];
       const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
       const learningItems = Array.isArray(record.learning?.items) ? record.learning.items : [];
+      const revision = record.learning?.revision || null;
+      const revisionHistory = revision?.targetTurnId
+        ? getRevisionHistory(revision.targetTurnId) : [];
+      const activeRevision = revisionHistory.length
+        ? revisionHistory[revisionHistory.length - 1] : null;
       const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts
         : Array.isArray(record.learning?.dialogueActs) ? record.learning.dialogueActs : [];
       return {
@@ -1020,6 +1039,10 @@ function bindTaskPrompt(turn, act) {
         semanticRecord: JSON.parse(JSON.stringify(record)),
         learning: record.learning ? JSON.parse(JSON.stringify(record.learning)) : null,
         learningItems: JSON.parse(JSON.stringify(learningItems)),
+        revision: revision ? JSON.parse(JSON.stringify(revision)) : null,
+        revisionHistory,
+        activeRevision,
+        isActiveRevision: Boolean(revision && activeRevision?.id === revision.id),
         text: cleanTurnText(record.source?.text || message.source?.text || record.learning?.text || "", "user"),
         speechAct: analysis.discourse?.speechAct || message.interpretation?.speechAct || record.learning?.speechAct || null,
         dialogueActs: dialogueActs.map(act => ({
@@ -1062,7 +1085,11 @@ function bindTaskPrompt(turn, act) {
         item.semanticRoles.length ? "Семантические роли: " + item.semanticRoles.map(role => role.role + "=" + role.lemma).join(", ") : "",
         item.relations.length ? "Связи: " + item.relations.map(relation => [relation.subject, relation.predicate, relation.object].filter(Boolean).join(" ")).join("; ") : "",
         item.learningItems?.length ? "Материал обучения: " + item.learningItems.slice(0, 16).map(entry =>
-          entry.kind + "=" + JSON.stringify(entry.content).slice(0, 500)).join("; ") : ""
+          entry.kind + "=" + JSON.stringify(entry.content).slice(0, 500)).join("; ") : "",
+        item.revision ? "Исправление контекста: " + (item.isActiveRevision ? "актуальное" : "историческое")
+          + "; относится к реплике " + (item.revision.targetTurnId || "без установленной связи")
+          + (item.revision.targetText ? "; исходный контекст: " + item.revision.targetText : "")
+          + "; уточнение: " + item.text : ""
       ].filter(Boolean);
       return parts.join("; ");
     });
@@ -1300,6 +1327,11 @@ function bindTaskPrompt(turn, act) {
       const item = semanticRecords.get(String(turnId || ""));
       return item ? JSON.parse(JSON.stringify(item)) : null;
     },
+    getTurnByTimestamp(timestamp) {
+      const turn = turns.find(item => String(item.timestamp) === String(timestamp));
+      return turn ? JSON.parse(JSON.stringify(turn)) : null;
+    },
+    getRevisionHistory,
     getSemanticRecords() {
       return [...semanticRecords.values()].map(item => JSON.parse(JSON.stringify(item)));
     },

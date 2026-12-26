@@ -116,6 +116,17 @@ def get_cross_source_thought_context(limit: int = 240, db: Session = Depends(get
                 "origin": source.get("origin"),
                 "speaker": source.get("speaker"),
                 "recorded_at": fact.recorded_at,
+                "method": source.get("method"),
+                "record_type": source.get("record_type"),
+                "source_id": source.get("source_id") or source.get("source_message_id"),
+                "world_session_id": source.get("world_session_id"),
+                "tile": ({
+                    "x": source.get("tile_x"),
+                    "y": source.get("tile_y"),
+                } if channel == "game_observation" else None),
+                "resource_id": source.get("resource_id"),
+                "event_id": source.get("event_id"),
+                "observation": (value if channel == "game_observation" else None),
                 "excerpt": source.get("excerpt") or source.get("text"),
             },
         }

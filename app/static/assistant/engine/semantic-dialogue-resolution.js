@@ -87,7 +87,7 @@
 
     async function resolve({ text, intent, context, pendingPromptResponse, pendingPrompt, tokens, discourse, options = {} } = {}) {
       const followUp = options.isolatedKnowledgeAnalysis
-        ? null : (conversationMemory?.resolveFollowUp?.(text) || null);
+        ? null : (conversationMemory?.resolveFollowUp?.(text, context) || null);
       const reference = followUp?.resolvedReference || null;
       const unresolvedReferences = followUp?.unresolvedReferences || [];
       let contextualIntent = reference && intent.action === "retrieve_knowledge"

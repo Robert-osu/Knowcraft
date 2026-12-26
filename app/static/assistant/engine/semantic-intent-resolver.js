@@ -187,6 +187,9 @@
         if (imperativeCandidates.length !== 1) return null;
     
         const verb = imperativeCandidates[0];
+        if (tokens.slice(1).some(token =>
+          candidatesWithFeature(token.candidates, "form", "imperative")
+            .some(candidate => candidate.partOfSpeech === "verb"))) return null;
         const lexical = await morphologyEngine.getLexicalEntry(verb.lemma, "verb");
         const descriptor = lexical?.agentAction;
         if (!descriptor || !["navigate", "save_location"].includes(descriptor.action)) return null;

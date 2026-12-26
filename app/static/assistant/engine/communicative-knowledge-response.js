@@ -449,7 +449,9 @@
         const unverified = answer.unverified === true
           || answer.epistemicStatus === "unverified"
           || answer.epistemicStatus === "unknown"
-          || answer.epistemicStatus === "unverified-dialogue-claim";
+          || answer.epistemicStatus === "unverified-dialogue-claim"
+          || (answerPlan.type === "unverified-entry"
+            && result?.entry?.verification?.status !== "verified");
         const epistemicCounts = claims.reduce((counts, claim) => {
           const status = claim.epistemicStatus || "unknown";
           counts[status] = (counts[status] || 0) + 1;

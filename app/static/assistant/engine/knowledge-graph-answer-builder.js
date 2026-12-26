@@ -48,10 +48,16 @@
             if (!selectedGroup) return null;
         
             let relationRegistry = null;
+            const relationSemanticsStartedAt = typeof context.monotonicNow === "function"
+              ? context.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             try {
               relationRegistry = await loadRelationSemantics();
             } catch (error) {
               reportWarning("[Knowcraft assistant] Relation semantics unavailable:", error);
+            } finally {
+              if (typeof context.recordStageTiming === "function") {
+                context.recordStageTiming("relationSemanticsLoad", relationSemanticsStartedAt);
+              }
             }
             // Verification status does not decide whether remembered material
             // can participate in retrieval or answer construction.

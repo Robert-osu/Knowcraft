@@ -275,6 +275,7 @@
         retrievalSource: "knowledge-service"
       });
 
+      root.__lastEmbeddingDiagnostics = null;
       const searchStartedAt = monotonicNow();
       const result = await root.knowledgeService.findAnswer(correctedText, knowledge, {
         liveWorldRequested,

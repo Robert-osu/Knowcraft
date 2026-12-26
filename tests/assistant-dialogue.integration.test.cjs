@@ -134,9 +134,14 @@ test("Комплекс проводит последовательный диа�
   assert.ok(engineScripts.includes("morphology-lexicon.js"));
   for (const filename of engineScripts) {
     const fullPath = path.join(projectRoot, "app", "static", "assistant", "engine", filename);
-    vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {
-      filename: "assistant/engine/" + filename
-    });
+    try {
+      vm.runInNewContext(fs.readFileSync(fullPath, "utf8"), context, {
+        filename: "assistant/engine/" + filename
+      });
+    } catch (error) {
+      error.message = "Failed to load assistant engine module " + filename + ": " + error.message;
+      throw error;
+    }
   }
 
   vm.runInNewContext(

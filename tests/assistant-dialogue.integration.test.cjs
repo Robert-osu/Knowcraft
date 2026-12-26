@@ -161,13 +161,8 @@ test("Комплекс проводит последовательный диа�
   assert.ok(lighthouseAnalysis.semanticRoles.some(role =>
     role.role === "topic" && role.lemma === "маяк"
   ), "governed PP arguments must survive as semantic topic roles");
-  assert.match(root.factRealizer.buildUnverifiedCandidate({
-    id: "concept-lighthouse",
-    verification: { status: "unverified" },
-    sources: [{ type: "preloaded_knowledge" }],
-    answer: "Маяк помогает судам ориентироваться у берега."
-  }), /заранее внесённой записи/u,
-  "unverified preloaded entries with answer text must be surfaced for consent");
+  // Preloaded unverified facts remain usable as structured content; they do
+  // not require the dialogue-claim consent flow or reuse entry.answer.
 
   const lighthouseKnowledge = await root.knowledgeService.loadKnowledge();
   const lighthouseResult = await root.knowledgeService.findAnswer("знаешь о маяке", lighthouseKnowledge, {

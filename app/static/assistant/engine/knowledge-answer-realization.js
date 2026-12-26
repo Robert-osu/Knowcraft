@@ -97,7 +97,7 @@
                   || !hypothesis.basisFactIds.every(id => provenance.includes(id))
                   || (hypothesis.ruleFactId && (
                     !hypothesis.ruleFactVerified
-                    || hypothesis.ruleFactSource?.channel !== "preloaded-knowledge"
+                    || hypothesis.ruleFactSource?.channel !== "preloaded_knowledge"
                     || hypothesis.ruleFactSource?.id !== hypothesis.ruleFactId
                     || !provenance.includes(hypothesis.ruleFactId)
                     || !hypothesis.basisFactIds.includes(hypothesis.ruleFactId)))

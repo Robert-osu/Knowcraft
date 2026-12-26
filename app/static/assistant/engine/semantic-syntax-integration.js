@@ -6,7 +6,7 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createSemanticSyntaxIntegration({morphologyEngine,resolveContextualParseAlternatives,normalizeCoreRoleAssignment}={}) {
+  function createSemanticSyntaxIntegration({morphologyEngine,russianGrammar,resolveContextualParseAlternatives,normalizeCoreRoleAssignment}={}) {
     if (!morphologyEngine || typeof morphologyEngine.getLexicalEntry !== "function"
       || typeof resolveContextualParseAlternatives !== "function"
       || typeof normalizeCoreRoleAssignment !== "function") throw new Error("Semantic syntax integration dependencies are incomplete.");
@@ -58,11 +58,13 @@
             role && role.lemma === predicateRoles[0]?.lemma
             && role.tokenStart === predicateRoles[0]?.tokenStart)
             ? predicateRoles[0] : null;
-          const predicateLexical = predicateRole?.lemma
-            ? await morphologyEngine.getLexicalEntry(predicateRole.lemma, "verb")
+          const predicateValency = predicateRole?.lemma
+            && typeof russianGrammar?.getVerbValency === "function"
+            ? await russianGrammar.getVerbValency(predicateRole.lemma)
             : null;
-          const complementCases = [...new Set((predicateLexical?.valency?.complements || [])
-            .map(item => item.case).filter(Boolean))];
+          const complementCases = predicateValency?.status === "known"
+            ? [...new Set((predicateValency.complements || []).map(item => item.case).filter(Boolean))]
+            : [];
           for (const token of tokens) {
             const roleSets = bestParses.map(p => (p.roles || []).filter(r =>
               r.tokenStart >= 0 && r.tokenStart <= token.index && r.tokenEnd >= token.index

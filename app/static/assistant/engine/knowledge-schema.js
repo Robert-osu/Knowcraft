@@ -102,6 +102,7 @@
     const ontologyIndex = indexOntology(ontology);
     const entities = [];
     const facts = [];
+    const assertions = [];
     const statements = [];
     const relations = [];
     const factKeys = new Set();
@@ -156,6 +157,7 @@
       const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs.filter(Boolean) : [];
       const concreteRef = refs.find(id => ontologyIndex.byId.get(id)?.type === "entity")
         || refs.find(id => ontologyIndex.byId.has(id)) || entry.id;
+      assertions.push(...assertionsFromLegacyEntry(entry, concreteRef));
       if (entry.facts && typeof entry.facts === "object") {
         const factEntity = {
           id: concreteRef,
@@ -275,7 +277,7 @@
       schemaVersion: 2,
       language: knowledge?.language || ontology?.language || "ru",
       entities, concepts: ontologyIndex.concepts.map(clone),
-      facts, statements, relations,
+      assertions, facts, statements, relations,
       ontologyVersion: ontology?.version ?? null
     };
   }
@@ -543,6 +545,142 @@
 
   function isPlainObject(value) {
     return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  }
+
+
+  function typedValue(value, metadata = null, unit = null) {
+    let result;
+    if (typeof value === "boolean") result = { type: "boolean", value };
+    else if (typeof value === "number" && Number.isFinite(value)) {
+      result = unit ? { type: "measurement", value, unit: String(unit) } : { type: "number", value };
+    } else if (typeof value === "string") result = { type: "string", value };
+    else result = { type: "string", value: JSON.stringify(value) };
+    if (metadata !== null && metadata !== undefined) result.metadata = clone(metadata);
+    return result;
+  }
+
+  function legacyObjectValue(value) {
+    const source = isPlainObject(value) ? clone(value) : { value: clone(value) };
+    const typeMap = { entity: "entity_ref", person: "entity_ref", concept: "concept_ref", action: "action_ref", event: "event_ref" };
+    const referenceType = typeMap[source.type];
+    if (referenceType && typeof source.id === "string" && source.id.trim()) {
+      return { type: referenceType, id: source.id, metadata: source };
+    }
+    const phrase = Array.isArray(source.phrase)
+      ? source.phrase.map(item => item?.lemma || "").filter(Boolean).join(" ")
+      : [source.head?.lemma, ...(source.modifiers || []).map(item => item?.lemma)].filter(Boolean).join(" ");
+    return { type: "string", value: phrase || source.name || source.lemma || source.type || JSON.stringify(source), metadata: source };
+  }
+
+  function assertionSource(entry, recordId, rawRecord = null) {
+    const status = normalizeStatus(entry.verification?.status);
+    const channel = entry.provenance?.channel || entry.source?.channel || "preloaded_knowledge";
+    const recordedAt = entry.recordedAt || entry.updatedAt || entry.createdAt || "1970-01-01T00:00:00.000Z";
+    return {
+      channel: PROVENANCE_CHANNELS.has(channel) ? channel : "preloaded_knowledge",
+      sourceId: String(recordId || entry.id || "knowledge-base"),
+      author: String(entry.author || entry.source?.author || "knowledge-base"),
+      recordedAt,
+      method: String(entry.provenance?.method || "legacy-knowledge-base-import"),
+      messageId: null,
+      details: {
+        entryId: entry.id || null,
+        verification: clone(entry.verification || { status }),
+        timestampStatus: entry.recordedAt || entry.updatedAt || entry.createdAt ? "provided" : "not_recorded",
+        sources: clone(entry.sources || []),
+        record: rawRecord === null ? undefined : clone(rawRecord)
+      }
+    };
+  }
+
+  function createAssertion(input, ontology = null) {
+    const assertion = {
+      schema: ASSERTION_SCHEMA, version: 1,
+      id: String(input.id || ""), logicalKey: String(input.logicalKey || input.id || ""),
+      kind: input.kind || "attribute",
+      predicate: { id: String(input.predicate?.id || input.predicate || "") },
+      arguments: clone(input.arguments || []),
+      epistemic: {
+        status: input.epistemic?.status || "unverified",
+        confidence: input.epistemic?.confidence ?? null,
+        scope: String(input.epistemic?.scope || "record-level")
+      },
+      provenance: clone(input.provenance || {}),
+      context: clone(input.context || []),
+      evidenceIds: clone(input.evidenceIds || []),
+      derivationId: input.derivationId ?? null
+    };
+    if (input.validity !== undefined) assertion.validity = clone(input.validity);
+    const validation = validateAssertion(assertion, ontology);
+    if (!validation.valid) {
+      const error = new TypeError("Invalid Assertion v1: " + validation.errors.join("; "));
+      error.validation = validation;
+      throw error;
+    }
+    return assertion;
+  }
+
+  function normalizeAssertion(assertion, ontology = null) {
+    if (!isPlainObject(assertion)) throw new TypeError("Assertion must be an object.");
+    return createAssertion(assertion, ontology);
+  }
+
+  function assertionFromLegacyAtomicFact(entry, atomicFact) {
+    if (!atomicFact || !isPlainObject(atomicFact.subject) || !atomicFact.predicate || atomicFact.object === undefined) return null;
+    const id = String(atomicFact.id || (entry.id + ":atomic:" + atomicFact.predicate));
+    return createAssertion({
+      id: entry.id + ":assertion:" + id,
+      logicalKey: "knowledge-base:" + entry.id + ":atomic:" + id,
+      kind: "relation",
+      predicate: { id: String(atomicFact.predicate) },
+      arguments: [
+        { role: "subject", value: { type: "entity_ref", id: String(atomicFact.subject.id || entry.id), metadata: clone(atomicFact.subject) } },
+        { role: "object", value: legacyObjectValue(atomicFact.object) }
+      ],
+      epistemic: { status: normalizeStatus(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") },
+      provenance: assertionSource(entry, id, atomicFact),
+      context: [], evidenceIds: [], derivationId: null
+    });
+  }
+
+  function assertionsFromLegacyEntry(entry, entityId) {
+    const assertions = [];
+    const epistemic = { status: normalizeStatus(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") };
+    const facts = entry.facts || {};
+    for (const [key, value] of Object.entries(facts.properties || {})) {
+      if (!["string", "number", "boolean"].includes(typeof value) && value !== null) continue;
+      assertions.push(createAssertion({
+        id: entry.id + ":assertion:property:" + key,
+        logicalKey: "knowledge-base:" + entry.id + ":property:" + key,
+        kind: "attribute", predicate: { id: "property." + key },
+        arguments: [
+          { role: "subject", value: { type: "entity_ref", id: entityId } },
+          { role: "value", value: typedValue(value, { key, label: key }) }
+        ],
+        epistemic, provenance: assertionSource(entry, entry.id + ":property:" + key),
+        context: [], evidenceIds: [], derivationId: null
+      }));
+    }
+    for (const [key, record] of Object.entries(facts.numericProperties || {})) {
+      if (!record || typeof record.value !== "number" || !Number.isFinite(record.value)) continue;
+      assertions.push(createAssertion({
+        id: entry.id + ":assertion:numeric:" + key,
+        logicalKey: "knowledge-base:" + entry.id + ":numeric:" + key,
+        kind: record.unit ? "measurement" : "attribute",
+        predicate: { id: "property." + key },
+        arguments: [
+          { role: "subject", value: { type: "entity_ref", id: entityId } },
+          { role: "value", value: typedValue(record.value, { key, label: record.label || key, aliases: record.aliases || [] }, record.unit) }
+        ],
+        epistemic, provenance: assertionSource(entry, entry.id + ":numeric:" + key, record),
+        context: [], evidenceIds: [], derivationId: null
+      }));
+    }
+    for (const atomicFact of Array.isArray(entry.atomicFacts) ? entry.atomicFacts : []) {
+      const assertion = assertionFromLegacyAtomicFact(entry, atomicFact);
+      if (assertion) assertions.push(assertion);
+    }
+    return assertions;
   }
 
   function validateTypedValue(value, path, errors) {
@@ -822,7 +960,7 @@
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
     getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
-    validateAssertion, validateOntology,
+    createAssertion, normalizeAssertion, validateAssertion, validateOntology,
     assertionSchema: ASSERTION_SCHEMA, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });

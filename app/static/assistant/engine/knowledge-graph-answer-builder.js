@@ -196,7 +196,7 @@
               return {
                 entry: null,
                 knowledgeAnswer: {
-                  text: "В сохранённых источниках есть такие сведения (их достоверность отдельно не установлена): " + partialClauses.join(" "),
+                  text: partialClauses.join(" "),
                   generated: true,
                   generationMethod: "graph-grounded-partial-answer",
                   questionType: questionIntent?.id || "partial-knowledge",
@@ -397,9 +397,7 @@
             const selectedHypotheses = selectedHypothesisGroup.slice(0, 3);
             const hypothesisBasisIds = [...new Set(selectedHypotheses.flatMap(item => item.basisFactIds))];
             const sourceAnswerText = clauses.join(" ");
-            const epistemicPrefix = allSelectedFactsVerified ? ""
-              : "В сохранённых источниках есть такие сведения (их достоверность отдельно не установлена): ";
-            const verifiedAnswerText = logicalComposition?.text || (sourceAnswerText ? epistemicPrefix + sourceAnswerText : "");
+            const realizedFactText = logicalComposition?.text || sourceAnswerText;
             const competingAlternatives = selectedHypotheses.length > 1 && distinctConclusions.size > 1;
             const verificationPlan = buildHypothesisVerificationPlan(selectedHypotheses);
             const hypothesisText = selectedHypotheses.length
@@ -422,7 +420,7 @@
                   + verificationPlan.followUpQuestions[0]
                   : "")
               : "";
-            const answerText = [verifiedAnswerText, hypothesisText].filter(Boolean).join(" ");
+            const answerText = [realizedFactText, hypothesisText].filter(Boolean).join(" ");
             const answerProvenance = [...new Set([
               ...(logicalComposition?.factProvenance || uniqueFacts.map(fact => fact.id)),
               ...hypothesisBasisIds

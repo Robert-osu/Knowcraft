@@ -125,7 +125,10 @@
           parseQuestionLogic,countLogicAtoms,resolveQuestionLogic,collectProofFactIds,
           retrieveFormulaCandidates,realizeLogicAtom,applyVerifiedRulesToRetrievedFacts,
           buildFactAnswer,buildTopicSuggestions,buildConceptComparison,validateGeneratedAnswer,
-          buildGraphCandidateAnswer,retrieveGraphCandidates,buildArgumentationMap,assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
+          buildGraphCandidateAnswer,retrieveGraphCandidates,buildArgumentationMap,assessKnowledgeEvidence,reportDegraded,loadRelationSemantics,
+          getEntryReadModel: (knowledge, entry) => root.knowledgeSchema?.getEntryReadModel(
+            knowledge?.registry || root.knowledgeSchema?.buildRegistry(knowledge, knowledge?.ontology), entry
+          )
         },
         fetcher: (...args) => fetch(...args),
         clearFactReliabilityCache,

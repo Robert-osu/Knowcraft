@@ -73,7 +73,7 @@
     // after realization.
     const deferredConflicts = answer.answerPlan?.type === "conflicting-evidence"
       && answer.answerPlan?.deferredRealization === true
-      && epistemic.validConflictCount > 0;
+      && Array.isArray(answer.answerPlan?.conflicts) && answer.answerPlan.conflicts.length > 0;
     if (evidence.decision !== "answer" && deferredConflicts) {
       return attachContentPlan({
         decision: "realize",
@@ -87,7 +87,7 @@
 
     const deferredHypotheses = answer.answerPlan?.type === "grounded-hypotheses"
       && answer.answerPlan?.deferredRealization === true
-      && epistemic.validHypothesisCount > 0;
+      && Array.isArray(answer.answerPlan?.hypotheses) && answer.answerPlan.hypotheses.length > 0;
     if (evidence.decision !== "answer" && deferredHypotheses) {
       return attachContentPlan({
         decision: "realize",

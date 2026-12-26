@@ -213,15 +213,24 @@
               const expectedThoughtFactIds = [...new Set(thoughtParts.flatMap(part =>
                 Array.isArray(part.factIds) ? part.factIds : []
               ))];
+              const verifiedThought = communicativePlan.grounding?.status === "verified"
+                && communicativePlan.contextPolicy?.mayPresentAsFact === true
+                && thoughtParts.every(part => part.epistemicStatus === "verified");
+              const qualifiedStatuses = new Set([
+                "verified", "supported", "attributed", "unverified", "unknown",
+                "hypothesis", "derived", "inferred", "observed"
+              ]);
+              const qualifiedThought = communicativePlan.grounding?.status !== "verified"
+                && communicativePlan.contextPolicy?.mayPresentAsFact === false
+                && communicativePlan.contextPolicy?.requiresUncertaintyFraming === true
+                && thoughtParts.every(part => qualifiedStatuses.has(part.epistemicStatus));
               if (thought?.status === "fact-grounded"
                 && thoughtParts.length > 0
                 && discourseSegments.length === thoughtParts.length
                 && expectedThoughtFactIds.length > 0
                 && expectedThoughtFactIds.every(id =>
                   communicativePlan.grounding?.factIds?.includes(id))
-                && communicativePlan.grounding?.status === "verified"
-                && communicativePlan.contextPolicy?.mayPresentAsFact === true
-                && thoughtParts.every(part => part.epistemicStatus === "verified")) {
+                && (verifiedThought || qualifiedThought)) {
                 const independentFactPlan = {
                   ...communicativePlan,
                   content: {
@@ -241,11 +250,14 @@
                     ...independentRealization,
                     generationMethod: "post-plan-gf-rgl-independent-thought-realization",
                     questionType: answer.questionType || "logical-proof",
+                    epistemicStatus: communicativePlan.content?.epistemicStatus || "unknown",
                     factProvenance: expectedThoughtFactIds,
                     answerPlan: { ...plan, deferredRealization: false },
                     validation: {
-                      status: "verified",
-                      reason: "independent-verified-facts-realized-without-asserting-unproven-logical-relations",
+                      status: verifiedThought ? "verified" : "typed-syntax-realized",
+                      reason: verifiedThought
+                        ? "independent-verified-facts-realized-without-asserting-unproven-logical-relations"
+                        : "independent-qualified-facts-realized-with-explicit-epistemic-framing",
                       checkedAssertions: expectedThoughtFactIds.length
                     }
                   };

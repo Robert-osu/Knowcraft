@@ -496,6 +496,54 @@ test("Комплекс проводит последовательный диа�
 
 
 
+  const propertyEntry = {
+    id: "unverified-property-entry",
+    verification: { status: "unverified" },
+    facts: {
+      name: "Knowcraft",
+      subject: "Knowcraft",
+      properties: { purpose: "обучение и развитие через практику" },
+      propertyMetadata: {
+        purpose: { label: "Назначение", aliases: ["для чего нужен проект", "назначение проекта"] }
+      }
+    }
+  };
+  const propertyQuestion = {
+    source: { text: "Для чего нужен проект?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const propertyAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [propertyEntry.id],
+    answerPlan: {
+      type: "unverified-entry",
+      deferredRealization: true,
+      sourceEntryId: propertyEntry.id
+    },
+    validation: { status: "unverified" },
+    epistemicStatus: "unverified"
+  };
+  const propertyContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    propertyQuestion, {}, { entry: propertyEntry, knowledgeAnswer: propertyAnswer }
+  );
+  assert.equal(propertyContentPlan.content.answerPlanType, "structured-entry-property");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(propertyContentPlan.content.selectedFactIds)),
+    ["unverified-property-entry:properties:purpose"]
+  );
+  const propertyRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: propertyEntry, knowledgeAnswer: propertyAnswer
+  }, "Для чего нужен проект?", { entries: [propertyEntry] }, propertyContentPlan);
+  assert.equal(propertyRealization?.epistemicStatus, "unverified");
+  assert.equal(propertyRealization?.validation.status, "unverified");
+  assert.equal(propertyRealization?.generationMethod,
+    "post-plan-gf-rgl-unverified-entry-fact-realization");
+  assert.match(propertyRealization?.text || "", /Назначение/u);
+  assert.match(propertyRealization?.text || "", /обучение и развитие через практику/u);
+  assert.equal(root.knowledgeService.isAuthorizedRealizedUtterance(propertyRealization), true);
+
   const countEntry = {
     id: "crystal-count-entry",
     verification: { status: "verified" },

@@ -60,12 +60,14 @@
             tokenEnd: end,
             grammaticalCase: raw.grammaticalCase || reading?.features?.case || null,
             surface: head?.surface || null,
-            sourceSpan: head?.span ? { ...head.span } : null
+            sourceSpan: head?.span ? { ...head.span } : null,
+            ...(Number.isInteger(raw.predicateTokenStart) ? { predicateTokenStart: raw.predicateTokenStart } : {}),
+            ...(raw.predicateLemma ? { predicateLemma: String(raw.predicateLemma).toLocaleLowerCase("ru").replace(/ё/g, "е") } : {})
           });
         }
         const unique = new Map();
         for (const role of roles) {
-          const key = role.role + ":" + role.tokenStart + ":" + role.tokenEnd;
+          const key = role.role + ":" + role.tokenStart + ":" + role.tokenEnd + ":" + (role.predicateTokenStart ?? "");
           if (!unique.has(key)) unique.set(key, role);
         }
         const roleOrder = ["subject", "predicate", "object", "topic", "location", "source", "goal",
@@ -77,11 +79,20 @@
       }
     
       function coreRoleSignature(roles) {
-        const byRole = new Map((roles || []).map(role => [role.role, role]));
-        if (!["subject", "predicate", "object"].every(role => byRole.get(role)?.lemma)) return null;
-        return JSON.stringify(["subject", "predicate", "object"].map(role => ({
-          role, lemma: byRole.get(role).lemma
-        })));
+        const subjects = (roles || []).filter(role => role.role === "subject" && role.lemma)
+          .map(role => ({ lemma: role.lemma, tokenStart: role.tokenStart }));
+        const predicates = (roles || []).filter(role => role.role === "predicate" && role.lemma)
+          .map(role => ({ lemma: role.lemma, tokenStart: role.tokenStart }))
+          .sort((left, right) => left.tokenStart - right.tokenStart);
+        const argumentsList = (roles || []).filter(role =>
+          ["object", "location", "source", "goal", "recipient", "instrument", "manner", "cause", "agent", "theme"].includes(role.role)
+          && role.lemma
+        ).map(role => ({
+          role: role.role, lemma: role.lemma, tokenStart: role.tokenStart,
+          predicateTokenStart: role.predicateTokenStart ?? null
+        })).sort((left, right) => left.tokenStart - right.tokenStart || left.role.localeCompare(right.role));
+        if (!predicates.length) return null;
+        return JSON.stringify({ subjects, predicates, arguments: argumentsList });
       }
     
       async function resolveContextualParseAlternatives(parses, tokens, correctedText, context) {

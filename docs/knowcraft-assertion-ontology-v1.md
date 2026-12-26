@@ -31,7 +31,7 @@ Top-level shape:
     { "role": "value", "value": { "type": "measurement", "value": 150, "unit": "unit:cell-per-second" } }
   ],
   "epistemic": {
-    "status": "observed",
+    "status": "unverified",
     "confidence": 1,
     "scope": "current game session"
   },
@@ -53,7 +53,7 @@ Top-level shape:
 }
 ```
 
-The example's `epistemic.status` must use one of the validator's supported values below. `observed` is intentionally a provenance/method description, not an epistemic status; the canonical status for this example is `verified` only if the observation has been validated within the stated game-session scope, otherwise `unverified`. Do not treat a game observation as verified knowledge about the external world.
+The example uses `unverified`: observing a runtime value records its origin, but it does not by itself satisfy a declared verification policy. A later verification may create a new assertion revision with the same `logicalKey` and a different epistemic status. A game observation never becomes a verified claim about the external world merely because it was observed in-game.
 
 ### 2.1 Required fields
 

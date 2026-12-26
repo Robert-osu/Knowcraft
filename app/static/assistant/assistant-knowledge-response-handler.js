@@ -440,7 +440,9 @@
           });
           if (realizedResponsePlan?.decision === "answer") {
             Object.assign(responsePlan, realizedResponsePlan);
-            responsePlan.reason = "verified-content-plan-realized";
+            responsePlan.reason = realizedAnswer.epistemicStatus === "unverified"
+              ? "unverified-structured-content-realized"
+              : "structured-content-realized";
           } else {
             responsePlan.decision = "knowledge_gap";
             responsePlan.answerText = "";

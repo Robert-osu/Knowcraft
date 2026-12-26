@@ -282,7 +282,9 @@
         questionText: correctedText,
         dialogueContext: retrievalDialogueContext,
         semanticAnalysis: analysis,
-        deferRealization: true
+        deferRealization: true,
+        monotonicNow,
+        recordStageTiming
       });
       recordStageTiming("knowledgeSearchTotal", searchStartedAt);
       if (!isCurrent()) return;
@@ -428,7 +430,8 @@
         });
         const realizationStartedAt = monotonicNow();
         const realizedAnswer = await root.knowledgeService.realizePlannedAnswer(
-          result, correctedText, knowledge, communicativePlan
+          result, correctedText, knowledge, communicativePlan,
+          { monotonicNow, recordStageTiming }
         );
         recordStageTiming("postPlanRealization", realizationStartedAt);
         if (!isCurrent()) return;

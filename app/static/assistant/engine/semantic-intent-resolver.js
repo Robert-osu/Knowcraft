@@ -221,7 +221,8 @@
             args.x = x;
             args.y = y;
           } else if (argument.role === "location" || argument.role === "name") {
-            const name = String(argument.lemma || argument.value || "").trim();
+            const name = String(argument.role === "name" || argument.tokenStart !== argument.tokenEnd
+              ? argument.value : (argument.lemma || argument.value) || "").trim();
             if (!name) return null;
             args.name = name;
           }

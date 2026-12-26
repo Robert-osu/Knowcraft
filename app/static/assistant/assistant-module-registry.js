@@ -69,7 +69,7 @@
     ["semantic-lexical-construction", "engine/semantic-lexical-construction.js?v=semantic-lexical-construction-2", "semantic"],
     ["semantic-syntax-integration", "engine/semantic-syntax-integration.js?v=semantic-syntax-integration-4-per-predicate-valency", "semantic"],
     ["semantic-dialogue-intents", "engine/semantic-dialogue-intents.js?v=semantic-dialogue-intents-6-general-grammar-routing", "semantic"],
-    ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-stable-linked-turn-2", "semantic"],
+    ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-3-async-semantic-dialogue-context", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-6-coordinated-arguments", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-6-action-sequence-outcomes", "semantic"],
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-8-linked-dialogue-chain-retrieval", "dialogue"],

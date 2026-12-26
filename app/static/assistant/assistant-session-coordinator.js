@@ -482,8 +482,34 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     });
   }
 
+  let diagnosticStageTrace = [];
+  let diagnosticStageStartedAt = 0;
+
   function updateDiagnostic(values) {
-    latestDiagnostic = { ...latestDiagnostic, ...values };
+    const nextStage = typeof values?.stage === "string" ? values.stage : null;
+    const currentStage = latestDiagnostic.stage || null;
+    const now = monotonicNow();
+
+    if (nextStage && nextStage !== currentStage) {
+      if (!diagnosticStageTrace.length && currentStage) {
+        diagnosticStageTrace.push({ stage: currentStage, durationMs: null });
+        diagnosticStageStartedAt = now;
+      } else if (diagnosticStageTrace.length) {
+        diagnosticStageTrace[diagnosticStageTrace.length - 1].durationMs =
+          Math.max(0, Math.round((now - diagnosticStageStartedAt) * 100) / 100);
+      }
+      diagnosticStageTrace.push({ stage: nextStage, durationMs: null });
+      diagnosticStageStartedAt = now;
+    } else if (!diagnosticStageTrace.length && currentStage) {
+      diagnosticStageTrace.push({ stage: currentStage, durationMs: null });
+      diagnosticStageStartedAt = now;
+    }
+
+    latestDiagnostic = {
+      ...latestDiagnostic,
+      ...values,
+      stageTrace: diagnosticStageTrace.map(item => ({ ...item }))
+    };
   }
 
   const diagnosticReporter = root.createDiagnosticReporter({
@@ -538,42 +564,79 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       speechAct: analysis.discourse?.speechAct || null
     } : null;
     const failures = latest.failure || latest.semanticAnalysisError || latest.runtimeFailure || null;
-    const responseTrace = {
-      source: latest.answerSource || latest.searchMethod || null,
-      matchedEntryId: latest.matchedEntryId || null,
-      entryVerificationStatus: latest.answerEntryVerificationStatus || null,
-      decision: latest.responseDecision || null,
-      decisionReason: latest.responseDecisionReason || null,
-      epistemicStatus: latest.responseEpistemicStatus || null,
-      generationMethod: latest.answerGenerationMethod || null,
-      questionType: latest.answerQuestionType || null
+    const responseTrace = [
+      latest.answerSource || latest.searchMethod || null,
+      latest.responseDecision || null,
+      latest.responseEpistemicStatus || null,
+      latest.answerGenerationMethod || null,
+      latest.answerQuestionType || null
+    ].filter(Boolean).join(" · ") || "—";
+    const factIds = latest.factProvenance || latest.answerProvenance || [];
+    const validationStatus = latest.answerValidation?.status || null;
+    const stageLabels = {
+      received: "получено",
+      corrected: "текст исправлен",
+      "semantic-analysis-complete": "семантика построена",
+      "knowledge-retrieval": "поиск знаний",
+      "response-planned": "ответ спланирован",
+      "surface-realization": "формирование ответа",
+      "answer-generated": "ответ сформирован",
+      answered: "ответ отправлен",
+      error: "ошибка",
+      "knowledge-answer-error": "ошибка поиска ответа"
     };
-    const answerBasis = {
-      factIds: latest.factProvenance || latest.answerProvenance || [],
-      planType: latest.answerPlanType || null,
-      assertions: latest.answerAssertions || [],
-      graphEvidence: latest.answerGraphEvidence || null,
-      validation: latest.answerValidation || null
-    };
+    const trace = (Array.isArray(latest.stageTrace) ? latest.stageTrace : [])
+      .map((item, index, items) => {
+        const duration = Number.isFinite(item.durationMs)
+          ? item.durationMs
+          : index === items.length - 1
+            ? Math.max(0, Math.round((monotonicNow() - diagnosticStageStartedAt) * 100) / 100)
+            : null;
+        return (stageLabels[item.stage] || String(item.stage || "этап"))
+          + (duration == null ? "" : " " + Math.round(duration) + "мс");
+      }).join(" → ");
+    const timings = Object.entries(latest.timingsMs || {})
+      .filter(([, value]) => Number.isFinite(value))
+      .slice(0, 6)
+      .map(([name, value]) => name + " " + Math.round(value) + "мс")
+      .join(" · ");
+    const errorSummary = failures
+      ? [failures.code, failures.stage || latest.failedAtStage, failures.summary || failures.message]
+          .filter(Boolean).join(" · ") || "есть (подробности во внутренней диагностике)"
+      : "нет";
+    const warningSummary = diagnosticReporter.getWarnings().map(item =>
+      [item.code, item.stage, item.summary].filter(Boolean).join(": ")
+    ).filter(Boolean);
+    const semanticSummary = conciseAnalysis
+      ? [
+          conciseAnalysis.speechAct,
+          conciseAnalysis.syntax?.status,
+          conciseAnalysis.syntax?.category,
+          conciseAnalysis.syntax?.construction,
+          "неизвестных слов: " + String(conciseAnalysis.lexical.unknown),
+          "неоднозначных: " + String(conciseAnalysis.lexical.ambiguous)
+        ].filter(Boolean).join(" · ")
+      : "нет";
+    const answerBasis = [
+      factIds.length ? "факты: " + factIds.slice(0, 5).join(", ") : null,
+      latest.answerPlanType ? "план: " + latest.answerPlanType : null,
+      validationStatus ? "проверка: " + validationStatus : null
+    ].filter(Boolean).join(" · ") || "—";
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
-      "Этап: " + String(latest.stage || "—"),
+      "Цепочка: " + (trace || String(latest.stage || "—")),
       "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),
-      "Ошибки: " + (failures ? JSON.stringify(failures) : "нет"),
-      "Предупреждения: " + (diagnosticReporter.getWarnings().length
-        ? JSON.stringify(diagnosticReporter.getWarnings().map(item => ({
-            code: item.code, stage: item.stage, summary: item.summary,
-            technicalDetails: item.technicalDetails
-          })))
-        : "нет"),
-      "Семантический результат: " + (conciseAnalysis ? JSON.stringify(conciseAnalysis) : "нет"),
+      "Семантика: " + semanticSummary,
+      "Поиск и ответ: " + responseTrace,
+      "Основания: " + answerBasis,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
-      "Маршрут ответа: " + JSON.stringify(responseTrace),
-      "Основания ответа: " + JSON.stringify(answerBasis),
+      "Ошибки: " + errorSummary,
+      "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
+      timings ? "Замеры: " + timings : null,
       "Время обработки: " + String(latest.totalElapsedMs ?? "—") + " мс"
-    ].join("\n");
+    ].filter(Boolean).join("\n");
   };
 
   function respond(text, options = {}) {
@@ -729,7 +792,14 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     recordDiagnosticTurn,
     diagnostics: {
       get latestDiagnostic() { return latestDiagnostic; },
-      set latestDiagnostic(value) { latestDiagnostic = value; },
+      set latestDiagnostic(value) {
+        latestDiagnostic = value || {};
+        diagnosticStageTrace = latestDiagnostic.stage
+          ? [{ stage: latestDiagnostic.stage, durationMs: null }]
+          : [];
+        diagnosticStageStartedAt = monotonicNow();
+        latestDiagnostic.stageTrace = diagnosticStageTrace.map(item => ({ ...item }));
+      },
       get diagnosticStartedAt() { return diagnosticStartedAt; },
       set diagnosticStartedAt(value) { diagnosticStartedAt = value; },
       get handlerInvocation() { return handlerInvocation; },

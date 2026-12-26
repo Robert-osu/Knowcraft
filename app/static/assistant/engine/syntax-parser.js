@@ -203,7 +203,7 @@
 
   // Parse a nominal answer using the same GF/RGL-backed NP builder as sentences.
   // Accept only a complete NP, optionally preceded by a licensed preposition.
-  async function parseNominalFragment(tokens) {
+  async function parseNominalFragment(tokens, options = {}) {
     if (!Array.isArray(tokens) || !tokens.length) return [];
     const grammar = root.russianGrammar, morphology = root.morphologyEngine;
     if (!grammar || !morphology) return [];
@@ -212,11 +212,18 @@
     const results = [];
     for (const np of phrases) {
       if (np.end !== tokens.length - 1 || np.relativePronoun || !np.tree?.cn?.head) continue;
-      let prep = null;
+      let prep = options.sharedPreposition || null;
       if (np.start !== 0) {
         const match = grammar.matchPrepositionBefore(tokens, np.start, np.grammaticalCase, null);
         if (!match || match.start !== 0) continue;
+        if (prep && normalize(prep) !== normalize(match.text)) continue;
         prep = match.text;
+      }
+      let ppTree = null;
+      if (prep) {
+        const preposition = grammar.mkPrep(prep, np.grammaticalCase);
+        ppTree = preposition && grammar.mkPP(preposition, np.tree);
+        if (!ppTree) continue;
       }
       const head = tokens[np.headIndex];
       const lemma = np.tree.cn.head.lemma;
@@ -226,7 +233,7 @@
       results.push({
         token: head, candidate, grammaticalCase: np.grammaticalCase,
         phrase: {
-          preposition: prep, tree: np.tree,
+          preposition: prep, tree: np.tree, ppTree,
           sourceSpan: tokens[0].span && tokens[tokens.length - 1].span
             ? { start: tokens[0].span.start, end: tokens[tokens.length - 1].span.end } : null
         }

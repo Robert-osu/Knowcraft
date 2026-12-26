@@ -538,6 +538,23 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       speechAct: analysis.discourse?.speechAct || null
     } : null;
     const failures = latest.failure || latest.semanticAnalysisError || latest.runtimeFailure || null;
+    const responseTrace = {
+      source: latest.answerSource || latest.searchMethod || null,
+      matchedEntryId: latest.matchedEntryId || null,
+      entryVerificationStatus: latest.answerEntryVerificationStatus || null,
+      decision: latest.responseDecision || null,
+      decisionReason: latest.responseDecisionReason || null,
+      epistemicStatus: latest.responseEpistemicStatus || null,
+      generationMethod: latest.answerGenerationMethod || null,
+      questionType: latest.answerQuestionType || null
+    };
+    const answerBasis = {
+      factIds: latest.factProvenance || latest.answerProvenance || [],
+      planType: latest.answerPlanType || null,
+      assertions: latest.answerAssertions || [],
+      graphEvidence: latest.answerGraphEvidence || null,
+      validation: latest.answerValidation || null
+    };
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
@@ -552,6 +569,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
           })))
         : "нет"),
       "Семантический результат: " + (conciseAnalysis ? JSON.stringify(conciseAnalysis) : "нет"),
+      "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
+      "Маршрут ответа: " + JSON.stringify(responseTrace),
+      "Основания ответа: " + JSON.stringify(answerBasis),
       "Время обработки: " + String(latest.totalElapsedMs ?? "—") + " мс"
     ].join("\n");
   };

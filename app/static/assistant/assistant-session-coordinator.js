@@ -447,7 +447,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const skillNames = Array.isArray(skills) ? skills.map(skill => String(skill.name || skill.id)) : [];
     const skillEntry = String(entry.id || "").startsWith("skill-");
     const matchedSkill = skillEntry
-      ? skillNames.find(name => entry.questions?.some(question => question.includes(name))) || entry.answer?.split(".")[0]
+      ? skillNames.find(name => entry.questions?.some(question => question.includes(name))) || null
       : null;
     root.conversationMemory?.setKnowledgeContext?.({
       entryId: entry.id,

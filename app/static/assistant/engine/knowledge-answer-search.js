@@ -15,7 +15,6 @@
       ||typeof services.resolveQuestionLogic!=="function"
       ||typeof services.collectProofFactIds!=="function"
       ||typeof services.retrieveFormulaCandidates!=="function"
-      ||typeof services.realizeLogicAtom!=="function"
       ||typeof services.applyVerifiedRulesToRetrievedFacts!=="function"
       ||typeof services.buildFactAnswer!=="function"
       ||typeof services.buildTopicSuggestions!=="function"
@@ -34,7 +33,7 @@
     }
     const {
       parseQuestionLogic,countLogicAtoms,resolveQuestionLogic,collectProofFactIds,
-      retrieveFormulaCandidates,realizeLogicAtom,applyVerifiedRulesToRetrievedFacts,
+      retrieveFormulaCandidates,applyVerifiedRulesToRetrievedFacts,
       buildFactAnswer,buildTopicSuggestions,buildConceptComparison,validateGeneratedAnswer,
       buildGraphCandidateAnswer,retrieveGraphCandidates,buildArgumentationMap,
       assessKnowledgeEvidence,reportDegraded,loadRelationSemantics

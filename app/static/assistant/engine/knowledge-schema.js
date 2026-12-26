@@ -286,13 +286,15 @@
       });
     }
 
+    const canonicalOntology = ontology ? adaptLegacyOntology(ontology) : null;
     return {
       schema: "knowcraft.knowledge",
       schemaVersion: 2,
       language: knowledge?.language || ontology?.language || "ru",
       entities, concepts: ontologyIndex.concepts.map(clone),
       assertions, facts, statements, relations,
-      ontologyVersion: ontology?.version ?? null
+      ontologyVersion: ontology?.version ?? null,
+      canonicalOntology
     };
   }
 

@@ -147,14 +147,27 @@
   async function submitSemanticClaims(message) {
     const provenance = message?.source?.provenance || {};
     const meaning = message?.meaning || {};
-    const claims = Array.isArray(meaning.claims) ? meaning.claims : [];
+    // Only explicitly represented assertion acts may enter the separate
+    // attributed-dialogue claim queue. Questions, commands, assumptions,
+    // conditionals and unresolved acts remain in SemanticMessage.dialogue.acts.
+    const acts = Array.isArray(message?.dialogue?.acts) ? message.dialogue.acts : [];
+    const claims = acts.filter(act => act?.type === "assertion" && act.proposition?.complete)
+      .map(act => ({
+        ...act.proposition,
+        id: act.id,
+        kind: "semantic-relation",
+        speechAct: "assertion",
+        assertion: true,
+        evidence: { text: act.text, start: 0, end: act.text.length },
+        provenance: act.provenance
+      }));
     const mentionById = new Map();
     for (const mention of [...(meaning.entities || []), ...(meaning.concepts || [])]) {
       if (mention?.conceptId && mention.surface) mentionById.set(mention.conceptId, mention.surface);
     }
-    // Questions and directives are excluded by the semantic builder. A
-    // declarative claim may carry canonical terms directly; concept IDs are
-    // optional because dialogue can introduce concepts not yet in the ontology.
+    // This is an attributed dialogue-claim queue, not the canonical knowledge
+    // store. Only complete assertion acts are submitted; other dialogue acts
+    // remain persisted in the SemanticMessage without being promoted.
     const eligibleClaims = claims.map(claim => ({
       ...claim,
       resolvedSubject: String(claim?.subject || mentionById.get(claim?.subjectConceptId) || "").trim(),

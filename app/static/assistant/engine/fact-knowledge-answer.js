@@ -87,7 +87,8 @@
         if (entry?.verification?.status !== "verified" || !Array.isArray(entry.atomicFacts)) return null;
         const q = normalize(question);
         const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель)/u.test(q);
-        if (!creatorQuestion && !/(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|ты помогаешь|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|твое имя|как тебя зовут|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q)) return null;
+        const assistantPurposeQuestion = /(?:для чего ты (?:создан|создана|создано|созданы|создал|создала)|зачем ты (?:создан|создана|создано|созданы|создал|создала)|с какой целью ты (?:создан|создана|создано|созданы)|какова цель твоего создания|каково твое назначение)/u.test(q);
+        if (!creatorQuestion && !assistantPurposeQuestion && !/(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|ты помогаешь|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|твое имя|как тебя зовут|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q)) return null;
         const candidateFacts = entry.atomicFacts.filter(fact =>
           fact && typeof fact.predicate === "string" && fact.subject && fact.object);
         if (!candidateFacts.length) return null;
@@ -116,8 +117,8 @@
             validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
           };
         }
-        const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
-        const helpQuestion = /(?:что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача)/u.test(q);
+        const typeQuestion = assistantPurposeQuestion || /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
+        const helpQuestion = assistantPurposeQuestion || /(?:что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача)/u.test(q);
         const typeFact = creatorQuestion || !typeQuestion ? null : facts.find(fact => fact.predicate === "is_a");
         const membership = creatorQuestion ? null : facts.find(fact => fact.predicate === "belongs_to");
         const helpFacts = creatorQuestion || !helpQuestion ? [] : facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");

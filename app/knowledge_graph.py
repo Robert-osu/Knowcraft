@@ -961,7 +961,7 @@ def serialize_node(node: GraphNode) -> dict[str, Any]:
 
 
 def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
-    """Build the canonical assertion view; GraphFact remains its SQLite persistence adapter."""
+    """Build a knowcraft.assertion v1 document from the legacy SQLite adapter."""
     value = load_json(fact.value_json)
     provenance = load_json(fact.source_json, {})
     channel = provenance.get("channel") or {
@@ -975,33 +975,78 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
     }.get(provenance.get("type"), "preloaded_knowledge")
     if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
         channel = "preloaded_knowledge"
-    arguments = [{"role": "subject", "value": {"type": "node_ref", "id": fact.subject_id}}]
+
+    arguments = [{"role": "subject", "value": {"type": "entity_ref", "id": fact.subject_id}}]
     if isinstance(value, dict) and value.get("object_node_id"):
-        arguments.append({"role": "object", "value": {"type": "node_ref", "id": str(value["object_node_id"])}})
+        arguments.append({
+            "role": "object",
+            "value": {"type": "entity_ref", "id": str(value["object_node_id"])},
+        })
         kind = "relation"
     else:
-        if isinstance(value, bool):
-            typed = {"type": "boolean", "value": value}
-        elif isinstance(value, (int, float)) and not isinstance(value, bool):
-            typed = {"type": "number", "value": value}
-        elif isinstance(value, str):
-            typed = {"type": "string", "value": value}
+        scalar = value
+        unit = None
+        if isinstance(value, dict) and "value" in value:
+            scalar = value.get("value")
+            unit = value.get("unit")
+        if isinstance(scalar, bool):
+            typed = {"type": "boolean", "value": scalar}
+        elif isinstance(scalar, (int, float)) and not isinstance(scalar, bool):
+            if isinstance(unit, str) and unit.strip():
+                typed = {"type": "measurement", "value": scalar, "unit": unit}
+                kind = "measurement"
+            else:
+                typed = {"type": "number", "value": scalar}
+        elif isinstance(scalar, str):
+            typed = {"type": "string", "value": scalar}
         else:
-            typed = {"type": "structured_value", "value": value}
+            typed = {"type": "string", "value": dump_json(value), "encoding": "json"}
         arguments.append({"role": "value", "value": typed})
-        kind = "proposition"
-    return {
-        "schema": "knowcraft.assertion", "version": 1, "id": fact.id,
-        "logicalKey": fact.logical_key, "kind": kind,
-        "predicate": {"id": fact.predicate}, "arguments": arguments,
-        "epistemic": {"status": fact.status, "confidence": fact.confidence},
-        "provenance": {"channel": channel, "source": provenance},
-        "context": load_json(fact.context_json, {}), "evidenceIds": [],
-        "derivationId": None,
-        "temporal": {"recordedAt": fact.recorded_at, "validFrom": fact.valid_from,
-                     "validTo": fact.valid_to, "supersedesId": fact.supersedes_id},
-    }
+        if "kind" not in locals() or kind != "measurement":
+            kind = "attribute" if isinstance(scalar, (str, int, float, bool)) else "statement"
 
+    existing = load_json(fact.assertion_json, {}) if fact.assertion_json else {}
+    context_value = load_json(fact.context_json, {})
+    context = []
+    if context_value:
+        context.append({
+            "kind": "domain",
+            "value": {"type": "string", "value": dump_json(context_value), "encoding": "json"},
+        })
+    source_id = str(
+        provenance.get("atomic_fact_id") or provenance.get("entry_id")
+        or provenance.get("turn_id") or provenance.get("turnId") or fact.logical_key
+    )
+    author = str(provenance.get("speaker") or provenance.get("author")
+                 or provenance.get("actor") or "system")
+    method = str(provenance.get("method") or provenance.get("type") or "legacy-import")
+    return {
+        "schema": "knowcraft.assertion",
+        "version": 1,
+        "id": fact.id,
+        "logicalKey": fact.logical_key,
+        "kind": kind,
+        "predicate": {"id": fact.predicate},
+        "arguments": arguments,
+        "epistemic": {
+            "status": fact.status,
+            "confidence": fact.confidence,
+            "scope": str(provenance.get("verification_scope") or "record-level"),
+        },
+        "provenance": {
+            "channel": channel,
+            "sourceId": source_id,
+            "author": author,
+            "recordedAt": fact.recorded_at,
+            "method": method,
+            "messageId": provenance.get("turn_id") or provenance.get("turnId"),
+            "details": provenance,
+        },
+        "context": context,
+        "evidenceIds": existing.get("evidenceIds", []),
+        "derivationId": existing.get("derivationId"),
+        "validity": {"from": fact.valid_from, "to": fact.valid_to},
+    }
 
 @event.listens_for(GraphFact, "before_insert")
 @event.listens_for(GraphFact, "before_update")

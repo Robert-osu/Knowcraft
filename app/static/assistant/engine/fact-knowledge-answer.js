@@ -827,8 +827,10 @@
             reason: validation.reason,
             checkedAssertions: validation.checked
           },
-          factProvenance: selected.map(assertion => entryAssertionId(entry, assertion.factKey,
-            entry.id + ":entity-metadata:" + assertion.factKey))
+          factProvenance: selected.map(assertion => {
+            const key = assertion.factKey === "kind" ? "entity.kind" : assertion.factKey;
+            return entryAssertionId(entry, key, entry.id + ":entity-metadata:" + assertion.factKey);
+          })
         };
       }
     

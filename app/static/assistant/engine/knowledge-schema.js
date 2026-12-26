@@ -703,7 +703,7 @@
   ]);
   const EPISTEMIC_STATUSES = new Set([
     "unverified", "verified", "unknown", "disputed", "hypothesis",
-    "supported", "refuted", "conflicting", "observed"
+    "supported", "refuted", "conflicting", "observed", "attributed", "derived", "inferred", "conflicted"
   ]);
   const PROVENANCE_CHANNELS = new Set([
     "game_observation", "dialogue", "preloaded_knowledge"

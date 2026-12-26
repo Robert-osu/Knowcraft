@@ -204,7 +204,28 @@
         else verbParts.push(finiteVerb);
     
         const complementTexts = [];
-        for (let index = 0; index < vp.complements.length; index += 1) {
+        if (vp.agentAction) {
+          for (const complement of vp.complements || []) {
+            let text = null;
+            if (complement?.category === "CoordinatePair") {
+              text = [complement.preposition, complement.x, complement.y].filter(value => value != null).join(" ");
+            } else if (complement?.category === "PP") {
+              text = await grammar.realizePP(complement);
+            } else if (complement?.category === "Adv") {
+              text = await realizeAdverb(complement);
+            } else if (complement?.category === "NP") {
+              text = await grammar.realizeNP(complement, complement.grammaticalCase || "nominative");
+            } else if (complement?.category === "AgentName") {
+              const objectText = complement.objectPhrase
+                ? await grammar.realizeNP(complement.objectPhrase, complement.objectPhrase.grammaticalCase || "accusative")
+                : null;
+              const nameText = await grammar.realizeNP(complement.namePhrase, "nominative");
+              if (nameText) text = [objectText, complement.marker, nameText].filter(Boolean).join(" ");
+            }
+            if (!text) return null;
+            complementTexts.push(text);
+          }
+        } else for (let index = 0; index < vp.complements.length; index += 1) {
           const frame = vp.verb.complements[index];
           const complement = vp.complements[index];
           if (!complement) continue;

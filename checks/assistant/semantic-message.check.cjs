@@ -207,6 +207,54 @@ test("preserves every dialogue act without promoting it to a knowledge assertion
   assert.equal(semanticMessage.validate(message).valid, true);
 });
 
+test("builder emits a dialogue act for questions without creating a claim", () => {
+  const builderPath = path.join(__dirname, "..", "app", "static", "assistant", "engine", "semantic-message-builder.js");
+  vm.runInNewContext(fs.readFileSync(builderPath, "utf8"), { window });
+  const builder = window.KnowcraftAssistant.SemanticMessageBuilder.create({
+    semanticMessageFactory: semanticMessage,
+    grammarMetadata: { source: "test", adapterVersion: "1", coverageLoaded: true }
+  });
+  const result = builder.build({
+    parsedStructure: { status: "parsed" },
+    bestParses: [], syntaxRoles: [], normalizedSemanticRoles: [], parses: [],
+    contextualParseResolution: { status: "none" },
+    discourse: { speechAct: "Question", function: "request-information", requiresResponse: true },
+    contextualIntent: { action: null, execution: null },
+    semanticAmbiguities: [], unresolvedReferences: [], context: {},
+    options: { turnId: "question-1" }, text: "Что это?"
+  });
+  assert.equal(result.semanticMessage.dialogue.acts[0].type, "question");
+  assert.equal(result.semanticMessage.dialogue.acts[0].text, "Что это?");
+  assert.equal(result.semanticMessage.meaning.claims.length, 0);
+  assert.equal(semanticMessage.validate(result.semanticMessage).valid, true);
+});
+
+test("builder keeps an unverified statement as an attributed dialogue act", () => {
+  const builder = window.KnowcraftAssistant.SemanticMessageBuilder.create({
+    semanticMessageFactory: semanticMessage,
+    grammarMetadata: { source: "test", adapterVersion: "1", coverageLoaded: true }
+  });
+  const roles = [
+    { role: "subject", lemma: "Knowcraft", conceptId: "knowcraft" },
+    { role: "predicate", lemma: "является" },
+    { role: "object", lemma: "проект", conceptId: "project" }
+  ];
+  const result = builder.build({
+    parsedStructure: { status: "parsed" },
+    bestParses: [], syntaxRoles: [], normalizedSemanticRoles: roles, parses: [],
+    contextualParseResolution: { status: "none" },
+    discourse: { speechAct: "Statement", function: "inform", polarity: "positive", requiresResponse: false },
+    contextualIntent: { action: null, execution: null },
+    semanticAmbiguities: [], unresolvedReferences: [], context: {},
+    options: { turnId: "statement-1" }, text: "Knowcraft является проект."
+  });
+  const act = result.semanticMessage.dialogue.acts[0];
+  assert.equal(act.type, "assertion");
+  assert.equal(act.epistemicStatus, "unverified");
+  assert.equal(act.proposition.status, "candidate");
+  assert.equal(result.semanticMessage.meaning.claims.length, 0);
+});
+
 test("attaches source provenance to every extracted claim", () => {
   const message = semanticMessage.create({
     source: {

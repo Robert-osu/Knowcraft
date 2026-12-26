@@ -311,6 +311,26 @@
   }
 
   function toLogicFacts(registry) {
+    const assertions = (registry?.assertions || []).filter(assertion =>
+      assertion.epistemic?.status === "verified"
+      && (assertion.kind === "attribute" || assertion.kind === "measurement")
+    );
+    const projected = assertions.map(assertion => {
+      const typed = assertion.arguments?.find(argument => argument.role === "value")?.value;
+      const metadata = typed?.metadata || {};
+      return {
+        id: assertion.id,
+        assertionId: assertion.id,
+        key: metadata.key || assertion.predicate.id,
+        value: typed?.value,
+        label: metadata.label || metadata.key || assertion.predicate.id,
+        unit: typed?.unit || "",
+        verification: { status: assertion.epistemic.status, confidence: assertion.epistemic.confidence ?? null },
+        source: assertion.provenance?.sourceId || assertion.id,
+        provenance: clone(assertion.provenance)
+      };
+    });
+    if (projected.length) return projected;
     return (registry?.facts || []).filter(fact => fact.verification?.status === "verified")
       .map(fact => ({
         id: fact.id, key: fact.key, value: fact.value,
@@ -693,7 +713,7 @@
 
   function assertionsFromLegacyEntry(entry, entityId) {
     const assertions = [];
-    const epistemic = { status: normalizeStatus(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") };
+    const epistemic = { status: epistemicStatusFromLegacy(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") };
     const facts = entry.facts || {};
     for (const [key, value] of Object.entries(facts.properties || {})) {
       if (!["string", "number", "boolean"].includes(typeof value) && value !== null) continue;

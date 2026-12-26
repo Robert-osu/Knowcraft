@@ -784,8 +784,14 @@
   function epistemicPolicy(status, provenance = []) {
     const normalizedStatus = EPISTEMIC_STATUSES.has(status) ? status : "unknown";
     const sources = Array.isArray(provenance) ? provenance : [provenance];
-    const channels = new Set(sources.map(item => item?.channel || item?.source?.channel)
-      .filter(channel => PROVENANCE_CHANNELS.has(channel)));
+    const channels = new Set();
+    for (const item of sources) {
+      const candidates = [
+        item?.channel, ...(Array.isArray(item?.channels) ? item.channels : []),
+        item?.source?.channel, ...(Array.isArray(item?.source?.channels) ? item.source.channels : [])
+      ];
+      for (const channel of candidates) if (PROVENANCE_CHANNELS.has(channel)) channels.add(channel);
+    }
     const hasKnownChannel = channels.size > 0;
     const directlyObservedGameState = normalizedStatus === "observed"
       && channels.has("game_observation");
@@ -1195,7 +1201,19 @@
     }
     if (!isPlainObject(assertion.provenance)) errors.push("provenance must be an object");
     else {
-      if (!PROVENANCE_CHANNELS.has(assertion.provenance.channel)) errors.push("provenance.channel is invalid");
+      const provenanceChannels = Array.isArray(assertion.provenance.channels)
+        ? assertion.provenance.channels : [];
+      const hasCanonicalChannel = PROVENANCE_CHANNELS.has(assertion.provenance.channel);
+      const hasCanonicalChannelSet = provenanceChannels.length > 0
+        && provenanceChannels.every(channel => PROVENANCE_CHANNELS.has(channel))
+        && new Set(provenanceChannels).size === provenanceChannels.length;
+      if (!hasCanonicalChannel && !(assertion.provenance.channel === null && hasCanonicalChannelSet)) {
+        errors.push("provenance.channel or provenance.channels is invalid");
+      }
+      if (hasCanonicalChannel && provenanceChannels.length
+        && (!hasCanonicalChannelSet || !provenanceChannels.includes(assertion.provenance.channel))) {
+        errors.push("provenance.channels must be a unique canonical set containing provenance.channel");
+      }
       if (!ASSERTION_RECORD_TYPES.has(assertion.provenance.recordType)) errors.push("provenance.recordType is invalid for a knowledge assertion");
       for (const field of ["sourceId", "author", "recordedAt", "method"]) {
         if (typeof assertion.provenance[field] !== "string" || !assertion.provenance[field].trim()) {

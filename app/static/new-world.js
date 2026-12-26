@@ -708,8 +708,9 @@
   });
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
-    isPaused: () => modalPaused && miningState.mode === "off" &&
-      trailParticles.length === 0 && scanRipples.length === 0 && miningEffects.length === 0 && !spawnEffect,
+    // A blocking modal pauses the whole simulation clock. Retain active
+    // effects and their completion callbacks, then resume them when it closes.
+    isPaused: () => modalPaused,
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0 || Boolean(spawnEffect),
@@ -1145,8 +1146,8 @@
       worldInput.reset({ reason: "modal-pause", preserveMining: true });
       trailParticles.length = 0;
       scanRipples.length = 0;
-      miningEffects.length = 0;
-      // Clear the already-painted damage/effect frame as well as its backing state.
+      // Keep mining effects intact: their age and completion callbacks are
+      // paused by WorldLoop and must continue after the modal closes.
       resize();
       if (miningState.mode === "off") stopMovementLoop();
       else startMovementLoop();

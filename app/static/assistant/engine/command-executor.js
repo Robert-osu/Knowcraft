@@ -97,9 +97,9 @@
       };
     }
     async function sendActionResponse(context, outcome) {
-      if (Number.isInteger(context.sequenceIndex) && Number.isInteger(context.sequenceLength)
-        && context.sequenceIndex < context.sequenceLength - 1) return null;
       const responsePlan = context.planResponse?.(outcome);
+      if (Number.isInteger(context.sequenceIndex) && Number.isInteger(context.sequenceLength)
+        && context.sequenceIndex < context.sequenceLength - 1) return responsePlan;
       const generated = await realizeResponse(responsePlan);
       if (generated.text) {
         const responseContract = generated.responseContract
@@ -185,11 +185,12 @@
             }
             const outcome = { accepted: true, alreadyActive: true,
               task: { taskId: existingTaskId }, command };
-            await sendActionResponse(context, outcome);
             if (context.compoundPart && existingTaskId) {
               const completed = await waitForTaskOutcome(gameAgent, { taskId: existingTaskId, action: "mine" }, currentRequest, isCurrent);
+              await sendActionResponse(context, { ...completed, alreadyActive: true, command });
               return { ...completed, alreadyActive: true, command };
             }
+            await sendActionResponse(context, outcome);
             return outcome;
           }
           await cancel(gameAgent);
@@ -198,11 +199,12 @@
             { ...context, awaitingResult: true });
           activeTaskTypes = [...new Set(types)].sort();
           const outcome = { accepted: true, completed: false, task, command };
-          await sendActionResponse(context, outcome);
           if (context.compoundPart) {
             const completed = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
+            await sendActionResponse(context, { ...completed, command });
             return { ...completed, command };
           }
+          await sendActionResponse(context, outcome);
           throwIfTaskAlreadyFailed(gameAgent, task);
           finishAcknowledgement(task);
           return outcome;

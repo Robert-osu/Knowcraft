@@ -436,11 +436,29 @@
     };
   }
 
+  async function planResponse(analysis, context = {}, knowledge = null, route = "discourse") {
+    const communicativePlan = await plan(analysis, context, knowledge);
+    const responseContract = root.communicativeResponsePlan?.create?.({
+      plan: communicativePlan, analysis, context, route
+    }) || null;
+    return { communicativePlan, responseContract };
+  }
+
+  async function planKnowledgeResponseContract(analysis, context = {}, result = null) {
+    const communicativePlan = await planKnowledgeResponse(analysis, context, result);
+    const responseContract = root.communicativeResponsePlan?.create?.({
+      plan: communicativePlan, analysis, context, route: "knowledge"
+    }) || null;
+    return { communicativePlan, responseContract };
+  }
+
   const proofTree = root.CommunicativeProofTree;
   if (!proofTree) throw new Error("Communicative proof tree module is unavailable.");
   const {
     selectedProofChildren,collectProofClaims,buildTypedProofTree,
     collectTypedTreeFactIds,collectTypedRelations
   } = proofTree;
-  root.communicativeContentPlanner = Object.freeze({ plan, planKnowledgeResponse, planActionOutcome });
+  root.communicativeContentPlanner = Object.freeze({
+    plan, planKnowledgeResponse, planResponse, planKnowledgeResponseContract, planActionOutcome
+  });
 })();

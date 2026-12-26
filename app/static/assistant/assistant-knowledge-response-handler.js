@@ -595,10 +595,10 @@
           answerSourceEntryId: result?.entry?.id || result?.knowledgeAnswer?.answerPlan?.sourceEntryId || null,
           answerFactIds: result?.knowledgeAnswer?.factProvenance || []
         });
-        return;
       }
 
-      if (responsePlan.decision !== "answer" || !String(responsePlan.answerText || "").trim()) {
+      if (responsePlan.realizationFailed !== true
+        && (responsePlan.decision !== "answer" || !String(responsePlan.answerText || "").trim())) {
         pendingUnverifiedAnswer = null;
         updateDiagnostic({
           stage: "knowledge-gap",

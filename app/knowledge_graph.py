@@ -3448,10 +3448,35 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
     if fact is None:
         raise HTTPException(status_code=404, detail="Факт не найден.")
     timestamp = now_iso()
+    raw_source = dict(payload.source or {})
+    raw_channel = raw_source.get("channel")
+    channel = canonical_provenance_channel(raw_channel)
+    if raw_channel is not None and channel is None:
+        raise HTTPException(status_code=422, detail="Неизвестный канал происхождения evidence.")
+    if channel:
+        reserved = {
+            "channel", "source_id", "source_message_id", "message_id", "turn_id",
+            "entry_id", "author", "speaker", "actor", "recorded_at",
+            "source_recorded_at", "method", "record_type",
+        }
+        evidence_source = build_provenance(
+            channel=channel,
+            source_id=(raw_source.get("source_id") or raw_source.get("source_message_id")
+                       or raw_source.get("message_id") or raw_source.get("turn_id")
+                       or raw_source.get("entry_id")),
+            author=raw_source.get("author") or raw_source.get("speaker") or raw_source.get("actor"),
+            recorded_at=timestamp,
+            method=raw_source.get("method"),
+            record_type=raw_source.get("record_type"),
+            source_recorded_at=raw_source.get("source_recorded_at") or raw_source.get("recorded_at"),
+            **{key: value for key, value in raw_source.items() if key not in reserved},
+        )
+    else:
+        evidence_source = {**raw_source, "channel": None}
     evidence = GraphEvidence(
         fact_id=fact_id, assertion_id=fact_id, stance=payload.stance, strength=payload.strength,
         independence_group=payload.independence_group.strip(),
-        assessment_status="pending", source_json=dump_json(payload.source),
+        assessment_status="pending", source_json=dump_json(evidence_source),
         details_json=dump_json(payload.details), observed_at=payload.observed_at,
         valid_from=payload.valid_from, valid_to=payload.valid_to,
         review_after=payload.review_after, recorded_at=timestamp,
@@ -3461,7 +3486,7 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
     record_revision(db, "evidence", evidence.id, "submit_pending", {
         "fact_id": fact_id, "stance": payload.stance,
         "independence_group": payload.independence_group,
-        "assessment_status": "pending", "source": payload.source,
+        "assessment_status": "pending", "source": evidence_source,
         "details": payload.details, "observed_at": payload.observed_at,
         "valid_from": payload.valid_from, "valid_to": payload.valid_to,
         "review_after": payload.review_after,
@@ -3478,7 +3503,7 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
         "valid_to": evidence.valid_to, "review_after": evidence.review_after,
         "recorded_at": evidence.recorded_at,
         "quality_profile": assess_evidence_quality({
-            "source": payload.source,
+            "source": evidence_source,
             "details": payload.details,
             "observed_at": payload.observed_at,
             "valid_from": payload.valid_from,

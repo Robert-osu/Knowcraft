@@ -12,7 +12,7 @@
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-clearance-1",
-    "/static/tile-world/core/mining-action.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/mining-action.js?v=mining-effect-completion-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
@@ -32,7 +32,7 @@
     "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-clearance-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-1",
-    "/static/tile-world/core/world-mining-controller.js?v=finish-strike-5",
+    "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
     "/static/tile-world/core/world-scan-controller.js?v=scanned-cell-coordinates-3",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-clearance-1",
@@ -49,7 +49,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=frame-facing-4",
+    "/static/new-world.js?v=mining-effect-completion-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

@@ -141,9 +141,7 @@
   }
 
   window.addEventListener("knowcraft:assistant-knowledge-updated", () => {
-    // Runtime observations and verified graph rules can change independently
-    // of the static knowledge file.
-    knowledgePromise = null;
+    // Graph rules are mutable; immutable base knowledge remains cached.
     logicalRulesPromise = null;
   });
 
@@ -156,16 +154,16 @@
         }),
         typeof root.loadGameOntology === "function" ? root.loadGameOntology() : Promise.resolve(null)
       ])
-        .then(([data, ontology]) => {
-          const enriched = root.agentAwareness?.augmentKnowledge(data) || data;
-          return root.knowledgeSchema?.normalize(enriched, ontology) || enriched;
-        })
+        .then(([data, ontology]) => ({ data, ontology }))
         .catch(error => {
           knowledgePromise = null;
           throw error;
         });
     }
-    return knowledgePromise;
+    return knowledgePromise.then(({ data, ontology }) => {
+      const enriched = root.agentAwareness?.augmentKnowledge(data) || data;
+      return root.knowledgeSchema?.normalize(enriched, ontology) || enriched;
+    });
   }
 
   function loadVerifiedLogicalRules() {

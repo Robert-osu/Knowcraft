@@ -3350,7 +3350,7 @@ def create_game_observation(payload: GameObservationCreate, db: Session = Depend
 
     timestamp = payload.observed_at or now_iso()
     if not isinstance(timestamp, str) or not timestamp.strip() or not re.fullmatch(
-        r"\\d{4}-\\d{2}-\\d{2}T.*", timestamp
+        r"\d{4}-\d{2}-\d{2}T.*", timestamp
     ):
         raise HTTPException(status_code=422, detail="Некорректное время игрового наблюдения.")
 

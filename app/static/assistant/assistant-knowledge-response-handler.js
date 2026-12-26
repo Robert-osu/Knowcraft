@@ -435,8 +435,7 @@
           realizedAnswer.research = result.knowledgeAnswer?.research || null;
           result.knowledgeAnswer = realizedAnswer;
           const realizedResponsePlan = root.responsePlanner?.plan?.(result, {
-            communicativePlan,
-            isAuthorizedRealizedUtterance: root.knowledgeService?.isAuthorizedRealizedUtterance
+            communicativePlan
           });
           if (realizedResponsePlan?.decision === "answer") {
             Object.assign(responsePlan, realizedResponsePlan);

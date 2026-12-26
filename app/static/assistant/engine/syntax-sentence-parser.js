@@ -392,6 +392,138 @@
         return results;
       }
 
+      async function parseAgentImperative(lattice, tokens, candidateSets, nps, grammar, morphology) {
+        if (!tokens.length || typeof grammar.mkAgentVP !== "function" || typeof grammar.mkImpVP !== "function") return [];
+        const imperativeReadings = candidateSets[0].filter(candidate =>
+          candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
+        if (imperativeReadings.length !== 1) return [];
+        const reading = imperativeReadings[0];
+        const lexical = await morphology.getLexicalEntry(reading.lemma, "verb");
+        const descriptor = lexical?.agentAction;
+        if (!descriptor || !["navigate", "save_location"].includes(descriptor.action)) return [];
+        if (descriptor.action !== "navigate") return [];
+        const contentIndexes = tokens.map((token, index) => ({ token, index }))
+          .filter(({ token }) => !/^[.!?？！…,:;]+$/u.test(String(token?.surface || "")))
+          .map(({ index }) => index);
+        if (contentIndexes[0] !== 0) return [];
+        const argumentIndexes = contentIndexes.slice(1);
+        let complement = null, role = null, action = "move_to", value = null;
+        let argumentStart = null, argumentEnd = null, construction = "imperative.navigation.awaiting-destination";
+        if (!argumentIndexes.length) {
+          role = null;
+        } else {
+          const numericIndexes = argumentIndexes.filter(index =>
+            candidateSets[index].some(candidate => candidate.partOfSpeech === "numeral"
+              && candidate.features?.numericType === "integer"));
+          const coordinateStart = normalize(tokens[argumentIndexes[0]]?.normalized || tokens[argumentIndexes[0]]?.surface) === "в"
+            ? 1 : 0;
+          const coordinateIndexes = argumentIndexes.slice(coordinateStart);
+          if (coordinateIndexes.length === 2 && coordinateIndexes.every(index =>
+            candidateSets[index].filter(candidate => candidate.partOfSpeech === "numeral"
+              && candidate.features?.numericType === "integer").length === 1)) {
+            const first = candidateSets[coordinateIndexes[0]].find(candidate =>
+              candidate.partOfSpeech === "numeral" && candidate.features?.numericType === "integer");
+            const second = candidateSets[coordinateIndexes[1]].find(candidate =>
+              candidate.partOfSpeech === "numeral" && candidate.features?.numericType === "integer");
+            const xCard = grammar.mkNumDigits(first.features.value);
+            const yCard = grammar.mkNumDigits(second.features.value);
+            complement = xCard && yCard ? grammar.mkCoordinatePair(xCard, yCard) : null;
+            if (!complement) return [];
+            role = "destination";
+            value = { x: complement.x, y: complement.y };
+            argumentStart = argumentIndexes[0];
+            argumentEnd = coordinateIndexes[1];
+            action = "move_to";
+            construction = "imperative.navigation.coordinate-pair";
+          } else if (argumentIndexes.length === 1
+            && normalize(tokens[argumentIndexes[0]]?.normalized || tokens[argumentIndexes[0]]?.surface) === "домой") {
+            complement = grammar.mkAdv("домой");
+            if (!complement) return [];
+            role = "location";
+            value = "дом";
+            argumentStart = argumentEnd = argumentIndexes[0];
+            action = "go_to_location";
+            construction = "imperative.navigation.saved-home";
+          } else {
+            const finalIndex = argumentIndexes[argumentIndexes.length - 1];
+            const candidates = nps.filter(np => np.start > 0 && np.end === finalIndex
+              && np.tree?.category === "NP" && np.tree?.cn?.head?.lemma);
+            const matches = candidates.map(np => ({
+              np,
+              prep: grammar.matchPrepositionBefore(tokens, np.start, np.grammaticalCase, ["к", "в", "на"])
+            })).filter(item => item.prep && item.prep.start === argumentIndexes[0]
+              && item.prep.end + 1 === item.np.start);
+            if (matches.length !== 1) return [];
+            const { np, prep } = matches[0];
+            const preposition = grammar.mkPrep(prep.text, np.grammaticalCase);
+            complement = preposition && grammar.mkPP(preposition, np.tree);
+            if (!complement) return [];
+            role = "location";
+            value = tokens.slice(np.start, np.end + 1)
+              .map(token => String(token.surface || token.normalized || "")).join(" ").trim();
+            argumentStart = prep.start;
+            argumentEnd = np.end;
+            action = "go_to_location";
+            construction = "imperative.navigation.saved-location-pp";
+          }
+        }
+        const verb = grammar.mkV(reading.lemma, {
+          aspect: reading.features?.aspect || lexical?.aspect || "unknown",
+          voice: "active",
+          features: reading.features
+        });
+        const vp = verb && grammar.mkAgentVP(verb, complement, role);
+        const tree = vp && grammar.mkImpVP(vp, {
+          polarity: "positive",
+          number: reading.features?.number || "singular"
+        });
+        if (!tree) return [];
+        const consumed = [...contentIndexes];
+        const roles = [{
+          role: "predicate", tokenStart: 0, tokenEnd: 0, lemma: reading.lemma
+        }];
+        const argumentsList = [];
+        if (role && Number.isInteger(argumentStart) && Number.isInteger(argumentEnd)) {
+          const argument = {
+            role, tokenStart: argumentStart, tokenEnd: argumentEnd,
+            value, lemma: role === "location" && complement?.phrase?.cn?.head?.lemma
+              ? complement.phrase.cn.head.lemma : null
+          };
+          roles.push(argument);
+          argumentsList.push({
+            role, value, tokenStart: argumentStart, tokenEnd: argumentEnd,
+            source: "syntax-grammar-role"
+          });
+        }
+        for (let index = 0; index < tokens.length; index++) {
+          if (consumed.includes(index)) continue;
+          if (/^[.!?？！…,:;]+$/u.test(String(tokens[index]?.surface || ""))) consumed.push(index);
+        }
+        if (consumed.length !== tokens.length) return [];
+        const requiredRole = action === "move_to" ? "destination" : "location";
+        const missingArguments = role ? [] : [{ role: requiredRole, required: true }];
+        const surface = await realizeStructure?.(tree);
+        return [{
+          id: "agent-imperative-" + reading.lemma + "-" + action + "-" + consumed.join("."),
+          score: 1,
+          tree, surface: surface || null, roles,
+          consumedTokenIndexes: consumed.sort((left, right) => left - right),
+          unconsumedTokenIndexes: [],
+          verbGroups: [{
+            lemma: reading.lemma, tokenIndex: 0,
+            consumedTokenIndexes: consumed.slice(),
+            arguments: argumentsList, adverbials: []
+          }],
+          agentDirective: {
+            lexicalAction: descriptor.action,
+            action,
+            arguments: argumentsList,
+            missingArguments,
+            construction
+          }
+        }];
+      }
+
       async function parseSingle(lattice, options = {}) {
         if (lattice?.type !== "LexicalLattice" || !Array.isArray(lattice.tokens)) {
           return { type: "SyntaxParse", version: 1, status: "unparsed", parses: [], diagnostics: ["invalid-lexical-lattice"] };
@@ -408,6 +540,7 @@
         const whParse=await parseWhQuestion(lattice,candidateSets,nps,grammar,morphology,options);
         if (whParse) return whParse;
         const parses = [];
+        parses.push(...await parseAgentImperative(lattice, tokens, candidateSets, nps, grammar, morphology));
         parses.push(...await parseCoordinatedImperativeGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options));
         parses.push(...await parseCoordinatedVerbGroup(lattice, tokens, candidateSets, nps, grammar, morphology, options));
         for (let verbIndex = 0; verbIndex < tokens.length; verbIndex++) {

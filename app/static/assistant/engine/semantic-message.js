@@ -194,7 +194,7 @@
       if (!message.source.provenance || typeof message.source.provenance !== "object"
         || Array.isArray(message.source.provenance)) errors.push("source.provenance must be an object");
       else {
-        for (const key of ["origin", "speaker", "channel", "recordType"]) {
+        for (const key of ["origin", "speaker", "author", "channel", "recordType"]) {
           if (typeof message.source.provenance[key] !== "string" || !message.source.provenance[key]) {
             errors.push("source.provenance." + key + " must be a non-empty string");
           }

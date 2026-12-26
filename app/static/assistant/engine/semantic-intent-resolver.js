@@ -179,6 +179,77 @@
       }
     
     
+      async function detectTransitiveGameDirective(tokens, syntax) {
+        if (!Array.isArray(tokens) || !tokens.length
+          || syntax?.status !== "built"
+          || syntax.scope !== "transitive-imperative-with-direct-object"
+          || syntax.predicate?.mood !== "imperative"
+          || syntax.object?.partOfSpeech !== "noun"
+          || !syntax.object?.span) return null;
+
+        const verbMatches = tokens.flatMap(token => candidatesWithFeature(token.candidates, "form", "imperative")
+          .filter(candidate => candidate.partOfSpeech === "verb"
+            && normalizeConceptLabel(candidate.lemma) === normalizeConceptLabel(syntax.predicate.lemma))
+          .map(candidate => ({ token, candidate })));
+        if (verbMatches.length !== 1) return null;
+
+        const objectToken = tokens.find(token =>
+          token.span?.start === syntax.object.span.start
+          && token.span?.end === syntax.object.span.end);
+        if (!objectToken) return null;
+        const objectCandidates = (objectToken.candidates || []).filter(candidate =>
+          candidate.partOfSpeech === "noun"
+          && normalizeConceptLabel(candidate.lemma) === normalizeConceptLabel(syntax.object.lemma));
+        if (objectCandidates.length !== 1) return null;
+
+        const concepts = await loadGameConcepts();
+        const { token: verbToken, candidate: verbCandidate } = verbMatches[0];
+        const gameAction = await resolveGameAction(verbCandidate, verbToken, concepts);
+        if (!gameAction || gameAction.action !== "mine") return null;
+
+        const actionConcept = concepts.find(concept =>
+          concept.type === "action" && concept.command_action === gameAction.action);
+        const constraint = (actionConcept?.argument_constraints || []).find(item =>
+          ["object", "target", "patient"].includes(item.role));
+        const allowedTargets = new Set(
+          constraint?.allowed_concepts || actionConcept?.target_concepts || []
+        );
+        const objectLabels = new Set([
+          normalizeConceptLabel(objectCandidates[0].lemma),
+          normalizeConceptLabel(objectToken.surface)
+        ].filter(Boolean));
+        const matchedTargets = concepts.filter(concept => allowedTargets.has(concept.id)
+          && [concept.id, concept.name, ...(concept.aliases || [])]
+            .some(label => objectLabels.has(normalizeConceptLabel(label))));
+        if (matchedTargets.length !== 1) return null;
+
+        const target = matchedTargets[0];
+        const resourceType = target.resource_type;
+        if (!["crystal", "rock"].includes(resourceType)) return null;
+        return {
+          ...gameAction,
+          target: target.id,
+          resourceTypes: [resourceType],
+          arguments: [{
+            role: "object",
+            value: target.id,
+            conceptId: target.id,
+            source: "gf-rgl-direct-object-concept",
+            sourceSpan: { ...syntax.object.span }
+          }],
+          requiredArguments: [{ role: "object", required: true }],
+          missingArguments: [],
+          status: "resolved",
+          resolution: {
+            method: "gf-rgl-transitive-object",
+            verb: gameAction.resolution,
+            targetConcept: target.id,
+            resourceType,
+            syntaxConstruction: syntax.construction
+          }
+        };
+      }
+
       async function detectAgentDirective(parses, tokens) {
         if (!Array.isArray(parses) || !Array.isArray(tokens) || !tokens.length) return null;
         const candidates = parses.filter(parse => parse?.tree?.category === "Imp"
@@ -777,7 +848,7 @@
 
     return Object.freeze({
       loadGameConcepts, resolveArgumentConstraint, detectAgentDirective,
-      detectStandaloneStopDirective, detectStandaloneGameDirective, detectCoordinatedDirective, buildIntentContract
+      detectStandaloneStopDirective, detectStandaloneGameDirective, detectTransitiveGameDirective, detectCoordinatedDirective, buildIntentContract
     });
   }
   root.SemanticIntentResolver = Object.freeze({ create: createSemanticIntentResolver });

@@ -1328,7 +1328,8 @@ function bindTaskPrompt(turn, act) {
       return item ? JSON.parse(JSON.stringify(item)) : null;
     },
     getTurnByTimestamp(timestamp) {
-      const turn = turns.find(item => String(item.timestamp) === String(timestamp));
+      const turn = turns.find(item => String(item.id || "") === String(timestamp)
+        || String(item.timestamp) === String(timestamp));
       return turn ? JSON.parse(JSON.stringify(turn)) : null;
     },
     getRevisionHistory,

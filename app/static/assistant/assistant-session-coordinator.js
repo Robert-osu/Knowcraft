@@ -576,8 +576,12 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const stageLabels = {
       received: "получено",
       corrected: "текст исправлен",
+      "semantic-core": "Semantic Core",
+      "intent-resolved": "намерение определено",
+      "intent-unresolved": "намерение не определено",
       "semantic-analysis-complete": "семантика построена",
       "knowledge-retrieval": "поиск знаний",
+      "knowledge-result-ready": "поиск завершён",
       "response-planned": "ответ спланирован",
       "surface-realization": "формирование ответа",
       "answer-generated": "ответ сформирован",

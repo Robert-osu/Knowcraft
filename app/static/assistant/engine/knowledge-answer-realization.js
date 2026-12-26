@@ -6,12 +6,12 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createKnowledgeAnswerRealization({services,getUtterancePlanner,getResponseRealizer,getFactRealizer}={}) {
+  function createKnowledgeAnswerRealization({services,realizeLogicAtom,getUtterancePlanner,getResponseRealizer,getFactRealizer}={}) {
     if(!services||typeof services.validateGeneratedAnswer!=="function"
       ||typeof services.findAnswer!=="function"||typeof services.assessKnowledgeEvidence!=="function"
       ||typeof services.loadRelationSemantics!=="function"
       ||typeof getUtterancePlanner!=="function"||typeof getResponseRealizer!=="function"
-      ||typeof getFactRealizer!=="function") throw new Error("Knowledge answer realization dependencies are incomplete.");
+      ||typeof getFactRealizer!=="function"||typeof realizeLogicAtom!=="function") throw new Error("Knowledge answer realization dependencies are incomplete.");
     const {validateGeneratedAnswer,buildFactAnswer,buildTopicSuggestions,buildConceptComparison,findAnswer,assessKnowledgeEvidence,loadRelationSemantics,reportDegraded}=services;
 
           const authorizedUtterances = new WeakSet();

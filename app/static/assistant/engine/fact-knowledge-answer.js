@@ -34,6 +34,10 @@
           || entry;
       }
 
+      function getEntryReadModel(entry, knowledge) {
+        return canonicalEntryView(entry, knowledge);
+      }
+
       function buildKnowledgePartsAnswer(question, entry, knowledge) {
         const ownParts = Array.isArray(entry?.knowledgeParts) ? entry.knowledgeParts : [];
         if (entry?.verification?.status === "verified" && ownParts.length) {
@@ -836,7 +840,7 @@
     
     
 
-    return Object.freeze({buildKnowledgePartsAnswer,realizeAction,selectVerifiedEntryPropositions,buildFactAnswer});
+    return Object.freeze({buildKnowledgePartsAnswer,realizeAction,getEntryReadModel,selectVerifiedEntryPropositions,buildFactAnswer});
   }
   root.FactKnowledgeAnswer=Object.freeze({create:createFactKnowledgeAnswer});
 })();

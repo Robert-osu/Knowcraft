@@ -992,7 +992,7 @@ def serialize_node(node: GraphNode) -> dict[str, Any]:
 
 
 def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
-    """Build a knowcraft.assertion v1 document from the legacy SQLite adapter."""
+    """Build a knowcraft.assertion v2 document from the legacy SQLite adapter."""
     value = load_json(fact.value_json)
     provenance = load_json(fact.source_json, {})
     source_type = str(provenance.get("type") or provenance.get("source_type") or "").casefold()
@@ -1071,7 +1071,7 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
                   or provenance.get("turn_id") or provenance.get("turnId"))
     return {
         "schema": "knowcraft.assertion",
-        "version": 1,
+        "version": 2,
         "id": fact.id,
         "logicalKey": fact.logical_key,
         "kind": kind,

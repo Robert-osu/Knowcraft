@@ -2750,19 +2750,25 @@ def record_verification_response(
                 if isinstance(term, str)
             ] if isinstance(item.get("matched_terms", []), list) else [],
         }
+    timestamp = now_iso()
+    evidence_source = build_provenance(
+        channel="dialogue", source_id=uuid.uuid4().hex,
+        author=payload.respondent_key, recorded_at=timestamp,
+        method="human-verification-response", record_type="assertion",
+        type="human-dialogue", prompt_id=prompt.id,
+        respondent_key=payload.respondent_key,
+        requirement_assessment=normalized_assessment,
+    )
     evidence = GraphHumanEvidence(
         prompt_id=prompt.id, target_fact_id=prompt.target_fact_id,
         response_text=payload.response_text.strip(), stance=payload.stance,
         respondent_key=payload.respondent_key,
-        source_json=dump_json({
-            "type": "human-dialogue", "prompt_id": prompt.id,
-            "requirement_assessment": normalized_assessment,
-        }),
-        status="unverified", recorded_at=now_iso(),
+        source_json=dump_json(evidence_source),
+        status="unverified", recorded_at=timestamp,
     )
     db.add(evidence)
     prompt.status = "answered"
-    prompt.closed_at = now_iso()
+    prompt.closed_at = timestamp
     db.flush()
     record_revision(db, "verification_evidence", evidence.id, "received", {
         "prompt_id": prompt.id, "target_fact_id": prompt.target_fact_id,

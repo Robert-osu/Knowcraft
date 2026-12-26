@@ -756,7 +756,11 @@
 
   function assertionSource(entry, recordId, rawRecord = null) {
     const status = normalizeStatus(entry.verification?.status);
-    const channel = entry.provenance?.channel || entry.source?.channel || "preloaded_knowledge";
+    const rawChannel = entry.provenance?.channel || entry.source?.channel || "preloaded_knowledge";
+    const channel = ({
+      "pre-entered-knowledge": "preloaded_knowledge",
+      "game-observation": "game_observation"
+    })[rawChannel] || rawChannel;
     const recordedAt = entry.recordedAt || entry.updatedAt || entry.createdAt || "1970-01-01T00:00:00.000Z";
     return {
       channel: PROVENANCE_CHANNELS.has(channel) ? channel : null,

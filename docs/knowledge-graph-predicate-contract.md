@@ -190,3 +190,27 @@ The browser knowledge schema now adapts the legacy `game-concepts.json` document
 - The knowledge registry exposes `canonicalOntology` and per-assertion validation results. Logic-fact projection now reads verified attribute/measurement assertions first; the old fact projection remains only as a compatibility fallback when no canonical assertions are present.
 
 This is an adapter boundary, not yet a source-data migration: `game-concepts.json` remains legacy v1 until the later ontology-data migration step. The adapter intentionally does not infer a semantic metaclass from arbitrary legacy type names beyond the explicit mapping above.
+
+
+## SemanticMessage v3 — dialogue acts separated from knowledge (2026-12-26)
+
+`knowcraft.semantic-message` version 3 represents every corrected utterance in `dialogue.acts`.
+Each act retains its type (assertion, question, command, assumption, conditional,
+exclamation or undetermined), original speech-act label, communicative function,
+corrected text, semantic-role candidates, references, unresolved items, provenance
+and epistemic status. Assertion and assumption acts remain unverified dialogue
+content; question and command acts are retained as dialogue with
+`not-applicable` epistemic status.
+
+`meaning` contains semantic interpretation candidates, not a dialogue-derived
+knowledge assertion. Its `claims` collection is intentionally empty in the
+SemanticMessage builder. A complete, unambiguous assertion may be projected into
+the separate attributed-dialogue claim inbox, but that projection is not canonical
+knowledge and does not alter the retained dialogue act. Questions, commands,
+assumptions, conditionals and unresolved utterances remain available in the
+semantic record and dialogue context without being promoted to claims.
+
+The dialogue history resolver does not filter semantic records by epistemic status.
+All downstream interpretation continues to consume corrected `source.text`
+as the only canonical utterance text; original pre-correction text is not used
+for claim text or semantic resolution.

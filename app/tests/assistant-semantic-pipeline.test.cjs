@@ -464,3 +464,70 @@ test("запросы на объяснение, рассказ и сравнен
   assert.deepEqual(capturedErrors, [],
     "при генерации ответов возникли ошибки: " + capturedErrors.join("\\n"));
 });
+
+
+test("canonical assertion and ontology v1 validate typed claims without gating unverified dialogue", () => {
+  const source = fs.readFileSync(path.join(rootPath, "app/static/assistant/engine/knowledge-schema.js"), "utf8");
+  const sandbox = { window: { KnowcraftAssistant: {} } };
+  vm.runInNewContext(source, sandbox, { filename: "knowledge-schema.js" });
+  const schema = sandbox.window.KnowcraftAssistant.knowledgeSchema;
+  const ontology = {
+    schema: "knowcraft.ontology",
+    version: 1,
+    language: "ru",
+    nodes: [
+      { id: "robot-01", label: "Робот", metaclass: "entity", isA: [], instanceOf: ["robot"] },
+      { id: "robot", label: "Робот", metaclass: "concept", isA: [], instanceOf: [] },
+      { id: "unit:cell-per-second", label: "клеток в секунду", metaclass: "unit", isA: [], instanceOf: [] }
+    ],
+    predicates: [{
+      id: "has_movement_speed",
+      roles: [
+        { id: "subject", valueType: "entity_ref", required: true, targetMetaclasses: ["entity"] },
+        { id: "value", valueType: "measurement", required: true }
+      ]
+    }],
+    units: ["unit:cell-per-second"]
+  };
+  const assertion = {
+    schema: "knowcraft.assertion",
+    version: 1,
+    id: "dialogue:turn-17:claim-1",
+    logicalKey: "robot-01:has_movement-speed",
+    kind: "measurement",
+    predicate: { id: "has_movement_speed" },
+    arguments: [
+      { role: "subject", value: { type: "entity_ref", id: "robot-01" } },
+      { role: "value", value: { type: "measurement", value: 150, unit: "unit:cell-per-second" } }
+    ],
+    epistemic: { status: "unverified", confidence: null, scope: "user-submitted dialogue claim" },
+    provenance: {
+      channel: "dialogue", sourceId: "turn-17", author: "user",
+      recordedAt: "2026-12-26T10:00:00.000Z", method: "corrected-utterance",
+      messageId: "semantic-message:17", textSpan: { start: 0, end: 24 }
+    },
+    context: [],
+    evidenceIds: [],
+    derivationId: null
+  };
+
+  assert.equal(schema.validateOntology(ontology).valid, true);
+  assert.equal(schema.validateAssertion(assertion, ontology).valid, true,
+    "unverified claims must still satisfy the structural contract and remain representable");
+  const missingRole = structuredClone(assertion);
+  missingRole.arguments.pop();
+  assert.equal(schema.validateAssertion(missingRole, ontology).valid, false,
+    "all required predicate roles must be present");
+  const wrongReference = structuredClone(assertion);
+  wrongReference.arguments[0].value.id = "missing-entity";
+  assert.equal(schema.validateAssertion(wrongReference, ontology).valid, false,
+    "entity references must resolve to canonical ontology nodes");
+  const invalidChannel = structuredClone(assertion);
+  invalidChannel.provenance.channel = "external_web";
+  assert.equal(schema.validateAssertion(invalidChannel, ontology).valid, false,
+    "only the three declared provenance channels are allowed");
+  const duplicateNode = structuredClone(ontology);
+  duplicateNode.nodes.push({ id: "robot", label: "дубликат", metaclass: "concept", isA: [], instanceOf: [] });
+  assert.equal(schema.validateOntology(duplicateNode).valid, false,
+    "ontology node identity must be unique");
+});

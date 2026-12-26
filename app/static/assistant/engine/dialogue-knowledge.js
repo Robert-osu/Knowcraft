@@ -196,7 +196,7 @@
       sourceSpeaker: String(provenance.speaker || "user").slice(0, 40),
       sourceOrigin: String(provenance.origin || "conversation").slice(0, 80),
       sourceRecordedAt: String(provenance.recordedAt || "").slice(0, 40) || null,
-      originalText: String(message.source.originalText || "").slice(0, MAX_TEXT),
+      originalText: String(message.source.text || "").slice(0, MAX_TEXT),
       correctedText: String(message.source.text || message.source.correctedText || "").slice(0, MAX_TEXT)
     }));
     if (!submissions.length) return {
@@ -214,7 +214,7 @@
 
     // A semantic relation is not evidence by itself. Only explicit evidential
     // wording opens the evidence path; ordinary assertions stay claims.
-    const sourceText = String(message.source.text || message.source.correctedText || message.source.originalText || "");
+    const sourceText = String(message.source.text || "");
     const supportCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|наблюдал|наблюдала|видел|видела|измерил|измерила)|могу подтвердить|подтверждается|по документации|в документации указано|в исходном коде видно|в логах видно|на практике проверено|вот (?:ссылка|лог|результат|доказательство))/iu;
     const refuteCue = /(?:я\s+(?:лично\s+)?(?:проверил|проверила|обнаружил|обнаружила)\s+.{0,80}(?:ошибк|неверн|опроверг)|(?:это|утверждение|факт)\s+(?:неверно|ошибочно|не подтверждается|опровергнуто)|не соответствует действительности|проверка показала обратное)/iu;
     function clauseForClaim(claim) {
@@ -291,7 +291,7 @@
       body: JSON.stringify({
         submission_id: submissionId,
         claims: [{
-          text: String(semanticMessage?.source?.correctedText || proposition.display).slice(0, MAX_TEXT),
+          text: String(semanticMessage?.source?.text || proposition.display).slice(0, MAX_TEXT),
           kind: "logical-proposition",
           subject: proposition.atom.subject,
           predicate: proposition.atom.predicate,
@@ -306,8 +306,8 @@
           sourceSpeaker: provenance.speaker || "user",
           sourceOrigin: provenance.origin || "conversation",
           sourceRecordedAt: provenance.recordedAt || new Date().toISOString(),
-          originalText: String(semanticMessage?.source?.originalText || proposition.display).slice(0, MAX_TEXT),
-          correctedText: String(semanticMessage?.source?.correctedText || proposition.display).slice(0, MAX_TEXT)
+          originalText: String(semanticMessage?.source?.text || proposition.display).slice(0, MAX_TEXT),
+          correctedText: String(semanticMessage?.source?.text || proposition.display).slice(0, MAX_TEXT)
         }]
       })
     });

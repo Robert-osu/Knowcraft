@@ -40,6 +40,10 @@
       assessKnowledgeEvidence,reportDegraded,loadRelationSemantics
     } = services;
 
+          function entryReadModel(entry, knowledge) {
+            return services.getEntryReadModel?.(knowledge, entry) || entry;
+          }
+
           function findExactTopicEntry(topicTerms, knowledge) {
             const normalizeTerm = value => String(value || "").toLocaleLowerCase("ru")
               .replace(/ё/g, "е").replace(/[^a-zа-я0-9]+/giu, " ").trim().replace(/\s+/gu, " ");
@@ -47,9 +51,11 @@
             if (!terms.length) return null;
             const ranked = [];
             for (const entry of knowledge?.entries || []) {
-              const facts = entry?.facts || {};
-              const name = normalizeTerm(facts.name || facts.subject || "");
+              const model = entryReadModel(entry, knowledge);
+              const facts = model?.facts || {};
+              const name = normalizeTerm(model?.entity?.name || facts.name || facts.subject || "");
               const forms = [
+                ...(Array.isArray(model?.entity?.grammar?.forms) ? model.entity.grammar.forms : []),
                 ...(Array.isArray(facts.grammar?.forms) ? facts.grammar.forms : []),
                 ...(Array.isArray(entry.aliases) ? entry.aliases : [])
               ].map(normalizeTerm).filter(Boolean);
@@ -72,7 +78,8 @@
             const words=new Set((String(question||"").toLocaleLowerCase("ru").replace(/ё/g,"е").match(/[а-я]+/gu)||[]));
             const matches=[];
             for(const entry of knowledge?.entries||[]){
-              const facts=entry?.facts;
+              const model=entryReadModel(entry,knowledge);
+              const facts=model?.facts;
               if(!facts?.name)continue;
               const grammar=facts.grammar||{};
               const forms=[facts.name,...(grammar.forms||[]),...(grammar.pluralForms||[])]
@@ -463,7 +470,7 @@
             // they need structured propositions before they can be realized.
             const evidence = assessKnowledgeEvidence(result);
             const structuredSelection = result.entry
-              ? factRealizer?.selectVerifiedEntryPropositions?.(question, result.entry) : null;
+              ? factRealizer?.selectVerifiedEntryPropositions?.(question, result.entry, knowledge) : null;
             if (context.deferRealization === true && structuredSelection?.factIds?.length
               && (evidence.decision === "answer"
                 || result.entry.verification?.status !== "verified")) {

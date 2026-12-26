@@ -100,35 +100,6 @@
             const searchKnowledge = getSearchKnowledge();
             clearFactReliabilityCache();
             const parsedQuestionLogic = parseQuestionLogic(question);
-            const semanticTopicTerms = (context.semanticAnalysis?.semanticRoles || [])
-              .filter(role => role?.role === "topic" && typeof role.lemma === "string" && role.lemma.trim())
-              .map(role => role.lemma.trim());
-            const exactSemanticTopicEntry = findExactTopicEntry(semanticTopicTerms, knowledge);
-            if (context.deferRealization === true
-              && exactSemanticTopicEntry?.verification?.status !== "verified"
-              && exactSemanticTopicEntry) {
-              return {
-                entry: exactSemanticTopicEntry,
-                knowledgeAnswer: {
-                  text: factRealizer.buildUnverifiedCandidate?.(exactSemanticTopicEntry) || "",
-                  generated: false,
-                  unverified: true,
-                  epistemicStatus: "unverified",
-                  questionType: "unverified-semantic-topic",
-                  knownParts: 0,
-                  unknownParts: 1,
-                  partial: false
-                },
-                knowledgeEvidence: {
-                  decision: "unknown",
-                  confidence: 0,
-                  reason: "exact-semantic-topic-entry-found-awaiting-unverified-consent",
-                  level: "unknown"
-                },
-                method: "exact-semantic-topic"
-              };
-            }
-
             let proofTree = context.logicProofTree || null;
             let proofFormula = null;
             if (!proofTree) {
@@ -503,7 +474,7 @@
                     knowledgeEvidence: {
                       decision: "answer",
                       confidence: 0.9,
-                      reason: "answer-composed-from-verified-source-entries",
+                      reason: "answer-composed-from-retrieved-knowledge-entry",
                       level: "high"
                     },
                     method: "verified-source-knowledge-composition"

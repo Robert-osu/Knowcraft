@@ -35,7 +35,7 @@ test("creates a versioned message with corrected source text", () => {
   });
 
   assert.equal(message.schema, "knowcraft.semantic-message");
-  assert.equal(message.schemaVersion, 2);
+  assert.equal(message.schemaVersion, 3);
   assert.equal(message.source.text, "Привет!");
   assert.equal(message.interpretation.score, 0.84);
   assert.equal(message.interpretation.confidence, null);
@@ -188,6 +188,24 @@ test("marks interrogative relation candidates as queries, not assertions", () =>
   assert.equal(claims[0].assertion, false);
 });
 
+
+test("preserves every dialogue act without promoting it to a knowledge assertion", () => {
+  const acts = [
+    { type: "question", speechAct: "Question", text: "Что это?", epistemicStatus: "not-applicable" },
+    { type: "command", speechAct: "Directive", text: "Покажи это.", epistemicStatus: "not-applicable" },
+    { type: "assumption", speechAct: "Hypothesis", text: "Возможно, это работает.", epistemicStatus: "unverified" },
+    { type: "assertion", speechAct: "Statement", text: "Это работает.", epistemicStatus: "unverified" }
+  ];
+  const message = semanticMessage.create({
+    source: { text: "Это работает." },
+    dialogue: { acts }
+  });
+  assert.deepEqual(Array.from(message.dialogue.acts, act => act.type),
+    ["question", "command", "assumption", "assertion"]);
+  assert.equal(message.meaning.claims.length, 0);
+  assert.equal(message.dialogue.acts[3].epistemicStatus, "unverified");
+  assert.equal(semanticMessage.validate(message).valid, true);
+});
 
 test("attaches source provenance to every extracted claim", () => {
   const message = semanticMessage.create({

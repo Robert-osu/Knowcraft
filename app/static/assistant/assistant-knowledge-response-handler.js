@@ -10,6 +10,7 @@
     updateDiagnostic,
     monotonicNow,
     recordStageTiming,
+    recordStageDuration,
     buildArgumentationThreadId,
     rememberAnswer,
     verificationDialogue
@@ -292,7 +293,8 @@
         semanticAnalysis: analysis,
         deferRealization: true,
         monotonicNow,
-        recordStageTiming
+        recordStageTiming,
+        recordStageDuration
       });
       recordStageTiming("knowledgeSearchTotal", searchStartedAt);
       if (!isCurrent()) return;

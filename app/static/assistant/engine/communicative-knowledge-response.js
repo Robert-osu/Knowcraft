@@ -483,6 +483,28 @@
           ...claims.map(claim => claim.factId).filter(Boolean),
           ...provenance
         ])];
+        const policyProvenance = [
+          ...claims.map(claim => claim.provenance || claim.source).filter(Boolean),
+          ...(dialogueClaim ? [{ channel: "dialogue" }] : []),
+          ...(verifiedEntrySource ? [{ channel: "preloaded_knowledge" }] : []),
+          ...(verifiedRuntimeSource || runtimeSelection ? [{ channel: "game_observation" }] : [])
+        ];
+        const responseEpistemicStatus = unverified ? "unverified"
+          : hasConflicts || epistemicCounts.conflicting ? "conflicting"
+            : hasHypotheses ? "hypothesis"
+              : epistemicCounts.attributed ? "attributed"
+                : epistemicCounts.supported ? "supported"
+                  : hasDerivedMeasurement ? "derived"
+                    : verifiedClaimCount ? "verified"
+                      : runtimeSelection ? "observed" : (answer.epistemicStatus || "unknown");
+        const epistemicPolicy = root.knowledgeSchema?.epistemicPolicy?.(
+          responseEpistemicStatus, policyProvenance
+        ) || {
+          status: responseEpistemicStatus,
+          mayAssertAsFact: responseEpistemicStatus === "verified",
+          requiresAttribution: Boolean(dialogueClaim),
+          requiresUncertaintyFraming: responseEpistemicStatus !== "verified"
+        };
         return {
           schema: "knowcraft.communicative-content-plan",
           version: 1,
@@ -523,14 +545,7 @@
               entities: comparisonPlan.entities, shared: comparisonPlan.shared || [],
               different: comparisonPlan.different || [], unknown: comparisonPlan.unknown || []
             } : null,
-            epistemicStatus: unverified ? "unverified"
-              : hasConflicts || epistemicCounts.conflicting ? "conflicting"
-                : hasHypotheses ? "hypothesis"
-                  : epistemicCounts.attributed ? "attributed"
-                    : epistemicCounts.supported ? "supported"
-                      : hasDerivedMeasurement ? "derived"
-                        : verifiedClaimCount ? "verified"
-                          : runtimeSelection ? "observed" : (answer.epistemicStatus || "unknown"),
+            epistemicStatus: responseEpistemicStatus,
             epistemicCounts,
             hypotheses: hasHypotheses ? validHypotheses.map(item => ({
               inferenceType: item.inferenceType || null,
@@ -562,13 +577,10 @@
             validation: answer.validation || null
           },
           contextPolicy: {
-            mayPresentAsFact: !unverified && !hasHypotheses && !hasConflicts
-              && !hasDerivedMeasurement
-              && (verifiedClaimCount > 0 || verifiedEntrySource || verifiedRuntimeSource),
-            requiresUncertaintyFraming: unverified || hasHypotheses || hasConflicts || hasDerivedMeasurement
-              || epistemicCounts.supported > 0 || epistemicCounts.attributed > 0
-              || epistemicCounts.unknown > 0
-              || (verifiedClaimCount === 0 && !verifiedEntrySource && !verifiedRuntimeSource)
+            mayPresentAsFact: epistemicPolicy.mayAssertAsFact === true,
+            requiresUserAttribution: epistemicPolicy.requiresAttribution === true,
+            requiresUncertaintyFraming: epistemicPolicy.requiresUncertaintyFraming === true,
+            doNotInferMotives: true
           }
         };
       }

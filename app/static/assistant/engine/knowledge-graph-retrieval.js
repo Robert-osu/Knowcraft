@@ -21,13 +21,17 @@
             const requestGraph = async (query, timingName = "graphQuery") => {
               const queryStartedAt = stageNow();
               try {
+              const requestStartedAt = stageNow();
               const response = await fetcher("/api/knowledge-graph/query", {
                 method: "POST", credentials: "same-origin",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ query, limit: 60, depth: 2, include_unverified: true })
               });
+              recordStage(timingName + "HttpRequest", requestStartedAt);
               if (!response.ok) throw new Error("Knowledge graph query failed: " + response.status);
+              const responseParseStartedAt = stageNow();
               const graph = await response.json();
+              recordStage(timingName + "ResponseParse", responseParseStartedAt);
               // Scalar facts have no object_node_id in SQLite. Give them a typed,
               // request-local literal node so the same graph answer pipeline can
               // select, realize and preserve their provenance without persisting

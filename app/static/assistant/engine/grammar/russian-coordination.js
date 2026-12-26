@@ -12,6 +12,23 @@
       if(!Array.isArray(phrases)||phrases.length<2
         ||phrases.some(item=>!["VP","ConjVP"].includes(item?.category))
         ||!validCoordination(spec))return null;
+      const members=phrases.flatMap(item=>item.category==="ConjVP"?item.members||[]:[item]);
+      if(members.length<2||members.some(item=>item?.category!=="VP"))return null;
+      const featureKeys=["tense","mood","polarity","voice"];
+      const features={...(members[0].features||{})};
+      for(const member of members.slice(1)){
+        for(const key of featureKeys){
+          const expected=features[key],actual=member.features?.[key];
+          if(expected&&actual&&expected!==actual)return null;
+          if(!expected&&actual)features[key]=actual;
+        }
+      }
+      return node("ConjVP",{members:Object.freeze(members),conjunction:spec,features:Object.freeze(features)});
+    }
+      const spec=normalizeCoordinationConjunction(conjunction);
+      if(!Array.isArray(phrases)||phrases.length<2
+        ||phrases.some(item=>!["VP","ConjVP"].includes(item?.category))
+        ||!validCoordination(spec))return null;
       return node("ConjVP",{members:Object.freeze(phrases.slice()),conjunction:spec});
     }
   

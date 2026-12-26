@@ -201,8 +201,43 @@
               ? "Уточни, пожалуйста, о чём именно ты говоришь: " + candidates.join(" или ") + "?"
               : "Уточни, пожалуйста, на что ты ссылаешься."
             : "Уточни, пожалуйста, кто выполняет действие и на что оно направлено.";
+          let clarificationContract = root.communicativeResponsePlan?.create?.({
+            plan: {
+              schema: "knowcraft.communicative-content-plan",
+              version: 1,
+              communicativeGoal: "resolve-semantic-ambiguity",
+              responseAct: "request-clarification",
+              sourceSpeechAct: analysis.message?.interpretation?.speechAct || "Question",
+              content: {
+                kind: "clarification-request",
+                unresolved: unresolvedMeaning,
+                ambiguityType: ambiguousReference ? "dialogue-reference" : "competing-core-role-assignments"
+              },
+              grounding: { status: "dialogue-context", factIds: [], provenance: [] },
+              contextPolicy: {
+                mayPresentAsFact: false,
+                requiresUserAttribution: false,
+                requiresUncertaintyFraming: true
+              }
+            },
+            analysis,
+            context: root.conversationMemory?.getContext?.(analysis.source?.text) || {},
+            route: "clarification"
+          }) || null;
+          if (clarificationContract) {
+            clarificationContract = root.communicativeResponsePlan.recordOutcome(
+              clarificationContract, { decision: "clarification_required", reason: "semantic-ambiguity" }
+            );
+            clarificationContract = root.communicativeResponsePlan.recordDelivery(
+              clarificationContract, "delivered"
+            );
+          }
           if (detail.requestId == null || turnController.isCurrent(detail.requestId)) {
-            respond(question, { act: "question", topic: analysis.message?.context?.topic || null });
+            respond(question, {
+              act: "question",
+              topic: analysis.message?.context?.topic || null,
+              communicativeResponseContract: clarificationContract
+            });
           }
           // respond() records the completed turn as "answered". Restore the
           // semantic decision stage afterwards so diagnostics retain the reason

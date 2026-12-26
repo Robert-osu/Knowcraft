@@ -104,6 +104,7 @@
     NumDigits: "mkNumDigits",
     CoordinatePair: "mkCoordinatePair",
     AgentVP: "mkAgentVP",
+    AgentName: "mkAgentName",
     NumDecimal: "mkNumDecimal",
     NumNumeral: "mkNumNumeral",
     AdNum: "mkAdNum",

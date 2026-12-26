@@ -631,6 +631,61 @@
           "receives_keyboard_events": false,
           "receives_mouse_events": false,
           "receives_full_action_history": false
+        },
+        "propertyMetadata": {
+          "local_map_radius_cells": {
+            "label": "Радиус локальной карты",
+            "unit": "клеток",
+            "aliases": [
+              "радиус локальной карты",
+              "в каком радиусе доступна локальная карта"
+            ]
+          },
+          "has_computer_screen_access": {
+            "label": "Доступ к экрану компьютера",
+            "aliases": [
+              "ты видишь мой экран",
+              "доступ к экрану компьютера"
+            ],
+            "trueText": "есть",
+            "falseText": "отсутствует"
+          },
+          "observes_outside_knowcraft": {
+            "label": "Наблюдение вне Knowcraft",
+            "aliases": [
+              "наблюдаешь за мной вне knowcraft",
+              "наблюдение вне игры"
+            ],
+            "trueText": "ведётся",
+            "falseText": "не ведётся"
+          },
+          "receives_keyboard_events": {
+            "label": "Передача событий клавиатуры",
+            "aliases": [
+              "получаешь нажатия клавиш",
+              "события клавиатуры"
+            ],
+            "trueText": "передаётся",
+            "falseText": "не передаётся"
+          },
+          "receives_mouse_events": {
+            "label": "Передача событий мыши",
+            "aliases": [
+              "получаешь события мыши",
+              "события мыши"
+            ],
+            "trueText": "передаётся",
+            "falseText": "не передаётся"
+          },
+          "receives_full_action_history": {
+            "label": "Полная история действий",
+            "aliases": [
+              "полная история действий",
+              "полную историю моих действий"
+            ],
+            "trueText": "передаётся",
+            "falseText": "не передаётся"
+          }
         }
       }
     },

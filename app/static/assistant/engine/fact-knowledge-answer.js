@@ -485,7 +485,7 @@
           const kind = String(facts.kind || "").trim();
           const aboutQuestion = /(?:знаешь о|что такое|расскажи о|расскажи про|опиши|для чего нужен)/u.test(q);
           if (!subjectName || !kind || !aboutQuestion) return null;
-          const factId = entry.id + ":facts:kind";
+          const factId = entryAssertionId(entry, "entity.kind", entry.id + ":entity-metadata:kind");
           return {
             kind: "structured-entry-kind",
             sourceEntryId: entry.id,

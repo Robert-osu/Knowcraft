@@ -527,7 +527,8 @@
   }
 
   root.prepareDialogueMemoryIndex = function prepareDialogueMemoryIndex(records) {
-    dialogueIndexRequestedRecords = Array.isArray(records) ? records.slice() : [];
+    dialogueIndexRequestedRecords = Array.isArray(records)
+      ? records.filter(record => dialogueChannels(record).length) : [];
     if (dialogueIndexPreparationPromise) return dialogueIndexPreparationPromise;
     dialogueIndexPreparationPromise = (async () => {
       while (dialogueIndexRequestedRecords) {

@@ -244,64 +244,9 @@
               };
             }
         
-            if (plan.type === "verified-source-knowledge-parts") {
-              const sourceParts = Array.isArray(plan.sourceParts) ? plan.sourceParts : [];
-              const expectedFactIds = sourceParts.map(part =>
-                part.sourceEntryId + ":knowledgeParts:" + part.partIndex
-              );
-              const selectedFactIds = [...new Set(communicativePlan?.content?.selectedFactIds || [])];
-              const thought = communicativePlan?.content?.thought;
-              const parts = Array.isArray(thought?.parts) ? thought.parts : [];
-              const partFactIds = [...new Set(parts.flatMap(part =>
-                Array.isArray(part.factIds) ? part.factIds : []
-              ))];
-              if (!sourceParts.length
-                || sourceParts.some(part => typeof part.text !== "string" || !part.text.trim())
-                || selectedFactIds.length !== expectedFactIds.length
-                || expectedFactIds.some(id => !selectedFactIds.includes(id))
-                || partFactIds.length !== expectedFactIds.length
-                || expectedFactIds.some(id => !partFactIds.includes(id))
-                || parts.length !== sourceParts.length
-                || parts.some(part => part.epistemicStatus !== "verified"
-                  || part.proposition?.kind !== "source-text-proposition"
-                  || !part.proposition.factId
-                  || !part.factIds?.includes(part.proposition.factId))
-                || communicativePlan?.grounding?.status !== "verified"
-                || expectedFactIds.some(id => !communicativePlan.grounding?.factIds?.includes(id))
-                || communicativePlan?.contextPolicy?.mayPresentAsFact !== true) return null;
-              const realized = await utterancePlanner?.realizeCommunicativePlan?.(communicativePlan);
-              const realizedFactIds = [...new Set(realized?.validation?.factIds || [])];
-              const expectedText = sourceParts.map(part => part.text.trim()).join(" ");
-              if (!realized?.text
-                || realized.validation?.status !== "source-text-preserved"
-                || realized.text !== expectedText
-                || realizedFactIds.length !== expectedFactIds.length
-                || expectedFactIds.some(id => !realizedFactIds.includes(id))) return null;
-              const candidateAnswer = {
-                ...answer,
-                ...realized,
-                text: realized.text,
-                generated: true,
-                generationMethod: answer.generationMethod,
-                questionType: "knowledge-parts",
-                sourceEntryId: answer.sourceEntryId || result.entry?.id,
-                knownParts: sourceParts.length,
-                answerPlan: { ...plan, deferredRealization: false },
-                factProvenance: expectedFactIds,
-                validation: {
-                  ...(answer.validation || {}),
-                  status: "verified",
-                  checkedAssertions: expectedFactIds.length
-                }
-              };
-              const validation = validateGeneratedAnswer(candidateAnswer, knowledge, result.entry);
-              if (!validation.valid) return null;
-              return {
-                ...candidateAnswer,
-                generationMethod: "post-plan-source-text-preservation",
-                validation: { ...candidateAnswer.validation, ...validation, status: "verified" }
-              };
-            }
+            // knowledgeParts.text is retained as source material/provenance,
+            // never copied into an ordinary spoken answer. It must first be
+            // decomposed into typed facts and realized by the grammar pipeline.
             if (plan.type === "verified-entry") {
               if (result.entry?.verification?.status !== "verified"
                 || result.entry.id !== plan.sourceEntryId) return null;
@@ -388,16 +333,9 @@
                   }
                 };
               }
-              const realized = await buildFactAnswer(question, result.entry, knowledge);
-              if (!realized?.text) return null;
-              const validation = validateGeneratedAnswer(realized, knowledge, result.entry);
-              if (!validation.valid) return null;
-              return {
-                ...realized,
-                generationMethod: "post-plan-verified-entry-realization",
-                validation: { ...realized.validation, ...validation },
-                answerPlan: { ...realized.answerPlan, deferredRealization: false }
-              };
+              // No legacy prose fallback: an entry with no selectable typed
+              // propositions is a realization gap, not permission to reuse text.
+              return null;
             }
         
             if (plan.type === "live-world-snapshot") {

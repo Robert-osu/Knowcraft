@@ -576,6 +576,7 @@
           answer: prompt,
           communicativeResponseContract: responseContract
         });
+        if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "delivered");
         respond(prompt, { act: "question", topic, communicativeResponseContract: responseContract });
         return;
       }
@@ -601,6 +602,7 @@
           }
         }
         if (!isCurrent()) return;
+        if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "suppressed");
         updateDiagnostic({
           stage: "knowledge-gap",
           responseDecision: "knowledge_gap",
@@ -646,6 +648,7 @@
         answerPlanType: answer.answerPlan?.type || null,
         communicativeResponseContract: responseContract
       });
+      if (responseContract) responseContract = root.communicativeResponsePlan.recordDelivery(responseContract, "delivered");
       respond(responsePlan.answerText, { communicativeResponseContract: responseContract });
       await verificationDialogue.offerNextVerificationPrompt(result);
     }

@@ -405,6 +405,9 @@
       const communicativePlan = root.communicativeContentPlanner?.planKnowledgeResponse?.(
         analysis, dialogueContext, result
       ) || null;
+      let responseContract = root.communicativeResponsePlan?.create?.({
+        plan: communicativePlan, analysis, context: dialogueContext, route: "knowledge"
+      }) || null;
       const thoughtProcessStartedAt = monotonicNow();
       const reasoningProcess = await enrichWithThoughtProcess(communicativePlan, result);
       recordStageTiming("thoughtProcess", thoughtProcessStartedAt);
@@ -454,6 +457,14 @@
         }
       }
 
+      if (responseContract) {
+        responseContract = root.communicativeResponsePlan.recordOutcome(responseContract, {
+          decision: responsePlan.decision,
+          reason: responsePlan.reason,
+          text: responsePlan.answerText
+        });
+      }
+
       const answer = result?.knowledgeAnswer || {};
       if (argumentationThreadId && root.knowledgeService?.saveArgumentationRevision) {
         try {
@@ -496,6 +507,7 @@
         knowledgeEvidenceReason: result?.knowledgeEvidence?.reason || "no-evidence",
         knowledgeConfidence: result?.knowledgeEvidence?.confidence ?? null,
         communicativePlan,
+        communicativeResponseContract: responseContract,
         reasoningProcess: reasoningProcess || answer.reasoningProcess || null,
         responseDecision: responsePlan.decision,
         responseDecisionReason: responsePlan.reason,
@@ -561,9 +573,10 @@
           stage: "awaiting-confirmation",
           knowledgeDecision: "awaiting-user-confirmation",
           pendingUnverifiedEntryId: result?.entry?.id || null,
-          answer: prompt
+          answer: prompt,
+          communicativeResponseContract: responseContract
         });
-        respond(prompt, { act: "question", topic });
+        respond(prompt, { act: "question", topic, communicativeResponseContract: responseContract });
         return;
       }
 
@@ -608,7 +621,8 @@
           knowledgeGapSourceReviews: conversationalGap?.researchExecution?.sourceReviews || [],
           knowledgeGapRetrievedPolarityContradictions: conversationalGap?.researchExecution?.retrievedPolarityContradictions || [],
           knowledgeGapSourceLineageGraph: conversationalGap?.researchExecution?.sourceLineageGraph || null,
-          knowledgeGapResponseGeneration: { status: "not-realized", reason: "no-grounded-answer-and-no-content-plan-realization" }
+          knowledgeGapResponseGeneration: { status: "not-realized", reason: "no-grounded-answer-and-no-content-plan-realization" },
+          communicativeResponseContract: responseContract
         });
         return;
       }
@@ -629,9 +643,10 @@
         responseEpistemicStatus: responsePlan.epistemicStatus || answer.epistemicStatus || "unknown",
         answerGenerationMethod: answer.generationMethod || result?.method || null,
         answerQuestionType: answer.questionType || null,
-        answerPlanType: answer.answerPlan?.type || null
+        answerPlanType: answer.answerPlan?.type || null,
+        communicativeResponseContract: responseContract
       });
-      respond(responsePlan.answerText);
+      respond(responsePlan.answerText, { communicativeResponseContract: responseContract });
       await verificationDialogue.offerNextVerificationPrompt(result);
     }
 

@@ -539,3 +539,30 @@ test("canonical assertion and ontology v1 validate typed claims without gating u
   assert.equal(schema.validateOntology(duplicateNode).valid, false,
     "ontology node identity must be unique");
 });
+
+test("canonical knowledge-base v2 uses root Assertion v1 records and preserves descriptive metadata", () => {
+  const source = fs.readFileSync(path.join(rootPath, "app/static/assistant/engine/knowledge-schema.js"), "utf8");
+  const sandbox = { window: { KnowcraftAssistant: {} } };
+  vm.runInNewContext(source, sandbox, { filename: "knowledge-schema.js" });
+  const schema = sandbox.window.KnowcraftAssistant.knowledgeSchema;
+  const knowledge = JSON.parse(fs.readFileSync(path.join(rootPath, "app/static/assistant/knowledge/knowledge-base.json"), "utf8"));
+  const ontologySource = JSON.parse(fs.readFileSync(path.join(rootPath, "app/static/assistant/knowledge/game-concepts.json"), "utf8"));
+  assert.equal(knowledge.schema, "knowcraft.knowledge-base");
+  assert.equal(knowledge.version, 2);
+  assert.ok(Array.isArray(knowledge.assertions) && knowledge.assertions.length > 0);
+  assert.ok(knowledge.entries.every(entry => !("facts" in entry) && !("atomicFacts" in entry)));
+  assert.ok(knowledge.assertions.every(assertion => assertion.schema === "knowcraft.assertion" && assertion.version === 1));
+  assert.ok(knowledge.assertions.every(assertion => assertion.provenance.channel === "preloaded_knowledge"));
+  assert.ok(knowledge.entries.some(entry => entry.entity?.grammar?.forms?.length));
+  assert.ok(knowledge.entries.some(entry => entry.knowledgeParts?.some(part => part.status === "unknown")));
+  const normalized = schema.normalize(knowledge, ontologySource);
+  assert.equal(normalized.registry.assertions.length, knowledge.assertions.length);
+  assert.ok(normalized.registry.assertionValidation.every(item => item.valid),
+    JSON.stringify(normalized.registry.assertionValidation.filter(item => !item.valid)));
+  assert.ok(normalized.registry.statements.some(statement => statement.status === "unknown"),
+    "unknown descriptive parts must remain statements");
+  assert.ok(normalized.registry.entities.some(entity => entity.id === "knowcraft" && entity.grammar?.forms?.[0] === "Knowcraft"));
+  assert.ok(normalized.registry.entities.some(entity => entity.id === "player" && entity.name === "игрок"));
+  assert.ok(normalized.registry.relations.some(relation => relation.assertionId),
+    "relation edges must be projections linked to canonical assertions");
+});

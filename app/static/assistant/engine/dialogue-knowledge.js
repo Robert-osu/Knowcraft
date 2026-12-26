@@ -83,9 +83,38 @@
       analysis.semanticAmbiguities.forEach((item, index) =>
         add("semantic-ambiguity", item, { id: "ambiguity-" + index }));
     }
-    const corrections = Array.isArray(source.corrections) ? source.corrections : [];
-    corrections.forEach((correction, index) =>
-      add("correction", correction, { id: correction?.id || ("correction-" + index) }));
+    const textCorrections = Array.isArray(source.corrections) ? source.corrections : [];
+    textCorrections.forEach((correction, index) =>
+      add("text-normalization", correction, { id: correction?.id || ("text-normalization-" + index) }));
+    const discourse = analysis?.discourse || {};
+    const discourseAct = String(discourse.speechAct || message?.interpretation?.speechAct || "");
+    const isSemanticRevision = ["Correction", "Clarification"].includes(discourseAct)
+      || ["correct-prior-content", "clarify-prior-content"].includes(String(discourse.function || ""));
+    if (isSemanticRevision) {
+      const targetTurnId = discourse.linkedTurn
+        ?? message?.context?.discourse?.linkedTurn ?? null;
+      const targetTurn = targetTurnId == null ? null
+        : root.conversationMemory?.getTurnByTimestamp?.(targetTurnId) || null;
+      const history = targetTurnId == null ? []
+        : root.conversationMemory?.getRevisionHistory?.(targetTurnId) || [];
+      const revision = {
+        id: "revision:" + String(provenance.turnId || message?.id || ""),
+        relation: "corrects",
+        kind: discourseAct === "Clarification" ? "clarification" : "correction",
+        sourceTurnId: String(provenance.turnId || message?.id || ""),
+        targetTurnId: targetTurnId == null ? null : String(targetTurnId),
+        targetRole: targetTurn?.role || "assistant",
+        targetText: targetTurn?.text || null,
+        supersedesRevisionId: history.length ? history[history.length - 1].id : null,
+        revisionNumber: history.length + 1,
+        status: targetTurnId == null ? "unlinked" : "active",
+        preservesPrevious: true
+      };
+      add("semantic-revision", {
+        text, targetTurnId: revision.targetTurnId, targetText: revision.targetText,
+        relation: revision.relation, kind: revision.kind
+      }, { id: revision.id });
+    }
     return items;
   }
 
@@ -136,10 +165,33 @@
         taskResolution: cloneSemanticValue(analysis?.taskResolution) || null,
         contextResolution: cloneSemanticValue(analysis?.contextResolution) || null,
         semanticAmbiguities: cloneSemanticValue(analysis?.semanticAmbiguities) || [],
-        // Typed learning items preserve questions, directives, assumptions,
-        // definitions, preferences, goals and incomplete parses without
-        // promoting them to verified facts.
+        // Typed learning items preserve every speech act without promoting it
+        // to a verified fact. Semantic corrections form append-only revisions.
         items: buildLearningItems(message, analysis),
+        revision: (() => {
+          const discourse = analysis?.discourse || {};
+          const speechAct = String(discourse.speechAct || message?.interpretation?.speechAct || "");
+          if (!["Correction", "Clarification"].includes(speechAct)
+            && !["correct-prior-content", "clarify-prior-content"].includes(String(discourse.function || ""))) return null;
+          const targetTurnId = discourse.linkedTurn ?? message?.context?.discourse?.linkedTurn ?? null;
+          const targetTurn = targetTurnId == null ? null
+            : root.conversationMemory?.getTurnByTimestamp?.(targetTurnId) || null;
+          const history = targetTurnId == null ? []
+            : root.conversationMemory?.getRevisionHistory?.(targetTurnId) || [];
+          return {
+            id: "revision:" + turnId,
+            relation: "corrects",
+            kind: speechAct === "Clarification" ? "clarification" : "correction",
+            sourceTurnId: turnId,
+            targetTurnId: targetTurnId == null ? null : String(targetTurnId),
+            targetRole: targetTurn?.role || "assistant",
+            targetText: targetTurn?.text || null,
+            supersedesRevisionId: history.length ? history[history.length - 1].id : null,
+            revisionNumber: history.length + 1,
+            status: targetTurnId == null ? "unlinked" : "active",
+            preservesPrevious: true
+          };
+        })(),
         capturedAt: new Date().toISOString()
       }
     };

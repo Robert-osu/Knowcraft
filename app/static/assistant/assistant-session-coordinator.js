@@ -594,7 +594,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       .map((item, index, items) => {
         const duration = Number.isFinite(item.durationMs)
           ? item.durationMs
-          : index === items.length - 1
+          : index === items.length - 1 && !diagnosticCompletedAt
             ? Math.max(0, Math.round((monotonicNow() - diagnosticStageStartedAt) * 100) / 100)
             : null;
         return (stageLabels[item.stage] || String(item.stage || "этап"))

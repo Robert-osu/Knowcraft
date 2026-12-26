@@ -917,6 +917,8 @@ function bindTaskPrompt(turn, act) {
     };
     turn.id = persistTurn(turn);
     turns.push(turn);
+    asyncContextQuery = null;
+    asyncContextPromise = null;
     if (role === "user" && pendingPrompt && lastAssistantAct?.timestamp === pendingPrompt.turnTimestamp) {
       pendingPrompt.candidateTurn = turn.timestamp;
       pendingPrompt.candidateText = value;

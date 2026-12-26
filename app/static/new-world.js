@@ -19,6 +19,8 @@
     "/static/worlds/2d/bg/bg-5.png"
   ];
   const TILE_SIZE = 32;
+  const WORLD_SESSION_ID = globalThis.crypto?.randomUUID?.()
+    || ("world-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
   let context = canvas.getContext("2d", { alpha: true });
   let obstacleBackCanvas = document.createElement("canvas");
   let obstacleFrontCanvas = document.createElement("canvas");
@@ -459,7 +461,16 @@
       onObstacleChanged: () => { obstacleSceneRevision += 1; },
       invalidateGroundChunk,
       damagePerHit: robotAttributes.get("power") ?? 1,
-      onComplete
+      onComplete,
+      onObservation: observation => {
+        window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit", 1, {
+          ...observation,
+          worldSessionId: WORLD_SESSION_ID,
+          eventId: globalThis.crypto?.randomUUID?.()
+            || ("event-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
+          observedAt: new Date().toISOString()
+        });
+      }
     });
     if (typeof onComplete === "function" &&
         !miningEffects.some(effect => effect.onComplete === onComplete)) {

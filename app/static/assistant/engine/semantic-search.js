@@ -347,7 +347,7 @@
       const batchSize = 4;
       for (let offset = 0; offset < flattened.length; offset += batchSize) {
         const batch = flattened.slice(offset, offset + batchSize);
-        vectors.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: "));
+        vectors.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: ", { priority: "interactive", taskType: "knowledge-search-index" }));
         if (offset + batchSize < flattened.length) await root.workScheduler?.yield?.();
       }
       const grouped = entries.map(entry => ({ entry, vectors: [] }));
@@ -370,10 +370,10 @@
     return indexPromise;
   }
 
-  async function embedQuery(question) {
+  async function embedQuery(question, taskType = "semantic-search-query") {
     const key = String(question || "").toLocaleLowerCase("ru").replace(/ё/g, "е").replace(/\s+/g, " ").trim();
     if (queryVectorCache.has(key)) return queryVectorCache.get(key);
-    const [vector] = await root.embedAssistantTexts([question], "query: ");
+    const [vector] = await root.embedAssistantTexts([question], "query: ", { priority: "interactive", taskType });
     queryVectorCache.set(key, vector);
     if (queryVectorCache.size > MAX_QUERY_CACHE) {
       queryVectorCache.delete(queryVectorCache.keys().next().value);
@@ -454,7 +454,7 @@
       const embedded = [];
       for (let offset = 0; offset < flattened.length; offset += 4) {
         const batch = flattened.slice(offset, offset + 4);
-        embedded.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: "));
+        embedded.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: ", { priority: "interactive", taskType: "dialogue-memory-index" }));
         if (offset + 4 < flattened.length) await root.workScheduler?.yield?.();
       }
       flattened.forEach((item, index) => grouped[item.recordIndex].vectors.push({
@@ -480,7 +480,7 @@
     const entries = Array.isArray(records) ? records.filter(item => dialogueChannels(item).length) : [];
     if (!entries.length || typeof root.embedAssistantTexts !== "function") return [];
     const index = await buildDialogueIndex(entries);
-    const queryVector = await embedQuery(query);
+    const queryVector = await embedQuery(query, "dialogue-memory-query");
     return index.map(item => {
       const scores = item.vectors.map(channel => ({
         kind: channel.kind,
@@ -534,7 +534,7 @@
     timingsMs.indexCache = { ...lastIndexCacheInfo };
     if (!index.length) return null;
     stageStartedAt = now();
-    const queryVector = await embedQuery(cleanQuestion);
+    const queryVector = await embedQuery(cleanQuestion, "knowledge-search-query");
     mark("queryEmbedding", stageStartedAt);
     stageStartedAt = now();
     const ranked = index.map(item => {

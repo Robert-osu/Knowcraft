@@ -213,6 +213,9 @@
               const expectedThoughtFactIds = [...new Set(thoughtParts.flatMap(part =>
                 Array.isArray(part.factIds) ? part.factIds : []
               ))];
+              const expectedInferenceIds = (Array.isArray(thought?.inferences) ? thought.inferences : [])
+                .filter(item => item.status === "hypothesis")
+                .map(item => item.id);
               const verifiedThought = communicativePlan.grounding?.status === "verified"
                 && communicativePlan.contextPolicy?.mayPresentAsFact === true
                 && thoughtParts.every(part => part.epistemicStatus === "verified");
@@ -242,22 +245,32 @@
                 );
                 const realizedFactIds = Array.isArray(independentRealization?.validation?.factIds)
                   ? [...new Set(independentRealization.validation.factIds)] : [];
+                const realizedInferenceIds = Array.isArray(independentRealization?.validation?.inferenceIds)
+                  ? independentRealization.validation.inferenceIds : [];
                 if (independentRealization?.text
                   && realizedFactIds.length === expectedThoughtFactIds.length
-                  && expectedThoughtFactIds.every(id => realizedFactIds.includes(id))) {
+                  && expectedThoughtFactIds.every(id => realizedFactIds.includes(id))
+                  && realizedInferenceIds.length === expectedInferenceIds.length
+                  && expectedInferenceIds.every(id => realizedInferenceIds.includes(id))) {
+                  const includesHypotheses = expectedInferenceIds.length > 0;
                   return {
                     ...independentRealization,
                     generationMethod: "post-plan-gf-rgl-independent-thought-realization",
                     questionType: answer.questionType || "logical-proof",
-                    epistemicStatus: communicativePlan.content?.epistemicStatus || "unknown",
+                    epistemicStatus: includesHypotheses ? "hypothesis"
+                      : communicativePlan.content?.epistemicStatus || "unknown",
                     factProvenance: expectedThoughtFactIds,
                     answerPlan: { ...plan, deferredRealization: false },
                     validation: {
-                      status: verifiedThought ? "verified" : "typed-syntax-realized",
-                      reason: verifiedThought
-                        ? "independent-verified-facts-realized-without-asserting-unproven-logical-relations"
-                        : "independent-qualified-facts-realized-with-explicit-epistemic-framing",
-                      checkedAssertions: expectedThoughtFactIds.length
+                      status: includesHypotheses ? "hypothesis"
+                        : verifiedThought ? "verified" : "typed-syntax-realized",
+                      reason: includesHypotheses
+                        ? "grounded-facts-and-rule-hypotheses-realized-in-discourse-order"
+                        : verifiedThought
+                          ? "independent-verified-facts-realized-without-asserting-unproven-logical-relations"
+                          : "independent-qualified-facts-realized-with-explicit-epistemic-framing",
+                      checkedAssertions: expectedThoughtFactIds.length,
+                      inferenceIds: realizedInferenceIds
                     }
                   };
                 }

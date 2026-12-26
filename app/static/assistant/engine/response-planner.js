@@ -15,9 +15,11 @@
 
   function attachContentPlan(value, options) {
     if (!value) return value;
-    return options.communicativePlan
+    const result = options.communicativePlan
       ? { ...value, communicativePlan: options.communicativePlan }
-      : value;
+      : { ...value };
+    if (options.responseContract) result.communicativeResponseContract = options.responseContract;
+    return result;
   }
 
   function uniqueIds(values) {

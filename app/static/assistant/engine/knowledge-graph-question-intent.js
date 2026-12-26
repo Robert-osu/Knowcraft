@@ -109,8 +109,17 @@
             return score;
           }
         
-          async function selectFactsForQuestion(question, facts, registry, dialogueContext = "") {
-            const classification = await identifyQuestionIntent(question, registry, dialogueContext);
+          async function selectFactsForQuestion(question, facts, registry, dialogueContext = "", timingContext = {}) {
+            const startedAt = typeof timingContext.monotonicNow === "function"
+              ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+            let classification;
+            try {
+              classification = await identifyQuestionIntent(question, registry, dialogueContext);
+            } finally {
+              if (typeof timingContext.recordStageTiming === "function") {
+                timingContext.recordStageTiming("semanticQuestionIntent", startedAt);
+              }
+            }
             const intent = classification.intent;
             if (!intent) {
               return { ...classification, facts: [], scores: [] };

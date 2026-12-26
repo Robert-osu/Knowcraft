@@ -145,8 +145,14 @@
       && answer.answerPlan?.deferredRealization === true
       && result?.entry?.verification?.status === "verified"
       && answer.answerPlan?.sourceEntryId === result.entry.id;
+    const deferredUnverifiedEntry = answer.answerPlan?.type === "unverified-entry"
+      && answer.answerPlan?.deferredRealization === true
+      && result?.entry?.verification?.status !== "verified"
+      && answer.answerPlan?.sourceEntryId === result.entry.id
+      && options.communicativePlan?.grounding?.status === "unverified"
+      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false;
     const deferredVerifiedContent = answer.answerPlan?.deferredRealization === true
-      && (deferredVerifiedEntry || (
+      && (deferredVerifiedEntry || deferredUnverifiedEntry || (
         comparisonPlanValid
         && options.communicativePlan?.grounding?.status === "verified"
         && options.communicativePlan?.contextPolicy?.mayPresentAsFact === true
@@ -159,8 +165,8 @@
         reason: deferredVerifiedEntry
           ? "verified-entry-ready-for-fact-realization"
           : "verified-content-plan-ready-for-surface-realization",
-        epistemicStatus: "verified",
-        provenance: deferredVerifiedEntry
+        epistemicStatus: deferredUnverifiedEntry ? "unverified" : "verified",
+        provenance: deferredVerifiedEntry || deferredUnverifiedEntry
           ? (answer.factProvenance || [answer.answerPlan.sourceEntryId])
           : (options.communicativePlan?.grounding?.factIds || []),
         epistemicAssessment: epistemic,

@@ -28,12 +28,10 @@
       let responseContract = root.communicativeResponsePlan?.create?.({
         plan, analysis, context: dialogueContext, route: "discourse"
       }) || null;
-      let realized = plan
-        ? await root.utterancePlanner?.realizeCommunicativePlan?.(plan)
+      let realized = plan && responseContract
+        ? await root.utterancePlanner?.realizeResponseContract?.(responseContract)
         : null;
-      if (responseContract) {
-        responseContract = root.communicativeResponsePlan.recordRealization(responseContract, realized);
-      }
+      if (realized?.responseContract) responseContract = realized.responseContract;
       let dialogueFallback = null;
       if (!realized?.text && analysis?.discourse?.speechAct === "Question") {
         dialogueFallback = await root.conversationalResponseGenerator?.generateKnowledgeGap?.(

@@ -200,7 +200,7 @@
     // searchText is retrieval metadata only. A prepared answer is never a
     // semantic-search passage: changing or removing entry.answer must not
     // change which knowledge record is retrieved.
-    const summary = clean(entry.searchText || "");
+    const summary = entry.id === "assistant-current-runtime-state" ? "" : clean(entry.searchText || "");
     if (summary && !channels.some(channel => channel.text === summary)) {
       channels.push({ kind: "summary", text: summary, weight: 0.88 });
     }
@@ -266,23 +266,19 @@
   }
 
   async function writePersistedIndex(signature, vectors) {
+    const startedAt = performance.now();
     const db = await openIndexDb();
-    if (!db) return;
-    await new Promise(resolve => {
+    if (!db) return { status: "unavailable", writeMs: 0 };
+    const status = await new Promise(resolve => {
       try {
         const transaction = db.transaction(INDEX_STORE_NAME, "readwrite");
-        transaction.objectStore(INDEX_STORE_NAME).put({
-          signature,
-          vectors,
-          savedAt: Date.now()
-        });
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => resolve();
-        transaction.onabort = () => resolve();
-      } catch (_) {
-        resolve();
-      }
+        transaction.objectStore(INDEX_STORE_NAME).put({ signature, vectors, savedAt: Date.now() });
+        transaction.oncomplete = () => resolve("written");
+        transaction.onerror = () => resolve("write-failed");
+        transaction.onabort = () => resolve("write-failed");
+      } catch (_) { resolve("write-failed"); }
     });
+    return { status, writeMs: Math.round((performance.now() - startedAt) * 100) / 100 };
   }
 
   async function readPersistedIndexes(signatures) {
@@ -340,7 +336,8 @@
     return (hash >>> 0).toString(16).padStart(8, "0");
   }
 
-  async function buildIndex(knowledge, ontology) {
+  async function buildIndex(knowledge, ontology, options = {}) {
+    const priority = options.priority === "background" ? "background" : "interactive";
     const entries = Array.isArray(knowledge?.entries) ? knowledge.entries : [];
     if (!entries.length) return [];
     const conceptMap = getConceptMap(ontology);
@@ -356,22 +353,32 @@
         entry: currentEntriesById.get(String(item.entry?.id || index)) || item.entry
       }));
     }
+    const previousSignature = indexedSignature;
+    const invalidationReason = previousSignature
+      ? (previousSignature === signature ? "same-signature-rebuild" : "signature-changed")
+      : "initial-build";
     indexedSignature = signature;
-    lastIndexCacheInfo = { status: "checking-indexeddb", signature: signatureId, entryCount: entries.length };
+    lastIndexCacheInfo = { status: "checking-indexeddb", signature: signatureId, entryCount: entries.length, invalidationReason };
 
     const flattened = [];
     channels.forEach((entryChannels, entryIndex) => {
       entryChannels.forEach(channel => flattened.push({ entryIndex, ...channel }));
     });
     indexPromise = (async () => {
+      const readStartedAt = performance.now();
       const persisted = await readPersistedIndex(signature);
+      const readMs = Math.round((performance.now() - readStartedAt) * 100) / 100;
       const cachedVectors = persisted.vectors;
       const validCachedVectors = Array.isArray(cachedVectors) && cachedVectors.length === entries.length
         && cachedVectors.every((vectors, index) =>
           Array.isArray(vectors) && vectors.length === channels[index].length
           && vectors.every(item => Array.isArray(item.vector) && item.vector.length > 0));
       if (validCachedVectors) {
-        lastIndexCacheInfo = { status: "indexeddb-hit", signature: signatureId, entryCount: entries.length };
+        lastIndexCacheInfo = {
+          status: "indexeddb-hit", signature: signatureId, entryCount: entries.length,
+          vectorCount: cachedVectors.reduce((sum, item) => sum + item.length, 0),
+          readMs, writeMs: 0, writeStatus: "not-needed", invalidationReason: null
+        };
         return entries.map((entry, index) => ({ entry, vectors: cachedVectors[index] }));
       }
 
@@ -379,15 +386,15 @@
         status: !persisted.available ? "indexeddb-unavailable-built"
           : persisted.found ? "indexeddb-invalid-rebuilt" : "indexeddb-miss-built",
         signature: signatureId,
-        entryCount: entries.length
+        entryCount: entries.length, vectorCount: 0, readMs, writeMs: 0,
+        writeStatus: "pending", invalidationReason
       };
-      const vectors = [];
-      const batchSize = 4;
-      for (let offset = 0; offset < flattened.length; offset += batchSize) {
-        const batch = flattened.slice(offset, offset + batchSize);
-        vectors.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: ", { priority: "interactive", taskType: "knowledge-search-index" }));
-        if (offset + batchSize < flattened.length) await root.workScheduler?.yield?.();
-      }
+      // One logical worker task; the worker owns bounded batches and yields
+      // between them so interactive query embeddings can pre-empt background work.
+      const vectors = await root.embedAssistantTexts(
+        flattened.map(item => item.text), "passage: ",
+        { priority, taskType: "knowledge-search-index" }
+      );
       const grouped = entries.map(entry => ({ entry, vectors: [] }));
       flattened.forEach((item, index) => {
         grouped[item.entryIndex].vectors.push({
@@ -396,7 +403,13 @@
           vector: vectors[index]
         });
       });
-      await writePersistedIndex(signature, grouped.map(item => item.vectors));
+      const writeResult = await writePersistedIndex(signature, grouped.map(item => item.vectors));
+      lastIndexCacheInfo = {
+        ...lastIndexCacheInfo,
+        status: writeResult.status === "written" ? lastIndexCacheInfo.status
+          : lastIndexCacheInfo.status.replace("-built", "-built-write-failed"),
+        vectorCount: vectors.length, writeMs: writeResult.writeMs, writeStatus: writeResult.status
+      };
       return grouped;
     })().catch(error => {
       if (indexedSignature === signature) {
@@ -588,9 +601,9 @@
 
   // Allow the assistant to build the immutable vector index before the first user query.
   // buildIndex shares its in-flight promise with normal searches, so warm-up never duplicates work.
-  root.prepareKnowledgeSearch = async function prepareKnowledgeSearch(knowledge) {
+  root.prepareKnowledgeSearch = async function prepareKnowledgeSearch(knowledge, options = {}) {
     const ontology = await root.loadGameOntology();
-    return buildIndex(knowledge, ontology);
+    return buildIndex(knowledge, ontology, { ...options, priority: "background" });
   };
 
   root.searchKnowledgeSemantically = async function searchKnowledgeSemantically(question, knowledge) {
@@ -612,13 +625,16 @@
     for (const id of matchedConcepts) {
       for (const ancestor of conceptLineage(id, conceptMap)) expandedConcepts.add(ancestor.id);
     }
+    // Queue the interactive query before awaiting a background index build.
     stageStartedAt = now();
+    const queryEmbeddingPromise = embedQuery(cleanQuestion, "knowledge-search-query");
     const index = await buildIndex(knowledge, ontology);
     mark("knowledgeIndexBuild", stageStartedAt);
     timingsMs.indexCache = { ...lastIndexCacheInfo };
+    root.__lastKnowledgeIndexDiagnostics = { ...timingsMs.indexCache };
     if (!index.length) return null;
     stageStartedAt = now();
-    const queryVector = await embedQuery(cleanQuestion, "knowledge-search-query");
+    const queryVector = await queryEmbeddingPromise;
     mark("queryEmbedding", stageStartedAt);
     stageStartedAt = now();
     const ranked = index.map(item => {

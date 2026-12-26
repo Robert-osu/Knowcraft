@@ -252,7 +252,10 @@
             ...(Array.isArray(proposition.supportFactIds) ? proposition.supportFactIds : []),
             proposition.ruleFactId
           ].filter(Boolean))],
-          epistemicStatus: proposition.epistemicStatus || "verified"
+          epistemicStatus: proposition.epistemicStatus
+            || (verifiedEntrySelection
+              ? result?.entry?.verification?.status || "unknown"
+              : runtimeSelection ? "observed" : "verified")
         }));
         const proofFactIds = proofTree.collectTypedTreeFactIds(propositionTree);
         const ruleSourceByFact = new Map(validHypotheses

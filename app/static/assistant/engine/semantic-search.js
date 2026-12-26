@@ -214,6 +214,7 @@
   // not by object identity, so unchanged entries are embedded only once.
   let indexedSignature = null;
   let indexPromise = null;
+  let indexGeneration = 0;
   let lastIndexCacheInfo = { status: "not-built", signature: null, entryCount: 0 };
   const queryVectorCache = new Map();
   const MAX_QUERY_CACHE = 64;
@@ -355,9 +356,9 @@
     }
     const previousSignature = indexedSignature;
     const invalidationReason = previousSignature
-      ? (previousSignature === signature ? "same-signature-rebuild" : "signature-changed")
-      : "initial-build";
+      ? "signature-changed" : "initial-build";
     indexedSignature = signature;
+    const generation = ++indexGeneration;
     lastIndexCacheInfo = { status: "checking-indexeddb", signature: signatureId, entryCount: entries.length, invalidationReason };
 
     const flattened = [];
@@ -403,16 +404,20 @@
           vector: vectors[index]
         });
       });
-      const writeResult = await writePersistedIndex(signature, grouped.map(item => item.vectors));
-      lastIndexCacheInfo = {
-        ...lastIndexCacheInfo,
-        status: writeResult.status === "written" ? lastIndexCacheInfo.status
-          : lastIndexCacheInfo.status.replace("-built", "-built-write-failed"),
-        vectorCount: vectors.length, writeMs: writeResult.writeMs, writeStatus: writeResult.status
-      };
+      // Never persist a superseded snapshot: a newer knowledge signature
+      // may have arrived while this worker task was embedding its passages.
+      const writeResult = generation === indexGeneration
+        ? await writePersistedIndex(signature, grouped.map(item => item.vectors))
+        : { status: "superseded", writeMs: 0 };
+      if (generation === indexGeneration) {
+        lastIndexCacheInfo = {
+          ...lastIndexCacheInfo,
+          vectorCount: vectors.length, writeMs: writeResult.writeMs, writeStatus: writeResult.status
+        };
+      }
       return grouped;
     })().catch(error => {
-      if (indexedSignature === signature) {
+      if (generation === indexGeneration) {
         indexedSignature = null;
         indexPromise = null;
       }

@@ -77,6 +77,15 @@ def provenance_source_key(item: dict[str, Any]) -> tuple[str, str]:
     return (channel, str(source_id)) if source_id else (channel, dump_json(item))
 
 
+def canonical_provenance_channel(value: Any) -> str | None:
+    aliases = {
+        "pre-entered-knowledge": "preloaded_knowledge",
+        "game-observation": "game_observation",
+    }
+    channel = aliases.get(value, value) if isinstance(value, str) else None
+    return channel if channel in PROVENANCE_CHANNELS else None
+
+
 class GraphNode(Base):
     __tablename__ = "knowledge_graph_nodes"
 
@@ -1092,11 +1101,8 @@ def _fact_provenance_sources(
         "game-observation": "game_observation",
         "game_observation": "game_observation",
     }.get(source_type)
-    channel = {
-        "pre-entered-knowledge": "preloaded_knowledge",
-        "game-observation": "game_observation",
-    }.get(channel, channel)
-    if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
+    channel = canonical_provenance_channel(channel)
+    if channel is None:
         return []
     return [{
         "channel": channel,
@@ -1197,11 +1203,8 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         "game-observation": "game_observation",
         "game_observation": "game_observation",
     }.get(source_type)
-    channel = {
-        "pre-entered-knowledge": "preloaded_knowledge",
-        "game-observation": "game_observation",
-    }.get(channel, channel)
-    if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
+    channel = canonical_provenance_channel(channel)
+    if channel is None:
         # Unknown origins remain explicitly unclassified; never relabel them
         # as preloaded knowledge merely because a legacy source name is unfamiliar.
         channel = None
@@ -1279,7 +1282,10 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
         },
         "provenance": {
             "channel": channel,
-            "channels": provenance.get("channels") or ([channel] if channel else []),
+            "channels": sorted({
+                normalized for item in (provenance.get("channels") or [])
+                if (normalized := canonical_provenance_channel(item)) is not None
+            } | ({channel} if channel else set())),
             "sources": provenance.get("sources") or [],
             "sourceId": source_id,
             "author": author,

@@ -115,9 +115,20 @@
   }
 
   function mkImpVP(predicate, options = {}) {
-    if (predicate?.category !== "VP") return null;
+    if (![ "VP", "ConjVP" ].includes(predicate?.category)) return null;
     const features = mergeFeatures(predicate.features, { mood: "imperative", polarity: options.polarity || "positive" });
-    return features ? node("Imp", { predicate: { ...predicate, features }, number: options.number || "singular" }) : null;
+    const imperativePredicate = features
+      ? predicate.category === "ConjVP"
+        ? { ...predicate, members: Object.freeze((predicate.members || []).map(member => {
+            const memberFeatures = mergeFeatures(member.features || {}, {
+              mood: "imperative", polarity: options.polarity || "positive"
+            });
+            return memberFeatures ? { ...member, features: memberFeatures } : null;
+          })), features }
+        : { ...predicate, features }
+      : null;
+    if (!imperativePredicate || imperativePredicate.members?.some(member => !member)) return null;
+    return node("Imp", { predicate: imperativePredicate, number: options.number || "singular" });
   }
   function mkPredSCVP(sentenceComplement, predicate) {
     if (sentenceComplement?.category !== "SC" || predicate?.category !== "VP") return null;

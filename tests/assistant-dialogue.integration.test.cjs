@@ -146,6 +146,10 @@ test("Комплекс проводит последовательный диа�
   );
 
   const root = window.KnowcraftAssistant;
+  const planResponse = (result, options = {}) => root.responsePlanner.plan(result, {
+    ...options,
+    isAuthorizedRealizedUtterance: root.knowledgeService.isAuthorizedRealizedUtterance
+  });
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 
@@ -172,13 +176,33 @@ test("Комплекс проводит последовательный диа�
   });
   assert.equal(lighthouseResult?.entry?.id, "concept-lighthouse",
     "an exact semantic topic must retrieve its matching preloaded entry");
-  assert.equal(lighthouseResult.knowledgeAnswer.unverified, true);
-  assert.match(lighthouseResult.knowledgeAnswer.text, /заранее внесённой записи/u,
-    "the deferred topic result must carry its attributed disclosure text");
-  assert.equal(root.responsePlanner.plan(lighthouseResult, {
-    unverifiedCandidate: root.factRealizer.buildUnverifiedCandidate(lighthouseResult.entry)
-  }).decision, "request_unverified_consent",
-  "an unverified topic entry with answer text must produce a consent prompt, not a silent knowledge gap");
+  assert.equal(lighthouseResult.knowledgeAnswer.text, "",
+    "retrieval must return structured content, never a prepared answer sentence");
+  assert.equal(lighthouseResult.knowledgeAnswer.epistemicStatus, "unverified");
+  assert.equal(lighthouseResult.knowledgeAnswer.answerPlan.type, "unverified-entry");
+  const lighthouseContentPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    lighthouseAnalysis, {}, lighthouseResult
+  );
+  assert.equal(lighthouseContentPlan.content.kind, "unverified-entry-typed-facts");
+  assert.equal(lighthouseContentPlan.grounding.status, "unverified");
+  const lighthouseDecision = planResponse(lighthouseResult, {
+    communicativePlan: lighthouseContentPlan
+  });
+  assert.equal(lighthouseDecision.decision, "realize",
+    "unverified status must not block realization of structured, sourced facts");
+  const lighthouseRealization = await root.knowledgeService.realizePlannedAnswer(
+    lighthouseResult, "знаешь о маяке", lighthouseKnowledge, lighthouseContentPlan
+  );
+  assert.equal(lighthouseRealization?.generationMethod,
+    "post-plan-gf-rgl-unverified-entry-fact-realization");
+  assert.equal(lighthouseRealization.epistemicStatus, "unverified");
+  assert.equal(lighthouseRealization.validation.status, "unverified");
+  const lighthouseFinalDecision = planResponse({
+    ...lighthouseResult, knowledgeAnswer: lighthouseRealization
+  }, { communicativePlan: lighthouseContentPlan });
+  assert.equal(lighthouseFinalDecision.decision, "answer");
+  assert.equal(lighthouseFinalDecision.epistemicStatus, "unverified");
+  assert.match(lighthouseFinalDecision.answerText, /Маяк/u);
 
   // Morphology consumes preposition government through the public grammar API.
   // Keep both the canonical preposition and its phonological variant covered.
@@ -433,25 +457,23 @@ test("Комплекс проводит последовательный диа�
       knowledgeAnswer: preparedSourceKnowledgeAnswer
     }
   );
-  assert.equal(sourceKnowledgePlan.content.kind, "verified-source-text-composition");
-  assert.equal(sourceKnowledgePlan.content.thought.parts.length, 2);
+  assert.equal(sourceKnowledgePlan.content.kind, "source-fact-reference-set");
+  assert.equal(sourceKnowledgePlan.content.thought.parts.length, 0,
+    "knowledgeParts.text must not be promoted into ordinary thought propositions");
   assert.ok(sourceKnowledgePlan.content.thought.premises.every(
     premise => premise.sourceChannel === "preloaded-knowledge"
   ));
   const directSourceKnowledgeRealization = await root.utterancePlanner.realizeCommunicativePlan(
     sourceKnowledgePlan
   );
-  assert.ok(directSourceKnowledgeRealization?.text,
-    "source text discourse realization failed: " + JSON.stringify(sourceKnowledgePlan));
+  assert.equal(directSourceKnowledgeRealization, null,
+    "ordinary proposition realization must reject source text");
   const sourceKnowledgeRealization = await root.knowledgeService.realizePlannedAnswer({
     entry: sourceKnowledgeIndex,
     knowledgeAnswer: preparedSourceKnowledgeAnswer
   }, sourceKnowledgeQuestionText, sourceKnowledge, sourceKnowledgePlan);
-  assert.equal(sourceKnowledgeRealization?.generationMethod,
-    "post-plan-source-text-preservation", capturedErrors.slice(-6).join("\n"));
-  assert.equal(sourceKnowledgeRealization.text,
-    "Игровой цикл состоит из исследования мира. Ресурсы используются для развития робота.");
-  assert.equal(sourceKnowledgeRealization.validation.status, "verified");
+  assert.equal(sourceKnowledgeRealization, null,
+    "the knowledge route must not preserve prepared source prose as an answer");
 
 
 
@@ -626,7 +648,7 @@ test("Комплекс проводит последовательный диа�
   assert.match(derivedMeasurementRealization.text, /По расчёту/u);
   assert.match(derivedMeasurementRealization.text, /5/u);
   assert.match(derivedMeasurementRealization.text, /общий объём/u);
-  const derivedMeasurementDecision = root.responsePlanner.plan({
+  const derivedMeasurementDecision = planResponse({
     knowledgeEvidence: { decision: "unknown", reason: "derived-numeric-fact" },
     knowledgeAnswer: derivedMeasurementRealization
   }, { communicativePlan: derivedMeasurementPlan });
@@ -679,7 +701,7 @@ test("Комплекс проводит последовательный диа�
   assert.match(liveWorldRealization.text, /кристалл/u);
   assert.equal(liveWorldRealization.validation.status, "runtime-grounded");
   assert.equal(liveWorldRealization.validation.snapshotRevision, 77);
-  const liveWorldResponseDecision = root.responsePlanner.plan({
+  const liveWorldResponseDecision = planResponse({
     knowledgeEvidence: { decision: "answer", confidence: 1, reason: "live-runtime-fact" },
     knowledgeAnswer: liveWorldRealization
   }, { communicativePlan: liveWorldContentPlan });
@@ -689,7 +711,7 @@ test("Комплекс проводит последовательный диа�
 
   // An inference without provenance must not be promoted into a hypothesis
   // in either the epistemic assessment or the constructed thought.
-  const unsupportedInference = root.responsePlanner.plan({
+  const unsupportedInference = planResponse({
     knowledgeEvidence: { decision: "answer", reason: "locally-supported", confidence: 1 },
     knowledgeAnswer: {
       text: "Результат получен.",
@@ -709,8 +731,10 @@ test("Комплекс проводит последовательный диа�
   assert.equal(unsupportedInference.epistemicAssessment.validHypothesisCount, 0);
   assert.notEqual(unsupportedInference.epistemicStatus, "conflicting",
     "конфликт без подтверждённых ссылок на факты не должен менять эпистемический статус");
-  assert.equal(unsupportedInference.answerText, "Результат получен.",
-    "гипотеза без фактов-оснований не должна менять уверенность формулировки");
+  assert.equal(unsupportedInference.decision, "knowledge_gap",
+    "unrealized text without a private realization receipt must not be delivered");
+  assert.equal(unsupportedInference.answerText, "",
+    "raw answer.text must never substitute for semantic realization");
   const unsupportedThought = root.communicativeContentPlanner.planKnowledgeResponse({
     source: { text: "Почему это произошло?" },
     discourse: { speechAct: "Question" },
@@ -1037,7 +1061,7 @@ test("Комплекс проводит последовательный диа�
       requiresUncertaintyFraming: true
     }
   };
-  const deferredHypothesisDecision = root.responsePlanner.plan({
+  const deferredHypothesisDecision = planResponse({
     knowledgeEvidence: { decision: "unknown", reason: "verified-rule-supports-unverified-hypothesis" },
     knowledgeAnswer: deferredHypothesisAnswer
   }, { communicativePlan: deferredHypothesisPlan });
@@ -1054,7 +1078,7 @@ test("Комплекс проводит последовательный диа�
     "Есть ли наблюдение, подтверждающее это?");
   assert.equal(realizedHypothesis.epistemicStatus, "hypothesis");
   assert.equal(realizedHypothesis.validation.status, "hypothesis");
-  const finalHypothesisResponse = root.responsePlanner.plan({
+  const finalHypothesisResponse = planResponse({
     knowledgeEvidence: { decision: "unknown", reason: "verified-rule-supports-unverified-hypothesis" },
     knowledgeAnswer: realizedHypothesis
   }, { communicativePlan: deferredHypothesisPlan });
@@ -1170,7 +1194,7 @@ test("Комплекс проводит последовательный диа�
     .find(item => item.factId === "conflict-fact-one").sourceChannel, "game-data");
   assert.equal(conflictPlan.content.thought.premises
     .find(item => item.factId === "conflict-fact-two").sourceChannel, "preloaded-knowledge");
-  const conflictDecision = root.responsePlanner.plan({
+  const conflictDecision = planResponse({
     knowledgeEvidence: { decision: "unknown", reason: "conflicting-verified-graph-facts" },
     knowledgeAnswer: conflictAnswer
   }, { communicativePlan: conflictPlan });
@@ -1185,7 +1209,7 @@ test("Комплекс проводит последовательный диа�
   assert.equal(realizedConflict.validation.status, "conflicted");
   assert.deepEqual(JSON.parse(JSON.stringify(realizedConflict.factProvenance)),
     ["conflict-fact-one", "conflict-fact-two"]);
-  const finalConflictResponse = root.responsePlanner.plan({
+  const finalConflictResponse = planResponse({
     knowledgeEvidence: { decision: "unknown", reason: "conflicting-verified-graph-facts" },
     knowledgeAnswer: realizedConflict
   }, { communicativePlan: conflictPlan });

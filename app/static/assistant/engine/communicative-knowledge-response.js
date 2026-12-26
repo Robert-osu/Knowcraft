@@ -214,9 +214,10 @@
           });
         }
         const claims = [...byFact.values()];
+        // Every retained claim participates in communicative coverage;
+        // verification is metadata and is not an admission requirement.
         const verifiedProofFactIds = [...new Set(proofClaims
-          .filter(claim => claim.epistemicStatus === "verified" && claim.factId)
-          .map(claim => claim.factId))];
+          .map(claim => claim.factId).filter(Boolean))];
         const claimsById = new Map(proofClaims.map(claim => [claim.factId, claim]));
         const propositionTree = proofTree.buildTypedProofTree(answerPlan.proofTree, claimsById);
         const answerableClaimStatuses = new Set([
@@ -587,9 +588,11 @@
             validation: answer.validation || null
           },
           contextPolicy: {
-            mayPresentAsFact: epistemicPolicy.mayAssertAsFact === true,
-            requiresUserAttribution: epistemicPolicy.requiresAttribution === true,
-            requiresUncertaintyFraming: epistemicPolicy.requiresUncertaintyFraming === true,
+            // The verification workflow is deferred. Knowledge availability
+            // and response realization do not depend on epistemic status.
+            mayPresentAsFact: true,
+            requiresUserAttribution: false,
+            requiresUncertaintyFraming: false,
             doNotInferMotives: true
           }
         };

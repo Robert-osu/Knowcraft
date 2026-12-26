@@ -159,3 +159,21 @@ The parser requires exactly two lexically typed event nouns, one supported finit
 - [ ] Передавать границы применимости, противоречия и неопределённость в план речи, не превращая внутренний анализ в длинный отчёт.
 
 Это задачи адаптации существующей модели, а не заявление о наличии готового механизма. Аудит статический; подробности речевого конвейера — assistant-response-generation.md.
+
+
+## Server adaptation package — 2026-12-26
+
+The server persistence adapter has been advanced from the additive contract to a linked assertion model:
+
+1. `GraphFact.assertion_json` stores the canonical `knowcraft.assertion` v1 representation. SQLAlchemy insert/update hooks regenerate it from the compatibility columns, and the importer backfills existing rows. The canonical assertion ID is the existing `GraphFact.id`; no proof references or fact primary keys are rewritten.
+2. `GraphEvidence.assertion_id`, `GraphDerivation.derived_assertion_id`, and `GraphDependency.premise_assertion_id` explicitly reference that same assertion identity. Existing rows are backfilled. Compatibility foreign keys remain because existing reliability and inference code still uses them.
+3. `GraphRelation.assertion_id` makes each relation row a materialized projection of an assertion. Ontology relations are now imported as `GraphFact` assertions first; the relation row points to that assertion. The `/relations` write endpoint also creates an unverified dialogue assertion and then updates its projection. Graph traversal filters through the linked assertion's status and temporal validity, rather than treating the projection's cached status as authoritative.
+4. Import of structured atomic facts now prefers an existing canonical ontology ID over generating `semantic:<id>`. Startup import merges legacy `semantic:<ontology-id>` nodes into the canonical ontology node when the ontology declares that ID, rewrites fact and relation references, and records a node revision. Explicitly namespaced IDs such as `lexeme:` and `conversation-event:` remain separate because those namespaces are meaningful.
+
+### Compatibility boundaries still in place
+
+- `GraphFact` is still the SQLAlchemy table/model name; the canonical assertion is its serialized and persisted semantic contract. This avoids a destructive table rename while existing endpoints and proof evaluators are being migrated.
+- `GraphRelation` retains cached legacy columns for traversal and historical API compatibility. Those fields are projection data; assertion status and validity are authoritative for graph traversal.
+- `GraphDerivation` and `GraphDependency` retain their legacy `*_fact_id` columns as compatibility foreign keys. Their new assertion-ID columns are explicit aliases, not independent identities.
+- Historical `GraphRevision` rows are preserved. New writes from the relation endpoint are recorded as assertion revisions; old revision entity labels are not rewritten.
+- Legacy semantic nodes are consolidated only when their `semantic_id` resolves to an ID declared in the loaded ontology. Unresolved namespaced nodes are preserved rather than guessed or merged.

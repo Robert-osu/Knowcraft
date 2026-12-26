@@ -112,9 +112,9 @@
     ["command-executor", "engine/command-executor.js?v=command-executor-response-contract-3-sequence-lifecycle", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-empty-guard-5", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-5-extensible-capability-registry", "integration"],
-    ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-29-scoped-embedding-diagnostics", "integration"],
+    ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-30-turn-scoped-embedding-diagnostics", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-7-delivery-lifecycle", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-12-exclude-current-context", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-13-turn-scoped-diagnostics", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-17-freeze-embedding-diagnostics", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({

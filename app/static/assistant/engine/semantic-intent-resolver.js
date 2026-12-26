@@ -179,86 +179,63 @@
       }
     
     
-      async function detectAgentDirective(tokens, correctedText) {
-        if (!Array.isArray(tokens) || !tokens.length) return null;
-        const first = tokens[0];
-        const imperativeCandidates = candidatesWithFeature(first.candidates, "form", "imperative")
+      async function detectAgentDirective(parses, tokens) {
+        if (!Array.isArray(parses) || !Array.isArray(tokens) || !tokens.length) return null;
+        const candidates = parses.filter(parse => parse?.tree?.category === "Imp"
+          && parse.agentDirective && !(parse.unconsumedTokenIndexes || []).length);
+        if (!candidates.length) return null;
+        const signature = parse => JSON.stringify({
+          lemma: parse.verbGroups?.[0]?.lemma,
+          action: parse.agentDirective.action,
+          arguments: parse.agentDirective.arguments,
+          missingArguments: parse.agentDirective.missingArguments
+        });
+        if (new Set(candidates.map(signature)).size !== 1) return null;
+        const parse = candidates[0];
+        const first = tokens[parse.verbGroups?.[0]?.tokenIndex ?? 0];
+        const imperativeCandidates = candidatesWithFeature(first?.candidates, "form", "imperative")
           .filter(candidate => candidate.partOfSpeech === "verb");
-        if (imperativeCandidates.length !== 1) return null;
-    
+        if (imperativeCandidates.length !== 1
+          || imperativeCandidates[0].lemma !== parse.verbGroups?.[0]?.lemma) return null;
         const verb = imperativeCandidates[0];
-        if (tokens.slice(1).some(token =>
-          candidatesWithFeature(token.candidates, "form", "imperative")
-            .some(candidate => candidate.partOfSpeech === "verb"))) return null;
         const lexical = await morphologyEngine.getLexicalEntry(verb.lemma, "verb");
-        const descriptor = lexical?.agentAction;
-        if (!descriptor || !["navigate", "save_location"].includes(descriptor.action)) return null;
-    
+        if (lexical?.agentAction?.action !== parse.agentDirective.lexicalAction) return null;
+        const action = parse.agentDirective.action;
         const concepts = await loadGameConcepts();
-        const normalizeName = value => String(value || "").trim()
-          .replace(/[.!?？！…]+$/u, "").replace(/\s+/gu, " ").slice(0, 40);
-        const tail = String(correctedText || "").slice(first.span.end).trim()
-          .replace(/[.!?？！…]+$/u, "").trim();
-        let action = descriptor.action;
-        let args = {};
-        let argumentsList = [];
-        let requiredArguments = [];
-        let missingArguments = [];
-        let construction = "lexically-licensed-agent-imperative";
-    
-        if (descriptor.action === "navigate") {
-          const coordinates = tail.match(/^(?:в\s+)?(-?\d+)\s+(-?\d+)$/u);
-          if (coordinates) {
-            const x = Number(coordinates[1]), y = Number(coordinates[2]);
-            if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
-            action = "move_to";
-            args = { x, y };
-            argumentsList = [{ role: "destination", value: { x, y }, source: "corrected-coordinate-phrase" }];
-            construction = "imperative.navigation.coordinates";
-          } else if (/^домой$/u.test(tail)) {
-            action = "go_to_location";
-            args = { name: "дом" };
-            argumentsList = [{ role: "location", value: "дом", source: "lexical-home-adverb" }];
-            construction = "imperative.navigation.saved-home";
-          } else {
-            const destination = tail.match(/^(?:к|в)\s+(.+)$/u);
-            if (destination) {
-              const phrase = normalizeName(destination[1]);
-              if (!phrase) return null;
-              const remainingTokens = tokens.filter(token => token.span.start >= first.span.end);
-              const lastToken = remainingTokens[remainingTokens.length - 1];
-              const nounCandidates = (lastToken?.candidates || []).filter(candidate => candidate.partOfSpeech === "noun");
-              const name = remainingTokens.length === 1 && nounCandidates.length === 1
-                ? nounCandidates[0].lemma : phrase;
-              action = "go_to_location";
-              args = { name };
-              argumentsList = [{ role: "location", value: name, source: "corrected-prepositional-phrase" }];
-              construction = "imperative.navigation.saved-location";
-            } else {
-              action = "move_to";
-              requiredArguments = [{ role: "destination", required: true }];
-              missingArguments = [...requiredArguments];
-              construction = "imperative.navigation.awaiting-destination";
-            }
-          }
-        } else if (descriptor.action === "save_location") {
-          const named = tail.match(/^(?:(?:это|эту|этот)\s+)?(?:(?:место|точку|позицию)\s+)?(?:как|под\s+именем)\s+(.+)$/u);
-          const name = normalizeName(named?.[1]);
-          if (name) {
-            args = { name };
-            argumentsList = [{ role: "name", value: name, source: "corrected-name-phrase" }];
-            construction = "imperative.location.save-named";
-          } else {
-            requiredArguments = [{ role: "name", required: true }];
-            missingArguments = [...requiredArguments];
-            construction = "imperative.location.save-awaiting-name";
-          }
-        }
-    
         const concept = concepts.find(item => item.type === "action" && item.command_action === action);
         if (!concept) return null;
-        const expected = Array.isArray(concept.required_arguments) ? concept.required_arguments : [];
-        if (requiredArguments.length && !expected.some(item => item.role === requiredArguments[0].role)) return null;
+        const argumentsList = (parse.agentDirective.arguments || []).map(argument => ({
+          role: argument.role,
+          value: argument.value,
+          source: "syntax-grammar-role",
+          sourceSpan: {
+            start: tokens[argument.tokenStart]?.span?.start ?? null,
+            end: tokens[argument.tokenEnd]?.span?.end ?? null
+          }
+        }));
+        const args = {};
+        for (const argument of parse.agentDirective.arguments || []) {
+          if (argument.role === "destination") {
+            const x = Number(argument.value?.x), y = Number(argument.value?.y);
+            if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return null;
+            args.x = x;
+            args.y = y;
+          } else if (argument.role === "location") {
+            const name = String(argument.lemma || argument.value || "").trim();
+            if (!name) return null;
+            args.name = name;
+          }
+        }
+        const requiredArguments = Array.isArray(concept.required_arguments)
+          ? concept.required_arguments.map(item => ({ ...item })) : [];
+        const suppliedRoles = new Set(argumentsList.map(item => item.role));
+        const missingArguments = requiredArguments.filter(item => item.required !== false
+          && !suppliedRoles.has(item.role));
+        for (const missing of parse.agentDirective.missingArguments || []) {
+          if (!missingArguments.some(item => item.role === missing.role)) {
+            missingArguments.push({ ...missing, required: true });
+          }
+        }
         return {
           lemma: verb.lemma,
           surface: first.surface,
@@ -270,14 +247,15 @@
           missingArguments,
           status: missingArguments.length ? "incomplete" : "resolved",
           resolution: {
-            method: "lexical-agent-action-and-typed-arguments",
-            lexicalAction: descriptor.action,
+            method: "syntax-tree-agent-argument-resolution",
+            lexicalAction: parse.agentDirective.lexicalAction,
             conceptId: concept.id,
-            construction
+            construction: parse.agentDirective.construction,
+            syntaxParseId: parse.id
           }
         };
       }
-    
+
       function detectStandaloneStopDirective(tokens) {
         if (tokens.length !== 1 || tokens[0].unknown || tokens[0].ambiguous) return null;
         const token = tokens[0];

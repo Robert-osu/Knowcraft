@@ -418,6 +418,24 @@
             ...(Array.isArray(facts.propertyAliases?.[key]) ? facts.propertyAliases[key] : [])
           ].map(item => normalize(item)).filter(item => item.length >= 3);
           if (!aliases.length || !aliases.some(alias => q.includes(alias))) continue;
+          const label = String(metadata.label || facts.propertyLabels?.[key] || "").trim();
+          if (!label) continue;
+          const factId = entry.id + ":properties:" + key;
+          if (typeof value === "number" && Number.isFinite(value)) {
+            return {
+              kind: "structured-entry-numeric-property",
+              sourceEntryId: entry.id,
+              factIds: [factId],
+              propositions: [{
+                kind: "measurement-proposition",
+                label,
+                value,
+                unit: String(metadata.unit || "").trim(),
+                factId,
+                epistemicStatus: entry.verification?.status || "unknown"
+              }]
+            };
+          }
           let realizedValue = null;
           if (typeof value === "string" && value.trim()) realizedValue = value.trim();
           else if (typeof value === "boolean") {
@@ -425,9 +443,6 @@
             if (typeof realizedValue !== "string" || !realizedValue.trim()) continue;
             realizedValue = realizedValue.trim();
           } else continue;
-          const label = String(metadata.label || facts.propertyLabels?.[key] || "").trim();
-          if (!label) continue;
-          const factId = entry.id + ":properties:" + key;
           return {
             kind: "structured-entry-property",
             sourceEntryId: entry.id,

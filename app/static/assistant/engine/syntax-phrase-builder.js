@@ -622,8 +622,12 @@
         if (subject && !subject.implicit) for (let index = subject.start; index <= subject.end; index++) initialConsumed.add(index);
         const results = [], resultGroups = [];
         const frames = verb.complements || [];
+        // Preserve grammatical alternatives while bounding ambiguous adjunct branching.
+        const MAX_FRAME_GROUPS = 64;
+        const MAX_ADVERBIAL_VARIANTS = 32;
     
         async function expand(frameIndex, complements, consumed) {
+          if (resultGroups.length >= MAX_FRAME_GROUPS) return;
 
           if (frameIndex >= frames.length) {
             const features = { tense: reading.features?.tense || "present", mood: "indicative", polarity: "positive",
@@ -631,6 +635,7 @@
     
             const variants = [];
             async function attachAdverbials(index, adverbials, branchConsumed) {
+              if (variants.length >= MAX_ADVERBIAL_VARIANTS) return;
 
               while (index < tokens.length && branchConsumed.has(index)) index++;
               if (index >= tokens.length) {
@@ -662,13 +667,15 @@
     
               // Prefer complete adjunct attachments; the bounded result cap prevents runaway branching.
               for (const choice of adjunctChoices) {
+                if (variants.length >= MAX_ADVERBIAL_VARIANTS) break;
                 const nextConsumed = new Set(branchConsumed);
                 for (const tokenIndex of choice.consumed) nextConsumed.add(tokenIndex);
                 await attachAdverbials(index + 1, [...adverbials, choice.tree], nextConsumed);
-
               }
               // Keep the alternative in which this token is not an adjunct.
-              await attachAdverbials(index + 1, adverbials, branchConsumed);
+              if (variants.length < MAX_ADVERBIAL_VARIANTS) {
+                await attachAdverbials(index + 1, adverbials, branchConsumed);
+              }
             }
     
             await attachAdverbials(0, [], new Set(consumed));

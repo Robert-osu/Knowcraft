@@ -589,9 +589,14 @@
     },
     {
       "lemma": "копать",
-      "status": "unknown",
       "aspect": "imperfective",
-      "complements": []
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ],
+      "category": "V2"
     },
     {
       "lemma": "покопать",

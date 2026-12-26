@@ -151,10 +151,7 @@ test("Комплекс проводит последовательный диа�
   );
 
   const root = window.KnowcraftAssistant;
-  const planResponse = (result, options = {}) => root.responsePlanner.plan(result, {
-    ...options,
-    isAuthorizedRealizedUtterance: root.knowledgeService.isAuthorizedRealizedUtterance
-  });
+  const planResponse = (result, options = {}) => root.responsePlanner.plan(result, options);
   await root.gfRglAdapterReady;
   await root.conversationMemory.ready;
 

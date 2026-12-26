@@ -39,12 +39,12 @@
           const marker = plan?.grounding?.status === "conflicted"
             ? "по имеющимся сведениям" : "возможно";
           const adverb = russianGrammar.mkAdv(marker);
-          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence);
+          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence, { extended: true });
           if (!sentence) return null;
         }
         if (mustAttribute) {
           const adverb = russianGrammar.mkAdv("по словам пользователя");
-          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence);
+          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence, { extended: true });
           if (!sentence) return null;
         }
         const realized = String(await syntaxGenerator.realizeStructure(sentence) || "").trim();

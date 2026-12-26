@@ -748,6 +748,114 @@
     }
   }
 
+
+  function legacyOntologyMetaclass(concept) {
+    const type = String(concept?.type || "").trim();
+    if (type === "entity") return "entity";
+    if (type === "action") return "action";
+    if (type === "event") return "event";
+    if (type === "attribute" || type === "property") return "property";
+    if (type === "unit") return "unit";
+    if (type === "predicate") return "predicate";
+    if (type === "role") return "role";
+    return "concept";
+  }
+
+  function adaptLegacyOntology(legacyOntology) {
+    if (!isPlainObject(legacyOntology)) {
+      throw new TypeError("Legacy ontology must be an object.");
+    }
+    if (legacyOntology.schema === ONTOLOGY_SCHEMA) {
+      const validation = validateOntology(legacyOntology);
+      if (!validation.valid) {
+        const error = new TypeError("Invalid canonical ontology: " + validation.errors.join("; "));
+        error.validation = validation;
+        throw error;
+      }
+      return clone(legacyOntology);
+    }
+    const legacyNodes = Array.isArray(legacyOntology.concepts) ? legacyOntology.concepts : [];
+    if (!legacyNodes.length) throw new TypeError("Legacy ontology must contain concepts.");
+    const ids = new Set(legacyNodes.map(item => item?.id).filter(Boolean));
+    const nodes = legacyNodes.filter(item => item && typeof item.id === "string" && item.id.trim()).map(item => {
+      const metaclass = legacyOntologyMetaclass(item);
+      const node = {
+        id: item.id,
+        label: String(item.name || item.id),
+        metaclass,
+        aliases: Array.isArray(item.aliases) ? clone(item.aliases) : [],
+        metadata: {
+          legacyType: item.type || null,
+          legacyParent: item.parent || null,
+          legacyConcept: clone(item),
+          source: clone(item.source || null),
+          description: item.description || ""
+        }
+      };
+      if (item.parent && ids.has(item.parent)) {
+        const parent = legacyNodes.find(candidate => candidate?.id === item.parent);
+        const parentMetaclass = legacyOntologyMetaclass(parent);
+        if (parentMetaclass === "concept") {
+          if (metaclass === "entity") node.instanceOf = [item.parent];
+          else node.isA = [item.parent];
+        }
+      }
+      return node;
+    });
+    const predicateIds = new Set(["is_a"]);
+    const predicates = [];
+    const addPredicate = id => {
+      if (typeof id !== "string" || !id.trim() || predicateIds.has(id)) return;
+      predicateIds.add(id);
+      predicates.push({
+        id,
+        roles: [
+          { id: "subject", valueType: "string", required: true },
+          { id: "object", valueType: "string", required: true }
+        ],
+        metadata: { origin: "legacy-ontology-adapter" }
+      });
+    };
+    predicates.push({
+      id: "is_a",
+      roles: [
+        { id: "subject", valueType: "string", required: true },
+        { id: "object", valueType: "string", required: true }
+      ],
+      metadata: { origin: "legacy-parent-hierarchy" }
+    });
+    for (const concept of legacyNodes) {
+      for (const relationType of Object.keys(concept?.relations || {})) addPredicate(relationType);
+      for (const field of ["targets", "target_concepts", "default_targets", "capabilities", "actions"]) {
+        if (Array.isArray(concept?.[field]) && concept[field].length) addPredicate(field);
+      }
+      if (concept?.capability) addPredicate("uses_capability");
+    }
+    const ontology = {
+      schema: ONTOLOGY_SCHEMA,
+      version: 1,
+      nodes,
+      predicates,
+      metadata: {
+        sourceSchema: "legacy-game-concepts",
+        sourceVersion: legacyOntology.version ?? null,
+        language: legacyOntology.language || null,
+        description: legacyOntology.description || "",
+        roots: clone(legacyOntology.roots || []),
+        speech_acts: clone(legacyOntology.speech_acts || {}),
+        professions: clone(legacyOntology.professions || {}),
+        source: clone(legacyOntology)
+      }
+    };
+    const validation = validateOntology(ontology);
+    if (!validation.valid) {
+      const error = new TypeError("Legacy ontology adaptation failed: " + validation.errors.join("; "));
+      error.validation = validation;
+      throw error;
+    }
+    return ontology;
+  }
+
   function validateOntology(ontology) {
     const errors = [];
     if (!isPlainObject(ontology)) return { valid: false, errors: ["ontology must be an object"] };
@@ -998,7 +1106,7 @@
   root.knowledgeSchema = Object.freeze({
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
     getEntityFacts, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
-    createAssertion, normalizeAssertion, validateAssertion, validateOntology,
+    createAssertion, normalizeAssertion, validateAssertion, validateOntology, adaptLegacyOntology,
     assertionSchema: ASSERTION_SCHEMA, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });

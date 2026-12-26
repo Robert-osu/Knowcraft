@@ -617,7 +617,7 @@
       rememberAnswer(result, (knowledge.entries || [])
         .filter(entry => String(entry.id || "").startsWith("skill-"))
         .map(entry => ({
-          name: String(entry.keywords?.[0] || entry.facts?.name || entry.id.replace(/^skill-/, ""))
+          name: String(entry.keywords?.[0] || entry.entity?.name || entry.id.replace(/^skill-/, ""))
         })));
       updateDiagnostic({
         stage: "answer-generated",

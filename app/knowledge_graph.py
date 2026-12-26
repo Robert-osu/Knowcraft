@@ -964,11 +964,15 @@ def assertion_from_fact(fact: GraphFact) -> dict[str, Any]:
     provenance = load_json(fact.source_json, {})
     channel = provenance.get("channel") or {
         "knowledge-base": "preloaded_knowledge",
+        "ontology": "preloaded_knowledge",
         "user-claim": "dialogue",
         "conversation": "dialogue",
         "logical-derivation": "preloaded_knowledge",
         "game-observation": "game_observation",
+        "game_observation": "game_observation",
     }.get(provenance.get("type"), "preloaded_knowledge")
+    if channel not in {"game_observation", "dialogue", "preloaded_knowledge"}:
+        channel = "preloaded_knowledge"
     arguments = [{"role": "subject", "value": {"type": "node_ref", "id": fact.subject_id}}]
     if isinstance(value, dict) and value.get("object_node_id"):
         arguments.append({"role": "object", "value": {"type": "node_ref", "id": str(value["object_node_id"])}})

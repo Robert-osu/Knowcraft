@@ -320,37 +320,59 @@
         return matches[0];
       }
     
-      async function detectCoordinatedDirective(tokens, correctedText) {
-        if (!Array.isArray(tokens) || tokens.length < 3) return null;
-        const isCoordinator = token => {
-          const readings = (token?.candidates || []).filter(candidate =>
-            candidate.partOfSpeech === "conjunction"
-            && normalizeConceptLabel(candidate.lemma || token.normalized || token.surface) === "и");
-          return readings.length === 1;
-        };
-        const connectors = tokens.map((token, index) => isCoordinator(token) ? index : -1)
-          .filter(index => index >= 0);
-        if (!connectors.length) return null;
-        const boundaries = [-1, ...connectors, tokens.length];
-        if (connectors.some(index => index === 0 || index === tokens.length - 1)) return null;
+      async function detectCoordinatedDirective(parses, tokens, correctedText) {
+        const candidates = (Array.isArray(parses) ? parses : [])
+          .filter(parse => parse?.tree?.category === "Imp"
+            && Array.isArray(parse.verbGroups) && parse.verbGroups.length >= 2
+            && !(parse.unconsumedTokenIndexes || []).length);
+        if (!candidates.length) return null;
+        const signature = parse => JSON.stringify(parse.verbGroups.map(group => ({
+          lemma: group.lemma,
+          tokenIndex: group.tokenIndex,
+          consumedTokenIndexes: group.consumedTokenIndexes
+        })));
+        const signatures = new Set(candidates.map(signature));
+        const parse = candidates[0];
+        const groupsAgree = signatures.size === 1;
         const concepts = await loadGameConcepts();
         const steps = [];
-        const normalizedSource = String(correctedText || "");
-        for (let part = 0; part < boundaries.length - 1; part++) {
-          const startIndex = boundaries[part] + 1;
-          const endIndex = boundaries[part + 1];
-          const segment = tokens.slice(startIndex, endIndex)
-            .filter(token => !/^[.!?？！…,:;]+$/u.test(String(token.surface || "")));
-          if (!segment.length) return null;
-          const first = segment[0];
-          const imperative = candidatesWithFeature(first.candidates, "form", "imperative")
-            .filter(candidate => candidate.partOfSpeech === "verb");
-          if (imperative.length !== 1) return null;
+        const source = String(correctedText || "");
+        for (let part = 0; part < parse.verbGroups.length; part++) {
+          const group = parse.verbGroups[part];
+          const indexes = [...new Set(group.consumedTokenIndexes || [])]
+            .filter(index => Number.isInteger(index) && index >= 0 && index < tokens.length)
+            .sort((left, right) => left - right);
+          const selectedTokens = indexes.map(index => tokens[index]);
+          const first = tokens[group.tokenIndex];
+          const imperative = candidatesWithFeature(first?.candidates, "form", "imperative")
+            .filter(candidate => candidate.partOfSpeech === "verb"
+              && normalizeConceptLabel(candidate.lemma) === normalizeConceptLabel(group.lemma));
+          if (!groupsAgree || !first || imperative.length !== 1 || !indexes.includes(group.tokenIndex)) {
+            steps.push({
+              schema: "knowcraft.intent", version: 1,
+              id: "directive:sequence:" + part, status: "unresolved", action: null,
+              predicate: { lemma: group.lemma, partOfSpeech: "verb", mood: "imperative",
+                sourceSpan: first?.span ? { ...first.span } : null },
+              arguments: [], requiredArguments: [], missingArguments: [],
+              certainty: { level: "low", reasons: ["coordinated-syntax-alternatives-disagree"] }
+            });
+            continue;
+          }
           const startOffset = Number(first.span?.start);
-          const endOffset = Number(segment[segment.length - 1].span?.end);
-          if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset) || endOffset < startOffset) return null;
-          const segmentText = normalizedSource.slice(startOffset, endOffset);
-          const localTokens = segment.map(token => ({
+          const last = selectedTokens[selectedTokens.length - 1];
+          const endOffset = Number(last?.span?.end);
+          if (!Number.isInteger(startOffset) || !Number.isInteger(endOffset) || endOffset < startOffset) {
+            steps.push({
+              schema: "knowcraft.intent", version: 1,
+              id: "directive:sequence:" + part, status: "unresolved", action: null,
+              predicate: { lemma: group.lemma, partOfSpeech: "verb", mood: "imperative" },
+              arguments: [], requiredArguments: [], missingArguments: [],
+              certainty: { level: "low", reasons: ["invalid-syntax-source-span"] }
+            });
+            continue;
+          }
+          const segmentText = source.slice(startOffset, endOffset);
+          const localTokens = selectedTokens.map(token => ({
             ...token,
             span: {
               ...token.span,
@@ -364,57 +386,60 @@
             if (gameAction?.ambiguous) {
               steps.push({
                 schema: "knowcraft.intent", version: 1,
-                id: "directive:sequence:" + part, status: "unresolved",
-                action: null, predicate: { lemma: imperative[0].lemma, partOfSpeech: "verb", mood: "imperative" },
+                id: "directive:sequence:" + part, status: "unresolved", action: null,
+                predicate: { lemma: group.lemma, partOfSpeech: "verb", mood: "imperative",
+                  sourceSpan: { start: startOffset, end: endOffset } },
                 arguments: [], requiredArguments: [], missingArguments: [],
                 certainty: { level: "low", reasons: ["ambiguous-action-semantic-frame"] }
               });
               continue;
             }
-            if (!gameAction || gameAction.action !== "mine") return null;
-            const actionConcept = concepts.find(item => item.type === "action" && item.command_action === "mine");
-            const allowedTargets = new Set(actionConcept?.target_concepts || []);
-            const targetConcepts = concepts.filter(concept => allowedTargets.has(concept.id)
-              && segment.slice(1).some(token => (token.candidates || []).some(candidate =>
-                ["noun", "pronoun"].includes(candidate.partOfSpeech)
-                && [concept.id, concept.name, ...(concept.aliases || [])]
-                  .some(label => normalizeConceptLabel(label) === normalizeConceptLabel(candidate.lemma)
-                    || normalizeConceptLabel(label) === normalizeConceptLabel(token.surface))
-              )));
-            const unmatchedTail = segment.slice(1).some(token =>
-              !targetConcepts.some(concept => (token.candidates || []).some(candidate =>
-                ["noun", "pronoun"].includes(candidate.partOfSpeech)
-                && [concept.id, concept.name, ...(concept.aliases || [])]
-                  .some(label => normalizeConceptLabel(label) === normalizeConceptLabel(candidate.lemma)
-                    || normalizeConceptLabel(label) === normalizeConceptLabel(token.surface))
-              )));
-            if (unmatchedTail || targetConcepts.length > 1) return null;
-            const target = targetConcepts[0] || null;
-            const resourceTypes = target
-              ? target.id === "crystal-cluster" ? ["crystal"]
-                : target.id === "stone-cliff" ? ["rock"] : []
-              : gameAction.resourceTypes;
-            if (!resourceTypes.length) return null;
-            directive = {
-              ...gameAction,
-              resourceTypes,
-              target: target?.id || gameAction.target || "nearest",
-              arguments: target ? [{ role: "object", value: target.id, conceptId: target.id,
-                source: "game-concept-alias" }] : [{ role: "target", value: "nearest", source: "default-target" }],
-              requiredArguments: [],
-              missingArguments: [],
-              status: "resolved",
-              resolution: { ...gameAction.resolution, targetConcept: target?.id || null }
-            };
-          }
-          if (directive.sourceSpan) {
-            directive = {
-              ...directive,
-              sourceSpan: {
-                start: directive.sourceSpan.start + startOffset,
-                end: directive.sourceSpan.end + startOffset
+            if (gameAction?.action === "mine") {
+              const actionConcept = concepts.find(item => item.type === "action" && item.command_action === "mine");
+              const allowedTargets = new Set(actionConcept?.target_concepts || []);
+              const semanticTokens = localTokens.filter(token =>
+                !/^[.!?？！…,:;]+$/u.test(String(token.surface || "")));
+              const targetConcepts = concepts.filter(concept => allowedTargets.has(concept.id)
+                && semanticTokens.slice(1).some(token => (token.candidates || []).some(candidate =>
+                  ["noun", "pronoun"].includes(candidate.partOfSpeech)
+                  && [concept.id, concept.name, ...(concept.aliases || [])]
+                    .some(label => normalizeConceptLabel(label) === normalizeConceptLabel(candidate.lemma)
+                      || normalizeConceptLabel(label) === normalizeConceptLabel(token.surface)))));
+              const unmatchedTail = semanticTokens.slice(1).some(token =>
+                !targetConcepts.some(concept => (token.candidates || []).some(candidate =>
+                  ["noun", "pronoun"].includes(candidate.partOfSpeech)
+                  && [concept.id, concept.name, ...(concept.aliases || [])]
+                    .some(label => normalizeConceptLabel(label) === normalizeConceptLabel(candidate.lemma)
+                      || normalizeConceptLabel(label) === normalizeConceptLabel(token.surface)))));
+              if (!unmatchedTail && targetConcepts.length <= 1) {
+                const target = targetConcepts[0] || null;
+                const resourceTypes = target
+                  ? target.id === "crystal-cluster" ? ["crystal"]
+                    : target.id === "stone-cliff" ? ["rock"] : []
+                  : gameAction.resourceTypes;
+                if (resourceTypes.length) directive = {
+                  ...gameAction,
+                  resourceTypes,
+                  target: target?.id || gameAction.target || "nearest",
+                  arguments: target ? [{ role: "object", value: target.id,
+                    conceptId: target.id, source: "game-concept-alias" }]
+                    : [{ role: "target", value: "nearest", source: "default-target" }],
+                  requiredArguments: [], missingArguments: [], status: "resolved",
+                  resolution: { ...gameAction.resolution, targetConcept: target?.id || null }
+                };
               }
-            };
+            }
+          }
+          if (!directive) {
+            steps.push({
+              schema: "knowcraft.intent", version: 1,
+              id: "directive:sequence:" + part, status: "unresolved", action: null,
+              predicate: { lemma: group.lemma, partOfSpeech: "verb", mood: "imperative",
+                sourceSpan: { start: startOffset, end: endOffset } },
+              arguments: [], requiredArguments: [], missingArguments: [],
+              certainty: { level: "low", reasons: ["imperative-action-semantic-frame-unresolved"] }
+            });
+            continue;
           }
           const action = directive.action;
           const isMining = action === "mine";
@@ -430,30 +455,29 @@
             status: directive.status || (missingArguments.length ? "incomplete" : "resolved"),
             action,
             predicate: {
-              lemma: directive.lemma,
+              lemma: directive.lemma || group.lemma,
               partOfSpeech: "verb",
               mood: "imperative",
-              surface: directive.surface,
-              sourceSpan: { ...directive.sourceSpan }
+              surface: directive.surface || first.surface,
+              sourceSpan: directive.sourceSpan
+                ? { start: directive.sourceSpan.start + startOffset, end: directive.sourceSpan.end + startOffset }
+                : { start: startOffset, end: endOffset }
             },
             arguments: isMining ? (directive.arguments || [{ role: "target", value: directive.target }])
               : (directive.arguments || []),
             requiredArguments,
             missingArguments,
             execution: { action, args },
-            grammar: {
-              status: "partial",
-              category: "VP",
-              construction: directive.resolution?.construction || "coordinated-imperative-action"
-            },
+            grammar: { status: "built", category: "VP",
+              construction: directive.resolution?.construction || "coordinated-imperative-vp" },
             semanticResolution: directive.resolution || null,
             certainty: {
               level: missingArguments.length ? "medium" : "high",
-              reasons: [directive.resolution?.method || "semantic-frame-match"]
+              reasons: [directive.resolution?.method || "semantic-frame-match",
+                "predicate-and-complements-from-syntax-parse"]
             }
           });
         }
-        if (steps.length < 2) return null;
         const unresolved = steps.some(step => step.status === "unresolved" || !step.action);
         const incomplete = steps.some(step => step.status === "incomplete" || step.missingArguments.length);
         const status = unresolved ? "unresolved" : incomplete ? "incomplete" : "resolved";
@@ -467,7 +491,8 @@
             lemma: "coordinate",
             partOfSpeech: "verb",
             mood: "imperative",
-            sourceSpan: { start: tokens[0].span.start, end: tokens[tokens.length - 1].span.end }
+            sourceSpan: { start: tokens[0]?.span?.start ?? 0,
+              end: tokens[tokens.length - 1]?.span?.end ?? source.length }
           },
           arguments: steps.map((step, index) => ({
             role: "action-" + (index + 1), value: step.id, action: step.action
@@ -478,14 +503,16 @@
           execution: { action: "execute_action_sequence", args: { steps } },
           steps,
           grammar: {
-            status: "partial",
-            category: null,
-            construction: "coordinated-imperative-lexical-sequence",
+            status: "built",
+            category: "Imp",
+            construction: "coordinated-imperative-vp",
+            parseId: parse.id,
             connector: "и"
           },
           certainty: {
             level: status === "resolved" ? "high" : "medium",
-            reasons: ["each-action-resolved-independently", "all-actions-retained-in-source-order"]
+            reasons: ["each-predicate-resolved-from-complete-syntax-parse",
+              "all-actions-retained-in-source-order"]
           }
         };
       }

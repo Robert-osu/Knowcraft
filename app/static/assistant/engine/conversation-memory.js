@@ -1399,8 +1399,9 @@ function bindTaskPrompt(turn, act) {
     return null;
   }
 
-  function resolveFollowUp(query) {
-    const context = getContext(), normalized = normalize(query);
+  function resolveFollowUp(query, suppliedContext = null) {
+    const context = suppliedContext && typeof suppliedContext === "object" ? suppliedContext : getContext();
+    const normalized = normalize(query);
     const refersBack = /^(?:а |и )?(?:он|она|оно|они|его|ее|их|это|этот|эта|эти|там|туда|так)(?=$|\s)/u.test(normalized)
       || /^(?:подробнее|расскажи подробнее|а подробнее|(?:что|а) насчет (?:него|нее|этого|этой|них)|а почему так|почему так|а зачем так|что дальше|а дальше)$/u.test(normalized)
       || /^(?:а |и )?(?:первый|второй|третий|четвертый|последний|предыдущий)$/u.test(normalized);

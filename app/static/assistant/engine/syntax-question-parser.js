@@ -139,7 +139,59 @@
                 const gapIndex=frames.findIndex(frame=>
                   frame.case===whCase&&grammar.matchesVerbComplementFrame(frame,placeholderNP,prepText)
                 );
-                if(gapIndex<0)continue;
+                if(gapIndex<0){
+                  // "для чего" can be a purpose adjunct, not a verb-valency gap.
+                  // Preserve it as a PP on the VP and realize the clause as an IAdv question.
+                  if(prepText==="для"&&whLemma==="что"&&interrogativeAdverb){
+                    const adjunctSubjects=nps.filter(np=>np.grammaticalCase==="nominative")
+                      .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
+                      .filter(np=>np.agreement>-1)
+                      .sort((left,right)=>right.agreement-left.agreement
+                        ||Math.abs(left.start-verbIndex)-Math.abs(right.start-verbIndex));
+                    for(const subject of adjunctSubjects){
+                      const vpResults=await parseVerbFrames(reading,verbIndex,lattice,tokens,
+                        candidateSets,nps,subject,grammar,morphology,options);
+                      for(let candidateIndex=0;candidateIndex<vpResults.length;candidateIndex++){
+                        const vpResult=vpResults[candidateIndex];
+                        const purposePP=grammar.mkPP(prep,placeholderNP);
+                        const vp=purposePP&&grammar.mkAdvVP(vpResult.tree,purposePP);
+                        const clause=vp&&grammar.mkCl(subject.tree,vp);
+                        const question=clause&&grammar.mkQuestIAdv(interrogativeAdverb,clause);
+                        const tense=tenseAndPolarity(reading.features);
+                        const tree=question&&tense
+                          ?grammar.mkUseQCl(tense.temp,tense.polarity,question):null;
+                        if(!tree)continue;
+                        const consumed=new Set([
+                          ...vpResult.consumed,
+                          ...Array.from({length:whPrefixLength},(_,index)=>index)
+                        ]);
+                        for(let index=subject.start;index<=subject.end;index++)consumed.add(index);
+                        const ordered=[...consumed].sort((a,b)=>a-b);
+                        const unconsumed=tokens.map((_,index)=>index).filter(index=>!consumed.has(index));
+                        const key="purpose-adjunct|"+readingIdentity(reading)+"|"+verbIndex
+                          +"|"+subject.start+"|"+ordered.join(",");
+                        if(seen.has(key))continue;
+                        seen.add(key);
+                        const surface=await realizeStructure(tree);
+                        results.push({
+                          id:"pp-wh-purpose-adjunct-"+verbIndex+"-"+subject.start+"-"+candidateIndex,
+                          score:consumed.size/tokens.length,tree,surface:surface||null,
+                          roles:[
+                            {role:"wh-prepositional-adverbial",semanticRole:"purpose",
+                              tokenStart:0,tokenEnd:whPrefixLength-1},
+                            {role:"predicate",tokenStart:verbIndex,tokenEnd:verbIndex,lemma:reading.lemma},
+                            {role:"subject",tokenStart:subject.start,tokenEnd:subject.end},
+                            ...[...vpResult.consumed]
+                              .filter(index=>index!==verbIndex&&(index<subject.start||index>subject.end))
+                              .map(index=>({role:"explicit-complement",tokenStart:index,tokenEnd:index}))
+                          ],
+                          consumedTokenIndexes:ordered,unconsumedTokenIndexes:unconsumed
+                        });
+                      }
+                    }
+                  }
+                  continue;
+                }
                 const subjects=nps.filter(np=>np.grammaticalCase==="nominative")
                   .map(np=>({...np,agreement:agreementScore(np,reading.features)}))
                   .filter(np=>np.agreement>-1)

@@ -227,7 +227,6 @@
         root.reportDiagnosticWarning?.(error, { stage: "playerSkillsLoad" });
       }
 
-      root.resetEmbeddingDiagnostics?.();
       const currentTurnId = analysis?.message?.source?.provenance?.turnId
         || analysis?.message?.id || detail.requestId || analysis?.requestId || null;
       const dialogueContextStartedAt = monotonicNow();

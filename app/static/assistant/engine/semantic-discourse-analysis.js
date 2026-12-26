@@ -121,7 +121,10 @@
       
           // Discourse markers describe the relation to the previous turn, not an
           // executable command. Require actual dialogue context for elliptical replies.
-          const context = isolatedKnowledgeAnalysis ? {} : (conversationMemory?.getContext?.() || {});
+          const context = isolatedKnowledgeAnalysis ? {} : await (
+            conversationMemory?.getContextAsync?.(text)
+            || Promise.resolve(conversationMemory?.getContext?.() || {})
+          );
           const priorTurns = [...(context.recent || [])];
           const latestTurn = priorTurns[priorTurns.length - 1];
           const normalizeDialogueText = value => String(value || "").toLocaleLowerCase("ru")
@@ -148,7 +151,10 @@
           const explicitCorrection = /^(?:(?:нет|не так)[, ]+)?(?:я имел в виду|я имела в виду|я хотел сказать|я хотела сказать|точнее|вернее|поправка)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const explicitTopicChange = /^(?:давай сменим тему|сменим тему|перейдем к|перейдём к|другая тема)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const topicReturn = isolatedKnowledgeAnalysis ? null : (conversationMemory?.resolveTopicReturn?.(text) || null);
-          if (topicReturn && !isolatedKnowledgeAnalysis) Object.assign(context, conversationMemory?.getContext?.() || {});
+          if (topicReturn && !isolatedKnowledgeAnalysis) Object.assign(context, await (
+            conversationMemory?.getContextAsync?.(text)
+            || Promise.resolve(conversationMemory?.getContext?.() || {})
+          ));
           const explicitTopicReturn = Boolean(topicReturn);
           const explicitContinuation = /^(?:продолжай|продолжи|расскажи дальше|что дальше|дальше)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);
           const explicitObjection = /^(?:нет|неверно|неправильно|не так|это не так)(?=$|\s|[,!?;:.])/u.test(correctedTextKey);

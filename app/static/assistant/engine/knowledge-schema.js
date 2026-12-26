@@ -286,7 +286,7 @@
       });
     }
 
-    const canonicalOntology = ontology ? adaptLegacyOntology(ontology) : null;
+    const canonicalOntology = ontology ? adaptLegacyOntology(ontology, assertions) : null;
     return {
       schema: "knowcraft.knowledge",
       schemaVersion: 2,
@@ -294,7 +294,10 @@
       entities, concepts: ontologyIndex.concepts.map(clone),
       assertions, facts, statements, relations,
       ontologyVersion: ontology?.version ?? null,
-      canonicalOntology
+      canonicalOntology,
+      assertionValidation: canonicalOntology
+        ? assertions.map(assertion => ({ id: assertion.id, ...validateAssertion(assertion, canonicalOntology) }))
+        : []
     };
   }
 
@@ -763,7 +766,7 @@
     return "concept";
   }
 
-  function adaptLegacyOntology(legacyOntology) {
+  function adaptLegacyOntology(legacyOntology, assertions = []) {
     if (!isPlainObject(legacyOntology)) {
       throw new TypeError("Legacy ontology must be an object.");
     }
@@ -832,6 +835,47 @@
         if (Array.isArray(concept?.[field]) && concept[field].length) addPredicate(field);
       }
       if (concept?.capability) addPredicate("uses_capability");
+    }
+    const nodeById = new Map(nodes.map(node => [node.id, node]));
+    const assertionPredicateMap = new Map();
+    for (const assertion of Array.isArray(assertions) ? assertions : []) {
+      if (!assertion?.predicate?.id || !Array.isArray(assertion.arguments)) continue;
+      const roles = [];
+      for (const argument of assertion.arguments) {
+        const value = argument?.value;
+        if (!argument?.role || !value?.type) continue;
+        roles.push({
+          id: argument.role,
+          valueType: value.type,
+          required: true,
+          targetMetaclasses: ({
+            entity_ref: ["entity"], concept_ref: ["concept"],
+            action_ref: ["action"], event_ref: ["event"]
+          })[value.type]
+        });
+        const expectedMetaclass = ({
+          entity_ref: "entity", concept_ref: "concept",
+          action_ref: "action", event_ref: "event"
+        })[value.type];
+        if (expectedMetaclass && value.id && !nodeById.has(value.id)) {
+          const node = {
+            id: value.id,
+            label: String(value.metadata?.name || value.metadata?.lemma || value.id),
+            metaclass: expectedMetaclass,
+            aliases: [],
+            metadata: { origin: "knowledge-base-assertion-reference", sourceMetadata: clone(value.metadata || {}) }
+          };
+          nodes.push(node);
+          nodeById.set(node.id, node);
+        }
+      }
+      assertionPredicateMap.set(assertion.predicate.id, roles);
+    }
+    for (const [predicateId, roles] of assertionPredicateMap) {
+      const existingIndex = predicates.findIndex(predicate => predicate.id === predicateId);
+      const definition = { id: predicateId, roles, metadata: { origin: "knowledge-base-assertion-adapter" } };
+      if (existingIndex >= 0) predicates[existingIndex] = definition;
+      else predicates.push(definition);
     }
     const ontology = {
       schema: ONTOLOGY_SCHEMA,

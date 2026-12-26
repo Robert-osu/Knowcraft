@@ -30,7 +30,8 @@
         const mustAttribute = policy.requiresAttribution === true
           || policy.mayPresentUserClaimsAsFact === false;
         const mustQualify = policy.requiresUncertaintyFraming === true
-          || policy.mayPresentAsFact === false;
+          || (policy.mayPresentAsFact === false
+            && plan?.content?.kind !== "typed-social-response");
         let sentence = structure;
         // These are grammatical sentence adjuncts, not text prefixes. The
         // Russian grammar owns their placement and punctuation.

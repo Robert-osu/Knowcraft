@@ -32,7 +32,7 @@ Top-level shape:
   ],
   "epistemic": {
     "status": "unverified",
-    "confidence": 1,
+    "confidence": null,
     "scope": "current game session"
   },
   "provenance": {

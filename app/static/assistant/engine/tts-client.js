@@ -18,7 +18,7 @@
     session.promise = awareness.startActivity({
       action_type: "speech-output", initiator: "assistant",
       goal: "Озвучить сформированный ответ Комплекса.",
-      context: { text_length: normalizedText.length,
+      context: { text_length: String(text ?? "").trim().length,
         dialogue_activity_id: window.KnowcraftAssistant?.conversationMemory?.getCurrentActivityId?.() || null },
       provenance: { channel: "dialogue", source_type: "assistant-speech" }
     }).then(activity => { session.id = activity.id; return activity.id; })

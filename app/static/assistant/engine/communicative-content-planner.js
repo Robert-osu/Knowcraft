@@ -164,6 +164,60 @@
     };
   }
 
+  function buildDialogueAcknowledgementProposition(analysis, dialogueMove) {
+    const message = analysis?.message || {};
+    const act = message.dialogue?.acts?.[0] || {};
+    const type = String(act.type || "").toLocaleLowerCase("en");
+    const speechAct = String(act.speechAct || analysis?.discourse?.speechAct || "").toLocaleLowerCase("en");
+    const concepts = {
+      assertion: { verb: "рассматривать", object: "утверждение", gender: "neuter", role: "assertion" },
+      statement: { verb: "рассматривать", object: "утверждение", gender: "neuter", role: "assertion" },
+      assumption: { verb: "учитывать", object: "предположение", gender: "neuter", role: "assumption" },
+      hypothesis: { verb: "учитывать", object: "гипотеза", gender: "feminine", role: "hypothesis" },
+      conditional: { verb: "рассматривать", object: "условие", gender: "neuter", role: "conditional" },
+      correction: { verb: "учитывать", object: "исправление", gender: "neuter", role: "correction" },
+      clarification: { verb: "учитывать", object: "уточнение", gender: "neuter", role: "clarification" },
+      agreement: { verb: "принимать", object: "согласие", gender: "neuter", role: "agreement" },
+      objection: { verb: "рассматривать", object: "возражение", gender: "neuter", role: "objection" },
+      exclamation: { verb: "рассматривать", object: "высказывание", gender: "neuter", role: "exclamation" }
+    };
+    const selected = concepts[type] || concepts[speechAct];
+    if (!selected || !message.id || !message.source?.text) return null;
+    return {
+      kind: "verbal-proposition",
+      subject: {
+        name: "я",
+        grammaticalCase: "nominative",
+        agreement: { person: 1, number: "singular" }
+      },
+      verb: { lemma: selected.verb, aspect: "imperfective" },
+      complements: [{
+        role: "object",
+        value: {
+          name: selected.object,
+          grammar: { lemma: selected.object },
+          agreement: { person: 3, number: "singular", gender: selected.gender }
+        }
+      }],
+      features: { tense: "present", mood: "indicative", polarity: "positive" },
+      semanticRoles: {
+        agent: "assistant",
+        action: selected.verb,
+        patient: selected.role,
+        relationToDialogue: "acknowledges-current-dialogue-act"
+      },
+      dialogueSource: {
+        messageId: message.id,
+        turnId: message.source.provenance?.turnId || null,
+        actId: act.id || null,
+        actType: type || speechAct,
+        correctedText: message.source.text,
+        provenance: act.provenance || message.source.provenance || null,
+        dialogueMove: dialogueMove?.move || null
+      }
+    };
+  }
+
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     const dialogueMove = resolveDialogueMove(analysis, context);
@@ -175,15 +229,24 @@
     });
     if (socialSituation.status === "conflicted") return null;
     if (speechAct !== "Greeting") {
-      const responseAct = socialInference?.status === "matched"
+      const inferredResponseAct = socialInference?.status === "matched"
         ? socialInference.responseAct : null;
-      if (!responseAct) return null;
       const socialProposition = buildGroundedSocialProposition(socialSituation);
-      if (socialProposition && !Number.isInteger(socialInference?.stepIndex)) {
+      const dialogueAcknowledgement = !inferredResponseAct
+        ? buildDialogueAcknowledgementProposition(analysis, dialogueMove) : null;
+      const responseAct = inferredResponseAct || (dialogueAcknowledgement
+        ? "acknowledge-dialogue-contribution" : null);
+      if (!responseAct) return null;
+      const selectedProposition = socialProposition || dialogueAcknowledgement;
+      if (selectedProposition && (!Number.isInteger(socialInference?.stepIndex)
+        || dialogueAcknowledgement)) {
+        const attributedContribution = socialSituation.contribution || null;
+        const sourceProvenance = dialogueAcknowledgement?.dialogueSource?.provenance
+          || attributedContribution?.provenance || null;
         return {
           schema: "knowcraft.communicative-content-plan",
           version: 1,
-          communicativeGoal: socialInference.goal,
+          communicativeGoal: socialInference?.goal || "acknowledge-and-integrate-dialogue",
           responseAct,
           socialInference,
           socialSituation,
@@ -199,18 +262,22 @@
           content: {
             kind: "typed-social-response",
             dialogueMove: dialogueMove.move,
-            proposition: socialProposition,
-            source: "social-situation-and-corrected-semantic-message"
+            proposition: selectedProposition,
+            source: dialogueAcknowledgement
+              ? "canonical-semantic-message-dialogue-act"
+              : "social-situation-and-corrected-semantic-message"
           },
           grounding: {
             status: "dialogue-attributed",
-            sourceTurnId: socialSituation.contribution.id,
-            provenance: socialSituation.contribution.provenance,
+            sourceTurnId: dialogueAcknowledgement?.dialogueSource?.turnId
+              || attributedContribution?.id || null,
+            provenance: sourceProvenance ? [sourceProvenance] : [],
             userClaimsAreVerified: false
           },
           contextPolicy: {
             mayPresentUserClaimsAsFact: false,
             requiresUserAttribution: true,
+            requiresUncertaintyFraming: false,
             doNotInferMotives: true
           }
         };

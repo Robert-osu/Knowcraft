@@ -54,7 +54,10 @@
     const sourcePlan = object(plan);
     const source = object(analysis?.message?.source || analysis?.source);
     const interpretation = object(analysis?.message?.interpretation);
-    const dialogue = object(sourcePlan.context?.dialogue || analysis?.message?.context?.discourse);
+    const semanticContext = object(analysis?.message?.context);
+    const syntax = object(analysis?.message?.syntax);
+    const grammar = object(analysis?.message?.grammar);
+    const dialogue = object(sourcePlan.context?.dialogue || semanticContext.discourse);
     const content = object(sourcePlan.content);
     const grounding = object(sourcePlan.grounding);
     const contextPolicy = object(sourcePlan.contextPolicy);
@@ -100,7 +103,10 @@
         topic: sourcePlan.context?.topic || context.topic || null,
         relation: dialogue.move || dialogue.relation || null,
         linkedTurnId: dialogue.sourceTurn || dialogue.promptTurn || null,
-        pendingPrompt: clone(context.pendingPrompt || null),
+        pendingPrompt: clone(context.pendingPrompt || semanticContext.discourse?.dialogueState?.pendingPrompt || null),
+        relatedTurns: clone(semanticContext.relatedTurns || context.semanticHistory || []),
+        references: clone(analysis?.references || analysis?.message?.references || []),
+        dialogueActs: clone(analysis?.message?.dialogue?.acts || []),
         unresolvedReferences: clone(unresolved)
       },
       grounding: {
@@ -121,8 +127,16 @@
         language: "ru",
         engine: "gf-rgl",
         status: hasContent ? "pending" : "unsupported",
+        requirements: {
+          syntaxStatus: syntax.status || null,
+          syntaxCategory: syntax.category || null,
+          construction: syntax.construction || null,
+          grammarSource: grammar.source || null,
+          grammarRuntime: grammar.runtime || null,
+          coverageLoaded: grammar.coverageLoaded === true
+        },
         utterance: null,
-        diagnostics: []
+        diagnostics: clone(syntax.diagnostics || [])
       },
       delivery: {
         required: true,

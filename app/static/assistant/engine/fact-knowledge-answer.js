@@ -407,6 +407,41 @@
             };
           }
         }
+        // Scalar properties become propositions only when the entry explicitly
+        // declares how the property is referred to in questions. This avoids
+        // guessing semantic labels from arbitrary storage keys.
+        const propertyRecords = Object.entries(facts.properties || {});
+        for (const [key, value] of propertyRecords) {
+          const metadata = facts.propertyMetadata?.[key] || {};
+          const aliases = [
+            ...(Array.isArray(metadata.aliases) ? metadata.aliases : []),
+            ...(Array.isArray(facts.propertyAliases?.[key]) ? facts.propertyAliases[key] : [])
+          ].map(item => normalize(item)).filter(item => item.length >= 3);
+          if (!aliases.length || !aliases.some(alias => q.includes(alias))) continue;
+          let realizedValue = null;
+          if (typeof value === "string" && value.trim()) realizedValue = value.trim();
+          else if (typeof value === "boolean") {
+            realizedValue = value ? metadata.trueText : metadata.falseText;
+            if (typeof realizedValue !== "string" || !realizedValue.trim()) continue;
+            realizedValue = realizedValue.trim();
+          } else continue;
+          const label = String(metadata.label || facts.propertyLabels?.[key] || "").trim();
+          if (!label) continue;
+          const factId = entry.id + ":properties:" + key;
+          return {
+            kind: "structured-entry-property",
+            sourceEntryId: entry.id,
+            factIds: [factId],
+            propositions: [{
+              kind: "attribute-proposition",
+              label,
+              value: realizedValue,
+              factId,
+              epistemicStatus: entry.verification?.status || "unknown"
+            }]
+          };
+        }
+
         const subjectFacts = (entry.atomicFacts || []).filter(fact =>
           fact && fact.subject?.id && fact.object && typeof fact.predicate === "string"
         );
@@ -435,6 +470,38 @@
               },
               object: { id: entry.id + ":kind", name: kind },
               polarity: "positive",
+              epistemicStatus: entry.verification?.status || "unknown",
+              factId
+            }]
+          };
+        }
+        const mappedAtomicFact = subjectFacts.find(item => {
+          const aliases = [
+            ...(Array.isArray(item.questions) ? item.questions : []),
+            ...(Array.isArray(item.aliases) ? item.aliases : [])
+          ].map(normalize).filter(alias => alias.length >= 3);
+          return aliases.some(alias => q.includes(alias));
+        });
+        if (mappedAtomicFact) {
+          const object = atomicFactObjectConcept(mappedAtomicFact.object);
+          if (!object) return null;
+          const factId = entry.id + ":atomicFacts:" + mappedAtomicFact.id;
+          return {
+            kind: "structured-entry-atomic-relation",
+            sourceEntryId: entry.id,
+            factIds: [factId],
+            propositions: [{
+              kind: "relation-proposition",
+              predicate: mappedAtomicFact.predicate,
+              subject: {
+                id: subject.id,
+                name: subject.perspective === "first_person" ? "Я" : subject.name,
+                agreement: subject.perspective === "first_person"
+                  ? { person: 1, number: "singular", gender: "feminine" }
+                  : { person: 3, number: "singular", gender: subject.gender || "masculine" }
+              },
+              object,
+              polarity: mappedAtomicFact.polarity || "positive",
               epistemicStatus: entry.verification?.status || "unknown",
               factId
             }]

@@ -726,9 +726,11 @@
               surface: gameDirective.surface,
               sourceSpan: { ...gameDirective.sourceSpan }
             },
-            arguments: isMining
-              ? [{ role: "target", value: gameDirective.target }]
-              : (gameDirective.arguments || []),
+            arguments: gameDirective.arguments?.length
+              ? gameDirective.arguments
+              : isMining
+                ? [{ role: "target", value: gameDirective.target }]
+                : [],
             requiredArguments,
             missingArguments,
             execution: {

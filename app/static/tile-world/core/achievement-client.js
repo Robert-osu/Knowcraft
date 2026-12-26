@@ -4,6 +4,7 @@
   const endpoint = "/api/game/achievements/events";
   const observationEndpoint = "/api/knowledge-graph/game-observations";
   let queue = Promise.resolve();
+  let observationQueue = Promise.resolve();
 
   async function send(detail) {
     const response = await fetch(endpoint, {
@@ -49,9 +50,8 @@
     queue = queue.then(() => send({ event: detail.event, amount: detail.amount }))
       .catch(error => console.error("[Knowcraft achievements]", error));
     if (detail.data?.eventId && detail.data?.worldSessionId) {
-      sendObservation(detail.data).catch(error =>
-        console.error("[Knowcraft game observations]", error)
-      );
+      observationQueue = observationQueue.then(() => sendObservation(detail.data))
+        .catch(error => console.error("[Knowcraft game observations]", error));
     }
   });
 

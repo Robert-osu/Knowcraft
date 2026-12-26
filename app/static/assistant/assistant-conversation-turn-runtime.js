@@ -58,6 +58,11 @@
         if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
         const analysis = detail.analysis;
         if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
+        updateDiagnostic({
+          stage: analysis.intent ? "intent-resolved" : "intent-unresolved",
+          semanticAnalysis: analysis,
+          resolvedIntent: analysis.intent?.id || null
+        });
         reportUnknownLexicalTokens(analysis);
         // Learn only from the corrected canonical utterance and its semantic context.
         // The style learner stores abstract features, never copies full user messages.
@@ -506,6 +511,7 @@
           };
           window.addEventListener("knowcraft:assistant-turn-complete", onComplete);
         });
+        updateDiagnostic({ stage: "semantic-core", semanticInput: understoodQuestion });
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-corrected-message", {
           detail: {
             text: understoodQuestion,

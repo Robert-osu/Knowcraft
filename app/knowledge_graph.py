@@ -311,6 +311,19 @@ class ExplicitCausalClaimCreate(BaseModel):
     turn_id: str | None = Field(default=None, max_length=120)
 
 
+class GameObservationCreate(BaseModel):
+    event_id: str = Field(min_length=8, max_length=120)
+    world_session_id: str = Field(min_length=8, max_length=120)
+    tile_x: int = Field(ge=-1000000, le=1000000)
+    tile_y: int = Field(ge=-1000000, le=1000000)
+    resource_id: str = Field(pattern="^(stone-cliff|crystal-cluster)$")
+    hit_points_remaining: float = Field(ge=0, le=1000000)
+    max_hit_points: float = Field(gt=0, le=1000000)
+    damage_dealt: float = Field(ge=0, le=1000000)
+    depleted: bool
+    observed_at: str | None = Field(default=None, max_length=40)
+
+
 class EvidenceCreate(BaseModel):
     stance: str = Field(pattern="^(supports|refutes|unclear)$")
     strength: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -3325,6 +3338,80 @@ def create_fact(payload: FactCreate, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(fact)
     return serialize_fact(fact, db.get(GraphNode, fact.subject_id))
+
+
+@router.post("/game-observations", status_code=201)
+def create_game_observation(payload: GameObservationCreate, db: Session = Depends(get_db)):
+    """Persist a bounded observation of a concrete resource state in a game session."""
+    if payload.hit_points_remaining > payload.max_hit_points:
+        raise HTTPException(status_code=422, detail="Остаток прочности не может превышать исходную прочность.")
+    if payload.depleted != (payload.hit_points_remaining == 0):
+        raise HTTPException(status_code=422, detail="Состояние истощения должно соответствовать остаточной прочности.")
+
+    timestamp = payload.observed_at or now_iso()
+    if not isinstance(timestamp, str) or not timestamp.strip() or not re.fullmatch(
+        r"\\d{4}-\\d{2}-\\d{2}T.*", timestamp
+    ):
+        raise HTTPException(status_code=422, detail="Некорректное время игрового наблюдения.")
+
+    logical_key = "game-observation:" + payload.event_id
+    existing = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == logical_key, GraphFact.valid_to.is_(None)
+    ).limit(1))
+    if existing is not None:
+        return {"duplicate": True, "observation": serialize_fact(existing, db.get(GraphNode, existing.subject_id))}
+
+    node_id = semantic_node_id(
+        f"{payload.world_session_id}:{payload.tile_x}:{payload.tile_y}:{payload.resource_id}",
+        "game-resource",
+    )
+    node = ensure_semantic_node(db, node_id, "entity", payload.resource_id, {
+        "origin": "game_observation",
+        "world_session_id": payload.world_session_id,
+        "tile": {"x": payload.tile_x, "y": payload.tile_y},
+        "resource_id": payload.resource_id,
+    }, timestamp)
+    source = build_provenance(
+        channel="game_observation", source_id=payload.event_id,
+        author="game-runtime", recorded_at=timestamp,
+        method="tile-world-mining-observation", record_type="observation",
+        world_session_id=payload.world_session_id,
+        tile_x=payload.tile_x, tile_y=payload.tile_y,
+        resource_id=payload.resource_id, event_id=payload.event_id,
+    )
+    fact = GraphFact(
+        logical_key=logical_key, subject_id=node.id,
+        predicate="resource.hit_points",
+        value_json=dump_json({
+            "value": payload.hit_points_remaining,
+            "max": payload.max_hit_points,
+            "damage_dealt": payload.damage_dealt,
+            "depleted": payload.depleted,
+        }),
+        status="unknown", confidence=0.0,
+        source_json=dump_json(source),
+        context_json=dump_json({
+            "scope": "single-game-session",
+            "world_session_id": payload.world_session_id,
+            "tile": {"x": payload.tile_x, "y": payload.tile_y},
+            "resource_id": payload.resource_id,
+        }),
+        recorded_at=timestamp,
+    )
+    db.add(fact)
+    db.flush()
+    record_revision(db, "fact", logical_key, "record_game_observation", {
+        "fact_id": fact.id, "resource_id": payload.resource_id,
+        "world_session_id": payload.world_session_id,
+        "tile": {"x": payload.tile_x, "y": payload.tile_y},
+        "hit_points_remaining": payload.hit_points_remaining,
+        "max_hit_points": payload.max_hit_points,
+        "damage_dealt": payload.damage_dealt,
+        "depleted": payload.depleted,
+    }, "game-runtime")
+    db.commit()
+    db.refresh(fact)
+    return {"duplicate": False, "observation": serialize_fact(fact, node)}
 
 
 @router.post("/facts/{fact_id}/evidence", status_code=201)

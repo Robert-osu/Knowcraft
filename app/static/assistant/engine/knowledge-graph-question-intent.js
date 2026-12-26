@@ -44,16 +44,26 @@
             return questionIntentPrototypesPromise;
           }
         
-          async function identifyQuestionIntent(question, registry, dialogueContext = "") {
+          async function identifyQuestionIntent(question, registry, dialogueContext = "", timingContext = {}) {
             const query = normalizeQuestionText(question);
             if (!query) return { intent: null, score: 0, margin: 0, method: "empty-question" };
             try {
+              const prototypeStartedAt = typeof timingContext.monotonicNow === "function"
+                ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
               const prototypes = await loadQuestionIntentPrototypes(registry);
+              if (typeof timingContext.recordStageTiming === "function") {
+                timingContext.recordStageTiming("questionIntentPrototypes", prototypeStartedAt);
+              }
               if (prototypes.length) {
                 const contextualQuery = dialogueContext
                   ? String(question) + " Контекст предыдущего диалога: " + String(dialogueContext)
                   : String(question);
+                const queryEmbeddingStartedAt = typeof timingContext.monotonicNow === "function"
+                  ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
                 const vectors = await embedAssistantTexts([contextualQuery], "query: ");
+                if (typeof timingContext.recordStageTiming === "function") {
+                  timingContext.recordStageTiming("questionIntentQueryEmbedding", queryEmbeddingStartedAt);
+                }
                 const ranked = (registry.questionIntents || []).map(intent => {
                   const scores = prototypes.filter(item => item.intent.id === intent.id)
                     .map(item => dotProduct(vectors[0], item.vector)).sort((a, b) => b - a);
@@ -114,7 +124,7 @@
               ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
             let classification;
             try {
-              classification = await identifyQuestionIntent(question, registry, dialogueContext);
+              classification = await identifyQuestionIntent(question, registry, dialogueContext, timingContext);
             } finally {
               if (typeof timingContext.recordStageTiming === "function") {
                 timingContext.recordStageTiming("semanticQuestionIntent", startedAt);

@@ -647,7 +647,7 @@
 
   async function planKnowledgeResponseContract(analysis, context = {}, result = null) {
     const communicativePlan = await planKnowledgeResponse(analysis, context, result);
-    const responseContract = root.communicativeResponsePlan?.create?.({
+    const responseContract = root.communicativeResponsePlan?.createV2?.({
       plan: communicativePlan, analysis, context, route: "knowledge"
     }) || null;
     return { communicativePlan, responseContract };

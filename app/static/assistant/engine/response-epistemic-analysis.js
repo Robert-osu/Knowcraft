@@ -32,7 +32,7 @@
             && typeof item.proposition.object?.name === "string" && item.proposition.object.name.trim()
             && basis.length > 0 && basis.every(id => provenance.includes(id))
             && (!item.ruleFactId || (item.ruleFactVerified === true
-              && item.ruleFactSource?.channel === "preloaded-knowledge"
+              && item.ruleFactSource?.channel === "preloaded_knowledge"
               && item.ruleFactSource?.id === item.ruleFactId
               && provenance.includes(item.ruleFactId)
               && basis.includes(item.ruleFactId)))

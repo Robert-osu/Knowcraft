@@ -437,6 +437,11 @@
     async function realizePlannedAnswer(result, question, knowledge, communicativePlan = null) {
       const utterance = await realizePlannedAnswerInternal(result, question, knowledge, communicativePlan);
       if (!utterance || typeof utterance !== "object" || !String(utterance.text || "").trim()) return null;
+      const method = String(utterance.generationMethod || "");
+      const grammarRealized = method.startsWith("post-plan-gf-rgl-");
+      const attributedDialogueRecall = method === "post-plan-attributed-dialogue-recall-realization";
+      if (!grammarRealized && !attributedDialogueRecall) return null;
+      if (utterance.generated !== true || !utterance.validation?.status) return null;
       authorizedUtterances.add(utterance);
       return utterance;
     }

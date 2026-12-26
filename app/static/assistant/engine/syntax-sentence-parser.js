@@ -52,6 +52,7 @@
           let valid = true;
           for (let memberIndex = 0; memberIndex < chain.length; memberIndex++) {
             const member = chain[memberIndex];
+            if (agreementScore(subject, member.reading.features) <= -1) { valid = false; break; }
             const start = member.index;
             const end = memberIndex + 1 < chain.length
               ? chain[memberIndex + 1].connectorIndex : tokens.length;

@@ -112,8 +112,7 @@
       && proofFactIds.length > 0
       && proofFactIds.every(id => groundedFactIds.includes(id))
       && typedProofContent;
-    if ((evidence.decision === "answer" || answer.partial === true)
-      && deferredLogicalProof && !answerText) {
+    if (deferredLogicalProof && !answerText) {
       return attachContentPlan({
         decision: "realize",
         answerText: "",

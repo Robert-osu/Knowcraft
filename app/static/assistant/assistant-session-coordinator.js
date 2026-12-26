@@ -709,6 +709,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
           : null,
         timingsMs: { ...diagnosticTimings }
       });
+      root.freezeEmbeddingDiagnostics?.();
       return;
     }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: false } }));
@@ -724,6 +725,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
           : null,
         timingsMs: { ...diagnosticTimings }
       });
+      root.freezeEmbeddingDiagnostics?.();
     }
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
   }

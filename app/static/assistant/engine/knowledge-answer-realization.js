@@ -249,8 +249,10 @@
             // knowledgeParts.text is retained as source material/provenance,
             // never copied into an ordinary spoken answer. It must first be
             // decomposed into typed facts and realized by the grammar pipeline.
-            if (plan.type === "verified-entry") {
-              if (result.entry?.verification?.status !== "verified"
+            if (plan.type === "verified-entry" || plan.type === "unverified-entry") {
+              const entryStatus = result.entry?.verification?.status || "unknown";
+              if ((plan.type === "verified-entry" && entryStatus !== "verified")
+                || (plan.type === "unverified-entry" && entryStatus === "verified")
                 || result.entry.id !== plan.sourceEntryId) return null;
               const selectedFactIds = [...new Set(
                 communicativePlan?.content?.selectedFactIds || []
@@ -270,7 +272,8 @@
                   ...(Object.keys(result.entry.facts?.derivedProperties || {}).map(key =>
                     result.entry.id + ":derived:" + key
                   )),
-                  ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : [])
+                  ...(result.entry.facts?.name ? [result.entry.id + ":facts:name"] : []),
+                  ...(result.entry.facts?.kind ? [result.entry.id + ":facts:kind"] : [])
                 ]);
                 const thought = communicativePlan.content?.thought;
                 const parts = Array.isArray(thought?.parts) ? thought.parts : [];
@@ -289,8 +292,9 @@
                     return Boolean(actual) && JSON.stringify(actual) === JSON.stringify(expected);
                   });
                 const isDerivedMeasurement = selection?.kind === "verified-entry-derived-measurement";
-                const expectedGroundingStatus = isDerivedMeasurement ? "derived" : "verified";
-                const expectedMayPresentAsFact = !isDerivedMeasurement;
+                const expectedGroundingStatus = isDerivedMeasurement ? "derived"
+                  : entryStatus === "verified" ? "verified" : "unverified";
+                const expectedMayPresentAsFact = entryStatus === "verified" && !isDerivedMeasurement;
                 if (thought?.status !== "fact-grounded"
                   || !selection
                   || !propositionsMatch
@@ -323,14 +327,14 @@
                   generated: true,
                   generationMethod: "post-plan-gf-rgl-verified-entry-fact-realization",
                   questionType: answer.questionType || selection.kind,
-                  epistemicStatus: isDerivedMeasurement ? "derived" : "verified",
+                  epistemicStatus: isDerivedMeasurement ? "derived" : entryStatus,
                   factProvenance: selectedFactIds,
                   answerPlan: { ...plan, deferredRealization: false },
                   validation: {
                     status: isDerivedMeasurement ? "derived" : "verified",
                     reason: isDerivedMeasurement
                       ? "numeric-measurement-derived-from-verified-premises-and-preloaded-rule"
-                      : "typed-propositions-realized-from-verified-entry",
+                      : "typed-propositions-realized-from-structured-entry",
                     checkedAssertions: selectedFactIds.length
                   }
                 };

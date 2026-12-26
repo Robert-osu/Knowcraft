@@ -462,22 +462,27 @@
             // Unverified entries remain searchable and retain their provenance;
             // they need structured propositions before they can be realized.
             const evidence = assessKnowledgeEvidence(result);
-            if (context.deferRealization === true && result.entry.verification?.status === "verified"
-              && evidence.decision === "answer") {
+            const structuredSelection = result.entry
+              ? factRealizer?.selectVerifiedEntryPropositions?.(question, result.entry) : null;
+            if (context.deferRealization === true && evidence.decision === "answer"
+              && structuredSelection?.factIds?.length) {
+              const entryStatus = result.entry.verification?.status || "unknown";
+              const isVerifiedEntry = entryStatus === "verified";
               return {
                 ...result,
                 knowledgeEvidence: evidence,
                 knowledgeAnswer: {
                   text: "",
                   generated: false,
-                  generationMethod: "deferred-verified-entry-realization",
-                  questionType: "verified-knowledge-entry",
+                  epistemicStatus: entryStatus,
+                  generationMethod: "deferred-structured-entry-realization",
+                  questionType: "structured-knowledge-entry",
                   knownParts: 0,
                   unknownParts: 0,
                   partial: false,
                   factProvenance: [result.entry.id],
                   answerPlan: {
-                    type: "verified-entry",
+                    type: isVerifiedEntry ? "verified-entry" : "unverified-entry",
                     deferredRealization: true,
                     sourceEntryId: result.entry.id
                   }

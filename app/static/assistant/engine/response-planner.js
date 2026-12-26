@@ -49,16 +49,6 @@
     const answer = result?.knowledgeAnswer || {};
     const answerText = String(answer.text || "").trim();
     const epistemic = assessEpistemicContent(answer, options.communicativePlan);
-    const unverifiedEntry = result?.entry?.verification?.status !== "verified" && Boolean(result?.entry);
-    const contentPlanRequiresUncertainty = options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true
-      && options.communicativePlan?.content?.epistemicStatus === "unverified";
-    const unverifiedAnswer = answer.unverified === true
-      || answer.epistemicStatus === "unverified-dialogue-claim"
-      || contentPlanRequiresUncertainty;
-    const candidateText = unverifiedAnswer
-      ? answerText
-      : String(options.unverifiedCandidate || "").trim();
-
     const dialogueClaim = result?.dialogueClaim || null;
     const attributedDialogueRecall = answer.answerPlan?.type === "dialogue-claim"
       && Boolean(dialogueClaim?.id)
@@ -86,21 +76,6 @@
           requiresUncertaintyFraming: true
         }, options);
       }
-    }
-
-    const deferredDialogueClaim = answer.answerPlan?.type === "dialogue-claim"
-      && answer.answerPlan?.deferredRealization === true
-      && Boolean(dialogueClaim?.id);
-    if ((unverifiedEntry || unverifiedAnswer) && (candidateText || deferredDialogueClaim)) {
-      return attachContentPlan({
-        decision: "request_unverified_consent",
-        answerText: candidateText,
-        topic: result?.entry?.topic || "Knowcraft",
-        deferredRealization: deferredDialogueClaim,
-        reason: deferredDialogueClaim ? "unverified-dialogue-claim-needs-user-consent"
-          : unverifiedAnswer ? "unverified-knowledge-needs-user-consent" : "unverified-entry-needs-user-consent",
-        epistemicStatus: "unverified"
-      }, options);
     }
 
     const comparisonPlanValid = answer.answerPlan?.type !== "concept-comparison"
@@ -174,7 +149,9 @@
       }, options);
     }
 
-    if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty)) {
+    // Verification status is provenance metadata, not a permission gate for dialogue.
+    // A retrieved knowledge entry may be used when its answer text is grounded in that entry.
+    if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty || result?.entry)) {
       return attachContentPlan({
         decision: "answer",
         answerText: frameAnswerText(answerText, epistemic, answer.evidenceQuality),

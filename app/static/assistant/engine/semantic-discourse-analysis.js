@@ -8,12 +8,12 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSemanticDiscourseAnalysis({
     conversationMemory, detectStandaloneStopDirective, buildImperativeObjectUtterance,
-    detectStandaloneGameDirective, detectAgentDirective, buildIntentContract
+    detectStandaloneGameDirective, detectAgentDirective, detectCoordinatedDirective, buildIntentContract
   } = {}) {
     if (!conversationMemory || typeof detectStandaloneStopDirective !== "function"
       || typeof buildImperativeObjectUtterance !== "function"
       || typeof detectStandaloneGameDirective !== "function" || typeof detectAgentDirective !== "function"
-      || typeof buildIntentContract !== "function") {
+      || typeof detectCoordinatedDirective !== "function" || typeof buildIntentContract !== "function") {
       throw new Error("Semantic discourse analysis dependencies are incomplete.");
     }
     async function analyze({tokens,text,bestParses,parsedStructure,causalClaim,isolatedKnowledgeAnalysis=false}={}) {
@@ -51,7 +51,10 @@
             : standaloneCommunicativeAct?.communicative?.responseActs?.includes("reciprocal-farewell")
               ? "Farewell" : null;
           const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
-          const gameDirective = stopDirective ? null : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(tokens, text);
+          const coordinatedDirective = stopDirective ? null : await detectCoordinatedDirective(tokens, text);
+          const gameDirective = stopDirective ? null : coordinatedDirective
+            ? { action: "execute_action_sequence", status: coordinatedDirective.status }
+            : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(tokens, text);
       
           const interrogativeWords = new Set([
             "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",
@@ -233,7 +236,7 @@
           discourse.evidence = discourseEvidence;
           discourse.target = ["Question", "Directive"].includes(discourse.speechAct) || requestQuestion
             ? "assistant" : "dialogue";
-          const baseIntent = await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
+          const baseIntent = coordinatedDirective || await buildIntentContract(tokens, imperativeSyntax, discourse, gameDirective, stopDirective);
           const intent = causalClaim ? {
             ...baseIntent,
             id: "knowledge-claim:causal",

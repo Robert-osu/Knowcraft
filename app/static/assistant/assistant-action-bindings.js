@@ -83,6 +83,9 @@
         context.requestId,
         {
           compoundPart: Boolean(context.compoundPart),
+          sequenceId: context.sequenceId || null,
+          sequenceIndex: Number.isInteger(context.sequenceIndex) ? context.sequenceIndex : null,
+          sequenceLength: Number.isInteger(context.sequenceLength) ? context.sequenceLength : null,
           goalPlanId: context.goalPlanId || null,
           isCurrentRequest: context.isCurrentRequest,
           planResponse: outcome => planActionOutcome(intent, context, outcome)

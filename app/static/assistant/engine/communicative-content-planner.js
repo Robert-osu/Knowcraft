@@ -503,6 +503,68 @@
     };
   }
 
+
+  function planKnowledgeGapClarification(analysis, context = {}, gap = null) {
+    const strategy = String(gap?.strategy || "");
+    const supported = new Set(["unknown-lexical-item", "ambiguous-lexical-item",
+      "missing-required-semantic-argument", "contextual-topic-clarification"]);
+    if (!supported.has(strategy)) return null;
+    const message = analysis?.message || {};
+    const messageId = message.id || null;
+    const sourceText = String(message.source?.text || analysis?.source?.text || "").trim();
+    if (!messageId || !sourceText) return null;
+    const focus = Array.isArray(gap?.focus) ? gap.focus.filter(Boolean).slice(0, 4) : [];
+    const communicativePlan = {
+      schema: "knowcraft.communicative-content-plan",
+      version: 1,
+      communicativeGoal: "resolve-dialogue-meaning-gap",
+      responseAct: "request-clarification",
+      sourceSpeechAct: analysis?.discourse?.speechAct || null,
+      context: {
+        topic: context.topic || message.context?.topic || null,
+        dialogue: resolveDialogueMove(analysis, context),
+        semanticMessageId: messageId
+      },
+      content: {
+        kind: "typed-clarification-question",
+        proposition: {
+          kind: "interrogative-proposition",
+          questionWord: "что",
+          focusAdverb: "именно",
+          focus,
+          clarificationStrategy: strategy,
+          sourceMessageId: messageId,
+          sourceTurnId: message.source?.provenance?.turnId || analysis?.turnId || null
+        },
+        gap: {
+          strategy,
+          focus,
+          missingArguments: strategy === "missing-required-semantic-argument"
+            ? (Array.isArray(gap?.missingArguments) ? gap.missingArguments.slice(0, 4) : []) : [],
+          unresolvedLexicalItems: strategy === "unknown-lexical-item"
+            ? (Array.isArray(gap?.unresolvedLexicalItems) ? gap.unresolvedLexicalItems.slice(0, 3) : []) : [],
+          unresolvedSemanticAmbiguities: strategy === "ambiguous-lexical-item"
+            ? (Array.isArray(gap?.unresolvedSemanticAmbiguities) ? gap.unresolvedSemanticAmbiguities.slice(0, 3) : []) : []
+        }
+      },
+      grounding: {
+        status: "dialogue-attributed",
+        provenance: message.source?.provenance ? [message.source.provenance] : [],
+        userClaimsAreVerified: false
+      },
+      contextPolicy: {
+        mayPresentUserClaimsAsFact: false,
+        requiresUserAttribution: false,
+        requiresUncertaintyFraming: false,
+        doNotInferMotives: true
+      }
+    };
+    const responseContract = root.communicativeResponsePlan?.create?.({
+      plan: communicativePlan, analysis, context, route: "knowledge-gap-clarification"
+    }) || null;
+    return { communicativePlan, responseContract };
+  }
+
   async function planResponse(analysis, context = {}, knowledge = null, route = "discourse") {
     const communicativePlan = await plan(analysis, context, knowledge);
     const responseContract = root.communicativeResponsePlan?.create?.({
@@ -526,6 +588,6 @@
     collectTypedTreeFactIds,collectTypedRelations
   } = proofTree;
   root.communicativeContentPlanner = Object.freeze({
-    plan, planKnowledgeResponse, planResponse, planKnowledgeResponseContract, planActionOutcome
+    plan, planKnowledgeResponse, planResponse, planKnowledgeResponseContract, planKnowledgeGapClarification, planActionOutcome
   });
 })();

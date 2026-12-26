@@ -191,7 +191,8 @@
             const surface = await realizeStructure?.(tree);
             const consumed = [...ownership].sort((left, right) => left - right);
             results.push({
-              id: "coordinated-" + chain.map(item => item.index + "-" + item.reading.lemma).join("-"),
+              id: "coordinated-" + chain.map(item => item.index + "-" + item.reading.lemma).join("-")
+                + "-s" + subject.start + "-a" + chosen.map(item => [...item.globalConsumed].sort((a,b)=>a-b).join(".")).join("_"),
               score: Math.round((consumed.length / tokens.length * 0.75
                 + Math.min(1, subject.agreement / 2.3) * 0.25) * 1000) / 1000,
               tree, surface: surface || null, roles,

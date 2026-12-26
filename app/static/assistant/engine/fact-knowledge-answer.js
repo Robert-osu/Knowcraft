@@ -38,6 +38,190 @@
         return canonicalEntryView(entry, knowledge);
       }
 
+      async function realizeStructuredPhrase(spec) {
+        if (!spec) return "";
+        const morphology = morphologyEngine;
+        if (Array.isArray(spec)) return morphology?.realizePhrase
+          ? morphology.realizePhrase(spec) : spec.map(part => part.lemma || "").join(" ");
+        if (spec.phrase) return realizeStructuredPhrase(spec.phrase);
+        if ((spec.type === "concept" || spec.type === "noun_phrase") && spec.head) {
+          const parts = (spec.modifiers || []).map(modifier => ({
+            lemma: modifier.lemma, partOfSpeech: modifier.partOfSpeech || "adjective",
+            agreeWith: (spec.modifiers || []).length
+          }));
+          parts.push({ lemma: spec.head.lemma, partOfSpeech: "noun", features: {
+            case: spec.head.grammaticalCase || "nominative",
+            number: spec.head.number || "singular"
+          }});
+          let phrase = morphology?.realizePhrase ? await morphology.realizePhrase(parts)
+            : [...(spec.modifiers || []).map(x => x.lemma), spec.head.lemma].join(" ");
+          if (spec.purpose?.phrase) {
+            const purpose = await realizeStructuredPhrase(spec.purpose.phrase);
+            phrase += " " + (spec.purpose.preposition || "для") + " " + purpose;
+          }
+          return phrase;
+        }
+        if (spec.type === "entity" && spec.container) {
+          const container = await morphology?.inflect?.(spec.container.lemma, {
+            case: spec.container.grammaticalCase || "genitive", number: "singular"
+          });
+          return [container || spec.container.lemma, spec.name].filter(Boolean).join(" ");
+        }
+        return spec.name || "";
+      }
+    
+      async function realizeAction(action) {
+        if (!action || typeof action !== "object") return "";
+        const parts = [];
+        const verb = action.verb || {};
+        parts.push({ lemma: verb.lemma, partOfSpeech: "verb", features: verb.features || { form: "infinitive" } });
+        for (const complement of action.complements || []) {
+          if (complement.preposition) parts.push({ lemma: complement.preposition, partOfSpeech: "other" });
+          const phrase = await realizeStructuredPhrase(complement.phrase || []);
+          if (phrase) parts.push({ lemma: phrase, partOfSpeech: "other" });
+        }
+        return parts.map(part => part.partOfSpeech === "other" ? part.lemma : part.lemma).join(" ");
+      }
+    
+      async function buildAtomicFactAnswer(question, entry) {
+        if (entry?.verification?.status !== "verified" || !Array.isArray(entry.atomicFacts)) return null;
+        const q = normalize(question);
+        const creatorQuestion = /(?:кто создал|кто автор|кто разработчик|кто его создатель)/u.test(q);
+        if (!creatorQuestion && !/(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|ты помогаешь|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|твое имя|как тебя зовут|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q)) return null;
+        const candidateFacts = entry.atomicFacts.filter(fact =>
+          fact && typeof fact.predicate === "string" && fact.subject && fact.object);
+        if (!candidateFacts.length) return null;
+        const subject = candidateFacts[0].subject;
+        if (!subject?.id) return null;
+        const facts = candidateFacts.filter(fact => fact.subject?.id === subject.id);
+        const perspective = subject.perspective || "third_person";
+        const nameQuestion = /^(?:как тебя зовут|твое имя(?: комплекс)?|как зовут комплекс|имя комплекса)$/u.test(q);
+        if (nameQuestion && entry.facts?.name) {
+          const name = String(entry.facts.name).trim();
+          return {
+            text: "Меня зовут " + name + ".",
+            generated: true,
+            generationMethod: "verified-entry-name-realization",
+            realization: "verified-entity-name",
+            questionType: "assistant-name",
+            sourceEntryId: entry.id,
+            knownParts: 1,
+            unknownParts: 0,
+            partial: false,
+            answerPlan: {
+              status: "verified",
+              assertions: [{ factKey: "facts.name", predicate: "name", value: name, text: name }]
+            },
+            factProvenance: [entry.id + ":entity:name"],
+            validation: { status: "verified", reason: "verified-entry-name", checkedAssertions: 1 }
+          };
+        }
+        const typeQuestion = /(?:кто ты|кто такая|кто такой|что такое|что ты делаешь|чем (?:ты )?занимаешься|расскажи о|расскажи про|опиши|твоя роль|твоя задача|для чего нужен|ты(?: и есть)? комплекс|ты (?:виртуальный )?помощник(?: комплекс)?)/u.test(q);
+        const helpQuestion = /(?:что ты делаешь|чем (?:ты )?занимаешься|как ты помогаешь|чем ты можешь помочь|ты помогаешь|для чего ты здесь|какая у тебя задача|в чем твоя задача)/u.test(q);
+        const typeFact = creatorQuestion || !typeQuestion ? null : facts.find(fact => fact.predicate === "is_a");
+        const membership = creatorQuestion ? null : facts.find(fact => fact.predicate === "belongs_to");
+        const helpFacts = creatorQuestion || !helpQuestion ? [] : facts.filter(fact => fact.predicate === "helps" && fact.object?.type === "action");
+        const clauses = [];
+        const selected = [];
+        if (typeFact) {
+          const typePhrase = await realizeStructuredPhrase(typeFact.object);
+          if (!typePhrase) return null;
+          let definition = typePhrase;
+          if (perspective === "first_person" && membership) {
+            const membershipPhrase = await realizeStructuredPhrase(membership.object);
+            if (membershipPhrase) definition += " " + membershipPhrase;
+          }
+          const sentence = await utterancePlanner?.realizeRelation({
+            predicate: "is_a",
+            subject: { text: perspective === "first_person" ? "Я" : String(subject.name || "Сущность") },
+            object: { text: definition, grammaticalCase: "nominative" },
+            punctuation: "."
+          });
+          if (!sentence) return null;
+          clauses.push(sentence);
+          selected.push(typeFact);
+          if (membership) selected.push(membership);
+        }
+        const progressFact = creatorQuestion ? null : facts.find(fact => fact.predicate === "tracks_progress_by");
+        if (progressFact?.object) {
+          const phrase = await realizeStructuredPhrase(progressFact.object);
+          if (phrase) {
+            clauses.push("Прогресс отслеживается " + phrase + ".");
+            selected.push(progressFact);
+          }
+        }
+        const gameplayFact = creatorQuestion ? null : facts.find(fact => fact.predicate === "uses_game_mechanics_for");
+        if (gameplayFact?.object) {
+          const phrase = await realizeStructuredPhrase(gameplayFact.object);
+          if (phrase) {
+            clauses.push("Knowcraft использует игровые механики " + phrase + ".");
+            selected.push(gameplayFact);
+          }
+        }
+        const creatorFact = facts.find(fact => fact.predicate === "created_by");
+        if (creatorFact?.object?.name) {
+          clauses.push("Создатель Knowcraft — " + creatorFact.object.name + ".");
+          selected.push(creatorFact);
+        }
+        if (helpFacts.length) {
+          const firstAction = helpFacts[0].object;
+          const recipient = (firstAction.participants || []).find(item => item.role === "recipient")?.entity;
+          let recipientPhrase = "";
+          if (recipient) {
+            recipientPhrase = await realizeStructuredPhrase({
+              type: "noun_phrase",
+              head: {
+                lemma: recipient.lemma,
+                grammaticalCase: recipient.grammaticalCase || "dative",
+                number: recipient.number || "plural",
+                animate: Boolean(recipient.animate)
+              },
+              modifiers: recipient.modifiers || []
+            });
+          }
+          const actionPhrases = [];
+          for (const fact of helpFacts) {
+            const actionPhrase = await realizeAction(fact.object);
+            if (!actionPhrase) return null;
+            actionPhrases.push(actionPhrase);
+            selected.push(fact);
+          }
+          if (!recipientPhrase) return null;
+          const coordinated = actionPhrases.length < 2 ? actionPhrases[0]
+            : actionPhrases.slice(0, -1).join(", ") + " и " + actionPhrases[actionPhrases.length - 1];
+          const helpSentence = await utterancePlanner?.realizeRelation({
+            predicate: "helps",
+            subject: {
+              text: perspective === "first_person" ? "Я" : String(subject.name || "Сущность"),
+              agreement: { person: perspective === "first_person" ? 1 : 3, number: "singular" }
+            },
+            object: { text: recipientPhrase, grammaticalCase: "dative" },
+            complements: [{ text: coordinated }],
+            punctuation: "."
+          });
+          if (!helpSentence) return null;
+          clauses.push(helpSentence);
+        }
+        if (!clauses.length) return null;
+        return {
+          text: clauses.join(" "),
+          generated: true,
+          generationMethod: "atomic-fact-realization",
+          realization: "semantic-relations-with-morphology",
+          questionType: "description",
+          sourceEntryId: entry.id,
+          knownParts: selected.length,
+          unknownParts: 0,
+          partial: false,
+          answerPlan: { status: "verified", assertions: selected.map(fact => ({
+            factKey: fact.id, predicate: fact.predicate, value: fact.object, text: fact.id
+          })) },
+          factProvenance: selected.map(fact => atomicAssertionId(entry, fact)),
+          validation: { status: "verified", reason: "structured-semantic-relations", checkedAssertions: selected.length }
+        };
+      }
+    
+
       function atomicFactObjectConcept(object, grammaticalCase = "nominative") {
         if (!object || typeof object !== "object") return null;
         if (object.type === "concept" && object.head?.lemma) {

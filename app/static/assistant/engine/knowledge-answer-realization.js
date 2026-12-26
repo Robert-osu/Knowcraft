@@ -15,7 +15,7 @@
 
           const authorizedUtterances = new WeakSet();
 
-          async function realizePlannedAnswerInternal(result, question, knowledge, communicativePlan = null) {
+          async function realizePlannedAnswerInternal(result, question, knowledge, communicativePlan = null, timingContext = {}) {
             const utterancePlanner = getUtterancePlanner() || {};
             const factRealizer = getFactRealizer() || {};
             const answer = result?.knowledgeAnswer || {};
@@ -157,9 +157,18 @@
                 && communicativePlan.content.propositionCoverage?.complete === true
                 && communicativePlan.grounding?.status === "verified"
                 && communicativePlan.contextPolicy?.mayPresentAsFact === true) {
-                const detailed = await utterancePlanner?.realizePropositionTreeDetailed?.(
-                  communicativePlan.content.propositionTree, communicativePlan
-                );
+                const realizationStartedAt = typeof timingContext.monotonicNow === "function"
+                  ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+                let detailed;
+                try {
+                  detailed = await utterancePlanner?.realizePropositionTreeDetailed?.(
+                    communicativePlan.content.propositionTree, communicativePlan
+                  );
+                } finally {
+                  if (typeof timingContext.recordStageTiming === "function") {
+                    timingContext.recordStageTiming("gfRglPropositionRealization", realizationStartedAt);
+                  }
+                }
                 const realized = detailed?.realization || null;
                 if (!detailed?.ok) {
                   const diagnostic = detailed?.diagnostic || {
@@ -431,8 +440,19 @@
             return null;
           }
 
-    async function realizePlannedAnswer(result, question, knowledge, communicativePlan = null) {
-      const utterance = await realizePlannedAnswerInternal(result, question, knowledge, communicativePlan);
+    async function realizePlannedAnswer(result, question, knowledge, communicativePlan = null, timingContext = {}) {
+      const realizationStartedAt = typeof timingContext.monotonicNow === "function"
+        ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
+      let utterance;
+      try {
+        utterance = await realizePlannedAnswerInternal(
+          result, question, knowledge, communicativePlan, timingContext
+        );
+      } finally {
+        if (typeof timingContext.recordStageTiming === "function") {
+          timingContext.recordStageTiming("knowledgeAnswerRealizationCore", realizationStartedAt);
+        }
+      }
       if (!utterance || typeof utterance !== "object" || !String(utterance.text || "").trim()) return null;
       const method = String(utterance.generationMethod || "");
       const grammarRealized = method.startsWith("post-plan-gf-rgl-");

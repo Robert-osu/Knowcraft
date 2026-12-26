@@ -151,28 +151,66 @@
         const expected = (pendingTask.missingArguments || []).find(item =>
           item.role === pendingTask.promptArgumentRole) || null;
         const explicitValue = expected ? buildExplicitSlotValue(text, pendingTask, expected) : null;
-        const nounCandidates = expected && !explicitValue ? buildNounCandidates(tokens, expected) : [];
-        const checkedCandidates = expected && !explicitValue
-          ? await resolveArgumentConstraint(pendingTask, expected, nounCandidates) : [];
-        const compatibleCandidates = checkedCandidates.filter(item =>
-          ["compatible", "not-constrained"].includes(item.compatibility.status));
-        const hasConstraint = checkedCandidates.some(item => item.compatibility.status !== "not-constrained");
-        const selected = compatibleCandidates.length === 1
-          && (hasConstraint || nounCandidates.length === 1) ? compatibleCandidates[0] : null;
+        // Lists are accepted only for explicitly plural slots. Each member
+        // must resolve independently; never pick one member from a list.
+        const groups = [];
+        if (expected && !explicitValue) {
+          const words = (Array.isArray(tokens) ? tokens : [])
+            .filter(t => t?.surface && !/^[\\p{P}\\p{S}]+$/u.test(t.surface));
+          let group = [];
+          for (const token of words) {
+            const conjunction = (token.candidates || []).some(c => c.partOfSpeech === "conjunction")
+              && /^(?:и|или)$/iu.test(token.surface);
+            if (conjunction) {
+              if (!expected.multiple || token.surface.toLocaleLowerCase("ru") !== "и" || !group.length) {
+                groups.length = 0; group = []; break;
+              }
+              groups.push(group); group = [];
+            } else group.push(token);
+          }
+          if (group.length) groups.push(group);
+        }
+        const checkedGroups = [];
+        for (const group of groups) {
+          const candidates = buildNounCandidates(group, expected);
+          checkedGroups.push(await resolveArgumentConstraint(pendingTask, expected, candidates));
+        }
+        const checkedCandidates = checkedGroups.flat();
+        const selectedGroups = checkedGroups.map(items => {
+          const compatible = items.filter(item =>
+            ["compatible", "not-constrained"].includes(item.compatibility.status));
+          // Morphological variants with the same lemma and concept are one
+          // semantic candidate, not multiple independent answers.
+          const distinct = new Map();
+          for (const item of compatible) {
+            const key = JSON.stringify([item.candidate.lemma, item.compatibility.conceptId || null]);
+            if (!distinct.has(key)) distinct.set(key, item);
+          }
+          return distinct.size === 1 ? [...distinct.values()][0] : null;
+        });
         let suppliedArgument = explicitValue;
-
-        if (selected) {
-          const { token, candidate, compatibility, phrase } = selected;
-          suppliedArgument = {
-            role: expected.role,
+        if (!suppliedArgument && selectedGroups.length && selectedGroups.every(Boolean)) {
+          const values = selectedGroups.map(({ token, candidate, compatibility, phrase }) => ({
             value: {
               lemma: candidate.lemma,
-              surface: cleanReply(text) || token.surface,
-              partOfSpeech: "noun"
+              surface: phrase?.sourceSpan
+                ? String(text || "").slice(phrase.sourceSpan.start, phrase.sourceSpan.end)
+                : token.surface,
+              partOfSpeech: "noun",
+              phrase: phrase || null
             },
-            grammaticalCase: expected.grammaticalCase || null,
             sourceSpan: phrase?.sourceSpan || (token.span ? { ...token.span } : null),
-            semanticCompatibility: compatibility,
+            semanticCompatibility: compatibility
+          }));
+          const single = values[0];
+          suppliedArgument = {
+            role: expected.role,
+            value: expected.multiple ? values.map(item => item.value) : single.value,
+            grammaticalCase: expected.grammaticalCase || null,
+            sourceSpan: expected.multiple ? null : single.sourceSpan,
+            semanticCompatibility: expected.multiple
+              ? { status: "compatible", members: values.map(item => item.semanticCompatibility) }
+              : single.semanticCompatibility,
             provenance: { origin: "conversation", speaker: "user", turnId: options.turnId || null, status: "user-provided" }
           };
         }

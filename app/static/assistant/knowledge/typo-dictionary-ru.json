@@ -8,14 +8,6 @@
       "category": "action",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "infinitive": "кушать",
@@ -32,14 +24,6 @@
       "category": "action",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "infinitive": "скушать",
@@ -69,14 +53,6 @@
       "category": "action",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "infinitive": "посмотреть",
@@ -137,14 +113,6 @@
       "category": "action",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "infinitive": "передать",
@@ -382,14 +350,6 @@
       "category": "movement",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "principalParts": {
@@ -5111,9 +5071,6 @@
       "category": "movement",
       "partOfSpeech": "verb",
       "reflexive": true,
-      "valency": {
-        "category": "V"
-      },
       "paradigm": {
         "verb": {
           "infinitive": "вернуться",
@@ -5612,15 +5569,6 @@
       "pastStem": "вызыва",
       "imperativeStem": "вызыва",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "effect_event",
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "aspect": "imperfective",
@@ -5654,15 +5602,6 @@
       "pastStem": "вызва",
       "imperativeStem": "вызва",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "effect_event",
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "aspect": "perfective",
@@ -5692,16 +5631,6 @@
       "category": "causation",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "effect_event",
-            "preposition": "к",
-            "case": "dative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "infinitive": "привести",
@@ -5732,10 +5661,6 @@
       "category": "event",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V",
-        "complements": []
-      },
       "paradigm": {
         "verb": {
           "infinitive": "произойти",
@@ -6155,10 +6080,6 @@
       "category": "spatial-location",
       "partOfSpeech": "verb",
       "reflexive": true,
-      "valency": {
-        "category": "V",
-        "complements": []
-      },
       "paradigm": {
         "verb": {
           "aspect": "imperfective",
@@ -6189,10 +6110,6 @@
       "category": "spatial-location",
       "partOfSpeech": "verb",
       "reflexive": true,
-      "valency": {
-        "category": "V",
-        "complements": []
-      },
       "paradigm": {
         "verb": {
           "aspect": "imperfective",
@@ -6223,16 +6140,6 @@
       "category": "spatial-relation",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "boundary_target",
-            "preposition": "с",
-            "case": "instrumental"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "aspect": "imperfective",
@@ -6263,16 +6170,6 @@
       "category": "spatial-relation",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "adjacent_target",
-            "preposition": "к",
-            "case": "dative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "aspect": "imperfective",
@@ -6542,15 +6439,6 @@
       "category": "action",
       "partOfSpeech": "verb",
       "reflexive": false,
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "case": "genitive",
-            "preposition": "с"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "infinitive": "начать",
@@ -6662,15 +6550,6 @@
       "presentStem": "рассматрива",
       "pastStem": "рассматрива",
       "imperativeStem": "рассматривай",
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "object",
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "principalParts": {
@@ -6701,15 +6580,6 @@
       "presentStem": "учитыва",
       "pastStem": "учитыва",
       "imperativeStem": "учитывай",
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "object",
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "principalParts": {
@@ -6740,15 +6610,6 @@
       "presentStem": "принима",
       "pastStem": "принима",
       "imperativeStem": "принимай",
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "object",
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "principalParts": {
@@ -6779,15 +6640,6 @@
       "presentStem": "продолжа",
       "pastStem": "продолжа",
       "imperativeStem": "продолжай",
-      "valency": {
-        "category": "V2",
-        "complements": [
-          {
-            "role": "object",
-            "case": "accusative"
-          }
-        ]
-      },
       "paradigm": {
         "verb": {
           "principalParts": {

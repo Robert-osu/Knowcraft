@@ -111,9 +111,9 @@
           candidate.partOfSpeech === "verb" && candidate.features?.form === "imperative");
         if (!verbReading) return null;
         const lexicalVerb = await morphologyEngine.getLexicalEntry(verbReading.lemma, "verb");
-        const valency = lexicalVerb?.valency;
-        if (valency?.category !== "V2" || !Array.isArray(valency.complements)
-          || valency.complements.length !== 1) return null;
+        const valency = await russianGrammar.getVerbValency(verbReading.lemma);
+        if (valency?.status !== "known" || valency.category !== "V2"
+          || !Array.isArray(valency.complements) || valency.complements.length !== 1) return null;
         const objectReading = objectToken.candidates.find(candidate =>
           candidate.partOfSpeech === "noun"
           && candidate.gf?.category === "CN"

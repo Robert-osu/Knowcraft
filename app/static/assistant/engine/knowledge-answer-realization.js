@@ -153,7 +153,8 @@
                   ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
                 let detailed;
                 try {
-                  if (treePolicy.mayPresentAsFact === true) {
+                  if (treePolicy.mayPresentAsFact === true
+                    && communicativePlan.content.propositionTree.truth === "true") {
                     detailed = await utterancePlanner?.realizePropositionTreeDetailed?.(
                       communicativePlan.content.propositionTree, communicativePlan
                     );

@@ -141,6 +141,7 @@
       const { findCountQuestionEntries,searchDialogueClaims,findAnswer } = answerSearch;
       const answerRealization = root.KnowledgeAnswerRealization?.create({
         services:{validateGeneratedAnswer,buildFactAnswer,buildTopicSuggestions,buildConceptComparison,findAnswer,assessKnowledgeEvidence,loadRelationSemantics,reportDegraded},
+        realizeLogicAtom,
         getUtterancePlanner:()=>root.utterancePlanner,
         getResponseRealizer:()=>root.responseRealizer,
         getFactRealizer:()=>root.factRealizer

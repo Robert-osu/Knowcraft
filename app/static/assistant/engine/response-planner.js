@@ -168,15 +168,17 @@
       }, options);
     }
 
-    // Verification status is provenance metadata, not a permission gate for dialogue.
-    // Entry text is accepted only when the answer retains that entry's provenance.
-    const entryGroundedAnswer = Boolean(result?.entry?.id && (
-      answer.sourceEntryId === result.entry.id
-      || (Array.isArray(answer.factProvenance)
-        && answer.factProvenance.some(id => typeof id === "string"
-          && id.startsWith(result.entry.id + ":")))
-    ));
-    if (answerText && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty || entryGroundedAnswer)) {
+    // Ordinary knowledge text is deliverable only after a typed realization.
+    // A source entry's answer/text/provenance alone is never a realization receipt.
+    // Verification remains epistemic metadata, not a permission gate.
+    const typedRealization = answer.generated === true
+      && answer.answerPlan?.deferredRealization === false
+      && Boolean(answer.validation?.status)
+      && answer.validation.status !== "source-text-preserved"
+      && Array.isArray(answer.factProvenance)
+      && answer.factProvenance.length > 0;
+    if (answerText && typedRealization
+      && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty)) {
       return attachContentPlan({
         decision: "answer",
         answerText: frameAnswerText(answerText, epistemic, answer.evidenceQuality),

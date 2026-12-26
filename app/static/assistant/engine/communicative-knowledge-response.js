@@ -98,7 +98,7 @@
             const existing = byFact.get(claim.factId) || {
               factId: claim.factId,
               structure: "source-fact-reference",
-              epistemicStatus: "verified"
+              epistemicStatus: "conflicting"
             };
             byFact.set(claim.factId, {
               ...existing,
@@ -219,9 +219,13 @@
           .map(claim => claim.factId))];
         const claimsById = new Map(proofClaims.map(claim => [claim.factId, claim]));
         const propositionTree = proofTree.buildTypedProofTree(answerPlan.proofTree, claimsById);
+        const answerableClaimStatuses = new Set([
+          "verified", "supported", "attributed", "unverified", "unknown",
+          "hypothesis", "derived", "inferred", "observed"
+        ]);
         const propositions = [
           ...proofClaims
-          .filter(claim => claim.epistemicStatus === "verified"
+          .filter(claim => answerableClaimStatuses.has(claim.epistemicStatus || "unknown")
             && claim.factId
             && !claim.causalLink
             && claim.subject && typeof claim.subject === "object"
@@ -234,7 +238,8 @@
             predicate: claim.predicate,
             subject: { id: claim.subject.id, name: claim.subject.name },
             object: { id: claim.object.id, name: claim.object.name },
-            polarity: "positive",
+            polarity: claim.polarity === "negative" ? "negative" : "positive",
+            epistemicStatus: claim.epistemicStatus || "unknown",
             factId: claim.factId
           })),
           ...(verifiedEntrySelection?.propositions || []),

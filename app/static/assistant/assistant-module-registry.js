@@ -38,7 +38,7 @@
     ["utterance-concept-realizer", "engine/utterance-concept-realizer.js?v=utterance-concept-realizer-1", "dialogue"],
     ["utterance-relation-realizer", "engine/utterance-relation-realizer.js?v=utterance-relation-realizer-1", "dialogue"],
     ["utterance-proposition-realizer", "engine/utterance-proposition-realizer.js?v=utterance-proposition-realizer-3-no-source-text", "dialogue"],
-    ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-1", "dialogue"],
+    ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-2-no-source-text", "dialogue"],
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-communicative-realizer-1", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-1", "dialogue"],
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-2-structured-unverified-entry", "dialogue"],

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 13,
+  "version": 14,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -550,6 +550,114 @@
           "case": "accusative"
         }
       ]
+    },
+    {
+      "lemma": "кушать",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "скушать",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "посмотреть",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "двигать",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "вернуться",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "звать",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "копать",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "покопать",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "выкопать",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "прекратить",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "ломать",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "разработать",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "находиться",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "располагаться",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "граничить",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "примыкать",
+      "status": "unknown",
+      "aspect": "imperfective",
+      "complements": []
+    },
+    {
+      "lemma": "начать",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
+    },
+    {
+      "lemma": "остановиться",
+      "status": "unknown",
+      "aspect": "perfective",
+      "complements": []
     }
   ]
 }

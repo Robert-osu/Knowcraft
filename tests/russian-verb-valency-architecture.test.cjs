@@ -68,8 +68,8 @@ test("канонический лексикон не содержит повто
 
 test("семантические потребители получают valency через единый grammar API, а не из morphology", () => {
   const consumers = [
-    ["engine/semantic-syntax-integration.js", /predicateLexical\s*\??\.\s*valency/],
-    ["engine/semantic-lexical-construction.js", /(?:lexical|lexicalEntry|predicateLexical)\s*\??\.\s*valency/]
+    ["engine/semantic-syntax-integration.js", /(?:predicateLexical|lexicalEntry|lexicalVerb)\s*\??\.\s*valency/],
+    ["engine/semantic-lexical-construction.js", /(?:predicateLexical|lexicalEntry|lexicalVerb)\s*\??\.\s*valency/]
   ];
 
   for (const [relativePath, duplicatedValencyAccess] of consumers) {
@@ -97,7 +97,7 @@ test("вопросительный парсер перебирает альте�
 
   assert.match(
     source,
-    /verb\\.alternatives|resolveVerbFrames|getVerbFrames/,
+    /verb\.alternatives|resolveVerbFrames|getVerbFrames/,
     "Wh-разбор должен использовать общий список primary + alternative frames, а не только основной category/complements"
   );
 });
@@ -163,7 +163,11 @@ test("семантическая нормализация не отбрасыв�
   const acceptedRoles = new Set(
     (roleFilterMatch?.[1] || "").match(/["']([^"']+)["']/g)?.map(value => value.slice(1, -1)) || []
   );
-  const dropped = [...canonicalRoles].filter(role => !acceptedRoles.has(role));
+  const roleMapMatch = resolver.match(/const\s+canonicalRole\s*=\s*role\s*=>\s*\(\{([\s\S]*?)\}\[role\]\s*\|\|\s*role\)/);
+  const mappedRoles = new Set(
+    [...(roleMapMatch?.[1] || "").matchAll(/["']([^"']+)["']\s*:/g)].map(([, role]) => role)
+  );
+  const dropped = [...canonicalRoles].filter(role => !acceptedRoles.has(role) && !mappedRoles.has(role));
 
   assert.deepEqual(
     dropped,

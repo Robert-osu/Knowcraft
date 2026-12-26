@@ -24,7 +24,7 @@
   });
   if (!factKnowledgeAnswer) throw new Error("Fact knowledge answer module is unavailable.");
   const {
-    buildKnowledgePartsAnswer,realizeAction,getEntryReadModel,selectVerifiedEntryPropositions,buildFactAnswer
+    realizeAction,getEntryReadModel,selectVerifiedEntryPropositions,buildFactAnswer
   } = factKnowledgeAnswer;
   function selectLiveWorldQuantityPropositions(question, snapshot) {
     if (!snapshot?.ready) return null;
@@ -184,7 +184,6 @@
     realizeAction,
     selectVerifiedEntryPropositions,
     getEntryReadModel,
-    buildKnowledgePartsAnswer,
     buildLiveWorldAnswer,
     selectLiveWorldQuantityPropositions,
     frameEpistemicClaim,

@@ -441,7 +441,7 @@ def restore_dialogue_memory(
     semantic_rows = db.scalars(
         select(DialogueSemanticRecord).where(DialogueSemanticRecord.session_id == session_id)
         .order_by(DialogueSemanticRecord.created_at.desc(), DialogueSemanticRecord.turn_id.desc())
-        .limit(100)
+        .limit(1000)
     ).all()
     return {
         "turns": [{

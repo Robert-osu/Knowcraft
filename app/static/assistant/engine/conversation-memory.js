@@ -982,7 +982,7 @@ function bindTaskPrompt(turn, act) {
           ...(meaning.entities || []).map(entity => entity?.name || entity?.lemma || ""),
           ...(meaning.relations || []).flatMap(relation => [relation?.subject, relation?.predicate, relation?.object]),
           ...(record.analysis?.semanticRoles || learning.semanticRoles || []).map(role => role?.lemma || ""),
-          ...(record.analysis?.discourse?.speechAct || []),
+          record.analysis?.discourse?.speechAct,
         ].filter(Boolean).join(" "));
         const score = queryTokens.reduce((total, token) => total + (searchText.includes(token) ? 1 : 0), 0);
         return { item, score };

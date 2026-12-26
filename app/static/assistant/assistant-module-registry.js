@@ -88,7 +88,7 @@
     ["knowledge-graph-question-intent", "engine/knowledge-graph-question-intent.js?v=knowledge-graph-question-intent-2", "knowledge"],
     ["knowledge-graph-evidence", "engine/knowledge-graph-evidence.js?v=knowledge-graph-evidence-1", "knowledge"],
     ["knowledge-graph-argumentation", "engine/knowledge-graph-argumentation.js?v=knowledge-graph-argumentation-1", "knowledge"],
-    ["knowledge-graph-answer-builder", "engine/knowledge-graph-answer-builder.js?v=knowledge-graph-answer-builder-6-provenance-aligned-validation", "knowledge"],
+    ["knowledge-graph-answer-builder", "engine/knowledge-graph-answer-builder.js?v=knowledge-graph-answer-builder-7-node-grammar-provenance", "knowledge"],
     ["knowledge-graph-reasoning", "engine/knowledge-graph-reasoning.js?v=knowledge-graph-answer-builder-2", "knowledge"],
     ["knowledge-verification", "engine/knowledge-verification.js?v=knowledge-verification-3-ignore-nongraph-facts", "knowledge"],
     ["knowledge-answer-validation", "engine/knowledge-answer-validation.js?v=knowledge-answer-validation-1", "knowledge"],

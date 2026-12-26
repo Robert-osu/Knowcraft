@@ -164,13 +164,17 @@
             }
             if (parsedQuestionLogic && countLogicAtoms(parsedQuestionLogic) > 1 && graphRetrieval?.graph?.facts?.length) {
               try {
+                const relationLoadStartedAt = stageNow();
                 const relationRegistry = await loadRelationSemantics();
+                recordStage("questionLogicRelationSemanticsLoad", relationLoadStartedAt);
                 const nodes = new Map((graphRetrieval.graph.nodes || []).map(node => [node.id, node]));
                 const verifiedFacts = graphRetrieval.graph.facts.filter(fact =>
                   fact.status === "verified" && fact.subject?.id && fact.object?.id
                   && nodes.has(fact.subject.id) && nodes.has(fact.object.id)
                 );
+                const questionLogicStartedAt = stageNow();
                 const questionProof = await resolveQuestionLogic(parsedQuestionLogic, verifiedFacts, relationRegistry, context);
+                recordStage("questionLogicResolution", questionLogicStartedAt);
                 const usedFacts = new Set(verifiedFacts.map(fact => fact.id));
                 const provenance = collectProofFactIds(questionProof);
                 const grounded = provenance.length > 0 && provenance.every(id => usedFacts.has(id));
@@ -215,9 +219,11 @@
             if (graphAnswer) {
               if (graphAnswer.knowledgeAnswer) {
                 graphAnswer.knowledgeAnswer.research = graphRetrieval?.research || null;
+                const argumentationMapStartedAt = stageNow();
                 graphAnswer.knowledgeAnswer.argumentationMap = buildArgumentationMap(
                   graphAnswer.knowledgeAnswer, graphRetrieval
                 );
+                recordStage("argumentationMapBuild", argumentationMapStartedAt);
               }
               return graphAnswer;
             }
@@ -248,9 +254,11 @@
                 method: "live-world-content-planning"
               };
             }
+            const liveAnswerStartedAt = stageNow();
             const liveAnswer = context.liveWorldRequested
               ? await factRealizer?.buildLiveWorldAnswer(question, context.liveWorldSnapshot)
               : null;
+            if (context.liveWorldRequested) recordStage("liveWorldAnswerBuild", liveAnswerStartedAt);
             if (liveAnswer) {
               return {
                 entry: null,
@@ -292,7 +300,9 @@
                   method: "direct-count-content-planning"
                 };
               }
+              const countAnswerStartedAt = stageNow();
               const countAnswer=await buildFactAnswer(question,countEntry,knowledge);
+              recordStage("countFactAnswerBuild", countAnswerStartedAt);
               if(countAnswer){
                 countAnswer.generationMethod = "fact-realizer-verified-facts";
                 const validation=validateGeneratedAnswer(countAnswer,knowledge,countEntry);
@@ -347,7 +357,9 @@
               try {
                 const semanticSearchQuestion = [...new Set([String(question || "").trim(), ...topicTerms])]
                   .filter(Boolean).join(" ");
+                const semanticSearchStartedAt = stageNow();
                 result = await searchKnowledgeSemantically(semanticSearchQuestion, knowledge);
+                recordStage("semanticKnowledgeSearch", semanticSearchStartedAt);
               } catch (error) {
                 console.warn("[Knowcraft assistant] Semantic search unavailable.", error);
               reportDegraded(error, "semantic-search");
@@ -371,7 +383,9 @@
             }
             if (!result || result.entry?.verification?.status !== "verified") {
               try {
+                const dialogueRecallStartedAt = stageNow();
                 const claims = await searchDialogueClaims(question, 5);
+                recordStage("dialogueClaimRecall", dialogueRecallStartedAt);
                 const candidate = claims.find(item => Number(item.match_score || 0) >= 0.25
                   && item.status === "unverified"
                   && typeof item.source?.text === "string"
@@ -452,9 +466,11 @@
                 }
               };
             }
+            const factAnswerStartedAt = stageNow();
             let answer = result.entry.verification?.status === "verified"
               ? await buildFactAnswer(question, result.entry, knowledge)
               : null;
+            if (result.entry.verification?.status === "verified") recordStage("factAnswerBuild", factAnswerStartedAt);
             if (answer?.generated) answer.generationMethod = "fact-realizer-verified-facts";
             if (!answer || !String(answer.text || "").trim()) {
               answer = {

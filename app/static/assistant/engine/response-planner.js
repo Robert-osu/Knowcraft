@@ -187,7 +187,8 @@
       && Array.isArray(answer.factProvenance)
       && answer.factProvenance.length > 0;
     if (answerText && typedRealization
-      && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty)) {
+      && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty
+        || answer.epistemicStatus === "unverified")) {
       return attachContentPlan({
         decision: "answer",
         answerText: frameAnswerText(answerText, epistemic, answer.evidenceQuality),

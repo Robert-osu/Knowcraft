@@ -969,7 +969,7 @@ function bindTaskPrompt(turn, act) {
     const allRecords = [...semanticRecords.values()]
       .sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || ""))
         || String(a.turnId).localeCompare(String(b.turnId)));
-    const queryTokens = [...new Set(normalize(query).split(/\\s+/u).filter(token => token.length > 1))];
+    const queryTokens = [...new Set(normalize(query).split(/\s+/u).filter(token => token.length > 1))];
     let selectedRecords = allRecords.slice(-limit);
     if (queryTokens.length) {
       const ranked = allRecords.map(item => {

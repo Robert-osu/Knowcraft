@@ -234,7 +234,26 @@
         missing.push("agentAwareness." + method);
       }
     }
-    return missing;
+
+    // Validate consumer-facing methods, not only the presence of module objects.
+    const methodContracts = [
+      ["communicativeContentPlanner", ["planKnowledgeGapClarification", "planKnowledgeResponseContract"]],
+      ["utterancePlanner", ["realizeResponseContract", "realizeCommunicativePlan", "realizePropositionTree"]],
+      ["responseRealizer", ["realizeLogicalProof"]],
+      ["CommunicativeProofTree", ["selectedProofChildren", "collectProofClaims", "buildTypedProofTree"]],
+      ["KnowledgeAnswerRealization", ["create"]]
+    ];
+    for (const [moduleName, methods] of methodContracts) {
+      for (const method of methods) {
+        if (typeof assistant?.[moduleName]?.[method] !== "function") {
+          missing.push(moduleName + "." + method);
+        }
+      }
+    }
+    if (typeof assistant?.createKnowledgeAnswerPipeline !== "function") {
+      missing.push("createKnowledgeAnswerPipeline");
+    }
+    return [...new Set(missing)];
   }
 
   window.KnowcraftAssistantModuleRegistry = Object.freeze({

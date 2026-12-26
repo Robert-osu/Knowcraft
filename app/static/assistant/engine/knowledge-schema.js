@@ -707,6 +707,7 @@
   const PROVENANCE_CHANNELS = new Set([
     "game_observation", "dialogue", "preloaded_knowledge"
   ]);
+  const PROVENANCE_RECORD_TYPES = new Set(["observation", "assertion", "rule", "inference"]);
   const ONTOLOGY_METACLASSES = new Set([
     "entity", "concept", "event", "action", "property", "predicate", "role", "unit"
   ]);
@@ -763,6 +764,7 @@
       recordedAt,
       method: String(entry.provenance?.method || "legacy-knowledge-base-import"),
       messageId: null,
+      recordType: "assertion",
       details: {
         entryId: entry.id || null,
         verification: clone(entry.verification || { status }),
@@ -770,6 +772,19 @@
         sources: clone(entry.sources || []),
         record: rawRecord === null ? undefined : clone(rawRecord)
       }
+    };
+  }
+
+  function epistemicPolicy(status, provenance = []) {
+    const normalizedStatus = EPISTEMIC_STATUSES.has(status) ? status : "unknown";
+    const sources = Array.isArray(provenance) ? provenance : [provenance];
+    const channels = new Set(sources.map(item => item?.channel || item?.source?.channel)
+      .filter(channel => PROVENANCE_CHANNELS.has(channel)));
+    return {
+      status: normalizedStatus,
+      mayAssertAsFact: normalizedStatus === "verified",
+      requiresAttribution: channels.has("dialogue"),
+      requiresUncertaintyFraming: normalizedStatus !== "verified"
     };
   }
 
@@ -1170,6 +1185,7 @@
     if (!isPlainObject(assertion.provenance)) errors.push("provenance must be an object");
     else {
       if (!PROVENANCE_CHANNELS.has(assertion.provenance.channel)) errors.push("provenance.channel is invalid");
+      if (!PROVENANCE_RECORD_TYPES.has(assertion.provenance.recordType)) errors.push("provenance.recordType is invalid");
       for (const field of ["sourceId", "author", "recordedAt", "method"]) {
         if (typeof assertion.provenance[field] !== "string" || !assertion.provenance[field].trim()) {
           errors.push("provenance." + field + " must be non-empty");
@@ -1294,6 +1310,9 @@
     normalize, buildRegistry, toLogicFacts, getConcept, findConcepts,
     getEntityFacts, getEntryReadModel, getRelatedConcepts, getEntityProfile, getConceptStatements, getConceptRelations, compareEntities, extractMeaning, extractRelationCandidates, classifySpeechAct, extractClaimCandidates,
     createAssertion, normalizeAssertion, validateAssertion, validateOntology, adaptLegacyOntology,
+    epistemicPolicy,
+    provenanceChannels: Object.freeze(Array.from(PROVENANCE_CHANNELS)),
+    provenanceRecordTypes: Object.freeze(Array.from(PROVENANCE_RECORD_TYPES)),
     assertionSchema: ASSERTION_SCHEMA, ontologySchema: ONTOLOGY_SCHEMA,
     allowedStatuses: Object.freeze(Array.from(ALLOWED_STATUSES))
   });

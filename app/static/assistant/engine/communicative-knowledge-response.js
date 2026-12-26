@@ -84,8 +84,8 @@
             return factIds.length > 0 && factIds.every(id => provenance.includes(id));
           });
         const hasConflicts = validConflicts.length > 0;
-        const provenanceStatus = answer.validation?.status === "verified"
-          || answer.validation?.status === "conflicted" ? "verified"
+        const provenanceStatus = answer.validation?.status === "verified" ? "verified"
+          : answer.validation?.status === "conflicted" ? "conflicting"
             : answer.epistemicStatus || "supported";
         for (const factId of provenance) {
           if (!byFact.has(factId)) byFact.set(factId, {

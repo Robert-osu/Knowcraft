@@ -8,11 +8,14 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function createSemanticDiscourseAnalysis({
     conversationMemory, detectStandaloneStopDirective, buildImperativeObjectUtterance,
-    detectStandaloneGameDirective, detectAgentDirective, detectCoordinatedDirective, buildIntentContract
+    detectStandaloneGameDirective, detectTransitiveGameDirective, detectAgentDirective,
+    detectCoordinatedDirective, buildIntentContract
   } = {}) {
     if (!conversationMemory || typeof detectStandaloneStopDirective !== "function"
       || typeof buildImperativeObjectUtterance !== "function"
-      || typeof detectStandaloneGameDirective !== "function" || typeof detectAgentDirective !== "function"
+      || typeof detectStandaloneGameDirective !== "function"
+      || typeof detectTransitiveGameDirective !== "function"
+      || typeof detectAgentDirective !== "function"
       || typeof detectCoordinatedDirective !== "function" || typeof buildIntentContract !== "function") {
       throw new Error("Semantic discourse analysis dependencies are incomplete.");
     }
@@ -54,7 +57,9 @@
           const coordinatedDirective = stopDirective ? null : await detectCoordinatedDirective(bestParses, tokens, text);
           const gameDirective = stopDirective ? null : coordinatedDirective
             ? { action: "execute_action_sequence", status: coordinatedDirective.status }
-            : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(bestParses, tokens);
+            : (await detectStandaloneGameDirective(tokens))
+            || await detectTransitiveGameDirective(tokens, imperativeSyntax)
+            || await detectAgentDirective(bestParses, tokens);
       
           const interrogativeWords = new Set([
             "кто", "что", "где", "куда", "откуда", "когда", "почему", "зачем",

@@ -526,6 +526,14 @@ test("canonical assertion and ontology v1 validate typed claims without gating u
   invalidChannel.provenance.channel = "external_web";
   assert.equal(schema.validateAssertion(invalidChannel, ontology).valid, false,
     "only the three declared provenance channels are allowed");
+  const invalidTimestamp = structuredClone(assertion);
+  invalidTimestamp.provenance.recordedAt = "not-a-date";
+  assert.equal(schema.validateAssertion(invalidTimestamp, ontology).valid, false,
+    "provenance timestamps must be parseable");
+  const wrongMetaclass = structuredClone(assertion);
+  wrongMetaclass.arguments[0].value.id = "robot";
+  assert.equal(schema.validateAssertion(wrongMetaclass, ontology).valid, false,
+    "typed references must agree with ontology metaclasses");
   const duplicateNode = structuredClone(ontology);
   duplicateNode.nodes.push({ id: "robot", label: "дубликат", metaclass: "concept", isA: [], instanceOf: [] });
   assert.equal(schema.validateOntology(duplicateNode).valid, false,

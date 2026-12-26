@@ -252,7 +252,7 @@
           && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
           root.conversationMemory.finishGoalPlan("completed", {
             task_id: activeTaskId, action: activeTaskAction,
-            result: result.result || result
+            result: result.result || result, verification: { status: "verified", method: "executor-success-result" }
           }).catch(error => console.warn("[Knowcraft goal plan] Could not complete goal plan:", error));
         }
         clearActiveTask();

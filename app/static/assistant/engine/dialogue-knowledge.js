@@ -17,7 +17,15 @@
   }
   const sessionId = getDialogueSession();
   function submitDialogueClaims(turn, facts, sessionId) {
-    const claims = facts.filter(fact => fact.sourceTurn === turn.timestamp);
+    const claims = facts.filter(fact => fact.sourceTurn === turn.timestamp).map(fact => ({
+      ...fact,
+      sourceMessageId: turn.id,
+      sourceSpeaker: "user",
+      sourceOrigin: "dialogue",
+      sourceRecordedAt: turn.createdAt,
+      originalText: turn.text,
+      correctedText: turn.text
+    }));
     if (!claims.length) return;
     const submission_id = sessionId + ":" + turn.timestamp;
     fetch("/api/assistant/dialogue-claims", {

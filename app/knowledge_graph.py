@@ -1029,6 +1029,42 @@ def _fact_provenance_sources(fact: GraphFact) -> list[dict[str, Any]]:
     }]
 
 
+def merge_derivation_provenance(fact: GraphFact, incoming: dict[str, Any]) -> None:
+    """Union provenance across alternative active proofs of the same conclusion."""
+    current = load_json(fact.source_json, {})
+    sources = []
+    seen: set[tuple[str, str]] = set()
+    for item in [*(current.get("sources") or []), *(incoming.get("sources") or [])]:
+        if not isinstance(item, dict):
+            continue
+        key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+        if key in seen:
+            continue
+        seen.add(key)
+        sources.append(item)
+    channels = sorted({item["channel"] for item in sources
+                        if item.get("channel") in {"game_observation", "dialogue", "preloaded_knowledge"}})
+    current.update({
+        "type": "logical-derivation",
+        "channel": channels[0] if len(channels) == 1 else None,
+        "channels": channels,
+        "sources": sources,
+        "record_type": "inference",
+    })
+    # Retain every proof's identity and rule/premise set, not only the first one.
+    proof_paths = list(current.get("proof_paths") or [])
+    path = {
+        "rule_fact_id": incoming.get("rule_fact_id"),
+        "premise_fact_ids": incoming.get("premise_fact_ids") or [],
+        "method": incoming.get("method"),
+        "source": incoming.get("source") or {},
+    }
+    if path not in proof_paths:
+        proof_paths.append(path)
+    current["proof_paths"] = proof_paths
+    fact.source_json = dump_json(current)
+
+
 def build_derived_provenance(
     db: Session, rule_fact: GraphFact, premise_fact_ids: list[str],
     *, actor: str, derivation_type: str, source: dict[str, Any] | None = None,
@@ -2027,6 +2063,12 @@ def create_derivation(payload: DerivationCreate, db: Session = Depends(get_db)):
     )
     db.add(derivation)
     db.flush()
+    merge_derivation_provenance(
+        fact, build_derived_provenance(
+            db, rule_fact, premise_ids, actor=payload.actor,
+            derivation_type="explicit-logical-derivation", source=payload.source,
+        )
+    )
     for premise_id in watched_fact_ids:
         db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id, premise_assertion_id=premise_id))
     db.flush()
@@ -2182,6 +2224,12 @@ def create_relational_derivation(
     )
     db.add(derivation)
     db.flush()
+    merge_derivation_provenance(
+        fact, build_derived_provenance(
+            db, rule_fact, premise_ids, actor=payload.actor,
+            derivation_type="relational-rule-inference", source=payload.source,
+        )
+    )
     for premise_id in watched_ids:
         db.add(GraphDependency(derivation_id=derivation.id, premise_fact_id=premise_id))
     db.flush()

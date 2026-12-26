@@ -169,18 +169,14 @@
             if (!item?.text) return null;
             realized.push(item.text);
           }
-          const sourceTextOnly = thought.parts.every(part =>
-            part.proposition?.kind === "source-text-proposition"
-          );
           return {
             text: realized.join(" "),
-            generated: !sourceTextOnly,
-            generationMethod: sourceTextOnly
-              ? "preloaded-source-text-preservation" : "gf-rgl-grounded-discourse-segments",
+            generated: true,
+            generationMethod: "gf-rgl-grounded-discourse-segments",
             communicativePlan: plan,
             dialogueResolution,
             validation: {
-              status: sourceTextOnly ? "source-text-preserved" : "typed-syntax-realized",
+              status: "typed-syntax-realized",
               segmentCount: realized.length,
               factIds: [...new Set(thought.parts.flatMap(part => part.factIds))]
             }

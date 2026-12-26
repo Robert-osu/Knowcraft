@@ -393,7 +393,8 @@
           if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
           if (goalPlanReady
             && (dispatch.route === "unsupported" || dispatch.route === "unresolved"
-              || dispatch.result?.accepted === false || dispatch.result?.cancelled === false)) {
+              || dispatch.result?.accepted === false || dispatch.result?.cancelled === false
+              || (dispatch.route === "sequence" && dispatch.completed !== true))) {
             await root.conversationMemory?.finishGoalPlan?.("failed", {
               action: actionIntent.action,
               reason: dispatch.reason || dispatch.result?.reason || dispatch.route

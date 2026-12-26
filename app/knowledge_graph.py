@@ -940,8 +940,9 @@ def serialize_formula(formula: GraphFormula, db: Session) -> dict[str, Any]:
 
 def record_revision(db: Session, entity_type: str, entity_key: str, operation: str,
                     payload: dict[str, Any], actor: str = "system") -> None:
+    canonical_entity_type = {"fact": "assertion", "relation": "relation_projection"}.get(entity_type, entity_type)
     db.add(GraphRevision(
-        entity_type=entity_type,
+        entity_type=canonical_entity_type,
         entity_key=entity_key,
         operation=operation,
         payload_json=dump_json(payload),
@@ -3751,7 +3752,6 @@ def query_graph(payload: GraphQuery, db: Session = Depends(get_db)):
         relations = db.scalars(select(GraphRelation).join(
             GraphFact, GraphFact.id == GraphRelation.assertion_id
         ).where(
-            GraphRelation.valid_to.is_(None),
             GraphFact.valid_to.is_(None),
             GraphFact.status == "verified" if not payload.include_unverified else GraphFact.status.in_(ALLOWED_STATUSES),
         )).all()

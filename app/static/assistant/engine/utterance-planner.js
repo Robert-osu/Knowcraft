@@ -38,7 +38,8 @@
   const utteranceCommunicativeRealizer = root.UtteranceCommunicativeRealizer?.create({
     morphologyEngine: root.morphologyEngine,russianGrammar: root.russianGrammar,
     gfRglAdapter: root.gfRglAdapter,syntaxGenerator: root.syntaxGenerator,
-    normalize,realizeProposition,realizePropositionTree
+    normalize,realizeProposition,realizePropositionTree,
+    buildPropositionStructure,buildPropositionTreeStructure
   });
   if (!utteranceCommunicativeRealizer) throw new Error("Utterance communicative realizer module is unavailable.");
   const { realizeCommunicativePlan } = utteranceCommunicativeRealizer;
@@ -57,7 +58,22 @@
       const failed = { text: "", unsupported: true, diagnostics: ["response-contract-has-no-semantic-content"] };
       return { ...failed, responseContract: contractApi.recordRealization(contract, failed) };
     }
-    const realized = await realizeCommunicativePlan(semanticPlan);
+    const policy = contract.epistemic || {};
+    const semanticWithContractPolicy = {
+      ...semanticPlan,
+      contextPolicy: {
+        ...(semanticPlan.contextPolicy || {}),
+        mayPresentAsFact: semanticPlan.contextPolicy?.mayPresentAsFact !== false
+          && policy.mayAssertAsFact === true,
+        mayPresentUserClaimsAsFact: semanticPlan.contextPolicy?.mayPresentUserClaimsAsFact !== false
+          && policy.mayPresentUserClaimsAsFact !== false,
+        requiresAttribution: semanticPlan.contextPolicy?.requiresAttribution === true
+          || policy.requiresAttribution === true,
+        requiresUncertaintyFraming: semanticPlan.contextPolicy?.requiresUncertaintyFraming === true
+          || policy.requiresUncertaintyFraming === true
+      }
+    };
+    const realized = await realizeCommunicativePlan(semanticWithContractPolicy);
     return {
       ...realized,
       responseContract: contractApi.recordRealization(contract, realized)

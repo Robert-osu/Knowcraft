@@ -212,12 +212,16 @@
             },
             references: reference ? [reference] : [],
             outcomes: {
-              actions: contextualIntent.execution ? [{
-                id: contextualIntent.id,
-                intent: contextualIntent,
-                execution: contextualIntent.execution,
-                status: "planned"
-              }] : [],
+              actions: contextualIntent.action === "execute_action_sequence"
+                ? (contextualIntent.execution?.args?.steps || []).map(step => ({
+                    id: step.id, intent: step, execution: step.execution, status: "planned"
+                  }))
+                : contextualIntent.execution ? [{
+                    id: contextualIntent.id,
+                    intent: contextualIntent,
+                    execution: contextualIntent.execution,
+                    status: "planned"
+                  }] : [],
               communication: {
                 act: discourse.speechAct === "Directive" ? "acknowledge-command"
                   : standaloneSpeechAct ? discourse.responseAct || "respond-to-" + standaloneSpeechAct.toLowerCase()

@@ -702,7 +702,11 @@
       kind: "relation",
       predicate: { id: String(atomicFact.predicate) },
       arguments: [
-        { role: "subject", value: { type: "entity_ref", id: String(atomicFact.subject.id || entry.id), metadata: clone(atomicFact.subject) } },
+        { role: "subject", value: {
+          type: atomicFact.subject.perspective === "category" ? "concept_ref" : "entity_ref",
+          id: String(atomicFact.subject.id || entry.id),
+          metadata: clone(atomicFact.subject)
+        } },
         { role: "object", value: legacyObjectValue(atomicFact.object) }
       ],
       epistemic: { status: epistemicStatusFromLegacy(entry.verification?.status), confidence: null, scope: String(entry.verification?.scope || "record-level") },

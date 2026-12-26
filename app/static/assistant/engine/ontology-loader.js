@@ -42,7 +42,16 @@
           if (!data || !Array.isArray(data.concepts)) {
             throw new Error("Словарь игровых понятий имеет неверную структуру.");
           }
-          return data;
+          const schema = root.knowledgeSchema;
+          if (!schema || typeof schema.adaptLegacyOntology !== "function") {
+            throw new Error("Адаптер онтологии v1 не загружен.");
+          }
+          const canonicalOntology = schema.adaptLegacyOntology(data);
+          const validation = schema.validateOntology(canonicalOntology);
+          if (!validation.valid) {
+            throw new Error("Онтология v1 не прошла проверку: " + validation.errors.join("; "));
+          }
+          return { ...data, canonicalOntology };
         })
         .catch(error => {
           ontologyPromise = null;

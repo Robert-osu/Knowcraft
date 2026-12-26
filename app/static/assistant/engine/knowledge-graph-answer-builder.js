@@ -95,9 +95,8 @@
               && Array.isArray(item.basisFactIds) && item.basisFactIds.length > 0
               && item.basisFactIds.every(id => facts.some(fact => fact.id === id)
                 || graph.facts.some(fact => fact.id === id && fact.status !== "retired")
-                || (id === item.ruleFactId && item.ruleFactVerified === true))
-              && (!item.ruleFactId || (item.ruleFactVerified === true
-                && item.basisFactIds.includes(item.ruleFactId)))
+                || id === item.ruleFactId)
+              && (!item.ruleFactId || item.basisFactIds.includes(item.ruleFactId))
               && (!item.derivedFactId || !graph.facts.some(fact =>
                 fact.id === item.derivedFactId && fact.status === "verified"))
             );

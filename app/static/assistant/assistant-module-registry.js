@@ -107,14 +107,14 @@
     ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-9-realization-authority", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-1", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
-    ["response-planner", "engine/response-planner.js?v=response-planner-10-response-contract", "response"],
+    ["response-planner", "engine/response-planner.js?v=response-planner-11-action-response-contract", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-7-behavior-rules", "dialogue"],
-    ["command-executor", "engine/command-executor.js?v=command-executor-goal-plan-5", "execution"],
+    ["command-executor", "engine/command-executor.js?v=command-executor-response-contract-1", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-activity-history-2", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-goal-plan-3", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-17-delivery-lifecycle", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-7-delivery-lifecycle", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-6-behavior-rule-capture", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-7-clarification-response-contract", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-10-response-trace", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({

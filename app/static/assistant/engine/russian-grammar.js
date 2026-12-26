@@ -32,7 +32,7 @@
   } = grammarNames;
 
   const grammarNominals = root.createRussianGrammarNominals({
-    node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple,
+    node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple, CASES,
     getPrepositionCases: (...args) => root.russianGrammar?.getPrepositionCases?.(...args),
     matchesPrepositionForm: (...args) => root.russianGrammar?.matchesPrepositionForm?.(...args),
     matchesNominalModifierAgreement: (...args) => root.russianGrammar?.matchesNominalModifierAgreement?.(...args)

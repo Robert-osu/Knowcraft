@@ -19,10 +19,25 @@
     if (typeof Worker !== "function") throw new Error("Web Worker не поддерживается браузером.");
     worker = new Worker(WORKER_URL, { type: "module", name: "knowcraft-assistant-embedding" });
     worker.onmessage = event => {
-      const { id, vectors, error } = event.data || {};
+      const { id, vectors, error, diagnostics } = event.data || {};
       const request = pending.get(id);
       if (!request) return;
       pending.delete(id);
+      if (diagnostics) {
+        const previous = root.__lastEmbeddingDiagnostics || {};
+        root.__lastEmbeddingDiagnostics = {
+          requestCount: Number(previous.requestCount || 0) + 1,
+          textCount: Number(previous.textCount || 0) + Number(diagnostics.textCount || 0),
+          batchCount: Number(previous.batchCount || 0) + Number(diagnostics.batchCount || 0),
+          queueWaitMs: Number(previous.queueWaitMs || 0) + Number(diagnostics.queueWaitMs || 0),
+          runtimeLoadMs: Number(previous.runtimeLoadMs || 0) + Number(diagnostics.runtimeLoadMs || 0),
+          tokenizerLoadMs: Number(previous.tokenizerLoadMs || 0) + Number(diagnostics.tokenizerLoadMs || 0),
+          sessionLoadMs: Number(previous.sessionLoadMs || 0) + Number(diagnostics.sessionLoadMs || 0),
+          tokenizationMs: Number(previous.tokenizationMs || 0) + Number(diagnostics.tokenizationMs || 0),
+          sessionRunMs: Number(previous.sessionRunMs || 0) + Number(diagnostics.sessionRunMs || 0),
+          postprocessMs: Number(previous.postprocessMs || 0) + Number(diagnostics.postprocessMs || 0)
+        };
+      }
       if (error) request.reject(new Error(error));
       else request.resolve(vectors);
     };

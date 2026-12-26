@@ -19,7 +19,8 @@
   const factKnowledgeAnswer = root.FactKnowledgeAnswer?.create({
     assertionPlanner: factAssertionPlanner,
     morphologyEngine: root.morphologyEngine,
-    utterancePlanner: root.utterancePlanner
+    utterancePlanner: root.utterancePlanner,
+    getEntryReadModel: (registry, entry) => root.knowledgeSchema?.getEntryReadModel(registry, entry)
   });
   if (!factKnowledgeAnswer) throw new Error("Fact knowledge answer module is unavailable.");
   const {

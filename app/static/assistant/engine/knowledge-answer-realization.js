@@ -305,7 +305,7 @@
                   || selection.factIds.some(id => !selectedFactIds.includes(id))
                   || !parts.length
                   || parts.some(part => part.epistemicStatus
-                    !== (part.proposition?.epistemicStatus || "verified")
+                    !== (part.proposition?.epistemicStatus || entryStatus)
                     || !part.proposition?.factId
                     || !part.factIds?.includes(part.proposition.factId)
                     || (part.proposition.epistemicStatus === "inferred"

@@ -155,7 +155,11 @@
       const entry = normalizeEntry(rawEntry);
       if (!entry) continue;
       const refs = Array.isArray(entry.concept_refs) ? entry.concept_refs.filter(Boolean) : [];
+      const atomicSubjectRef = (entry.atomicFacts || []).find(fact =>
+        fact?.subject?.id && fact.subject.perspective !== "category"
+      )?.subject.id;
       const concreteRef = refs.find(id => ontologyIndex.byId.get(id)?.type === "entity")
+        || atomicSubjectRef
         || refs.find(id => ontologyIndex.byId.has(id)) || entry.id;
       const entryAssertions = assertionsFromLegacyEntry(entry, concreteRef);
       assertions.push(...entryAssertions);

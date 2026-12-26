@@ -107,7 +107,8 @@
     const tokens = await buildTokens(lexicalAnalysis);
     await yieldForRender();
     const dialogueContext = options.isolatedKnowledgeAnalysis
-      ? {} : (root.conversationMemory?.getContext?.() || {});
+      ? {} : await (root.conversationMemory?.getContextAsync?.(text)
+        || Promise.resolve(root.conversationMemory?.getContext?.() || {}));
     const semanticSyntax = await semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, dialogueContext
     );
@@ -119,7 +120,7 @@
     const causalClaim = await detectExplicitCausalClaim(tokens, text);
     await yieldForRender();
     const discourseAnalysis = await semanticDiscourseAnalysis.analyze({
-      tokens, text, bestParses, parsedStructure, causalClaim,
+      tokens, text, bestParses, parsedStructure, causalClaim, dialogueContext,
       isolatedKnowledgeAnalysis: options.isolatedKnowledgeAnalysis === true
     });
     await yieldForRender();

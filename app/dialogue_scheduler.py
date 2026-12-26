@@ -197,8 +197,15 @@ def get_cross_source_thought_context(limit: int = 240, db: Session = Depends(get
 def save_cross_source_thought_review(payload: CrossSourceReviewSubmission,
                                      db: Session = Depends(get_db)):
     """Persist cross-source thought artifacts without promoting them to graph facts."""
-    channels = sorted(set(payload.source_channels) & {
-        "preloaded_knowledge", "dialogue", "game_observation"
+    channel_aliases = {
+        "pre-entered-knowledge": "preloaded_knowledge",
+        "game-observation": "game_observation",
+    }
+    allowed_channels = {"preloaded_knowledge", "dialogue", "game_observation"}
+    channels = sorted({
+        channel_aliases.get(channel, channel)
+        for channel in payload.source_channels
+        if channel_aliases.get(channel, channel) in allowed_channels
     })
     records = []
     for item in payload.records:
@@ -245,9 +252,13 @@ def save_cross_source_thought_review(payload: CrossSourceReviewSubmission,
         "completed_at": now_iso(),
         "source_channels": channels,
         "source_counts": {
-            key: max(0, min(int(value), 300))
-            for key, value in payload.source_counts.items()
-            if key in {"preloaded_knowledge", "dialogue", "game_observation"}
+            channel: min(300, sum(
+                max(0, min(int(value), 300))
+                for key, value in payload.source_counts.items()
+                if channel_aliases.get(key, key) == channel
+            ))
+            for channel in allowed_channels
+            if any(channel_aliases.get(key, key) == channel for key in payload.source_counts)
         },
         "source_fact_ids": payload.source_fact_ids[:300],
         "records": records[:40],

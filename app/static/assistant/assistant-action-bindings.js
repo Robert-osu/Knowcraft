@@ -104,6 +104,7 @@
     }
 
     assistant.registerAction = registerAction;
+    assistant.getAvailableActions = () => intentDispatcher.listActions();
 
     const gameActions = [
       {

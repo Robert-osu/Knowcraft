@@ -544,6 +544,53 @@ test("Комплекс проводит последовательный диа�
   assert.match(propertyRealization?.text || "", /обучение и развитие через практику/u);
   assert.equal(root.knowledgeService.isAuthorizedRealizedUtterance(propertyRealization), true);
 
+  const numericPropertyEntry = {
+    id: "unverified-numeric-property-entry",
+    verification: { status: "unverified" },
+    facts: {
+      name: "игровой мир",
+      properties: { local_map_radius_cells: 16 },
+      propertyMetadata: {
+        local_map_radius_cells: {
+          label: "Радиус локальной карты",
+          unit: "клеток",
+          aliases: ["радиус локальной карты", "на каком расстоянии видна карта"]
+        }
+      }
+    }
+  };
+  const numericPropertyQuestion = {
+    source: { text: "Какой радиус локальной карты?" },
+    discourse: { speechAct: "Question" },
+    intent: { action: "retrieve_knowledge" }
+  };
+  const numericPropertyAnswer = {
+    text: "",
+    generated: false,
+    factProvenance: [numericPropertyEntry.id],
+    answerPlan: {
+      type: "unverified-entry",
+      deferredRealization: true,
+      sourceEntryId: numericPropertyEntry.id
+    },
+    validation: { status: "unverified" },
+    epistemicStatus: "unverified"
+  };
+  const numericPropertyPlan = root.communicativeContentPlanner.planKnowledgeResponse(
+    numericPropertyQuestion, {}, {
+      entry: numericPropertyEntry, knowledgeAnswer: numericPropertyAnswer
+    }
+  );
+  assert.equal(numericPropertyPlan.content.answerPlanType, "structured-entry-numeric-property");
+  const numericPropertyRealization = await root.knowledgeService.realizePlannedAnswer({
+    entry: numericPropertyEntry, knowledgeAnswer: numericPropertyAnswer
+  }, "Какой радиус локальной карты?", { entries: [numericPropertyEntry] }, numericPropertyPlan);
+  assert.equal(numericPropertyRealization?.epistemicStatus, "unverified");
+  assert.match(numericPropertyRealization?.text || "", /Радиус локальной карты/u);
+  assert.match(numericPropertyRealization?.text || "", /16/u);
+  assert.match(numericPropertyRealization?.text || "", /клеток/u);
+  assert.equal(root.knowledgeService.isAuthorizedRealizedUtterance(numericPropertyRealization), true);
+
   const countEntry = {
     id: "crystal-count-entry",
     verification: { status: "verified" },

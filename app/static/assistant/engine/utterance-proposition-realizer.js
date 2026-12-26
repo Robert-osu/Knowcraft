@@ -118,6 +118,38 @@
       async function realizeProposition(proposition, plan = null) {
         // Source text is evidence/quotation material, not ordinary proposition
         // realization. Explicit quotation must use its separate response route.
+        if (proposition?.kind === "attribute-proposition") {
+          if (typeof proposition.label !== "string" || !proposition.label.trim()
+            || typeof proposition.value !== "string" || !proposition.value.trim()
+            || typeof proposition.factId !== "string" || !proposition.factId) return null;
+          const label = fallbackNP(proposition.label, "nominative", {
+            person: 3, number: "singular", gender: "masculine"
+          });
+          const value = fallbackNP(proposition.value, "nominative", {
+            person: 3, number: "singular", gender: "masculine"
+          });
+          if (!label || !value) return null;
+          const clause = russianGrammar.mkCl(label, russianGrammar.mkComp(value, {
+            copula: "dash"
+          }), { punctuation: "." });
+          const structure = clause && russianGrammar.mkS(clause);
+          if (!structure) return null;
+          const realized = String(await syntaxGenerator.realizeStructure(structure) || "").trim();
+          if (!realized) return null;
+          return {
+            text: realized.charAt(0).toLocaleUpperCase("ru")
+              + realized.slice(1).replace(/[.!?]+$/u, "") + ".",
+            generated: true,
+            generationMethod: "gf-rgl-typed-attribute-proposition",
+            communicativePlan: plan,
+            validation: {
+              status: "typed-syntax-realized",
+              propositionKind: proposition.kind,
+              label: proposition.label,
+              factId: proposition.factId
+            }
+          };
+        }
         if (proposition?.kind === "measurement-proposition") {
           if (typeof proposition.label !== "string" || !proposition.label.trim()
             || !Number.isFinite(proposition.value)

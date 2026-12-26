@@ -325,13 +325,15 @@
                 return {
                   ...realized,
                   generated: true,
-                  generationMethod: "post-plan-gf-rgl-verified-entry-fact-realization",
+                  generationMethod: entryStatus === "verified"
+                    ? "post-plan-gf-rgl-verified-entry-fact-realization"
+                    : "post-plan-gf-rgl-unverified-entry-fact-realization",
                   questionType: answer.questionType || selection.kind,
                   epistemicStatus: isDerivedMeasurement ? "derived" : entryStatus,
                   factProvenance: selectedFactIds,
                   answerPlan: { ...plan, deferredRealization: false },
                   validation: {
-                    status: isDerivedMeasurement ? "derived" : "verified",
+                    status: isDerivedMeasurement ? "derived" : entryStatus,
                     reason: isDerivedMeasurement
                       ? "numeric-measurement-derived-from-verified-premises-and-preloaded-rule"
                       : "typed-propositions-realized-from-structured-entry",

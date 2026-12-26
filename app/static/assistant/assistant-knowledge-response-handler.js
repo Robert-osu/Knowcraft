@@ -595,6 +595,7 @@
           answerSourceEntryId: result?.entry?.id || result?.knowledgeAnswer?.answerPlan?.sourceEntryId || null,
           answerFactIds: result?.knowledgeAnswer?.factProvenance || []
         });
+        return;
       }
 
       if (responsePlan.realizationFailed !== true

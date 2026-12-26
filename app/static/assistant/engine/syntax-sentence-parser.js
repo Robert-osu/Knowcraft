@@ -423,7 +423,7 @@
               candidate.partOfSpeech === "numeral" && candidate.features?.numericType === "integer");
             const xCard = grammar.mkNumDigits(first.features.value);
             const yCard = grammar.mkNumDigits(second.features.value);
-            complement = xCard && yCard ? grammar.mkCoordinatePair(xCard, yCard) : null;
+            complement = xCard && yCard ? grammar.mkCoordinatePair(xCard, yCard, coordinateStart ? "в" : null) : null;
             if (!complement) return [];
             role = "destination";
             value = { x: complement.x, y: complement.y };

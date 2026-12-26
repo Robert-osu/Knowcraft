@@ -269,7 +269,9 @@
     if (!value.source || !Object.prototype.hasOwnProperty.call(value.source, "semanticMessageId")) errors.push("source.semanticMessageId is required");
     if (!value.goal || typeof value.goal !== "object" || Array.isArray(value.goal)) errors.push("goal must be an object");
     if (!value.content || typeof value.content !== "object" || Array.isArray(value.content)) errors.push("content must be an object");
+    if (value.content?.kind !== null && typeof value.content?.kind !== "string") errors.push("content.kind must be a string or null");
     if (value.content?.semantic !== null && (typeof value.content?.semantic !== "object" || Array.isArray(value.content.semantic))) errors.push("content.semantic must be a typed plan or null");
+    if (value.content?.semantic && Object.keys(value.content.semantic).length === 0) errors.push("content.semantic must not be an empty object");
     if (!value.grounding || !Array.isArray(value.grounding.factIds) || !Array.isArray(value.grounding.provenance) || !Array.isArray(value.grounding.sourceChannels)) errors.push("grounding collections are invalid");
     if (!value.epistemic || typeof value.epistemic.mayAssertAsFact !== "boolean" || typeof value.epistemic.requiresAttribution !== "boolean" || typeof value.epistemic.requiresUncertaintyFraming !== "boolean" || !Array.isArray(value.epistemic.constraints)) errors.push("epistemic policy is invalid");
     if (!value.decision || !DECISION_STATES.has(value.decision.status)) errors.push("decision status is invalid");
@@ -313,6 +315,12 @@
       if (!["allow", "clarification-required", "not-applicable"].includes(next.decision?.status)) {
         throw new Error("Response decision must allow realization before recording it.");
       }
+      if (!["pending", "not-started"].includes(next.realization?.status)) {
+        const sameResult = (next.realization?.utterance || null) === (text || null)
+          && next.realization?.status === (text ? "realized" : result?.unsupported === true ? "unsupported" : "failed");
+        if (sameResult) return next;
+        throw new Error("Response realization is already terminal and cannot be replaced.");
+      }
       next.realization.status = text ? "realized" : result?.unsupported === true ? "unsupported" : "failed";
       next.realization.utterance = text || null;
       next.realization.diagnostics = clone(array(result?.diagnostics));
@@ -335,7 +343,12 @@
     }
     const value = String(decision.status || "");
     if (!DECISION_STATES.has(value)) throw new TypeError("Invalid response decision status: " + value);
-    if (value === "allow" && !next.content?.semantic) throw new Error("Cannot allow a response without semantic content.");
+    if (next.decision?.status !== "pending" && next.decision?.status !== value) {
+      throw new Error("Response decision is already terminal and cannot be changed.");
+    }
+    if (value === "allow" && (!next.content?.semantic || !Object.keys(next.content.semantic).length)) {
+      throw new Error("Cannot allow a response without semantic content.");
+    }
     next.decision = {
       status: value,
       reason: decision.reason ? String(decision.reason) : null,
@@ -380,6 +393,9 @@
     if (next.version === VERSION_2) {
       if (status === "delivered" && (next.realization?.status !== "realized" || !String(next.realization?.utterance || "").trim())) {
         throw new Error("Cannot mark a response delivered before successful non-empty realization.");
+      }
+      if (next.delivery?.status !== "pending" && next.delivery?.status !== status) {
+        throw new Error("Response delivery is already terminal and cannot be changed.");
       }
       next.delivery.status = status;
       next.delivery.receipt = clone(receipt);

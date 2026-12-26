@@ -42,12 +42,35 @@
   });
   if (!utteranceCommunicativeRealizer) throw new Error("Utterance communicative realizer module is unavailable.");
   const { realizeCommunicativePlan } = utteranceCommunicativeRealizer;
+
+  async function realizeResponseContract(contract) {
+    const contractApi = root.communicativeResponsePlan;
+    const validation = contractApi?.validate?.(contract);
+    if (!validation?.valid) {
+      return {
+        text: "", unsupported: true,
+        diagnostics: validation?.errors || ["communicative-response-contract-unavailable"]
+      };
+    }
+    const semanticPlan = contract.content?.semantic;
+    if (!semanticPlan || typeof semanticPlan !== "object") {
+      const failed = { text: "", unsupported: true, diagnostics: ["response-contract-has-no-semantic-content"] };
+      return { ...failed, responseContract: contractApi.recordRealization(contract, failed) };
+    }
+    const realized = await realizeCommunicativePlan(semanticPlan);
+    return {
+      ...realized,
+      responseContract: contractApi.recordRealization(contract, realized)
+    };
+  }
+
   root.utterancePlanner = Object.freeze({
     buildSentencePlan,
     realizeRelation,
     realizeMeaning,
     realizeConcept,
     realizeCommunicativePlan,
+    realizeResponseContract,
     realizeProposition,
     realizePropositionTree,
     realizeConceptComparison

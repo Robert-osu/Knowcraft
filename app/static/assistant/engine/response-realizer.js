@@ -101,7 +101,7 @@
     };
     const factComposition = options.mode === "fact-composition";
     const prefix = factComposition
-      ? (realized.truth === "true" ? "По подтверждённым фактам" : "По имеющимся сведениям")
+      ? "По имеющимся сведениям"
       : (truthLabels[realized.truth] || truthLabels.unknown);
     return {
       text: prefix + ": " + realized.text + ".",

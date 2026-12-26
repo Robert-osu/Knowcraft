@@ -51,7 +51,7 @@
             : standaloneCommunicativeAct?.communicative?.responseActs?.includes("reciprocal-farewell")
               ? "Farewell" : null;
           const imperativeSyntax = await buildImperativeObjectUtterance(tokens);
-          const coordinatedDirective = stopDirective ? null : await detectCoordinatedDirective(tokens, text);
+          const coordinatedDirective = stopDirective ? null : await detectCoordinatedDirective(bestParses, tokens, text);
           const gameDirective = stopDirective ? null : coordinatedDirective
             ? { action: "execute_action_sequence", status: coordinatedDirective.status }
             : (await detectStandaloneGameDirective(tokens)) || await detectAgentDirective(tokens, text);

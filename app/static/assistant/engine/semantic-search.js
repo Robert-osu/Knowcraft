@@ -294,6 +294,109 @@
     return vector;
   }
 
+  let dialogueIndexSignature = null;
+  let dialogueIndexPromise = null;
+
+  function dialogueChannels(item) {
+    const record = item?.semanticRecord || {};
+    const message = record.message || {};
+    const learning = record.learning || {};
+    const meaning = message.meaning || learning.meaning || {};
+    const sourceText = String(record.source?.text || message.source?.text || learning.text || "").trim();
+    const entities = (meaning.entities || learning.entities || []).map(entity =>
+      [entity?.name, entity?.lemma, entity?.type].filter(Boolean).join(" ")).filter(Boolean);
+    const relations = (meaning.relations || learning.relations || []).map(relation =>
+      [relation?.subject, relation?.predicate, relation?.object, relation?.polarity].filter(Boolean).join(" "));
+    const roles = (record.analysis?.semanticRoles || learning.semanticRoles || []).map(role =>
+      [role?.role, role?.lemma].filter(Boolean).join(" "));
+    const items = (learning.items || []).map(entry =>
+      [entry?.kind, typeof entry?.content === "string" ? entry.content : JSON.stringify(entry?.content ?? "")].filter(Boolean).join(": "));
+    const revision = learning.revision || {};
+    const semanticText = [
+      learning.speechAct, record.analysis?.discourse?.speechAct,
+      ...entities, ...relations, ...roles, ...items
+    ].filter(Boolean).join(". ");
+    const revisionText = [
+      revision.kind, revision.targetText, revision.targetTurnId,
+      revision.correctedText, learning.revision?.activeInterpretation
+    ].filter(Boolean).join(". ");
+    const channels = [];
+    if (sourceText) channels.push({ kind: "utterance", text: sourceText, weight: 1 });
+    if (semanticText) channels.push({ kind: "semantic", text: semanticText, weight: 0.96 });
+    if (revisionText) channels.push({ kind: "revision", text: revisionText, weight: 0.94 });
+    return channels;
+  }
+
+  async function buildDialogueIndex(records) {
+    const channels = records.map(dialogueChannels);
+    const signature = records.map((record, index) =>
+      String(record.turnId || index) + ":" + channels[index].map(channel =>
+        channel.kind + "=" + channel.text).join("|")
+    ).join("\n");
+    const signatureId = "dialogue:" + signatureFingerprint(signature);
+    if (dialogueIndexSignature === signature && dialogueIndexPromise) {
+      const cached = await dialogueIndexPromise;
+      const current = new Map(records.map((record, index) => [String(record.turnId || index), record]));
+      return cached.map((entry, index) => ({
+        ...entry, record: current.get(String(entry.record?.turnId || index)) || entry.record
+      }));
+    }
+    dialogueIndexSignature = signature;
+    const flattened = [];
+    channels.forEach((items, recordIndex) => items.forEach(channel =>
+      flattened.push({ recordIndex, ...channel })));
+    dialogueIndexPromise = (async () => {
+      const persisted = await readPersistedIndex(signatureId);
+      const vectors = persisted.vectors;
+      const valid = Array.isArray(vectors) && vectors.length === records.length
+        && vectors.every((items, index) => Array.isArray(items)
+          && items.length === channels[index].length
+          && items.every(item => Array.isArray(item.vector) && item.vector.length > 0));
+      if (valid) return records.map((record, index) => ({ record, vectors: vectors[index] }));
+      const embedded = [];
+      for (let offset = 0; offset < flattened.length; offset += 4) {
+        const batch = flattened.slice(offset, offset + 4);
+        embedded.push(...await root.embedAssistantTexts(batch.map(item => item.text), "passage: "));
+        if (offset + 4 < flattened.length) await root.workScheduler?.yield?.();
+      }
+      const grouped = records.map(record => ({ record, vectors: [] }));
+      flattened.forEach((item, index) => grouped[item.recordIndex].vectors.push({
+        kind: item.kind, weight: item.weight, vector: embedded[index]
+      }));
+      await writePersistedIndex(signatureId, grouped.map(item => item.vectors));
+      return grouped;
+    })().catch(error => {
+      if (dialogueIndexSignature === signature) {
+        dialogueIndexSignature = null;
+        dialogueIndexPromise = null;
+      }
+      throw error;
+    });
+    return dialogueIndexPromise;
+  }
+
+  root.searchDialogueSemantically = async function searchDialogueSemantically(question, records) {
+    const query = String(question || "").trim();
+    if (query.replace(/[^A-Za-zА-Яа-яЁё0-9]/g, "").length < 3) return [];
+    const entries = Array.isArray(records) ? records.filter(item => dialogueChannels(item).length) : [];
+    if (!entries.length || typeof root.embedAssistantTexts !== "function") return [];
+    const index = await buildDialogueIndex(entries);
+    const queryVector = await embedQuery(query);
+    return index.map(item => {
+      const scores = item.vectors.map(channel => ({
+        kind: channel.kind,
+        score: dot(queryVector, channel.vector) * channel.weight
+      })).sort((a, b) => b.score - a.score);
+      return {
+        turnId: String(item.record.turnId || ""),
+        score: scores[0]?.score || 0,
+        matchedChannel: scores[0]?.kind || "none"
+      };
+    }).filter(item => item.turnId && item.score >= 0.38)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 24);
+  };
+
   function dot(a, b) {
     let score = 0;
     for (let index = 0; index < Math.min(a.length, b.length); index += 1) score += a[index] * b[index];

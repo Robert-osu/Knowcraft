@@ -99,8 +99,9 @@
       false: "Логический вывод опровергается",
       unknown: "Логический вывод пока нельзя подтвердить"
     };
-    const prefix = options.mode === "fact-composition"
-      ? "По подтверждённым фактам"
+    const factComposition = options.mode === "fact-composition";
+    const prefix = factComposition
+      ? (realized.truth === "true" ? "По подтверждённым фактам" : "По имеющимся сведениям")
       : (truthLabels[realized.truth] || truthLabels.unknown);
     return {
       text: prefix + ": " + realized.text + ".",
@@ -108,8 +109,8 @@
       generationMethod: "response-realizer-logical-proof",
       questionType: "logical-explanation",
       knownParts: realized.factProvenance.length,
-      unknownParts: realized.truth === "unknown" ? 1 : 0,
-      partial: realized.truth === "unknown",
+      unknownParts: !factComposition && realized.truth === "unknown" ? 1 : 0,
+      partial: !factComposition && realized.truth === "unknown",
       reliability: realized.reliability || null,
       answerPlan: {
         truth: realized.truth,

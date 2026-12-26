@@ -1307,37 +1307,45 @@ function bindTaskPrompt(turn, act) {
       ].filter(Boolean).join("\n")
     };
   }
-  async function getContextAsync(query = "") {
+  async function getContextAsync(query = "", excludeTurnId = null) {
     const normalizedQuery = normalize(query);
-    if (asyncContextQuery === normalizedQuery && asyncContextPromise) {
-      return asyncContextPromise;
-    }
+    const excludedId = String(excludeTurnId || "").trim();
+    const cacheKey = normalizedQuery + "::exclude:" + excludedId;
+    if (asyncContextQuery === cacheKey && asyncContextPromise) return asyncContextPromise;
     const fallback = getContext(query);
     if (!String(query || "").trim() || typeof root.searchDialogueSemantically !== "function") return fallback;
-    asyncContextQuery = normalizedQuery;
+    asyncContextQuery = cacheKey;
     asyncContextPromise = (async () => {
-      try {
-        const records = [...semanticRecords.values()].map(item => ({
+      const records = [...semanticRecords.values()]
+        .filter(item => !excludedId || String(item.turnId) !== excludedId)
+        .map(item => ({
           turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
         }));
-        // Semantic archive indexing can be substantial on the first run. It must
-        // never hold the live conversation pipeline indefinitely: keep lexical and
-        // recent-turn context as a bounded fallback while the shared index builds.
-        let timeoutId = null;
+      if (!records.length) return fallback;
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      let timeoutId = null;
+      try {
+        // Only a previously completed background index may serve live retrieval.
+        // Missing/new records are indexed after the current turn has completed.
         const ranked = await Promise.race([
-          root.searchDialogueSemantically(query, records),
+          root.searchDialogueSemantically(query, records, { signal: controller?.signal }),
           new Promise(resolve => {
-            timeoutId = setTimeout(() => resolve(null), 1200);
+            timeoutId = setTimeout(() => {
+              controller?.abort();
+              resolve(null);
+            }, 1200);
           })
-        ]).finally(() => {
-          if (timeoutId !== null) clearTimeout(timeoutId);
-        });
+        ]);
         if (!ranked || !ranked.length) return fallback;
         const chain = resolveDialogueChains(ranked, records);
         return chain.turnIds.length ? getContext(query, chain.turnIds, chain) : fallback;
       } catch (error) {
-        console.warn("[Knowcraft assistant] Semantic dialogue retrieval unavailable; using lexical context:", error);
+        if (error?.name !== "AbortError") {
+          console.warn("[Knowcraft assistant] Semantic dialogue retrieval unavailable; using lexical context:", error);
+        }
         return fallback;
+      } finally {
+        if (timeoutId !== null) clearTimeout(timeoutId);
       }
     })();
     return asyncContextPromise;
@@ -1545,6 +1553,17 @@ function bindTaskPrompt(turn, act) {
     recordDialogueActivityEvent("semantic-analysis-failed", { error: String(event.detail?.error || event.detail?.message || "semantic-analysis-error") }).catch(() => {});
   });
   window.addEventListener("knowcraft:assistant-turn-complete", event => {
+    // The complete semantic episode is already persisted by the time the turn
+    // completion event is emitted. Index it only after the response path ends.
+    setTimeout(() => {
+      if (typeof root.prepareDialogueMemoryIndex !== "function") return;
+      const records = [...semanticRecords.values()].map(item => ({
+        turnId: item.turnId, semanticRecord: item.semanticRecord, createdAt: item.createdAt
+      }));
+      root.prepareDialogueMemoryIndex(records).catch(error => {
+        console.warn("[Knowcraft dialogue memory] Background semantic indexing failed:", error);
+      });
+    }, 0);
     queueDialogueLifecycle(async () => {
       await flushPendingDialogueClosures();
       const pending = activeDialogueActivityPromise;

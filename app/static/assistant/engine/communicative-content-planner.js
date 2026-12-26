@@ -514,6 +514,18 @@
     const sourceText = String(message.source?.text || analysis?.source?.text || "").trim();
     if (!messageId || !sourceText) return null;
     const focus = Array.isArray(gap?.focus) ? gap.focus.filter(Boolean).slice(0, 4) : [];
+    const missingArgument = strategy === "missing-required-semantic-argument"
+      ? (Array.isArray(gap?.missingArguments) ? gap.missingArguments.find(item => item && item.required !== false) : null)
+      : null;
+    const intent = analysis?.intent || {};
+    const role = String(missingArgument?.role || "").trim().toLocaleLowerCase("ru");
+    const roleToInterrogativeAdverb = {
+      destination: "куда", location: "где", place: "где", time: "когда",
+      reason: "почему", purpose: "зачем", manner: "как", direction: "куда"
+    };
+    const interrogativeAdverb = roleToInterrogativeAdverb[role] || null;
+    const grammaticalCase = ["nominative", "genitive", "dative", "accusative", "instrumental", "prepositional"]
+      .includes(missingArgument?.grammaticalCase) ? missingArgument.grammaticalCase : "nominative";
     const communicativePlan = {
       schema: "knowcraft.communicative-content-plan",
       version: 1,
@@ -529,9 +541,17 @@
         kind: "typed-clarification-question",
         proposition: {
           kind: "interrogative-proposition",
-          questionWord: "что",
+          questionType: interrogativeAdverb ? "interrogative-adverb" : "interrogative-pronoun",
+          questionWord: interrogativeAdverb || (missingArgument?.animate ? "кто" : "что"),
+          grammaticalCase,
           focusAdverb: "именно",
           focus,
+          missingArgument: missingArgument ? {
+            role,
+            grammaticalCase,
+            required: missingArgument.required !== false
+          } : null,
+          predicateLemma: intent.predicate?.lemma || intent.action || null,
           clarificationStrategy: strategy,
           sourceMessageId: messageId,
           sourceTurnId: message.source?.provenance?.turnId || analysis?.turnId || null

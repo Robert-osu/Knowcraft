@@ -9,7 +9,6 @@
     resolveQuestionLogic,
     collectProofFactIds,
     retrieveFormulaCandidates,
-    realizeLogicAtom,
     applyVerifiedRulesToRetrievedFacts,
     buildArgumentationMap,
     retrieveGraphCandidates,
@@ -123,7 +122,7 @@
       const answerSearch = root.KnowledgeAnswerSearch?.create({
         services: {
           parseQuestionLogic,countLogicAtoms,resolveQuestionLogic,collectProofFactIds,
-          retrieveFormulaCandidates,realizeLogicAtom,applyVerifiedRulesToRetrievedFacts,
+          retrieveFormulaCandidates,applyVerifiedRulesToRetrievedFacts,
           buildFactAnswer,buildTopicSuggestions,buildConceptComparison,validateGeneratedAnswer,
           buildGraphCandidateAnswer,retrieveGraphCandidates,buildArgumentationMap,assessKnowledgeEvidence,reportDegraded,loadRelationSemantics,
           getEntryReadModel: (knowledge, entry) => root.knowledgeSchema?.getEntryReadModel(

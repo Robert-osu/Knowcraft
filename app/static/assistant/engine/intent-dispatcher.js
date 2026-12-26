@@ -25,9 +25,27 @@
       handlers.set(key, {
         run: handler,
         label: String(config.label || key),
-        minimumCertainty: config.minimumCertainty || "high"
+        minimumCertainty: config.minimumCertainty || "high",
+        validateArguments: typeof config.validateArguments === "function" ? config.validateArguments : null,
+        sequenceAllowed: config.sequenceAllowed !== false
       });
       return () => handlers.delete(key);
+    }
+
+    function validateActionArguments(handler, args, intent) {
+      if (!handler.validateArguments) return { valid: false, reason: "action-argument-validator-unavailable" };
+      try {
+        const result = handler.validateArguments(args || {}, intent || null);
+        if (result === true) return { valid: true };
+        if (result && typeof result === "object" && result.valid === true) return { valid: true };
+        return {
+          valid: false,
+          reason: result && typeof result === "object" && result.reason
+            ? String(result.reason) : "action-arguments-invalid"
+        };
+      } catch (_error) {
+        return { valid: false, reason: "action-argument-validation-failed" };
+      }
     }
 
     function validateSequenceStep(step) {
@@ -38,25 +56,12 @@
         || step.execution?.action !== step.action) {
         return { valid: false, reason: "sequence-step-incomplete-or-unresolved" };
       }
-      const args = step.execution.args || {};
-      if (step.action === "mine") {
-        if (!Array.isArray(args.types) || !args.types.length
-          || args.types.some(type => type !== "crystal" && type !== "rock")) {
-          return { valid: false, reason: "sequence-step-invalid-mining-target" };
-        }
-      } else if (step.action === "move_to") {
-        if (!Number.isSafeInteger(args.x) || !Number.isSafeInteger(args.y)) {
-          return { valid: false, reason: "sequence-step-invalid-coordinate-pair" };
-        }
-      } else if (step.action === "go_to_location" || step.action === "save_location") {
-        if (!String(args.name || "").trim()) {
-          return { valid: false, reason: "sequence-step-missing-name" };
-        }
-      } else {
-        return { valid: false, reason: "sequence-step-action-not-allowed" };
-      }
       const handler = handlers.get(step.action);
-      return handler ? { valid: true, handler } : { valid: false, reason: "sequence-step-handler-unavailable" };
+      if (!handler) return { valid: false, reason: "sequence-step-handler-unavailable" };
+      if (!handler.sequenceAllowed) return { valid: false, reason: "sequence-step-action-not-allowed" };
+      const validation = validateActionArguments(handler, step.execution.args || {}, step);
+      return validation.valid ? { valid: true, handler }
+        : { valid: false, reason: validation.reason };
     }
 
     async function dispatchSequence(intent, context) {
@@ -150,6 +155,14 @@
       if (!handler) {
         const result = await onUnsupported(intent, context);
         return { route: "unsupported", handled: true, result };
+      }
+
+      const argumentValidation = validateActionArguments(handler, intent.execution?.args || {}, intent);
+      if (!argumentValidation.valid) {
+        const result = await onClarification(intent, {
+          ...context, reason: argumentValidation.reason
+        });
+        return { route: "clarification", handled: true, reason: argumentValidation.reason, result };
       }
 
       const certainty = CERTAINTY_RANK[intent.certainty?.level] ?? 0;

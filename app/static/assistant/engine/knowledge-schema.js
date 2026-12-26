@@ -571,10 +571,11 @@
       derivedProperties: {}
     };
     const atomicFacts = [];
+    const assertionIds = {};
     for (const assertion of assertions) {
       if (assertion.kind === "relation") {
         const original = assertion.provenance?.details?.record;
-        if (original && typeof original === "object") atomicFacts.push(clone(original));
+        if (original && typeof original === "object") atomicFacts.push({ ...clone(original), assertionId: assertion.id });
         continue;
       }
       if (assertion.kind !== "attribute" && assertion.kind !== "measurement") continue;
@@ -585,6 +586,8 @@
       const isNumeric = rawKey.startsWith("numericProperties.") || assertion.kind === "measurement";
       const key = rawKey.replace(/^(?:properties|numericProperties)\./u, "");
       if (!key) continue;
+      if (!Array.isArray(assertionIds[rawKey])) assertionIds[rawKey] = [];
+      assertionIds[rawKey].push(assertion.id);
       if (isNumeric) {
         facts.numericProperties[key] = {
           value: typed.value,
@@ -611,7 +614,8 @@
       ...entry,
       facts,
       atomicFacts,
-      canonicalAssertions: assertions
+      canonicalAssertions: assertions,
+      assertionIds
     };
   }
 

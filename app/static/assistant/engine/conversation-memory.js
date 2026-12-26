@@ -969,11 +969,17 @@ function bindTaskPrompt(turn, act) {
     const target = String(targetTurnId ?? "");
     if (!target) return [];
     return [...semanticRecords.values()]
-      .map(item => item.semanticRecord?.learning?.revision)
-      .filter(revision => revision && String(revision.targetTurnId || "") === target)
-      .sort((a, b) => Number(a.revisionNumber || 0) - Number(b.revisionNumber || 0)
-        || String(a.sourceTurnId || "").localeCompare(String(b.sourceTurnId || "")))
-      .map(revision => JSON.parse(JSON.stringify(revision)));
+      .filter(item => item.semanticRecord?.learning?.revision
+        && String(item.semanticRecord.learning.revision.targetTurnId || "") === target)
+      .sort((a, b) => Number(a.semanticRecord.learning.revision.revisionNumber || 0)
+        - Number(b.semanticRecord.learning.revision.revisionNumber || 0)
+        || String(a.turnId).localeCompare(String(b.turnId)))
+      .map(item => ({
+        ...JSON.parse(JSON.stringify(item.semanticRecord.learning.revision)),
+        sourceRecordId: item.turnId,
+        correctedText: String(item.semanticRecord.source?.text
+          || item.semanticRecord.learning?.text || "")
+      }));
   }
 
   function buildSemanticHistory(limit = 12, query = "") {
@@ -1027,8 +1033,11 @@ function bindTaskPrompt(turn, act) {
       const relations = Array.isArray(meaning.relations) ? meaning.relations : [];
       const learningItems = Array.isArray(record.learning?.items) ? record.learning.items : [];
       const revision = record.learning?.revision || null;
-      const revisionHistory = revision?.targetTurnId
+      const rawRevisionHistory = revision?.targetTurnId
         ? getRevisionHistory(revision.targetTurnId) : [];
+      const revisionHistory = rawRevisionHistory.map((entry, index) => ({
+        ...entry, status: index === rawRevisionHistory.length - 1 ? "active" : "superseded"
+      }));
       const activeRevision = revisionHistory.length
         ? revisionHistory[revisionHistory.length - 1] : null;
       const dialogueActs = Array.isArray(message.dialogue?.acts) ? message.dialogue.acts
@@ -1089,6 +1098,8 @@ function bindTaskPrompt(turn, act) {
         item.revision ? "Исправление контекста: " + (item.isActiveRevision ? "актуальное" : "историческое")
           + "; относится к реплике " + (item.revision.targetTurnId || "без установленной связи")
           + (item.revision.targetText ? "; исходный контекст: " + item.revision.targetText : "")
+          + (item.activeRevision?.correctedText
+            ? "; актуальное понимание: " + item.activeRevision.correctedText : "")
           + "; уточнение: " + item.text : ""
       ].filter(Boolean);
       return parts.join("; ");

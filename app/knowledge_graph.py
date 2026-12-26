@@ -992,13 +992,44 @@ def serialize_node(node: GraphNode) -> dict[str, Any]:
 
 
 
-def _fact_provenance_sources(fact: GraphFact) -> list[dict[str, Any]]:
-    """Return leaf provenance records; derived facts expose their inherited leaves."""
+def _fact_provenance_sources(
+    db: Session, fact: GraphFact, visited: set[str] | None = None,
+) -> list[dict[str, Any]]:
+    """Return leaf sources, recursively recovering legacy derivations when needed."""
+    visited = set(visited or ())
+    if fact.id in visited:
+        return []
+    visited.add(fact.id)
     source = load_json(fact.source_json, {})
     inherited = source.get("sources")
     if isinstance(inherited, list) and inherited:
         return [item for item in inherited if isinstance(item, dict)]
+
     source_type = str(source.get("type") or source.get("source_type") or "").casefold()
+    if source_type == "logical-derivation":
+        result: list[dict[str, Any]] = []
+        derivations = db.scalars(select(GraphDerivation).where(
+            GraphDerivation.derived_fact_id == fact.id,
+            GraphDerivation.active.is_(True),
+        )).all()
+        for derivation in derivations:
+            dependency_ids = list(dict.fromkeys([
+                *(load_json(derivation.premise_fact_ids_json, []) or []),
+                *([derivation.rule_fact_id] if derivation.rule_fact_id else []),
+            ]))
+            for dependency_id in dependency_ids:
+                dependency = db.get(GraphFact, dependency_id)
+                if dependency is not None:
+                    result.extend(_fact_provenance_sources(db, dependency, visited))
+        unique_sources = []
+        seen_sources: set[tuple[str, str]] = set()
+        for item in result:
+            key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
+            if key not in seen_sources:
+                seen_sources.add(key)
+                unique_sources.append(item)
+        if unique_sources:
+            return unique_sources
     channel = source.get("channel") or {
         "knowledge-base": "preloaded_knowledge",
         "ontology": "preloaded_knowledge",
@@ -1076,7 +1107,7 @@ def build_derived_provenance(
     for dependency in dependencies:
         if dependency is None:
             continue
-        for item in _fact_provenance_sources(dependency):
+        for item in _fact_provenance_sources(db, dependency):
             key = (str(item.get("channel") or ""), str(item.get("sourceId") or ""))
             if key in seen:
                 continue

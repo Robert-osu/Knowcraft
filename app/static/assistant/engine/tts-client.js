@@ -147,8 +147,23 @@
       });
       if (!response.ok) {
         let detail = "HTTP " + response.status;
-        try { const payload = await response.json(); if (payload && payload.detail) detail = payload.detail; } catch (_) {}
-        throw new Error(detail);
+        try {
+          const payload = await response.json();
+          const value = payload?.detail;
+          if (typeof value === "string") detail = value;
+          else if (Array.isArray(value)) {
+            detail = value.map(item => {
+              if (typeof item === "string") return item;
+              const location = Array.isArray(item?.loc) ? item.loc.join(".") : "";
+              const message = item?.msg || item?.message || JSON.stringify(item);
+              return (location ? location + ": " : "") + message;
+            }).join("; ");
+          } else if (value && typeof value === "object") {
+            detail = value.message || value.msg || JSON.stringify(value);
+          }
+          if (payload?.request_id) detail += " (request_id: " + payload.request_id + ")";
+        } catch (_) {}
+        throw new Error("TTS HTTP " + response.status + ": " + detail);
       }
       const blob = await response.blob();
       if (!blob.size) throw new Error("Сервер вернул пустое аудио.");

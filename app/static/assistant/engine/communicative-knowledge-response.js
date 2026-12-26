@@ -339,7 +339,7 @@
                 basisFactIds: item.supportFactIds || [],
                 ruleFactId: item.ruleFactId || null,
                 ruleFactVerified: true,
-                ruleFactSource: "preloaded_knowledge",
+                ruleFactSource: "preloaded-knowledge",
                 derivedFactId: item.factId,
                 formula: item.formula || null
               }))
@@ -424,7 +424,7 @@
                 + thought.conflicts.length + index,
               function: "request-verification",
               text: question,
-              source: "preloaded_knowledge"
+              source: "preloaded-knowledge"
             }))
         };
         const representedFactIds = proofTree.collectTypedTreeFactIds(propositionTree);

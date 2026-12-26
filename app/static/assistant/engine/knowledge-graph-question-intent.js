@@ -17,7 +17,12 @@
           }
         
           let questionIntentPrototypesPromise = null;
-        
+          let questionIntentPrototypeSignature = null;
+          const PROTOTYPE_CACHE_DB = "knowcraft-assistant-question-intents";
+          const PROTOTYPE_CACHE_STORE = "prototypes";
+          const PROTOTYPE_CACHE_VERSION = 1;
+          let prototypeCacheDbPromise = null;
+
           function dotProduct(left, right) {
             let score = 0;
             for (let index = 0; index < Math.min(left.length, right.length); index += 1) {
@@ -25,28 +30,161 @@
             }
             return score;
           }
-        
-          async function loadQuestionIntentPrototypes(registry) {
-            if (questionIntentPrototypesPromise) return questionIntentPrototypesPromise;
-            questionIntentPrototypesPromise = (async () => {
-              if (typeof embedAssistantTexts !== "function") {
-                throw new Error("Локальная модель эмбеддингов недоступна.");
+
+          function fingerprint(value) {
+            let hash = 2166136261;
+            for (let index = 0; index < value.length; index += 1) {
+              hash ^= value.charCodeAt(index);
+              hash = Math.imul(hash, 16777619);
+            }
+            return (hash >>> 0).toString(16).padStart(8, "0");
+          }
+
+          function getPrototypeDefinition(registry) {
+            const intents = (registry?.questionIntents || []).filter(item =>
+              Array.isArray(item.examples) && item.examples.length);
+            const examples = intents.flatMap(item => item.examples.map(example => ({
+              intentId: item.id, example: String(example)
+            })));
+            const signatureSource = JSON.stringify({
+              version: PROTOTYPE_CACHE_VERSION,
+              intents: intents.map(item => ({
+                id: item.id,
+                examples: item.examples,
+                patterns: item.patterns || [],
+                preferredMeanings: item.preferredMeanings || [],
+                preferredRoles: item.preferredRoles || []
+              }))
+            });
+            return { intents, examples, signature: "v" + PROTOTYPE_CACHE_VERSION + ":" + fingerprint(signatureSource) };
+          }
+
+          function openPrototypeCache() {
+            if (typeof indexedDB === "undefined") return Promise.resolve(null);
+            if (prototypeCacheDbPromise) return prototypeCacheDbPromise;
+            prototypeCacheDbPromise = new Promise((resolve, reject) => {
+              const request = indexedDB.open(PROTOTYPE_CACHE_DB, 1);
+              request.onupgradeneeded = () => {
+                const db = request.result;
+                if (!db.objectStoreNames.contains(PROTOTYPE_CACHE_STORE)) {
+                  db.createObjectStore(PROTOTYPE_CACHE_STORE, { keyPath: "signature" });
+                }
+              };
+              request.onsuccess = () => resolve(request.result);
+              request.onerror = () => reject(request.error || new Error("Question intent cache unavailable."));
+              request.onblocked = () => reject(new Error("Question intent cache is blocked."));
+            }).catch(error => {
+              prototypeCacheDbPromise = null;
+              reportWarning("[Knowcraft assistant] Question intent cache unavailable:", error);
+              return null;
+            });
+            return prototypeCacheDbPromise;
+          }
+
+          async function readPrototypeCache(signature, expectedCount) {
+            const db = await openPrototypeCache();
+            if (!db) return null;
+            return new Promise(resolve => {
+              try {
+                const request = db.transaction(PROTOTYPE_CACHE_STORE, "readonly")
+                  .objectStore(PROTOTYPE_CACHE_STORE).get(signature);
+                request.onsuccess = () => {
+                  const vectors = request.result?.vectors;
+                  resolve(Array.isArray(vectors) && vectors.length === expectedCount
+                    && vectors.every(item => Array.isArray(item.vector) && item.vector.length > 0)
+                    ? vectors : null);
+                };
+                request.onerror = () => resolve(null);
+              } catch (_) {
+                resolve(null);
               }
-              const intents = (registry?.questionIntents || []).filter(item => Array.isArray(item.examples) && item.examples.length);
-              const examples = intents.flatMap(item => item.examples.map(example => ({ intent: item, example })));
-              if (!examples.length) return [];
-              const vectors = await embedAssistantTexts(examples.map(item => item.example), "passage: ");
-              return examples.map((item, index) => ({ ...item, vector: vectors[index] }));
+            });
+          }
+
+          async function writePrototypeCache(signature, vectors) {
+            const db = await openPrototypeCache();
+            if (!db) return;
+            await new Promise(resolve => {
+              try {
+                const transaction = db.transaction(PROTOTYPE_CACHE_STORE, "readwrite");
+                transaction.objectStore(PROTOTYPE_CACHE_STORE).put({
+                  signature, vectors, savedAt: Date.now()
+                });
+                transaction.oncomplete = () => resolve();
+                transaction.onerror = () => resolve();
+                transaction.onabort = () => resolve();
+              } catch (_) {
+                resolve();
+              }
+            });
+          }
+
+          function matchExactQuestionIntent(query, registry) {
+            const matches = (registry?.questionIntents || []).flatMap(intent =>
+              (intent.patterns || []).map(pattern => ({
+                intent, pattern: normalizeQuestionText(pattern)
+              })).filter(item => item.pattern && query.includes(item.pattern))
+            ).sort((left, right) => right.pattern.length - left.pattern.length);
+            if (!matches.length) return null;
+            const longest = matches[0].pattern.length;
+            const winners = matches.filter(item => item.pattern.length === longest);
+            const winnerIds = new Set(winners.map(item => item.intent.id));
+            if (winnerIds.size !== 1) return null;
+            return {
+              intent: winners[0].intent,
+              score: 1,
+              margin: 1,
+              method: "exact-question-pattern",
+              matchedPattern: winners[0].pattern
+            };
+          }
+
+          async function loadQuestionIntentPrototypes(registry) {
+            const definition = getPrototypeDefinition(registry);
+            if (questionIntentPrototypesPromise && questionIntentPrototypeSignature === definition.signature) {
+              return questionIntentPrototypesPromise;
+            }
+            questionIntentPrototypeSignature = definition.signature;
+            questionIntentPrototypesPromise = (async () => {
+              if (!definition.examples.length) return [];
+              const cached = await readPrototypeCache(definition.signature, definition.examples.length);
+              if (cached) {
+                return cached.map((item, index) => ({
+                  intent: definition.intents.find(intent => intent.id === item.intentId),
+                  example: definition.examples[index].example,
+                  vector: item.vector
+                })).filter(item => item.intent);
+              }
+              const vectors = await embedAssistantTexts(
+                definition.examples.map(item => item.example), "passage: ", { priority: "background", taskType: "question-intent-prototypes" }
+              );
+              const stored = definition.examples.map((item, index) => ({
+                intentId: item.intentId, vector: vectors[index]
+              }));
+              await writePrototypeCache(definition.signature, stored);
+              return definition.examples.map((item, index) => ({
+                intent: definition.intents.find(intent => intent.id === item.intentId),
+                example: item.example,
+                vector: vectors[index]
+              })).filter(item => item.intent);
             })().catch(error => {
               questionIntentPrototypesPromise = null;
+              questionIntentPrototypeSignature = null;
               throw error;
             });
             return questionIntentPrototypesPromise;
           }
-        
+
           async function identifyQuestionIntent(question, registry, dialogueContext = "", timingContext = {}) {
             const query = normalizeQuestionText(question);
             if (!query) return { intent: null, score: 0, margin: 0, method: "empty-question" };
+
+            // Deterministic registry patterns are the fast path. Embeddings are
+            // reserved for questions that cannot be resolved unambiguously.
+            const exactMatch = matchExactQuestionIntent(query, registry);
+            if (exactMatch) return exactMatch;
+
+            let semanticAssessment = null;
             try {
               const prototypeStartedAt = typeof timingContext.monotonicNow === "function"
                 ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
@@ -60,7 +198,9 @@
                   : String(question);
                 const queryEmbeddingStartedAt = typeof timingContext.monotonicNow === "function"
                   ? timingContext.monotonicNow() : (globalThis.performance?.now?.() ?? Date.now());
-                const vectors = await embedAssistantTexts([contextualQuery], "query: ");
+                const vectors = await embedAssistantTexts([contextualQuery], "query: ", {
+                  priority: "interactive", taskType: "question-intent-query"
+                });
                 if (typeof timingContext.recordStageTiming === "function") {
                   timingContext.recordStageTiming("questionIntentQueryEmbedding", queryEmbeddingStartedAt);
                 }
@@ -78,7 +218,7 @@
                 if (best && best.score >= 0.56 && margin >= 0.025) {
                   return { intent: best.intent, score: best.score, margin, method: "e5-question-intent", secondScore: second?.score ?? null };
                 }
-                var semanticAssessment = {
+                semanticAssessment = {
                   intent: null, score: best?.score || 0, margin,
                   method: "e5-question-intent-ambiguous",
                   candidateIntent: best?.intent?.id || null
@@ -88,24 +228,13 @@
               reportWarning("[Knowcraft assistant] Semantic question intent unavailable:", error);
               reportDegraded(error, "semantic-question-intent");
             }
-        
-            // Exact phrase matching is a degraded fallback, not the primary classifier.
-            const intents = (registry?.questionIntents || [])
-              .map(intent => ({
-                intent,
-                match: (intent.patterns || [])
-                  .map(pattern => normalizeQuestionText(pattern))
-                  .filter(pattern => pattern && query.includes(pattern))
-                  .sort((a, b) => b.length - a.length)[0] || ""
-              }))
-              .filter(item => item.match)
-              .sort((a, b) => b.match.length - a.match.length);
-            return intents.length
-              ? { intent: intents[0].intent, score: 1, margin: 1, method: "exact-phrase-fallback" }
-              : semanticAssessment || { intent: null, score: 0, margin: 0, method: "no-question-intent" };
+
+            return semanticAssessment || {
+              intent: null, score: 0, margin: 0, method: "no-question-intent"
+            };
           }
-        
-          function scoreFactForIntent(fact, intent, registry) {
+
+                    function scoreFactForIntent(fact, intent, registry) {
             if (!intent) return 0;
             const definition = registry?.relations?.[fact.predicate] || {};
             const focus = new Set(definition.questionFocus || []);

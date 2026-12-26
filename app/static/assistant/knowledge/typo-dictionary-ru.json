@@ -7087,6 +7087,42 @@
       "lemma": "возле",
       "category": "preposition",
       "partOfSpeech": "preposition"
+    },
+    {
+      "lemma": "заниматься",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "занима",
+      "pastStem": "занима",
+      "imperativeStem": "занима",
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "занимаюсь",
+            "present3sg": "занимается",
+            "conjugation": "I",
+            "pastStem": "занима",
+            "imperativeStem": "занимайся",
+            "derivatives": {
+              "gerundImperfective": "занимаясь",
+              "activePastLemma": "занимавшийся"
+            }
+          },
+          "aspect": "imperfective",
+          "past": {
+            "masculine": "занимался",
+            "feminine": "занималась",
+            "neuter": "занималось",
+            "plural": "занимались"
+          },
+          "imperative": {
+            "singular": "занимайся",
+            "plural": "занимайтесь"
+          }
+        }
+      },
+      "reflexive": true
     }
   ],
   "morphologySchema": {

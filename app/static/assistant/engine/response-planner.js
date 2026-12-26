@@ -170,9 +170,14 @@
       && answer.validation.status !== "source-text-preserved"
       && Array.isArray(answer.factProvenance)
       && answer.factProvenance.length > 0;
+    const typedUnverifiedEntry = typedRealization
+      && answer.answerPlan?.type === "unverified-entry"
+      && options.communicativePlan?.grounding?.status === "unverified"
+      && options.communicativePlan?.contextPolicy?.mayPresentAsFact === false
+      && options.communicativePlan?.contextPolicy?.requiresUncertaintyFraming === true;
     if (answerText && typedRealization
       && (evidence.decision === "answer" || epistemic.mayAnswerWithUncertainty
-        || answer.epistemicStatus === "unverified")) {
+        || answer.epistemicStatus === "unverified" || typedUnverifiedEntry)) {
       return attachContentPlan({
         decision: "answer",
         // Epistemic framing is part of the typed communicative plan and must be

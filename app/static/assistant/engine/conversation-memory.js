@@ -179,8 +179,69 @@
   }
   function getCurrentActivityId() { return activeDialogueActivityId || lastDialogueActivityId || null; }
 
+  const GOAL_PLAN_SCHEMA = "knowcraft.goal-plan";
+  const GOAL_PLAN_VERSION = 1;
+  const GOAL_PLAN_STATUSES = new Set(["awaiting-arguments", "ready", "running", "completed", "failed", "interrupted", "cancelled"]);
+  const GOAL_STEP_STATUSES = new Set(["pending", "awaiting", "running", "completed", "failed", "interrupted", "cancelled"]);
+  function normalizeGoalPlan(plan) {
+    if (!plan || typeof plan !== "object" || Array.isArray(plan)) return null;
+    return {
+      ...plan,
+      schema: plan.schema || GOAL_PLAN_SCHEMA,
+      version: Number.isInteger(plan.version) ? plan.version : GOAL_PLAN_VERSION,
+      steps: Array.isArray(plan.steps) ? plan.steps.map(step => ({ ...step })) : [],
+      intent: plan.intent && typeof plan.intent === "object" ? { ...plan.intent } : null,
+      provenance: plan.provenance && typeof plan.provenance === "object" ? { ...plan.provenance } : {}
+    };
+  }
+  function validateGoalPlan(plan) {
+    const errors = [];
+    if (!plan || typeof plan !== "object" || Array.isArray(plan)) return { valid: false, errors: ["plan must be an object"] };
+    if (plan.schema !== GOAL_PLAN_SCHEMA) errors.push("schema is invalid");
+    if (plan.version !== GOAL_PLAN_VERSION) errors.push("unsupported version");
+    if (typeof plan.id !== "string" || !plan.id.trim()) errors.push("id is required");
+    if (typeof plan.goal !== "string" || !plan.goal.trim()) errors.push("goal is required");
+    if (typeof plan.action !== "string" || !plan.action.trim()) errors.push("action is required");
+    if (!GOAL_PLAN_STATUSES.has(plan.status)) errors.push("status is invalid");
+    if (!Array.isArray(plan.steps) || !plan.steps.length) errors.push("steps must be a non-empty array");
+    else {
+      const ids = new Set();
+      for (const [index, step] of plan.steps.entries()) {
+        if (!step || typeof step !== "object" || Array.isArray(step)) { errors.push("steps[" + index + "] must be an object"); continue; }
+        if (typeof step.id !== "string" || !step.id.trim() || ids.has(step.id)) errors.push("steps[" + index + "].id must be unique");
+        ids.add(step.id);
+        if (!GOAL_STEP_STATUSES.has(step.status)) errors.push("steps[" + index + "].status is invalid");
+      }
+      for (const id of ["validate-intent", "resolve-arguments", "execute-action", "verify-result"]) {
+        if (!ids.has(id)) errors.push("required step is missing: " + id);
+      }
+    }
+    if (!plan.intent || typeof plan.intent !== "object" || Array.isArray(plan.intent)) errors.push("intent is required");
+    else {
+      if (plan.intent.schema !== "knowcraft.intent") errors.push("intent.schema is invalid");
+      if (!Number.isInteger(plan.intent.version) || plan.intent.version < 1) errors.push("intent.version is invalid");
+      if (plan.intent.id !== plan.id) errors.push("intent.id must match plan.id");
+      if (plan.intent.action !== plan.action) errors.push("intent.action must match plan.action");
+      for (const key of ["arguments", "requiredArguments", "missingArguments"]) {
+        if (!Array.isArray(plan.intent[key])) errors.push("intent." + key + " must be an array");
+      }
+    }
+    if (!plan.provenance || typeof plan.provenance !== "object" || Array.isArray(plan.provenance)) errors.push("provenance is required");
+    if (typeof plan.createdAt !== "string" || typeof plan.updatedAt !== "string") errors.push("timestamps are required");
+    if (["completed"].includes(plan.status)) {
+      const execute = plan.steps?.find(step => step.id === "execute-action");
+      const verify = plan.steps?.find(step => step.id === "verify-result");
+      if (execute?.status !== "completed" || verify?.status !== "completed") errors.push("completed plan requires completed execution and verification");
+    }
+    return { valid: errors.length === 0, errors };
+  }
+  function assertGoalPlan(plan) {
+    const result = validateGoalPlan(plan);
+    if (!result.valid) throw new TypeError("Invalid GoalPlan: " + result.errors.join("; "));
+    return plan;
+  }
   function cloneGoalPlan(plan) {
-    return plan ? JSON.parse(JSON.stringify(plan)) : null;
+    return plan ? JSON.parse(JSON.stringify(normalizeGoalPlan(plan))) : null;
   }
   function queueGoalPlan(operation) {
     const next = goalPlanLifecycle.catch(() => null).then(operation);
@@ -204,7 +265,7 @@
           .filter(item => item.context?.dialogue_session_id === dialogueSession && item.context?.goal_plan?.id)
           .sort((a, b) => String(b.updated_at || b.started_at).localeCompare(String(a.updated_at || a.started_at)))[0];
         if (candidate) {
-          activeGoalPlan = cloneGoalPlan(candidate.context.goal_plan);
+          activeGoalPlan = normalizeGoalPlan(candidate.context.goal_plan);
           goalPlanActivityId = candidate.id;
           if (activeGoalPlan.status === "awaiting-arguments" && activeGoalPlan.intent) {
             const intent = activeGoalPlan.intent;
@@ -336,6 +397,8 @@
       const action = clean(intent?.action, 80);
       const missing = Boolean(requiresArguments || intent?.status === "incomplete" || intent?.missingArguments?.length);
       activeGoalPlan = {
+        schema: GOAL_PLAN_SCHEMA,
+        version: GOAL_PLAN_VERSION,
         id: planId,
         goal: clean(goal, 1000),
         action,
@@ -371,6 +434,7 @@
         },
         provenance: { ...provenance, channel: "dialogue", session_id: dialogueSession }
       };
+      assertGoalPlan(activeGoalPlan);
       goalPlanActivityId = null;
       if (root.agentAwareness?.startActivity) {
         try {
@@ -423,7 +487,19 @@
     return queueGoalPlan(async () => {
       if (!activeGoalPlan) return null;
       const step = activeGoalPlan.steps.find(item => item.id === stepId);
-      if (!step) return null;
+      if (!step) throw new Error("Unknown GoalPlan step: " + String(stepId));
+      if (!GOAL_STEP_STATUSES.has(status)) throw new Error("Invalid GoalPlan step status: " + String(status));
+      if (["completed", "failed", "interrupted", "cancelled"].includes(step.status) && step.status !== status) {
+        throw new Error("Cannot change terminal GoalPlan step status: " + stepId);
+      }
+      const allowed = {
+        pending: new Set(["running", "awaiting", "completed", "failed", "interrupted", "cancelled"]),
+        awaiting: new Set(["running", "completed", "failed", "interrupted", "cancelled"]),
+        running: new Set(["completed", "failed", "interrupted", "cancelled"])
+      };
+      if (step.status !== status && !allowed[step.status]?.has(status)) {
+        throw new Error("Invalid GoalPlan step transition: " + step.status + " -> " + status);
+      }
       step.status = status;
       if (details.task_id != null) step.taskId = String(details.task_id);
       step.updatedAt = new Date().toISOString();
@@ -446,9 +522,16 @@
       if (!activeGoalPlan) return cloneGoalPlan(lastGoalPlan);
       const terminal = ["completed", "failed", "interrupted", "cancelled"].includes(status) ? status : "failed";
       if (terminal === "completed") {
-        for (const step of activeGoalPlan.steps) {
-          if (step.id === "execute-action" || step.id === "verify-result") step.status = "completed";
+        const execution = activeGoalPlan.steps.find(step => step.id === "execute-action");
+        const verification = activeGoalPlan.steps.find(step => step.id === "verify-result");
+        const hasResult = Object.prototype.hasOwnProperty.call(details, "result")
+          && details.result !== null && details.result !== undefined;
+        const explicitlyVerified = details.verification?.status === "verified";
+        if (!hasResult && !explicitlyVerified) {
+          throw new Error("GoalPlan completion requires a concrete result or explicit verification.");
         }
+        if (execution && !["completed"].includes(execution.status)) execution.status = "completed";
+        if (verification && !["completed"].includes(verification.status)) verification.status = "completed";
       } else {
         const step = activeGoalPlan.steps.find(item => item.id === "execute-action");
         if (step && ["pending", "running"].includes(step.status)) step.status = terminal;
@@ -1128,7 +1211,7 @@ function bindTaskPrompt(turn, act) {
       return JSON.parse(JSON.stringify(pendingTask));
     },
     getPendingTask() { return pendingTask ? JSON.parse(JSON.stringify(pendingTask)) : null; },
-    beginGoalPlan, updateGoalPlanStep, finishGoalPlan, getGoalPlan, reconcileGoalPlan,
+    beginGoalPlan, updateGoalPlanStep, finishGoalPlan, getGoalPlan, reconcileGoalPlan,\n    validateGoalPlan,
     clearPendingTask(taskId = null) {
       if (taskId && pendingTask?.id !== taskId) return false;
       pendingTask = null;

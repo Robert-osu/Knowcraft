@@ -189,14 +189,12 @@
       // invoke stopWorldActions when there is nothing autonomous to interrupt.
       if (!hadTask) return Promise.resolve(controlRevision);
       const shutdown = cancel();
-      if (hadTask) {
-        window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
-          detail: {
-            reason: "player_input", input: detail, task_id: taskId,
-            queued_tasks: Number(status?.queuedTasks) || 0, controlRevision
-          }
-        }));
-      }
+      window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
+        detail: {
+          reason: "player_input", input: detail, task_id: taskId,
+          queued_tasks: Number(status?.queuedTasks) || 0, controlRevision
+        }
+      }));
       return shutdown;
     }
 

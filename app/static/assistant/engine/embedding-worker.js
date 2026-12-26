@@ -9,7 +9,9 @@ const BATCH_SIZE = 4;
 let runtimePromise = null;
 let tokenizerPromise = null;
 let sessionPromise = null;
-let queue = Promise.resolve();
+const taskQueue = [];
+let queueRunning = false;
+const PRIORITY = { background: 0, interactive: 10 };
 
 function loadRuntime(metrics) {
   if (!runtimePromise) {
@@ -134,27 +136,86 @@ async function embed(texts, prefix, metrics) {
   return vectors;
 }
 
+function scheduleNextTask() {
+  if (queueRunning) return;
+  queueRunning = true;
+  void (async () => {
+    while (taskQueue.length) {
+      taskQueue.sort((left, right) =>
+        right.priority - left.priority || left.sequence - right.sequence
+      );
+      const task = taskQueue.shift();
+      try {
+        if (!task.started) {
+          task.started = true;
+          task.metrics.queueWaitMs = Math.max(0, performance.now() - task.receivedAt);
+        }
+        const batch = task.texts.slice(task.offset, task.offset + BATCH_SIZE);
+        task.vectors.push(...await embedBatch(batch, task.prefix, task.metrics));
+        task.offset += batch.length;
+        if (task.offset < task.texts.length) {
+          taskQueue.push(task);
+          continue;
+        }
+        self.postMessage({
+          id: task.id,
+          vectors: task.vectors,
+          diagnostics: {
+            ...task.metrics,
+            taskType: task.taskType,
+            priority: task.priorityName
+          }
+        });
+      } catch (error) {
+        self.postMessage({
+          id: task.id,
+          error: error?.message || "Ошибка фонового семантического анализа.",
+          diagnostics: {
+            ...task.metrics,
+            taskType: task.taskType,
+            priority: task.priorityName
+          }
+        });
+      }
+    }
+  })().finally(() => {
+    queueRunning = false;
+    if (taskQueue.length) scheduleNextTask();
+  });
+}
+
 self.onmessage = event => {
-  const { id, texts, prefix } = event.data || {};
+  const { id, texts, prefix, priority, taskType } = event.data || {};
   if (!Number.isInteger(id) || !Array.isArray(texts)) return;
-  const receivedAt = performance.now();
-  const task = queue.then(async () => {
-    const metrics = {
-      textCount: texts.length, batchCount: 0,
-      queueWaitMs: performance.now() - receivedAt,
+  if (!texts.length) {
+    self.postMessage({ id, vectors: [], diagnostics: {
+      textCount: 0, batchCount: 0, queueWaitMs: 0,
+      runtimeLoadMs: 0, tokenizerLoadMs: 0, sessionLoadMs: 0,
+      tokenizationMs: 0, sessionRunMs: 0, postprocessMs: 0,
+      taskType: taskType || "unspecified", priority: priority || "interactive"
+    }});
+    return;
+  }
+  const priorityName = priority === "background" ? "background" : "interactive";
+  taskQueue.push({
+    id,
+    texts,
+    prefix: prefix || "query: ",
+    taskType: typeof taskType === "string" ? taskType : "unspecified",
+    priorityName,
+    priority: PRIORITY[priorityName],
+    sequence: id,
+    receivedAt: performance.now(),
+    started: false,
+    offset: 0,
+    vectors: [],
+    metrics: {
+      textCount: texts.length, batchCount: 0, queueWaitMs: 0,
       runtimeLoadMs: 0, tokenizerLoadMs: 0, sessionLoadMs: 0,
       tokenizationMs: 0, sessionRunMs: 0, postprocessMs: 0
-    };
-    try {
-      const vectors = await embed(texts, prefix || "query: ", metrics);
-      self.postMessage({ id, vectors, diagnostics: metrics });
-    } catch (error) {
-      self.postMessage({ id, error: error?.message || "Ошибка фонового семантического анализа.", diagnostics: metrics });
     }
-  }).catch(error => {
-    self.postMessage({ id, error: error?.message || "Ошибка фонового семантического анализа." });
   });
-  queue = task.catch(() => undefined);
+  scheduleNextTask();
 };
 
 self.postMessage({ type: "ready" });

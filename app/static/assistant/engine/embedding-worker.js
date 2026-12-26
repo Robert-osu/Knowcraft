@@ -154,6 +154,7 @@ function scheduleNextTask() {
         }
         if (task.offset < task.texts.length) {
           taskQueue.push(task);
+          activeTask = null;
           // Yield to the worker event loop so newly arrived interactive work
           // can enter the priority queue before the next background batch.
           await new Promise(resolve => setTimeout(resolve, 0));
@@ -168,6 +169,7 @@ function scheduleNextTask() {
             priority: task.priorityName
           }
         });
+        activeTask = null;
       } catch (error) {
         if (task.cancelled) {
           self.postMessage({ id: task.id, cancelled: true });

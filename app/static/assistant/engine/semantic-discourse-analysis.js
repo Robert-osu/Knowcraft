@@ -19,7 +19,7 @@
       || typeof detectCoordinatedDirective !== "function" || typeof buildIntentContract !== "function") {
       throw new Error("Semantic discourse analysis dependencies are incomplete.");
     }
-    async function analyze({tokens,text,bestParses,parsedStructure,causalClaim,isolatedKnowledgeAnalysis=false}={}) {
+    async function analyze({tokens,text,bestParses,parsedStructure,causalClaim,dialogueContext=null,isolatedKnowledgeAnalysis=false}={}) {
           const stopDirective = detectStandaloneStopDirective(tokens);
           // A communicative interjection can stand alone or address the assistant
           // with a vocative phrase ("Привет, Комплекс!"). The name itself need not
@@ -121,10 +121,11 @@
       
           // Discourse markers describe the relation to the previous turn, not an
           // executable command. Require actual dialogue context for elliptical replies.
-          const context = isolatedKnowledgeAnalysis ? {} : await (
-            conversationMemory?.getContextAsync?.(text)
-            || Promise.resolve(conversationMemory?.getContext?.() || {})
-          );
+          const context = isolatedKnowledgeAnalysis ? {} : dialogueContext && typeof dialogueContext === "object"
+            ? dialogueContext : await (
+              conversationMemory?.getContextAsync?.(text)
+              || Promise.resolve(conversationMemory?.getContext?.() || {})
+            );
           const priorTurns = [...(context.recent || [])];
           const latestTurn = priorTurns[priorTurns.length - 1];
           const normalizeDialogueText = value => String(value || "").toLocaleLowerCase("ru")

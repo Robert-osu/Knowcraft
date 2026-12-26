@@ -289,6 +289,11 @@
       });
       recordStageTiming("knowledgeSearchTotal", searchStartedAt);
       if (!isCurrent()) return;
+      updateDiagnostic({
+        stage: "knowledge-result-ready",
+        knowledgeResultMethod: result?.method || null,
+        knowledgeAnswerAvailable: Boolean(result?.knowledgeAnswer)
+      });
       if (result?.knowledgeAnswer) {
         result.knowledgeAnswer.argumentationThreadId = argumentationThreadId;
         result.knowledgeAnswer.argumentationHistory = priorArgumentationHistory;

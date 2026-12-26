@@ -154,7 +154,16 @@
           // semantic candidate, not multiple independent answers.
           const distinct = new Map();
           for (const item of compatible) {
-            const key = JSON.stringify([item.candidate.lemma, item.compatibility.conceptId || null]);
+            // A shared lemma does not make different grammatical readings
+            // equivalent: modifiers, number and prepositions can change the
+            // argument. Collapse only identical grammar-owned structures.
+            const key = JSON.stringify([
+              item.candidate.lemma,
+              item.compatibility.conceptId || null,
+              item.grammaticalCase || null,
+              item.phrase?.preposition || null,
+              item.phrase?.tree || null
+            ]);
             if (!distinct.has(key)) distinct.set(key, item);
           }
           return distinct.size === 1 ? [...distinct.values()][0] : null;

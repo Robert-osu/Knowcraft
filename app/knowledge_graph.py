@@ -2845,7 +2845,7 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
         if event_relation is None:
             event_relation = GraphRelation(
                 logical_key=event_relation_key, source_node_id=event_node.id,
-                target_node_id=event_class_id, relation_type="is_a",
+                target_node_id=event_class_id, relation_type="is_a", assertion_id=fact.id,
                 status="unverified", confidence=0.0,
                 source_json=dump_json(source), recorded_at=timestamp,
             )
@@ -2864,6 +2864,7 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
             event_relation.source_node_id = event_node.id
             event_relation.target_node_id = event_class_id
             event_relation.relation_type = "is_a"
+            event_relation.assertion_id = fact.id
             event_relation.status = "unverified"
             event_relation.confidence = 0.0
             event_relation.source_json = dump_json(source)
@@ -2918,7 +2919,7 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
     if relation is None:
         relation = GraphRelation(
             logical_key=relation_key, source_node_id=cause_node.id,
-            target_node_id=effect_node.id, relation_type="causes",
+            target_node_id=effect_node.id, relation_type="causes", assertion_id=causal_fact.id,
             status="unverified", confidence=0.0,
             source_json=dump_json(source), recorded_at=timestamp,
         )
@@ -2928,6 +2929,7 @@ def create_explicit_causal_claim(payload: ExplicitCausalClaimCreate, db: Session
         relation.source_node_id = cause_node.id
         relation.target_node_id = effect_node.id
         relation.relation_type = "causes"
+        relation.assertion_id = causal_fact.id
         relation.status = "unverified"
         relation.confidence = 0.0
         relation.source_json = dump_json(source)
@@ -3572,37 +3574,67 @@ def create_relation(payload: RelationCreate, db: Session = Depends(get_db)):
     if db.get(GraphNode, payload.source_node_id) is None or db.get(GraphNode, payload.target_node_id) is None:
         raise HTTPException(status_code=404, detail="Один из связанных узлов не найден.")
     timestamp = now_iso()
+    # RelationCreate is a dialogue submission. Its assertion is authoritative;
+    # GraphRelation is only a materialized traversal projection.
+    if payload.status == "verified":
+        raise HTTPException(status_code=403, detail="Пользовательское отношение нельзя подтвердить при создании.")
+    fact = db.scalar(select(GraphFact).where(
+        GraphFact.logical_key == payload.logical_key, GraphFact.valid_to.is_(None)
+    ).order_by(GraphFact.recorded_at.desc()))
+    if fact is None:
+        fact = GraphFact(
+            logical_key=payload.logical_key, subject_id=payload.source_node_id,
+            predicate=payload.relation_type,
+            value_json=dump_json({"object_node_id": payload.target_node_id}),
+            status="unverified", confidence=0.0,
+            source_json=dump_json({"type": "user-claim", "channel": "dialogue",
+                                   "submitted_source": payload.source}),
+            context_json="{}", recorded_at=timestamp,
+        )
+        db.add(fact)
+        db.flush()
+        operation = "create"
+    else:
+        fact.subject_id = payload.source_node_id
+        fact.predicate = payload.relation_type
+        fact.value_json = dump_json({"object_node_id": payload.target_node_id})
+        fact.status = "unverified"
+        fact.confidence = 0.0
+        fact.source_json = dump_json({"type": "user-claim", "channel": "dialogue",
+                                      "submitted_source": payload.source})
+        fact.recorded_at = timestamp
+        operation = "update"
     relation = db.scalar(select(GraphRelation).where(
         GraphRelation.logical_key == payload.logical_key, GraphRelation.valid_to.is_(None)
     ).order_by(GraphRelation.recorded_at.desc()))
-    operation = "update" if relation else "create"
-    if relation:
-        relation.source_node_id = payload.source_node_id
-        relation.target_node_id = payload.target_node_id
-        relation.relation_type = payload.relation_type
-        relation.status = payload.status
-        relation.confidence = payload.confidence
-        relation.source_json = dump_json(payload.source)
-        relation.recorded_at = timestamp
-        relation.valid_from = None
-        relation.valid_to = None
-        relation.supersedes_id = None
-    else:
+    if relation is None:
         relation = GraphRelation(
             logical_key=payload.logical_key, source_node_id=payload.source_node_id,
             target_node_id=payload.target_node_id, relation_type=payload.relation_type,
-            status=payload.status, confidence=payload.confidence,
-            source_json=dump_json(payload.source), recorded_at=timestamp,
+            assertion_id=fact.id, status=fact.status, confidence=fact.confidence,
+            source_json=fact.source_json, recorded_at=timestamp,
         )
         db.add(relation)
-    record_revision(db, "relation", payload.logical_key, operation,
-                    payload.model_dump(), payload.actor)
+    else:
+        relation.source_node_id = fact.subject_id
+        relation.target_node_id = payload.target_node_id
+        relation.relation_type = fact.predicate
+        relation.assertion_id = fact.id
+        relation.status = fact.status
+        relation.confidence = fact.confidence
+        relation.source_json = fact.source_json
+        relation.recorded_at = timestamp
+    record_revision(db, "assertion", payload.logical_key, operation, {
+        "assertion_id": fact.id, "subject_id": fact.subject_id,
+        "predicate": fact.predicate, "object_node_id": payload.target_node_id,
+        "status": fact.status,
+    }, "user_submission")
     db.commit()
     db.refresh(relation)
-    return {"id": relation.id, "logical_key": relation.logical_key,
+    return {"id": relation.id, "assertion_id": fact.id, "logical_key": relation.logical_key,
             "source_node_id": relation.source_node_id, "target_node_id": relation.target_node_id,
-            "relation_type": relation.relation_type, "status": relation.status,
-            "confidence": relation.confidence, "recorded_at": relation.recorded_at}
+            "relation_type": relation.relation_type, "status": fact.status,
+            "confidence": fact.confidence, "recorded_at": relation.recorded_at}
 
 
 @router.post("/argumentation/revisions")

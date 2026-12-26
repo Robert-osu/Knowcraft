@@ -6,23 +6,103 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  function createUtteranceCommunicativeRealizer({morphologyEngine,russianGrammar,gfRglAdapter,syntaxGenerator,normalize,realizeProposition,realizePropositionTree}={}) {
+  function createUtteranceCommunicativeRealizer({morphologyEngine,russianGrammar,gfRglAdapter,syntaxGenerator,normalize,realizeProposition,realizePropositionTree,buildPropositionStructure,buildPropositionTreeStructure}={}) {
     if(!morphologyEngine||typeof morphologyEngine.getLexicalEntry!=="function"
       ||!russianGrammar||typeof russianGrammar.mkInterj!=="function"
       ||!gfRglAdapter||typeof gfRglAdapter.construct!=="function"
       ||!syntaxGenerator||typeof syntaxGenerator.realizeStructure!=="function"
       ||typeof normalize!=="function"||typeof realizeProposition!=="function"
-      ||typeof realizePropositionTree!=="function") throw new Error("Utterance communicative realizer dependencies are incomplete.");
+      ||typeof realizePropositionTree!=="function"
+      ||typeof buildPropositionStructure!=="function"
+      ||typeof buildPropositionTreeStructure!=="function") throw new Error("Utterance communicative realizer dependencies are incomplete.");
+
+      function hasEpistemicSurfacePolicy(plan) {
+        const policy = plan?.contextPolicy || {};
+        return policy.requiresAttribution === true
+          || policy.requiresUncertaintyFraming === true
+          || policy.mayPresentAsFact === false
+          || policy.mayPresentUserClaimsAsFact === false;
+      }
+
+      async function realizeStructureWithPolicy(structure, plan, metadata = {}) {
+        if (!structure || structure.category !== "S") return null;
+        const policy = plan?.contextPolicy || {};
+        const mustAttribute = policy.requiresAttribution === true
+          || policy.mayPresentUserClaimsAsFact === false;
+        const mustQualify = policy.requiresUncertaintyFraming === true
+          || policy.mayPresentAsFact === false;
+        let sentence = structure;
+        // These are grammatical sentence adjuncts, not text prefixes. The
+        // Russian grammar owns their placement and punctuation.
+        if (mustQualify) {
+          const marker = plan?.grounding?.status === "conflicted"
+            ? "по имеющимся сведениям" : "возможно";
+          const adverb = russianGrammar.mkAdv(marker);
+          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence);
+          if (!sentence) return null;
+        }
+        if (mustAttribute) {
+          const adverb = russianGrammar.mkAdv("по словам пользователя");
+          sentence = adverb && russianGrammar.mkAdvS(adverb, sentence);
+          if (!sentence) return null;
+        }
+        const realized = String(await syntaxGenerator.realizeStructure(sentence) || "").trim();
+        if (!realized) return null;
+        return {
+          text: realized.charAt(0).toLocaleUpperCase("ru") + realized.slice(1),
+          generated: true,
+          generationMethod: "gf-rgl-typed-epistemic-sentence",
+          communicativePlan: plan,
+          validation: {
+            status: "typed-syntax-realized",
+            factIds: Array.isArray(metadata.factIds) ? metadata.factIds : [],
+            epistemicPolicy: {
+              requiresAttribution: mustAttribute,
+              requiresUncertaintyFraming: mustQualify,
+              mayPresentAsFact: policy.mayPresentAsFact !== false,
+              mayPresentUserClaimsAsFact: policy.mayPresentUserClaimsAsFact !== false
+            }
+          }
+        };
+      }
+
+      async function realizePropositionWithPolicy(proposition, plan) {
+        if (!hasEpistemicSurfacePolicy(plan)) return realizeProposition(proposition, plan);
+        const structure = await buildPropositionStructure(proposition);
+        return realizeStructureWithPolicy(structure, plan, {
+          factIds: proposition?.factId ? [proposition.factId] : []
+        });
+      }
+
+      async function realizePropositionTreeWithPolicy(tree, plan) {
+        if (!hasEpistemicSurfacePolicy(plan)) return realizePropositionTree(tree, plan);
+        const structure = await buildPropositionTreeStructure(tree);
+        return realizeStructureWithPolicy(structure, plan, {
+          factIds: collectTreeFactIds(tree)
+        });
+      }
+
+      function collectTreeFactIds(tree, result = []) {
+        if (!tree || typeof tree !== "object") return result;
+        if (typeof tree.factId === "string" && tree.factId) result.push(tree.factId);
+        if (tree.child) collectTreeFactIds(tree.child, result);
+        if (tree.cause) collectTreeFactIds(tree.cause, result);
+        if (tree.effect) collectTreeFactIds(tree.effect, result);
+        if (Array.isArray(tree.children)) {
+          for (const child of tree.children) collectTreeFactIds(child, result);
+        }
+        return [...new Set(result)];
+      }
 
       async function realizeCommunicativePlan(plan) {
         if (plan?.schema !== "knowcraft.communicative-content-plan") return null;
         const dialogueResolution = plan.context?.dialogue || null;
         if (plan.content?.propositionTree?.kind) {
-          const realized = await realizePropositionTree(plan.content.propositionTree, plan);
+          const realized = await realizePropositionTreeWithPolicy(plan.content.propositionTree, plan);
           return realized ? { ...realized, dialogueResolution } : null;
         }
         if (plan.content?.proposition?.kind) {
-          const realized = await realizeProposition(plan.content.proposition, plan);
+          const realized = await realizePropositionWithPolicy(plan.content.proposition, plan);
           return realized ? { ...realized, dialogueResolution } : null;
         }
         const thought = plan.content?.thought;
@@ -52,7 +132,7 @@
               || !Array.isArray(segment.factIds)
               || segment.factIds.length !== basisFactIds.length
               || !segment.factIds.every(id => basisFactIds.includes(id))) return null;
-            const item = await realizeProposition(inference.proposition, plan);
+            const item = await realizePropositionWithPolicy(inference.proposition, plan);
             if (!item?.text) return null;
             realizedHypotheses.push({
               id: inference.id,
@@ -61,17 +141,7 @@
               derivedFactId: inference.derivedFactId
             });
           }
-          const alternativeGroups = new Set(inferences
-            .map(item => item.alternativeGroup).filter(Boolean));
-          const areAlternatives = realizedHypotheses.length > 1
-            && alternativeGroups.size === 1
-            && inferences.every(item => item.alternativeGroup === [...alternativeGroups][0]);
-          const intro = realizedHypotheses.length > 1
-            ? areAlternatives ? "Есть несколько альтернативных гипотез: " : "Есть несколько гипотез: "
-            : "Возможно, ";
-          const statements = realizedHypotheses.map(item =>
-            item.text.charAt(0).toLocaleLowerCase("ru") + item.text.slice(1)
-          );
+          const statements = realizedHypotheses.map(item => item.text);
           const factIds = [...new Set(realizedHypotheses.flatMap(item => item.basisFactIds))];
           const verificationQuestion = (discourse?.followUpSegments || [])
             .find(item => item.kind === "verification-question"
@@ -79,7 +149,7 @@
           const verificationPrompt = verificationQuestion
             ? " Для проверки нужно уточнить: " + verificationQuestion : "";
           return {
-            text: intro + statements.join(" ") + verificationPrompt,
+            text: statements.join(" ") + verificationPrompt,
             generated: true,
             generationMethod: "gf-rgl-grounded-hypothesis-realization",
             communicativePlan: plan,
@@ -126,7 +196,7 @@
             const statements = [];
             for (const claim of claims) {
               if (claim.proposition?.factId !== claim.factId) return null;
-              const item = await realizeProposition(claim.proposition, plan);
+              const item = await realizePropositionWithPolicy(claim.proposition, plan);
               if (!item?.text) return null;
               statements.push(item.text);
             }
@@ -138,8 +208,7 @@
           }
           const factIds = [...new Set(realizedConflicts.flatMap(item => item.factIds))];
           return {
-            text: "Есть противоречивые сведения: "
-              + realizedConflicts.flatMap(item => item.statements).join(" "),
+            text: realizedConflicts.flatMap(item => item.statements).join(" "),
             generated: true,
             generationMethod: "gf-rgl-grounded-conflict-realization",
             communicativePlan: plan,
@@ -165,7 +234,7 @@
             if (!part || !part.factIds?.length
               || !part.factIds.every(id => plan.grounding?.factIds?.includes(id))
               || !segment.factIds?.every(id => part.factIds.includes(id))) return null;
-            const item = await realizeProposition(part.proposition, plan);
+            const item = await realizePropositionWithPolicy(part.proposition, plan);
             if (!item?.text) return null;
             realized.push(item.text);
           }
@@ -185,7 +254,7 @@
         if (Array.isArray(plan.content?.propositions) && plan.content.propositions.length) {
           const realized = [];
           for (const proposition of plan.content.propositions) {
-            const item = await realizeProposition(proposition, plan);
+            const item = await realizePropositionWithPolicy(proposition, plan);
             if (!item?.text) return null;
             realized.push(item.text);
           }

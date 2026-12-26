@@ -339,7 +339,8 @@
         for (let part = 0; part < boundaries.length - 1; part++) {
           const startIndex = boundaries[part] + 1;
           const endIndex = boundaries[part + 1];
-          const segment = tokens.slice(startIndex, endIndex);
+          const segment = tokens.slice(startIndex, endIndex)
+            .filter(token => !/^[.!?？！…,:;]+$/u.test(String(token.surface || "")));
           if (!segment.length) return null;
           const first = segment[0];
           const imperative = candidatesWithFeature(first.candidates, "form", "imperative")

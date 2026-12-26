@@ -9,7 +9,7 @@
     node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple, CASES,
     getPrepositionCases, matchesPrepositionForm, matchesNominalModifierAgreement
   }) {
-    if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple].some(value => typeof value !== "function")) {
+    if ([node, normalize, validCase, normalizeFeatures, mergeFeatures, matchesRelativeAgreement, mkUsePN, mkParticiple].some(value => typeof value !== "function") || !(CASES instanceof Set)) {
       throw new TypeError("Russian nominal grammar dependencies are incomplete.");
     }
 

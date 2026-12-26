@@ -5387,6 +5387,494 @@
       "context": [],
       "evidenceIds": [],
       "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-conversation:assertion:entity-kind",
+      "logicalKey": "knowledge-base:assistant-conversation:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "виртуальный помощник, который может общаться с пользователем",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-conversation:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-conversation",
+          "verification": {
+            "status": "verified",
+            "review": "conversation-observed-2026-12-20"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "виртуальный помощник, который может общаться с пользователем"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "assistant-observation:assertion:entity-kind",
+      "logicalKey": "knowledge-base:assistant-observation:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "assistant"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "снимок состояния игрового мира, передаваемый игровым помощнику",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "assistant-observation:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "assistant-observation",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "снимок состояния игрового мира, передаваемый игровым помощнику"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "player-identity:assertion:entity-kind",
+      "logicalKey": "knowledge-base:player-identity:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "player"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "пользователь, который управляет роботом в игровом мире Knowcraft",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "player-identity:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "player-identity",
+          "verification": {
+            "status": "verified",
+            "review": "source-audit-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "пользователь, который управляет роботом в игровом мире Knowcraft"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-robot:assertion:entity-kind",
+      "logicalKey": "knowledge-base:concept-robot:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "robot"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "игровой персонаж, которым ты управляешь в мире Knowcraft",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-robot:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-robot",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "игровой персонаж, которым ты управляешь в мире Knowcraft"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-rock:assertion:entity-kind",
+      "logicalKey": "knowledge-base:concept-rock:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "stone-cliff"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "выступ твёрдой каменной породы",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-rock:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-rock",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "выступ твёрдой каменной породы"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-crystal:assertion:entity-kind",
+      "logicalKey": "knowledge-base:concept-crystal:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "crystal-cluster"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "ресурс",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-crystal:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-crystal",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "ресурс"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-earth:assertion:entity-kind",
+      "logicalKey": "knowledge-base:concept-earth:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "earth"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "плотный слой сухой земли с мелкими камнями",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "verified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-earth:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-earth",
+          "verification": {
+            "status": "verified",
+            "review": "world-entity-registry-2026-12-19"
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "плотный слой сухой земли с мелкими камнями"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
+    },
+    {
+      "schema": "knowcraft.assertion",
+      "version": 1,
+      "id": "concept-lighthouse:assertion:entity-kind",
+      "logicalKey": "knowledge-base:concept-lighthouse:entity-kind",
+      "kind": "attribute",
+      "predicate": {
+        "id": "property.kind"
+      },
+      "arguments": [
+        {
+          "role": "subject",
+          "value": {
+            "type": "entity_ref",
+            "id": "lighthouse"
+          }
+        },
+        {
+          "role": "value",
+          "value": {
+            "type": "string",
+            "value": "навигационное сооружение для подачи световых сигналов",
+            "metadata": {
+              "key": "entity.kind",
+              "label": "kind",
+              "aliases": []
+            }
+          }
+        }
+      ],
+      "epistemic": {
+        "status": "unverified",
+        "confidence": null,
+        "scope": "record-level"
+      },
+      "provenance": {
+        "channel": "preloaded_knowledge",
+        "sourceId": "concept-lighthouse:entity:kind",
+        "author": "Knowcraft knowledge base",
+        "recordedAt": "2026-12-26T00:00:00.000Z",
+        "method": "curated-static-knowledge-base-migration",
+        "messageId": null,
+        "details": {
+          "entryId": "concept-lighthouse",
+          "verification": {
+            "status": "unverified",
+            "reason": "Добавлено как заранее внесённое общее знание; отдельный источник для проверки не прикреплён."
+          },
+          "timestampStatus": "migration_timestamp",
+          "originalRecordedAt": null,
+          "sources": [],
+          "record": {
+            "key": "kind",
+            "value": "навигационное сооружение для подачи световых сигналов"
+          }
+        }
+      },
+      "context": [],
+      "evidenceIds": [],
+      "derivationId": null
     }
   ]
 }

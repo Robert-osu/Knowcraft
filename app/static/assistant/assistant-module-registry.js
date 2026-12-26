@@ -56,7 +56,7 @@
     ["keyword-search", "engine/keyword-search.js?v=assistant-engine-4", "knowledge"],
     ["semantic-search", "engine/semantic-search.js?v=semantic-search-15-no-prepared-answer", "knowledge"],
     ["syntax-phrase-builder", "engine/syntax-phrase-builder.js?v=alternative-valency-4-contract-aligned-wh-role-projection", "grammar"],
-    ["syntax-question-parser", "engine/syntax-question-parser.js?v=syntax-question-parser-9-contract-aligned-wh-role-projection", "grammar"],
+    ["syntax-question-parser", "engine/syntax-question-parser.js?v=syntax-question-parser-10-async-wh-subject-scope", "grammar"],
     ["syntax-relative-clause-parser", "engine/syntax-relative-clause-parser.js?v=syntax-relative-clause-parser-8-no-static-wh-pronouns", "grammar"],
     ["syntax-clause-composition", "engine/syntax-clause-composition.js?v=syntax-clause-composition-3-preserve-clause-alternatives", "grammar"],
     ["syntax-clause-parser", "engine/syntax-clause-parser.js?v=syntax-clause-parser-3-prepositional-wh-readings", "grammar"],

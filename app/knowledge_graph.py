@@ -3459,18 +3459,21 @@ def add_fact_evidence(fact_id: str, payload: EvidenceCreate, db: Session = Depen
             "entry_id", "author", "speaker", "actor", "recorded_at",
             "source_recorded_at", "method", "record_type",
         }
-        evidence_source = build_provenance(
-            channel=channel,
-            source_id=(raw_source.get("source_id") or raw_source.get("source_message_id")
-                       or raw_source.get("message_id") or raw_source.get("turn_id")
-                       or raw_source.get("entry_id")),
-            author=raw_source.get("author") or raw_source.get("speaker") or raw_source.get("actor"),
-            recorded_at=timestamp,
-            method=raw_source.get("method"),
-            record_type=raw_source.get("record_type"),
-            source_recorded_at=raw_source.get("source_recorded_at") or raw_source.get("recorded_at"),
-            **{key: value for key, value in raw_source.items() if key not in reserved},
-        )
+        try:
+            evidence_source = build_provenance(
+                channel=channel,
+                source_id=(raw_source.get("source_id") or raw_source.get("source_message_id")
+                           or raw_source.get("message_id") or raw_source.get("turn_id")
+                           or raw_source.get("entry_id")),
+                author=raw_source.get("author") or raw_source.get("speaker") or raw_source.get("actor"),
+                recorded_at=timestamp,
+                method=raw_source.get("method"),
+                record_type=raw_source.get("record_type"),
+                source_recorded_at=raw_source.get("source_recorded_at") or raw_source.get("recorded_at"),
+                **{key: value for key, value in raw_source.items() if key not in reserved},
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
     else:
         evidence_source = {**raw_source, "channel": None}
     evidence = GraphEvidence(

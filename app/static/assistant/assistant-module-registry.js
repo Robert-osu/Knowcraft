@@ -107,7 +107,7 @@
     ["knowledge-service", "engine/knowledge-service.js?v=source-lineage-graph-10-no-legacy-atom-realizer", "knowledge"],
     ["response-epistemic-analysis", "engine/response-epistemic-analysis.js?v=response-epistemic-analysis-2-canonical-rule-source", "response"],
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
-    ["response-planner", "engine/response-planner.js?v=response-planner-14-partial-graph-admission", "response"],
+    ["response-planner", "engine/response-planner.js?v=response-planner-15-generic-logical-proof-admission", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-2-attributed-claims-7-behavior-rules", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=command-executor-response-contract-3-sequence-lifecycle", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-empty-guard-5", "speech"],

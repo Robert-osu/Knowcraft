@@ -165,6 +165,8 @@
 
     function render(context, map, registry, viewport) {
       if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
+      const profileStartedAt = clock();
+      const profiler = window.KnowcraftWorldProfiler;
       const view = viewport || {};
       const zoom = Number.isFinite(view.zoom) && view.zoom > 0 ? view.zoom : 1;
       const tileWidth = map.tileWidth * zoom;
@@ -283,6 +285,7 @@
       }
 
       renderStats.prepareMs = scene ? (scene === (sceneCacheEnabled ? mapSceneCaches.get(cacheKey) : null) && renderStats.cacheHit ? 0 : clock() - prepareStartedAt) : clock() - prepareStartedAt;
+      profiler?.record("render.scene-prepare", renderStats.prepareMs, { cacheHit: Boolean(renderStats.cacheHit) });
       const { clusters, propCells, shadowGroups, drawables } = scene;
       renderStats.clusters = clusters.length;
       renderStats.shadowGroups = shadowGroups.length;
@@ -300,6 +303,7 @@
         tileWidth, tileHeight, zoom, worldX, worldY, width, height,
         offsetX, offsetY, splitDepth, depthSplit?.shadowMaskContext || null);
       renderStats.shadowMs = clock() - shadowStartedAt;
+      profiler?.record("render.rock-shadows", renderStats.shadowMs, { clusters: clusters.length, shadowGroups: shadowGroups.length });
       const drawableStartedAt = clock();
       // Draw rocks and props directly. Keep scene preparation and shadow handling
       // unchanged, but bypass the drawable bitmap cache entirely.
@@ -337,8 +341,12 @@
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
       }
       renderStats.drawableMs = clock() - drawableStartedAt;
+      profiler?.record("render.rocks-and-props", renderStats.drawableMs, { drawables: visibleDrawables.length, clusters: clusters.length });
+      profiler?.count("render.visible-drawables", visibleDrawables.length);
+      profiler?.count("render.visible-rock-clusters", clusters.length);
       if (frontContext !== context) frontContext.restore();
       context.restore();
+      profiler?.record("render.tile-obstacles-total", clock() - profileStartedAt);
       return { startX, startY, endX, endY, stats: renderStats };
     }
     return Object.freeze({ render });

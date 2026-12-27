@@ -1,7 +1,7 @@
 ((root, factory) => {
   const api = factory(root);
   const profiler = api.create({
-    enabled: true
+    enabled: false
   });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) {
@@ -22,7 +22,7 @@
     const counters = new Map();
     const gauges = new Map();
     let panel = null;
-    let panelVisible = true;
+    let panelVisible = false;
     let refreshTimer = 0;
     let observer = null;
     let lastFrameAt = 0;

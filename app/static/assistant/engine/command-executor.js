@@ -110,6 +110,19 @@
       }
       throw new Error("Не удалось подтвердить конечный результат игровой задачи.");
     }
+    function buildActionCompletionFallback(responsePlan) {
+      if (responsePlan?.decision !== "confirm_action_completion") return null;
+      const semantic = responsePlan.communicativePlan || {};
+      if (semantic.content?.kind === "action-state" && semantic.content.state === "completed"
+        && semantic.content.action === "mine") {
+        const resource = semantic.content.result?.resource || semantic.content.target;
+        if (resource === "rock") return "Готово, скала разрушена.";
+        if (resource === "crystal") return "Готово, кристалл добыт.";
+        return "Готово, ресурс добыт.";
+      }
+      return "Готово, действие выполнено.";
+    }
+
     async function realizeResponse(responsePlan) {
       console.info("[Knowcraft action-trace] realization-start", { hasPlan: Boolean(responsePlan), decision: responsePlan?.decision || null, act: responsePlan?.act || null, action: responsePlan?.action || null, responseContract: responsePlan?.communicativeResponseContract || null, hasRealizer: typeof root.utterancePlanner?.realizeResponseContract === "function" });
       if (!responsePlan) return null;
@@ -149,9 +162,30 @@
           status: generated?.text ? "generated" : "no-realization"
         }
       });
+      const fallbackText = generated?.text ? null : buildActionCompletionFallback(responsePlan);
+      if (fallbackText) {
+        traceGameAction("response-fallback-selected", {
+          requestId: null,
+          action: responsePlan.action || null,
+          decision: responsePlan.decision || null,
+          reason: generated?.diagnostics || ["gf-rgl-realization-empty"],
+          text: fallbackText
+        });
+        updateDiagnostic({ actionResponseTrace: {
+          phase: "fallback-realized",
+          decision: responsePlan.decision || null,
+          act: responsePlan.act || null,
+          action: responsePlan.action || null,
+          generated: generated ? { text: generated.text || null, diagnostics: generated.diagnostics || null } : null,
+          outputText: fallbackText,
+          realizationMethod: "verified-action-completion-fallback",
+          status: "fallback"
+        } });
+      }
       return {
-        text: generated?.text || "",
-        responseContract: realizedContract
+        text: generated?.text || fallbackText || "",
+        responseContract: generated?.text ? realizedContract : null,
+        fallback: Boolean(fallbackText)
       };
     }
     async function sendActionResponse(context, outcome) {
@@ -163,7 +197,7 @@
       if (generated.text) {
         const responseContract = generated.responseContract
           ? root.communicativeResponsePlan.recordDelivery(generated.responseContract, "delivered") : null;
-        traceGameAction("response-delivered", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, text: generated.text, act: responsePlan?.act || null });
+        traceGameAction("response-delivered", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, text: generated.text, act: responsePlan?.act || null, realizationMethod: generated.fallback ? "verified-action-completion-fallback" : "gf-rgl" });
         respond(generated.text, {
           act: responsePlan?.act || (outcome.completed ? "action-completion" : "action-acknowledgement"),
           topic: "gameplay",

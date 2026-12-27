@@ -352,7 +352,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       }
       if (foregroundRows > 0) {
         const foregroundBottom = (b.y + foregroundRows) * tileSize;
-        const capTop = Math.max(spriteTop, b.y * tileSize);
+        const capTop = spriteTop;
         const capBottom = Math.min(spriteBottom, foregroundBottom);
         const screenTop = capTop - worldY;
         const screenBottom = capBottom - worldY;

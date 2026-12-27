@@ -101,18 +101,19 @@
         if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted) return;
         assistantGreetingStarted = true;
         const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
+        let greetingTurn = null;
         try {
-          window.KnowcraftAssistant?.conversationMemory?.addTurn(
+          greetingTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
             "assistant",
             greeting,
             { act: "offer", onceKey: "initial-assistant-greeting" }
-          );
+          ) || null;
         } catch (error) {
           console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
         }
         assistantGreetingPendingSpeech = true;
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-initial-greeting", {
-          detail: { text: greeting, trigger: "first-user-interaction", delayMs: 2000, assistantReady: assistantInteractionReady }
+          detail: { text: greeting, dialogueTurnId: greetingTurn?.id || null, trigger: "first-user-interaction", delayMs: 2000, assistantReady: assistantInteractionReady }
         }));
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
           detail: { text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting" }

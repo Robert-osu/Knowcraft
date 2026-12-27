@@ -89,12 +89,14 @@
       throw new Error("Не удалось подтвердить конечный результат игровой задачи.");
     }
     async function realizeResponse(responsePlan) {
+      console.info("[Knowcraft action-trace] realization-start", { hasPlan: Boolean(responsePlan), decision: responsePlan?.decision || null, act: responsePlan?.act || null, action: responsePlan?.action || null, responseContract: responsePlan?.communicativeResponseContract || null, hasRealizer: typeof root.utterancePlanner?.realizeResponseContract === "function" });
       if (!responsePlan) return null;
       const contract = responsePlan.communicativeResponseContract;
       const generated = contract
         ? await root.utterancePlanner?.realizeResponseContract?.(contract)
         : null;
       const realizedContract = generated?.responseContract || contract || null;
+      console.info("[Knowcraft action-trace] realization-result", { generated: generated ? { text: generated.text || null, generationMethod: generated.generationMethod || null, validation: generated.validation || null, diagnostics: generated.diagnostics || null } : null, realizedContract });
       updateDiagnostic({
         actionResponseTrace: {
           phase: "realized",
@@ -149,7 +151,11 @@
     }
 
     async function execute(command, gameAgent, currentRequest, context = {}) {
-      if (!command || typeof gameAgent?.submitTask !== "function") return { accepted: false, reason: "game-agent-unavailable" };
+      console.info("[Knowcraft action-trace] executor-enter", { command: command || null, requestId: currentRequest ?? null, context: { compoundPart: Boolean(context.compoundPart), sequenceId: context.sequenceId || null, goalPlanId: context.goalPlanId || null }, gameAgentAvailable: Boolean(gameAgent), submitTaskAvailable: typeof gameAgent?.submitTask === "function" });
+      if (!command || typeof gameAgent?.submitTask !== "function") {
+        console.warn("[Knowcraft action-trace] executor-rejected", { reason: "game-agent-unavailable", command: command || null });
+        return { accepted: false, reason: "game-agent-unavailable" };
+      }
       const isCurrent = typeof context.isCurrentRequest === "function" ? context.isCurrentRequest : () => true;
       try {
         if (command.action === "save_location") {

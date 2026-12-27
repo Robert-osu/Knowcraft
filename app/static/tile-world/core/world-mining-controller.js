@@ -67,11 +67,9 @@
       }
     }
 
-    // Preparation may include a pending cooldown. Only the actual preparation
-    // portion needs to be reversed when the command is cancelled.
-    function preparedSeconds(now) {
-      const start = state.transitionEndsAt - state.transitionDuration * 1000;
-      const preparationStart = Math.max(start, cooldownUntil);
+    // Preparation always lasts transitionDuration; cooldown runs independently.
+    function getPreparedSeconds(now) {
+      const preparationStart = state.transitionEndsAt - state.transitionDuration * 1000;
       return Math.max(0, Math.min(transitionDuration, (now - preparationStart) / 1000));
     }
 
@@ -88,8 +86,7 @@
       const now = Date.now();
       let duration = transitionDuration;
       if (state.mode === "preparing") {
-        const elapsed = preparedSeconds(now);
-        duration = elapsed;
+        duration = getPreparedSeconds(now);
       }
 
       if (duration <= 0) {
@@ -99,7 +96,6 @@
 
       freezeMovement();
       state.mode = "disabling";
-      cooldownUntil = Math.max(cooldownUntil, now + duration * 1000);
       state.transitionDuration = duration;
       state.transitionEndsAt = now + duration * 1000;
       state.nextMiningAt = Number.POSITIVE_INFINITY;
@@ -115,15 +111,21 @@
       if (nextMode !== "active") stopRequestedAfterStrike = false;
       state.mode = nextMode;
       const now = Date.now();
-      if (nextMode === "preparing" || nextMode === "disabling") {
-        if (nextMode === "disabling") cooldownUntil = Math.max(cooldownUntil, now + transitionDuration * 1000);
-        const wait = nextMode === "preparing" ? Math.max(0, cooldownUntil - now) / 1000 : 0;
-        state.transitionDuration = transitionDuration + wait;
-        state.transitionEndsAt = now + state.transitionDuration * 1000;
+      if (nextMode === "preparing") {
+        state.transitionDuration = transitionDuration;
+        state.transitionEndsAt = now + transitionDuration * 1000;
+      } else if (nextMode === "disabling") {
+        cooldownUntil = Math.max(cooldownUntil, now + transitionDuration * 1000);
+        state.transitionDuration = transitionDuration;
+        state.transitionEndsAt = now + transitionDuration * 1000;
       } else if (nextMode === "active") {
         state.transitionEndsAt = 0;
-        strike(now);
-        state.nextMiningAt = now + interval * 1000;
+        if (now >= cooldownUntil) {
+          strike(now);
+          state.nextMiningAt = now + interval * 1000;
+        } else {
+          state.nextMiningAt = cooldownUntil;
+        }
       } else {
         state.transitionEndsAt = 0;
         state.nextMiningAt = 0;
@@ -136,15 +138,14 @@
       if (state.mode === "off") {
         setMode("preparing");
       } else if (state.mode === "preparing") {
-        const preparedSeconds = preparedSeconds(Date.now());
-        if (preparedSeconds === 0) {
+        const elapsedPreparation = getPreparedSeconds(Date.now());
+        if (elapsedPreparation === 0) {
           stopImmediately();
         } else {
           freezeMovement();
           state.mode = "disabling";
-          cooldownUntil = Math.max(cooldownUntil, Date.now() + preparedSeconds * 1000);
-          state.transitionDuration = preparedSeconds;
-          state.transitionEndsAt = Date.now() + preparedSeconds * 1000;
+          state.transitionDuration = elapsedPreparation;
+          state.transitionEndsAt = Date.now() + elapsedPreparation * 1000;
           state.nextMiningAt = Number.POSITIVE_INFINITY;
           startMovementLoop();
           resize();
@@ -166,8 +167,12 @@
         if (state.mode === "preparing") {
           state.mode = "active";
           state.transitionEndsAt = 0;
-          strike(timestamp);
-          state.nextMiningAt = timestamp + interval * 1000;
+          if (timestamp >= cooldownUntil) {
+            strike(timestamp);
+            state.nextMiningAt = timestamp + interval * 1000;
+          } else {
+            state.nextMiningAt = cooldownUntil;
+          }
         } else {
           stopImmediately();
         }

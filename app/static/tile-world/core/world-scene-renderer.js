@@ -55,7 +55,6 @@
       if (profiler?.enabled) profiler.measure("render.ground-layer", updateGround);
       else updateGround();
       shadowMaskCanvas = ensureCanvas(shadowMaskCanvas, viewWidth, viewHeight);
-      playerShadowCanvas = ensureCanvas(playerShadowCanvas, viewWidth, viewHeight);
       const shadowMaskContext = shadowMaskCanvas.getContext("2d");
       shadowMaskContext.clearRect(0, 0, shadowMaskCanvas.width, shadowMaskCanvas.height);
 
@@ -176,9 +175,9 @@
         const stretch = walking ? 1 + Math.sin(movementPhase * 2) * 0.025 : 1;
         const spawnEffect = visual.spawnEffect || null;
         const spritePath = visual.spritePath || "";
-        const drawSprite = target => {
+        const drawSprite = (target, originX = 0, originY = 0) => {
           target.save();
-          target.translate(centerX, centerY + bob);
+          target.translate(centerX - originX, centerY + bob - originY);
           const spawnProgress = spawnEffect
             ? Math.max(0, Math.min(1, spawnEffect.age / 0.34))
             : 1;
@@ -234,19 +233,26 @@
             drawSprite(targetContext);
 
             const shadowStartedAt = profiler?.enabled ? performance.now() : 0;
-            // Every character shares one reusable viewport-sized scratch canvas.
+            // Composite only the sprite's rotated bounds, not the entire viewport.
+            const shadowHalfSize = Math.ceil(size * 0.75 + 2);
+            const shadowSize = shadowHalfSize * 2;
+            const shadowLeft = centerX - shadowHalfSize;
+            const shadowTop = centerY + bob - shadowHalfSize;
+            playerShadowCanvas = ensureCanvas(playerShadowCanvas, shadowSize, shadowSize);
             const overlayContext = playerShadowCanvas.getContext("2d");
-            overlayContext.clearRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
-            drawSprite(overlayContext);
+            overlayContext.clearRect(0, 0, shadowSize, shadowSize);
+            drawSprite(overlayContext, shadowLeft, shadowTop);
             overlayContext.globalCompositeOperation = "destination-in";
-            overlayContext.drawImage(shadowMaskCanvas, 0, 0);
+            overlayContext.drawImage(shadowMaskCanvas,
+              shadowLeft, shadowTop, shadowSize, shadowSize,
+              0, 0, shadowSize, shadowSize);
             overlayContext.globalCompositeOperation = "source-atop";
             overlayContext.fillStyle = "rgba(12, 16, 22, 0.42)";
-            overlayContext.fillRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
+            overlayContext.fillRect(0, 0, shadowSize, shadowSize);
             overlayContext.globalCompositeOperation = "source-over";
-            targetContext.drawImage(playerShadowCanvas, 0, 0, viewWidth, viewHeight);
+            targetContext.drawImage(playerShadowCanvas, shadowLeft, shadowTop);
             if (profiler?.enabled) profiler.record("render.character-shadow-composite",
-              performance.now() - shadowStartedAt);
+              performance.now() - shadowStartedAt, { pixels: shadowSize * shadowSize });
           }
         });
       }

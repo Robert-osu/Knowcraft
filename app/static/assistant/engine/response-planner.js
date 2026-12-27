@@ -224,9 +224,13 @@
       ? root.communicativeResponsePlan.recordDecision(responseContract, {
         status: "allow", reason: "runtime-action-accepted"
       }) : null;
+    const completed = execution.completed === true
+      && (intent?.action !== "mine" || execution.result?.mined === true);
     return {
-      decision: execution.alreadyActive === true ? "report_existing_action" : "acknowledge_action",
-      act: execution.alreadyActive === true ? "report-action-status" : "acknowledge-command",
+      decision: completed ? "confirm_action_completion"
+        : execution.alreadyActive === true ? "report_existing_action" : "acknowledge_action",
+      act: completed ? "confirm-action-completion"
+        : execution.alreadyActive === true ? "report-action-status" : "acknowledge-command",
       action: intent?.action || null,
       taskId: execution.task?.taskId ?? null,
       communicativePlan,

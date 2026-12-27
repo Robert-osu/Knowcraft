@@ -19,6 +19,7 @@
       }
 
       const sideGeometryCache = new WeakMap();
+      const topGeometryCache = new WeakMap();
 
       function imageSize(texture) {
         return {
@@ -34,9 +35,10 @@
         return textures[index] || null;
       }
 
-      function prepareSideGeometry(cluster, elevationAt) {
+      function prepareSideGeometry(cluster, elevationAt, baseTileWidth, baseTileHeight) {
         const cached = sideGeometryCache.get(cluster);
-        if (cached) return cached;
+        if (cached && cached.baseTileWidth === baseTileWidth &&
+            cached.baseTileHeight === baseTileHeight) return cached.rows;
 
         const rowsByKey = new Map();
         for (const cell of cluster) {
@@ -75,26 +77,76 @@
                 });
               }
             }
+            if (typeof Path2D !== "undefined") {
+              const first = currentRun.first;
+              const last = currentRun.last;
+              const left = first.x * baseTileWidth;
+              const right = (last.x + 1) * baseTileWidth;
+              const top = first.y * baseTileHeight + baseTileHeight - first.elevation;
+              const faceHeight = currentRun.depth;
+              const lastNoise = stableEdgeNoise(last.x + 1, first.y, 31);
+              const path = new Path2D();
+              path.moveTo(left, top);
+              path.lineTo(right, top);
+              path.lineTo(right, top + faceHeight * (0.72 + lastNoise * 0.12));
+              for (let i = currentRun.cells.length - 1; i >= 0; i -= 1) {
+                const cell = currentRun.cells[i];
+                const cellLeft = cell.x * baseTileWidth;
+                const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
+                path.lineTo(cellLeft + baseTileWidth / 2,
+                  top + faceHeight * (0.76 + middleNoise * 0.16));
+                if (i > 0) {
+                  path.lineTo(cellLeft,
+                    top + faceHeight * (0.72 + middleNoise * 0.12));
+                }
+              }
+              path.lineTo(left,
+                top + faceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
+              path.closePath();
+              currentRun.path = path;
+              currentRun.bounds = { left, right, top, bottom: top + faceHeight };
+              currentRun.lastNoise = lastNoise;
+            }
           }
-          rows.push({
-            y: row.y,
-            depth: row.depth,
-            runs
-          });
+          rows.push({ y: row.y, depth: row.depth, runs });
         }
 
-        sideGeometryCache.set(cluster, rows);
+        sideGeometryCache.set(cluster, { baseTileWidth, baseTileHeight, rows });
         return rows;
       }
 
+      function prepareTopGeometry(cluster, baseTileWidth, baseTileHeight) {
+        const cached = topGeometryCache.get(cluster);
+        if (cached && cached.baseTileWidth === baseTileWidth &&
+            cached.baseTileHeight === baseTileHeight) return cached;
+        const elevation = cluster[0]?.elevation || 0;
+        const path = typeof Path2D !== "undefined" ? new Path2D() : null;
+        const rectangles = [];
+        const bounds = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+        for (const cell of cluster) {
+          const left = cell.x * baseTileWidth;
+          const top = cell.y * baseTileHeight - elevation;
+          rectangles.push({ left, top });
+          if (path) path.rect(left, top, baseTileWidth, baseTileHeight);
+          bounds.left = Math.min(bounds.left, left);
+          bounds.top = Math.min(bounds.top, top);
+          bounds.right = Math.max(bounds.right, left + baseTileWidth);
+          bounds.bottom = Math.max(bounds.bottom, top + baseTileHeight);
+        }
+        const geometry = { baseTileWidth, baseTileHeight, elevation, path, rectangles, bounds };
+        topGeometryCache.set(cluster, geometry);
+        return geometry;
+      }
       function drawRockSideFaces(context, frontContext, splitDepth, cluster, definition, source, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY, elevationAt, transformFor,
         viewportWidth = Infinity, viewportHeight = Infinity) {
-        const rows = prepareSideGeometry(cluster, elevationAt);
+        const baseTileWidth = tileWidth / zoom;
+        const baseTileHeight = tileHeight / zoom;
+        const rows = prepareSideGeometry(cluster, elevationAt, baseTileWidth, baseTileHeight);
         if (!rows.length) return;
 
         for (const row of rows) {
-          const rowDepth = (row.y * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom;
+          const rowDepth = (row.y * baseTileHeight + baseTileHeight * 0.43) * zoom;
           const rowContext = frontContext && splitDepth !== null && rowDepth > splitDepth
             ? frontContext
             : context;
@@ -102,62 +154,62 @@
           for (const run of row.runs) {
             const first = run.first;
             const last = run.last;
-            const left = (first.x * tileWidth / zoom - worldX) * zoom + offsetX;
-            const right = ((last.x + 1) * tileWidth / zoom - worldX) * zoom + offsetX;
+            const baseLeft = first.x * baseTileWidth;
+            const baseRight = (last.x + 1) * baseTileWidth;
+            const baseTop = first.y * baseTileHeight + baseTileHeight - first.elevation;
+            const baseFaceHeight = run.depth;
+            const left = (baseLeft - worldX) * zoom + offsetX;
+            const right = (baseRight - worldX) * zoom + offsetX;
+            const top = (baseTop - worldY) * zoom + offsetY;
+            const faceHeight = baseFaceHeight * zoom;
             if (right < 0 || left > viewportWidth) continue;
-            const groundY = (first.y * tileHeight / zoom - worldY) * zoom + offsetY;
-            const top = groundY + tileHeight - first.elevation * zoom;
-            const faceHeight = run.depth * zoom;
             if (top + faceHeight < 0 || top > viewportHeight) continue;
             const transform = transformFor(first.x, first.y) || {};
             const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;
 
             rowContext.save();
-            rowContext.beginPath();
-            rowContext.moveTo(left, top);
-            rowContext.lineTo(right, top);
-            const lastNoise = stableEdgeNoise(last.x + 1, first.y, 31);
-            rowContext.lineTo(right, top + faceHeight * (0.72 + lastNoise * 0.12));
-            for (let i = run.cells.length - 1; i >= 0; i -= 1) {
-              const cell = run.cells[i];
-              const cellLeft = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
-              const cellRight = ((cell.x + 1) * tileWidth / zoom - worldX) * zoom + offsetX;
-              const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
-              rowContext.lineTo((cellLeft + cellRight) / 2,
-                top + faceHeight * (0.76 + middleNoise * 0.16));
-              if (i > 0) {
-                rowContext.lineTo(cellLeft,
-                  top + faceHeight * (0.72 + middleNoise * 0.12));
+            rowContext.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
+            rowContext.scale(zoom, zoom);
+            if (run.path) {
+              rowContext.clip(run.path);
+            } else {
+              rowContext.beginPath();
+              rowContext.moveTo(baseLeft, baseTop);
+              rowContext.lineTo(baseRight, baseTop);
+              const lastNoise = stableEdgeNoise(last.x + 1, first.y, 31);
+              rowContext.lineTo(baseRight, baseTop + baseFaceHeight * (0.72 + lastNoise * 0.12));
+              for (let i = run.cells.length - 1; i >= 0; i -= 1) {
+                const cell = run.cells[i];
+                const cellLeft = cell.x * baseTileWidth;
+                const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
+                rowContext.lineTo(cellLeft + baseTileWidth / 2,
+                  baseTop + baseFaceHeight * (0.76 + middleNoise * 0.16));
+                if (i > 0) rowContext.lineTo(cellLeft,
+                  baseTop + baseFaceHeight * (0.72 + middleNoise * 0.12));
               }
+              rowContext.lineTo(baseLeft,
+                baseTop + baseFaceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
+              rowContext.closePath();
+              rowContext.clip();
             }
-            rowContext.lineTo(left,
-              top + faceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
-            rowContext.closePath();
-            rowContext.clip();
 
             const sideTexture = pickTexture(definition.rockSurfaceTextures?.side, first.x, first.y, 97);
             if (sideTexture) {
-              // Keep side artwork at the same native world scale as the top
-              // platform: repeat the full image instead of stretching it to
-              // the width/height of each cliff run.
               const sideSize = imageSize(sideTexture);
               const patternWidth = sideSize.width || source.width;
               const patternHeight = sideSize.height || source.height;
-              const firstWorldX = Math.floor((worldX + (left - offsetX) / zoom) / patternWidth) * patternWidth;
-              const firstWorldY = Math.floor((worldY + (top - offsetY) / zoom) / patternHeight) * patternHeight;
-              const lastWorldX = worldX + (right - offsetX) / zoom;
-              const lastWorldY = worldY + (top + faceHeight - offsetY) / zoom;
+              const firstWorldX = Math.floor(baseLeft / patternWidth) * patternWidth;
+              const firstWorldY = Math.floor(baseTop / patternHeight) * patternHeight;
+              const lastWorldX = baseRight;
+              const lastWorldY = baseTop + baseFaceHeight;
               for (let y = firstWorldY; y < lastWorldY; y += patternHeight) {
                 for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
-                  const screenX = (x - worldX) * zoom + offsetX;
-                  const screenY = (y - worldY) * zoom + offsetY;
-                  rowContext.drawImage(sideTexture,
-                    screenX, screenY, patternWidth * zoom, patternHeight * zoom);
+                  rowContext.drawImage(sideTexture, x, y, patternWidth, patternHeight);
                 }
               }
             } else {
-              rowContext.translate((left + right) / 2, top + faceHeight / 2);
-              rowContext.scale((right - left) / source.width, faceHeight / source.height);
+              rowContext.translate((baseLeft + baseRight) / 2, baseTop + baseFaceHeight / 2);
+              rowContext.scale((baseRight - baseLeft) / source.width, baseFaceHeight / source.height);
               if (turns) rowContext.rotate(turns * Math.PI / 2);
               rowContext.scale(transform.flipX ? -1 : 1, 1);
               const cropHeight = Math.max(1, Math.floor(source.height * 0.38));
@@ -168,63 +220,54 @@
             rowContext.restore();
 
             rowContext.save();
-            rowContext.beginPath();
-            rowContext.moveTo(left, top);
-            rowContext.lineTo(right, top);
-            rowContext.lineTo(right, top + faceHeight * (0.72 + lastNoise * 0.12));
-            for (let i = run.cells.length - 1; i >= 0; i -= 1) {
-              const cell = run.cells[i];
-              const cellLeft = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
-              const cellRight = ((cell.x + 1) * tileWidth / zoom - worldX) * zoom + offsetX;
-              const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
-              rowContext.lineTo((cellLeft + cellRight) / 2,
-                top + faceHeight * (0.76 + middleNoise * 0.16));
-              if (i > 0) rowContext.lineTo(cellLeft,
-                top + faceHeight * (0.72 + middleNoise * 0.12));
+            rowContext.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
+            rowContext.scale(zoom, zoom);
+            if (run.path) rowContext.clip(run.path);
+            else {
+              rowContext.beginPath();
+              rowContext.rect(baseLeft, baseTop, baseRight - baseLeft, baseFaceHeight);
+              rowContext.clip();
             }
-            rowContext.lineTo(left,
-              top + faceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
-            rowContext.closePath();
-            rowContext.clip();
-            const shade = rowContext.createLinearGradient(0, top, 0, top + faceHeight);
+            const shade = rowContext.createLinearGradient(0, baseTop, 0, baseTop + baseFaceHeight);
             shade.addColorStop(0, "rgba(15, 13, 12, 0.10)");
             shade.addColorStop(0.58, "rgba(15, 13, 12, 0.22)");
             shade.addColorStop(1, "rgba(8, 7, 6, 0.52)");
             rowContext.fillStyle = shade;
-            rowContext.fillRect(left, top, right - left, faceHeight);
+            rowContext.fillRect(baseLeft, baseTop, baseRight - baseLeft, baseFaceHeight);
             rowContext.restore();
 
+            rowContext.save();
+            rowContext.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
+            rowContext.scale(zoom, zoom);
             rowContext.strokeStyle = "rgba(12, 10, 9, 0.48)";
-            rowContext.lineWidth = Math.max(1, tileWidth * 0.045);
+            rowContext.lineWidth = Math.max(1 / zoom, baseTileWidth * 0.045);
             rowContext.beginPath();
-            rowContext.moveTo(left, top + 1);
-            rowContext.lineTo(right, top + 1);
+            rowContext.moveTo(baseLeft, baseTop + 1 / zoom);
+            rowContext.lineTo(baseRight, baseTop + 1 / zoom);
             rowContext.stroke();
             rowContext.strokeStyle = "rgba(231, 218, 187, 0.28)";
-            rowContext.lineWidth = Math.max(0.7, tileWidth * 0.018);
+            rowContext.lineWidth = Math.max(0.7 / zoom, baseTileWidth * 0.018);
             rowContext.beginPath();
-            rowContext.moveTo(left, top - 0.5);
-            rowContext.lineTo(right, top - 0.5);
+            rowContext.moveTo(baseLeft, baseTop - 0.5 / zoom);
+            rowContext.lineTo(baseRight, baseTop - 0.5 / zoom);
             rowContext.stroke();
-
             rowContext.strokeStyle = "rgba(12, 10, 9, 0.16)";
-            rowContext.lineWidth = Math.max(0.6, tileWidth * 0.012);
+            rowContext.lineWidth = Math.max(0.6 / zoom, baseTileWidth * 0.012);
             for (const crack of run.cracks) {
-              const x = (crack.cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
-              const y1 = top + faceHeight * 0.28;
-              const y2 = top + faceHeight * (0.58 + crack.noise * 0.18);
+              const x = crack.cell.x * baseTileWidth;
+              const y1 = baseTop + baseFaceHeight * 0.28;
+              const y2 = baseTop + baseFaceHeight * (0.58 + crack.noise * 0.18);
               rowContext.beginPath();
               rowContext.moveTo(x, y1);
-              rowContext.lineTo(x + tileWidth * 0.025, y2);
+              rowContext.lineTo(x + baseTileWidth * 0.025, y2);
               rowContext.stroke();
             }
+            rowContext.restore();
           }
         }
       }
-
       function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY) {
-        const elevation = cluster[0].elevation;
         const firstCell = cluster[0];
         const topTexture = pickTexture(definition.rockSurfaceTextures?.top,
           firstCell.x, firstCell.y, 131) || definition.texture;
@@ -232,38 +275,32 @@
         const topSource = topTexture === definition.texture
           ? source
           : { x: 0, y: 0, width: topSize.width, height: topSize.height };
-        const rectangles = cluster.map(cell => {
-          const x = (cell.x * tileWidth / zoom - worldX) * zoom + offsetX;
-          const groundY = (cell.y * tileHeight / zoom - worldY) * zoom + offsetY;
-          return { x, y: groundY - elevation * zoom };
-        });
-  
-        const bounds = rectangles.reduce((result, rect) => ({
-          left: Math.min(result.left, rect.x),
-          top: Math.min(result.top, rect.y),
-          right: Math.max(result.right, rect.x + tileWidth),
-          bottom: Math.max(result.bottom, rect.y + tileHeight)
-        }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-  
+        const baseTileWidth = tileWidth / zoom;
+        const baseTileHeight = tileHeight / zoom;
+        const geometry = prepareTopGeometry(cluster, baseTileWidth, baseTileHeight);
+        const bounds = geometry.bounds;
+
         context.save();
-        context.beginPath();
-        rectangles.forEach(rect => context.rect(rect.x, rect.y, tileWidth, tileHeight));
-        context.clip();
-  
-        // Tile the source at a fixed world-space scale and origin. Neither the
-        // cluster bounds nor its elevation can change the texture's size/phase.
+        context.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
+        context.scale(zoom, zoom);
+        if (geometry.path) {
+          context.clip(geometry.path);
+        } else {
+          context.beginPath();
+          for (const rect of geometry.rectangles) {
+            context.rect(rect.left, rect.top, baseTileWidth, baseTileHeight);
+          }
+          context.clip();
+        }
+
         const patternWidth = topSource.width;
         const patternHeight = topSource.height;
-        const firstWorldX = Math.floor((worldX + (bounds.left - offsetX) / zoom) / patternWidth) * patternWidth;
-        const firstWorldY = Math.floor((worldY + (bounds.top - offsetY) / zoom) / patternHeight) * patternHeight;
-        const lastWorldX = worldX + (bounds.right - offsetX) / zoom;
-        const lastWorldY = worldY + (bounds.bottom - offsetY) / zoom;
-        for (let y = firstWorldY; y < lastWorldY; y += patternHeight) {
-          for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
-            const screenX = (x - worldX) * zoom + offsetX;
-            const screenY = (y - worldY) * zoom + offsetY;
+        const firstWorldX = Math.floor(bounds.left / patternWidth) * patternWidth;
+        const firstWorldY = Math.floor(bounds.top / patternHeight) * patternHeight;
+        for (let y = firstWorldY; y < bounds.right && y < bounds.bottom; y += patternHeight) {
+          for (let x = firstWorldX; x < bounds.right; x += patternWidth) {
             context.drawImage(topTexture, topSource.x, topSource.y, topSource.width, topSource.height,
-              screenX, screenY, patternWidth * zoom, patternHeight * zoom);
+              x, y, patternWidth, patternHeight);
           }
         }
         context.restore();

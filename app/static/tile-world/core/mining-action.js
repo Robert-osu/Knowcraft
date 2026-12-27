@@ -7,7 +7,7 @@
     const tileSize = Number(options.tileSize) || 32;
     const mineableIds = new Set(options.mineableIds || ["stone-cliff", "crystal-cluster"]);
 
-    function strike({
+    function strikeInternal({
       player,
       tileWorld,
       tileIdFor,
@@ -148,6 +148,13 @@
       // Never evict an unfinished effect: its callback would be lost and the
       // controller could remain in the stopping state indefinitely.
       return hitMineable;
+    }
+
+    function strike(options) {
+      const profiler = window.KnowcraftWorldProfiler;
+      return profiler?.enabled
+        ? profiler.measure("game.mining-strike", () => strikeInternal(options))
+        : strikeInternal(options);
     }
 
     return Object.freeze({ strike });

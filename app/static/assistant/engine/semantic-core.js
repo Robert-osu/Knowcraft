@@ -243,7 +243,7 @@
         detail: {
           requestId: detail.requestId ?? null,
           receivedAt: detail.receivedAt ?? null,
-          semanticCoreTimingsMs: stageTimingsMs,
+          semanticCoreTimingsMs: analysis.stageTimingsMs,
           compoundPart: Boolean(detail.compoundPart),
           corrections: Array.isArray(detail.corrections) ? detail.corrections : [],
           analysis

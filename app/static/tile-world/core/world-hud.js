@@ -148,9 +148,15 @@
       if (!bounds) return;
       const { x, y, width: buttonWidth, height: buttonHeight } = bounds;
       context.save();
-      context.fillStyle = "rgba(0, 18, 32, 0.96)";
-      context.strokeStyle = "#59e5ff";
-      context.lineWidth = 1.5;
+      const pressed = Boolean(state.profilerCopyPressed);
+      const hovered = Boolean(state.profilerCopyHovered);
+      context.fillStyle = pressed
+        ? "rgba(0, 234, 255, 0.34)"
+        : hovered
+          ? "rgba(0, 234, 255, 0.22)"
+          : "rgba(0, 18, 32, 0.96)";
+      context.strokeStyle = hovered || pressed ? "#b8f8ff" : "#59e5ff";
+      context.lineWidth = hovered || pressed ? 2 : 1.5;
       context.beginPath();
       context.roundRect(x, y, buttonWidth, buttonHeight, 5);
       context.fill();

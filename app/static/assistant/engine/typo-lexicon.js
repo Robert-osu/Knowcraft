@@ -45,8 +45,12 @@
         source,
         JSON.stringify(projectEntries)
       ].join("\\n");
-      const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
-      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      try {
+        const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+        return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+      } catch (_) {
+        return null;
+      }
     }
 
     async function readCachedIndexes(fingerprint) {

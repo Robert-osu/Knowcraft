@@ -20,7 +20,7 @@
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
     "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-geometry-cache-1",
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
-    "/static/tile-world/core/shadow-renderer.js?v=shadow-silhouette-bitmap-cache-1",
+    "/static/tile-world/core/shadow-renderer.js?v=shadow-silhouette-bitmap-cache-2",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-124-world-load-gate",

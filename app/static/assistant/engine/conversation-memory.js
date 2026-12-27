@@ -942,7 +942,7 @@ function bindTaskPrompt(turn, act) {
     }
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") {
-      beginDialogueActivity(turn).catch(() => {});
+      if (!metadata.suppressActivity) beginDialogueActivity(turn).catch(() => {});
       // UI interactions are contextual events, not natural-language claims.
       if (!metadata.interaction) {
         extractUserFacts(value, turn.timestamp);
@@ -962,6 +962,7 @@ function bindTaskPrompt(turn, act) {
     const turnReference = turn => turn?.id || (turn?.timestamp ? "turn:" + turn.timestamp : null);
     let actionTurn = null;
     let reactionTurn = null;
+    const reactionText = String(reaction?.text || "").trim();
     const actionName = String(action?.action || "").trim();
     const actionText = String(action?.text || "").trim();
     if (actionName) {
@@ -974,9 +975,8 @@ function bindTaskPrompt(turn, act) {
           ? { details: JSON.parse(JSON.stringify(action.details)) } : {})
       };
       actionTurn = addTurn("user", actionText || ("Выполнил действие интерфейса: " + actionName + "."),
-        { interaction });
+        { interaction, suppressActivity: !reactionText });
     }
-    const reactionText = String(reaction?.text || "").trim();
     if (reactionText) {
       reactionTurn = addTurn("assistant", reactionText, {
         act: reaction.act || "offer",

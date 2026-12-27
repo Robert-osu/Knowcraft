@@ -74,7 +74,8 @@
   function dispatch(name, detail = {}) {
     const session = speech;
     const eventDetail = { ...detail, purpose: session?.purpose || "assistant-response",
-      text: session?.text || "", dialogueEventId: session?.dialogueEventId || null };
+      text: session?.text || "", dialogueEventId: session?.dialogueEventId || null,
+      requestId: session?.requestId ?? null };
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail: eventDetail }));
     if (name === "start") recordSpeechActivity(session, "playback-started", { status: "running" });
     else if (name === "progress" && session) {
@@ -147,15 +148,15 @@
       options.dialogueTurnId || null, options.dialogueEventId || null);
     speech.text = normalizedText;
     speech.dialogueEventId = options.dialogueEventId || null;
+    speech.requestId = Number.isInteger(options.requestId) ? options.requestId : null;
     speech.purpose = options.purpose || "assistant-response";
     const controller = new AbortController();
     activeController = controller;
     try {
-      if (["initial-greeting", "system-dialogue"].includes(speech.purpose)) {
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", {
-          detail: { purpose: speech.purpose, textLength: normalizedText.length, dialogueEventId: speech.dialogueEventId || null }
-        }));
-      }
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", {
+        detail: { purpose: speech.purpose, textLength: normalizedText.length,
+          dialogueEventId: speech.dialogueEventId || null, requestId: speech.requestId }
+      }));
       // Activity persistence is telemetry: it must never delay or block audio synthesis.
       recordSpeechActivity(speech, "synthesis-requested", {
         progress: { text_length: normalizedText.length }
@@ -187,11 +188,10 @@
         throw new Error("TTS HTTP " + response.status + ": " + detail);
       }
       const blob = await response.blob();
-      if (["initial-greeting", "system-dialogue"].includes(speech?.purpose)) {
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", {
-          detail: { purpose: speech.purpose, audioBytes: blob.size, dialogueEventId: speech.dialogueEventId || null }
-        }));
-      }
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", {
+        detail: { purpose: speech.purpose, audioBytes: blob.size,
+          dialogueEventId: speech.dialogueEventId || null, requestId: speech.requestId }
+      }));
       if (!blob.size) throw new Error("Сервер вернул пустое аудио.");
       if (current !== sequence) return;
       activeUrl = URL.createObjectURL(blob);
@@ -240,7 +240,8 @@
       purpose: ["initial-greeting", "system-dialogue"].includes(event.detail?.diagnosticType)
         ? event.detail.diagnosticType : "assistant-response",
       dialogueTurnId: event.detail?.dialogueTurnId || null,
-      dialogueEventId: event.detail?.dialogueEventId || null
+      dialogueEventId: event.detail?.dialogueEventId || null,
+      requestId: Number.isInteger(event.detail?.requestId) ? event.detail.requestId : null
     });
   });
 })();

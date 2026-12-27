@@ -643,10 +643,14 @@
       ]).filter(Boolean),
       ...GROUND_TEXTURE_SOURCES
     ])];
-    const loadedTextures = new Map(await Promise.all(textureSources.map(async src => [
-      src,
-      await loader.load(src + "?v=entity-textures-2")
-    ])));
+    const [textureEntries] = await Promise.all([
+      Promise.all(textureSources.map(async src => [
+        src,
+        await loader.load(src + "?v=entity-textures-2")
+      ])),
+      buildingSystem.ready
+    ]);
+    const loadedTextures = new Map(textureEntries);
     setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
     await new Promise((resolve, reject) => {
       if (explorerImage.complete) {
@@ -659,7 +663,6 @@
         new Error("Не удалось загрузить спрайт робота: " + DEFAULT_PLAYER_SPRITE)
       ), { once: true });
     });
-    await buildingSystem.ready;
     reportWorldLoading(58, "Создание игрового мира");
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {

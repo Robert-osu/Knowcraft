@@ -143,28 +143,29 @@
         assistant.correctAssistantText("")
       ]);
 
-      // Warm optional knowledge/search resources as part of startup too. A
-      // missing optional knowledge endpoint must not make dialogue unusable.
+      // Core dialogue dependencies are sufficient to unlock chat. Optional
+      // knowledge/search warm-ups must not hold readiness if a source stalls.
+      loadingTiming.end(warmupPhase);
+      assistant.ready = true;
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
+        detail: { ready: true }
+      }));
+      console.info("[Knowcraft assistant] Core dialogue initialization complete.");
+
       setLoadingState(96, "Подключение знаний и семантического поиска");
-      const optionalWarmups = await Promise.allSettled([
+      void Promise.allSettled([
         assistant.loadGameOntology?.(),
         assistant.loadRelationSemantics?.(),
         assistant.knowledgeService?.loadKnowledge?.().then(knowledge =>
           assistant.prepareKnowledgeSearch?.(knowledge, { priority: "background" })
         )
-      ]);
-      optionalWarmups.forEach((result, index) => {
-        if (result.status === "rejected") {
-          console.warn("[Knowcraft assistant] Optional warm-up failed:", index, result.reason);
-        }
+      ]).then(optionalWarmups => {
+        optionalWarmups.forEach((result, index) => {
+          if (result.status === "rejected") {
+            console.warn("[Knowcraft assistant] Optional warm-up failed:", index, result.reason);
+          }
+        });
       });
-      loadingTiming.end(warmupPhase);
-
-      assistant.ready = true;
-      window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
-        detail: { ready: true }
-      }));
-      console.info("[Knowcraft assistant] Background initialization complete.");
       return true;
     } catch (error) {
       // Assistant startup must never hold the playable world behind its loader.

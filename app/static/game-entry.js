@@ -33,7 +33,7 @@
     "/static/tile-world/core/player-controller.js?v=frame-facing-4",
     "/static/tile-world/core/world-input.js?v=world-input-8-building-interaction-key",
     "/static/tile-world/core/world-loop.js?v=world-loop-idle-animation-1",
-    "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-profiler-1",
+    "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-observation-1",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
@@ -49,7 +49,7 @@
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
-    "/static/tile-world/core/tile-renderer.js?v=deferred-rock-profiler-2"
+    "/static/tile-world/core/tile-renderer.js?v=obstacle-stage-breakdown-1"
   ];
 
   const trailingScripts = [

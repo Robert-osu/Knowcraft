@@ -896,7 +896,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Краткая трассировка ответа: " + communicativeTraceText,
       "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
-      ...(isSystemDialogue ? ["Трассировка TTS: " + (latest.ttsTrace?.length ? latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ") : "ожидание событий TTS"), ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : [])] : []),
+      ...(latest.ttsTrace?.length ? ["Трассировка TTS: " + latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ")] : []),
+      ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : []),
       ...(latest.eventId ? ["Идентификатор события: " + latest.eventId] : []),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
@@ -969,7 +970,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       });
       root.freezeEmbeddingDiagnostics?.();
     }
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", { detail: { text: output } }));
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+      detail: { text: output, requestId: turnController.getRequestId() }
+    }));
   }
 
   const verificationDialogue = root.createVerificationDialogue({

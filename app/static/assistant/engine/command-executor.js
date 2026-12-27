@@ -3,6 +3,7 @@
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
   function create(options = {}) {
     const respond = typeof options.respond === "function" ? options.respond : () => {};
+    const updateDiagnostic = typeof options.updateDiagnostic === "function" ? options.updateDiagnostic : () => {};
     const onInterrupted = typeof options.onInterrupted === "function" ? options.onInterrupted : () => {};
     let activeTaskId = null, activeTaskAction = null, activeTaskTypes = null;
     let activeTaskRequest = null, activeTaskIsCurrentRequest = null, activeTaskAwaitingResult = false;
@@ -93,9 +94,29 @@
       const generated = contract
         ? await root.utterancePlanner?.realizeResponseContract?.(contract)
         : null;
+      const realizedContract = generated?.responseContract || contract || null;
+      updateDiagnostic({
+        actionResponseTrace: {
+          phase: "realized",
+          decision: responsePlan.decision || null,
+          act: responsePlan.act || null,
+          action: responsePlan.action || null,
+          communicativePlan: responsePlan.communicativePlan || null,
+          inputContract: contract || null,
+          generated: generated ? {
+            text: generated.text || null,
+            generationMethod: generated.generationMethod || null,
+            validation: generated.validation || null,
+            diagnostics: generated.diagnostics || null,
+            responseContract: realizedContract
+          } : null,
+          outputText: generated?.text || null,
+          status: generated?.text ? "generated" : "no-realization"
+        }
+      });
       return {
         text: generated?.text || "",
-        responseContract: generated?.responseContract || contract || null
+        responseContract: realizedContract
       };
     }
     async function sendActionResponse(context, outcome) {

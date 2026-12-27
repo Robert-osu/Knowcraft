@@ -85,6 +85,13 @@
     }
 
     function start() {
+      // A new input must not wait for the low-frequency idle refresh timer.
+      // Cancel that pending delay and wake the simulation on the next frame
+      // (or on the bounded background timer when the tab is hidden).
+      if (timerId) {
+        window.clearTimeout(timerId);
+        timerId = 0;
+      }
       scheduleTick();
     }
 

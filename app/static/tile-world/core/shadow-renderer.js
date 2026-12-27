@@ -216,9 +216,24 @@
         // independent of the eight per-step offsets. Reuse the entry-local
         // reference before rebuilding those offsets or looking up the Map.
         if (!hasDepthSplit) {
+          const sunAngle = lighting.sunAngleDegrees;
+          const retained = entry.shadowComposite;
+          // The path entry itself identifies its cluster/chunk/row. Compare only
+          // the mutable rendering parameters here, avoiding a per-frame key
+          // array, string formatting, and Map lookup for the common cache hit.
+          if (entry.shadowCompositeSunAngle === sunAngle &&
+              entry.shadowCompositeBaseTileWidth === baseTileWidth &&
+              entry.shadowCompositeBaseTileHeight === baseTileHeight &&
+              entry.shadowCompositeZoom === zoom &&
+              retained?.back?.width > 0 && retained.back.height > 0) {
+            bitmapCache.touch(retained);
+            stats.compositeCacheHits += 1;
+            stats.compositeCachePixels += retained.pixelCount;
+            return retained;
+          }
           const fastCacheKey = [
             "shadow-composite-v1",
-            lighting.sunAngleDegrees,
+            sunAngle,
             baseTileWidth.toFixed(3),
             baseTileHeight.toFixed(3),
             zoom.toFixed(3),
@@ -228,19 +243,15 @@
             entry.rowY,
             "00000000"
           ].join(":");
-          const retained = entry.shadowComposite;
-          if (entry.shadowCompositeCacheKey === fastCacheKey &&
-              retained?.back?.width > 0 && retained.back.height > 0) {
-            bitmapCache.touch(retained);
-            stats.compositeCacheHits += 1;
-            stats.compositeCachePixels += retained.pixelCount;
-            return retained;
-          }
           const cached = scene.shadowCompositeCache?.get(fastCacheKey);
           if (cached) {
             bitmapCache.touch(cached);
             entry.shadowCompositeCacheKey = fastCacheKey;
             entry.shadowComposite = cached;
+            entry.shadowCompositeSunAngle = sunAngle;
+            entry.shadowCompositeBaseTileWidth = baseTileWidth;
+            entry.shadowCompositeBaseTileHeight = baseTileHeight;
+            entry.shadowCompositeZoom = zoom;
             stats.compositeCacheHits += 1;
             stats.compositeCachePixels += cached.pixelCount;
             return cached;
@@ -369,6 +380,10 @@
         }
         entry.shadowCompositeCacheKey = cacheKey;
         entry.shadowComposite = composite;
+        entry.shadowCompositeSunAngle = lighting.sunAngleDegrees;
+        entry.shadowCompositeBaseTileWidth = baseTileWidth;
+        entry.shadowCompositeBaseTileHeight = baseTileHeight;
+        entry.shadowCompositeZoom = zoom;
         stats.compositeCacheBuilds += 1;
         stats.compositeCachePixels += pixelCount;
         stats.compositeBuildMs +=

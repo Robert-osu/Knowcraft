@@ -111,9 +111,10 @@
       // Mining freezes movement and clears pressed keys. Ignore late keyup events
       // from keys held before mining started, otherwise they can start tile snapping.
       const key = playerController.movementKey(event);
-      if (!key || !manualKeys.has(key)) return;
-      manualKeys.delete(key);
+      if (key) manualKeys.delete(key);
       if (getMiningMode() !== "off") return;
+      // PlayerController itself ignores releases for keys it never accepted.
+      // Keep forwarding keyup here so its pressed-key state remains authoritative.
       playerController.handleKeyUp(event);
     }
 

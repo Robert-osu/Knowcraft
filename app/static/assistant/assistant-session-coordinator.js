@@ -874,8 +874,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         "Причина запуска: " + String(latest.trigger || "—")
           + (isInitialGreeting ? "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет") : "")
           + "; запись диалога: " + String(latest.dialogueTurnId || "не получен"),
-        ...(latest.userAction ? ["Действие пользователя: " + String(latest.userAction.text || latest.userAction.action)
-          + "; запись: " + String(latest.userAction.turnId || "не получена")] : [])
       ] : []),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Цепочка: " + (trace || String(latest.stage || "—")),

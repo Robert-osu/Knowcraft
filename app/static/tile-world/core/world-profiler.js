@@ -148,7 +148,7 @@
         lines.push(`Память JS: ${format(snapshot.memory.usedMB)} / ${format(snapshot.memory.limitMB)} MB`);
       }
 
-      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 6);
+      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 10);
       lines.push("", "САМЫЕ ЗАТРАТНЫЕ ЭТАПЫ");
       if (!rows.length) {
         lines.push("Пока нет измерений.");
@@ -163,7 +163,7 @@
       const signals = [
         ...snapshot.gauges.map(item => ({ name: item.name, value: format(item.value) })),
         ...snapshot.counters.map(item => ({ name: item.name, value: String(item.value) }))
-      ].slice(0, 6);
+      ].slice(0, 12);
       if (signals.length) {
         lines.push("", "СОСТОЯНИЕ");
         for (const item of signals) lines.push(`• ${item.name}: ${item.value}`);

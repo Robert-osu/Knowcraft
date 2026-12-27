@@ -158,7 +158,8 @@
           } else if (features.aspect === "imperfective") {
             // Keep the auxiliary in the same morphology pipeline as every
             // other finite form of "быть"; do not maintain a second paradigm.
-            auxiliary = await morphology.inflect("быть", { tense: "future", person, number }) || "";
+            auxiliary = await morphology.inflect("быть", { tense: "future", person, number });
+            if (!auxiliary) return null;
             finiteVerb = await morphology.inflect(lexicalVerb.lemma, { form: "infinitive" });
           }
         } else if (realizationTense === "present") {

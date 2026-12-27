@@ -179,8 +179,8 @@
     }
 
     return Object.freeze({
-      register, activate, deactivate, unregister, setProfile,
-      setMaxUtilization, getStatus, destroy,
+      register, activate, deactivate, unregister, isActive: id => active.has(String(id)),
+      setProfile, setMaxUtilization, getStatus, destroy,
       get profiles() { return PROFILES; }
     });
   }

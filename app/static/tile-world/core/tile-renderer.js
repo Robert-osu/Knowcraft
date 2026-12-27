@@ -330,7 +330,9 @@
         worldLeftTile - 2, worldTopTile - 2,
         worldLeftTile + viewWidthTiles + 2, worldTopTile + viewHeightTiles + 2);
       profiler?.record("render.drawable-query", clock() - queryStartedAt, {
-        visible: visibleDrawables.length, sceneItems: scene.drawables.length
+        visible: visibleDrawables.length,
+        sceneItems: scene.drawables.length,
+        ...(scene.drawableQueryStats || {})
       });
       let visibleProps = 0;
       let visibleRockFragments = 0;
@@ -341,6 +343,8 @@
       if (commandSink) {
         // Populate the shared character-shadow mask before depth-sorted sprites
         // are flushed. Prop artwork itself is emitted as an ordered command.
+        const propMaskStartedAt = clock();
+        let propShadowCount = 0;
         for (const item of visibleDrawables) {
           if (item.type !== "prop") continue;
           const prop = item.prop;
@@ -348,8 +352,13 @@
             (prop.x * map.tileWidth - worldX) * zoom + offsetX,
             (prop.y * map.tileHeight - worldY) * zoom + offsetY,
             tileWidth, tileHeight, shadowMaskContext, prop.x, prop.y, true);
+          propShadowCount += 1;
         }
+        profiler?.record("render.prop-shadow-mask", clock() - propMaskStartedAt, {
+          props: propShadowCount
+        });
       }
+      const commandBuildStartedAt = clock();
       for (const item of visibleDrawables) {
         const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
         if (commandSink) {
@@ -434,8 +443,9 @@
         profiler?.record("render.props", propsMs, { visibleProps });
         profiler?.record("render.rocks-and-props", renderStats.drawableMs, { drawables: visibleDrawables.length, clusters: clusters.length });
       } else {
-        profiler?.record("render.obstacle-command-build", renderStats.drawableMs, {
-          drawables: visibleDrawables.length, clusters: visibleRockFragments, props: visibleProps
+        profiler?.record("render.obstacle-command-build", clock() - commandBuildStartedAt, {
+          drawables: visibleDrawables.length, clusters: visibleRockFragments, props: visibleProps,
+          rockCells: visibleRockCells
         });
       }
       // Gauges describe the most recent obstacle pass; count() would accumulate

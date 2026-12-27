@@ -298,6 +298,7 @@
     
         const actionOutcomes = analysis.message?.outcomes?.actions || [];
         const speechAct = analysis.discourse?.speechAct || null;
+        console.info("[Knowcraft action-trace] semantic-analysis", { requestId: detail.requestId ?? null, correctedText: analysis.source?.text || null, speechAct, intent: analysis.intent ? { id: analysis.intent.id || null, action: analysis.intent.action || null, status: analysis.intent.status || null, predicate: analysis.intent.predicate || null } : null, actionOutcomes: actionOutcomes.map(item => ({ id: item.id || null, action: item.intent?.action || null, status: item.status || null })), shouldUseDiscourseResponse: analysis.intent?.action === "generate_communicative_response" || (!actionOutcomes.length && Boolean(speechAct) && !["Question", "Directive"].includes(speechAct)) });
         const shouldUseDiscourseResponse = analysis.intent?.action === "generate_communicative_response"
           || (!actionOutcomes.length && Boolean(speechAct)
             && !["Question", "Directive"].includes(speechAct));
@@ -349,6 +350,7 @@
         try {
           const actionIntent = analysis.intent.action === "execute_action_sequence"
             ? analysis.intent : actionOutcomes[0]?.intent || analysis.intent;
+          console.info("[Knowcraft action-trace] dispatch-start", { requestId: detail.requestId ?? null, semanticIntent: { id: analysis.intent.id || null, action: analysis.intent.action || null, status: analysis.intent.status || null }, selectedActionIntent: { id: actionIntent.id || null, action: actionIntent.action || null, status: actionIntent.status || null, execution: actionIntent.execution || null }, outcomeCount: actionOutcomes.length });
           const managedActions = new Set(["mine", "move_to", "go_to_location", "save_location", "stop_current_action", "execute_action_sequence"]);
           let goalPlanId = null;
           let goalPlanReady = false;
@@ -398,6 +400,7 @@
             compoundPart: Boolean(detail.compoundPart),
             goalPlanId: goalPlanReady ? goalPlanId : null
           });
+          console.info("[Knowcraft action-trace] dispatch-result", { requestId: detail.requestId ?? null, route: dispatch?.route || null, action: dispatch?.action || actionIntent.action || null, handled: dispatch?.handled ?? null, reason: dispatch?.reason || null, result: dispatch?.result || null });
           if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
           if (goalPlanReady
             && (dispatch.route === "unsupported" || dispatch.route === "unresolved"

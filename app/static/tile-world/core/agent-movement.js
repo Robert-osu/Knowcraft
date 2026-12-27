@@ -24,15 +24,39 @@
     }
 
     function waitForPosition(targetX, targetY, signal, expectedRevision) {
-      const startedAt = Date.now();
+      let elapsedActiveMs = 0;
+      let previousFrameTime = null;
 
       return new Promise((resolve, reject) => {
         let frameId = 0;
+        let timerId = 0;
         let settled = false;
 
-        const cleanup = () => {
+        const cancelTick = () => {
           if (frameId) cancelAnimationFrame(frameId);
+          if (timerId) window.clearTimeout(timerId);
+          frameId = 0;
+          timerId = 0;
+        };
+        const scheduleTick = () => {
+          if (settled || frameId || timerId) return;
+          if (document.hidden) {
+            timerId = window.setTimeout(() => {
+              timerId = 0;
+              tick(performance.now());
+            }, 100);
+          } else {
+            frameId = requestAnimationFrame(tick);
+          }
+        };
+        const cleanup = () => {
+          cancelTick();
           signal?.removeEventListener("abort", onAbort);
+          document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
+        const handleVisibilityChange = () => {
+          cancelTick();
+          scheduleTick();
         };
         const fail = error => {
           if (settled) return;
@@ -45,7 +69,7 @@
           error.name = "AbortError";
           fail(error);
         };
-        const tick = () => {
+        const tick = timestamp => {
           if (settled) return;
           try {
             assertActive(signal, expectedRevision);
@@ -69,11 +93,17 @@
             resolve();
             return;
           }
-          if (Date.now() - startedAt > 8000) {
+          if (previousFrameTime !== null) {
+            // Count only bounded frame time: a suspended background tab must
+            // not consume the movement timeout while the simulation is idle.
+            elapsedActiveMs += Math.max(0, Math.min(timestamp - previousFrameTime, 50));
+          }
+          previousFrameTime = timestamp;
+          if (elapsedActiveMs >= 8000) {
             fail(new Error("Agent movement timed out before reaching the next tile"));
             return;
           }
-          frameId = requestAnimationFrame(tick);
+          scheduleTick();
         };
 
         if (signal?.aborted) {
@@ -81,7 +111,8 @@
           return;
         }
         signal?.addEventListener("abort", onAbort, { once: true });
-        frameId = requestAnimationFrame(tick);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        scheduleTick();
       });
     }
 

@@ -52,7 +52,6 @@
           context.stroke();
         }
 
-        const burst = Math.min(effect.age / 0.12, 1);
         context.globalAlpha = fade;
         context.fillStyle = "#fff2a0";
         context.shadowColor = "#ffb51f";
@@ -62,19 +61,6 @@
         context.fill();
         context.shadowBlur = 0;
 
-        for (let shard = 0; shard < 9; shard += 1) {
-          const shardAngle = (Math.PI * 2 * shard) / 9 + (effect.seed % 17) * 0.04;
-          const distance = 5 + burst * 18 + (shard % 3) * 3;
-          const sx = Math.cos(shardAngle) * distance;
-          const sy = Math.sin(shardAngle) * distance;
-          context.beginPath();
-          context.moveTo(sx, sy);
-          context.lineTo(sx - Math.cos(shardAngle) * 3, sy - Math.sin(shardAngle) * 3);
-          context.strokeStyle = "#ffd34e";
-          context.lineWidth = 1.8;
-          context.globalAlpha = fade * (0.9 - burst * 0.25);
-          context.stroke();
-        }
         context.restore();
       }
       context.restore();

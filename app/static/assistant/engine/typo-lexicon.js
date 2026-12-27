@@ -129,6 +129,14 @@
         }
       }
     
+      async function yieldDictionaryIndexing() {
+        if (root.workScheduler?.yield) {
+          await root.workScheduler.yield({ minimumDelay: 8 });
+          return;
+        }
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+
       async function loadDictionary() {
         if (!dictionaryPromise) {
           dictionaryPromise = fetcher(DICTIONARY_URL, {
@@ -153,42 +161,58 @@
               reportWarning("[Knowcraft assistant] Project typo dictionary unavailable:", error);
               reportDiagnosticWarning?.(error, { stage: "project-typo-dictionary-load" });
             }
-    
+
             const frequencies = new Map();
             const deleteIndex = new Map();
             const morphologyIndex = new Map();
-    
-            for (const line of source.split(/\r?\n/)) {
+            const lines = source.split(/\r?\n/);
+            let sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+
+            // Building SymSpell delete signatures for 40k words is CPU-heavy.
+            // Keep each main-thread slice short so rendering and input continue.
+            for (const line of lines) {
               const match = line.trim().match(/^([а-яё]+)\s+(\d+)$/i);
-              if (!match) continue;
-              const word = normalizeWord(match[1]);
-              const frequency = Number(match[2]);
-              if (word.length < 2 || frequencies.has(word)) continue;
-    
-              frequencies.set(word, frequency);
-              for (const signature of deleteVariants(word)) {
-                addIndexEntry(deleteIndex, signature, word);
+              if (match) {
+                const word = normalizeWord(match[1]);
+                const frequency = Number(match[2]);
+                if (word.length >= 2 && !frequencies.has(word)) {
+                  frequencies.set(word, frequency);
+                  for (const signature of deleteVariants(word)) {
+                    addIndexEntry(deleteIndex, signature, word);
+                  }
+                }
               }
               if (frequencies.size >= MAX_DICTIONARY_WORDS) break;
+              const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+              if (now - sliceStartedAt >= 4) {
+                await yieldDictionaryIndexing();
+                sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+              }
             }
-    
-            // The project lexicon stores lemmas and declension/conjugation classes.
-            // Morphology generates regular forms; only lexical exceptions are listed.
+
+            // Project entries can expand into many inflected forms. Process
+            // them cooperatively as well instead of creating one long task.
             for (const entry of projectEntries) {
               const lemma = normalizeWord(entry.lemma);
-              if (!lemma) continue;
-              const basePartOfSpeech = entry.partOfSpeech ||
-                (["action", "verb"].includes(entry.category) ? "verb" :
-                  ["resource", "entity", "attribute", "mechanic", "assistant"].includes(entry.category) ? "noun" : "unknown");
-              const generatedForms = generateProjectForms(entry);
-              for (const word of generatedForms) {
-                const override = entry.exceptions?.[word] || {};
-                const partOfSpeech = override.partOfSpeech || basePartOfSpeech;
-                registerProjectWord(word, entry, lemma, partOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
+              if (lemma) {
+                const basePartOfSpeech = entry.partOfSpeech ||
+                  (["action", "verb"].includes(entry.category) ? "verb" :
+                    ["resource", "entity", "attribute", "mechanic", "assistant"].includes(entry.category) ? "noun" : "unknown");
+                const generatedForms = generateProjectForms(entry);
+                for (const word of generatedForms) {
+                  const override = entry.exceptions?.[word] || {};
+                  const partOfSpeech = override.partOfSpeech || basePartOfSpeech;
+                  registerProjectWord(word, entry, lemma, partOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
+                }
+                for (const [rawWord, override] of Object.entries(entry.exceptions || {})) {
+                  const word = normalizeWord(rawWord);
+                  registerProjectWord(word, entry, lemma, override.partOfSpeech || basePartOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
+                }
               }
-              for (const [rawWord, override] of Object.entries(entry.exceptions || {})) {
-                const word = normalizeWord(rawWord);
-                registerProjectWord(word, entry, lemma, override.partOfSpeech || basePartOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
+              const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+              if (now - sliceStartedAt >= 4) {
+                await yieldDictionaryIndexing();
+                sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
               }
             }
             return { frequencies, deleteIndex, morphologyIndex };
@@ -199,7 +223,7 @@
         }
         return dictionaryPromise;
       }
-    
+
       function inferMorphFeatures(word, lemma, partOfSpeech, lexicalGender = "") {
         if (partOfSpeech === "verb") {
           const reflexive = word.endsWith("ся") || word.endsWith("сь");

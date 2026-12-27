@@ -173,12 +173,12 @@
       : TILE_SIZE;
     activePlayerSpritePath = spritePath;
     if (!explorerImage) explorerImage = new Image();
-    explorerImage.onload = resize;
+    explorerImage.onload = () => { if (tileWorld) resize(); };
     explorerImage.onerror = () => {
       if (spritePath !== DEFAULT_PLAYER_SPRITE) setPlayerSprite(DEFAULT_PLAYER_SPRITE);
     };
     explorerImage.src = spritePath + (spritePath.includes("?") ? "&" : "?") + "v=player-sprite-4";
-    resize();
+    if (tileWorld) resize();
   }
 
   // The initial-form chooser may switch only between the two starting robots.
@@ -612,7 +612,7 @@
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       placements: [{ id: "headquarters", x: 10, y: 10 }],
-      onReady: () => resize()
+      onReady: () => { if (tileWorld) resize(); }
     });
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {

@@ -798,7 +798,8 @@
           const compositeStartedAt = clock();
           // Unique source-path count is unavailable on the chunk route without
           // rebuilding the redundant source list. Output references are reported separately.
-          let visiblePathEntries = canBatchShadowTargets ? null : scratch.length;
+          // -1 explicitly means unavailable on the batched output-chunk route.
+          let visiblePathEntries = canBatchShadowTargets ? -1 : scratch.length;
           if (canBatchShadowTargets) {
             const chunked = drawVisibleShadowOutputChunks(context, shadowMaskContext,
               scene, pathChunks, tileWidth, tileHeight, zoom, worldX, worldY,
@@ -953,7 +954,7 @@
             silhouettePixels: silhouetteCache?.pixelCount || 0
           });
           // -1 means unavailable (batch route), not zero visible paths.
-          profiler?.gauge("render.visible-shadow-path-entries", visiblePathEntries ?? -1);
+          profiler?.gauge("render.visible-shadow-path-entries", visiblePathEntries);
           profiler?.gauge("render.shadow-output-entry-references", drawStats.outputEntryReferences || 0);
           profiler?.gauge("render.shadow-path-draw-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);

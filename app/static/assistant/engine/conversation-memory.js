@@ -959,6 +959,7 @@ function bindTaskPrompt(turn, act) {
   } = {}) {
     const eventId = globalThis.crypto?.randomUUID?.()
       || ("dialogue-event:" + Date.now().toString(16) + ":" + Math.random().toString(16).slice(2));
+    const turnReference = turn => turn?.id || (turn?.timestamp ? "turn:" + turn.timestamp : null);
     let actionTurn = null;
     let reactionTurn = null;
     const actionName = String(action?.action || "").trim();
@@ -992,12 +993,12 @@ function bindTaskPrompt(turn, act) {
         text: actionText || ("Выполнил действие интерфейса: " + actionName + "."),
         target: String(action.target || "assistant"),
         source: String(action.source || "assistant-widget"),
-        turnId: refId(actionTurn)
+        turnId: turnReference(actionTurn)
       } : null,
       reaction: reactionText ? {
-        text: reactionText, turnId: refId(reactionTurn)
+        text: reactionText, turnId: turnReference(reactionTurn)
       } : null,
-      dialogueTurnId: refId(reactionTurn) || refId(actionTurn),
+      dialogueTurnId: turnReference(reactionTurn) || turnReference(actionTurn),
       occurredAt: new Date().toISOString()
     };
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-dialogue-event", { detail }));

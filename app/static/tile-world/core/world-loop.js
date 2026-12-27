@@ -31,14 +31,17 @@
         previousFrameTime = 0;
         return;
       }
-      const delta = previousFrameTime
-        ? Math.min((timestamp - previousFrameTime) / 1000, 0.05)
+      // Simulation stays bounded; visual effects may expire in real time
+      // after a background-tab stall without replaying missed frames.
+      const effectDelta = previousFrameTime
+        ? Math.max(0, (timestamp - previousFrameTime) / 1000)
         : 0;
+      const delta = Math.min(effectDelta, 0.05);
       previousFrameTime = timestamp;
       const profiler = window.KnowcraftWorldProfiler;
       profiler?.frame(timestamp);
-      if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp));
-      else onFrame(delta, timestamp);
+      if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
+      else onFrame(delta, timestamp, effectDelta);
 
       const intervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
       if (intervalMs > 0) {

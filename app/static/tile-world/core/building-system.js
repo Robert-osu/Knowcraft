@@ -48,7 +48,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       visualOffsetX: 19 / 60,
       visualOffsetY: -0.5,
       // Reuse the shared sun-driven cast shadow; it falls opposite the light direction.
-      shadow: { opacity: 0.34, length: 0.42, flatten: 0.58, blur: 2.0, cropBottom: 0.12 },
+      shadow: { opacity: 0.34, length: 0.42, flatten: 0.58, blur: 2.0, cropBottom: 0.5 },
       // One vertical column of three animation frames.
       animation: { frames: 3, frameDurationMs: 1050 },
       // The full 4x4 terminal footprint remains walkable.
@@ -121,7 +121,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     maskContext.globalCompositeOperation = "source-in";
     maskContext.fillStyle = "#111820";
     maskContext.fillRect(0, 0, canvas.width, canvas.height);
-    const cropBottom = Math.max(0, Math.min(0.4, Number(definitions[id]?.shadow?.cropBottom) || 0));
+    const cropBottom = Math.max(0, Math.min(0.5, Number(definitions[id]?.shadow?.cropBottom) || 0));
     if (cropBottom > 0) {
       maskContext.clearRect(0, canvas.height * (1 - cropBottom), canvas.width, canvas.height * cropBottom);
     }

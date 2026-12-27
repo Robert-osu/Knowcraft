@@ -243,7 +243,7 @@
               targetContext.fillStyle = "#080d13";
               targetContext.beginPath();
               targetContext.ellipse(
-                centerX,
+                centerX - size * 0.22,
                 centerY + size * 0.43,
                 size * 0.42,
                 size * 0.14,

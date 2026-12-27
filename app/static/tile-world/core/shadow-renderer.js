@@ -609,10 +609,14 @@
         const top = Math.floor(worldTopTile / chunkSize);
         const right = Math.ceil(viewRightTile / chunkSize) - 1;
         const bottom = Math.ceil(viewBottomTile / chunkSize) - 1;
+        const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+        const lookupStartedAt = clock();
         const visible = scene.shadowOutputChunkScratch || (scene.shadowOutputChunkScratch = []);
         visible.length = 0;
+        let chunkCandidates = 0;
         for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
           for (let chunkX = left; chunkX <= right; chunkX += 1) {
+            chunkCandidates += 1;
             const chunk = index.get(chunkX + ":" + chunkY);
             if (!chunk?.entries?.length) continue;
             const bitmap = getShadowOutputChunk(scene, chunk, tileWidth, tileHeight, zoom,
@@ -645,6 +649,9 @@
             visible.push(bitmap);
           }
         }
+        stats.chunkLookupMs = (stats.chunkLookupMs || 0) + clock() - lookupStartedAt;
+        stats.chunkCandidates = chunkCandidates;
+        const chunkDrawStartedAt = clock();
         for (const bitmap of visible) {
           const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
           const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
@@ -660,8 +667,10 @@
           stats.targetPasses += 2;
           stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + 1;
         }
+        stats.chunkDrawMs = (stats.chunkDrawMs || 0) + clock() - chunkDrawStartedAt;
         // All visible chunks have now been drawn. Retain them only afterwards,
         // so LRU eviction cannot invalidate a canvas still needed this frame.
+        const chunkRetainStartedAt = clock();
         for (const bitmap of visible) {
           if (bitmap.cached !== false) continue;
           if (bitmapCache.retain(scene, "shadowOutputChunkCache", bitmap.cacheKey, bitmap)) {
@@ -671,6 +680,7 @@
             bitmap.canvas.height = 0;
           }
         }
+        stats.chunkRetainMs = (stats.chunkRetainMs || 0) + clock() - chunkRetainStartedAt;
         return true;
       }
 
@@ -718,40 +728,58 @@
           profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache?.pixelCount || 0);
           const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
           const pathDrawStartedAt = clock();
+          // The output-chunk renderer queries its own output-space index.
+          // Gather and sort source Path2D entries only on non-batched routes.
           const scratch = scene.shadowPathDrawScratch || (scene.shadowPathDrawScratch = []);
           scratch.length = 0;
-          const queryStartedAt = clock();
-          for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
-            for (let chunkX = left; chunkX <= right; chunkX += 1) {
-              const entries = pathChunks.get(chunkX + ":" + chunkY);
-              if (!entries) continue;
-              for (const entry of entries) scratch.push(entry);
+          if (!canBatchShadowTargets) {
+            const queryStartedAt = clock();
+            for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
+              for (let chunkX = left; chunkX <= right; chunkX += 1) {
+                const entries = pathChunks.get(chunkX + ":" + chunkY);
+                if (!entries) continue;
+                for (const entry of entries) scratch.push(entry);
+              }
             }
+            profiler?.record("render.rock-shadow-path-query", clock() - queryStartedAt, {
+              visiblePathEntries: scratch.length, visitedChunks: Math.max(0, right - left + 1) * Math.max(0, bottom - top + 1)
+            });
+            // Preserve cluster/chunk painter order for the compatibility renderer.
+            const sortStartedAt = clock();
+            scratch.sort((a, b) =>
+              a.clusterIndex - b.clusterIndex ||
+              a.chunkY - b.chunkY || a.chunkX - b.chunkX
+            );
+            profiler?.record("render.rock-shadow-path-sort", clock() - sortStartedAt, {
+              visiblePathEntries: scratch.length
+            });
           }
-          profiler?.record("render.rock-shadow-path-query", clock() - queryStartedAt, {
-            visiblePathEntries: scratch.length, visitedChunks: Math.max(0, right - left + 1) * Math.max(0, bottom - top + 1)
-          });
-          // Keep each cluster's pieces together, matching the former
-          // per-cluster compositing order while avoiding per-frame cell grouping.
-          const sortStartedAt = clock();
-          scratch.sort((a, b) =>
-            a.clusterIndex - b.clusterIndex ||
-            a.chunkY - b.chunkY || a.chunkX - b.chunkX
-          );
-          profiler?.record("render.rock-shadow-path-sort", clock() - sortStartedAt, {
-            visiblePathEntries: scratch.length
-          });
           const drawStats = {
             drawCalls: 0, targetPasses: 0, compositeCacheHits: 0,
             compositeCacheBuilds: 0, compositeBuildMs: 0, compositeCachePixels: 0
           };
           const compositeStartedAt = clock();
+          let visiblePathEntries = scratch.length;
           if (canBatchShadowTargets) {
             const chunked = drawVisibleShadowOutputChunks(context, shadowMaskContext,
               scene, pathChunks, tileWidth, tileHeight, zoom, worldX, worldY,
               width, height, offsetX, offsetY, drawStats);
+            profiler?.record("render.shadow-output-chunk-lookup-build",
+              drawStats.chunkLookupMs || 0, {
+                candidates: drawStats.chunkCandidates || 0,
+                cacheBuilds: drawStats.chunkCacheBuilds || 0,
+                cacheBuildMs: drawStats.chunkBuildMs || 0
+              });
+            profiler?.record("render.shadow-output-chunk-draw",
+              drawStats.chunkDrawMs || 0, {
+                chunksDrawn: drawStats.outputChunksDrawn || 0,
+                drawCalls: drawStats.drawCalls
+              });
+            profiler?.record("render.shadow-output-chunk-retain",
+              drawStats.chunkRetainMs || 0, { cacheBuilds: drawStats.chunkCacheBuilds || 0 });
             if (!chunked) {
             const fallbackEntries = scene.shadowOutputFallbackScratch || scratch;
+            visiblePathEntries = fallbackEntries.length;
             // Compatibility path: if an output chunk cannot be allocated,
             // retain the viewport batch renderer and its direct-geometry fallback.
             // Accumulate in painter order on a viewport-sized surface. The
@@ -772,7 +800,7 @@
                 // An empty visible set must be a true no-op. In particular, do
                 // not clear and blit a full-viewport transparent canvas twice
                 // when the prepared scene has no shadow path entries.
-                if (scratch.length > 0) {
+                if (fallbackEntries.length > 0) {
                   batchContext.setTransform(1, 0, 0, 1, 0, 0);
                   batchContext.globalAlpha = 1;
                   batchContext.globalCompositeOperation = "source-over";
@@ -836,7 +864,7 @@
             }
           }
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
-            visiblePathEntries: scratch.length, drawCalls: drawStats.drawCalls,
+            visiblePathEntries, drawCalls: drawStats.drawCalls,
             targetPasses: drawStats.targetPasses,
             compositeCacheHits: drawStats.compositeCacheHits,
             compositeCacheBuilds: drawStats.compositeCacheBuilds,
@@ -850,7 +878,7 @@
           });
           profiler?.record("render.rock-shadow-path-draw", clock() - pathDrawStartedAt, {
             mode: "Path2D",
-            visiblePathEntries: scratch.length,
+            visiblePathEntries,
             pathChunks: pathChunks.size,
             drawCalls: drawStats.drawCalls,
             targetPasses: drawStats.targetPasses,
@@ -862,7 +890,7 @@
             silhouetteBitmaps: silhouetteCache?.bitmaps?.length || 0,
             silhouettePixels: silhouetteCache?.pixelCount || 0
           });
-          profiler?.gauge("render.visible-shadow-path-entries", scratch.length);
+          profiler?.gauge("render.visible-shadow-path-entries", visiblePathEntries);
           profiler?.gauge("render.shadow-path-draw-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
           profiler?.gauge("render.shadow-composite-cache-hits", drawStats.compositeCacheHits);

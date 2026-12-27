@@ -194,58 +194,215 @@
         stats.targetPasses += 1;
       }
 
-      function drawShadowPath(context, frontContext, maskContext, entry,
+      function createShadowCanvas(width, height) {
+        if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(width, height);
+        if (typeof document !== "undefined") {
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          return canvas;
+        }
+        return null;
+      }
+
+      function getShadowComposite(scene, entry, silhouette, tileWidth, tileHeight,
+        zoom, splitDepth, frontContext, direction, stats) {
+        const baseTileWidth = tileWidth / zoom;
+        const baseTileHeight = tileHeight / zoom;
+        const hasDepthSplit = splitDepth !== null && frontContext;
+        const steps = [];
+        let minOffsetX = Infinity;
+        let minOffsetY = Infinity;
+        let maxOffsetX = -Infinity;
+        let maxOffsetY = -Infinity;
+        let splitKey = "";
+
+        for (let step = 8; step >= 1; step -= 1) {
+          const offsetX = direction.x * (entry.elevation * 0.72 + step * baseTileWidth * 0.17);
+          const offsetY = direction.y * (entry.elevation * 0.42 + step * baseTileHeight * 0.17);
+          const shadowDepth =
+            (entry.maxY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom +
+            direction.y * (entry.elevation * zoom * 0.42 + step * tileHeight * 0.17);
+          const isFront = Boolean(hasDepthSplit && shadowDepth > splitDepth);
+          steps.push({ step, offsetX, offsetY, isFront });
+          splitKey += isFront ? "1" : "0";
+          minOffsetX = Math.min(minOffsetX, offsetX);
+          minOffsetY = Math.min(minOffsetY, offsetY);
+          maxOffsetX = Math.max(maxOffsetX, offsetX);
+          maxOffsetY = Math.max(maxOffsetY, offsetY);
+        }
+
+        const cacheKey = [
+          "shadow-composite-v1",
+          lighting.sunAngleDegrees,
+          baseTileWidth.toFixed(3),
+          baseTileHeight.toFixed(3),
+          zoom.toFixed(3),
+          entry.chunkX,
+          entry.chunkY,
+          entry.clusterIndex,
+          entry.rowY,
+          splitKey
+        ].join(":");
+        if (!scene.shadowCompositeCache) scene.shadowCompositeCache = new Map();
+        const cached = scene.shadowCompositeCache.get(cacheKey);
+        if (cached) {
+          bitmapCache.touch(cached);
+          stats.compositeCacheHits += 1;
+          return cached;
+        }
+
+        const buildStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const pixelWidth = Math.max(1, Math.ceil(
+          entry.cellWidth * baseTileWidth + maxOffsetX - minOffsetX
+        ));
+        const pixelHeight = Math.max(1, Math.ceil(
+          baseTileHeight + maxOffsetY - minOffsetY
+        ));
+        if (pixelWidth * pixelHeight > 4000000) return null;
+
+        const createLayer = () => {
+          const canvas = createShadowCanvas(pixelWidth, pixelHeight);
+          if (!canvas) return null;
+          const context = canvas.getContext("2d");
+          if (!context) {
+            canvas.width = 0;
+            canvas.height = 0;
+            return null;
+          }
+          return { canvas, context, pixelWidth, pixelHeight };
+        };
+        const allLayer = createLayer();
+        const backLayer = createLayer();
+        const hasFrontSteps = steps.some(item => item.isFront);
+        const hasBackSteps = steps.some(item => !item.isFront);
+        const frontLayer = hasFrontSteps ? createLayer() : null;
+        if (!allLayer || !backLayer || (hasFrontSteps && !frontLayer)) {
+          for (const layer of [allLayer, backLayer, frontLayer]) {
+            if (layer?.canvas) {
+              layer.canvas.width = 0;
+              layer.canvas.height = 0;
+            }
+          }
+          return null;
+        }
+
+        for (const stepInfo of steps) {
+          const { step, offsetX, offsetY, isFront } = stepInfo;
+          const drawInto = layer => {
+            if (!layer) return;
+            layer.context.globalAlpha = 0.025 + (9 - step) * 0.012;
+            layer.context.drawImage(
+              silhouette.canvas,
+              offsetX - minOffsetX,
+              offsetY - minOffsetY,
+              entry.cellWidth * baseTileWidth,
+              baseTileHeight
+            );
+          };
+          drawInto(allLayer);
+          drawInto(isFront ? frontLayer : backLayer);
+        }
+
+        const bitmaps = [allLayer, backLayer, frontLayer].filter(Boolean);
+        const pixelCount = bitmaps.reduce((sum, layer) =>
+          sum + layer.pixelWidth * layer.pixelHeight, 0);
+        const composite = {
+          bitmaps,
+          pixelCount,
+          all: allLayer.canvas,
+          back: hasBackSteps ? backLayer.canvas : null,
+          front: frontLayer?.canvas || null,
+          minOffsetX,
+          minOffsetY
+        };
+        if (!bitmapCache.retain(scene, "shadowCompositeCache", cacheKey, composite)) {
+          for (const layer of bitmaps) {
+            layer.canvas.width = 0;
+            layer.canvas.height = 0;
+          }
+          return null;
+        }
+        stats.compositeCacheBuilds += 1;
+        stats.compositeBuildMs +=
+          (typeof performance !== "undefined" ? performance.now() : Date.now()) - buildStartedAt;
+        return composite;
+      }
+
+      function drawShadowPath(context, frontContext, maskContext, scene, entry,
         tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, stats) {
         if (!entry || entry.elevation <= 0) return;
         const direction = lighting.getShadowDirection();
         const bitmap = entry.shadowSilhouette;
-        if (!bitmap?.canvas || bitmap.canvas.width <= 0 || bitmap.canvas.height <= 0) {
-          const hasSplitLayer = splitDepth !== null && frontContext && frontContext !== context;
-          const backLayer = maskContext === context ? "all" : "back";
-          drawShadowPathTarget(context, entry, tileWidth, tileHeight, zoom,
-            worldX, worldY, offsetX, offsetY, direction, splitDepth, backLayer, stats);
-          if (hasSplitLayer) {
-            const frontLayer = maskContext === frontContext ? "all" : "front";
-            drawShadowPathTarget(frontContext, entry, tileWidth, tileHeight, zoom,
-              worldX, worldY, offsetX, offsetY, direction, splitDepth, frontLayer, stats);
+        if (bitmap?.canvas && bitmap.canvas.width > 0 && bitmap.canvas.height > 0) {
+          const hasDepthSplit = splitDepth !== null && frontContext && frontContext !== context;
+          const hasSeparateMask = maskContext &&
+            maskContext !== context && maskContext !== frontContext;
+          if (!maskContext || hasSeparateMask) {
+            const composite = getShadowComposite(scene, entry, bitmap, tileWidth, tileHeight,
+              zoom, hasDepthSplit ? splitDepth : null, hasDepthSplit ? frontContext : null,
+              direction, stats);
+            if (composite) {
+              const baseTileWidth = tileWidth / zoom;
+              const baseTileHeight = tileHeight / zoom;
+              const worldScreenX = (entry.minX * baseTileWidth - worldX) * zoom + offsetX;
+              const worldScreenY = (entry.rowY * baseTileHeight - worldY) * zoom + offsetY;
+              const drawLayer = (target, canvas) => {
+                if (!target || !canvas || canvas.width <= 0 || canvas.height <= 0) return;
+                target.drawImage(canvas,
+                  worldScreenX + composite.minOffsetX * zoom,
+                  worldScreenY + composite.minOffsetY * zoom,
+                  canvas.width * zoom, canvas.height * zoom);
+                stats.drawCalls += 1;
+                stats.targetPasses += 1;
+              };
+              drawLayer(context, composite.back);
+              if (hasDepthSplit) drawLayer(frontContext, composite.front);
+              if (hasSeparateMask) drawLayer(maskContext, composite.all);
+              return;
+            }
           }
-          if (maskContext && maskContext !== context && maskContext !== frontContext) {
-            drawShadowPathTarget(maskContext, entry, tileWidth, tileHeight, zoom,
-              worldX, worldY, offsetX, offsetY, direction, null, "all", stats);
-          }
-          return;
         }
 
-        const baseTileWidth = tileWidth / zoom;
-        const baseTileHeight = tileHeight / zoom;
-        const worldScreenX = (entry.minX * baseTileWidth - worldX) * zoom + offsetX;
-        const worldScreenY = (entry.rowY * baseTileHeight - worldY) * zoom + offsetY;
-        const drawStep = (target, step) => {
+        // Compatibility path for missing silhouettes, unavailable offscreen
+        // canvases, and shared mask/scene targets.
+        const drawShadowPathTarget = (target, targetLayer) => {
           if (!target) return;
-          const alpha = 0.025 + (9 - step) * 0.012;
-          target.globalAlpha = alpha;
-          target.drawImage(bitmap.canvas,
-            worldScreenX + direction.x * (entry.elevation * zoom * 0.72 + step * tileWidth * 0.17),
-            worldScreenY + direction.y * (entry.elevation * zoom * 0.42 + step * tileHeight * 0.17),
-            entry.cellWidth * tileWidth, tileHeight);
-          stats.drawCalls += 1;
+          const elevation = entry.elevation;
+          target.save();
+          target.scale(tileWidth, tileHeight);
+          target.translate(
+            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + 8 * tileWidth * 0.17)) / tileWidth,
+            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + 8 * tileHeight * 0.17)) / tileHeight
+          );
+          target.fillStyle = "#171a20";
+          for (let step = 8; step >= 1; step -= 1) {
+            const shadowDepth =
+              (entry.maxY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom +
+              direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
+            const stepIsFront = splitDepth !== null && shadowDepth > splitDepth;
+            const includeStep = targetLayer === "all" || splitDepth === null ||
+              (targetLayer === "front" ? stepIsFront : !stepIsFront);
+            if (includeStep) {
+              target.globalAlpha = 0.025 + (9 - step) * 0.012;
+              target.fill(entry.path);
+              stats.drawCalls += 1;
+            }
+            if (step > 1) target.translate(-direction.x * 0.17, -direction.y * 0.17);
+          }
+          target.restore();
           stats.targetPasses += 1;
         };
 
         const hasSplitLayer = splitDepth !== null && frontContext && frontContext !== context;
-        for (let step = 8; step >= 1; step -= 1) {
-          const shadowDepth =
-            (entry.maxY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom +
-            direction.y * (entry.elevation * zoom * 0.42 + step * tileHeight * 0.17);
-          const target = hasSplitLayer && shadowDepth > splitDepth ? frontContext : context;
-          target.save();
-          drawStep(target, step);
-          target.restore();
-          if (maskContext && maskContext !== target) {
-            maskContext.save();
-            drawStep(maskContext, step);
-            maskContext.restore();
-          }
+        const backLayer = maskContext === context ? "all" : "back";
+        drawShadowPathTarget(context, backLayer);
+        if (hasSplitLayer) {
+          const frontLayer = maskContext === frontContext ? "all" : "front";
+          drawShadowPathTarget(frontContext, frontLayer);
+        }
+        if (maskContext && maskContext !== context && maskContext !== frontContext) {
+          drawShadowPathTarget(maskContext, "all");
         }
       }
 
@@ -309,10 +466,13 @@
           profiler?.record("render.rock-shadow-path-sort", clock() - sortStartedAt, {
             visiblePathEntries: scratch.length
           });
-          const drawStats = { drawCalls: 0, targetPasses: 0 };
+          const drawStats = {
+            drawCalls: 0, targetPasses: 0, compositeCacheHits: 0,
+            compositeCacheBuilds: 0, compositeBuildMs: 0
+          };
           const compositeStartedAt = clock();
           for (const entry of scratch) {
-            drawShadowPath(context, frontContext, shadowMaskContext, entry,
+            drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
               tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
           }
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
@@ -325,6 +485,11 @@
           profiler?.gauge("render.visible-shadow-path-entries", scratch.length);
           profiler?.gauge("render.shadow-path-draw-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
+          profiler?.gauge("render.shadow-composite-cache-hits", drawStats.compositeCacheHits);
+          profiler?.gauge("render.shadow-composite-cache-builds", drawStats.compositeCacheBuilds);
+          profiler?.record("render.shadow-composite-cache-build", drawStats.compositeBuildMs, {
+            builds: drawStats.compositeCacheBuilds, hits: drawStats.compositeCacheHits
+          });
           profiler?.gauge("render.shadow-path-chunks", pathChunks.size);
           return;
         }

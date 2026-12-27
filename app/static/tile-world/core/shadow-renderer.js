@@ -158,6 +158,8 @@
           for (const entries of pathChunks.values()) {
             for (const entry of entries) entry.shadowSilhouette = null;
           }
+          // Avoid rebuilding and rejecting the same over-budget cache every frame.
+          scene.shadowBitmapCache.set(cacheKey, { bitmaps: [], pixelCount: 0, disabled: true });
           return null;
         }
         return cached;

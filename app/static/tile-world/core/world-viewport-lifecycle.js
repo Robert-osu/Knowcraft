@@ -111,8 +111,11 @@
           console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
         }
         assistantGreetingPendingSpeech = true;
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-initial-greeting", {
+          detail: { text: greeting, trigger: "first-user-interaction", delayMs: 2000, assistantReady: assistantInteractionReady }
+        }));
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-          detail: { text: greeting, deferVisibleUntilSpeech: true }
+          detail: { text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting" }
         }));
       }, 2000);
     }

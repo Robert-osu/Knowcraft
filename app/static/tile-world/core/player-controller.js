@@ -111,10 +111,7 @@
     function handleKeyUp(event) {
       const key = movementKey(event);
       if (!key) return false;
-      // Ignore orphan keyup events. A key that was never accepted on keydown
-      // must not trigger release alignment in the default (south) direction.
-      const wasPressed = state.pressedKeys.delete(key);
-      if (!wasPressed) return false;
+      state.pressedKeys.delete(key);
       if (!state.pressedKeys.size) {
         state.collisionBlockedDirection = null;
         // A tap is a complete movement command: finish at the center of the

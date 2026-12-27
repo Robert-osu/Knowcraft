@@ -140,6 +140,7 @@
             String(a.id).localeCompare(String(b.id))
           );
 
+      const queueEnqueueStartedAt = profiler?.enabled ? performance.now() : 0;
       renderQueue.clear();
       // Keep the trail in the same painter sequence: it follows the world
       // surface at the player's feet, but remains underneath the robot sprite.
@@ -260,6 +261,13 @@
           }
         });
       }
+      if (profiler?.enabled) profiler.record("render.scene-queue-enqueue",
+        performance.now() - queueEnqueueStartedAt, {
+          obstacleCommands: obstacleCommands.length,
+          buildingCommands: buildingCommands.length,
+          characters: orderedCharacters.length,
+          totalCommands: renderQueue.size
+        });
       if (profiler?.enabled) profiler.measure("render.scene-queue-flush", () => renderQueue.flush(context));
       else renderQueue.flush(context);
       state.worldEffectsRenderer.drawScan(

@@ -305,11 +305,15 @@
       const splitDepth = depthSplit ? (Number(depthSplit.splitY) || 0) : null;
       // Split rock shadows at the player's depth just like the rock surfaces:
       // shadows from formations in front of the explorer must render above it.
-      shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
+      const shadowDiagnostics = shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height,
         offsetX, offsetY, splitDepth, shadowMaskContext);
       renderStats.shadowMs = clock() - shadowStartedAt;
-      profiler?.record("render.rock-shadows", renderStats.shadowMs, { clusters: clusters.length, shadowGroups: shadowGroups.length });
+      profiler?.record("render.rock-shadows", renderStats.shadowMs, {
+        clusters: clusters.length,
+        shadowGroups: shadowGroups.length,
+        ...(shadowDiagnostics || { mode: "unknown" })
+      });
       const drawableStartedAt = clock();
       // Draw rocks and props directly. Keep scene preparation and shadow handling
       // unchanged, but bypass the drawable bitmap cache entirely.
@@ -429,7 +433,16 @@
       profiler?.gauge("render.scene-drawables", drawables.length);
       if (frontContext !== context) frontContext.restore();
       context.restore();
-      profiler?.record("render.tile-obstacles-total", clock() - profileStartedAt);
+      profiler?.record("render.tile-obstacles-total", clock() - profileStartedAt, {
+        sceneCacheHit: Boolean(renderStats.cacheHit),
+        clusters: clusters.length,
+        shadowGroups: shadowGroups.length,
+        drawables: visibleDrawables.length,
+        visibleProps,
+        visibleRockFragments,
+        visibleRockCells,
+        shadowMode: shadowDiagnostics?.mode || "unknown"
+      });
       return { startX, startY, endX, endY, stats: renderStats };
     }
     return Object.freeze({ render });

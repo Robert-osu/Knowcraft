@@ -10,7 +10,7 @@
   let speech = null;
   const pendingSpeechClosures = new Map();
 
-  function startSpeechActivity(text, purpose = "assistant-response", dialogueTurnId = null) {
+  function startSpeechActivity(text, purpose = "assistant-response", dialogueTurnId = null, dialogueEventId = null) {
     const awareness = window.KnowcraftAssistant?.agentAwareness;
     const session = { id: null, promise: null, terminal: false, terminalPending: false, terminalPromise: null, milestone: 0 };
     if (!awareness?.startActivity) return session;
@@ -20,6 +20,7 @@
       goal: "Озвучить сформированный ответ Комплекса.",
       context: { text_length: String(text ?? "").trim().length, purpose,
         dialogue_turn_id: dialogueTurnId || null,
+        dialogue_event_id: dialogueEventId || null,
         dialogue_activity_id: window.KnowcraftAssistant?.conversationMemory?.getCurrentActivityId?.() || null },
       provenance: { channel: "dialogue", source_type: "assistant-speech" }
     }).then(activity => { session.id = activity.id; return activity.id; })
@@ -72,7 +73,8 @@
 
   function dispatch(name, detail = {}) {
     const session = speech;
-    const eventDetail = { ...detail, purpose: session?.purpose || "assistant-response", text: session?.text || "" };
+    const eventDetail = { ...detail, purpose: session?.purpose || "assistant-response",
+      text: session?.text || "", dialogueEventId: session?.dialogueEventId || null };
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail: eventDetail }));
     if (name === "start") recordSpeechActivity(session, "playback-started", { status: "running" });
     else if (name === "progress" && session) {
@@ -141,15 +143,17 @@
     }
     stop();
     const current = sequence;
-    speech = startSpeechActivity(normalizedText, options.purpose || "assistant-response", options.dialogueTurnId || null);
+    speech = startSpeechActivity(normalizedText, options.purpose || "assistant-response",
+      options.dialogueTurnId || null, options.dialogueEventId || null);
     speech.text = normalizedText;
+    speech.dialogueEventId = options.dialogueEventId || null;
     speech.purpose = options.purpose || "assistant-response";
     const controller = new AbortController();
     activeController = controller;
     try {
       if (["initial-greeting", "system-dialogue"].includes(speech.purpose)) {
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", {
-          detail: { purpose: speech.purpose, textLength: normalizedText.length }
+          detail: { purpose: speech.purpose, textLength: normalizedText.length, dialogueEventId: speech.dialogueEventId || null }
         }));
       }
       // Activity persistence is telemetry: it must never delay or block audio synthesis.
@@ -185,7 +189,7 @@
       const blob = await response.blob();
       if (["initial-greeting", "system-dialogue"].includes(speech?.purpose)) {
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", {
-          detail: { purpose: speech.purpose, audioBytes: blob.size }
+          detail: { purpose: speech.purpose, audioBytes: blob.size, dialogueEventId: speech.dialogueEventId || null }
         }));
       }
       if (!blob.size) throw new Error("Сервер вернул пустое аудио.");
@@ -235,7 +239,8 @@
     if (typeof event.detail?.text === "string") speak(event.detail.text, {
       purpose: ["initial-greeting", "system-dialogue"].includes(event.detail?.diagnosticType)
         ? event.detail.diagnosticType : "assistant-response",
-      dialogueTurnId: event.detail?.dialogueTurnId || null
+      dialogueTurnId: event.detail?.dialogueTurnId || null,
+      dialogueEventId: event.detail?.dialogueEventId || null
     });
   });
 })();

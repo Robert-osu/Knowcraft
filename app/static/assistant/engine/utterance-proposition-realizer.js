@@ -216,6 +216,56 @@
         return result.ok ? result.realization : null;
       }
     
+      async function buildTypedVerbPhrase(spec, path = "root") {
+        if (!spec?.verb?.lemma) return { ok: false, stage: "verb-lookup", reason: "nested-verb-spec-missing", path };
+        const verb = await grammar.getVerb(spec.verb.lemma);
+        if (!verb) return { ok: false, stage: "verb-lookup", reason: "verb-not-found-in-grammar", path, lemma: spec.verb.lemma };
+        const frames = Array.isArray(verb.complements) ? verb.complements : [];
+        const supplied = Array.isArray(spec.complements) ? spec.complements
+          : spec.object ? [spec.object] : [];
+        if (frames.length !== supplied.length || frames.length > 2) {
+          return { ok: false, stage: "valency", reason: "complement-frame-mismatch", path,
+            frameCount: frames.length, suppliedCount: supplied.length,
+            frames: frames.map(frame => ({ category: frame.category || "NP", role: frame.role || null })) };
+        }
+        const realizedComplements = [];
+        for (let index = 0; index < frames.length; index += 1) {
+          const frame = frames[index], item = supplied[index];
+          if (!item) return { ok: false, stage: "complement-validation", reason: "required-complement-missing", path, index };
+          if (item.role && frame.role && item.role !== frame.role) {
+            return { ok: false, stage: "complement-validation", reason: "complement-role-mismatch", path, index, suppliedRole: item.role, expectedRole: frame.role };
+          }
+          if (frame.category === "VP") {
+            const nestedSpec = item.proposition || item.value?.proposition || item.value;
+            const nested = await buildTypedVerbPhrase(nestedSpec, path + ".complements[" + index + "]");
+            if (!nested.ok) return nested;
+            realizedComplements.push(nested.vp);
+            continue;
+          }
+          if (frame.category !== "NP" && frame.category != null) {
+            return { ok: false, stage: "complement-validation", reason: "unsupported-complement-category", path, index, category: frame.category };
+          }
+          const raw = Object.prototype.hasOwnProperty.call(item, "value") ? item.value : item;
+          const value = typeof raw === "string" ? { name: raw } : raw;
+          const grammaticalCase = frame.case || "accusative";
+          root.__lastConceptRealizationTrace = null;
+          const np = await realizeConcept(value, grammaticalCase);
+          const trace = root.__lastConceptRealizationTrace || null;
+          if (!np) return { ok: false, stage: "complement-realization", reason: "complement-concept-not-realized", path, index, role: frame.role || null, grammaticalCase, value, conceptTrace: trace };
+          realizedComplements.push(np);
+          root.__lastTypedComplementRealizations.push({ path, category: "NP", input: value, grammaticalCase, realization: trace });
+        }
+        const features = spec.features || {};
+        const vp = grammar.mkVP(verb, realizedComplements, {
+          tense: features.tense || "present",
+          mood: features.mood || "indicative",
+          polarity: features.polarity || "positive",
+          adverbials: spec.adverbials || []
+        });
+        if (!vp) return { ok: false, stage: "sentence-structure", reason: "typed-vp-construction-failed", path, lemma: spec.verb.lemma };
+        return { ok: true, vp, verb, frames };
+      }
+
       async function realizeProposition(proposition, plan = null) {
         // Source text is evidence/quotation material, not ordinary proposition
         // realization. Explicit quotation must use its separate response route.
@@ -469,54 +519,24 @@
         }
         if (!grammar || !syntax || !proposition.verb?.lemma || !proposition.subject) return fail("dependencies", "missing-grammar-syntax-verb-or-subject", { grammarAvailable: Boolean(grammar), syntaxAvailable: Boolean(syntax), hasVerb: Boolean(proposition.verb?.lemma), hasSubject: Boolean(proposition.subject) });
     
-        const verb = await grammar.getVerb(proposition.verb.lemma);
-        if (!verb) return fail("verb-lookup", "verb-not-found-in-grammar", { lemma: proposition.verb.lemma });
-        const frames = Array.isArray(verb.complements) ? verb.complements : [];
-        const suppliedComplements = Array.isArray(proposition.complements)
-          ? proposition.complements
-          : proposition.object
-            ? [proposition.object]
-            : [];
-        // The current typed realizer supports zero, one or two nominal complements.
-        // The syntax generator attaches a valency frame's preposition to its NP;
-        // verbal/clausal complements still require dedicated typed phrase builders.
-        if (suppliedComplements.length !== frames.length || frames.length > 2
-          || frames.some(frame => frame.category && frame.category !== "NP")) return fail("valency", "complement-frame-mismatch", { frameCount: frames.length, suppliedCount: suppliedComplements.length, frames: frames.map(frame => ({ role: frame.role || null, case: frame.case || null, category: frame.category || "NP" })) });
-    
+        root.__lastTypedComplementRealizations = [];
+        const builtPhrase = await buildTypedVerbPhrase({
+          verb: proposition.verb,
+          complements: suppliedComplements,
+          object: proposition.object,
+          features: proposition.features,
+          adverbials: proposition.adverbials
+        });
+        if (!builtPhrase.ok) return fail(builtPhrase.stage, builtPhrase.reason, builtPhrase);
+        const verb = builtPhrase.verb;
+        const frames = builtPhrase.frames;
         const subjectAgreement = proposition.subject.agreement || {};
         const subject = await realizeConcept(
           proposition.subject,
           proposition.subject.grammaticalCase || "nominative"
         );
         if (!subject) return fail("subject-realization", "subject-concept-not-realized", { subject: proposition.subject });
-    
-        root.__lastTypedComplementRealizations = [];
-        const complements = [];
-        for (let index = 0; index < frames.length; index++) {
-          const frame = frames[index];
-          const supplied = suppliedComplements[index];
-          if (!supplied) return fail("complement-validation", "required-complement-missing", { index, role: frame.role || null });
-          const suppliedRole = supplied.role || null;
-          if (suppliedRole && frame.role && suppliedRole !== frame.role) return fail("complement-validation", "complement-role-mismatch", { index, suppliedRole, expectedRole: frame.role });
-          const hasWrappedValue = Object.prototype.hasOwnProperty.call(supplied, "value");
-          const rawValue = hasWrappedValue ? supplied.value : supplied;
-          const value = typeof rawValue === "string" ? { name: rawValue } : rawValue;
-          const grammaticalCase = frame.case || "accusative";
-          root.__lastConceptRealizationTrace = null;
-          const complement = await realizeConcept(value, grammaticalCase);
-          const conceptRealization = root.__lastConceptRealizationTrace || null;
-          if (!complement) return fail("complement-realization", "complement-concept-not-realized", { index, role: frame.role || null, grammaticalCase, value, conceptTrace: conceptRealization });
-          complements.push(complement);
-          if (!Array.isArray(root.__lastTypedComplementRealizations)) {
-            root.__lastTypedComplementRealizations = [];
-          }
-          root.__lastTypedComplementRealizations.push({
-            input: value,
-            grammaticalCase,
-            realization: conceptRealization
-          });
-        }
-    
+        const complements = builtPhrase.vp.complements || [];
         const features = proposition.features || {};
         const vp = grammar.mkVP(verb, complements, {
           tense: features.tense || "present",

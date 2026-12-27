@@ -1,7 +1,7 @@
 ((root, factory) => {
   const api = factory(root);
   const profiler = api.create({
-    enabled: new URLSearchParams(root.location?.search || "").get("perf") === "1"
+    enabled: true
   });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) {
@@ -22,6 +22,7 @@
     const counters = new Map();
     const gauges = new Map();
     let panel = null;
+    let panelVisible = true;
     let refreshTimer = 0;
     let observer = null;
     let lastFrameAt = 0;
@@ -166,7 +167,7 @@
     }
 
     function renderPanel() {
-      if (!panel || !enabled) return;
+      if (!panel || !enabled || !panelVisible) return;
       const snapshot = getSnapshot();
       const rows = snapshot.rows.map(row =>
         '<tr><td>' + escapeHtml(row.name) + '</td><td>' + format(row.totalMs) +
@@ -204,7 +205,7 @@
       if (panel || !root.document?.body) return;
       panel = root.document.createElement("section");
       panel.id = "knowcraft-world-profiler";
-      panel.style.cssText = "position:fixed;z-index:2147483000;top:12px;right:12px;width:min(760px,calc(100vw - 24px));max-height:65vh;overflow:auto;padding:12px;background:rgba(0,8,20,.96);border:1px solid #00eaff;border-radius:8px;color:#d9faff;font:12px/1.45 ui-monospace,monospace;box-shadow:0 0 18px rgba(0,234,255,.16)";
+      panel.style.cssText = "position:fixed;z-index:2147483000;top:12px;right:12px;width:min(760px,calc(100vw - 24px));max-height:65vh;overflow:auto;padding:12px;background:rgba(0,8,20,.96);border:1px solid #00eaff;border-radius:8px;color:#d9faff;font:12px/1.45 ui-monospace,monospace;box-shadow:0 0 18px rgba(0,234,255,.16);display:" + (panelVisible ? "block" : "none");
       const style = root.document.createElement("style");
       style.textContent = "#knowcraft-world-profiler .kw-prof-head,#knowcraft-world-profiler .kw-prof-actions{display:flex;justify-content:space-between;gap:12px;align-items:center}#knowcraft-world-profiler .kw-prof-summary{margin:8px 0;color:#8cefff}#knowcraft-world-profiler table{width:100%;border-collapse:collapse}#knowcraft-world-profiler th,#knowcraft-world-profiler td{padding:4px 6px;text-align:right;border-bottom:1px solid rgba(140,239,255,.15)}#knowcraft-world-profiler th:first-child,#knowcraft-world-profiler td:first-child{text-align:left}#knowcraft-world-profiler .kw-prof-counters{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;color:#a9cbd2}#knowcraft-world-profiler button{background:#062333;color:#c9faff;border:1px solid #168aa0;border-radius:5px;padding:5px 9px;cursor:pointer}";
       root.document.head.append(style);
@@ -215,6 +216,7 @@
     function enable() {
       if (enabled) return;
       enabled = true;
+      panelVisible = true;
       lastFrameAt = 0;
       ensurePanel();
       notifyStateChange();
@@ -235,6 +237,7 @@
 
     function disable() {
       enabled = false;
+      panelVisible = false;
       notifyStateChange();
       if (refreshTimer) root.clearInterval(refreshTimer);
       refreshTimer = 0;
@@ -245,7 +248,18 @@
       lastFrameAt = 0;
     }
 
-    function toggle() { if (enabled) disable(); else enable(); }
+    function toggle() {
+      panelVisible = !panelVisible;
+      if (panelVisible) {
+        if (!enabled) enable();
+        ensurePanel();
+        if (panel) panel.style.display = "block";
+        renderPanel();
+      } else if (panel) {
+        panel.style.display = "none";
+      }
+      notifyStateChange();
+    }
 
     function reset() {
       metrics.clear();

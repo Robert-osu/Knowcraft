@@ -304,15 +304,20 @@
       ensurePanel();
       notifyStateChange();
       if (typeof root.PerformanceObserver === "function") {
-        try {
-          observer = new root.PerformanceObserver(list => {
-            for (const entry of list.getEntries()) {
-              longTasks.push({ at: now(), duration: entry.duration });
-            }
-            prune();
-          });
-          observer.observe({ entryTypes: ["longtask"] });
-        } catch (_) { observer = null; }
+        const supportedEntryTypes = root.PerformanceObserver.supportedEntryTypes;
+        const supportsLongTask = Array.isArray(supportedEntryTypes) &&
+          supportedEntryTypes.includes("longtask");
+        if (supportsLongTask) {
+          try {
+            observer = new root.PerformanceObserver(list => {
+              for (const entry of list.getEntries()) {
+                longTasks.push({ at: now(), duration: entry.duration });
+              }
+              prune();
+            });
+            observer.observe({ entryTypes: ["longtask"] });
+          } catch (_) { observer = null; }
+        }
       }
       refreshTimer = root.setInterval(renderPanel, 500);
       renderPanel();

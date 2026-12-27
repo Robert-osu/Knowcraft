@@ -120,10 +120,21 @@
       return Boolean(state.buffer && state.bounds);
     }
 
-    function draw(context, state, worldLeft, worldTop) {
+    function draw(context, state, worldLeft, worldTop, viewWidth, viewHeight) {
       if (!context || !state.buffer || !state.bounds) return false;
-      context.drawImage(state.buffer, state.bounds.left - worldLeft, state.bounds.top - worldTop,
-        state.bounds.width, state.bounds.height);
+      const bounds = state.bounds;
+      // Crop in buffer pixels, then map the intersection back to world units.
+      // The buffer may have a fractional raster scale and rounded dimensions.
+      const left = Math.max(worldLeft, bounds.left);
+      const top = Math.max(worldTop, bounds.top);
+      const right = Math.min(worldLeft + viewWidth, bounds.left + bounds.width);
+      const bottom = Math.min(worldTop + viewHeight, bounds.top + bounds.height);
+      if (!(right > left && bottom > top)) return false;
+      const scale = state.scale;
+      context.drawImage(state.buffer,
+        (left - bounds.left) * scale, (top - bounds.top) * scale,
+        (right - left) * scale, (bottom - top) * scale,
+        left - worldLeft, top - worldTop, right - left, bottom - top);
       return true;
     }
 

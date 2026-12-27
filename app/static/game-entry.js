@@ -96,9 +96,12 @@
 
       const assistantScripts = moduleRegistry.getLoadPlan();
       let loadedModuleCount = 0;
+      setLoadingState(82, "Подготовка Комплекса");
       for (const src of assistantScripts) {
         await loadScript(src);
         loadedModuleCount += 1;
+        const moduleProgress = 82 + (loadedModuleCount / Math.max(1, assistantScripts.length)) * 10;
+        setLoadingState(moduleProgress, "Подключение модулей Комплекса · " + loadedModuleCount + "/" + assistantScripts.length);
         if (loadedModuleCount % 3 === 0 && window.KnowcraftAssistant?.workScheduler) {
           await window.KnowcraftAssistant.workScheduler.yield({ minimumDelay: 12 });
         }
@@ -128,6 +131,7 @@
       }
       const assistant = window.KnowcraftAssistant;
       const warmupPhase = loadingTiming.begin("Подготовка Комплекса к первому сообщению");
+      setLoadingState(93, "Подготовка памяти и языковой модели");
       // These operations used to start lazily during the first user message.
       // Complete their one-time work while the chat input remains disabled.
       await Promise.all([
@@ -138,6 +142,7 @@
 
       // Warm optional knowledge/search resources as part of startup too. A
       // missing optional knowledge endpoint must not make dialogue unusable.
+      setLoadingState(96, "Подключение знаний и семантического поиска");
       const optionalWarmups = await Promise.allSettled([
         assistant.loadGameOntology?.(),
         assistant.loadRelationSemantics?.(),
@@ -157,6 +162,7 @@
         detail: { ready: true }
       }));
       console.info("[Knowcraft assistant] Background initialization complete.");
+      return true;
     } catch (error) {
       // Assistant startup must never hold the playable world behind its loader.
       console.error("[Knowcraft assistant] Background initialization failed:", error);
@@ -164,6 +170,7 @@
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-initialization-error", {
         detail: { message: window.KnowcraftAssistantInitializationError }
       }));
+      return false;
     }
   }
 
@@ -249,7 +256,9 @@
 
   window.addEventListener("knowcraft:world-loading-progress", event => {
     const detail = event.detail || {};
-    setLoadingState(detail.progress, detail.label);
+    const worldProgress = Math.max(0, Math.min(100, Number(detail.progress) || 0));
+    // Reserve the final fifth of the bar for the assistant's real startup work.
+    setLoadingState(22 + worldProgress * 0.58, detail.label);
   });
 
   async function start() {
@@ -277,15 +286,22 @@
       await window.KnowcraftWorldReady;
       loadingTiming.end(worldPhase);
 
-      loadingTiming.finish();
-      // Startup rendering belongs to the loading report, not gameplay profiling.
-      window.KnowcraftWorldProfiler?.reset?.();
-
-      setLoadingState(100, "Мир готов");
+      // The world is now usable, but keep the startup screen until the assistant's
+      // first-message dependencies have also been prepared in the background.
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
+      window.KnowcraftWorldProfiler?.reset?.();
+
+      const assistantReady = await initializeAssistantInBackground();
+      if (assistantReady) {
+        setLoadingState(100, "Мир и Комплекс готовы");
+      } else {
+        setLoadingState(100, "Мир готов");
+        const description = document.getElementById("game-loading-description");
+        if (description) description.textContent = "Игровой мир доступен, но Комплекс не удалось подготовить. Чат временно отключён.";
+      }
+      loadingTiming.finish(assistantReady ? "успешно" : "мир готов, Комплекс недоступен");
       loadingScreen?.classList.add("is-complete");
-      void initializeAssistantInBackground();
     } catch (error) {
       loadingTiming.finish("ошибка");
       console.error("[Knowcraft game] Startup failed:", error);

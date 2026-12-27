@@ -61,6 +61,9 @@
         let frameId = 0;
         let timerId = 0;
         let settled = false;
+        let pollCount = 0;
+        let lastDiagnosticAt = 0;
+        let lastDiagnosticSignature = null;
 
         const cancelTick = () => {
           if (frameId) cancelAnimationFrame(frameId);
@@ -110,12 +113,44 @@
           }
 
           const currentResource = getResourceAtAnchor(target);
+          pollCount += 1;
           const sameCell = expectedResource.cell
             ? currentResource?.cell === expectedResource.cell
             : currentResource?.cell == null;
           const sameResource = currentResource?.tileId === expectedResource.tileId
             && currentResource?.layerName === expectedResource.layerName
             && sameCell;
+          const diagnostic = {
+            target,
+            pollCount,
+            sameResource,
+            sameCell,
+            expected: {
+              tileId: expectedResource.tileId,
+              layerName: expectedResource.layerName,
+              revision: expectedResource.revision ?? null,
+              hasCellObject: Boolean(expectedResource.cell)
+            },
+            actual: currentResource ? {
+              tileId: currentResource.tileId,
+              layerName: currentResource.layerName,
+              revision: currentResource.revision ?? null,
+              hasCellObject: Boolean(currentResource.cell),
+              resourcesTileId: currentResource.resourcesTileId ?? null,
+              groundTileId: currentResource.groundTileId ?? null,
+              generatedTileId: currentResource.generatedTileId ?? null,
+              selectedSource: currentResource.selectedSource ?? null
+            } : null,
+            documentHidden: Boolean(document.hidden),
+            miningMode: getState()?.activity?.mining ?? null
+          };
+          const signature = JSON.stringify(diagnostic);
+          const now = performance.now();
+          if (signature !== lastDiagnosticSignature || now - lastDiagnosticAt >= 1000) {
+            trace("resource-check", diagnostic);
+            lastDiagnosticSignature = signature;
+            lastDiagnosticAt = now;
+          }
           if (!sameResource) {
             trace("resource-identity-changed", {
               target,
@@ -237,7 +272,14 @@
       });
       assertActive(signal, revision);
       trace("mining-start-call");
-      setMiningActive();
+      setMiningActive({
+        requestId: context.requestId ?? null,
+        taskId: context.taskId ?? null,
+        target: found.target,
+        hitCell,
+        expectedTileId: resourceIdentity.tileId,
+        expectedLayer: resourceIdentity.layerName
+      });
       trace("mining-start-returned", {
         miningMode: getState()?.activity?.mining ?? null
       });

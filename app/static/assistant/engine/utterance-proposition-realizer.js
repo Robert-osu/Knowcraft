@@ -235,7 +235,7 @@
           }), { punctuation: "." });
           const structure = clause && russianGrammar.mkS(clause);
           const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
-          if (!responseStructure) return null;
+          if (!responseStructure) return fail("sentence-structure", "sentence-or-epistemic-policy-structure-not-built", { subjectBuilt: Boolean(subject), vpBuilt: Boolean(vp), clauseBuilt: Boolean(clause), structureBuilt: Boolean(structure), complementCount: complements.length });
           const realized = String(await syntaxGenerator.realizeStructure(responseStructure) || "").trim();
           if (!realized) return null;
           return {
@@ -332,7 +332,7 @@
             polarity: proposition.polarity || "positive",
             punctuation: "."
           }, { relationSemantics: relationConfig });
-          if (!text) return null;
+          if (!text) return fail("gf-rgl-realization", "syntax-generator-returned-empty-text", { syntaxInput: vpDiagnostics, vpRealization: typedVPRealization, complementRealizations: root.__lastTypedComplementRealizations || [] });
           return {
             text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
             generated: true,
@@ -395,7 +395,28 @@
             }
           };
         }
-        if (proposition?.kind !== "verbal-proposition") return null;
+        if (proposition?.kind !== "verbal-proposition") {
+          root.__lastPropositionRealizationDiagnostic = {
+            stage: "proposition-kind",
+            reason: "unsupported-proposition-kind",
+            propositionKind: proposition?.kind || null
+          };
+          return null;
+        }
+        const fail = (stage, reason, details = {}) => {
+          root.__lastPropositionRealizationDiagnostic = {
+            stage, reason, propositionKind: proposition.kind,
+            predicate: proposition.verb?.lemma || null,
+            ...details
+          };
+          console.warn("[Knowcraft proposition-realization] failed", root.__lastPropositionRealizationDiagnostic);
+          return null;
+        };
+        root.__lastPropositionRealizationDiagnostic = {
+          stage: "verbal-proposition",
+          status: "started",
+          predicate: proposition.verb?.lemma || null
+        };
         const grammar = russianGrammar;
         const syntax = syntaxGenerator;
         if (proposition.infinitiveComplement) {
@@ -446,10 +467,10 @@
             }
           };
         }
-        if (!grammar || !syntax || !proposition.verb?.lemma || !proposition.subject) return null;
+        if (!grammar || !syntax || !proposition.verb?.lemma || !proposition.subject) return fail("dependencies", "missing-grammar-syntax-verb-or-subject", { grammarAvailable: Boolean(grammar), syntaxAvailable: Boolean(syntax), hasVerb: Boolean(proposition.verb?.lemma), hasSubject: Boolean(proposition.subject) });
     
         const verb = await grammar.getVerb(proposition.verb.lemma);
-        if (!verb) return null;
+        if (!verb) return fail("verb-lookup", "verb-not-found-in-grammar", { lemma: proposition.verb.lemma });
         const frames = Array.isArray(verb.complements) ? verb.complements : [];
         const suppliedComplements = Array.isArray(proposition.complements)
           ? proposition.complements
@@ -460,23 +481,23 @@
         // The syntax generator attaches a valency frame's preposition to its NP;
         // verbal/clausal complements still require dedicated typed phrase builders.
         if (suppliedComplements.length !== frames.length || frames.length > 2
-          || frames.some(frame => frame.category && frame.category !== "NP")) return null;
+          || frames.some(frame => frame.category && frame.category !== "NP")) return fail("valency", "complement-frame-mismatch", { frameCount: frames.length, suppliedCount: suppliedComplements.length, frames: frames.map(frame => ({ role: frame.role || null, case: frame.case || null, category: frame.category || "NP" })) });
     
         const subjectAgreement = proposition.subject.agreement || {};
         const subject = await realizeConcept(
           proposition.subject,
           proposition.subject.grammaticalCase || "nominative"
         );
-        if (!subject) return null;
+        if (!subject) return fail("subject-realization", "subject-concept-not-realized", { subject: proposition.subject });
     
         root.__lastTypedComplementRealizations = [];
         const complements = [];
         for (let index = 0; index < frames.length; index++) {
           const frame = frames[index];
           const supplied = suppliedComplements[index];
-          if (!supplied) return null;
+          if (!supplied) return fail("complement-validation", "required-complement-missing", { index, role: frame.role || null });
           const suppliedRole = supplied.role || null;
-          if (suppliedRole && frame.role && suppliedRole !== frame.role) return null;
+          if (suppliedRole && frame.role && suppliedRole !== frame.role) return fail("complement-validation", "complement-role-mismatch", { index, suppliedRole, expectedRole: frame.role });
           const hasWrappedValue = Object.prototype.hasOwnProperty.call(supplied, "value");
           const rawValue = hasWrappedValue ? supplied.value : supplied;
           const value = typeof rawValue === "string" ? { name: rawValue } : rawValue;
@@ -484,7 +505,7 @@
           root.__lastConceptRealizationTrace = null;
           const complement = await realizeConcept(value, grammaticalCase);
           const conceptRealization = root.__lastConceptRealizationTrace || null;
-          if (!complement) return null;
+          if (!complement) return fail("complement-realization", "complement-concept-not-realized", { index, role: frame.role || null, grammaticalCase, value, conceptTrace: conceptRealization });
           complements.push(complement);
           if (!Array.isArray(root.__lastTypedComplementRealizations)) {
             root.__lastTypedComplementRealizations = [];
@@ -533,11 +554,21 @@
           response: describeVP(responseStructure?.clause?.predicate || responseStructure?.predicate)
         };
         root.__lastTypedVPRealization = null;
-        const realized = await syntax.realizeStructure(responseStructure);
+        let realized = null;
+        try {
+          realized = await syntax.realizeStructure(responseStructure);
+        } catch (error) {
+          return fail("gf-rgl-realization", "syntax-generator-threw", { error: String(error?.message || error), syntaxInput: vpDiagnostics });
+        }
         const typedVPRealization = root.__lastTypedVPRealization || null;
         const text = String(realized || "").trim();
         if (!text) return null;
     
+        root.__lastPropositionRealizationDiagnostic = {
+          stage: "complete", status: "success", propositionKind: proposition.kind,
+          predicate: proposition.verb.lemma, complementCount: complements.length,
+          generationMethod: "gf-rgl-typed-verbal-proposition"
+        };
         return {
           text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
           generated: true,

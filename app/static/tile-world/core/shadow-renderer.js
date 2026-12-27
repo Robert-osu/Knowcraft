@@ -13,6 +13,8 @@
     const lighting = root?.KnowcraftTileWorld?.Lighting;
     if (!lighting) throw new Error("Lighting config must load before shadow renderer");
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
+    // One reusable viewport surface per renderer, shared across cached scenes.
+    let shadowCompositeBatchCanvas = null;
 
       function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth, shadowMaskContext) {
@@ -491,10 +493,10 @@
             // targets, preserving their identical no-depth-split shadow image.
             const pixelWidth = Math.max(1, Math.ceil(width));
             const pixelHeight = Math.max(1, Math.ceil(height));
-            let batchCanvas = scene.shadowCompositeBatchCanvas;
+            let batchCanvas = shadowCompositeBatchCanvas;
             if (!batchCanvas) {
               batchCanvas = createShadowCanvas(pixelWidth, pixelHeight);
-              scene.shadowCompositeBatchCanvas = batchCanvas;
+              shadowCompositeBatchCanvas = batchCanvas;
             }
             if (batchCanvas && batchCanvas.width > 0 && batchCanvas.height > 0) {
               if (batchCanvas.width !== pixelWidth) batchCanvas.width = pixelWidth;

@@ -10,8 +10,7 @@ html.standalone-game body {
 
 /* /game is its own document: hide only the tiny bootstrap host, never
    arbitrary body children. The loader and live viewport are body siblings. */
-html.standalone-game 
-.game-bootstrap-host {
+html.standalone-game .game-bootstrap-host {
   position: fixed;
   left: 0;
   top: 0;

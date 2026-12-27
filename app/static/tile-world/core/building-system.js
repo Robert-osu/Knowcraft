@@ -103,14 +103,21 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   const imageReadyPromises = [];
   const lighting = globalThis?.KnowcraftTileWorld?.Lighting || null;
 
-  function getShadowMask(id, image) {
-    if (shadowMasks.has(id)) return shadowMasks.get(id);
+  function getShadowMask(id, image, frame) {
+    const frameKey = id + ":" + frame.sy;
+    if (shadowMasks.has(frameKey)) return shadowMasks.get(frameKey);
     const canvas = document.createElement("canvas");
-    canvas.width = image.naturalWidth;
-    canvas.height = image.naturalHeight;
+    canvas.width = Math.max(1, Math.ceil(frame.sw));
+    canvas.height = Math.max(1, Math.ceil(frame.sh));
     const maskContext = canvas.getContext("2d");
     if (!maskContext) return null;
-    maskContext.drawImage(image, 0, 0);
+    // Build the mask from the current sprite-sheet frame only. Using the whole
+    // sheet would stack every animation pose into several separate silhouettes.
+    maskContext.drawImage(
+      image,
+      frame.sx, frame.sy, frame.sw, frame.sh,
+      0, 0, canvas.width, canvas.height
+    );
     maskContext.globalCompositeOperation = "source-in";
     maskContext.fillStyle = "#111820";
     maskContext.fillRect(0, 0, canvas.width, canvas.height);
@@ -118,14 +125,14 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (cropBottom > 0) {
       maskContext.clearRect(0, canvas.height * (1 - cropBottom), canvas.width, canvas.height * cropBottom);
     }
-    shadowMasks.set(id, canvas);
+    shadowMasks.set(frameKey, canvas);
     return canvas;
   }
 
-  function drawBuildingShadow(context, building, image, x, y, w, h, baseY) {
+  function drawBuildingShadow(context, building, image, x, y, w, h, baseY, frame) {
     const settings = building.definition.shadow;
     if (!settings || !lighting || typeof lighting.getShadowDirection !== "function") return;
-    const mask = getShadowMask(building.definition.id, image);
+    const mask = getShadowMask(building.definition.id, image, frame);
     if (!mask) return;
     const direction = lighting.getShadowDirection();
     const length = w * (Number(settings.length) || 0);
@@ -280,7 +287,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // Draw the cast shadow in the foreground pass when requested. This lets
       // the shadow fall across the player instead of being hidden behind it.
       if (front && options.drawShadow) {
-        drawBuildingShadow(context, b, image, x, y, w, h, baseY);
+        drawBuildingShadow(context, b, image, x, y, w, h, baseY, frame);
       }
 
       // The full transparent sprite belongs to the terrain pass. The rows

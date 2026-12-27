@@ -293,6 +293,77 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       })));
   }
 
+  function drawBuildingSlice(context, image, x, alignedY, w, h, frame, sliceTop, sliceBottom) {
+    const sourceTop = Math.max(0, Math.min(frame.sh,
+      (sliceTop - alignedY) / h * frame.sh));
+    const sourceBottom = Math.max(sourceTop, Math.min(frame.sh,
+      (sliceBottom - alignedY) / h * frame.sh));
+    const sourceHeight = sourceBottom - sourceTop;
+    if (sourceHeight <= 0 || sliceBottom <= sliceTop) return;
+    context.drawImage(
+      image,
+      frame.sx, frame.sy + sourceTop, frame.sw, sourceHeight,
+      x, sliceTop, w, sliceBottom - sliceTop
+    );
+  }
+
+  function getRenderCommands(options = {}) {
+    const { worldX = 0, worldY = 0, width = Infinity, height = Infinity } = options;
+    const commands = [];
+    for (const b of instances) {
+      const d = b.definition, image = images.get(d.id);
+      if (!image?.complete || !image.naturalWidth) continue;
+      const w = (Number(d.visualWidth) || d.width) * tileSize;
+      const frameCount = Math.max(1, Math.floor(Number(d.animation?.frames) || 1));
+      const frameSourceHeight = image.naturalHeight / frameCount;
+      const h = w * frameSourceHeight / image.naturalWidth;
+      const x = (b.x + d.width / 2) * tileSize - w / 2 +
+        (Number(d.visualOffsetX) || 0) * tileSize - worldX;
+      const baseY = (b.y + d.height) * tileSize +
+        (Number(d.visualOffsetY) || 0) * tileSize;
+      const y = baseY - h;
+      const frame = getSpriteFrame(b, image);
+      const alignedWorldY = y + h * (1 - frame.bottomRatio);
+      const spriteTop = alignedWorldY;
+      const spriteBottom = alignedWorldY + h;
+      if (x + w < 0 || x > width || spriteBottom < worldY || spriteTop > worldY + height) continue;
+
+      const shadowDirection = lighting?.getShadowDirection?.() || { x: 0, y: 0 };
+      if (d.shadow && lighting?.getShadowDirection) {
+        const shadowDepth = baseY + shadowDirection.y *
+          (w * (Number(d.shadow.length) || 0) * 0.55);
+        commands.push({
+          id: "building-shadow:" + d.id + ":" + b.x + ":" + b.y,
+          depth: shadowDepth,
+          renderOrder: -20,
+          draw: context => drawBuildingShadow(context, b, image,
+            x, y - worldY, w, h, baseY - worldY, frame)
+        });
+      }
+
+      // Split the complete building sprite into world-row strips. Each strip
+      // can now be interleaved with characters at its own depth anchor.
+      const firstRow = Math.floor(spriteTop / tileSize);
+      const lastRow = Math.ceil(spriteBottom / tileSize);
+      for (let row = firstRow; row < lastRow; row += 1) {
+        const worldSliceTop = Math.max(spriteTop, row * tileSize);
+        const worldSliceBottom = Math.min(spriteBottom, (row + 1) * tileSize);
+        if (worldSliceBottom <= worldSliceTop) continue;
+        const screenTop = worldSliceTop - worldY;
+        const screenBottom = worldSliceBottom - worldY;
+        if (screenBottom < 0 || screenTop > height) continue;
+        commands.push({
+          id: "building-slice:" + d.id + ":" + b.x + ":" + b.y + ":" + row,
+          depth: worldSliceBottom,
+          renderOrder: -10,
+          draw: context => drawBuildingSlice(context, image, x,
+            alignedWorldY - worldY, w, h, frame, screenTop, screenBottom)
+        });
+      }
+    }
+    return commands;
+  }
+
   function draw(context, options) {
     const { worldX, worldY, width, height, front } = options;
     for (const b of instances) {
@@ -367,6 +438,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     isWithinClearance,
     getSpawnPoints,
     draw,
+    getRenderCommands,
     list: () => instances.map(b => ({
       id: b.definition.id,
       x: b.x,

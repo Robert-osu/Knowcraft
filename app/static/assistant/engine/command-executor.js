@@ -199,13 +199,79 @@
         fallback: Boolean(fallbackText)
       };
     }
+    function buildVerifiedMiningCompletionFallback(outcome) {
+      if (outcome?.completed !== true || outcome.result?.mined !== true) return null;
+      const resource = outcome.result.resource || outcome.result.target?.type || null;
+      if (resource === "rock") return "Готово, скала разрушена.";
+      if (resource === "crystal") return "Готово, кристалл добыт.";
+      return "Готово, ресурс добыт.";
+    }
+
     async function sendActionResponse(context, outcome) {
       const responsePlan = context.planResponse?.(outcome);
       if (Number.isInteger(context.sequenceIndex) && Number.isInteger(context.sequenceLength)
         && context.sequenceIndex < context.sequenceLength - 1) return responsePlan;
-      traceGameAction("response-planning", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, completed: Boolean(outcome.completed), result: outcome.result || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null });
+      traceGameAction("response-planning", {
+        requestId: context.requestId ?? null,
+        taskId: outcome.task?.taskId || null,
+        action: outcome.command?.action || outcome.task?.action || null,
+        completed: Boolean(outcome.completed),
+        result: outcome.result || null,
+        decision: responsePlan?.decision || null,
+        hasResponseContract: Boolean(responsePlan?.communicativeResponseContract),
+        sequenceIndex: context.sequenceIndex ?? null,
+        sequenceLength: context.sequenceLength ?? null
+      });
+
+      // A verified mining result is authoritative. Do not let a missing GF/RGL
+      // lexical realization suppress the only completion notification.
+      const verifiedFallback = (outcome.command?.action || outcome.task?.action) === "mine"
+        ? buildVerifiedMiningCompletionFallback(outcome) : null;
+      if (verifiedFallback) {
+        const failedContract = responsePlan?.communicativeResponseContract
+          ? root.communicativeResponsePlan?.recordDelivery?.(
+            responsePlan.communicativeResponseContract, "failed", {
+              reason: "verified-mining-completion-fallback",
+              fallbackDelivered: true
+            }
+          ) || responsePlan.communicativeResponseContract
+          : null;
+        traceGameAction("response-fallback-selected", {
+          requestId: context.requestId ?? null,
+          taskId: outcome.task?.taskId || null,
+          action: "mine",
+          decision: responsePlan?.decision || null,
+          reason: "verified-mining-result",
+          text: verifiedFallback
+        });
+        updateDiagnostic({ actionResponseTrace: {
+          phase: "fallback-realized",
+          decision: responsePlan?.decision || null,
+          act: responsePlan?.act || null,
+          action: "mine",
+          outputText: verifiedFallback,
+          realizationMethod: "verified-action-completion-fallback",
+          responseContract: failedContract,
+          status: "fallback"
+        } });
+        traceGameAction("response-delivered", {
+          requestId: context.requestId ?? null,
+          taskId: outcome.task?.taskId || null,
+          action: "mine",
+          text: verifiedFallback,
+          act: "action-completion",
+          realizationMethod: "verified-action-completion-fallback"
+        });
+        respond(verifiedFallback, {
+          act: "action-completion",
+          topic: "gameplay",
+          communicativeResponseContract: null
+        });
+        return responsePlan;
+      }
+
       const generated = await realizeResponse(responsePlan, context, outcome);
-      if (generated.text) {
+      if (generated?.text) {
         const responseContract = generated.responseContract
           ? root.communicativeResponsePlan.recordDelivery(generated.responseContract, "delivered") : null;
         traceGameAction("response-delivered", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, text: generated.text, act: responsePlan?.act || null, realizationMethod: generated.fallback ? "verified-action-completion-fallback" : "gf-rgl" });

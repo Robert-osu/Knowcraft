@@ -673,7 +673,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const isUserAction = latest.diagnosticKind === "user-action";
     const greetingTiming = latest.greetingTiming || {};
     const greetingTimingLine = isInitialGreeting ? [
-      "От первого взаимодействия до приветствия: " + String(greetingTiming.firstInteractionToDispatchMs ?? "—") + " мс",
+      "От первого взаимодействия до отправки приветствия в TTS: " + String(greetingTiming.firstInteractionToDispatchMs ?? "—") + " мс",
       "  готовность Комплекса: " + String(greetingTiming.interactionToReadyMs ?? "—") + " мс",
       "  ожидание перед запуском: " + String(greetingTiming.scheduledWaitMs ?? "—") + " мс",
       "  синтез начат: " + String(greetingTiming.synthesisRequestedElapsedMs ?? "—") + " мс от первого взаимодействия",
@@ -948,7 +948,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       root.__lastKnowledgeIndexDiagnostics
         ? "Семантический индекс: " + JSON.stringify(root.__lastKnowledgeIndexDiagnostics) : null,
       ...(latest.semanticCoreTimingsMs ? ["Этапы Semantic Core: " + Object.entries(latest.semanticCoreTimingsMs).map(([name, ms]) => name + "=" + ms + "мс").join(" → ")] : []),
-      "Время ответа: " + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
+      (isInitialGreeting ? "Время после регистрации приветствия: " : "Время ответа: ")
+        + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
     ].filter(Boolean).join("\n");
   };
 

@@ -146,6 +146,19 @@
         assistant.correctAssistantText("")
       ]);
 
+      // Prime the first-use semantic pipeline before accepting player input.
+      // This is an isolated analysis: it does not append a dialogue turn,
+      // commit a prompt response, or dispatch a game action.
+      try {
+        if (typeof assistant.semanticCore?.analyzeKnowledgeSentence === "function") {
+          await assistant.semanticCore.analyzeKnowledgeSentence("копай", {
+            sourceId: "assistant-runtime-warmup"
+          });
+        }
+      } catch (warmupError) {
+        console.warn("[Knowcraft assistant] Semantic pipeline prewarm skipped:", warmupError);
+      }
+
       // Core dialogue dependencies are sufficient to unlock chat. Optional
       // knowledge/search warm-ups must not hold readiness if a source stalls.
       loadingTiming.end(warmupPhase);

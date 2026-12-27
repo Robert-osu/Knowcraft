@@ -17,13 +17,24 @@
       invalidateGroundChunk,
       damagePerHit = 1,
       onComplete,
-      onObservation
+      onObservation,
+      onDiagnostic
     }) {
       const forwardX = -Math.sin(player.facingAngle);
       const forwardY = Math.cos(player.facingAngle);
       const directionX = Math.abs(forwardX) > 0.25 ? Math.sign(forwardX) : 0;
       const directionY = Math.abs(forwardY) > 0.25 ? Math.sign(forwardY) : 0;
-      if (!directionX && !directionY) return;
+      if (!directionX && !directionY) {
+        onDiagnostic?.({
+          stage: "strike-no-direction",
+          player: { x: player.x, y: player.y },
+          facingAngle: player.facingAngle,
+          forward: { x: forwardX, y: forwardY },
+          direction: { x: directionX, y: directionY },
+          mapRevision: tileWorld?.map?.revision ?? null
+        });
+        return;
+      }
 
       let tileX = Math.floor(player.x / tileSize) + directionX;
       let tileY = Math.floor(player.y / tileSize) + directionY;
@@ -35,6 +46,9 @@
       let maxHitPoints = null;
       let damageDealt = 0;
       let hitEntityId = null;
+      const mapRevisionBefore = tileWorld?.map?.revision ?? null;
+      let resolvedEntityId = null;
+      let storedLayer = null;
 
       if (tileWorld?.map && tileWorld?.entityRegistry) {
         let storedTile = null;
@@ -76,6 +90,8 @@
           tileY = storedTile.y;
         }
         const entityId = storedTile?.tileId || tileIdFor(tileX, tileY);
+        resolvedEntityId = entityId;
+        storedLayer = storedTile?.layerName || null;
         const entity = tileWorld.entityRegistry.get(entityId);
         const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint;
         const collisionGrid = entity?.appearance?.collisionGrid;
@@ -114,6 +130,33 @@
         }
       }
 
+      const postResourcesCell = tileWorld?.map?.getTile(tileX, tileY, "resources") || null;
+      const postGroundCell = tileWorld?.map?.getTile(tileX, tileY, "ground") || null;
+      onDiagnostic?.({
+        stage: "strike-resolved",
+        player: { x: player.x, y: player.y, tileX: Math.floor(player.x / tileSize), tileY: Math.floor(player.y / tileSize) },
+        facingAngle: player.facingAngle,
+        direction: { x: directionX, y: directionY },
+        struckCell: { x: struckX, y: struckY },
+        resolvedAnchor: { x: tileX, y: tileY },
+        resolvedEntityId,
+        storedLayer,
+        hitMineable,
+        hitEntityId,
+        damagePerHit,
+        damageDealt,
+        maxHitPoints,
+        remainingHitPoints,
+        breaks,
+        mapRevisionBefore,
+        mapRevisionAfter: tileWorld?.map?.revision ?? null,
+        postWrite: {
+          resourcesTileId: postResourcesCell?.tileId ?? null,
+          groundTileId: postGroundCell?.tileId ?? null,
+          resourcesCell: postResourcesCell ? { x: postResourcesCell.x, y: postResourcesCell.y, tileId: postResourcesCell.tileId } : null,
+          groundCell: postGroundCell ? { x: postGroundCell.x, y: postGroundCell.y, tileId: postGroundCell.tileId } : null
+        }
+      });
       if (hitMineable) {
         onObservation?.({
           resourceId: hitEntityId,

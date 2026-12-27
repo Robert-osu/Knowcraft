@@ -183,7 +183,12 @@
           const remainingY = movementTarget.y - startY;
           const remaining = Math.hypot(remainingX, remainingY);
           const requestedLength = Math.hypot(requestedX, requestedY);
-          if (remaining <= requestedLength + 0.001 &&
+          const requestedEndX = startX + requestedX;
+          const requestedEndY = startY + requestedY;
+          const reachedRequestedEnd = Math.hypot(
+            nextX - requestedEndX, nextY - requestedEndY
+          ) <= 0.05;
+          if (remaining <= requestedLength + 0.001 && reachedRequestedEnd &&
               (dx * remainingX + dy * remainingY) > 0) {
             nextX = movementTarget.x;
             nextY = movementTarget.y;

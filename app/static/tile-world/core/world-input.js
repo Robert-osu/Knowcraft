@@ -38,6 +38,9 @@
         return;
       }
       if (!isEnabled()) return;
+      // A management window owns keyboard focus while open. Do not let game
+      // controls (including the terminal interaction key) leak through it.
+      if (window.AppModalManager?.isOpen?.()) return;
 
       if (event.code === "KeyY") {
         const interaction = getInteraction();

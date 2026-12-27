@@ -44,12 +44,10 @@
           // Always give player input priority over an autonomous task. The
           // interruption is synchronous up to the actual world-state shutdown.
           onPlayerInput({ type: "mining", code: event.code });
-          if (!wasMining || getMiningMode() !== "off") {
-            // If an agent task was mining, interruption already forced mining
-            // off; do not accidentally start a new manual mining cycle.
-            // Manual mining without an agent task keeps its graceful toggle.
-            if (!wasMining || getMiningMode() !== "off") toggleMiningMode();
-          }
+          // If an agent task was mining, interruption already forced mining
+          // off; do not accidentally start a new manual mining cycle. Manual
+          // mining without an agent task keeps its graceful toggle.
+          if (!wasMining || getMiningMode() !== "off") toggleMiningMode();
         }
         return;
       }

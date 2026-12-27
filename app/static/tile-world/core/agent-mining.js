@@ -51,45 +51,15 @@
       }
     }
 
-    function waitUntilResourceRemoved(target, expectedResource, signal, revision) {
-      // Measure the timeout in active simulation time. requestAnimationFrame is
-      // suspended in background tabs; wall-clock time must not expire mining
-      // while the world simulation itself is not advancing.
-      let elapsedActiveMs = 0;
-      let previousFrameTime = null;
-      return new Promise((resolve, reject) => {
-        let frameId = 0;
-        let timerId = 0;
-        let settled = false;
-        let pollCount = 0;
-        let lastDiagnosticAt = 0;
-        let lastDiagnosticSignature = null;
+    let pendingDepletion = null;
 
-        const cancelTick = () => {
-          if (frameId) cancelAnimationFrame(frameId);
-          if (timerId) window.clearTimeout(timerId);
-          frameId = 0;
-          timerId = 0;
-        };
-        const scheduleTick = () => {
-          if (settled || frameId || timerId) return;
-          if (document.hidden) {
-            timerId = window.setTimeout(() => {
-              timerId = 0;
-              tick(performance.now());
-            }, 100);
-          } else {
-            frameId = requestAnimationFrame(tick);
-          }
-        };
+    function waitForResourceDepletion(target, expectedResource, context, signal, revision) {
+      return new Promise((resolve, reject) => {
+        let settled = false;
         const cleanup = () => {
-          cancelTick();
+          window.clearTimeout(timerId);
           signal?.removeEventListener("abort", onAbort);
-          document.removeEventListener("visibilitychange", handleVisibilityChange);
-        };
-        const handleVisibilityChange = () => {
-          cancelTick();
-          scheduleTick();
+          if (pendingDepletion?.finish === finish) pendingDepletion = null;
         };
         const finish = (error, value) => {
           if (settled) return;
@@ -103,94 +73,68 @@
           error.name = "AbortError";
           finish(error);
         };
-        const tick = timestamp => {
-          if (settled) return;
-          try {
-            assertActive(signal, revision);
-          } catch (error) {
-            finish(error);
-            return;
-          }
-
-          const currentResource = getResourceAtAnchor(target);
-          pollCount += 1;
-          const sameCell = expectedResource.cell
-            ? currentResource?.cell === expectedResource.cell
-            : currentResource?.cell == null;
-          const sameResource = currentResource?.tileId === expectedResource.tileId
-            && currentResource?.layerName === expectedResource.layerName
-            && sameCell;
-          const diagnostic = {
+        const timerId = window.setTimeout(() => {
+          trace("resource-depletion-timeout", {
             target,
-            pollCount,
-            sameResource,
-            sameCell,
             expected: {
               tileId: expectedResource.tileId,
-              layerName: expectedResource.layerName,
-              revision: expectedResource.revision ?? null,
-              hasCellObject: Boolean(expectedResource.cell)
+              layerName: expectedResource.layerName
             },
-            actual: currentResource ? {
-              tileId: currentResource.tileId,
-              layerName: currentResource.layerName,
-              revision: currentResource.revision ?? null,
-              hasCellObject: Boolean(currentResource.cell),
-              resourcesTileId: currentResource.resourcesTileId ?? null,
-              groundTileId: currentResource.groundTileId ?? null,
-              generatedTileId: currentResource.generatedTileId ?? null,
-              selectedSource: currentResource.selectedSource ?? null
-            } : null,
-            documentHidden: Boolean(document.hidden),
-            miningMode: getState()?.activity?.mining ?? null
-          };
-          const signature = JSON.stringify(diagnostic);
-          const now = performance.now();
-          if (signature !== lastDiagnosticSignature || now - lastDiagnosticAt >= 1000) {
-            trace("resource-check", diagnostic);
-            lastDiagnosticSignature = signature;
-            lastDiagnosticAt = now;
-          }
-          if (!sameResource) {
-            trace("resource-identity-changed", {
-              target,
-              expected: { tileId: expectedResource.tileId, layerName: expectedResource.layerName, revision: expectedResource.revision ?? null },
-              actual: currentResource ? { tileId: currentResource.tileId, layerName: currentResource.layerName, revision: currentResource.revision ?? null } : null
-            });
-            finish(null, { destroyed: true, target, expected: expectedResource, actual: currentResource });
-            return;
-          }
-          if (previousFrameTime !== null) {
-            // Match the world's own frame-delta cap so background/throttled
-            // frames cannot consume the mining timeout without simulation work.
-            elapsedActiveMs += Math.max(0, Math.min(timestamp - previousFrameTime, 50));
-          }
-          previousFrameTime = timestamp;
-          if (elapsedActiveMs >= timeoutMs) {
-            trace("resource-removal-timeout", {
-              target,
-              expectedId: expectedResource.tileId,
-              actualResource: (() => {
-                const current = getResourceAtAnchor(target);
-                return current ? { tileId: current.tileId, layerName: current.layerName, revision: current.revision ?? null } : null;
-              })(),
-              elapsedActiveMs,
-              timeoutMs
-            });
-            finish(new Error("Mining timed out; the resource is still present"));
-            return;
-          }
-          scheduleTick();
-        };
+            timeoutMs
+          });
+          finish(new Error("Mining timed out; no destruction confirmation was received"));
+        }, timeoutMs);
 
         if (signal?.aborted) {
           onAbort();
           return;
         }
+        pendingDepletion = { target, expectedResource, context, finish };
         signal?.addEventListener("abort", onAbort, { once: true });
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-        scheduleTick();
       });
+    }
+
+    function notifyStrikeResolved(diagnostic, traceContext = {}) {
+      const pending = pendingDepletion;
+      if (!pending || !diagnostic || diagnostic.stage !== "strike-resolved") return false;
+      const { target, expectedResource, context, finish } = pending;
+      if (context.requestId != null && traceContext.requestId !== context.requestId) return false;
+      if (context.taskId != null && traceContext.taskId !== context.taskId) return false;
+
+      const anchor = diagnostic.resolvedAnchor;
+      const matchesTarget = anchor?.x === target.x && anchor?.y === target.y;
+      const matchesResource = diagnostic.hitMineable === true
+        && diagnostic.hitEntityId === expectedResource.tileId
+        && (expectedResource.layerName == null || diagnostic.storedLayer === expectedResource.layerName);
+      trace("strike-completion-check", {
+        target,
+        requestId: context.requestId ?? null,
+        taskId: context.taskId ?? null,
+        matchesTarget,
+        matchesResource,
+        hitMineable: diagnostic.hitMineable === true,
+        breaks: diagnostic.breaks === true,
+        resolvedAnchor: anchor || null,
+        hitEntityId: diagnostic.hitEntityId || null,
+        storedLayer: diagnostic.storedLayer || null,
+        remainingHitPoints: diagnostic.remainingHitPoints ?? null
+      });
+      if (!matchesTarget || !matchesResource || diagnostic.breaks !== true) return false;
+
+      trace("resource-depletion-confirmed", {
+        target,
+        tileId: expectedResource.tileId,
+        layerName: expectedResource.layerName || null,
+        remainingHitPoints: diagnostic.remainingHitPoints,
+        mapRevision: diagnostic.mapRevisionAfter ?? null
+      });
+      finish(null, {
+        destroyed: true,
+        target,
+        confirmation: "mining-action-breaks",
+        diagnostic
+      });
+      return true;
     }
 
     async function mineNearest(args = {}, context = {}) {
@@ -286,7 +230,14 @@
 
       try {
         trace("waiting-resource-removal", { target: found.target });
-        const result = await waitUntilResourceRemoved(found.target, resourceIdentity, signal, revision);
+        const depletionPromise = waitForResourceDepletion(
+          found.target,
+          resourceIdentity,
+          { requestId: context.requestId ?? null, taskId: context.taskId ?? null },
+          signal,
+          revision
+        );
+        const result = await depletionPromise;
         assertActive(signal, revision);
         trace("resource-removed", {
           target: found.target, hitCell, layerName: resourceIdentity.layerName || null,
@@ -315,7 +266,7 @@
       }
     }
 
-    return Object.freeze({ mineNearest });
+    return Object.freeze({ mineNearest, notifyStrikeResolved });
   }
 
   namespace.AgentMining = Object.freeze({ create });

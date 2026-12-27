@@ -703,11 +703,11 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
     const actionTrace = window.KnowcraftGameActionTrace;
-    const latestCommandEvent = actionTrace?.getRecent?.(300)?.slice().reverse()
+    const latestCommandEvent = actionTrace?.getRecent?.(700)?.slice().reverse()
       .find(event => event.source === "command-executor" && event.requestId != null);
     const tracedRequestId = latestCommandEvent?.requestId ?? null;
     const gameActionEvents = tracedRequestId != null && typeof actionTrace?.getForRequest === "function"
-      ? actionTrace.getForRequest(tracedRequestId, 150)
+      ? actionTrace.getForRequest(tracedRequestId, 650)
       : actionTrace?.getRecent?.(100) || [];
     const gameActionTraceText = gameActionEvents.length
       ? gameActionEvents.map(event => JSON.stringify(event)).join("\n")

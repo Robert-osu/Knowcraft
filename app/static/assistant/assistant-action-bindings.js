@@ -7,6 +7,7 @@
     assistant.commandExecutor = assistant.commandExecutor || browserWindow.KnowcraftAssistant.commandExecutor;
     const commandExecutor = assistant.commandExecutor.create({
       respond,
+      updateDiagnostic,
       onInterrupted(detail = {}) {
         const playerInput = detail.reason === "player_input";
         if (playerInput) turnController.invalidate();
@@ -19,6 +20,16 @@
     });
     function planActionOutcome(intent, context, outcome) {
       const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome) || null;
+      updateDiagnostic({
+        actionResponseTrace: {
+          phase: "planned",
+          intent: intent || null,
+          execution: outcome || null,
+          decision: plan?.decision || null,
+          communicativePlan: plan?.communicativePlan || null,
+          responseContract: plan?.communicativeResponseContract || null
+        }
+      });
       if (plan && context.semanticMessage?.outcomes) {
         const actionOutcome = context.semanticMessage.outcomes.actions?.find(item => item.id === intent.id);
         if (actionOutcome) actionOutcome.status = outcome.completed ? "completed" : outcome.accepted ? "accepted" : "rejected";

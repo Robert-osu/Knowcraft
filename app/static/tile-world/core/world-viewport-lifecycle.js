@@ -119,16 +119,13 @@
         reaction: { text: message, act: "offer" },
         assistantReady: assistantInteractionReady
       });
-      if (!event) {
-        console.warn("[Knowcraft assistant] Dialogue event recorder is unavailable:", trigger);
-        return;
-      }
+      if (!event) console.warn("[Knowcraft assistant] Dialogue event recorder is unavailable:", trigger);
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
         detail: {
           text: message, diagnosticType: "system-dialogue",
-          dialogueTurnId: event.reaction?.turnId || null,
-          dialogueEventId: event.eventId,
-          userAction: event.action || null
+          dialogueTurnId: event?.reaction?.turnId || null,
+          dialogueEventId: event?.eventId || null,
+          userAction: event?.action || null
         }
       }));
     }
@@ -149,17 +146,13 @@
           assistantReady: assistantInteractionReady
         });
         assistantGreetingPendingSpeech = true;
-        if (event) {
-          window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-            detail: {
-              text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting",
-              dialogueTurnId: event.reaction?.turnId || null, dialogueEventId: event.eventId
-            }
-          }));
-        } else {
-          assistantGreetingPendingSpeech = false;
-          console.warn("[Knowcraft assistant] Initial greeting could not be registered.");
-        }
+        if (!event) console.warn("[Knowcraft assistant] Initial greeting could not be registered.");
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+          detail: {
+            text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting",
+            dialogueTurnId: event?.reaction?.turnId || null, dialogueEventId: event?.eventId || null
+          }
+        }));
       }, 2000);
     }
 

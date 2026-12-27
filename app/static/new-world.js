@@ -821,7 +821,9 @@
 
   function updateWorldFrame(delta) {
     performanceMonitor.recordWorldFrame();
-    miningController.update(Date.now());
+    const profiler = window.KnowcraftWorldProfiler;
+    if (profiler?.enabled) profiler.measure("simulation.mining-controller", () => miningController.update(Date.now()));
+    else miningController.update(Date.now());
     let dx = 0;
     let dy = 0;
     if (pressedKeys.has("a")) dx -= 1;

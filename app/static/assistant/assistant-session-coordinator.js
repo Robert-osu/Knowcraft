@@ -677,7 +677,11 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       validationStatus ? "проверка: " + validationStatus : null
     ].filter(Boolean).join(" · ") || "—";
     const debugTrace = latest.actionDebugTrace || {};
+    const actionResponsePlanTrace = root.__lastActionResponsePlanTrace || null;
     const debugTraceParts = [
+      actionResponsePlanTrace
+        ? "выбор ответа: " + JSON.stringify(actionResponsePlanTrace).slice(0, 900)
+        : null,
       debugTrace.semantic ? "ядро: " + String(debugTrace.semantic.speechAct || "—") + "/" + String(debugTrace.semantic.intent || "без action") + (debugTrace.semantic.predicate ? " (" + (typeof debugTrace.semantic.predicate === "string" ? debugTrace.semantic.predicate : JSON.stringify(debugTrace.semantic.predicate)) + ")" : "") : null,
       debugTrace.dispatch ? "dispatch: " + String(debugTrace.dispatch.route || "—") + "/" + String(debugTrace.dispatch.action || "—") + (debugTrace.dispatch.reason ? " [" + debugTrace.dispatch.reason + "]" : "") : null,
       debugTrace.handler ? "handler: " + String(debugTrace.handler.action || "—") + (debugTrace.handler.args ? " " + JSON.stringify(debugTrace.handler.args).slice(0, 100) : "") : null,

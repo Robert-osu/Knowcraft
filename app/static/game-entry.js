@@ -88,7 +88,7 @@
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
       ]);
       window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-112-mining-completion-response");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-113-player-interruption-ack");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");

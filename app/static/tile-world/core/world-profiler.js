@@ -73,7 +73,8 @@
     }
 
     function measure(name, callback, details) {
-      if (!enabled || typeof callback !== "function") return callback();
+      if (typeof callback !== "function") return undefined;
+      if (!enabled) return callback();
       const startedAt = now();
       try {
         return callback();

@@ -280,7 +280,19 @@
           if (!self) return null;
           pieces.push(self);
         }
-        return pieces.join(" ").replace(/\s+([,;:])/gu, "$1").trim() || null;
+        const realizedVPText = pieces.join(" ").replace(/\s+([,;:])/gu, "$1").trim() || null;
+        root.__lastTypedVPRealization = {
+          lexicalLemma: lexicalVerb.lemma,
+          verbCategory: vp.verb.category,
+          features,
+          auxiliary: auxiliary || null,
+          finiteVerb,
+          verbParts: verbParts.slice(),
+          complementTexts: complementTexts.slice(),
+          pieces: pieces.slice(),
+          output: realizedVPText
+        };
+        return realizedVPText;
       }
     
       async function realizeEmbeddedComplement(complement) {

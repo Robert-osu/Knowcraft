@@ -77,6 +77,7 @@
       return withSurface(surface, () => {
         const startedAt = performance.now();
         const profiler = window.KnowcraftWorldProfiler;
+        profiler?.renderFrame?.(startedAt);
         if (profiler?.enabled) profiler.measure("render.world", () => drawWorld(width, height));
         else drawWorld(width, height);
         const canvasLayers = 1 + Number(Boolean(canvasB)) + Number(Boolean(canvasC)) + Number(Boolean(canvasD));

@@ -558,7 +558,12 @@
           stats.chunkCacheHits = (stats.chunkCacheHits || 0) + 1;
           return cached;
         }
-        if (cached) scene.shadowOutputChunkCache.delete(cacheKey);
+        if (cached) {
+          scene.shadowOutputChunkCache.delete(cacheKey);
+          stats.chunkCacheInvalidations = (stats.chunkCacheInvalidations || 0) + 1;
+        } else {
+          stats.chunkCacheMisses = (stats.chunkCacheMisses || 0) + 1;
+        }
 
         const chunkSize = 16;
         const pixelWidth = Math.max(1, Math.ceil(chunkSize * tileWidth));
@@ -702,11 +707,15 @@
           if (bitmap.cached !== false) continue;
           if (bitmapCache.retain(scene, "shadowOutputChunkCache", bitmap.cacheKey, bitmap)) {
             bitmap.cached = true;
+            stats.chunkCacheRetains = (stats.chunkCacheRetains || 0) + 1;
           } else {
+            stats.chunkCacheRetainFailures = (stats.chunkCacheRetainFailures || 0) + 1;
             bitmap.canvas.width = 0;
             bitmap.canvas.height = 0;
           }
         }
+        stats.chunkCacheEntries = scene.shadowOutputChunkCache?.size || 0;
+        stats.chunkCachePixels = scene.bitmapCachePixels || 0;
         stats.chunkRetainMs = (stats.chunkRetainMs || 0) + clock() - chunkRetainStartedAt;
         return true;
       }
@@ -798,8 +807,19 @@
                 candidates: drawStats.chunkCandidates || 0,
                 outputEntryReferences: drawStats.outputEntryReferences || 0,
                 cacheBuilds: drawStats.chunkCacheBuilds || 0,
-                cacheBuildMs: drawStats.chunkBuildMs || 0
+                cacheBuildMs: drawStats.chunkBuildMs || 0,
+                cacheMisses: drawStats.chunkCacheMisses || 0,
+                invalidations: drawStats.chunkCacheInvalidations || 0,
+                retainFailures: drawStats.chunkCacheRetainFailures || 0,
+                cacheEntries: drawStats.chunkCacheEntries || 0,
+                sceneCachePixels: drawStats.chunkCachePixels || 0
               });
+            profiler?.gauge("render.shadow-output-chunk-cache-entries",
+              drawStats.chunkCacheEntries || 0);
+            profiler?.gauge("render.shadow-output-chunk-cache-pixels",
+              drawStats.chunkCachePixels || 0);
+            profiler?.gauge("render.shadow-output-chunk-cache-retain-failures",
+              drawStats.chunkCacheRetainFailures || 0);
             profiler?.record("render.shadow-output-chunk-draw",
               drawStats.chunkDrawMs || 0, {
                 chunksDrawn: drawStats.outputChunksDrawn || 0,

@@ -20,6 +20,8 @@
     const stopWaiters = new Set();
     let finishCurrentStrike = null;
     let stopRequestedAfterStrike = false;
+    // Survives cancellation: a new command must not bypass tool cooldown.
+    let cooldownUntil = 0;
 
     function strike(now) {
       let completed = false;
@@ -42,6 +44,9 @@
     }
 
     function stopImmediately() {
+      if (state.mode === "active" || state.mode === "disabling") {
+        cooldownUntil = Math.max(cooldownUntil, Date.now() + transitionDuration * 1000);
+      }
       stopRequestedAfterStrike = false;
       finishCurrentStrike = null;
       state.mode = "off";
@@ -76,8 +81,8 @@
       let duration = transitionDuration;
       if (state.mode === "preparing") {
         const elapsed = Math.max(0, Math.min(
-          transitionDuration,
-          (now - (state.transitionEndsAt - transitionDuration * 1000)) / 1000
+          state.transitionDuration,
+          (now - (state.transitionEndsAt - state.transitionDuration * 1000)) / 1000
         ));
         duration = elapsed;
       }
@@ -99,13 +104,15 @@
     }
 
     function setMode(nextMode) {
+      if (nextMode === "preparing" && state.mode !== "off") return;
       if (nextMode !== "off") freezeMovement();
       if (nextMode !== "active") stopRequestedAfterStrike = false;
       state.mode = nextMode;
       const now = Date.now();
       if (nextMode === "preparing" || nextMode === "disabling") {
-        state.transitionDuration = transitionDuration;
-        state.transitionEndsAt = now + transitionDuration * 1000;
+        const wait = nextMode === "preparing" ? Math.max(0, cooldownUntil - now) / 1000 : 0;
+        state.transitionDuration = transitionDuration + wait;
+        state.transitionEndsAt = now + state.transitionDuration * 1000;
       } else if (nextMode === "active") {
         state.transitionEndsAt = 0;
         strike(now);
@@ -123,8 +130,8 @@
         setMode("preparing");
       } else if (state.mode === "preparing") {
         const preparedSeconds = Math.max(0, Math.min(
-          transitionDuration,
-          (Date.now() - (state.transitionEndsAt - transitionDuration * 1000)) / 1000
+          state.transitionDuration,
+          (Date.now() - (state.transitionEndsAt - state.transitionDuration * 1000)) / 1000
         ));
         if (preparedSeconds === 0) {
           stopImmediately();

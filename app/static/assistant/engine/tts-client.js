@@ -147,7 +147,7 @@
     const controller = new AbortController();
     activeController = controller;
     try {
-      if (speech.purpose === "initial-greeting") {
+      if (["initial-greeting", "system-dialogue"].includes(speech.purpose)) {
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", {
           detail: { purpose: speech.purpose, textLength: normalizedText.length }
         }));
@@ -183,7 +183,7 @@
         throw new Error("TTS HTTP " + response.status + ": " + detail);
       }
       const blob = await response.blob();
-      if (speech?.purpose === "initial-greeting") {
+      if (["initial-greeting", "system-dialogue"].includes(speech?.purpose)) {
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", {
           detail: { purpose: speech.purpose, audioBytes: blob.size }
         }));
@@ -232,7 +232,10 @@
   namespace.stop = stop;
   window.addEventListener("knowcraft:assistant-message", event => {
     if (event.detail?.visible === false) { stop(); return; }
-    if (typeof event.detail?.text === "string") speak(event.detail.text, { purpose: event.detail?.diagnosticType === "initial-greeting" ? "initial-greeting" : "assistant-response",
-      dialogueTurnId: event.detail?.dialogueTurnId || null });
+    if (typeof event.detail?.text === "string") speak(event.detail.text, {
+      purpose: ["initial-greeting", "system-dialogue"].includes(event.detail?.diagnosticType)
+        ? event.detail.diagnosticType : "assistant-response",
+      dialogueTurnId: event.detail?.dialogueTurnId || null
+    });
   });
 })();

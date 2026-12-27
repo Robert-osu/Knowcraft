@@ -904,7 +904,10 @@ function bindTaskPrompt(turn, act) {
   function addTurn(role, text, metadata = {}) {
     const value = cleanTurnText(text, role);
     if (!value) return;
-    if (metadata.onceKey && onceKeys.has(metadata.onceKey)) return;
+    if (metadata.onceKey && onceKeys.has(metadata.onceKey)) {
+      const existing = [...turns].reverse().find(turn => turn.role === role && turn.text === value);
+      return existing ? { id: existing.id || null, timestamp: existing.timestamp, role: existing.role, duplicate: true } : null;
+    }
     if (metadata.onceKey) onceKeys.add(metadata.onceKey);
     // Loading/progress messages are not part of the meaningful conversation.
     if (role === "assistant" && /^(сейчас (определю|попробую)|приняла\. ищу|сохраняю текущие координаты|прокладываю путь|ищу точку)/i.test(value)) return;

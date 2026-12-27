@@ -549,7 +549,6 @@
         let frontPoolIndex = 0;
         let visibleCells = 0;
         const fallbackStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-        const profiler = root?.KnowcraftWorldProfiler;
 
         for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
           for (let chunkX = left; chunkX <= right; chunkX += 1) {

@@ -660,16 +660,34 @@
         for (const bitmap of visible) {
           const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
           const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
+          const drawWidth = chunkSize * tileWidth;
+          const drawHeight = chunkSize * tileHeight;
+          // Output chunks are larger than the viewport. Crop the source bitmap
+          // to the visible intersection instead of compositing transparent,
+          // off-screen pixels into both the world and character-shadow mask.
+          const visibleLeft = Math.max(0, screenX);
+          const visibleTop = Math.max(0, screenY);
+          const visibleRight = Math.min(width, screenX + drawWidth);
+          const visibleBottom = Math.min(height, screenY + drawHeight);
+          const visibleWidth = visibleRight - visibleLeft;
+          const visibleHeight = visibleBottom - visibleTop;
+          if (visibleWidth <= 0 || visibleHeight <= 0) continue;
+          const sourceX = (visibleLeft - screenX) * bitmap.canvas.width / drawWidth;
+          const sourceY = (visibleTop - screenY) * bitmap.canvas.height / drawHeight;
+          const sourceWidth = visibleWidth * bitmap.canvas.width / drawWidth;
+          const sourceHeight = visibleHeight * bitmap.canvas.height / drawHeight;
           const worldDrawStartedAt = clock();
           context.save();
           context.globalAlpha = 1;
-          context.drawImage(bitmap.canvas, screenX, screenY, chunkSize * tileWidth, chunkSize * tileHeight);
+          context.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
+            visibleLeft, visibleTop, visibleWidth, visibleHeight);
           context.restore();
           stats.chunkWorldDrawMs = (stats.chunkWorldDrawMs || 0) + clock() - worldDrawStartedAt;
           const maskDrawStartedAt = clock();
           maskContext.save();
           maskContext.globalAlpha = 1;
-          maskContext.drawImage(bitmap.canvas, screenX, screenY, chunkSize * tileWidth, chunkSize * tileHeight);
+          maskContext.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
+            visibleLeft, visibleTop, visibleWidth, visibleHeight);
           maskContext.restore();
           stats.chunkMaskDrawMs = (stats.chunkMaskDrawMs || 0) + clock() - maskDrawStartedAt;
           stats.drawCalls += 2;

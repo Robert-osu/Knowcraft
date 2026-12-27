@@ -15,7 +15,7 @@
       return 0;
     }
 
-    function getSnapshot(centerX, centerY) {
+    function getSnapshotInternal(centerX, centerY) {
       if (!Number.isInteger(centerX) || !Number.isInteger(centerY)) {
         throw new TypeError("Agent world map center must use integer tile coordinates");
       }
@@ -72,6 +72,15 @@
         resourceAnchors,
         revision: Number.isInteger(map.revision) ? map.revision : null
       };
+    }
+
+    function getSnapshot(centerX, centerY) {
+      const profiler = window.KnowcraftWorldProfiler;
+      return profiler?.enabled
+        ? profiler.measure("agent.world-map-snapshot", () => getSnapshotInternal(centerX, centerY), {
+            radius, width: radius * 2 + 1, height: radius * 2 + 1
+          })
+        : getSnapshotInternal(centerX, centerY);
     }
 
     return Object.freeze({ getSnapshot });

@@ -357,6 +357,8 @@
             const prop = item.prop;
             commandSink({
               id: "prop:" + prop.definition.id + ":" + prop.x + ":" + prop.y,
+              profileName: "render.command.prop",
+              profileDetails: { propId: prop.definition.id },
               depth: item.depth / zoom,
               renderOrder: -2,
               draw: target => drawProp(target, prop.definition,
@@ -374,14 +376,22 @@
                 width: cluster.definition.width, height: cluster.definition.height };
           commandSink({
             id: "rock:" + cluster.cells[0]?.x + ":" + cluster.cells[0]?.y + ":" + cluster.cells.length,
+            profileName: "render.command.rock",
+            profileDetails: { cells: cluster.cells.length },
             depth: item.depth / zoom,
             renderOrder: -1,
             draw: target => {
+              const sideStartedAt = clock();
               rockSurfaceRenderer.drawRockSideFaces(target, target, null, cluster.cells,
                 cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
                 offsetX, offsetY, elevationAt, transformFor, width, height);
+              profiler?.record("render.rock-side-faces", clock() - sideStartedAt,
+                { fragments: 1, cells: cluster.cells.length, deferred: true });
+              const topStartedAt = clock();
               rockSurfaceRenderer.drawRockTop(target, cluster.cells, cluster.definition, source,
                 tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+              profiler?.record("render.rock-top", clock() - topStartedAt,
+                { fragments: 1, cells: cluster.cells.length, deferred: true });
             }
           });
           visibleRockFragments += 1;
@@ -418,10 +428,16 @@
         visibleRockCells += cluster.cells.length;
       }
       renderStats.drawableMs = clock() - drawableStartedAt;
-      profiler?.record("render.rock-side-faces", sideFaceMs, { fragments: visibleRockFragments, cells: visibleRockCells });
-      profiler?.record("render.rock-top", rockTopMs, { fragments: visibleRockFragments, cells: visibleRockCells });
-      profiler?.record("render.props", propsMs, { visibleProps });
-      profiler?.record("render.rocks-and-props", renderStats.drawableMs, { drawables: visibleDrawables.length, clusters: clusters.length });
+      if (!commandSink) {
+        profiler?.record("render.rock-side-faces", sideFaceMs, { fragments: visibleRockFragments, cells: visibleRockCells, deferred: false });
+        profiler?.record("render.rock-top", rockTopMs, { fragments: visibleRockFragments, cells: visibleRockCells, deferred: false });
+        profiler?.record("render.props", propsMs, { visibleProps });
+        profiler?.record("render.rocks-and-props", renderStats.drawableMs, { drawables: visibleDrawables.length, clusters: clusters.length });
+      } else {
+        profiler?.record("render.obstacle-command-build", renderStats.drawableMs, {
+          drawables: visibleDrawables.length, clusters: visibleRockFragments, props: visibleProps
+        });
+      }
       // Gauges describe the most recent obstacle pass; count() would accumulate
       // these values across the profiler session and misrepresent visible load.
       profiler?.gauge("render.visible-drawables", visibleDrawables.length);
@@ -433,7 +449,7 @@
       profiler?.gauge("render.scene-drawables", drawables.length);
       if (frontContext !== context) frontContext.restore();
       context.restore();
-      profiler?.record("render.tile-obstacles-total", clock() - profileStartedAt, {
+      profiler?.record(commandSink ? "render.tile-obstacles-prepare-and-enqueue" : "render.tile-obstacles-total", clock() - profileStartedAt, {
         sceneCacheHit: Boolean(renderStats.cacheHit),
         clusters: clusters.length,
         shadowGroups: shadowGroups.length,

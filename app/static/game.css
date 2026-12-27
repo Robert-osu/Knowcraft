@@ -1,11 +1,16 @@
-html, body {
+html.standalone-game,
+html.standalone-game body {
   width: 100%;
   height: 100%;
   min-height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #edf4ff;
+  background: #000814;
 }
+
+/* /game is its own document: hide only the tiny bootstrap host, never
+   arbitrary body children. The loader and live viewport are body siblings. */
+html.standalone-game 
 .game-bootstrap-host {
   position: fixed;
   left: 0;
@@ -17,21 +22,21 @@ html, body {
   pointer-events: none;
   contain: strict;
 }
-.game-bootstrap-host .sidebar-island {
+html.standalone-game .game-bootstrap-host .sidebar-island {
   width: 2px;
   height: 2px;
   border-radius: 0;
 }
-.game-bootstrap-host canvas {
+html.standalone-game .game-bootstrap-host canvas {
   width: 2px;
   height: 2px;
 }
-.island-zoom-overlay {
+html.standalone-game .island-zoom-overlay {
   padding: 0;
   place-items: stretch;
   background: #edf4ff;
 }
-.island-game-frame {
+html.standalone-game .island-game-frame {
   width: 100%;
   height: 100%;
   max-width: none;
@@ -39,8 +44,8 @@ html, body {
   border-radius: 0;
   box-shadow: none;
 }
-.island-game-frame canvas { border-radius: 0; }
-.island-zoom-close {
+html.standalone-game .island-game-frame canvas { border-radius: 0; }
+html.standalone-game .island-zoom-close {
   top: max(12px, env(safe-area-inset-top));
   right: max(12px, env(safe-area-inset-right));
   color: #17213b;

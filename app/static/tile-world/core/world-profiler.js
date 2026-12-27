@@ -247,7 +247,7 @@
         : "";
       panel.innerHTML =
         '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
-        '<div class="kw-prof-summary">FPS ' + format(snapshot.fps) +
+        '<div class="kw-prof-summary">tick ' + format(snapshot.fps) + '/s' +
         ' · цикл ' + format(snapshot.averageFrameMs) + ' ms · render ' + format(snapshot.renderFps) + ' FPS (' + format(snapshot.averageRenderFrameMs) + ' ms) · Long tasks ' + snapshot.longTasks +
         memory + '</div>' +
         '<table><thead><tr><th>Этап</th><th>Σ ms</th><th>avg</th><th>max</th><th>n</th><th>≥8 ms</th></tr></thead>' +

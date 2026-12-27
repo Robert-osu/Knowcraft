@@ -1,0 +1,228 @@
+((root, factory) => {
+  const api = factory(root);
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (root) {
+    root.KnowcraftTileWorld = root.KnowcraftTileWorld || {};
+    root.KnowcraftTileWorld.WorldProfiler = api;
+    root.KnowcraftWorldProfiler = api;
+  }
+})(typeof window !== "undefined" ? window : globalThis, function (root) {
+  "use strict";
+
+  const WINDOW_MS = 10000;
+  const SLOW_MS = 8;
+  const MAX_ROWS = 12;
+
+  function create(options = {}) {
+    let enabled = Boolean(options.enabled);
+    const metrics = new Map();
+    const counters = new Map();
+    let panel = null;
+    let refreshTimer = 0;
+    let observer = null;
+    let lastFrameAt = 0;
+    let frameIntervals = [];
+    let longTasks = [];
+
+    function now() { return root.performance?.now?.() ?? Date.now(); }
+
+    function record(name, duration, details) {
+      if (!enabled) return;
+      const value = Math.max(0, Number(duration) || 0);
+      const timestamp = now();
+      let metric = metrics.get(name);
+      if (!metric) {
+        metric = { samples: [], total: 0, max: 0, slow: 0, last: 0, calls: 0, details: null };
+        metrics.set(name, metric);
+      }
+      metric.samples.push({ at: timestamp, duration: value });
+      metric.total += value;
+      metric.calls += 1;
+      metric.max = Math.max(metric.max, value);
+      metric.last = value;
+      metric.slow += value >= SLOW_MS ? 1 : 0;
+      if (details !== undefined) metric.details = details;
+      prune(timestamp);
+    }
+
+    function prune(timestamp = now()) {
+      const cutoff = timestamp - WINDOW_MS;
+      for (const [name, metric] of metrics) {
+        while (metric.samples.length && metric.samples[0].at < cutoff) metric.samples.shift();
+        if (!metric.samples.length) metrics.delete(name);
+      }
+      frameIntervals = frameIntervals.filter(item => item.at >= cutoff);
+      longTasks = longTasks.filter(item => item.at >= cutoff);
+    }
+
+    function count(name, amount = 1, details) {
+      if (!enabled) return;
+      const entry = counters.get(name) || { value: 0, details: null };
+      entry.value += Number(amount) || 0;
+      if (details !== undefined) entry.details = details;
+      counters.set(name, entry);
+    }
+
+    function measure(name, callback, details) {
+      if (!enabled || typeof callback !== "function") return callback();
+      const startedAt = now();
+      try {
+        return callback();
+      } finally {
+        record(name, now() - startedAt, details);
+      }
+    }
+
+    function frame(timestamp) {
+      if (!enabled) return;
+      const current = Number(timestamp) || now();
+      if (lastFrameAt) frameIntervals.push({ at: current, duration: current - lastFrameAt });
+      lastFrameAt = current;
+      prune(current);
+    }
+
+    function getSnapshot() {
+      prune();
+      const rows = [];
+      for (const [name, metric] of metrics) {
+        const values = metric.samples.map(sample => sample.duration);
+        const total = values.reduce((sum, value) => sum + value, 0);
+        const sorted = values.slice().sort((a, b) => a - b);
+        rows.push({
+          name, calls: values.length, totalMs: total,
+          avgMs: values.length ? total / values.length : 0,
+          maxMs: values.length ? Math.max(...values) : 0,
+          p95Ms: sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0,
+          slowCalls: values.filter(value => value >= SLOW_MS).length,
+          lastMs: metric.last, details: metric.details
+        });
+      }
+      rows.sort((a, b) => b.totalMs - a.totalMs);
+      const intervals = frameIntervals.map(item => item.duration);
+      const averageFrameMs = intervals.length
+        ? intervals.reduce((sum, value) => sum + value, 0) / intervals.length : 0;
+      const fps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
+      return {
+        enabled, windowMs: WINDOW_MS, slowThresholdMs: SLOW_MS,
+        fps, averageFrameMs, frameSamples: intervals.length,
+        longTasks: longTasks.length,
+        rows: rows.slice(0, MAX_ROWS),
+        counters: Array.from(counters, ([name, entry]) => ({ name, value: entry.value, details: entry.details }))
+          .sort((a, b) => b.value - a.value),
+        memory: root.performance?.memory ? {
+          usedMB: root.performance.memory.usedJSHeapSize / 1048576,
+          totalMB: root.performance.memory.totalJSHeapSize / 1048576,
+          limitMB: root.performance.memory.jsHeapSizeLimit / 1048576
+        } : null
+      };
+    }
+
+    function format(value) { return Number(value || 0).toFixed(1); }
+
+    function renderPanel() {
+      if (!panel || !enabled) return;
+      const snapshot = getSnapshot();
+      const rows = snapshot.rows.map(row =>
+        '<tr><td>' + escapeHtml(row.name) + '</td><td>' + format(row.totalMs) +
+        '</td><td>' + format(row.avgMs) + '</td><td>' + format(row.maxMs) +
+        '</td><td>' + row.calls + '</td><td>' + row.slowCalls + '</td></tr>'
+      ).join("");
+      const countersHtml = snapshot.counters.map(item =>
+        '<span>' + escapeHtml(item.name) + ': <b>' + item.value + '</b></span>'
+      ).join("");
+      const memory = snapshot.memory
+        ? ' · JS heap ' + format(snapshot.memory.usedMB) + '/' + format(snapshot.memory.limitMB) + ' MB'
+        : "";
+      panel.innerHTML =
+        '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
+        '<div class="kw-prof-summary">FPS ' + format(snapshot.fps) +
+        ' · кадр ' + format(snapshot.averageFrameMs) + ' ms · Long tasks ' + snapshot.longTasks +
+        memory + '</div>' +
+        '<table><thead><tr><th>Этап</th><th>Σ ms</th><th>avg</th><th>max</th><th>n</th><th>≥8 ms</th></tr></thead>' +
+        '<tbody>' + (rows || '<tr><td colspan="6">Пока нет измерений</td></tr>') + '</tbody></table>' +
+        '<div class="kw-prof-counters">' + countersHtml + '</div>' +
+        '<div class="kw-prof-actions"><button type="button" data-prof-copy>Скопировать отчёт</button>' +
+        '<button type="button" data-prof-reset>Сбросить</button></div>';
+      panel.querySelector("[data-prof-copy]")?.addEventListener("click", () => {
+        root.navigator?.clipboard?.writeText(JSON.stringify(getSnapshot(), null, 2));
+      }, { once: true });
+      panel.querySelector("[data-prof-reset]")?.addEventListener("click", reset, { once: true });
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[char]);
+    }
+
+    function ensurePanel() {
+      if (panel || !root.document?.body) return;
+      panel = root.document.createElement("section");
+      panel.id = "knowcraft-world-profiler";
+      panel.style.cssText = "position:fixed;z-index:2147483000;top:12px;right:12px;width:min(760px,calc(100vw - 24px));max-height:65vh;overflow:auto;padding:12px;background:rgba(0,8,20,.96);border:1px solid #00eaff;border-radius:8px;color:#d9faff;font:12px/1.45 ui-monospace,monospace;box-shadow:0 0 18px rgba(0,234,255,.16)";
+      const style = root.document.createElement("style");
+      style.textContent = "#knowcraft-world-profiler .kw-prof-head,#knowcraft-world-profiler .kw-prof-actions{display:flex;justify-content:space-between;gap:12px;align-items:center}#knowcraft-world-profiler .kw-prof-summary{margin:8px 0;color:#8cefff}#knowcraft-world-profiler table{width:100%;border-collapse:collapse}#knowcraft-world-profiler th,#knowcraft-world-profiler td{padding:4px 6px;text-align:right;border-bottom:1px solid rgba(140,239,255,.15)}#knowcraft-world-profiler th:first-child,#knowcraft-world-profiler td:first-child{text-align:left}#knowcraft-world-profiler .kw-prof-counters{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;color:#a9cbd2}#knowcraft-world-profiler button{background:#062333;color:#c9faff;border:1px solid #168aa0;border-radius:5px;padding:5px 9px;cursor:pointer}";
+      root.document.head.append(style);
+      root.document.body.append(panel);
+    }
+
+    function enable() {
+      if (enabled) return;
+      enabled = true;
+      lastFrameAt = 0;
+      ensurePanel();
+      if (typeof root.PerformanceObserver === "function") {
+        try {
+          observer = new root.PerformanceObserver(list => {
+            for (const entry of list.getEntries()) {
+              longTasks.push({ at: now(), duration: entry.duration });
+            }
+            prune();
+          });
+          observer.observe({ entryTypes: ["longtask"] });
+        } catch (_) { observer = null; }
+      }
+      refreshTimer = root.setInterval(renderPanel, 500);
+      renderPanel();
+    }
+
+    function disable() {
+      enabled = false;
+      if (refreshTimer) root.clearInterval(refreshTimer);
+      refreshTimer = 0;
+      observer?.disconnect();
+      observer = null;
+      if (panel) panel.remove();
+      panel = null;
+      lastFrameAt = 0;
+    }
+
+    function toggle() { if (enabled) disable(); else enable(); }
+
+    function reset() {
+      metrics.clear();
+      counters.clear();
+      frameIntervals = [];
+      longTasks = [];
+      lastFrameAt = 0;
+      renderPanel();
+    }
+
+    function getReport() { return getSnapshot(); }
+
+    if (options.enabled) enable();
+    if (root.addEventListener) {
+      root.addEventListener("keydown", event => {
+        if (event.key === "F3" && !event.repeat) {
+          event.preventDefault();
+          toggle();
+        }
+      });
+    }
+
+    return Object.freeze({ enable, disable, toggle, reset, record, count, measure, frame, getSnapshot, getReport,
+      get enabled() { return enabled; } });
+  }
+
+  return Object.freeze({ create });
+});

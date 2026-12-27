@@ -7227,6 +7227,26 @@
           }
         }
       }
+    },
+    {
+      "lemma": "разрушить",
+      "partOfSpeech": "verb",
+      "category": "general",
+      "paradigm": {
+        "verb": {
+          "aspect": "perfective",
+          "imperative": {
+            "singular": "разруши",
+            "plural": "разрушите"
+          },
+          "past": {
+            "masculine": "разрушил",
+            "feminine": "разрушила",
+            "neuter": "разрушило",
+            "plural": "разрушили"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

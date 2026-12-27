@@ -293,20 +293,6 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       })));
   }
 
-  function drawBuildingSlice(context, image, x, alignedY, w, h, frame, sliceTop, sliceBottom) {
-    const sourceTop = Math.max(0, Math.min(frame.sh,
-      (sliceTop - alignedY) / h * frame.sh));
-    const sourceBottom = Math.max(sourceTop, Math.min(frame.sh,
-      (sliceBottom - alignedY) / h * frame.sh));
-    const sourceHeight = sourceBottom - sourceTop;
-    if (sourceHeight <= 0 || sliceBottom <= sliceTop) return;
-    context.drawImage(
-      image,
-      frame.sx, frame.sy + sourceTop, frame.sw, sourceHeight,
-      x, sliceTop, w, sliceBottom - sliceTop
-    );
-  }
-
   function getRenderCommands(options = {}) {
     const { worldX = 0, worldY = 0, width = Infinity, height = Infinity } = options;
     const commands = [];
@@ -341,24 +327,51 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         });
       }
 
-      // Split the complete building sprite into world-row strips. Each strip
-      // can now be interleaved with characters at its own depth anchor.
-      const firstRow = Math.floor(spriteTop / tileSize);
-      const lastRow = Math.ceil(spriteBottom / tileSize);
-      for (let row = firstRow; row < lastRow; row += 1) {
-        const worldSliceTop = Math.max(spriteTop, row * tileSize);
-        const worldSliceBottom = Math.min(spriteBottom, (row + 1) * tileSize);
-        if (worldSliceBottom <= worldSliceTop) continue;
-        const screenTop = worldSliceTop - worldY;
-        const screenBottom = worldSliceBottom - worldY;
-        if (screenBottom < 0 || screenTop > height) continue;
-        commands.push({
-          id: "building-slice:" + d.id + ":" + b.x + ":" + b.y + ":" + row,
-          depth: worldSliceBottom,
-          renderOrder: -10,
-          draw: context => drawBuildingSlice(context, image, x,
-            alignedWorldY - worldY, w, h, frame, screenTop, screenBottom)
-        });
+      // The complete artwork is the rear building layer. It must never be
+      // re-sliced into arbitrary screen rows: those strips were all inserted
+      // into the painter queue and could cover a character outside the
+      // building's explicitly configured occlusion area.
+      commands.push({
+        id: "building-body:" + d.id + ":" + b.x + ":" + b.y,
+        depth: -1000000000 + baseY,
+        renderOrder: -10,
+        draw: context => drawBuildingSprite(context, image, b,
+          x, y - worldY, w, h, frame)
+      });
+
+      // Only the contiguous, fully occluding rows form the foreground cap.
+      // This preserves the building definitions' occlusionGrid contract:
+      // false rows stay behind characters; true upper rows may cover them.
+      const grid = d.occlusionGrid || [];
+      let foregroundRows = 0;
+      while (foregroundRows < grid.length &&
+        Array.isArray(grid[foregroundRows]) &&
+        grid[foregroundRows].length > 0 &&
+        grid[foregroundRows].every(Boolean)) {
+        foregroundRows += 1;
+      }
+      if (foregroundRows > 0) {
+        const foregroundBottom = (b.y + foregroundRows) * tileSize;
+        const capTop = Math.max(spriteTop, b.y * tileSize);
+        const capBottom = Math.min(spriteBottom, foregroundBottom);
+        const screenTop = capTop - worldY;
+        const screenBottom = capBottom - worldY;
+        if (screenBottom > screenTop && screenBottom >= 0 && screenTop <= height) {
+          commands.push({
+            id: "building-foreground-cap:" + d.id + ":" + b.x + ":" + b.y,
+            depth: foregroundBottom,
+            renderOrder: 10,
+            draw: context => {
+              context.save();
+              context.beginPath();
+              context.rect(x, screenTop, w, screenBottom - screenTop);
+              context.clip();
+              drawBuildingSprite(context, image, b,
+                x, y - worldY, w, h, frame);
+              context.restore();
+            }
+          });
+        }
       }
     }
     return commands;

@@ -101,7 +101,10 @@
         text: generated?.text || null,
         method: generated?.generationMethod || null,
         validation: generated?.validation?.status || null,
-        complementCount: generated?.validation?.complementCount ?? null
+        complementCount: generated?.validation?.complementCount ?? null,
+        typedSyntax: generated?.validation?.syntaxInput || null,
+        valencyFrames: generated?.validation?.valencyFrames || null,
+        suppliedComplements: generated?.validation?.suppliedComplements || null
       } } });
       updateDiagnostic({
         actionResponseTrace: {

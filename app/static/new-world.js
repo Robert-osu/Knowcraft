@@ -1263,12 +1263,38 @@
     moveTo: (args, context) => agentMovement.moveTo(args, context),
     getPlayer: () => player,
     getTileIdAt: (x, y) => {
-      const crystal = tileWorld?.map?.getTile(x, y, "resources");
-      if (crystal?.tileId === "crystal-cluster") return crystal.tileId;
-      const crystalAbove = tileWorld?.map?.getTile(x, y - 1, "resources");
-      if (crystalAbove?.tileId === "crystal-cluster") return crystalAbove.tileId;
-      const storedTile = tileWorld?.map?.getTile(x, y, "ground");
-      return storedTile?.tileId || tileIdFor(x, y);
+      const map = tileWorld?.map;
+      const registry = tileWorld?.entityRegistry;
+      if (!map || !registry) return null;
+
+      // Resolve the mineable entity covering the actual collision cell. The
+      // resource anchor may be offset from that cell (notably for crystals).
+      for (const layerName of ["resources", "ground"]) {
+        for (let offsetY = 0; offsetY < 2; offsetY += 1) {
+          for (let offsetX = 0; offsetX < 2; offsetX += 1) {
+            const anchorX = x - offsetX;
+            const anchorY = y - offsetY;
+            const stored = map.getTile(anchorX, anchorY, layerName);
+            const id = stored?.tileId ||
+              (layerName === "ground" && !stored ? tileIdFor(anchorX, anchorY) : null);
+            if (id !== "crystal-cluster" && id !== "stone-cliff") continue;
+
+            const entity = registry.get(id);
+            const footprint = entity?.appearance?.collisionFootprint ||
+              entity?.appearance?.footprint || { width: 1, height: 1 };
+            const collisionOffset = entity?.appearance?.collisionOffset || { x: 0, y: 0 };
+            const left = anchorX + (Number(collisionOffset.x) || 0);
+            const top = anchorY + (Number(collisionOffset.y) || 0);
+            if (x < left || x >= left + footprint.width ||
+                y < top || y >= top + footprint.height) continue;
+
+            const grid = entity?.appearance?.collisionGrid;
+            if (Array.isArray(grid) && grid[y - top]?.[x - left] !== true) continue;
+            return id;
+          }
+        }
+      }
+      return null;
     },
     setMiningActive: () => {
       miningController.setMode("preparing");

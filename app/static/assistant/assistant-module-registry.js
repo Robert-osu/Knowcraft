@@ -72,7 +72,7 @@
     ["semantic-discourse-analysis", "engine/semantic-discourse-analysis.js?v=semantic-discourse-analysis-5-reuse-shared-dialogue-context", "semantic"],
     ["semantic-dialogue-resolution", "engine/semantic-dialogue-resolution.js?v=semantic-dialogue-resolution-7-chain-aware-followups", "semantic"],
     ["semantic-message-builder", "engine/semantic-message-builder.js?v=semantic-message-builder-6-action-sequence-outcomes", "semantic"],
-    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-17-preserve-ui-action-context", "dialogue"],
+    ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-18-canonical-dialogue-event-recorder", "dialogue"],
     ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
     ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-shared-game-learning-5-stable-runtime-index", "knowledge"],
     ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-62-semantic-dialogue-chain-context", "semantic"],
@@ -110,12 +110,12 @@
     ["response-planner", "engine/response-planner.js?v=response-planner-18-no-evidence-admission", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-6-append-only-semantic-revisions", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=player-interruption-context-1", "execution"],
-    ["tts-client", "engine/tts-client.js?v=server-tts-system-dialogue-diagnostics-9", "speech"],
+    ["tts-client", "engine/tts-client.js?v=server-tts-dialogue-event-correlation-10", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=player-interruption-ack-1", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-8-communicative-trace", "integration"],
     ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-15-background-semantic-storage", "runtime"],
-    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-33-system-dialogue-diagnostics", "runtime"],
+    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-34-canonical-dialogue-events", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
     id,

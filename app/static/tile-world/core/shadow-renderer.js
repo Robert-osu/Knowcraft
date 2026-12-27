@@ -493,6 +493,173 @@
         return true;
       }
 
+      function getShadowOutputChunkIndex(scene, pathChunks, baseTileWidth, baseTileHeight) {
+        const direction = lighting.getShadowDirection();
+        const signature = [lighting.sunAngleDegrees, baseTileWidth.toFixed(3), baseTileHeight.toFixed(3)].join(":");
+        const existing = scene.shadowOutputChunkIndex;
+        if (existing?.signature === signature) return existing.chunks;
+        const chunkSize = 16;
+        const chunks = new Map();
+        for (const entries of pathChunks.values()) {
+          for (const entry of entries) {
+            if (!entry || entry.elevation <= 0) continue;
+            let minOffsetX = Infinity, minOffsetY = Infinity;
+            let maxOffsetX = -Infinity, maxOffsetY = -Infinity;
+            for (let step = 8; step >= 1; step -= 1) {
+              const offsetX = direction.x * (entry.elevation * 0.72 + step * baseTileWidth * 0.17);
+              const offsetY = direction.y * (entry.elevation * 0.42 + step * baseTileHeight * 0.17);
+              minOffsetX = Math.min(minOffsetX, offsetX);
+              minOffsetY = Math.min(minOffsetY, offsetY);
+              maxOffsetX = Math.max(maxOffsetX, offsetX);
+              maxOffsetY = Math.max(maxOffsetY, offsetY);
+            }
+            const bounds = {
+              minX: entry.minX + minOffsetX / baseTileWidth,
+              minY: entry.rowY + minOffsetY / baseTileHeight,
+              maxX: entry.minX + entry.cellWidth + maxOffsetX / baseTileWidth,
+              maxY: entry.rowY + 1 + maxOffsetY / baseTileHeight
+            };
+            entry.shadowOutputBounds = bounds;
+            const minChunkX = Math.floor(bounds.minX / chunkSize);
+            const minChunkY = Math.floor(bounds.minY / chunkSize);
+            const maxChunkX = Math.ceil(bounds.maxX / chunkSize) - 1;
+            const maxChunkY = Math.ceil(bounds.maxY / chunkSize) - 1;
+            for (let chunkY = minChunkY; chunkY <= maxChunkY; chunkY += 1) {
+              for (let chunkX = minChunkX; chunkX <= maxChunkX; chunkX += 1) {
+                const key = chunkX + ":" + chunkY;
+                let bucket = chunks.get(key);
+                if (!bucket) {
+                  bucket = { x: chunkX, y: chunkY, entries: [] };
+                  chunks.set(key, bucket);
+                }
+                bucket.entries.push(entry);
+              }
+            }
+          }
+        }
+        for (const bucket of chunks.values()) {
+          bucket.entries.sort((a, b) => a.clusterIndex - b.clusterIndex || a.chunkY - b.chunkY || a.chunkX - b.chunkX);
+        }
+        scene.shadowOutputChunkIndex = { signature, chunks };
+        return chunks;
+      }
+
+      function getShadowOutputChunk(scene, chunk, tileWidth, tileHeight, zoom,
+        baseTileWidth, baseTileHeight, stats) {
+        const cacheKey = [
+          "shadow-output-chunk-v1", lighting.sunAngleDegrees,
+          baseTileWidth.toFixed(3), baseTileHeight.toFixed(3),
+          zoom.toFixed(3), chunk.x, chunk.y
+        ].join(":");
+        if (!scene.shadowOutputChunkCache) scene.shadowOutputChunkCache = new Map();
+        const cached = scene.shadowOutputChunkCache.get(cacheKey);
+        if (cached?.canvas?.width > 0 && cached.canvas.height > 0) {
+          bitmapCache.touch(cached);
+          stats.chunkCacheHits = (stats.chunkCacheHits || 0) + 1;
+          return cached;
+        }
+        if (cached) scene.shadowOutputChunkCache.delete(cacheKey);
+
+        const chunkSize = 16;
+        const pixelWidth = Math.max(1, Math.ceil(chunkSize * tileWidth));
+        const pixelHeight = Math.max(1, Math.ceil(chunkSize * tileHeight));
+        if (pixelWidth * pixelHeight > 4000000) return null;
+        let canvas = null;
+        try { canvas = createShadowCanvas(pixelWidth, pixelHeight); } catch (_) { return null; }
+        if (!canvas) return null;
+        const target = canvas.getContext("2d");
+        if (!target) { canvas.width = 0; canvas.height = 0; return null; }
+
+        const buildStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const direction = lighting.getShadowDirection();
+        const chunkWorldX = chunk.x * chunkSize * baseTileWidth;
+        const chunkWorldY = chunk.y * chunkSize * baseTileHeight;
+        for (const entry of chunk.entries) {
+          const silhouette = entry.shadowSilhouette;
+          const hasSilhouette = silhouette?.canvas && silhouette.canvas.width > 0 && silhouette.canvas.height > 0;
+          const composite = hasSilhouette
+            ? getShadowComposite(scene, entry, silhouette, tileWidth, tileHeight, zoom, null, null, direction, stats)
+            : null;
+          if (composite?.back?.width > 0 && composite.back.height > 0) {
+            const drawX = (entry.minX * baseTileWidth - chunkWorldX) * zoom + composite.minOffsetX * zoom;
+            const drawY = (entry.rowY * baseTileHeight - chunkWorldY) * zoom + composite.minOffsetY * zoom;
+            target.save();
+            target.globalAlpha = 1;
+            target.drawImage(composite.back, drawX, drawY, composite.drawWidth, composite.drawHeight);
+            target.restore();
+            stats.chunkBuildDrawCalls = (stats.chunkBuildDrawCalls || 0) + 1;
+          } else {
+            drawShadowPathBatchFallback(target, entry, tileWidth, tileHeight,
+              zoom, chunkWorldX, chunkWorldY, 0, 0, direction, stats);
+          }
+        }
+        const chunkEntry = {
+          bitmaps: [{ canvas, pixelWidth, pixelHeight }],
+          pixelCount: pixelWidth * pixelHeight,
+          canvas, x: chunk.x, y: chunk.y
+        };
+        stats.chunkBuildMs = (stats.chunkBuildMs || 0) +
+          ((typeof performance !== "undefined" ? performance.now() : Date.now()) - buildStartedAt);
+        stats.chunkCacheBuilds = (stats.chunkCacheBuilds || 0) + 1;
+        if (!bitmapCache.retain(scene, "shadowOutputChunkCache", cacheKey, chunkEntry)) {
+          chunkEntry.cached = false;
+          return chunkEntry;
+        }
+        chunkEntry.cached = true;
+        return chunkEntry;
+      }
+
+      function drawVisibleShadowOutputChunks(context, maskContext, scene, pathChunks,
+        tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, stats) {
+        const chunkSize = 16;
+        const baseTileWidth = tileWidth / zoom;
+        const baseTileHeight = tileHeight / zoom;
+        const index = getShadowOutputChunkIndex(scene, pathChunks, baseTileWidth, baseTileHeight);
+        const worldLeftTile = worldX / baseTileWidth;
+        const worldTopTile = worldY / baseTileHeight;
+        const viewRightTile = worldLeftTile + width / tileWidth;
+        const viewBottomTile = worldTopTile + height / tileHeight;
+        const left = Math.floor(worldLeftTile / chunkSize);
+        const top = Math.floor(worldTopTile / chunkSize);
+        const right = Math.ceil(viewRightTile / chunkSize) - 1;
+        const bottom = Math.ceil(viewBottomTile / chunkSize) - 1;
+        const visible = scene.shadowOutputChunkScratch || (scene.shadowOutputChunkScratch = []);
+        visible.length = 0;
+        for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
+          for (let chunkX = left; chunkX <= right; chunkX += 1) {
+            const chunk = index.get(chunkX + ":" + chunkY);
+            if (!chunk?.entries?.length) continue;
+            const bitmap = getShadowOutputChunk(scene, chunk, tileWidth, tileHeight, zoom,
+              baseTileWidth, baseTileHeight, stats);
+            if (!bitmap?.canvas || bitmap.canvas.width <= 0 || bitmap.canvas.height <= 0) {
+              for (const item of visible) {
+                if (item.cached === false) { item.canvas.width = 0; item.canvas.height = 0; }
+              }
+              visible.length = 0;
+              return false;
+            }
+            visible.push(bitmap);
+          }
+        }
+        for (const bitmap of visible) {
+          const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
+          const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
+          context.save();
+          context.globalAlpha = 1;
+          context.drawImage(bitmap.canvas, screenX, screenY, chunkSize * tileWidth, chunkSize * tileHeight);
+          context.restore();
+          maskContext.save();
+          maskContext.globalAlpha = 1;
+          maskContext.drawImage(bitmap.canvas, screenX, screenY, chunkSize * tileWidth, chunkSize * tileHeight);
+          maskContext.restore();
+          stats.drawCalls += 2;
+          stats.targetPasses += 2;
+          stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + 1;
+          if (bitmap.cached === false) { bitmap.canvas.width = 0; bitmap.canvas.height = 0; }
+        }
+        return true;
+      }
+
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth, shadowMaskContext) {
         const chunkSize = 16;
@@ -562,6 +729,12 @@
             shadowMaskContext !== context && shadowMaskContext !== frontContext &&
             splitDepth === null;
           if (canBatchShadowTargets) {
+            const chunked = drawVisibleShadowOutputChunks(context, shadowMaskContext,
+              scene, pathChunks, tileWidth, tileHeight, zoom, worldX, worldY,
+              width, height, offsetX, offsetY, drawStats);
+            if (!chunked) {
+            // Compatibility path: if an output chunk cannot be allocated,
+            // retain the viewport batch renderer and its direct-geometry fallback.
             // Accumulate in painter order on a viewport-sized surface. The
             // completed result is then copied once to the world and mask
             // targets, preserving their identical no-depth-split shadow image.
@@ -636,6 +809,7 @@
                   tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
               }
             }
+            }
           } else {
             for (const entry of scratch) {
               drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
@@ -648,7 +822,12 @@
             compositeCacheHits: drawStats.compositeCacheHits,
             compositeCacheBuilds: drawStats.compositeCacheBuilds,
             compositeBuildMs: drawStats.compositeBuildMs,
-            compositeCachePixels: drawStats.compositeCachePixels
+            compositeCachePixels: drawStats.compositeCachePixels,
+            outputChunkCacheHits: drawStats.chunkCacheHits || 0,
+            outputChunkCacheBuilds: drawStats.chunkCacheBuilds || 0,
+            outputChunksDrawn: drawStats.outputChunksDrawn || 0,
+            outputChunkBuildMs: drawStats.chunkBuildMs || 0,
+            directFallbackEntries: drawStats.directFallbackEntries || 0
           });
           profiler?.record("render.rock-shadow-path-draw", clock() - pathDrawStartedAt, {
             mode: "Path2D",
@@ -683,7 +862,12 @@
             compositeCacheHits: drawStats.compositeCacheHits,
             compositeCacheBuilds: drawStats.compositeCacheBuilds,
             compositeBuildMs: drawStats.compositeBuildMs,
-            compositeCachePixels: drawStats.compositeCachePixels
+            compositeCachePixels: drawStats.compositeCachePixels,
+            outputChunkCacheHits: drawStats.chunkCacheHits || 0,
+            outputChunkCacheBuilds: drawStats.chunkCacheBuilds || 0,
+            outputChunksDrawn: drawStats.outputChunksDrawn || 0,
+            outputChunkBuildMs: drawStats.chunkBuildMs || 0,
+            directFallbackEntries: drawStats.directFallbackEntries || 0
           };
         }
 

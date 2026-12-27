@@ -289,7 +289,18 @@
             if (!existingTaskId) throw new Error("Не удалось определить идентификатор уже выполняемой добычи.");
             const existingTask = { taskId: existingTaskId, action: "mine" };
             const acknowledgement = { accepted: true, completed: false, started: true, alreadyActive: true, task: existingTask, command };
+            const isSequenced = Boolean(context.compoundPart)
+              || Number.isInteger(context.sequenceIndex) || Number.isInteger(context.sequenceLength);
+            if (isSequenced) {
+              const completed = await waitForTaskOutcome(gameAgent, existingTask, currentRequest, isCurrent);
+              if (!completed.accepted) return completed;
+              const outcome = { ...completed, alreadyActive: true, command };
+              await sendActionResponse(context, outcome);
+              await finishCompletedGoalPlan(context, existingTask, outcome);
+              return outcome;
+            }
             await sendActionResponse(context, acknowledgement);
+            traceGameAction("mining-acknowledged", { requestId: currentRequest ?? null, taskId: existingTaskId, alreadyActive: true });
             monitorMiningTask(existingTask, true, true);
             return { ...acknowledgement, pending: true };
           }
@@ -303,7 +314,18 @@
           const started = Boolean(activeTask && task?.taskId
             && (activeTask.taskId === task.taskId || activeTask.id === task.taskId));
           const acknowledgement = { accepted: true, completed: false, started, task, command, result: { started: true } };
+          const isSequenced = Boolean(context.compoundPart)
+            || Number.isInteger(context.sequenceIndex) || Number.isInteger(context.sequenceLength);
+          if (isSequenced) {
+            const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
+            if (!outcome.accepted) return outcome;
+            const completed = { ...outcome, started, command };
+            await sendActionResponse(context, completed);
+            await finishCompletedGoalPlan(context, task, completed);
+            return completed;
+          }
           await sendActionResponse(context, acknowledgement);
+          traceGameAction("mining-acknowledged", { requestId: currentRequest ?? null, taskId: task.taskId, started });
           monitorMiningTask(task, started);
           return { ...acknowledgement, pending: true };
         }

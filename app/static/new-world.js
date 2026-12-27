@@ -630,7 +630,7 @@
       tileSize: TILE_SIZE,
       placements: [
         { id: "headquarters", x: 10, y: 10 },
-        { id: "terminal", x: 12, y: 14 }
+        { id: "terminal", x: 7, y: 12 }
       ],
       onReady: () => { if (tileWorld) resize(); }
     });

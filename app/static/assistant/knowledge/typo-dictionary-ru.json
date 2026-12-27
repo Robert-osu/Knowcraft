@@ -857,6 +857,50 @@
       }
     },
     {
+      "lemma": "скальный",
+      "category": "game-world",
+      "partOfSpeech": "adjective",
+      "paradigm": {
+        "adjective": {
+          "full": {
+            "masculine": {
+              "nominative": "скальный",
+              "genitive": "скального",
+              "dative": "скальному",
+              "accusative": "скальный",
+              "instrumental": "скальным",
+              "prepositional": "скальном"
+            },
+            "feminine": {
+              "nominative": "скальная",
+              "genitive": "скальной",
+              "dative": "скальной",
+              "accusative": "скальную",
+              "instrumental": "скальной",
+              "prepositional": "скальной"
+            },
+            "neuter": {
+              "nominative": "скальное",
+              "genitive": "скального",
+              "dative": "скальному",
+              "accusative": "скальное",
+              "instrumental": "скальным",
+              "prepositional": "скальном"
+            },
+            "plural": {
+              "nominative": "скальные",
+              "genitive": "скальных",
+              "dative": "скальным",
+              "accusativeInanimate": "скальные",
+              "accusativeAnimate": "скальных",
+              "instrumental": "скальными",
+              "prepositional": "скальных"
+            }
+          }
+        }
+      }
+    },
+    {
       "lemma": "игровой",
       "category": "assistant-generation",
       "partOfSpeech": "adjective",

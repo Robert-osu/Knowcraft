@@ -438,6 +438,7 @@
             worldScreenY + direction.y * (entry.elevation * zoom * 0.42 + step * tileHeight * 0.17),
             entry.cellWidth * tileWidth, tileHeight);
           stats.drawCalls += 1;
+          stats.targetPasses += 1;
         };
 
         const hasSplitLayer = splitDepth !== null && frontContext && frontContext !== context;
@@ -454,7 +455,6 @@
             drawStep(maskContext, step);
             maskContext.restore();
           }
-          stats.targetPasses += 1;
         }
       }
 
@@ -532,7 +532,7 @@
             { visiblePathEntries: scratch.length, pathChunks: pathChunks.size,
               drawCalls: drawStats.drawCalls, targetPasses: drawStats.targetPasses });
           profiler?.gauge("render.visible-shadow-path-entries", scratch.length);
-          profiler?.gauge("render.shadow-path-fill-calls", drawStats.drawCalls);
+          profiler?.gauge("render.shadow-path-draw-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
           profiler?.gauge("render.shadow-path-chunks", pathChunks.size);
           return;

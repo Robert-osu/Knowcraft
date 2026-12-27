@@ -916,7 +916,9 @@ function bindTaskPrompt(turn, act) {
       timestamp: ++sequence, createdAt: new Date().toISOString(),
       ...(role === "assistant" && metadata.act ? { act: metadata.act } : {}),
       ...(role === "assistant" && metadata.socialRuleId ? { socialRuleId: metadata.socialRuleId } : {}),
-      ...(role === "assistant" && metadata.socialStepId ? { socialStepId: metadata.socialStepId } : {})
+      ...(role === "assistant" && metadata.socialStepId ? { socialStepId: metadata.socialStepId } : {}),
+      ...(role === "user" && metadata.interaction && typeof metadata.interaction === "object"
+        ? { interaction: JSON.parse(JSON.stringify(metadata.interaction)) } : {})
     };
     turn.id = persistTurn(turn);
     turns.push(turn);
@@ -941,9 +943,12 @@ function bindTaskPrompt(turn, act) {
     while (turns.length > MAX_TURNS) turns.shift();
     if (role === "user") {
       beginDialogueActivity(turn).catch(() => {});
-      extractUserFacts(value, turn.timestamp);
-      extractPersonalEvents(value, turn.timestamp, turn.createdAt);
-      root.dialogueKnowledge?.submitDialogueClaims?.(turn, [...facts.values()], dialogueSession);
+      // UI interactions are contextual events, not natural-language claims.
+      if (!metadata.interaction) {
+        extractUserFacts(value, turn.timestamp);
+        extractPersonalEvents(value, turn.timestamp, turn.createdAt);
+        root.dialogueKnowledge?.submitDialogueClaims?.(turn, [...facts.values()], dialogueSession);
+      }
     }
     if (metadata.topic) updateTopic(metadata.topic, turn.timestamp);
     return { id: turn.id, timestamp: turn.timestamp, role: turn.role };

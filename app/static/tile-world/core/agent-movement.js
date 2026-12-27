@@ -44,18 +44,22 @@
     }
 
     function waitForPosition(targetX, targetY, signal, expectedRevision) {
-      const startedAt = performance.now();
+      let startedAt = performance.now();
       let lastDistance = Infinity;
       let lastProgressAt = startedAt;
       let unsubscribe = null;
       let timeoutId = 0;
+      let simulationTimeoutId = 0;
       return new Promise((resolve, reject) => {
         let settled = false;
         const cleanup = () => {
           unsubscribe?.();
           unsubscribe = null;
           if (timeoutId) window.clearTimeout(timeoutId);
+          if (simulationTimeoutId) window.clearTimeout(simulationTimeoutId);
           timeoutId = 0;
+          simulationTimeoutId = 0;
+          document.removeEventListener("visibilitychange", onVisibilityChange);
           signal?.removeEventListener("abort", onAbort);
         };
         const finish = error => {
@@ -70,8 +74,38 @@
           error.name = "AbortError";
           finish(error);
         };
+        const armSimulationTimeout = () => {
+          if (simulationTimeoutId) window.clearTimeout(simulationTimeoutId);
+          simulationTimeoutId = 0;
+          // Hidden tabs throttle rendering and timers. A paused tab must not
+          // consume the movement watchdog budget.
+          if (settled || document.hidden) return;
+          simulationTimeoutId = window.setTimeout(() => {
+            if (settled || document.hidden) return;
+            trace("movement-simulation-timeout", {
+              target: { x: targetX, y: targetY },
+              position: (() => { const p = getPlayer(); return p ? { x: p.x, y: p.y } : null; })(),
+              elapsedMs: Math.round(performance.now() - startedAt),
+              documentHidden: document.hidden
+            });
+            finish(new Error("Agent movement timed out waiting for world simulation"));
+          }, 20000);
+        };
+        const onVisibilityChange = () => {
+          if (document.hidden) {
+            if (simulationTimeoutId) window.clearTimeout(simulationTimeoutId);
+            simulationTimeoutId = 0;
+            return;
+          }
+          // Start a fresh visible-time budget after returning to the game.
+          startedAt = performance.now();
+          lastProgressAt = startedAt;
+          lastDistance = Infinity;
+          armSimulationTimeout();
+          checkPosition(startedAt);
+        };
         const checkPosition = timestamp => {
-          if (settled) return;
+          if (settled || document.hidden) return;
           try { assertActive(signal, expectedRevision); }
           catch (error) { finish(error); return; }
           const player = getPlayer();
@@ -102,6 +136,7 @@
         };
         if (signal?.aborted) { onAbort(); return; }
         signal?.addEventListener("abort", onAbort, { once: true });
+        document.addEventListener("visibilitychange", onVisibilityChange);
         if (subscribeFrame) {
           unsubscribe = subscribeFrame(timestamp => checkPosition(timestamp));
         } else {
@@ -112,17 +147,7 @@
           };
           poll();
         }
-        timeoutId = window.setTimeout(() => {
-          if (!settled) {
-            trace("movement-simulation-timeout", {
-              target: { x: targetX, y: targetY },
-              position: (() => { const p = getPlayer(); return p ? { x: p.x, y: p.y } : null; })(),
-              elapsedMs: Math.round(performance.now() - startedAt),
-              documentHidden: document.hidden
-            });
-            finish(new Error("Agent movement timed out waiting for world simulation"));
-          }
-        }, 20000);
+        armSimulationTimeout();
         checkPosition(performance.now());
       });
     }

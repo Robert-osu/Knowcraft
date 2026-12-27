@@ -152,8 +152,9 @@
           dispatchedAt,
           interactionToReadyMs: assistantFirstInteractionAt != null && assistantInteractionReadyAt != null
             ? Math.round(Math.max(0, assistantInteractionReadyAt - assistantFirstInteractionAt)) : null,
-          readyToScheduleMs: assistantInteractionReadyAt != null && assistantGreetingTimerScheduledAt != null
-            ? Math.round(Math.max(0, assistantGreetingTimerScheduledAt - assistantInteractionReadyAt)) : null,
+          readyToScheduleMs: assistantFirstInteractionAt != null && assistantGreetingTimerScheduledAt != null
+            ? Math.round(Math.max(0, assistantGreetingTimerScheduledAt
+              - Math.max(assistantFirstInteractionAt, assistantInteractionReadyAt ?? assistantFirstInteractionAt))) : null,
           scheduledWaitMs: assistantGreetingTimerScheduledAt != null
             ? Math.round(Math.max(0, dispatchedAt - assistantGreetingTimerScheduledAt)) : null,
           firstInteractionToDispatchMs: assistantFirstInteractionAt != null

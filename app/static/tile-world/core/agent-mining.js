@@ -134,7 +134,7 @@
           if (elapsedActiveMs >= timeoutMs) {
             trace("resource-removal-timeout", {
               target,
-              expectedId,
+              expectedId: expectedResource.tileId,
               actualResource: (() => {
                 const current = getResourceAtAnchor(target);
                 return current ? { tileId: current.tileId, layerName: current.layerName, revision: current.revision ?? null } : null;

@@ -622,6 +622,24 @@
                 if (item.cached === false) { item.canvas.width = 0; item.canvas.height = 0; }
               }
               visible.length = 0;
+              const fallbackEntries = scene.shadowOutputFallbackScratch ||
+                (scene.shadowOutputFallbackScratch = []);
+              fallbackEntries.length = 0;
+              const seenEntries = new Set();
+              for (let fallbackY = top; fallbackY <= bottom; fallbackY += 1) {
+                for (let fallbackX = left; fallbackX <= right; fallbackX += 1) {
+                  const fallbackChunk = index.get(fallbackX + ":" + fallbackY);
+                  if (!fallbackChunk) continue;
+                  for (const entry of fallbackChunk.entries) {
+                    if (seenEntries.has(entry)) continue;
+                    seenEntries.add(entry);
+                    fallbackEntries.push(entry);
+                  }
+                }
+              }
+              fallbackEntries.sort((a, b) =>
+                a.clusterIndex - b.clusterIndex || a.chunkY - b.chunkY || a.chunkX - b.chunkX
+              );
               return false;
             }
             visible.push(bitmap);
@@ -733,6 +751,7 @@
               scene, pathChunks, tileWidth, tileHeight, zoom, worldX, worldY,
               width, height, offsetX, offsetY, drawStats);
             if (!chunked) {
+            const fallbackEntries = scene.shadowOutputFallbackScratch || scratch;
             // Compatibility path: if an output chunk cannot be allocated,
             // retain the viewport batch renderer and its direct-geometry fallback.
             // Accumulate in painter order on a viewport-sized surface. The
@@ -760,7 +779,7 @@
                   batchContext.clearRect(0, 0, pixelWidth, pixelHeight);
                   let hasBatchedShadows = false;
                   const shadowDirection = lighting.getShadowDirection();
-                  for (const entry of scratch) {
+                  for (const entry of fallbackEntries) {
                     if (!entry || entry.elevation <= 0) continue;
                     const silhouette = entry.shadowSilhouette;
                     const hasSilhouette = silhouette?.canvas &&
@@ -798,13 +817,13 @@
                   }
                 }
               } else {
-                for (const entry of scratch) {
+                for (const entry of fallbackEntries) {
                   drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
                     tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
                 }
               }
             } else {
-              for (const entry of scratch) {
+              for (const entry of fallbackEntries) {
                 drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
                   tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
               }

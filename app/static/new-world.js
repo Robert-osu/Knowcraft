@@ -81,6 +81,7 @@
     }
     renderSurfaces.set(targetCanvas, surface);
     renderSurfaceSet.add(surface);
+    bindProfilerUiCanvas(nextUiCanvas);
     return surface;
   }
 
@@ -197,6 +198,40 @@
   const worldHudApi = window.KnowcraftTileWorld?.WorldHud;
   if (!worldHudApi) throw new Error("World HUD module must load before the game renderer");
   const worldHudRenderer = worldHudApi.create();
+  const profilerUiCanvases = new Set();
+
+  function syncProfilerUiCanvasInput() {
+    const enabled = Boolean(window.KnowcraftWorldProfiler?.enabled);
+    for (const target of profilerUiCanvases) {
+      if (target?.isConnected) target.style.pointerEvents = enabled ? "auto" : "none";
+      else profilerUiCanvases.delete(target);
+    }
+  }
+
+  function bindProfilerUiCanvas(target) {
+    if (!target || profilerUiCanvases.has(target)) return;
+    profilerUiCanvases.add(target);
+    target.addEventListener("click", event => {
+      const profiler = window.KnowcraftWorldProfiler;
+      if (!profiler?.enabled) return;
+      const rect = target.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      const hit = worldHudRenderer.hitTestProfilerCopy(
+        uiContext, rect.width, rect.height,
+        { player, tileSize: TILE_SIZE, profilerEnabled: true }, x, y
+      );
+      if (!hit) return;
+      event.preventDefault();
+      event.stopPropagation();
+      profiler.copyReport?.();
+    });
+    syncProfilerUiCanvasInput();
+  }
+
+  bindProfilerUiCanvas(uiCanvas);
+  window.addEventListener("knowcraft:world-profiler-state-change", syncProfilerUiCanvasInput);
 
   const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
   if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");
@@ -649,7 +684,8 @@
       miningTransitionEndsAt: miningState.transitionEndsAt,
       miningTransitionDuration: miningState.transitionDuration,
       miningInterval: MINING_INTERVAL,
-      nextMiningAt: miningState.nextMiningAt
+      nextMiningAt: miningState.nextMiningAt,
+      profilerEnabled: Boolean(window.KnowcraftWorldProfiler?.enabled)
     });
   }
 

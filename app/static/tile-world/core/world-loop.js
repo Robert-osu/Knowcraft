@@ -9,7 +9,11 @@
     const hasWork = typeof options.hasWork === "function" ? options.hasWork : () => false;
     const onFrame = typeof options.onFrame === "function" ? options.onFrame : () => {};
     const onInactive = typeof options.onInactive === "function" ? options.onInactive : () => {};
+    const getFrameIntervalMs = typeof options.getFrameIntervalMs === "function"
+      ? options.getFrameIntervalMs
+      : () => 0;
     let frameId = 0;
+    let timerId = 0;
     let previousFrameTime = 0;
 
     function tick(timestamp) {
@@ -46,7 +50,9 @@
 
     function stop() {
       if (frameId) cancelAnimationFrame(frameId);
+      if (timerId) window.clearTimeout(timerId);
       frameId = 0;
+      timerId = 0;
       previousFrameTime = 0;
     }
 

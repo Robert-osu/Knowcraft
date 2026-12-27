@@ -77,23 +77,25 @@
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, false
       );
 
+      const obstacleCommands = [];
       const renderObstacles = () => state.obstacleLayerRenderer.render({
         renderer: tileWorld.renderer,
         map: tileWorld.map,
         registry: tileWorld.registry,
+        context,
         backContext,
         frontContext,
         width: viewWidth,
         height: viewHeight,
         renderOptions,
         splitY: player.y,
-        shadowMaskContext
+        shadowMaskContext,
+        commandSink: command => obstacleCommands.push(command)
       });
       const obstacleRenderResult = profiler?.enabled
         ? profiler.measure("render.obstacle-layer", renderObstacles)
         : renderObstacles();
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
-      state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);
       // Character movement trails belong above the building's rear/lower
       // artwork and below the robot sprite, matching the character's depth.
       if (profiler?.enabled) profiler.measure("render.trails", () =>
@@ -152,6 +154,7 @@
           );
 
       renderQueue.clear();
+      for (const command of obstacleCommands) renderQueue.push(command);
       const buildingCommands = tileWorld.buildings?.getRenderCommands?.({
         worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight
       }) || [];
@@ -246,7 +249,6 @@
         });
       }
       renderQueue.flush(context);
-      state.obstacleLayerRenderer.drawFront(context, state.obstacleFrontCanvas, viewWidth, viewHeight);
       state.worldEffectsRenderer.drawScan(
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, true
       );

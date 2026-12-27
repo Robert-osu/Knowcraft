@@ -26,6 +26,8 @@
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-124-world-load-gate",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
+    "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
+    "/static/tile-world/core/bot-manager.js?v=bot-manager-1",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",

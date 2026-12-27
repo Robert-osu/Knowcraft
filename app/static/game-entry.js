@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-8-auto-start-f3-panel-toggle",
+    "/static/tile-world/core/world-profiler.js?v=world-profiler-9-compact-copy-report",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",

@@ -249,6 +249,7 @@
         if (cached) {
           bitmapCache.touch(cached);
           stats.compositeCacheHits += 1;
+          stats.compositeCachePixels += cached.pixelCount;
           return cached;
         }
 
@@ -326,6 +327,7 @@
           return null;
         }
         stats.compositeCacheBuilds += 1;
+        stats.compositeCachePixels += pixelCount;
         stats.compositeBuildMs +=
           (typeof performance !== "undefined" ? performance.now() : Date.now()) - buildStartedAt;
         return composite;
@@ -472,7 +474,7 @@
           });
           const drawStats = {
             drawCalls: 0, targetPasses: 0, compositeCacheHits: 0,
-            compositeCacheBuilds: 0, compositeBuildMs: 0
+            compositeCacheBuilds: 0, compositeBuildMs: 0, compositeCachePixels: 0
           };
           const compositeStartedAt = clock();
           for (const entry of scratch) {
@@ -491,6 +493,7 @@
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
           profiler?.gauge("render.shadow-composite-cache-hits", drawStats.compositeCacheHits);
           profiler?.gauge("render.shadow-composite-cache-builds", drawStats.compositeCacheBuilds);
+          profiler?.gauge("render.shadow-composite-visible-pixels", drawStats.compositeCachePixels);
           profiler?.record("render.shadow-composite-cache-build", drawStats.compositeBuildMs, {
             builds: drawStats.compositeCacheBuilds, hits: drawStats.compositeCacheHits
           });

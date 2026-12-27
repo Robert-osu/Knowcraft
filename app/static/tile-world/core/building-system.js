@@ -1,7 +1,7 @@
 // Building placement and per-tile collision.
 // The building texture is rendered as one transparent PNG overlay above terrain
 // and below the player. Coordinates and dimensions are expressed in world tiles.
-export function createBuildingSystem({ tileSize, onReady, definitions: suppliedDefinitions, placements: suppliedPlacements } = {}) {
+export function createBuildingSystem({ tileSize, onReady, definitions: suppliedDefinitions, placements: suppliedPlacements, groupDefinitions: suppliedGroupDefinitions, groupPlacements: suppliedGroupPlacements } = {}) {
   const defaultDefinitions = {
     headquarters: {
       id: "headquarters",
@@ -73,7 +73,71 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   };
 
   const definitions = Object.freeze({ ...defaultDefinitions, ...(suppliedDefinitions || {}) });
-  const instances = (suppliedPlacements || [{ id: "headquarters", x: -3, y: -6 }]).map(placement => {
+  const defaultGroupDefinitions = {
+    starting_base: {
+      id: "starting_base",
+      name: "Стартовая база",
+      anchor: "headquarters",
+      members: [
+        { buildingId: "headquarters", offset: { x: 0, y: 0 } },
+        { buildingId: "terminal", offset: { x: -3, y: 2 } }
+      ]
+    }
+  };
+  const groupDefinitions = Object.freeze({
+    ...defaultGroupDefinitions,
+    ...(suppliedGroupDefinitions || {})
+  });
+  const resolvedGroupPlacements = [];
+  const groupInstances = [];
+  for (const groupPlacement of suppliedGroupPlacements || []) {
+    const group = groupDefinitions[groupPlacement.id];
+    if (!group) throw new Error("Unknown building group: " + groupPlacement.id);
+    if (!Number.isInteger(groupPlacement.x) || !Number.isInteger(groupPlacement.y)) {
+      throw new TypeError("Building group anchor coordinates must be integer tile coordinates: " + groupPlacement.id);
+    }
+    if (!Array.isArray(group.members) || group.members.length === 0) {
+      throw new TypeError("Building group must contain at least one member: " + groupPlacement.id);
+    }
+    const memberIds = new Set();
+    const members = group.members.map(member => {
+      const buildingId = String(member?.buildingId || "");
+      const offset = member?.offset;
+      if (!definitions[buildingId]) throw new Error("Unknown building in group " + group.id + ": " + buildingId);
+      if (memberIds.has(buildingId)) throw new TypeError("Duplicate building in group " + group.id + ": " + buildingId);
+      memberIds.add(buildingId);
+      if (!Number.isInteger(offset?.x) || !Number.isInteger(offset?.y)) {
+        throw new TypeError("Building group offsets must be integer tile coordinates: " + group.id + "/" + buildingId);
+      }
+      return Object.freeze({ buildingId, offset: Object.freeze({ x: offset.x, y: offset.y }) });
+    });
+    if (!memberIds.has(group.anchor)) {
+      throw new TypeError("Building group anchor must be one of its members: " + group.id);
+    }
+    const groupInstance = Object.freeze({
+      id: group.id,
+      name: group.name || group.id,
+      anchor: group.anchor,
+      x: groupPlacement.x,
+      y: groupPlacement.y,
+      members: Object.freeze(members)
+    });
+    groupInstances.push(groupInstance);
+    for (const member of members) {
+      resolvedGroupPlacements.push({
+        id: member.buildingId,
+        x: groupPlacement.x + member.offset.x,
+        y: groupPlacement.y + member.offset.y,
+        groupId: group.id,
+        groupAnchor: group.anchor,
+        offset: member.offset
+      });
+    }
+  }
+  const standalonePlacements = suppliedPlacements ||
+    (suppliedGroupPlacements ? [] : [{ id: "headquarters", x: -3, y: -6 }]);
+  const allPlacements = [...standalonePlacements, ...resolvedGroupPlacements];
+  const instances = allPlacements.map(placement => {
     const definition = definitions[placement.id];
     if (!definition) throw new Error("Unknown building definition: " + placement.id);
     const width = Number(definition.width), height = Number(definition.height);
@@ -107,7 +171,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     )) {
       throw new TypeError("Building interactionPoints must reference walkable tiles inside the building footprint: " + placement.id);
     }
-    return Object.freeze({ definition, x: placement.x, y: placement.y });
+    return Object.freeze({ definition, x: placement.x, y: placement.y, groupId: placement.groupId || null, groupAnchor: placement.groupAnchor || null, offset: placement.offset || null });
   });
 
   const images = new Map();
@@ -535,10 +599,46 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     getInteractionAt,
     isWithinClearance,
     getSpawnPoints,
+    getGroup: groupId => {
+      const group = groupInstances.find(item => item.id === groupId);
+      if (!group) return null;
+      return {
+        id: group.id,
+        name: group.name,
+        anchor: group.anchor,
+        x: group.x,
+        y: group.y,
+        members: group.members.map(member => {
+          const building = instances.find(item => item.groupId === group.id && item.definition.id === member.buildingId);
+          return {
+            buildingId: member.buildingId,
+            x: building?.x ?? group.x + member.offset.x,
+            y: building?.y ?? group.y + member.offset.y,
+            offset: { ...member.offset }
+          };
+        })
+      };
+    },
+    listGroups: () => groupInstances.map(group => ({
+      id: group.id,
+      name: group.name,
+      anchor: group.anchor,
+      x: group.x,
+      y: group.y,
+      members: group.members.map(member => ({
+        buildingId: member.buildingId,
+        x: group.x + member.offset.x,
+        y: group.y + member.offset.y,
+        offset: { ...member.offset }
+      }))
+    })),
     draw,
     getRenderCommands,
     list: () => instances.map(b => ({
       id: b.definition.id,
+      groupId: b.groupId,
+      groupAnchor: b.groupAnchor,
+      offset: b.offset ? { ...b.offset } : null,
       x: b.x,
       y: b.y,
       width: b.definition.width,

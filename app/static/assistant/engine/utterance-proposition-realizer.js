@@ -480,9 +480,19 @@
           const rawValue = hasWrappedValue ? supplied.value : supplied;
           const value = typeof rawValue === "string" ? { name: rawValue } : rawValue;
           const grammaticalCase = frame.case || "accusative";
+          root.__lastConceptRealizationTrace = null;
           const complement = await realizeConcept(value, grammaticalCase);
+          const conceptRealization = root.__lastConceptRealizationTrace || null;
           if (!complement) return null;
           complements.push(complement);
+          if (!Array.isArray(root.__lastTypedComplementRealizations)) {
+            root.__lastTypedComplementRealizations = [];
+          }
+          root.__lastTypedComplementRealizations.push({
+            input: value,
+            grammaticalCase,
+            realization: conceptRealization
+          });
         }
     
         const features = proposition.features || {};
@@ -522,6 +532,7 @@
           response: describeVP(responseStructure?.clause?.predicate || responseStructure?.predicate)
         };
         root.__lastTypedVPRealization = null;
+        root.__lastTypedComplementRealizations = [];
         const realized = await syntax.realizeStructure(responseStructure);
         const typedVPRealization = root.__lastTypedVPRealization || null;
         const text = String(realized || "").trim();
@@ -555,7 +566,8 @@
             subject: proposition.subject.name || null,
             subjectAgreement,
             syntaxInput: vpDiagnostics,
-            vpRealization: typedVPRealization
+            vpRealization: typedVPRealization,
+            complementRealizations: root.__lastTypedComplementRealizations || []
           }
         };
       }

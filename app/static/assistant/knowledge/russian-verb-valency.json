@@ -696,6 +696,17 @@
           "case": "accusative"
         }
       ]
+    },
+    {
+      "lemma": "разрушить",
+      "category": "V2",
+      "aspect": "perfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
+        }
+      ]
     }
   ]
 }

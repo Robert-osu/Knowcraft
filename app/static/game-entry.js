@@ -102,11 +102,13 @@
 
   async function initializeAssistantInBackground() {
     try {
-      await loadScriptsInOrder([
+      const presentationScripts = [
         "/static/assistant/presentation/assistant-text-animation.js?v=assistant-text-animation-3",
         "/static/assistant/presentation/assistant-character-animation.js?v=assistant-character-animation-2",
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
-      ]);
+      ];
+      preloadScripts(presentationScripts);
+      await loadScriptsInOrder(presentationScripts);
       window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
       await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-117-greeting-time-scope");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
@@ -115,16 +117,20 @@
       }
 
       const assistantScripts = moduleRegistry.getLoadPlan();
-      const assistantModuleDownloadPhase = loadingTiming.begin("Параллельная загрузка файлов модулей Комплекса");
       const preloadedAssistantModules = preloadScripts(assistantScripts);
-      loadingTiming.end(assistantModuleDownloadPhase);
+      const assistantModuleLoadTimings = [];
       let loadedModuleCount = 0;
       setLoadingState(82, "Подготовка Комплекса");
       for (const src of assistantScripts) {
         const moduleName = src.split("/").pop().split("?")[0];
         setLoadingState(82 + (loadedModuleCount / Math.max(1, assistantScripts.length)) * 10,
           "Подключение Комплекса · " + moduleName);
+        const moduleLoadStartedAt = performance.now();
         await loadScript(src);
+        assistantModuleLoadTimings.push({
+          module: moduleName,
+          durationMs: Number((performance.now() - moduleLoadStartedAt).toFixed(1))
+        });
         loadedModuleCount += 1;
         const moduleProgress = 82 + (loadedModuleCount / Math.max(1, assistantScripts.length)) * 10;
         setLoadingState(moduleProgress, "Подключение модулей Комплекса · " + loadedModuleCount + "/" + assistantScripts.length);
@@ -200,7 +206,9 @@
       }));
       console.info("[Knowcraft assistant] Core dialogue initialization complete.", {
         preloadedAssistantModules,
-        loadedAssistantModules: loadedModuleCount
+        loadedAssistantModules: loadedModuleCount,
+        slowestModuleLoads: assistantModuleLoadTimings
+          .slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 10)
       });
 
       // Restore the original cold-preparation model: typo indexes are built

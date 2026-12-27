@@ -203,8 +203,10 @@
   function syncProfilerUiCanvasInput() {
     const enabled = Boolean(window.KnowcraftWorldProfiler?.enabled);
     for (const target of profilerUiCanvases) {
-      if (target?.isConnected) target.style.pointerEvents = enabled ? "auto" : "none";
-      else profilerUiCanvases.delete(target);
+      // Viewport UI canvases are registered before they are attached to the
+      // game frame. Keep them registered and apply input state immediately;
+      // deleting detached canvases here permanently disables their hit area.
+      if (target) target.style.pointerEvents = enabled ? "auto" : "none";
     }
   }
 
@@ -219,13 +221,21 @@
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       const hit = worldHudRenderer.hitTestProfilerCopy(
-        uiContext, rect.width, rect.height,
+        target.getContext("2d"), rect.width, rect.height,
         { player, tileSize: TILE_SIZE, profilerEnabled: true }, x, y
       );
       if (!hit) return;
       event.preventDefault();
       event.stopPropagation();
-      profiler.copyReport?.();
+      Promise.resolve(profiler.copyReport?.()).then(copied => {
+        if (!copied) {
+          console.warn("[WorldProfiler] Не удалось скопировать отчёт в буфер обмена.");
+        } else {
+          console.info("[WorldProfiler] Отчёт скопирован в буфер обмена.");
+        }
+      }).catch(error => {
+        console.warn("[WorldProfiler] Ошибка копирования отчёта:", error);
+      });
     });
     syncProfilerUiCanvasInput();
   }

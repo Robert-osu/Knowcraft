@@ -233,6 +233,7 @@
           draw: targetContext => {
             drawSprite(targetContext);
 
+            const shadowStartedAt = profiler?.enabled ? performance.now() : 0;
             // Every character shares one reusable viewport-sized scratch canvas.
             const overlayContext = playerShadowCanvas.getContext("2d");
             overlayContext.clearRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
@@ -244,10 +245,13 @@
             overlayContext.fillRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
             overlayContext.globalCompositeOperation = "source-over";
             targetContext.drawImage(playerShadowCanvas, 0, 0, viewWidth, viewHeight);
+            if (profiler?.enabled) profiler.record("render.character-shadow-composite",
+              performance.now() - shadowStartedAt);
           }
         });
       }
-      renderQueue.flush(context);
+      if (profiler?.enabled) profiler.measure("render.scene-queue-flush", () => renderQueue.flush(context));
+      else renderQueue.flush(context);
       state.worldEffectsRenderer.drawScan(
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, true
       );

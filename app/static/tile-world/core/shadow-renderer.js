@@ -614,11 +614,15 @@
         const visible = scene.shadowOutputChunkScratch || (scene.shadowOutputChunkScratch = []);
         visible.length = 0;
         let chunkCandidates = 0;
+        let outputEntryReferences = 0;
         for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
           for (let chunkX = left; chunkX <= right; chunkX += 1) {
             chunkCandidates += 1;
             const chunk = index.get(chunkX + ":" + chunkY);
             if (!chunk?.entries?.length) continue;
+            // Entries can overlap multiple output chunks; this counts references,
+            // not unique source paths.
+            outputEntryReferences += chunk.entries.length;
             const bitmap = getShadowOutputChunk(scene, chunk, tileWidth, tileHeight, zoom,
               baseTileWidth, baseTileHeight, stats);
             if (!bitmap?.canvas || bitmap.canvas.width <= 0 || bitmap.canvas.height <= 0) {
@@ -651,18 +655,23 @@
         }
         stats.chunkLookupMs = (stats.chunkLookupMs || 0) + clock() - lookupStartedAt;
         stats.chunkCandidates = chunkCandidates;
+        stats.outputEntryReferences = outputEntryReferences;
         const chunkDrawStartedAt = clock();
         for (const bitmap of visible) {
           const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
           const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
+          const worldDrawStartedAt = clock();
           context.save();
           context.globalAlpha = 1;
           context.drawImage(bitmap.canvas, screenX, screenY, chunkSize * tileWidth, chunkSize * tileHeight);
           context.restore();
+          stats.chunkWorldDrawMs = (stats.chunkWorldDrawMs || 0) + clock() - worldDrawStartedAt;
+          const maskDrawStartedAt = clock();
           maskContext.save();
           maskContext.globalAlpha = 1;
           maskContext.drawImage(bitmap.canvas, screenX, screenY, chunkSize * tileWidth, chunkSize * tileHeight);
           maskContext.restore();
+          stats.chunkMaskDrawMs = (stats.chunkMaskDrawMs || 0) + clock() - maskDrawStartedAt;
           stats.drawCalls += 2;
           stats.targetPasses += 2;
           stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + 1;
@@ -759,7 +768,9 @@
             compositeCacheBuilds: 0, compositeBuildMs: 0, compositeCachePixels: 0
           };
           const compositeStartedAt = clock();
-          let visiblePathEntries = scratch.length;
+          // Unique source-path count is unavailable on the chunk route without
+          // rebuilding the redundant source list. Output references are reported separately.
+          let visiblePathEntries = canBatchShadowTargets ? null : scratch.length;
           if (canBatchShadowTargets) {
             const chunked = drawVisibleShadowOutputChunks(context, shadowMaskContext,
               scene, pathChunks, tileWidth, tileHeight, zoom, worldX, worldY,
@@ -767,6 +778,7 @@
             profiler?.record("render.shadow-output-chunk-lookup-build",
               drawStats.chunkLookupMs || 0, {
                 candidates: drawStats.chunkCandidates || 0,
+                outputEntryReferences: drawStats.outputEntryReferences || 0,
                 cacheBuilds: drawStats.chunkCacheBuilds || 0,
                 cacheBuildMs: drawStats.chunkBuildMs || 0
               });
@@ -775,6 +787,10 @@
                 chunksDrawn: drawStats.outputChunksDrawn || 0,
                 drawCalls: drawStats.drawCalls
               });
+            profiler?.record("render.shadow-output-world-draw",
+              drawStats.chunkWorldDrawMs || 0, { chunksDrawn: drawStats.outputChunksDrawn || 0 });
+            profiler?.record("render.shadow-output-mask-draw",
+              drawStats.chunkMaskDrawMs || 0, { chunksDrawn: drawStats.outputChunksDrawn || 0 });
             profiler?.record("render.shadow-output-chunk-retain",
               drawStats.chunkRetainMs || 0, { cacheBuilds: drawStats.chunkCacheBuilds || 0 });
             if (!chunked) {
@@ -873,6 +889,7 @@
             outputChunkCacheHits: drawStats.chunkCacheHits || 0,
             outputChunkCacheBuilds: drawStats.chunkCacheBuilds || 0,
             outputChunksDrawn: drawStats.outputChunksDrawn || 0,
+            outputEntryReferences: drawStats.outputEntryReferences || 0,
             outputChunkBuildMs: drawStats.chunkBuildMs || 0,
             directFallbackEntries: drawStats.directFallbackEntries || 0
           });
@@ -890,7 +907,9 @@
             silhouetteBitmaps: silhouetteCache?.bitmaps?.length || 0,
             silhouettePixels: silhouetteCache?.pixelCount || 0
           });
-          profiler?.gauge("render.visible-shadow-path-entries", visiblePathEntries);
+          // -1 means unavailable (batch route), not zero visible paths.
+          profiler?.gauge("render.visible-shadow-path-entries", visiblePathEntries ?? -1);
+          profiler?.gauge("render.shadow-output-entry-references", drawStats.outputEntryReferences || 0);
           profiler?.gauge("render.shadow-path-draw-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
           profiler?.gauge("render.shadow-composite-cache-hits", drawStats.compositeCacheHits);
@@ -913,6 +932,7 @@
             outputChunkCacheHits: drawStats.chunkCacheHits || 0,
             outputChunkCacheBuilds: drawStats.chunkCacheBuilds || 0,
             outputChunksDrawn: drawStats.outputChunksDrawn || 0,
+            outputEntryReferences: drawStats.outputEntryReferences || 0,
             outputChunkBuildMs: drawStats.chunkBuildMs || 0,
             directFallbackEntries: drawStats.directFallbackEntries || 0
           };

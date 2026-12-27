@@ -35,6 +35,24 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         [false, false, false, false, false, false],
         [false, false, false, false, false, false]
       ]
+    },
+    terminal: {
+      id: "terminal",
+      name: "Терминал",
+      src: "/static/worlds/2d/headquarters/terminal.png",
+      width: 2,
+      height: 2,
+      visualWidth: 2,
+      // The terminal is fully walkable for now; collision can be refined later.
+      collisionGrid: [
+        [false, false],
+        [false, false]
+      ],
+      // Keep the upper half behind the robot and the lower half in front.
+      occlusionGrid: [
+        [true, true],
+        [false, false]
+      ]
     }
   };
 

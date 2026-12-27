@@ -332,7 +332,7 @@
   const MINING_TRANSITION_DURATION = 3;
   const miningState = { mode: "off", transitionEndsAt: 0, transitionDuration: MINING_TRANSITION_DURATION, nextMiningAt: 0 };
   const durabilityState = window.KnowcraftTileWorld?.WorldDurability?.create({
-    chunkTiles: 16
+    chunkTiles: 32
   });
   if (!durabilityState) {
     throw new Error("World durability module must load before the game renderer");

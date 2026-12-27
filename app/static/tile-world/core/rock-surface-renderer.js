@@ -297,7 +297,7 @@
         const patternHeight = topSource.height;
         const firstWorldX = Math.floor(bounds.left / patternWidth) * patternWidth;
         const firstWorldY = Math.floor(bounds.top / patternHeight) * patternHeight;
-        for (let y = firstWorldY; y < bounds.right && y < bounds.bottom; y += patternHeight) {
+        for (let y = firstWorldY; y < bounds.bottom; y += patternHeight) {
           for (let x = firstWorldX; x < bounds.right; x += patternWidth) {
             context.drawImage(topTexture, topSource.x, topSource.y, topSource.width, topSource.height,
               x, y, patternWidth, patternHeight);

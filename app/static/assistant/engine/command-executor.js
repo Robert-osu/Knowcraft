@@ -104,7 +104,8 @@
         complementCount: generated?.validation?.complementCount ?? null,
         typedSyntax: generated?.validation?.syntaxInput || null,
         valencyFrames: generated?.validation?.valencyFrames || null,
-        suppliedComplements: generated?.validation?.suppliedComplements || null
+        suppliedComplements: generated?.validation?.suppliedComplements || null,
+        vpRealization: generated?.validation?.vpRealization || null
       } } });
       updateDiagnostic({
         actionResponseTrace: {

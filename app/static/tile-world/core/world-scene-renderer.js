@@ -96,12 +96,6 @@
         ? profiler.measure("render.obstacle-layer", renderObstacles)
         : renderObstacles();
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
-      // Character movement trails belong above the building's rear/lower
-      // artwork and below the robot sprite, matching the character's depth.
-      if (profiler?.enabled) profiler.measure("render.trails", () =>
-        state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles));
-      else state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles);
-
       if (state.spawnEffect) {
         const progress = Math.max(0, Math.min(1, state.spawnEffect.age / 0.95));
         const fade = 1 - progress;
@@ -154,6 +148,18 @@
           );
 
       renderQueue.clear();
+      // Keep the trail in the same painter sequence: it follows the world
+      // surface at the player's feet, but remains underneath the robot sprite.
+      renderQueue.push({
+        id: "character-trail:player",
+        depth: player.y + (Number(state.tileSize) || 32) / 2 - 0.1,
+        renderOrder: -5,
+        draw: target => {
+          if (profiler?.enabled) profiler.measure("render.trails", () =>
+            state.worldEffectsRenderer.drawTrail(target, viewWidth, viewHeight, player, state.trailParticles));
+          else state.worldEffectsRenderer.drawTrail(target, viewWidth, viewHeight, player, state.trailParticles);
+        }
+      });
       for (const command of obstacleCommands) renderQueue.push(command);
       const buildingCommands = tileWorld.buildings?.getRenderCommands?.({
         worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight

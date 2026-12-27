@@ -2,6 +2,14 @@
   "use strict";
 
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
+  const actionTrace = window.KnowcraftGameActionTrace || (window.KnowcraftGameActionTrace = {
+    events: [],
+    record(event) {
+      this.events.push({ timestamp: new Date().toISOString(), ...event });
+      if (this.events.length > 120) this.events.splice(0, this.events.length - 120);
+    },
+    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); }
+  });
 
   function create(options = {}) {
     const getState = options.getState || (() => null);
@@ -22,6 +30,7 @@
         timestamp: new Date().toISOString(),
         ...details
       };
+      actionTrace.record({ source: "agent-mining", ...entry });
       console.info("[KnowcraftAgentMining]", entry);
     }
 

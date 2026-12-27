@@ -10,7 +10,7 @@
   let speech = null;
   const pendingSpeechClosures = new Map();
 
-  function startSpeechActivity(text) {
+  function startSpeechActivity(text, purpose = "assistant-response") {
     const awareness = window.KnowcraftAssistant?.agentAwareness;
     const session = { id: null, promise: null, terminal: false, terminalPending: false, terminalPromise: null, milestone: 0 };
     if (!awareness?.startActivity) return session;
@@ -18,7 +18,7 @@
     session.promise = awareness.startActivity({
       action_type: "speech-output", initiator: "assistant",
       goal: "Озвучить сформированный ответ Комплекса.",
-      context: { text_length: String(text ?? "").trim().length,
+      context: { text_length: String(text ?? "").trim().length, purpose,
         dialogue_activity_id: window.KnowcraftAssistant?.conversationMemory?.getCurrentActivityId?.() || null },
       provenance: { channel: "dialogue", source_type: "assistant-speech" }
     }).then(activity => { session.id = activity.id; return activity.id; })
@@ -71,7 +71,8 @@
 
   function dispatch(name, detail = {}) {
     const session = speech;
-    window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail }));
+    const eventDetail = { ...detail, purpose: session?.purpose || "assistant-response", text: session?.text || "" };
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail: eventDetail }));
     if (name === "start") recordSpeechActivity(session, "playback-started", { status: "running" });
     else if (name === "progress" && session) {
       const milestone = Math.floor((Number(detail.progress) || 0) * 4) / 4;
@@ -131,7 +132,7 @@
     update();
   }
 
-  async function speak(text) {
+  async function speak(text, options = {}) {
     const normalizedText = String(text ?? "").trim();
     if (!normalizedText) {
       console.warn("[Knowcraft TTS] Пустой текст пропущен; запрос синтеза не отправлен.");
@@ -139,11 +140,14 @@
     }
     stop();
     const current = sequence;
-    speech = startSpeechActivity(normalizedText);
+    speech = startSpeechActivity(normalizedText, options.purpose || "assistant-response");
+    speech.text = normalizedText;
+    speech.purpose = options.purpose || "assistant-response";
     const controller = new AbortController();
     activeController = controller;
     try {
-      await recordSpeechActivity(speech, "synthesis-requested", { progress: { text_length: String(text || "").trim().length } });
+      await recordSpeechActivity(speech, "synthesis-requested", { progress: { text_length: normalizedText.length } });
+      if (speech.purpose === "initial-greeting") window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", { detail: { purpose: speech.purpose, textLength: normalizedText.length } }));
       const response = await fetch("/api/tts/synthesize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -171,6 +175,7 @@
         throw new Error("TTS HTTP " + response.status + ": " + detail);
       }
       const blob = await response.blob();
+      if (speech?.purpose === "initial-greeting") window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", { detail: { purpose: speech.purpose, audioBytes: blob.size } }));
       if (!blob.size) throw new Error("Сервер вернул пустое аудио.");
       if (current !== sequence) return;
       activeUrl = URL.createObjectURL(blob);
@@ -215,6 +220,6 @@
   namespace.stop = stop;
   window.addEventListener("knowcraft:assistant-message", event => {
     if (event.detail?.visible === false) { stop(); return; }
-    if (typeof event.detail?.text === "string") speak(event.detail.text);
+    if (typeof event.detail?.text === "string") speak(event.detail.text, { purpose: event.detail?.diagnosticType === "initial-greeting" ? "initial-greeting" : "assistant-response" });
   });
 })();

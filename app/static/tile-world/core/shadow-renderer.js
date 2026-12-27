@@ -471,7 +471,7 @@
       }
 
       function drawShadowPathBatchFallback(target, entry, tileWidth, tileHeight,
-        zoom, worldX, worldY, offsetX, offsetY, direction, stats) {
+        zoom, worldX, worldY, offsetX, offsetY, direction, stats, trackFallback = true) {
         if (!target || !entry || entry.elevation <= 0) return false;
         const elevation = entry.elevation;
         target.save();
@@ -489,7 +489,7 @@
         }
         target.restore();
         stats.targetPasses += 1;
-        stats.directFallbackEntries = (stats.directFallbackEntries || 0) + 1;
+        if (trackFallback) stats.directFallbackEntries = (stats.directFallbackEntries || 0) + 1;
         return true;
       }
 
@@ -574,38 +574,24 @@
         const direction = lighting.getShadowDirection();
         const chunkWorldX = chunk.x * chunkSize * baseTileWidth;
         const chunkWorldY = chunk.y * chunkSize * baseTileHeight;
+        // Build the final chunk directly from retained Path2D geometry. This
+        // avoids per-entry composite bitmaps and preserves painter order.
         for (const entry of chunk.entries) {
-          const silhouette = entry.shadowSilhouette;
-          const hasSilhouette = silhouette?.canvas && silhouette.canvas.width > 0 && silhouette.canvas.height > 0;
-          const composite = hasSilhouette
-            ? getShadowComposite(scene, entry, silhouette, tileWidth, tileHeight, zoom, null, null, direction, stats)
-            : null;
-          if (composite?.back?.width > 0 && composite.back.height > 0) {
-            const drawX = (entry.minX * baseTileWidth - chunkWorldX) * zoom + composite.minOffsetX * zoom;
-            const drawY = (entry.rowY * baseTileHeight - chunkWorldY) * zoom + composite.minOffsetY * zoom;
-            target.save();
-            target.globalAlpha = 1;
-            target.drawImage(composite.back, drawX, drawY, composite.drawWidth, composite.drawHeight);
-            target.restore();
-            stats.chunkBuildDrawCalls = (stats.chunkBuildDrawCalls || 0) + 1;
-          } else {
-            drawShadowPathBatchFallback(target, entry, tileWidth, tileHeight,
-              zoom, chunkWorldX, chunkWorldY, 0, 0, direction, stats);
-          }
+          drawShadowPathBatchFallback(target, entry, tileWidth, tileHeight,
+            zoom, chunkWorldX, chunkWorldY, 0, 0, direction, stats, false);
         }
         const chunkEntry = {
           bitmaps: [{ canvas, pixelWidth, pixelHeight }],
           pixelCount: pixelWidth * pixelHeight,
-          canvas, x: chunk.x, y: chunk.y
+          canvas, x: chunk.x, y: chunk.y, cacheKey
         };
         stats.chunkBuildMs = (stats.chunkBuildMs || 0) +
           ((typeof performance !== "undefined" ? performance.now() : Date.now()) - buildStartedAt);
         stats.chunkCacheBuilds = (stats.chunkCacheBuilds || 0) + 1;
-        if (!bitmapCache.retain(scene, "shadowOutputChunkCache", cacheKey, chunkEntry)) {
-          chunkEntry.cached = false;
-          return chunkEntry;
-        }
-        chunkEntry.cached = true;
+        // Defer retention until every visible chunk has been prepared and
+        // drawn. Otherwise the shared LRU could evict an earlier visible chunk
+        // while a later one is still being built.
+        chunkEntry.cached = false;
         return chunkEntry;
       }
 
@@ -655,7 +641,17 @@
           stats.drawCalls += 2;
           stats.targetPasses += 2;
           stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + 1;
-          if (bitmap.cached === false) { bitmap.canvas.width = 0; bitmap.canvas.height = 0; }
+        }
+        // All visible chunks have now been drawn. Retain them only afterwards,
+        // so LRU eviction cannot invalidate a canvas still needed this frame.
+        for (const bitmap of visible) {
+          if (bitmap.cached !== false) continue;
+          if (bitmapCache.retain(scene, "shadowOutputChunkCache", bitmap.cacheKey, bitmap)) {
+            bitmap.cached = true;
+          } else {
+            bitmap.canvas.width = 0;
+            bitmap.canvas.height = 0;
+          }
         }
         return true;
       }
@@ -685,7 +681,14 @@
         const pathChunks = scene.shadowPathChunks || buildShadowPathChunks(scene, clusters);
         const pathBuildMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - pathBuildStartedAt;
         if (pathChunks) {
-          const silhouetteCache = getShadowSilhouetteCache(scene, pathChunks, tileWidth, tileHeight, zoom);
+          const canBatchShadowTargets = shadowMaskContext &&
+            shadowMaskContext !== context && shadowMaskContext !== frontContext &&
+            splitDepth === null;
+          // Final output chunks are rasterized directly from Path2D. Per-entry
+          // silhouettes are retained only for the legacy non-batched routes.
+          const silhouetteCache = canBatchShadowTargets
+            ? null
+            : getShadowSilhouetteCache(scene, pathChunks, tileWidth, tileHeight, zoom);
           if (!hadPathChunks) {
             profiler?.record("render.rock-shadow-path-build", pathBuildMs, {
               chunks: pathChunks.size, sourceClusters: clusters.length
@@ -725,9 +728,6 @@
             compositeCacheBuilds: 0, compositeBuildMs: 0, compositeCachePixels: 0
           };
           const compositeStartedAt = clock();
-          const canBatchShadowTargets = shadowMaskContext &&
-            shadowMaskContext !== context && shadowMaskContext !== frontContext &&
-            splitDepth === null;
           if (canBatchShadowTargets) {
             const chunked = drawVisibleShadowOutputChunks(context, shadowMaskContext,
               scene, pathChunks, tileWidth, tileHeight, zoom, worldX, worldY,

@@ -23,7 +23,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-124-world-load-gate",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-125-assistant-delayed-state",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
@@ -310,7 +310,14 @@
 
       // Keep one initialization in flight. Its own error boundary reports a
       // failure; a slow/hung assistant must never keep the world behind loader.
+      const assistantInitializationDelayTimer = window.setTimeout(() => {
+        if (document.documentElement.dataset.assistantReady !== "true" &&
+            document.documentElement.dataset.assistantUnavailable !== "true") {
+          window.dispatchEvent(new Event("knowcraft:assistant-initialization-delayed"));
+        }
+      }, 30000);
       void initializeAssistantInBackground().then(assistantReady => {
+        window.clearTimeout(assistantInitializationDelayTimer);
         document.documentElement.dataset.assistantReady = assistantReady ? "true" : "false";
         if (!assistantReady) {
           document.documentElement.dataset.assistantUnavailable = "true";

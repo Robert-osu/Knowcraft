@@ -31,7 +31,10 @@
         ? Math.min((timestamp - previousFrameTime) / 1000, 0.05)
         : 0;
       previousFrameTime = timestamp;
-      onFrame(delta, timestamp);
+      const profiler = window.KnowcraftWorldProfiler;
+      profiler?.frame(timestamp);
+      if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp));
+      else onFrame(delta, timestamp);
       frameId = requestAnimationFrame(tick);
     }
 

@@ -700,16 +700,32 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const realizationResult = communicativeTrace["realization-result"] || {};
     const realizationSkipped = communicativeTrace["realization-skipped"] || {};
     const fallbackResult = communicativeTrace["fallback-result"] || {};
+    const plannerSteps = Array.isArray(plannerResult.plannerSteps) ? plannerResult.plannerSteps : [];
+    const socialInferenceStep = plannerSteps.find(item => item.stage === "social-inference") || {};
+    const socialSituationStep = plannerSteps.find(item => item.stage === "social-situation") || {};
+    const contentCandidatesStep = plannerSteps.find(item => item.stage === "content-candidates") || {};
+    const plannerDetail = [
+      socialInferenceStep.status ? "social:" + socialInferenceStep.status
+        + (socialInferenceStep.responseAct ? "/" + socialInferenceStep.responseAct : "") : null,
+      socialSituationStep.status ? "situation:" + socialSituationStep.status : null,
+      contentCandidatesStep.selectedResponseAct
+        ? "responseAct:" + contentCandidatesStep.selectedResponseAct
+        : contentCandidatesStep.stage ? "responseAct:нет" : null,
+      plannerResult.contractValidation?.valid === false
+        ? "contract-invalid:" + (plannerResult.contractValidation.errors || []).join(",")
+        : null
+    ].filter(Boolean).join("; ");
     const communicativeTraceParts = [
       plannerStart.speechAct
         ? "ядро: " + String(plannerStart.speechAct) + "/" + String(plannerStart.intentAction || "без action")
           + (plannerStart.predicate ? " (" + (typeof plannerStart.predicate === "string" ? plannerStart.predicate : JSON.stringify(plannerStart.predicate)) + ")" : "")
+          + (plannerStart.syntax?.status ? " [syntax:" + plannerStart.syntax.status
+            + (plannerStart.syntax.reason ? "/" + plannerStart.syntax.reason : "") + "]" : "")
         : null,
       plannerResult.planAvailable != null
         ? "план: " + (plannerResult.planAvailable ? String(plannerResult.goal || "создан")
           : "не создан [" + String(plannerResult.plannerReason || "причина неизвестна") + "]")
-          + (plannerResult.socialInference?.status ? " {social:" + plannerResult.socialInference.status + "}" : "")
-        : null,
+          + (plannerDetail ? " {" + plannerDetail + "}" : "") : null,
       plannerResult.contractAvailable != null
         ? "контракт: " + (plannerResult.contractAvailable ? String(contractDecision || "без решения") : "отсутствует")
           + (plannerResult.contractReason ? " [" + plannerResult.contractReason + "]" : "")

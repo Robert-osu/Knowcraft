@@ -15,6 +15,7 @@
     let frameId = 0;
     let timerId = 0;
     let previousFrameTime = 0;
+    const frameListeners = new Set();
     const backgroundTickIntervalMs = 100;
 
     function cancelScheduledTick() {
@@ -71,6 +72,9 @@
       profiler?.frame(timestamp);
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
       else onFrame(delta, timestamp, effectDelta);
+      for (const listener of frameListeners) {
+        try { listener(timestamp, delta, effectDelta); } catch (error) { console.error("[WorldLoop] Frame listener failed:", error); }
+      }
 
       const intervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
       scheduleTick(document.hidden
@@ -110,7 +114,13 @@
       start,
       stop,
       resetClock,
+      subscribeFrame(listener) {
+        if (typeof listener !== "function") throw new TypeError("A frame listener is required");
+        frameListeners.add(listener);
+        return () => frameListeners.delete(listener);
+      },
       destroy() {
+        frameListeners.clear();
         stop();
         document.removeEventListener("visibilitychange", handleVisibilityChange);
       }

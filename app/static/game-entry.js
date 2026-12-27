@@ -156,6 +156,13 @@
       console.info("[Knowcraft assistant] Core dialogue initialization complete.");
 
       setLoadingState(96, "Подключение знаний и семантического поиска");
+      // Build the large typo-correction index only after the game is playable.
+      // The indexer yields in short slices and the scheduler backs off during input.
+      assistant.workScheduler?.schedule(
+        () => assistant.preloadTypoDictionary?.(),
+        { delayMs: 1500 }
+      );
+
       void Promise.allSettled([
         assistant.loadGameOntology?.(),
         assistant.loadRelationSemantics?.(),

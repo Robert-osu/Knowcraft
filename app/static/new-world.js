@@ -163,11 +163,6 @@
       reject(error);
     };
   });
-  // A missing viewport callback must become a visible startup error instead
-  // of leaving KnowcraftWorldReady pending forever.
-  firstViewportFrameTimeout = window.setTimeout(() => {
-    rejectFirstViewportFrame(new Error("Игровая область не отобразила первый кадр за 15 секунд."));
-  }, 15000);
 
   function reportWorldLoading(progress, label) {
     window.dispatchEvent(new CustomEvent("knowcraft:world-loading-progress", {
@@ -1538,6 +1533,11 @@
     try {
       await initializeTileWorld();
       worldReady = true;
+      // Bound only the viewport-opening phase, not the potentially longer
+      // asset and world-generation phase that precedes it.
+      firstViewportFrameTimeout = window.setTimeout(() => {
+        rejectFirstViewportFrame(new Error("Игровая область не отобразила первый кадр за 15 секунд."));
+      }, 15000);
       reportWorldLoading(78, "Построение видимой области");
       const firstFramePhase = window.KnowcraftWorldLoadingTiming?.begin("Открытие viewport и первый полный кадр");
       viewportLifecycle.restoreExpandedView();

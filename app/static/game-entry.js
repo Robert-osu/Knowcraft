@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-6-copy-logs",
+    "/static/tile-world/core/world-profiler.js?v=world-profiler-7-ui-canvas-copy",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-123-copy-diagnostic-trace",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-profiler-1",
-    "/static/tile-world/core/world-hud.js?v=world-hud-profile-clean-1",
+    "/static/tile-world/core/world-hud.js?v=world-hud-2-profiler-copy-control",
     "/static/tile-world/core/player-controller.js?v=frame-facing-4",
     "/static/tile-world/core/world-input.js?v=world-input-7-cooldown-aware-player-interrupt",
     "/static/tile-world/core/world-loop.js?v=world-loop-profiler-1",
@@ -50,7 +50,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=manual-action-interrupt-profiler-2",
+    "/static/new-world.js?v=manual-action-interrupt-profiler-3-ui-canvas-copy",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

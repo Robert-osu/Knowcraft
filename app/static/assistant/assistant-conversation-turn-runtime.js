@@ -71,26 +71,28 @@
         // Persist the complete semantic trace for every corrected user utterance.
         // Questions, directives, incomplete parses and unresolved fragments are retained too.
         if (typeof root.dialogueKnowledge?.submitSemanticRecord === "function") {
-          try {
-            const semanticRecord = await root.dialogueKnowledge.submitSemanticRecord(analysis.message, analysis, detail.requestId);
-            if (detail.requestId != null && !turnController.isCurrent(detail.requestId)) return;
-            updateDiagnostic({
-              dialogueSemanticStorage: {
-                status: semanticRecord?.stored ? "stored" : "skipped",
-                turnId: semanticRecord?.turnId || null,
-                reason: semanticRecord?.reason || null
+          // Persist the complete corrected turn without blocking semantic routing.
+          const semanticRecordRequestId = detail.requestId ?? null;
+          updateDiagnostic({ dialogueSemanticStorage: { status: "pending" } });
+          void Promise.resolve()
+            .then(() => root.dialogueKnowledge.submitSemanticRecord(analysis.message, analysis, semanticRecordRequestId))
+            .then(semanticRecord => {
+              if (semanticRecordRequestId != null && !turnController.isCurrent(semanticRecordRequestId)) return;
+              updateDiagnostic({
+                dialogueSemanticStorage: {
+                  status: semanticRecord?.stored ? "stored" : "skipped",
+                  turnId: semanticRecord?.turnId || null,
+                  reason: semanticRecord?.reason || null
+                }
+              });
+            })
+            .catch(error => {
+              console.error("[Knowcraft dialogue memory] Semantic record persistence failed:", error);
+              root.reportDiagnosticWarning?.(error, { stage: "dialogue-semantic-record-storage" });
+              if (semanticRecordRequestId == null || turnController.isCurrent(semanticRecordRequestId)) {
+                updateDiagnostic({ dialogueSemanticStorage: { status: "failed", error: String(error?.message || error) } });
               }
             });
-          } catch (error) {
-            console.error("[Knowcraft dialogue memory] Semantic record persistence failed:", error);
-            root.reportDiagnosticWarning?.(error, { stage: "dialogue-semantic-record-storage" });
-            updateDiagnostic({
-              dialogueSemanticStorage: {
-                status: "failed",
-                error: String(error?.message || error)
-              }
-            });
-          }
         }
 
         // Direct assistant-directed instructions are stored as behavior rules.

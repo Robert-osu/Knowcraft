@@ -22,6 +22,7 @@
     const counters = new Map();
     const gauges = new Map();
     let panel = null;
+    let copyButton = null;
     let refreshTimer = 0;
     let observer = null;
     let lastFrameAt = 0;
@@ -133,6 +134,17 @@
 
     function format(value) { return Number(value || 0).toFixed(1); }
 
+    async function copyReport() {
+      const report = JSON.stringify(getSnapshot(), null, 2);
+      try {
+        await root.navigator?.clipboard?.writeText(report);
+        return true;
+      } catch (_) {
+        if (copyButton) copyButton.title = "Не удалось скопировать: разрешите доступ к буферу обмена";
+        return false;
+      }
+    }
+
     function renderPanel() {
       if (!panel || !enabled) return;
       const snapshot = getSnapshot();
@@ -158,9 +170,7 @@
         '<div class="kw-prof-counters">' + countersHtml + '</div>' +
         '<div class="kw-prof-actions"><button type="button" data-prof-copy>Скопировать отчёт</button>' +
         '<button type="button" data-prof-reset>Сбросить</button></div>';
-      panel.querySelector("[data-prof-copy]")?.addEventListener("click", () => {
-        root.navigator?.clipboard?.writeText(JSON.stringify(getSnapshot(), null, 2));
-      }, { once: true });
+      panel.querySelector("[data-prof-copy]")?.addEventListener("click", copyReport, { once: true });
       panel.querySelector("[data-prof-reset]")?.addEventListener("click", reset, { once: true });
     }
 
@@ -179,6 +189,18 @@
       style.textContent = "#knowcraft-world-profiler .kw-prof-head,#knowcraft-world-profiler .kw-prof-actions{display:flex;justify-content:space-between;gap:12px;align-items:center}#knowcraft-world-profiler .kw-prof-summary{margin:8px 0;color:#8cefff}#knowcraft-world-profiler table{width:100%;border-collapse:collapse}#knowcraft-world-profiler th,#knowcraft-world-profiler td{padding:4px 6px;text-align:right;border-bottom:1px solid rgba(140,239,255,.15)}#knowcraft-world-profiler th:first-child,#knowcraft-world-profiler td:first-child{text-align:left}#knowcraft-world-profiler .kw-prof-counters{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;color:#a9cbd2}#knowcraft-world-profiler button{background:#062333;color:#c9faff;border:1px solid #168aa0;border-radius:5px;padding:5px 9px;cursor:pointer}";
       root.document.head.append(style);
       root.document.body.append(panel);
+
+      copyButton = root.document.createElement("button");
+      copyButton.type = "button";
+      copyButton.id = "knowcraft-profiler-copy-logs";
+      copyButton.textContent = "⧉";
+      copyButton.title = "Скопировать логи профилировщика";
+      copyButton.setAttribute("aria-label", "Скопировать логи профилировщика");
+      copyButton.style.cssText = "position:fixed;z-index:2147482999;left:58px;bottom:8px;width:24px;height:20px;padding:0;border:1px solid rgba(130,205,220,.24);border-radius:5px;background:rgba(8,20,30,.34);color:rgba(205,240,248,.58);font:13px/18px ui-monospace,monospace;opacity:.48;cursor:pointer;transition:opacity .15s ease,background .15s ease";
+      copyButton.addEventListener("mouseenter", () => { copyButton.style.opacity = "1"; copyButton.style.background = "rgba(8,30,42,.88)"; });
+      copyButton.addEventListener("mouseleave", () => { copyButton.style.opacity = ".48"; copyButton.style.background = "rgba(8,20,30,.34)"; });
+      copyButton.addEventListener("click", copyReport);
+      root.document.body.append(copyButton);
     }
 
     function enable() {
@@ -208,7 +230,9 @@
       observer?.disconnect();
       observer = null;
       if (panel) panel.remove();
+      if (copyButton) copyButton.remove();
       panel = null;
+      copyButton = null;
       lastFrameAt = 0;
     }
 

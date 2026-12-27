@@ -2,17 +2,17 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-2",
+    "/static/tile-world/core/world-profiler.js?v=world-profiler-3",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
-    "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-profiler-1",
-    "/static/tile-world/core/tile-distribution.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/tile-distribution.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
-    "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/mining-action.js?v=mining-action-profiler-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-profiler-1",
@@ -30,14 +30,14 @@
     "/static/tile-world/core/player-controller.js?v=frame-facing-4",
     "/static/tile-world/core/world-input.js?v=world-input-7-cooldown-aware-player-interrupt",
     "/static/tile-world/core/world-loop.js?v=world-loop-profiler-1",
-    "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-observation-1",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
     "/static/tile-world/core/world-scan-controller.js?v=scanned-cell-coordinates-3",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
-    "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-clearance-1",
-    "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-1",
+    "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-profiler-1",
+    "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-2",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
     "/static/tile-world/core/agent-mining.js?v=active-timeout-1",
@@ -45,7 +45,7 @@
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
-    "/static/tile-world/core/ground-terrain-manager.js?v=expanded-obstacle-clearance-1",
+    "/static/tile-world/core/ground-terrain-manager.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/tile-renderer.js?v=ground-regions-profiler-1"
   ];
 

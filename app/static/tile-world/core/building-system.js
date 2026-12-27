@@ -213,7 +213,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const d = b.definition, image = images.get(d.id);
       if (!image?.complete || !image.naturalWidth) continue;
       const w = (Number(d.visualWidth) || d.width) * tileSize;
-      const h = w * image.naturalHeight / image.naturalWidth;
+      const frameCount = Math.max(1, Math.floor(Number(d.animation?.frames) || 1));
+      const frameSourceHeight = image.naturalHeight / frameCount;
+      const h = w * frameSourceHeight / image.naturalWidth;
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
       const y = (b.y + d.height) * tileSize - h - worldY;
       if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
@@ -258,7 +260,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
           drawBuildingSprite(context, image, b, x, y, w, h);
         }
       } else {
-        context.drawImage(image, x, y, w, h);
+        drawBuildingSprite(context, image, b, x, y, w, h);
       }
       context.restore();
     }

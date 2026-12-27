@@ -93,9 +93,20 @@
       if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
     }
 
-    function dispatchAssistantSystemDialogue(text, trigger) {
+    function dispatchAssistantSystemDialogue(text, trigger, userAction = null) {
       const message = String(text ?? "").trim();
       if (!message) return;
+      let userActionTurn = null;
+      if (userAction?.action) {
+        try {
+          userActionTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
+            "user", userAction.text || "Открыл диалог с Комплексом.",
+            { interaction: { type: "ui-action", action: userAction.action, target: "assistant", source: "assistant-widget" } }
+          ) || null;
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Could not store user interaction:", error);
+        }
+      }
       let dialogueTurn = null;
       try {
         dialogueTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
@@ -107,7 +118,11 @@
       const dialogueTurnId = dialogueTurn?.id
         || (dialogueTurn?.timestamp ? "turn:" + dialogueTurn.timestamp : null);
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-system-dialogue", {
-        detail: { text: message, trigger, dialogueTurnId, assistantReady: assistantInteractionReady }
+        detail: { text: message, trigger, dialogueTurnId,
+          userAction: userAction ? { action: userAction.action,
+            text: userAction.text || "Открыл диалог с Комплексом.",
+            turnId: userActionTurn?.id || (userActionTurn?.timestamp ? "turn:" + userActionTurn.timestamp : null) } : null,
+          assistantReady: assistantInteractionReady }
       }));
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
         detail: { text: message, diagnosticType: "system-dialogue", dialogueTurnId }
@@ -742,7 +757,8 @@
         if (!assistantInteractionReady || !assistantDialogGroup || !assistantDialogGroup.hidden) return;
         // The first click is the activation gesture for the delayed initial greeting.
         if (assistantGreetingTimer && !assistantGreetingStarted) return;
-        dispatchAssistantSystemDialogue("Привет! Я рядом, если понадобится помощь.", "assistant-dialog-open");
+        dispatchAssistantSystemDialogue("Привет! Я рядом, если понадобится помощь.", "assistant-dialog-open",
+          { action: "open-assistant-dialog", text: "Открыл диалог с Комплексом." });
       };
       assistantSprite.addEventListener("click", openAssistantDialog);
       assistantSprite.addEventListener("keydown", (event) => {

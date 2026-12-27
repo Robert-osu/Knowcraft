@@ -46,7 +46,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       visualWidth: 3,
       // Keep the 3x3 artwork at its previous world position inside the larger footprint.
       visualOffsetX: -0.5,
-      visualOffsetY: -1,
+      visualOffsetY: -0.5,
       // One vertical column of three animation frames.
       animation: { frames: 3, frameDurationMs: 1050 },
       // The full 4x4 terminal footprint remains walkable.

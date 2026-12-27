@@ -520,6 +520,9 @@
         if (!grammar || !syntax || !proposition.verb?.lemma || !proposition.subject) return fail("dependencies", "missing-grammar-syntax-verb-or-subject", { grammarAvailable: Boolean(grammar), syntaxAvailable: Boolean(syntax), hasVerb: Boolean(proposition.verb?.lemma), hasSubject: Boolean(proposition.subject) });
     
         root.__lastTypedComplementRealizations = [];
+        const suppliedComplements = Array.isArray(proposition.complements)
+          ? proposition.complements
+          : proposition.object ? [proposition.object] : [];
         const builtPhrase = await buildTypedVerbPhrase({
           verb: proposition.verb,
           complements: suppliedComplements,

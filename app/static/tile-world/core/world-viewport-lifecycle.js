@@ -56,6 +56,8 @@
     let assistantInteractionReady = window.KnowcraftAssistant?.ready === true;
     let assistantGreetingStarted = false;
     let assistantGreetingPendingSpeech = false;
+    let assistantUserInteracted = false;
+    let assistantGreetingTimer = 0;
     let assistantPresentation = null;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
@@ -86,6 +88,39 @@
       if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
     }
 
+    function scheduleInitialAssistantGreeting() {
+      if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted || assistantGreetingTimer) return;
+      assistantGreetingTimer = window.setTimeout(() => {
+        assistantGreetingTimer = 0;
+        if (document.hidden) return;
+        if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted) return;
+        assistantGreetingStarted = true;
+        const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
+        try {
+          window.KnowcraftAssistant?.conversationMemory?.addTurn(
+            "assistant",
+            greeting,
+            { act: "offer", onceKey: "initial-assistant-greeting" }
+          );
+        } catch (error) {
+          console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
+        }
+        assistantGreetingPendingSpeech = true;
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+          detail: { text: greeting, deferVisibleUntilSpeech: true }
+        }));
+      }, 2000);
+    }
+
+    function handleAssistantFirstInteraction(event) {
+      if (assistantUserInteracted || event?.isTrusted !== true) return;
+      if (event.type === "keydown" && (event.altKey || event.ctrlKey || event.metaKey)) return;
+      assistantUserInteracted = true;
+      document.removeEventListener("pointerdown", handleAssistantFirstInteraction, true);
+      document.removeEventListener("keydown", handleAssistantFirstInteraction, true);
+      scheduleInitialAssistantGreeting();
+    }
+
     function setAssistantInteractionReady(ready) {
       assistantInteractionReady = Boolean(ready);
       if (assistantSprite) {
@@ -94,23 +129,7 @@
         assistantSprite.style.pointerEvents = assistantInteractionReady ? "auto" : "none";
         assistantSprite.style.cursor = assistantInteractionReady ? "pointer" : "wait";
       }
-      if (!assistantInteractionReady || assistantGreetingStarted) return;
-      assistantGreetingStarted = true;
-      const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
-      // Do not reveal the dialogue until the TTS client confirms actual playback.
-      try {
-        window.KnowcraftAssistant?.conversationMemory?.addTurn(
-          "assistant",
-          greeting,
-          { act: "offer", onceKey: "initial-assistant-greeting" }
-        );
-      } catch (error) {
-        console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
-      }
-      assistantGreetingPendingSpeech = true;
-      window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-        detail: { text: greeting, deferVisibleUntilSpeech: true }
-      }));
+      scheduleInitialAssistantGreeting();
     }
 
     function setAssistantThinking(thinking) {
@@ -977,7 +996,12 @@
       // or abort world creation because presentation assets are still loading.
       window.addEventListener("knowcraft:assistant-presentation-ready", initializeAssistantPresentation);
       initializeAssistantPresentation();
-      document.addEventListener("visibilitychange", syncAssistantAnimation);
+      document.addEventListener("pointerdown", handleAssistantFirstInteraction, { capture: true, passive: true });
+      document.addEventListener("keydown", handleAssistantFirstInteraction, true);
+      document.addEventListener("visibilitychange", () => {
+        syncAssistantAnimation();
+        if (!document.hidden) scheduleInitialAssistantGreeting();
+      });
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       window.addEventListener("knowcraft:assistant-ready", () => setAssistantInteractionReady(true));
@@ -1679,6 +1703,10 @@
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
         document.removeEventListener("visibilitychange", syncAssistantAnimation);
+        document.removeEventListener("pointerdown", handleAssistantFirstInteraction, true);
+        document.removeEventListener("keydown", handleAssistantFirstInteraction, true);
+        if (assistantGreetingTimer) window.clearTimeout(assistantGreetingTimer);
+        assistantGreetingTimer = 0;
         window.removeEventListener("knowcraft:assistant-message", handleAssistantMessage);
         window.removeEventListener("knowcraft:assistant-presentation-ready", initializeAssistantPresentation);
         if (assistantThoughtPollTimer) window.clearInterval(assistantThoughtPollTimer);

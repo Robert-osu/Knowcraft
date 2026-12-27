@@ -118,6 +118,7 @@
 
       const assistantScripts = moduleRegistry.getLoadPlan();
       const preloadedAssistantModules = preloadScripts(assistantScripts);
+      const assistantModulePhase = loadingTiming.begin("Загрузка и выполнение модулей Комплекса");
       const assistantModuleLoadTimings = [];
       let loadedModuleCount = 0;
       setLoadingState(82, "Подготовка Комплекса");
@@ -161,6 +162,7 @@
           }
         }
       }
+      loadingTiming.end(assistantModulePhase);
       const assistant = window.KnowcraftAssistant;
       const warmupPhase = loadingTiming.begin("Подготовка Комплекса к первому сообщению");
       setLoadingState(93, "Подготовка памяти и языковой модели");
@@ -210,6 +212,7 @@
         slowestModuleLoads: assistantModuleLoadTimings
           .slice().sort((a, b) => b.durationMs - a.durationMs).slice(0, 10)
       });
+      console.table(loadingTimingPhases);
 
       // Restore the original cold-preparation model: typo indexes are built
       // after readiness, in the background, and never gate the playable world

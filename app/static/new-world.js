@@ -625,12 +625,12 @@
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-19-terminal-animation-cadence");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-20-terminal-3x3");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       placements: [
         { id: "headquarters", x: 10, y: 10 },
-        { id: "terminal", x: 12, y: 15 }
+        { id: "terminal", x: 12, y: 14 }
       ],
       onReady: () => { if (tileWorld) resize(); }
     });

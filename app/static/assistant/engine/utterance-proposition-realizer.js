@@ -235,7 +235,7 @@
           }), { punctuation: "." });
           const structure = clause && russianGrammar.mkS(clause);
           const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
-          if (!responseStructure) return fail("sentence-structure", "sentence-or-epistemic-policy-structure-not-built", { subjectBuilt: Boolean(subject), vpBuilt: Boolean(vp), clauseBuilt: Boolean(clause), structureBuilt: Boolean(structure), complementCount: complements.length });
+          if (!responseStructure) return null;
           const realized = String(await syntaxGenerator.realizeStructure(responseStructure) || "").trim();
           if (!realized) return null;
           return {
@@ -332,7 +332,7 @@
             polarity: proposition.polarity || "positive",
             punctuation: "."
           }, { relationSemantics: relationConfig });
-          if (!text) return fail("gf-rgl-realization", "syntax-generator-returned-empty-text", { syntaxInput: vpDiagnostics, vpRealization: typedVPRealization, complementRealizations: root.__lastTypedComplementRealizations || [] });
+          if (!text) return null;
           return {
             text: text.charAt(0).toLocaleUpperCase("ru") + text.slice(1).replace(/[.!?]+$/u, "") + ".",
             generated: true,
@@ -450,7 +450,7 @@
           });
           const structure = clause && grammar.mkS(clause);
           const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
-          if (!responseStructure) return null;
+          if (!responseStructure) return fail("sentence-structure", "sentence-or-epistemic-policy-structure-not-built", { subjectBuilt: Boolean(subject), vpBuilt: Boolean(vp), clauseBuilt: Boolean(clause), structureBuilt: Boolean(structure), complementCount: complements.length });
           const realized = String(await syntax.realizeStructure(responseStructure) || "").trim();
           if (!realized) return null;
           return {
@@ -562,7 +562,7 @@
         }
         const typedVPRealization = root.__lastTypedVPRealization || null;
         const text = String(realized || "").trim();
-        if (!text) return null;
+        if (!text) return fail("gf-rgl-realization", "syntax-generator-returned-empty-text", { syntaxInput: vpDiagnostics, vpRealization: typedVPRealization, complementRealizations: root.__lastTypedComplementRealizations || [] });
     
         root.__lastPropositionRealizationDiagnostic = {
           stage: "complete", status: "success", propositionKind: proposition.kind,

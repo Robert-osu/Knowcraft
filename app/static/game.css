@@ -396,3 +396,108 @@ html.standalone-game .island-game-frame canvas:active {
 
 /* Hide the background-work results panel without disabling background processing. */
 .knowcraft-assistant-thought-panel { display: none !important; }
+
+
+/* Standalone world bootstrap: keep the scene hidden until its first full frame is ready. */
+html, body { background: #000814; }
+.game-loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 20000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  color: #d9faff;
+  background:
+    radial-gradient(ellipse at 50% 42%, rgba(0, 234, 255, .075), transparent 42%),
+    #000814;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .38s ease, visibility .38s ease;
+}
+.game-loading-screen.is-complete {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.game-loading-content {
+  width: min(440px, 100%);
+  text-align: center;
+}
+.game-loading-mark {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 22px;
+  border: 1px solid rgba(0, 234, 255, .55);
+  border-radius: 14px;
+  color: #00eaff;
+  background: rgba(0, 234, 255, .06);
+  box-shadow: 0 0 32px rgba(0, 234, 255, .1);
+  font: 700 30px/1 system-ui, sans-serif;
+}
+.game-loading-eyebrow {
+  margin: 0 0 12px;
+  color: rgba(0, 234, 255, .72);
+  font: 600 10px/1.4 system-ui, sans-serif;
+  letter-spacing: .22em;
+}
+.game-loading-content h1 {
+  margin: 0;
+  color: #effcff;
+  font: 600 clamp(23px, 4vw, 30px)/1.25 system-ui, sans-serif;
+}
+.game-loading-label {
+  min-height: 22px;
+  margin: 13px 0 24px;
+  color: rgba(217, 250, 255, .7);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.game-loading-track {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(115, 205, 220, .16);
+}
+.game-loading-bar {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #00eaff;
+  box-shadow: 0 0 14px rgba(0, 234, 255, .65);
+  transition: width .25s ease;
+}
+.game-loading-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  color: rgba(157, 215, 224, .58);
+  font: 10px/1.4 ui-monospace, monospace;
+  letter-spacing: .08em;
+}
+.game-loading-description {
+  margin: 26px 0 0;
+  color: rgba(157, 215, 224, .45);
+  font: 12px/1.5 system-ui, sans-serif;
+}
+.game-loading-screen.has-error .game-loading-bar { background: #ff647c; }
+.game-loading-screen.has-error .game-loading-mark {
+  border-color: rgba(255, 100, 124, .7);
+  color: #ff647c;
+}
+.game-loading-retry {
+  margin-top: 20px;
+  padding: 10px 18px;
+  border: 1px solid rgba(0, 234, 255, .55);
+  border-radius: 6px;
+  color: #d9faff;
+  background: rgba(0, 234, 255, .08);
+  font: 600 12px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+.game-loading-retry[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .game-loading-screen, .game-loading-bar { transition: none; }
+}

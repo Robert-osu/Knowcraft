@@ -17,7 +17,7 @@
   const MAX_ROWS = 12;
 
   function create(options = {}) {
-    let enabled = Boolean(options.enabled);
+    let enabled = false;
     const metrics = new Map();
     const counters = new Map();
     let panel = null;
@@ -105,9 +105,11 @@
       const averageFrameMs = intervals.length
         ? intervals.reduce((sum, value) => sum + value, 0) / intervals.length : 0;
       const fps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
+      const slowFrames = intervals.filter(value => value >= 33.3).length;
+      const maxFrameMs = intervals.length ? Math.max(...intervals) : 0;
       return {
         enabled, windowMs: WINDOW_MS, slowThresholdMs: SLOW_MS,
-        fps, averageFrameMs, frameSamples: intervals.length,
+        fps, averageFrameMs, maxFrameMs, slowFrames, frameSamples: intervals.length,
         longTasks: longTasks.length,
         rows: rows.slice(0, MAX_ROWS),
         counters: Array.from(counters, ([name, entry]) => ({ name, value: entry.value, details: entry.details }))
@@ -139,7 +141,7 @@
       panel.innerHTML =
         '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
         '<div class="kw-prof-summary">FPS ' + format(snapshot.fps) +
-        ' · кадр ' + format(snapshot.averageFrameMs) + ' ms · Long tasks ' + snapshot.longTasks +
+        ' · кадр ' + format(snapshot.averageFrameMs) + ' ms · max ' + format(snapshot.maxFrameMs) + ' ms · кадры >33 ms ' + snapshot.slowFrames + ' · Long tasks ' + snapshot.longTasks +
         memory + '</div>' +
         '<table><thead><tr><th>Этап</th><th>Σ ms</th><th>avg</th><th>max</th><th>n</th><th>≥8 ms</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="6">Пока нет измерений</td></tr>') + '</tbody></table>' +

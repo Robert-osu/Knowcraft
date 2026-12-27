@@ -44,7 +44,7 @@
     ["communicative-knowledge-response", "engine/communicative-knowledge-response.js?v=communicative-knowledge-response-11-no-epistemic-admission", "dialogue"],
     ["social-communication-model", "engine/social-communication-model.js?v=social-communication-model-9-response-act-decoupled", "dialogue"],
     ["social-situation-model", "engine/social-situation-model.js?v=social-situation-model-3-sequence-progress", "dialogue"],
-    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-24-knowledge-v2", "dialogue"],
+    ["communicative-content-planner", "engine/communicative-content-planner.js?v=communicative-content-planner-25-planner-trace", "dialogue"],
     ["typo-lexicon", "engine/typo-lexicon.js?v=typo-lexicon-4-single-length-policy", "input"],
     ["typo-candidate-ranking", "engine/typo-candidate-ranking.js?v=typo-candidate-ranking-5-centralized-phrase-scoring", "input"],
     ["typo-correction", "engine/typo-correction.js?v=typo-correction-5-beam-orchestration-only", "input"],
@@ -113,9 +113,9 @@
     ["tts-client", "engine/tts-client.js?v=server-tts-empty-guard-5", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-7-copy-realization-details", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],
-    ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-7-delivery-lifecycle", "integration"],
+    ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-8-communicative-trace", "integration"],
     ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-14-copy-diagnostic-trace", "runtime"],
-    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-23-copy-vp-output-trace", "runtime"],
+    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-24-copy-communicative-trace", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
     id,

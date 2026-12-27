@@ -101,6 +101,8 @@
     function handleKeyUp(event) {
       if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
       if (!isZoomed()) return;
+      // A modal owns keyboard input; ignore releases as well as presses.
+      if (window.AppModalManager?.isOpen?.()) return;
       if (event.code === "KeyZ") return;
       if (event.code === "KeyE") {
         onScanEnd();
@@ -109,7 +111,8 @@
       // Mining freezes movement and clears pressed keys. Ignore late keyup events
       // from keys held before mining started, otherwise they can start tile snapping.
       const key = playerController.movementKey(event);
-      if (key) manualKeys.delete(key);
+      if (!key || !manualKeys.has(key)) return;
+      manualKeys.delete(key);
       if (getMiningMode() !== "off") return;
       playerController.handleKeyUp(event);
     }

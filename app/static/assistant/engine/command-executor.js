@@ -202,6 +202,13 @@
         return { accepted: false, reason: "game-agent-unavailable" };
       }
       const isCurrent = typeof context.isCurrentRequest === "function" ? context.isCurrentRequest : () => true;
+      const traceContext = {
+        requestId: currentRequest ?? null,
+        sequenceId: context.sequenceId || null,
+        sequenceIndex: context.sequenceIndex ?? null,
+        sequenceLength: context.sequenceLength ?? null,
+        goalPlanId: context.goalPlanId || null
+      };
       try {
         if (command.action === "save_location") {
           if (typeof gameAgent.saveLocation !== "function") return { accepted: false, reason: "save-location-unavailable" };
@@ -224,8 +231,10 @@
           }
           await cancel(gameAgent);
           if (!isCurrent(currentRequest)) return { accepted: false, reason: "stale-request" };
-          const task = trackTask(gameAgent.submitTask(command.action, command.args || {}),
-            command.action, currentRequest, { ...context, awaitingResult: true });
+          const task = trackTask(gameAgent.submitTask(command.action, {
+            ...(command.args || {}),
+            __traceContext: traceContext
+          }), command.action, currentRequest, { ...context, awaitingResult: true });
           const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
           if (!outcome.accepted) return outcome;
           await sendActionResponse(context, { ...outcome, command });
@@ -264,13 +273,6 @@
           }
           await cancel(gameAgent);
           if (!isCurrent(currentRequest)) return { accepted: false, reason: "stale-request" };
-          const traceContext = {
-            requestId: currentRequest ?? null,
-            sequenceId: context.sequenceId || null,
-            sequenceIndex: context.sequenceIndex ?? null,
-            sequenceLength: context.sequenceLength ?? null,
-            goalPlanId: context.goalPlanId || null
-          };
           const task = trackTask(gameAgent.submitTask("mine", { types, __traceContext: traceContext }), "mine", currentRequest,
             { ...context, awaitingResult: true });
           activeTaskTypes = [...new Set(types)].sort();

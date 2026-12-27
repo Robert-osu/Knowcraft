@@ -72,6 +72,22 @@
     });
   }
 
+  // Fetch scripts concurrently, but keep their execution strictly ordered.
+  // This removes the network waterfall without changing module registration
+  // and dependency semantics.
+  function preloadScripts(sources) {
+    const validSources = [...new Set(sources.filter(src => typeof src === "string" && src))];
+    for (const src of validSources) {
+      const link = document.createElement("link");
+      link.rel = "preload";
+      link.as = "script";
+      link.href = src;
+      link.fetchPriority = "low";
+      document.head.append(link);
+    }
+    return validSources.length;
+  }
+
   async function loadScriptsInOrder(sources, onProgress) {
     // Execute each classic script only after the preceding dependency has
     // finished loading and registered its namespace.
@@ -99,6 +115,9 @@
       }
 
       const assistantScripts = moduleRegistry.getLoadPlan();
+      const assistantModuleDownloadPhase = loadingTiming.begin("Параллельная загрузка файлов модулей Комплекса");
+      const preloadedAssistantModules = preloadScripts(assistantScripts);
+      loadingTiming.end(assistantModuleDownloadPhase);
       let loadedModuleCount = 0;
       setLoadingState(82, "Подготовка Комплекса");
       for (const src of assistantScripts) {
@@ -141,22 +160,35 @@
       setLoadingState(93, "Подготовка памяти и языковой модели");
       // These operations used to start lazily during the first user message.
       // Complete their one-time work while the chat input remains disabled.
-      await Promise.all([
-        assistant.conversationMemory.ready,
-        assistant.morphologyEngine.loadLexicon()
-      ]);
-
-      // Prime the first-use semantic pipeline before accepting player input.
-      // This is an isolated analysis: it does not append a dialogue turn,
-      // commit a prompt response, or dispatch a game action.
-      try {
-        if (typeof assistant.semanticCore?.analyzeKnowledgeSentence === "function") {
-          await assistant.semanticCore.analyzeKnowledgeSentence("копай", {
-            sourceId: "assistant-runtime-warmup"
-          });
+      const coreDependencyTasks = [
+        ["Восстановление памяти диалога", () => assistant.conversationMemory.ready],
+        ["Загрузка морфологического словаря", () => assistant.morphologyEngine.loadLexicon()]
+      ];
+      const coreDependencyResults = await Promise.all(coreDependencyTasks.map(async ([name, run]) => {
+        const phase = loadingTiming.begin(name);
+        try {
+          await run();
+          loadingTiming.end(phase);
+          return { name, status: "fulfilled" };
+        } catch (error) {
+          loadingTiming.end(phase);
+          throw Object.assign(error, { assistantInitializationStage: name });
         }
-      } catch (warmupError) {
-        console.warn("[Knowcraft assistant] Semantic pipeline prewarm skipped:", warmupError);
+      }));
+      console.info("[Knowcraft assistant] Core dependencies ready:", coreDependencyResults);
+
+      // Semantic warm-up is optional: the first real request can initialize
+      // this path lazily. It must not add tens of seconds to chat readiness.
+      if (typeof assistant.semanticCore?.analyzeKnowledgeSentence === "function") {
+        const semanticWarmupPhase = loadingTiming.begin("Фоновый прогрев семантического конвейера");
+        Promise.resolve()
+          .then(() => assistant.semanticCore.analyzeKnowledgeSentence("копай", {
+            sourceId: "assistant-runtime-warmup"
+          }))
+          .catch(warmupError => {
+            console.warn("[Knowcraft assistant] Semantic pipeline prewarm skipped:", warmupError);
+          })
+          .finally(() => loadingTiming.end(semanticWarmupPhase));
       }
 
       // Core dialogue dependencies are sufficient to unlock chat. Optional
@@ -166,7 +198,10 @@
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
         detail: { ready: true }
       }));
-      console.info("[Knowcraft assistant] Core dialogue initialization complete.");
+      console.info("[Knowcraft assistant] Core dialogue initialization complete.", {
+        preloadedAssistantModules,
+        loadedAssistantModules: loadedModuleCount
+      });
 
       // Restore the original cold-preparation model: typo indexes are built
       // after readiness, in the background, and never gate the playable world

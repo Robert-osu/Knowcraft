@@ -58,6 +58,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         [false, true, false, false],
         [false, false, false, false]
       ],
+      // The open tile at local (2, 2) is the terminal entrance interaction point.
+      interactionPoints: [
+        { x: 2, y: 2, prompt: "Нажмите [Y], чтобы войти" }
+      ],
       // The visible upper two rows stay in front of the robot.
       occlusionGrid: [
         [true, true, true, true],
@@ -94,6 +98,14 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       definition.collisionGrid[point.y][point.x]
     )) {
       throw new TypeError("Building spawnPoints must reference walkable tiles inside the building footprint: " + placement.id);
+    }
+    const interactionPoints = definition.interactionPoints || [];
+    if (!Array.isArray(interactionPoints) || interactionPoints.some(point =>
+      !Number.isInteger(point?.x) || !Number.isInteger(point?.y) ||
+      point.x < 0 || point.y < 0 || point.x >= width || point.y >= height ||
+      definition.collisionGrid[point.y][point.x] || typeof point.prompt !== "string"
+    )) {
+      throw new TypeError("Building interactionPoints must reference walkable tiles inside the building footprint: " + placement.id);
     }
     return Object.freeze({ definition, x: placement.x, y: placement.y });
   });
@@ -243,6 +255,21 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     return building.definition.collisionGrid[y - building.y][x - building.x];
   }
 
+  function getInteractionAt(x, y) {
+    const building = at(x, y);
+    if (!building) return null;
+    const point = (building.definition.interactionPoints || []).find(item =>
+      item.x === x - building.x && item.y === y - building.y
+    );
+    return point ? {
+      buildingId: building.definition.id,
+      buildingName: building.definition.name,
+      x,
+      y,
+      prompt: point.prompt
+    } : null;
+  }
+
   // Clearance is measured from the nearest tile of the building footprint.
   // A circular radius keeps procedural rocks/crystals away from the structure.
   function isWithinClearance(x, y, radius = 3) {
@@ -336,6 +363,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     ),
     at,
     isBlocked,
+    getInteractionAt,
     isWithinClearance,
     getSpawnPoints,
     draw,

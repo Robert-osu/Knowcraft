@@ -916,7 +916,7 @@
         miningEffects.length > 0 || Boolean(spawnEffect);
       return hasDynamicWork ? 0 : 1050;
     },
-    onFrame: delta => updateWorldFrame(delta),
+    onFrame: (delta, _timestamp, effectDelta) => updateWorldFrame(delta, effectDelta),
     onInactive: () => {
       trailParticles.length = 0;
       scanRipples.length = 0;
@@ -1011,7 +1011,7 @@
     scanController.stop();
   }
 
-  function updateWorldFrame(delta) {
+  function updateWorldFrame(delta, effectDelta) {
     performanceMonitor.recordWorldFrame();
     const profiler = window.KnowcraftWorldProfiler;
     if (profiler?.enabled) profiler.measure("simulation.mining-controller", () => miningController.update(Date.now()));
@@ -1067,14 +1067,14 @@
 
     let expiredEffects = false;
     for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
-      trailParticles[i].age += delta;
+      trailParticles[i].age += effectDelta;
       if (trailParticles[i].age >= TRAIL_LIFETIME) {
         trailParticles.splice(i, 1);
         expiredEffects = true;
       }
     }
     if (spawnEffect) {
-      spawnEffect.age += delta;
+      spawnEffect.age += effectDelta;
       if (spawnEffect.age >= SPAWN_EFFECT_LIFETIME) {
         spawnEffect = null;
         expiredEffects = true;
@@ -1082,7 +1082,7 @@
     }
     scanController.update(delta);
     for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
-      scanRipples[i].age += delta;
+      scanRipples[i].age += effectDelta;
       if (scanRipples[i].age >= SCAN_LIFETIME) {
         scanRipples.splice(i, 1);
         expiredEffects = true;
@@ -1090,15 +1090,15 @@
     }
     for (let i = miningEffects.length - 1; i >= 0; i -= 1) {
       const effect = miningEffects[i];
-      effect.age += delta;
+      effect.age += effectDelta;
       expiredEffects = true;
       // The tile is removed as soon as its final hit point is consumed.
       // Keep the lightning and debris animation purely visual.
       if (effect.age >= MINING_EFFECT_LIFETIME) {
         const onComplete = effect.onComplete;
         effect.onComplete = null;
-        onComplete?.();
         miningEffects.splice(i, 1);
+        onComplete?.();
         expiredEffects = true;
       }
     }

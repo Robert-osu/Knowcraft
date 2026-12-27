@@ -212,6 +212,40 @@
         const baseTileWidth = tileWidth / zoom;
         const baseTileHeight = tileHeight / zoom;
         const hasDepthSplit = splitDepth !== null && frontContext;
+        // In the common no-depth-split route, the composite signature is
+        // independent of the eight per-step offsets. Reuse the entry-local
+        // reference before rebuilding those offsets or looking up the Map.
+        if (!hasDepthSplit) {
+          const fastCacheKey = [
+            "shadow-composite-v1",
+            lighting.sunAngleDegrees,
+            baseTileWidth.toFixed(3),
+            baseTileHeight.toFixed(3),
+            zoom.toFixed(3),
+            entry.chunkX,
+            entry.chunkY,
+            entry.clusterIndex,
+            entry.rowY,
+            "00000000"
+          ].join(":");
+          const retained = entry.shadowComposite;
+          if (entry.shadowCompositeCacheKey === fastCacheKey &&
+              retained?.back?.width > 0 && retained.back.height > 0) {
+            bitmapCache.touch(retained);
+            stats.compositeCacheHits += 1;
+            stats.compositeCachePixels += retained.pixelCount;
+            return retained;
+          }
+          const cached = scene.shadowCompositeCache?.get(fastCacheKey);
+          if (cached) {
+            bitmapCache.touch(cached);
+            entry.shadowCompositeCacheKey = fastCacheKey;
+            entry.shadowComposite = cached;
+            stats.compositeCacheHits += 1;
+            stats.compositeCachePixels += cached.pixelCount;
+            return cached;
+          }
+        }
         const steps = [];
         let minOffsetX = Infinity;
         let minOffsetY = Infinity;
@@ -250,6 +284,8 @@
         const cached = scene.shadowCompositeCache.get(cacheKey);
         if (cached) {
           bitmapCache.touch(cached);
+          entry.shadowCompositeCacheKey = cacheKey;
+          entry.shadowComposite = cached;
           stats.compositeCacheHits += 1;
           stats.compositeCachePixels += cached.pixelCount;
           return cached;
@@ -331,6 +367,8 @@
           }
           return null;
         }
+        entry.shadowCompositeCacheKey = cacheKey;
+        entry.shadowComposite = composite;
         stats.compositeCacheBuilds += 1;
         stats.compositeCachePixels += pixelCount;
         stats.compositeBuildMs +=

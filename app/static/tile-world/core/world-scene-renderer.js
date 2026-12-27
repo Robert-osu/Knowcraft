@@ -5,8 +5,11 @@
     let shadowMaskCanvas = null;
     let playerShadowCanvas = null;
     const renderQueueApi = window.KnowcraftTileWorld?.RenderCommandQueue;
-    if (!renderQueueApi) throw new Error("Render command queue must load before the world scene renderer");
-    const renderQueue = renderQueueApi.create();
+    const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
+    if (!renderQueueApi || !depthResolverApi) {
+      throw new Error("Depth resolver and render command queue must load before the world scene renderer");
+    }
+    const renderQueue = renderQueueApi.create({ depthResolver: depthResolverApi.create() });
 
     function ensureCanvas(canvas, width, height) {
       const pixelWidth = Math.max(1, Math.ceil(width));

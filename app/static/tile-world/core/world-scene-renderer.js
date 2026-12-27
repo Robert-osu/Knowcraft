@@ -42,15 +42,8 @@
       const viewWidth = width / WORLD_RENDER_SCALE;
       const viewHeight = height / WORLD_RENDER_SCALE;
       const { player, tileWorld } = state;
-      const backContext = state.obstacleBackContext;
-      const frontContext = state.obstacleFrontContext;
-
       context.save();
       context.scale(WORLD_RENDER_SCALE, WORLD_RENDER_SCALE);
-      backContext?.save();
-      backContext?.scale(WORLD_RENDER_SCALE, WORLD_RENDER_SCALE);
-      frontContext?.save();
-      frontContext?.scale(WORLD_RENDER_SCALE, WORLD_RENDER_SCALE);
 
       const worldLeft = player.x - viewWidth / 2;
       const worldTop = player.y - viewHeight / 2;
@@ -86,12 +79,9 @@
         map: tileWorld.map,
         registry: tileWorld.registry,
         context,
-        backContext,
-        frontContext,
         width: viewWidth,
         height: viewHeight,
         renderOptions,
-        splitY: player.y,
         shadowMaskContext,
         commandSink: command => obstacleCommands.push(command)
       });
@@ -273,8 +263,6 @@
       // Restore every world canvas before drawing screen-space scan UI.
       // This keeps the progress ring and completed scan panel centered and
       // sized in CSS pixels, independent of WORLD_RENDER_SCALE.
-      frontContext?.restore();
-      backContext?.restore();
       context.restore();
 
       if (state.scanHeld && state.scanTarget && !state.inspectedEntity) {

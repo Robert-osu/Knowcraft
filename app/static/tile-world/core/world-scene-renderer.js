@@ -20,6 +20,7 @@
 
     function render(context, width, height, state) {
       if (!context) return;
+      const profiler = window.KnowcraftWorldProfiler;
       context.clearRect(0, 0, width, height);
       if (!state.tileWorld) {
         context.fillStyle = state.groundColor;
@@ -47,9 +48,13 @@
 
       const worldLeft = player.x - viewWidth / 2;
       const worldTop = player.y - viewHeight / 2;
-      if (state.updateGroundLayer(viewWidth, viewHeight, worldLeft, worldTop)) {
-        state.groundLayerRenderer.draw(context, state.groundLayerState, worldLeft, worldTop);
-      }
+      const updateGround = () => {
+        if (state.updateGroundLayer(viewWidth, viewHeight, worldLeft, worldTop)) {
+          state.groundLayerRenderer.draw(context, state.groundLayerState, worldLeft, worldTop);
+        }
+      };
+      if (profiler?.enabled) profiler.measure("render.ground-layer", updateGround);
+      else updateGround();
       shadowMaskCanvas = ensureCanvas(shadowMaskCanvas, viewWidth, viewHeight);
       playerShadowCanvas = ensureCanvas(playerShadowCanvas, viewWidth, viewHeight);
       const shadowMaskContext = shadowMaskCanvas.getContext("2d");
@@ -69,7 +74,7 @@
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, false
       );
 
-      const obstacleRenderResult = state.obstacleLayerRenderer.render({
+      const renderObstacles = () => state.obstacleLayerRenderer.render({
         renderer: tileWorld.renderer,
         map: tileWorld.map,
         registry: tileWorld.registry,
@@ -81,6 +86,9 @@
         splitY: player.y,
         shadowMaskContext
       });
+      const obstacleRenderResult = profiler?.enabled
+        ? profiler.measure("render.obstacle-layer", renderObstacles)
+        : renderObstacles();
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
       state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);
       tileWorld.buildings?.draw(context, {
@@ -90,7 +98,9 @@
 
       // Character movement trails belong above the building's rear/lower
       // artwork and below the robot sprite, matching the character's depth.
-      state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles);
+      if (profiler?.enabled) profiler.measure("render.trails", () =>
+        state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles));
+      else state.worldEffectsRenderer.drawTrail(context, viewWidth, viewHeight, player, state.trailParticles);
 
       if (state.spawnEffect) {
         const progress = Math.max(0, Math.min(1, state.spawnEffect.age / 0.95));
@@ -199,8 +209,14 @@
       state.worldEffectsRenderer.drawScan(
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, true
       );
-      state.drawMiningEffects(viewWidth, viewHeight);
-      state.drawDurabilityBars(viewWidth, viewHeight);
+      if (profiler?.enabled) profiler.measure("render.mining-effects-and-bars", () => {
+        state.drawMiningEffects(viewWidth, viewHeight);
+        state.drawDurabilityBars(viewWidth, viewHeight);
+      });
+      else {
+        state.drawMiningEffects(viewWidth, viewHeight);
+        state.drawDurabilityBars(viewWidth, viewHeight);
+      }
       state.worldEffectsRenderer.drawFlashlight(context, viewWidth, viewHeight);
       // The building's occlusion cap is the final world-space layer.
       tileWorld.buildings?.draw(context, {

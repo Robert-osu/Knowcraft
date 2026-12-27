@@ -325,7 +325,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const frame = getSpriteFrame(b, image);
       const alignedWorldY = y + h * (1 - frame.bottomRatio);
       const spriteTop = alignedWorldY;
-      const spriteBottom = alignedWorldY + h;
+      const spriteBottom = baseY;
       if (x + w < 0 || x > width || spriteBottom < worldY || spriteTop > worldY + height) continue;
 
       const shadowDirection = lighting?.getShadowDirection?.() || { x: 0, y: 0 };

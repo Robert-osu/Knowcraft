@@ -55,7 +55,7 @@
         x: entry.character.x,
         y: entry.character.y,
         role: "bot",
-        processorActive: processor.getStatus().activeBots > 0
+        processorActive: processor.isActive(entry.id)
       };
     }
 

@@ -75,7 +75,7 @@
     ["conversation-memory", "engine/conversation-memory.js?v=conversation-memory-19-ui-action-activity-lifecycle", "dialogue"],
     ["speech-style-learning", "engine/speech-style-learning.js?v=speech-style-learning-2-console-batch", "dialogue"],
     ["agent-awareness", "engine/agent-awareness.js?v=agent-awareness-shared-game-learning-5-stable-runtime-index", "knowledge"],
-    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-62-semantic-dialogue-chain-context", "semantic"],
+    ["semantic-core", "engine/semantic-core.js?v=semantic-pipeline-63-stage-timings", "semantic"],
     ["thought-method-registry", "engine/thought-method-registry.js?v=thought-method-registry-6-hypothesis-verification", "reasoning"],
     ["thought-evaluation", "engine/thought-evaluation.js?v=thought-evaluation-1", "reasoning"],
     ["knowledge-consolidation", "engine/knowledge-consolidation.js?v=knowledge-consolidation-1", "knowledge"],
@@ -114,8 +114,8 @@
     ["assistant-action-bindings", "assistant-action-bindings.js?v=player-interruption-ack-1", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-8-communicative-trace", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-15-background-semantic-storage", "runtime"],
-    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-34-canonical-dialogue-events", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-16-full-request-timing", "runtime"],
+    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-35-semantic-stage-report", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
     id,

@@ -599,6 +599,7 @@
   }
 
 
+  let miningTraceContext = {};
   function startMining(onComplete) {
     const hitMineable = miningAction.strike({
       player,
@@ -610,6 +611,14 @@
       invalidateGroundChunk,
       damagePerHit: robotAttributes.get("power") ?? 1,
       onComplete,
+      onDiagnostic: diagnostic => {
+        window.KnowcraftGameActionTrace?.record({
+          source: "mining-action",
+          ...miningTraceContext,
+          ...diagnostic,
+          timestamp: new Date().toISOString()
+        });
+      },
       onObservation: observation => {
         window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit", 1, {
           ...observation,
@@ -1289,17 +1298,49 @@
     getResourceAtAnchor: target => {
       const map = tileWorld?.map;
       if (!map || !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
-      for (const layerName of ["resources", "ground"]) {
-        const stored = map.getTile(target.x, target.y, layerName);
-        if (stored) return { tileId: stored.tileId, layerName, cell: stored, revision: map.revision ?? null };
-      }
+      const resourcesCell = map.getTile(target.x, target.y, "resources");
+      const groundCell = map.getTile(target.x, target.y, "ground");
       const generatedId = tileIdFor(target.x, target.y);
-      return generatedId === "stone-cliff"
-        ? { tileId: generatedId, layerName: "ground", cell: null, revision: map.revision ?? null }
-        : null;
+      const selected = resourcesCell
+        ? { tileId: resourcesCell.tileId, layerName: "resources", cell: resourcesCell, selectedSource: "resources-layer" }
+        : groundCell
+          ? { tileId: groundCell.tileId, layerName: "ground", cell: groundCell, selectedSource: "ground-layer" }
+          : generatedId === "stone-cliff"
+            ? { tileId: generatedId, layerName: "ground", cell: null, selectedSource: "procedural-ground" }
+            : null;
+      return selected ? {
+        ...selected,
+        revision: map.revision ?? null,
+        resourcesTileId: resourcesCell?.tileId ?? null,
+        groundTileId: groundCell?.tileId ?? null,
+        generatedTileId: generatedId
+      } : {
+        tileId: null,
+        layerName: null,
+        cell: null,
+        revision: map.revision ?? null,
+        resourcesTileId: resourcesCell?.tileId ?? null,
+        groundTileId: groundCell?.tileId ?? null,
+        generatedTileId: generatedId,
+        selectedSource: "empty"
+      };
     },
-    setMiningActive: () => {
+    setMiningActive: details => {
+      miningTraceContext = details && typeof details === "object" ? details : {};
+      window.KnowcraftGameActionTrace?.record({
+        source: "world-mining",
+        stage: "mining-mode-requested",
+        ...miningTraceContext,
+        miningModeBefore: miningState.mode
+      });
       miningController.setMode("preparing");
+      window.KnowcraftGameActionTrace?.record({
+        source: "world-mining",
+        stage: "mining-mode-set",
+        ...miningTraceContext,
+        miningModeAfter: miningState.mode,
+        transitionEndsAt: miningState.transitionEndsAt
+      });
       startMovementLoop();
     },
     stopMining: () => miningController.stopAndWait(),

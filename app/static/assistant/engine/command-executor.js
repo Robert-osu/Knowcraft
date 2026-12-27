@@ -175,8 +175,9 @@
           const requestedTypes = [...new Set(types)].sort();
           const sameTrackedMining = activeTaskId != null && activeTaskAction === "mine"
             && JSON.stringify(requestedTypes) === JSON.stringify(activeTaskTypes || []);
-          const miningAlreadyActive = sameTrackedMining
-            || (activeTaskId == null && runtimeStatus.activeTask?.action === "mine");
+          // An untracked runtime task has no verified resource types. Do not
+          // mistake it for this request, especially when switching resources.
+          const miningAlreadyActive = sameTrackedMining;
           if (miningAlreadyActive) {
             const existingTaskId = activeTaskId || runtimeStatus.activeTask?.taskId || runtimeStatus.activeTask?.id || null;
             if (existingTaskId) {

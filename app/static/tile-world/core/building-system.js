@@ -407,9 +407,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const point = (building.definition.interactionPoints || []).find(item => {
         const pointX = building.x + item.x;
         const pointY = building.y + item.y;
-        // Interaction is available on the entrance tile and the immediately
-        // adjacent walkable tiles, rather than requiring pixel-perfect footing.
-        return Math.abs(x - pointX) <= 1 && Math.abs(y - pointY) <= 1;
+        // Interaction is available only on the explicitly configured entrance tile.
+        return x === pointX && y === pointY;
       });
       if (!point) continue;
       return {

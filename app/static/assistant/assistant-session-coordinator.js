@@ -690,6 +690,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       answered: "ответ отправлен",
       error: "ошибка",
       "knowledge-answer-error": "ошибка поиска ответа",
+      "user-action-recorded": "действие пользователя зарегистрировано",
       "initial-greeting-scheduled": "приветствие запланировано",
       "initial-greeting-dispatched": "приветствие передано в TTS",
       "initial-greeting-tts-requested": "запрос синтеза приветствия",

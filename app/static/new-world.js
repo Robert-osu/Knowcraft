@@ -619,6 +619,8 @@
   }
 
   async function initializeTileWorld() {
+    const loadingTiming = window.KnowcraftWorldLoadingTiming;
+    const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
@@ -628,6 +630,7 @@
       placements: [{ id: "headquarters", x: 10, y: 10 }],
       onReady: () => { if (tileWorld) resize(); }
     });
+    loadingTiming?.end(importsPhase);
     reportWorldLoading(34, "Загрузка текстур и спрайтов");
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
@@ -643,6 +646,7 @@
       ]).filter(Boolean),
       ...GROUND_TEXTURE_SOURCES
     ])];
+    const texturesPhase = loadingTiming?.begin("Текстуры мира и штаба");
     const [textureEntries] = await Promise.all([
       Promise.all(textureSources.map(async src => [
         src,
@@ -651,6 +655,9 @@
       buildingSystem.ready
     ]);
     const loadedTextures = new Map(textureEntries);
+    loadingTiming?.end(texturesPhase);
+
+    const playerSpritePhase = loadingTiming?.begin("Спрайт робота");
     setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
     await new Promise((resolve, reject) => {
       if (explorerImage.complete) {
@@ -663,7 +670,9 @@
         new Error("Не удалось загрузить спрайт робота: " + DEFAULT_PLAYER_SPRITE)
       ), { once: true });
     });
+    loadingTiming?.end(playerSpritePhase);
     reportWorldLoading(58, "Создание игрового мира");
+    const worldBuildPhase = loadingTiming?.begin("Карта, навигация, здания и стартовая позиция");
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {
       const source = entity.texture;
@@ -749,6 +758,7 @@
     } catch (_) { /* Storage may be unavailable. */ }
 
     triggerSpawnEffect();
+    loadingTiming?.end(worldBuildPhase);
     reportWorldLoading(72, "Подготовка стартовой области");
   }
 
@@ -1354,8 +1364,10 @@
       await initializeTileWorld();
       worldReady = true;
       reportWorldLoading(78, "Построение видимой области");
+      const firstFramePhase = window.KnowcraftWorldLoadingTiming?.begin("Открытие viewport и первый полный кадр");
       viewportLifecycle.restoreExpandedView();
       await firstViewportFrameReady;
+      window.KnowcraftWorldLoadingTiming?.end(firstFramePhase);
       reportWorldLoading(100, "Мир готов");
       window.dispatchEvent(new Event("knowcraft:world-ready"));
       return true;

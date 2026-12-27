@@ -510,6 +510,37 @@
         "nearest-compatible-resource": { name: "ресурс", grammar: { lemma: "ресурс" }, agreement: { person: 3, number: "plural", gender: "masculine" } }
       };
       const object = resourceNouns[target];
+      const actionResponseTrace = {
+        stage: "action-acknowledgement-content-selection",
+        intentAction: action,
+        commandAction: execution.command?.action || null,
+        executionTypes: execution.command?.args?.types || [],
+        intentTypes: intent.execution?.args?.types || [],
+        selectedTarget: target,
+        targetSelection: types.length === 1
+          ? "single-resource-type"
+          : "nearest-compatible-resource-fallback",
+        predicate: {
+          lemma: "добывать",
+          source: "communicative-content-planner.mine",
+          selectionRule: "hardcoded-mine-action-acknowledgement",
+          semanticAction: action
+        },
+        object: object ? {
+          name: object.name,
+          lemma: object.grammar?.lemma || null,
+          agreement: object.agreement || null,
+          source: "resourceNouns[target]"
+        } : null,
+        numberSelection: {
+          selected: object?.agreement?.number || null,
+          source: "resourceNouns[target].agreement.number",
+          policy: "resource-category-is-realized-as-plural"
+        },
+        alreadyActive
+      };
+      root.__lastActionResponsePlanTrace = actionResponseTrace;
+      console.info("[Knowcraft action-response-trace] content-selection", actionResponseTrace);
       return {
         schema: "knowcraft.communicative-content-plan", version: 1,
         communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",

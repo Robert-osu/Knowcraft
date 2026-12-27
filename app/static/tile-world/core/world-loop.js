@@ -39,7 +39,18 @@
       profiler?.frame(timestamp);
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp));
       else onFrame(delta, timestamp);
-      frameId = requestAnimationFrame(tick);
+
+      const intervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
+      if (intervalMs > 0) {
+        timerId = window.setTimeout(() => {
+          timerId = 0;
+          if (!frameId && !isPaused() && isActive() && hasWork()) {
+            frameId = requestAnimationFrame(tick);
+          }
+        }, intervalMs);
+      } else {
+        frameId = requestAnimationFrame(tick);
+      }
     }
 
     function start() {

@@ -43,6 +43,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       width: 2,
       height: 2,
       visualWidth: 2,
+      // One vertical column of three animation frames.
+      animation: { frames: 3, frameDurationMs: 420 },
       // The terminal is fully walkable for now; collision can be refined later.
       collisionGrid: [
         [false, false],
@@ -129,6 +131,32 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     context.scale(1, flatten);
     context.drawImage(mask, -w / 2, -h, w, h);
     context.restore();
+  }
+
+  function getSpriteFrame(building, image) {
+    const animation = building.definition.animation;
+    const frames = Math.max(1, Math.floor(Number(animation?.frames) || 1));
+    if (frames === 1) {
+      return { sx: 0, sy: 0, sw: image.naturalWidth, sh: image.naturalHeight };
+    }
+    const frameDurationMs = Math.max(1, Number(animation.frameDurationMs) || 500);
+    const frameIndex = Math.floor(performance.now() / frameDurationMs) % frames;
+    const frameHeight = image.naturalHeight / frames;
+    return {
+      sx: 0,
+      sy: frameIndex * frameHeight,
+      sw: image.naturalWidth,
+      sh: frameHeight
+    };
+  }
+
+  function drawBuildingSprite(context, image, building, x, y, w, h) {
+    const frame = getSpriteFrame(building, image);
+    context.drawImage(
+      image,
+      frame.sx, frame.sy, frame.sw, frame.sh,
+      x, y, w, h
+    );
   }
   for (const { definition } of instances) {
     if (images.has(definition.id)) continue;
@@ -227,7 +255,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
             Math.max(0, foregroundBottom - y - bottomInset)
           );
           context.clip();
-          context.drawImage(image, x, y, w, h);
+          drawBuildingSprite(context, image, b, x, y, w, h);
         }
       } else {
         context.drawImage(image, x, y, w, h);

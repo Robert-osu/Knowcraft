@@ -734,8 +734,14 @@
         assistantStartupError || ""
       );
       if (assistantStartupError) assistantInput.title = assistantStartupError;
+      window.addEventListener("knowcraft:assistant-initialization-delayed", () => {
+        if (window.KnowcraftAssistant?.ready === true) return;
+        setAssistantInputState("loading", "Подготовка Комплекса занимает больше времени…");
+        assistantInput.title = "Игровой мир уже доступен. Чат включится после завершения обязательной подготовки Комплекса.";
+      });
       window.addEventListener("knowcraft:assistant-ready", () => {
         setAssistantInputState("ready");
+        assistantInput.title = "";
       });
       window.addEventListener("knowcraft:assistant-initialization-error", event => {
         setAssistantInputState("error", "Комплекс не загрузился — обнови страницу");

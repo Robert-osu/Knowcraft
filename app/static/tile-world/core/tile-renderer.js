@@ -96,7 +96,7 @@
       context.restore();
     }
 
-    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null, tileX = 0, tileY = 0) {
+    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null, tileX = 0, tileY = 0, shadowOnly = false) {
       const appearance = definition.appearance || {};
       const baseSource = definition.getSourceRect
         ? definition.getSourceRect()
@@ -157,6 +157,10 @@
         }
         for (const target of shadowTargets) target.globalAlpha = 1;
       }
+      if (shadowOnly) {
+        context.restore();
+        return;
+      }
       context.imageSmoothingEnabled = true;
       context.drawImage(definition.texture, source.x, source.y, source.width, source.height,
         centerX - width / 2, baseY - height, width, height);
@@ -186,10 +190,12 @@
           : null;
       }
 
-      const depthSplit = view.depthSplit && view.depthSplit.frontContext
+      const commandSink = typeof view.commandSink === "function" ? view.commandSink : null;
+      const depthSplit = !commandSink && view.depthSplit && view.depthSplit.frontContext
         ? view.depthSplit
         : null;
       const frontContext = depthSplit ? depthSplit.frontContext : context;
+      const shadowMaskContext = view.shadowMaskContext || depthSplit?.shadowMaskContext || null;
       context.save();
       if (frontContext !== context) frontContext.save();
       if (view.clearBackground !== false) {
@@ -301,7 +307,7 @@
       // shadows from formations in front of the explorer must render above it.
       shadowRenderer.drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height,
-        offsetX, offsetY, splitDepth, depthSplit?.shadowMaskContext || null);
+        offsetX, offsetY, splitDepth, shadowMaskContext);
       renderStats.shadowMs = clock() - shadowStartedAt;
       profiler?.record("render.rock-shadows", renderStats.shadowMs, { clusters: clusters.length, shadowGroups: shadowGroups.length });
       const drawableStartedAt = clock();
@@ -328,15 +334,63 @@
       let sideFaceMs = 0;
       let rockTopMs = 0;
       let propsMs = 0;
+      if (commandSink) {
+        // Populate the shared character-shadow mask before depth-sorted sprites
+        // are flushed. Prop artwork itself is emitted as an ordered command.
+        for (const item of visibleDrawables) {
+          if (item.type !== "prop") continue;
+          const prop = item.prop;
+          drawProp(context, prop.definition,
+            (prop.x * map.tileWidth - worldX) * zoom + offsetX,
+            (prop.y * map.tileHeight - worldY) * zoom + offsetY,
+            tileWidth, tileHeight, shadowMaskContext, prop.x, prop.y, true);
+        }
+      }
       for (const item of visibleDrawables) {
         const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
+        if (commandSink) {
+          if (item.type === "prop") {
+            const prop = item.prop;
+            commandSink({
+              id: "prop:" + prop.definition.id + ":" + prop.x + ":" + prop.y,
+              depth: item.depth / zoom,
+              renderOrder: -2,
+              draw: target => drawProp(target, prop.definition,
+                (prop.x * map.tileWidth - worldX) * zoom + offsetX,
+                (prop.y * map.tileHeight - worldY) * zoom + offsetY,
+                tileWidth, tileHeight, null, prop.x, prop.y)
+            });
+            visibleProps += 1;
+            continue;
+          }
+          const cluster = item.cluster;
+          const source = cluster.definition.getSourceRect
+            ? cluster.definition.getSourceRect()
+            : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
+                width: cluster.definition.width, height: cluster.definition.height };
+          commandSink({
+            id: "rock:" + cluster.cells[0]?.x + ":" + cluster.cells[0]?.y + ":" + cluster.cells.length,
+            depth: item.depth / zoom,
+            renderOrder: -1,
+            draw: target => {
+              rockSurfaceRenderer.drawRockSideFaces(target, target, null, cluster.cells,
+                cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
+                offsetX, offsetY, elevationAt, transformFor, width, height);
+              rockSurfaceRenderer.drawRockTop(target, cluster.cells, cluster.definition, source,
+                tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+            }
+          });
+          visibleRockFragments += 1;
+          visibleRockCells += cluster.cells.length;
+          continue;
+        }
         if (item.type === "prop") {
           const propStartedAt = clock();
           const prop = item.prop;
           drawProp(targetContext, prop.definition,
             (prop.x * map.tileWidth - worldX) * zoom + offsetX,
             (prop.y * map.tileHeight - worldY) * zoom + offsetY,
-            tileWidth, tileHeight, depthSplit?.shadowMaskContext || null,
+            tileWidth, tileHeight, shadowMaskContext,
             prop.x, prop.y);
           propsMs += clock() - propStartedAt;
           visibleProps += 1;

@@ -560,6 +560,12 @@
         const handlerEnteredAt = monotonicNow();
         const receivedText = String(event.detail?.text || "").trim();
         if (!receivedText) return;
+
+        // A new user turn takes priority over any assistant speech already in
+        // progress (especially the startup greeting). Stop both playback and
+        // an in-flight synthesis request before doing correction or analysis.
+        window.KnowcraftTTS?.stop?.();
+
         const originalText = String(event.detail?.originalText ?? receivedText).trim();
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-thinking", { detail: { thinking: true } }));
         const currentRequest = Number.isInteger(event.detail?.requestId)

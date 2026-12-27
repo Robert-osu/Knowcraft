@@ -521,6 +521,7 @@
           clause: describeVP(clause?.predicate),
           response: describeVP(responseStructure?.clause?.predicate || responseStructure?.predicate)
         };
+        root.__lastTypedVPRealization = null;
         const realized = await syntax.realizeStructure(responseStructure);
         const typedVPRealization = root.__lastTypedVPRealization || null;
         const text = String(realized || "").trim();

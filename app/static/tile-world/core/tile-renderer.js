@@ -96,7 +96,7 @@
       context.restore();
     }
 
-    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null, tileX = 0, tileY = 0, shadowOnly = false) {
+    function drawProp(context, definition, screenX, screenY, tileWidth, tileHeight, shadowMaskContext = null, tileX = 0, tileY = 0, shadowOnly = false, drawShadow = true) {
       const appearance = definition.appearance || {};
       const baseSource = definition.getSourceRect
         ? definition.getSourceRect()
@@ -128,7 +128,7 @@
       const baseY = screenY + tileHeight * footprint.height + offsetY;
 
       context.save();
-      const shadow = getSilhouette(definition.texture, source);
+      const shadow = drawShadow ? getSilhouette(definition.texture, source) : null;
       if (shadow) {
         const direction = lighting.getShadowDirection();
         const shadowX = centerX - width / 2 + direction.x * width * 0.30;
@@ -358,7 +358,7 @@
               draw: target => drawProp(target, prop.definition,
                 (prop.x * map.tileWidth - worldX) * zoom + offsetX,
                 (prop.y * map.tileHeight - worldY) * zoom + offsetY,
-                tileWidth, tileHeight, null, prop.x, prop.y)
+                tileWidth, tileHeight, null, prop.x, prop.y, false, false)
             });
             visibleProps += 1;
             continue;

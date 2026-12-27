@@ -79,7 +79,9 @@
         const profiler = window.KnowcraftWorldProfiler;
         if (profiler?.enabled) profiler.measure("render.world", () => drawWorld(width, height));
         else drawWorld(width, height);
-        profiler?.count("render.canvas-pixels", pixelWidth * pixelHeight * (1 + Number(Boolean(canvasB)) + Number(Boolean(canvasC)) + Number(Boolean(canvasD))));
+        const canvasLayers = 1 + Number(Boolean(canvasB)) + Number(Boolean(canvasC)) + Number(Boolean(canvasD));
+        profiler?.count("render.canvas-pixels", pixelWidth * pixelHeight * canvasLayers);
+        profiler?.gauge("render.viewport-backing-MB", pixelWidth * pixelHeight * canvasLayers * 4 / 1048576);
         if (surface.canvas === getVisibleCanvas()) {
           recordRender(performance.now() - startedAt);
         }

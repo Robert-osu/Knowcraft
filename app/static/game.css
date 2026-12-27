@@ -398,106 +398,262 @@ html.standalone-game .island-game-frame canvas:active {
 .knowcraft-assistant-thought-panel { display: none !important; }
 
 
-/* Standalone world bootstrap: keep the scene hidden until its first full frame is ready. */
+/* Standalone world bootstrap and branded initialization screen. */
 html, body { background: #000814; }
 .game-loading-screen {
+  --loading-cyan: #00eaff;
   position: fixed;
   inset: 0;
   z-index: 20000;
   display: grid;
   place-items: center;
-  padding: 24px;
-  color: #d9faff;
+  overflow: hidden;
+  padding: 28px;
+  box-sizing: border-box;
+  color: #e8fbff;
   background:
-    radial-gradient(ellipse at 50% 42%, rgba(0, 234, 255, .075), transparent 42%),
+    radial-gradient(ellipse at 50% 44%, rgba(0, 234, 255, .105), transparent 34%),
+    radial-gradient(ellipse at 50% 100%, rgba(0, 102, 160, .09), transparent 48%),
     #000814;
   opacity: 1;
   visibility: visible;
-  transition: opacity .38s ease, visibility .38s ease;
+  transition: opacity .48s ease, visibility .48s ease;
+  isolation: isolate;
+}
+.game-loading-screen::before,
+.game-loading-screen::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  pointer-events: none;
+}
+.game-loading-screen::before {
+  opacity: .22;
+  background-image:
+    linear-gradient(rgba(0, 234, 255, .075) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 234, 255, .075) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 76%);
+}
+.game-loading-screen::after {
+  inset: 18px;
+  border: 1px solid rgba(0, 234, 255, .09);
+  clip-path: polygon(0 0, 16% 0, 16% 1px, 84% 1px, 84% 0, 100% 0, 100% 16%, calc(100% - 1px) 16%, calc(100% - 1px) 84%, 100% 84%, 100% 100%, 84% 100%, 84% calc(100% - 1px), 16% calc(100% - 1px), 16% 100%, 0 100%, 0 84%, 1px 84%, 1px 16%, 0 16%);
 }
 .game-loading-screen.is-complete {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
 }
+.game-loading-grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.game-loading-grid::before {
+  position: absolute;
+  top: -35%;
+  left: -20%;
+  width: 140%;
+  height: 70%;
+  content: "";
+  border-bottom: 1px solid rgba(0, 234, 255, .12);
+  border-radius: 50%;
+  box-shadow: 0 28px 90px rgba(0, 174, 220, .035);
+  transform: rotate(-8deg);
+}
+.game-loading-topline,
+.game-loading-footer {
+  position: absolute;
+  left: max(32px, env(safe-area-inset-left));
+  right: max(32px, env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  color: rgba(130, 207, 220, .48);
+  font: 600 9px/1.4 ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: .19em;
+}
+.game-loading-topline { top: max(28px, env(safe-area-inset-top)); }
+.game-loading-footer { bottom: max(26px, env(safe-area-inset-bottom)); }
+.game-loading-footer-status { display: inline-flex; align-items: center; gap: 8px; }
+.game-loading-footer-status i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #39e7bd;
+  box-shadow: 0 0 9px rgba(57, 231, 189, .8);
+}
 .game-loading-content {
-  width: min(440px, 100%);
+  width: min(480px, 100%);
+  margin-top: -12px;
   text-align: center;
 }
-.game-loading-mark {
+.game-loading-emblem {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  margin: 0 auto 28px;
+}
+.game-loading-core {
+  position: relative;
+  z-index: 2;
   display: grid;
   place-items: center;
   width: 58px;
   height: 58px;
-  margin: 0 auto 22px;
-  border: 1px solid rgba(0, 234, 255, .55);
-  border-radius: 14px;
-  color: #00eaff;
-  background: rgba(0, 234, 255, .06);
-  box-shadow: 0 0 32px rgba(0, 234, 255, .1);
-  font: 700 30px/1 system-ui, sans-serif;
+  border: 1px solid rgba(0, 234, 255, .72);
+  border-radius: 15px;
+  color: #aaf7ff;
+  background: linear-gradient(145deg, rgba(0, 234, 255, .15), rgba(0, 36, 58, .28));
+  box-shadow: 0 0 28px rgba(0, 234, 255, .17), inset 0 0 18px rgba(0, 234, 255, .1);
+  font: 700 31px/1 system-ui, sans-serif;
+  text-shadow: 0 0 18px rgba(0, 234, 255, .55);
+}
+.game-loading-orbit {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(0, 234, 255, .18);
+  border-radius: 50%;
+}
+.game-loading-orbit-one { animation: knowcraft-orbit 8s linear infinite; }
+.game-loading-orbit-two {
+  inset: 15px -5px;
+  border-color: rgba(0, 234, 255, .12);
+  transform: rotate(58deg);
+  animation: knowcraft-orbit-reverse 11s linear infinite;
+}
+.game-loading-orbit-one::before,
+.game-loading-orbit-two::before {
+  position: absolute;
+  top: 10%;
+  left: 15%;
+  width: 5px;
+  height: 5px;
+  content: "";
+  border-radius: 50%;
+  background: var(--loading-cyan);
+  box-shadow: 0 0 12px var(--loading-cyan);
+}
+.game-loading-orbit-two::before {
+  top: auto;
+  right: 12%;
+  bottom: 9%;
+  left: auto;
+  width: 3px;
+  height: 3px;
+  opacity: .65;
+}
+.game-loading-orbit-dot {
+  position: absolute;
+  top: 4px;
+  right: 21px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #aaf7ff;
+  box-shadow: 0 0 12px #00eaff;
+  animation: knowcraft-pulse 1.8s ease-in-out infinite;
 }
 .game-loading-eyebrow {
   margin: 0 0 12px;
-  color: rgba(0, 234, 255, .72);
-  font: 600 10px/1.4 system-ui, sans-serif;
-  letter-spacing: .22em;
+  color: rgba(0, 234, 255, .7);
+  font: 600 9px/1.5 ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: .24em;
 }
 .game-loading-content h1 {
   margin: 0;
-  color: #effcff;
-  font: 600 clamp(23px, 4vw, 30px)/1.25 system-ui, sans-serif;
+  color: #f0fcff;
+  font: 600 clamp(25px, 4vw, 32px)/1.2 system-ui, sans-serif;
+  letter-spacing: .015em;
 }
 .game-loading-label {
   min-height: 22px;
-  margin: 13px 0 24px;
-  color: rgba(217, 250, 255, .7);
+  margin: 13px 0 34px;
+  color: rgba(206, 239, 245, .67);
   font: 14px/1.5 system-ui, sans-serif;
 }
+.game-loading-progress-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 10px;
+  color: rgba(134, 199, 211, .58);
+  font: 9px/1.4 ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: .12em;
+}
+#game-loading-progress { color: #8cefff; font-variant-numeric: tabular-nums; }
 .game-loading-track {
+  position: relative;
   height: 3px;
   overflow: hidden;
   border-radius: 3px;
-  background: rgba(115, 205, 220, .16);
+  background: rgba(115, 205, 220, .13);
+}
+.game-loading-track::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: linear-gradient(90deg, transparent, rgba(0, 234, 255, .22), transparent);
+  transform: translateX(-100%);
+  animation: knowcraft-scan 2.4s ease-in-out infinite;
 }
 .game-loading-bar {
+  position: relative;
+  z-index: 1;
   display: block;
   width: 0;
   height: 100%;
   border-radius: inherit;
-  background: #00eaff;
-  box-shadow: 0 0 14px rgba(0, 234, 255, .65);
-  transition: width .25s ease;
-}
-.game-loading-meta {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 10px;
-  color: rgba(157, 215, 224, .58);
-  font: 10px/1.4 ui-monospace, monospace;
-  letter-spacing: .08em;
+  background: linear-gradient(90deg, #087da9, #00eaff);
+  box-shadow: 0 0 14px rgba(0, 234, 255, .72);
+  transition: width .35s cubic-bezier(.2, .7, .2, 1);
 }
 .game-loading-description {
-  margin: 26px 0 0;
-  color: rgba(157, 215, 224, .45);
-  font: 12px/1.5 system-ui, sans-serif;
+  min-height: 18px;
+  margin: 18px 0 0;
+  color: rgba(139, 190, 202, .46);
+  font: 11px/1.55 system-ui, sans-serif;
 }
 .game-loading-screen.has-error .game-loading-bar { background: #ff647c; }
-.game-loading-screen.has-error .game-loading-mark {
+.game-loading-screen.has-error .game-loading-core {
   border-color: rgba(255, 100, 124, .7);
-  color: #ff647c;
+  color: #ff9cab;
+  box-shadow: 0 0 24px rgba(255, 100, 124, .16);
 }
 .game-loading-retry {
-  margin-top: 20px;
+  margin-top: 22px;
   padding: 10px 18px;
-  border: 1px solid rgba(0, 234, 255, .55);
-  border-radius: 6px;
+  border: 1px solid rgba(0, 234, 255, .48);
+  border-radius: 5px;
   color: #d9faff;
-  background: rgba(0, 234, 255, .08);
-  font: 600 12px/1.4 system-ui, sans-serif;
+  background: rgba(0, 234, 255, .07);
+  font: 600 11px/1.4 system-ui, sans-serif;
+  letter-spacing: .04em;
   cursor: pointer;
+  transition: background .18s ease, border-color .18s ease;
+}
+.game-loading-retry:hover {
+  border-color: rgba(0, 234, 255, .85);
+  background: rgba(0, 234, 255, .14);
 }
 .game-loading-retry[hidden] { display: none; }
+@keyframes knowcraft-orbit { to { transform: rotate(360deg); } }
+@keyframes knowcraft-orbit-reverse { to { transform: rotate(-302deg); } }
+@keyframes knowcraft-pulse { 50% { opacity: .35; transform: scale(.7); } }
+@keyframes knowcraft-scan { 55%, 100% { transform: translateX(100%); } }
+@media (max-width: 600px) {
+  .game-loading-topline, .game-loading-footer { left: 20px; right: 20px; font-size: 8px; letter-spacing: .12em; }
+  .game-loading-emblem { width: 96px; height: 96px; margin-bottom: 24px; }
+  .game-loading-core { width: 52px; height: 52px; }
+  .game-loading-label { margin-bottom: 28px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .game-loading-screen, .game-loading-bar { transition: none; }
+  .game-loading-orbit, .game-loading-orbit-dot, .game-loading-track::after { animation: none; }
 }

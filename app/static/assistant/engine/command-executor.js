@@ -241,7 +241,11 @@
           const task = trackTask(gameAgent.submitTask("mine", { types }), "mine", currentRequest,
             { ...context, awaitingResult: true });
           activeTaskTypes = [...new Set(types)].sort();
-          const outcome = { accepted: true, completed: false, task, command };
+          const runtimeStatus = typeof gameAgent.getStatus === "function" ? gameAgent.getStatus() : null;
+          const activeTask = runtimeStatus?.activeTask || null;
+          const started = Boolean(activeTask && task?.taskId
+            && (activeTask.taskId === task.taskId || activeTask.id === task.taskId));
+          const outcome = { accepted: true, completed: false, started, task, command };
           if (context.compoundPart) {
             const completed = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
             await sendActionResponse(context, { ...completed, command });

@@ -97,7 +97,12 @@
         : null;
       const realizedContract = generated?.responseContract || contract || null;
       console.info("[Knowcraft action-trace] realization-result", { generated: generated ? { text: generated.text || null, generationMethod: generated.generationMethod || null, validation: generated.validation || null, diagnostics: generated.diagnostics || null } : null, realizedContract });
-      updateDiagnostic({ actionDebugTrace: { realization: { text: generated?.text || null, generationMethod: generated?.generationMethod || null, validation: generated?.validation?.status || null } } });
+      updateDiagnostic({ actionDebugTrace: { realization: {
+        text: generated?.text || null,
+        method: generated?.generationMethod || null,
+        validation: generated?.validation?.status || null,
+        complementCount: generated?.validation?.complementCount ?? null
+      } } });
       updateDiagnostic({
         actionResponseTrace: {
           phase: "realized",

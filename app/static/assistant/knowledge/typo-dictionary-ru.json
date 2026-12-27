@@ -1,5 +1,5 @@
 {
-  "version": 20,
+  "version": 21,
   "language": "ru",
   "description": "Лексикон Knowcraft: начальные формы, грамматические признаки и исключения. Для глаголов вид (imperfective/perfective) задаётся явно: несовершенный вид образует аналитическое будущее с формой «быть» и инфинитивом, совершенный — синтетическое будущее по личной парадигме. Нерегулярные лексемы хранят явные формы.",
   "entries": [
@@ -7167,6 +7167,66 @@
         }
       },
       "reflexive": true
+    },
+    {
+      "lemma": "начинать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "начина",
+      "pastStem": "начина",
+      "imperativeStem": "начина",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "начинаю",
+            "present3sg": "начинает",
+            "conjugation": "I",
+            "pastStem": "начина",
+            "imperativeStem": "начинай",
+            "derivatives": {
+              "gerundImperfective": "начиная",
+              "activePastLemma": "начинавший"
+            }
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "начинай",
+            "plural": "начинайте"
+          }
+        }
+      }
+    },
+    {
+      "lemma": "разрушать",
+      "category": "action",
+      "partOfSpeech": "verb",
+      "verbClass": "a",
+      "presentStem": "разруша",
+      "pastStem": "разруша",
+      "imperativeStem": "разруша",
+      "reflexive": false,
+      "paradigm": {
+        "verb": {
+          "principalParts": {
+            "present1sg": "разрушаю",
+            "present3sg": "разрушает",
+            "conjugation": "I",
+            "pastStem": "разруша",
+            "imperativeStem": "разрушай",
+            "derivatives": {
+              "gerundImperfective": "разрушая",
+              "activePastLemma": "разрушавший"
+            }
+          },
+          "aspect": "imperfective",
+          "imperative": {
+            "singular": "разрушай",
+            "plural": "разрушайте"
+          }
+        }
+      }
     }
   ],
   "morphologySchema": {

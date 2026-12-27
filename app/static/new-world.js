@@ -608,7 +608,7 @@
   async function initializeTileWorld() {
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-14");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-15-ready-promise");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       placements: [{ id: "headquarters", x: 10, y: 10 }],

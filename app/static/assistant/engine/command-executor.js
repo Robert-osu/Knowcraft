@@ -123,7 +123,7 @@
       return "Готово, действие выполнено.";
     }
 
-    async function realizeResponse(responsePlan) {
+    async function realizeResponse(responsePlan, context = {}, outcome = {}) {
       console.info("[Knowcraft action-trace] realization-start", { hasPlan: Boolean(responsePlan), decision: responsePlan?.decision || null, act: responsePlan?.act || null, action: responsePlan?.action || null, responseContract: responsePlan?.communicativeResponseContract || null, hasRealizer: typeof root.utterancePlanner?.realizeResponseContract === "function" });
       if (!responsePlan) return null;
       const contract = responsePlan.communicativeResponseContract;
@@ -163,9 +163,19 @@
         }
       });
       const fallbackText = generated?.text ? null : buildActionCompletionFallback(responsePlan);
+      let failedResponseContract = realizedContract;
       if (fallbackText) {
+        if (realizedContract) {
+          failedResponseContract = root.communicativeResponsePlan?.recordDelivery?.(
+            realizedContract, "failed", {
+              reason: "gf-rgl-realization-empty",
+              fallbackDelivered: true
+            }
+          ) || realizedContract;
+        }
         traceGameAction("response-fallback-selected", {
-          requestId: null,
+          requestId: context.requestId ?? null,
+          taskId: outcome.task?.taskId || null,
           action: responsePlan.action || null,
           decision: responsePlan.decision || null,
           reason: generated?.diagnostics || ["gf-rgl-realization-empty"],
@@ -179,6 +189,7 @@
           generated: generated ? { text: generated.text || null, diagnostics: generated.diagnostics || null } : null,
           outputText: fallbackText,
           realizationMethod: "verified-action-completion-fallback",
+          responseContract: failedResponseContract,
           status: "fallback"
         } });
       }
@@ -193,7 +204,7 @@
       if (Number.isInteger(context.sequenceIndex) && Number.isInteger(context.sequenceLength)
         && context.sequenceIndex < context.sequenceLength - 1) return responsePlan;
       traceGameAction("response-planning", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, completed: Boolean(outcome.completed), result: outcome.result || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null });
-      const generated = await realizeResponse(responsePlan);
+      const generated = await realizeResponse(responsePlan, context, outcome);
       if (generated.text) {
         const responseContract = generated.responseContract
           ? root.communicativeResponsePlan.recordDelivery(generated.responseContract, "delivered") : null;

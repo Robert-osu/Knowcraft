@@ -90,6 +90,7 @@
           error.name = "AbortError";
           throw error;
         }
+        const traceContext = args.__traceContext;
         const name = String(args.name || "дом").trim().replace(/\s+/g, " ").slice(0, 40);
         if (!name) throw new Error("Не указано имя точки назначения.");
         let locations = {};
@@ -106,7 +107,11 @@
         }
         const result = await executeMoveTo(
           { x: location.tileX, y: location.tileY },
-          { ...context, controlRevision: args.__controlRevision }
+          {
+            ...context,
+            controlRevision: args.__controlRevision,
+            ...(traceContext && typeof traceContext === "object" ? { traceContext } : {})
+          }
         );
         return { reached: true, location, movement: result };
       });

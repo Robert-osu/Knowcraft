@@ -855,6 +855,11 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
+      ...(latest.userAction ? [
+        "Действие пользователя: " + String(latest.userAction.text || latest.userAction.action || "—")
+          + " [" + String(latest.userAction.action || "ui-action") + "]; запись диалога: "
+          + String(latest.userAction.turnId || "не получен")
+      ] : []),
       ...(isSystemDialogue ? [
         "Тип события: " + (isInitialGreeting ? "начальное приветствие Комплекса" : "системная реплика Комплекса") + " (без пользовательского запроса)",
         "Причина запуска: " + String(latest.trigger || "—")

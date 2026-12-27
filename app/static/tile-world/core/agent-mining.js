@@ -141,7 +141,8 @@
       }
 
       const expectedId = found.target.type === "crystal" ? "crystal-cluster" : "stone-cliff";
-      const beforeId = getTileIdAt(found.target.x, found.target.y);
+      const hitCell = found.hit || found.target;
+      const beforeId = getTileIdAt(hitCell.x, hitCell.y);
       trace("target-found", {
         target: found.target,
         approach: found.approach,
@@ -170,7 +171,7 @@
       if (Math.abs(dx) + Math.abs(dy) !== 1) {
         throw new Error("The robot did not reach a valid mining position");
       }
-      if (getTileIdAt(found.target.x, found.target.y) !== expectedId) {
+      if (getTileIdAt(hitCell.x, hitCell.y) !== expectedId) {
         throw new Error("The selected resource changed before mining began");
       }
 
@@ -192,7 +193,7 @@
       try {
         trace("waiting-resource-removal", { target: found.target });
         const result = await waitUntilResourceRemoved(
-          found.target,
+          hitCell,
           expectedId,
           signal,
           revision

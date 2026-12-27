@@ -513,7 +513,7 @@
       return {
         schema: "knowcraft.communicative-content-plan", version: 1,
         communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",
-        responseAct: alreadyActive ? "report-action-status" : "acknowledge-action-request",
+        responseAct: alreadyActive ? "report-action-status" : "acknowledge-command",
         sourceSpeechAct: "Directive",
         intent: { id: intent.id || null, action, taskId },
         context: {

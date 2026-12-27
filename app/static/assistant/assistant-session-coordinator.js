@@ -568,6 +568,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       trigger: detail.trigger || "first-user-interaction",
       delayMs: Number(detail.delayMs) || 0,
       assistantReady: detail.assistantReady === true,
+      dialogueTurnId: detail.dialogueTurnId || null,
       greeting, answer: greeting, originalText: null, correctedText: null,
       semanticApplicability: "not-applicable", searchApplicability: "not-applicable",
       receivedAt: new Date().toISOString(), stage: "initial-greeting-scheduled", stageTrace: []
@@ -833,7 +834,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
-      ...(isInitialGreeting ? ["Тип события: начальное приветствие Комплекса (без пользовательского запроса)", "Причина запуска: " + String(latest.trigger || "—") + "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет")] : []),
+      ...(isInitialGreeting ? ["Тип события: начальное приветствие Комплекса (без пользовательского запроса)", "Причина запуска: " + String(latest.trigger || "—") + "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет") + "; запись диалога: " + String(latest.dialogueTurnId || "не получен")] : []),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Цепочка: " + (trace || String(latest.stage || "—")),
       "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),

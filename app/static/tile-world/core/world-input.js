@@ -40,14 +40,15 @@
       if (event.code === "KeyZ") {
         event.preventDefault();
         if (!event.repeat) {
-          if (getMiningMode() === "off") {
-            onPlayerInput({ type: "mining", code: event.code });
-            toggleMiningMode();
-          } else {
-            // Stopping manual mining is a graceful controller transition. Do not
-            // route this key through agent interruption: that path shuts down all
-            // world actions immediately and truncates the active strike effect.
-            toggleMiningMode();
+          const wasMining = getMiningMode() !== "off";
+          // Always give player input priority over an autonomous task. The
+          // interruption is synchronous up to the actual world-state shutdown.
+          onPlayerInput({ type: "mining", code: event.code });
+          if (!wasMining || getMiningMode() !== "off") {
+            // If an agent task was mining, interruption already forced mining
+            // off; do not accidentally start a new manual mining cycle.
+            // Manual mining without an agent task keeps its graceful toggle.
+            if (!wasMining || getMiningMode() !== "off") toggleMiningMode();
           }
         }
         return;
@@ -63,12 +64,12 @@
       const key = playerController.movementKey(event);
       if (!key) return;
       event.preventDefault();
-      if (getMiningMode() !== "off") {
-        if (!event.repeat) onPlayerInput({ type: "movement", code: event.code });
-        return;
-      }
-      manualKeys.add(key);
       if (!event.repeat) onPlayerInput({ type: "movement", code: event.code });
+      // An autonomous mining task may have been stopped synchronously by the
+      // interruption above. Re-read the mode so this same key press can move
+      // the robot instead of being consumed only as a cancel request.
+      if (getMiningMode() !== "off") return;
+      manualKeys.add(key);
       // onPlayerInput cancels the agent and clears its movement state. Reapply
       // every physically held player key so diagonal WASD input remains intact.
       restoreManualMovement();

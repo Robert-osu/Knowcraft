@@ -132,6 +132,32 @@
     }
   }
 
+  const loadingTimingStartedAt = performance.now();
+  const loadingTimingPhases = [];
+  const loadingTiming = {
+    begin(name) {
+      return { name: String(name), startedAt: performance.now() };
+    },
+    end(token) {
+      if (!token || !Number.isFinite(token.startedAt)) return;
+      loadingTimingPhases.push({
+        stage: token.name,
+        durationMs: Number((performance.now() - token.startedAt).toFixed(1))
+      });
+    },
+    finish() {
+      const totalMs = Number((performance.now() - loadingTimingStartedAt).toFixed(1));
+      console.groupCollapsed("[Knowcraft] Загрузка мира: " + totalMs + " ms");
+      console.table([
+        ...loadingTimingPhases,
+        { stage: "ИТОГО", durationMs: totalMs }
+      ]);
+      console.info("Отчёт загрузки изолирован от профайлера игрового процесса.");
+      console.groupEnd();
+    }
+  };
+  window.KnowcraftWorldLoadingTiming = loadingTiming;
+
   const loadingScreen = document.getElementById("game-loading-screen");
   const loadingLabel = document.getElementById("game-loading-label");
   const loadingProgress = document.getElementById("game-loading-progress");
@@ -150,21 +176,34 @@
   });
 
   async function start() {
-    try {
-      setLoadingState(4, "Загрузка игровых модулей");
-      await loadScriptsInOrder(versionedScripts);
-      setLoadingState(22, "Подготовка ресурсов");
-      await window.KnowcraftTileWorld?.RobotAttributes?.ready;
-      for (const src of trailingScripts) {
-        await loadScript(src);
-      }
+  const loadingTimingStartedAt = performance.now();
+  const loadingTimingPhases = [];
+  const loadingTiming = {
+    begin(name) {
+      return { name: String(name), startedAt: performance.now() };
+    },
+    end(token) {
+      if (!token || !Number.isFinite(token.startedAt)) return;
+      loadingTimingPhases.push({
+        stage: token.name,
+        durationMs: Number((performance.now() - token.startedAt).toFixed(1))
+      });
+    },
+    finish() {
+      const totalMs = Number((performance.now() - loadingTimingStartedAt).toFixed(1));
+      console.groupCollapsed("[Knowcraft] Загрузка мира: " + totalMs + " ms");
+      console.table([
+        ...loadingTimingPhases,
+        { stage: "ИТОГО", durationMs: totalMs }
+      ]);
+      console.info("Отчёт загрузки изолирован от профайлера игрового процесса.");
+      console.groupEnd();
+    }
+  };
+  window.KnowcraftWorldLoadingTiming = loadingTiming;
 
-      if (!window.KnowcraftWorldReady || typeof window.KnowcraftWorldReady.then !== "function") {
-        throw new Error("Игровой мир не сообщил о готовности к запуску.");
-      }
-      await window.KnowcraftWorldReady;
-
-      setLoadingState(100, "Мир готов");
+  const loadingScreen = document.getElementById("game-loading-screen");
+  const loadingLabel = document.getElementById("game-loading-label");
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
       loadingScreen?.classList.add("is-complete");

@@ -320,6 +320,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
           (w * (Number(d.shadow.length) || 0) * 0.55);
         commands.push({
           id: "building-shadow:" + d.id + ":" + b.x + ":" + b.y,
+          profileName: "render.command.building-shadow",
+          profileDetails: { buildingId: d.id },
           depth: shadowDepth,
           renderOrder: -20,
           draw: context => drawBuildingShadow(context, b, image,
@@ -333,6 +335,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // building's explicitly configured occlusion area.
       commands.push({
         id: "building-body:" + d.id + ":" + b.x + ":" + b.y,
+        profileName: "render.command.building-body",
+        profileDetails: { buildingId: d.id },
         depth: -1000000000 + baseY,
         renderOrder: -10,
         draw: context => drawBuildingSprite(context, image, b,
@@ -359,6 +363,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         if (screenBottom > screenTop && screenBottom >= 0 && screenTop <= height) {
           commands.push({
             id: "building-foreground-cap:" + d.id + ":" + b.x + ":" + b.y,
+            profileName: "render.command.building-foreground",
+            profileDetails: { buildingId: d.id },
             depth: foregroundBottom,
             renderOrder: 10,
             draw: context => {

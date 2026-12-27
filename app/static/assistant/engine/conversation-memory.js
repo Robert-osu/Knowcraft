@@ -943,6 +943,7 @@ function bindTaskPrompt(turn, act) {
       root.dialogueKnowledge?.submitDialogueClaims?.(turn, [...facts.values()], dialogueSession);
     }
     if (metadata.topic) updateTopic(metadata.topic, turn.timestamp);
+    return { id: turn.id, timestamp: turn.timestamp, role: turn.role };
   }
   function resolvePendingPrompt({ promptTimestamp, responseTurn, relation = "answer" } = {}) {
     if (!pendingPrompt || pendingPrompt.turnTimestamp !== promptTimestamp

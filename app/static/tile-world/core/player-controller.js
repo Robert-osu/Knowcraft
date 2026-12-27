@@ -137,9 +137,18 @@
         }
         const configuredSpeed = Number(getMoveSpeed());
         const moveSpeed = Number.isFinite(configuredSpeed) && configuredSpeed > 0 ? configuredSpeed : 150;
-        const travel = state.settling
+        let travel = state.settling
           ? Math.min(moveSpeed * delta, settleDistance)
           : moveSpeed * delta;
+        const target = state.agentMovementTarget;
+        if (target && hasMovementInput) {
+          const remainingX = target.x - state.player.x;
+          const remainingY = target.y - state.player.y;
+          const remaining = Math.hypot(remainingX, remainingY);
+          const directionDot = remaining > 0.001
+            ? (dx * remainingX + dy * remainingY) / remaining : 1;
+          if (directionDot > 0.999) travel = Math.min(travel, remaining);
+        }
         const startX = state.player.x;
         const startY = state.player.y;
         const requestedX = dx * travel;
@@ -168,6 +177,18 @@
           }
         }
 
+        const movementTarget = state.agentMovementTarget;
+        if (movementTarget && hasMovementInput) {
+          const remainingX = movementTarget.x - startX;
+          const remainingY = movementTarget.y - startY;
+          const remaining = Math.hypot(remainingX, remainingY);
+          const requestedLength = Math.hypot(requestedX, requestedY);
+          if (remaining <= requestedLength + 0.001 &&
+              (dx * remainingX + dy * remainingY) > 0) {
+            nextX = movementTarget.x;
+            nextY = movementTarget.y;
+          }
+        }
         state.player.x = nextX;
         state.player.y = nextY;
         const actualDx = nextX - startX;

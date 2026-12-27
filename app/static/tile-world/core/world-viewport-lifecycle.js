@@ -113,7 +113,7 @@
         }
         assistantGreetingPendingSpeech = true;
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-initial-greeting", {
-          detail: { text: greeting, dialogueTurnId: greetingTurn?.id || null, trigger: "first-user-interaction", delayMs: 2000, assistantReady: assistantInteractionReady }
+          detail: { text: greeting, dialogueTurnId: greetingTurn?.id || (greetingTurn?.timestamp ? "turn:" + greetingTurn.timestamp : null), trigger: "first-user-interaction", delayMs: 2000, assistantReady: assistantInteractionReady }
         }));
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
           detail: { text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting", dialogueTurnId: greetingTurn?.id || null }

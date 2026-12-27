@@ -950,7 +950,7 @@
       // this callback returns.
       pendingCenteredAction = null;
       scanRequested = false;
-      worldAgent.interruptForPlayerInput(detail);
+      return worldAgent.interruptForPlayerInput(detail);
     },
     onReset: detail => {
       pressedKeys.clear();
@@ -983,10 +983,10 @@
       settling = false;
       collisionReturn = null;
       collisionBlockedDirection = null;
-      // Agent cancellation is an emergency control path: never wait for the
-      // animated mining transition or the world update loop to finish.
-      miningController.stopImmediately();
-      const miningShutdown = Promise.resolve();
+      // Agent intent is cancelled immediately, but the robot's current
+      // mining strike and normal shutdown cooldown must complete before movement
+      // control is handed back to the player.
+      const miningShutdown = miningController.stopAndWait();
       scanController.stop();
       if (miningState.mode !== "off") startMovementLoop();
       else stopMovementLoop();

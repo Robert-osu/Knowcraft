@@ -22,6 +22,7 @@
       console.info("[Knowcraft action-trace] response-plan-start", { intent: intent ? { id: intent.id || null, action: intent.action || null, predicate: intent.predicate || null, execution: intent.execution || null } : null, outcome: outcome || null, context: { requestId: context?.requestId ?? null, compoundPart: Boolean(context?.compoundPart), sequenceId: context?.sequenceId || null } });
       const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome, context) || null;
       console.info("[Knowcraft action-trace] response-plan-result", { available: Boolean(assistant.responsePlanner?.planActionOutcome), plan: plan ? { decision: plan.decision || null, act: plan.act || null, action: plan.action || null, communicativePlan: plan.communicativePlan || null, responseContract: plan.communicativeResponseContract || null } : null });
+      updateDiagnostic({ actionDebugTrace: { plan: { decision: plan?.decision || null, act: plan?.act || null, action: plan?.action || null } } });
       updateDiagnostic({
         actionResponseTrace: {
           phase: "planned",
@@ -160,6 +161,7 @@
         ...definition,
         execute: ({ intent, args, context, gameAgent, planOutcome }) => {
           console.info("[Knowcraft action-trace] action-handler-enter", { actionId: intent?.action || intent?.id || null, intent: intent ? { id: intent.id || null, action: intent.action || null, status: intent.status || null, execution: intent.execution || null } : null, args: args || null, requestId: context?.requestId ?? null, hasGameAgent: Boolean(gameAgent), hasSubmitTask: typeof gameAgent?.submitTask === "function" });
+          updateDiagnostic({ actionDebugTrace: { handler: { action: intent?.action || intent?.id || null, args: args || null, gameAgent: Boolean(gameAgent), submitTask: typeof gameAgent?.submitTask === "function" } } });
           return commandExecutor.execute(
             { action: intent.action, args },
             gameAgent,

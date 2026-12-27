@@ -13,27 +13,41 @@
     } catch (_) { document.documentElement.dataset.theme = "light"; }
   </script>
   <link rel="stylesheet" href="/static/island.css?v=standalone-game-route-2">
-  <link rel="stylesheet" href="/static/game.css?v=world-loading-screen-1">
+  <link rel="stylesheet" href="/static/game.css?v=world-loading-screen-2">
   <link rel="stylesheet" href="/static/evolution-choice.css?v=hit-zones-4">
   <script src="/static/modal-manager.js?v=1" defer></script>
   <script src="/static/game-entry.js?v=game-entry-chat-readiness-1" defer></script>
 </head>
 <body>
-  <section id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite">
+  <section id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite" aria-label="Загрузка Knowcraft">
+    <div class="game-loading-grid" aria-hidden="true"></div>
+    <div class="game-loading-topline" aria-hidden="true">
+      <span>KNOWCRAFT</span>
+      <span>WORLD INITIALIZATION</span>
+    </div>
     <div class="game-loading-content">
-      <div class="game-loading-mark" aria-hidden="true">K</div>
-      <p class="game-loading-eyebrow">KNOWCRAFT / WORLD SYSTEM</p>
-      <h1>Подготовка мира</h1>
+      <div class="game-loading-emblem" aria-hidden="true">
+        <span class="game-loading-orbit game-loading-orbit-one"></span>
+        <span class="game-loading-orbit game-loading-orbit-two"></span>
+        <span class="game-loading-core">K</span>
+        <span class="game-loading-orbit-dot"></span>
+      </div>
+      <p class="game-loading-eyebrow">PERSONAL KNOWLEDGE ENVIRONMENT</p>
+      <h1>Формируем мир</h1>
       <p id="game-loading-label" class="game-loading-label">Запуск игровых систем</p>
+      <div class="game-loading-progress-row">
+        <span>СИСТЕМНАЯ ИНИЦИАЛИЗАЦИЯ</span>
+        <span id="game-loading-progress">0%</span>
+      </div>
       <div class="game-loading-track" aria-hidden="true">
         <span id="game-loading-bar" class="game-loading-bar"></span>
       </div>
-      <div class="game-loading-meta">
-        <span>INITIALIZING</span>
-        <span id="game-loading-progress">0%</span>
-      </div>
       <p id="game-loading-description" class="game-loading-description">Загружаем ресурсы и собираем стартовую область.</p>
-      <button id="game-loading-retry" class="game-loading-retry" type="button" hidden onclick="window.location.reload()">Повторить загрузку</button>
+      <button id="game-loading-retry" class="game-loading-retry" type="button" hidden onclick="window.location.reload()">Повторить запуск</button>
+    </div>
+    <div class="game-loading-footer" aria-hidden="true">
+      <span>LOCAL WORLD INSTANCE</span>
+      <span class="game-loading-footer-status"><i></i> SYSTEM ONLINE</span>
     </div>
   </section>
   <!-- The shared world engine bootstraps from this host, then creates its

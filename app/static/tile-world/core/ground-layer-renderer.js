@@ -29,8 +29,6 @@
       const bufferContext = buffer.getContext("2d", { alpha: false });
       if (!bufferContext) return false;
       bufferContext.setTransform(scale, 0, 0, scale, 0, 0);
-      bufferContext.fillStyle = groundColor;
-      bufferContext.fillRect(0, 0, bufferWidth, bufferHeight);
       profiler?.record("render.ground-buffer-setup", clock() - setupStartedAt, {
         pixelWidth, pixelHeight, scale
       });
@@ -68,8 +66,18 @@
 
       const exposedStartedAt = clock();
       let exposedArea = 0;
+      const baseFillStartedAt = clock();
+      bufferContext.fillStyle = groundColor;
       for (const region of exposed) {
         exposedArea += region.width * region.height;
+        bufferContext.fillRect(
+          region.x - worldLeft, region.y - worldTop, region.width, region.height
+        );
+      }
+      profiler?.record("render.ground-exposed-base-fill", clock() - baseFillStartedAt, {
+        regions: exposed.length, exposedArea
+      });
+      for (const region of exposed) {
         bufferContext.save();
         bufferContext.beginPath();
         bufferContext.rect(region.x - worldLeft, region.y - worldTop, region.width, region.height);

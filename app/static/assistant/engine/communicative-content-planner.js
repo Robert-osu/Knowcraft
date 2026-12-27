@@ -221,13 +221,49 @@
   async function plan(analysis, context = {}, knowledge = null) {
     const speechAct = analysis?.discourse?.speechAct;
     const dialogueMove = resolveDialogueMove(analysis, context);
-    const socialInference = await root.socialCommunicationModel?.infer?.({
-      speechAct, context, dialogueMove
+    const plannerTrace = { speechAct: speechAct || null, dialogueMove: dialogueMove?.move || null, steps: [], result: null, reason: null };
+    root.__lastCommunicativePlannerTrace = plannerTrace;
+    function markPlannerStep(stage, details = {}) {
+      const entry = { stage, ...details };
+      plannerTrace.steps.push(entry);
+      root.__lastCommunicativePlannerTrace = plannerTrace;
+      console.info("[Knowcraft communicative-trace] planner-" + stage, entry);
+    }
+    function finishPlan(value, reason) {
+      plannerTrace.result = value ? "planned" : "unsupported";
+      plannerTrace.reason = reason;
+      root.__lastCommunicativePlannerTrace = plannerTrace;
+      console.info("[Knowcraft communicative-trace] planner-result", {
+        speechAct: plannerTrace.speechAct, result: plannerTrace.result, reason, stepCount: plannerTrace.steps.length
+      });
+      return value;
+    }
+    markPlannerStep("start", {
+      intentAction: analysis?.intent?.action || null,
+      predicate: analysis?.intent?.predicate || null,
+      syntaxStatus: analysis?.syntax?.status || null,
+      syntaxReason: analysis?.syntax?.reason || null,
+      syntaxCategory: analysis?.syntax?.category || null,
+      construction: analysis?.syntax?.construction || null,
+      parseCount: analysis?.message?.syntax?.parses?.length || 0,
+      semanticRoleCount: analysis?.message?.syntax?.semanticRoles?.length || 0
     });
-    const socialSituation = socialSituationModel.build({
-      analysis, context, dialogueMove, socialInference
+    const socialInference = await root.socialCommunicationModel?.infer?.({ speechAct, context, dialogueMove });
+    markPlannerStep("social-inference", {
+      status: socialInference?.status || "unavailable",
+      responseAct: socialInference?.responseAct || null,
+      goal: socialInference?.goal || null,
+      ruleId: socialInference?.ruleId || null,
+      rationale: socialInference?.rationale || null
     });
-    if (socialSituation.status === "conflicted") return null;
+    const socialSituation = socialSituationModel.build({ analysis, context, dialogueMove, socialInference });
+    markPlannerStep("social-situation", {
+      status: socialSituation?.status || "unavailable",
+      contributionStatus: socialSituation?.contribution?.semanticStatus || null,
+      contributionStance: socialSituation?.contribution?.stance || null,
+      actionSequenceLength: socialSituation?.actionSequence?.length || 0
+    });
+    if (socialSituation.status === "conflicted") return finishPlan(null, "social-situation-conflicted");
     if (speechAct !== "Greeting") {
       const inferredResponseAct = socialInference?.status === "matched"
         ? socialInference.responseAct : null;
@@ -236,14 +272,21 @@
         ? buildDialogueAcknowledgementProposition(analysis, dialogueMove) : null;
       const responseAct = inferredResponseAct || (dialogueAcknowledgement
         ? "acknowledge-dialogue-contribution" : null);
-      if (!responseAct) return null;
+      markPlannerStep("content-candidates", {
+        inferredResponseAct, socialPropositionAvailable: Boolean(socialProposition),
+        dialogueAcknowledgementAvailable: Boolean(dialogueAcknowledgement),
+        dialogueActType: analysis?.message?.dialogue?.acts?.[0]?.type || null,
+        dialogueActSpeechAct: analysis?.message?.dialogue?.acts?.[0]?.speechAct || null,
+        selectedResponseAct: responseAct
+      });
+      if (!responseAct) return finishPlan(null, "no-supported-response-act");
       const selectedProposition = socialProposition || dialogueAcknowledgement;
       if (selectedProposition && (!Number.isInteger(socialInference?.stepIndex)
         || dialogueAcknowledgement)) {
         const attributedContribution = socialSituation.contribution || null;
         const sourceProvenance = dialogueAcknowledgement?.dialogueSource?.provenance
           || attributedContribution?.provenance || null;
-        return {
+        return finishPlan({
           schema: "knowcraft.communicative-content-plan",
           version: 1,
           communicativeGoal: socialInference?.goal || "acknowledge-and-integrate-dialogue",
@@ -280,13 +323,13 @@
             requiresUncertaintyFraming: false,
             doNotInferMotives: true
           }
-        };
+        }, dialogueAcknowledgement ? "dialogue-acknowledgement" : "grounded-social-proposition");
       }
       const tokens = analysis?.lexical?.tokens || [];
       const incoming = tokens.flatMap(token => token.candidates || [])
         .find(candidate => candidate.partOfSpeech === "interjection") || null;
       const morphology = root.morphologyEngine;
-      if (typeof morphology?.getLexicalEntries !== "function") return null;
+      if (typeof morphology?.getLexicalEntries !== "function") return finishPlan(null, "morphology-lexical-entry-api-unavailable");
       const incomingLexical = incoming
         ? await morphology.getLexicalEntry(incoming.lemma, "interjection") : null;
       const register = root.speechStyleLearning?.getPreferredRegister?.()
@@ -299,11 +342,11 @@
           partOfSpeech: "interjection", responseAct
         });
       }
-      if (!candidates.length) return null;
+      if (!candidates.length) return finishPlan(null, "no-interjection-response-lexeme");
       const selected = candidates.slice().sort((left, right) =>
         left.lemma.localeCompare(right.lemma, "ru"))[0];
       const surface = selected.paradigm?.interjection?.forms?.[0] || selected.lemma;
-      return {
+      return finishPlan({
         schema: "knowcraft.communicative-content-plan",
         version: 1,
         communicativeGoal: socialInference.goal,
@@ -331,7 +374,7 @@
           independentOfInput: !incoming || selected.lemma !== incoming.lemma
         },
         grounding: { status: "not-required", evidence: [] }
-      };
+      }, "interjection-response");
     }
     const tokens = analysis?.lexical?.tokens || [];
     // A greeting may include punctuation and a vocative ("Привет, Комплекс!").
@@ -340,11 +383,15 @@
     // a one-token utterance.
     const incoming = tokens.flatMap(token => token.candidates || [])
       .find(candidate => candidate.partOfSpeech === "interjection");
-    if (!incoming || socialInference?.status !== "matched") return null;
+    if (!incoming || socialInference?.status !== "matched") {
+      return finishPlan(null, !incoming ? "greeting-interjection-not-found" : "greeting-social-inference-unmatched");
+    }
 
     const morphology = root.morphologyEngine;
     if (typeof morphology?.getLexicalEntries !== "function"
-      || typeof morphology?.getLexicalEntry !== "function") return null;
+      || typeof morphology?.getLexicalEntry !== "function") {
+      return finishPlan(null, "greeting-morphology-api-unavailable");
+    }
 
     const incomingLexical = await morphology.getLexicalEntry(incoming.lemma, "interjection");
     const register = incomingLexical?.communicative?.register || "informal";
@@ -361,7 +408,7 @@
       });
       candidates.push(...neutralCandidates);
     }
-    if (!candidates.length) return null;
+    if (!candidates.length) return finishPlan(null, "greeting-response-lexeme-not-found");
 
     // Response content is selected independently from the incoming lexical item.
     const alternatives = candidates.filter(candidate => candidate.lemma !== incoming.lemma);
@@ -382,7 +429,7 @@
         sourceEntryId: fact.source?.entryId || null
       }));
 
-    return {
+    return finishPlan({
       schema: "knowcraft.communicative-content-plan",
       version: 1,
       communicativeGoal: socialInference.goal,
@@ -417,7 +464,7 @@
         status: greetingCapability?.value === true ? "verified" : "not-available",
         evidence
       }
-    };
+    }, "greeting-response");
   }
 
 

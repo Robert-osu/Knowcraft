@@ -684,7 +684,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         + (debugTrace.realization.complementCount != null ? " [complements:" + debugTrace.realization.complementCount + "]" : "")
         + (debugTrace.realization.typedSyntax ? " [VP:" + JSON.stringify(debugTrace.realization.typedSyntax).slice(0, 700) + "]" : "")
         + (debugTrace.realization.valencyFrames ? " [frames:" + JSON.stringify(debugTrace.realization.valencyFrames).slice(0, 300) + "]" : "")
-        + (debugTrace.realization.suppliedComplements ? " [objects:" + JSON.stringify(debugTrace.realization.suppliedComplements).slice(0, 250) + "]" : "") : null
+        + (debugTrace.realization.suppliedComplements ? " [objects:" + JSON.stringify(debugTrace.realization.suppliedComplements).slice(0, 180) + "]" : "")
+        + (debugTrace.realization.vpRealization ? " [VP-result:" + JSON.stringify(debugTrace.realization.vpRealization).slice(0, 700) + "]" : "") : null
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
     return [

@@ -4,7 +4,7 @@
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
 
   function create() {
-    function findPath(map, start, goal) {
+    function findPathInternal(map, start, goal) {
       if (!map || !Array.isArray(map.cells) || !map.origin
         || !Number.isInteger(map.width) || !Number.isInteger(map.height)) {
         return { found: false, path: [], cost: null, reason: "invalid-map" };
@@ -143,6 +143,15 @@
       }
 
       return { found: false, path: [], cost: null, reason: "no-route" };
+    }
+
+    function findPath(map, start, goal) {
+      const profiler = window.KnowcraftWorldProfiler;
+      return profiler?.enabled
+        ? profiler.measure("agent.pathfinding", () => findPathInternal(map, start, goal), {
+            mapWidth: map?.width || 0, mapHeight: map?.height || 0
+          })
+        : findPathInternal(map, start, goal);
     }
 
     return Object.freeze({ findPath });

@@ -11,7 +11,7 @@
       { x: -1, y: 0 }
     ];
 
-    function findNearestResource(map, start, options = {}) {
+    function findNearestResourceInternal(map, start, options = {}) {
       if (!map || !Array.isArray(map.cells) || !map.origin
         || !Number.isInteger(map.width) || !Number.isInteger(map.height)) {
         return { found: false, target: null, approach: null, path: [], cost: null, reason: "invalid-map" };
@@ -87,6 +87,15 @@
       }
 
       return { found: false, target: null, approach: null, path: [], cost: null, reason: "no-reachable-resource" };
+    }
+
+    function findNearestResource(map, start, options = {}) {
+      const profiler = window.KnowcraftWorldProfiler;
+      return profiler?.enabled
+        ? profiler.measure("agent.nearest-resource-search", () => findNearestResourceInternal(map, start, options), {
+            mapWidth: map?.width || 0, mapHeight: map?.height || 0
+          })
+        : findNearestResourceInternal(map, start, options);
     }
 
     return Object.freeze({ findNearestResource });

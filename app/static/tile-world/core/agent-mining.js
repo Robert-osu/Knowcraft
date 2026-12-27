@@ -6,9 +6,12 @@
     events: [],
     record(event) {
       this.events.push({ timestamp: new Date().toISOString(), ...event });
-      if (this.events.length > 120) this.events.splice(0, this.events.length - 120);
+      if (this.events.length > 300) this.events.splice(0, this.events.length - 300);
     },
-    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); }
+    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); },
+    getForRequest(requestId, limit = 150) {
+      return this.events.filter(event => event.requestId === requestId).slice(-Math.max(1, limit));
+    }
   });
 
   function create(options = {}) {
@@ -22,11 +25,13 @@
     const stopMining = options.stopMining || (() => {});
     const timeoutMs = Math.max(10000, Number(options.timeoutMs) || 180000);
     let diagnosticSequence = 0;
+    let currentTraceContext = {};
 
     function trace(stage, details = {}) {
       const entry = {
         sequence: ++diagnosticSequence,
         stage,
+        ...currentTraceContext,
         timestamp: new Date().toISOString(),
         ...details
       };
@@ -111,6 +116,13 @@
           }
           previousFrameTime = timestamp;
           if (elapsedActiveMs >= timeoutMs) {
+            trace("resource-removal-timeout", {
+              target,
+              expectedId,
+              actualId: getTileIdAt(target.x, target.y),
+              elapsedActiveMs,
+              timeoutMs
+            });
             finish(new Error("Mining timed out; the resource is still present"));
             return;
           }
@@ -130,6 +142,10 @@
     async function mineNearest(args = {}, context = {}) {
       const signal = context.signal;
       const revision = context.controlRevision;
+      currentTraceContext = {
+        taskId: context.taskId ?? null,
+        ...(context.traceContext && typeof context.traceContext === "object" ? context.traceContext : {})
+      };
       trace("task-start", { revision, types: args.types || null });
       assertActive(signal, revision);
 

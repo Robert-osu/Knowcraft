@@ -273,17 +273,17 @@
         const hadPathChunks = Boolean(scene.shadowPathChunks);
         const pathChunks = scene.shadowPathChunks || buildShadowPathChunks(scene, clusters);
         const pathBuildMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - pathBuildStartedAt;
-        if (!hadPathChunks && pathChunks) {
-          profiler?.record("render.rock-shadow-path-build", pathBuildMs, {
-            chunks: pathChunks.size, sourceClusters: clusters.length
-          });
-          if (silhouetteCache) {
-            profiler?.gauge("render.shadow-silhouette-cache-bitmaps", silhouetteCache.bitmaps.length);
-            profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache.pixelCount);
-          }
-        }
         if (pathChunks) {
           const silhouetteCache = getShadowSilhouetteCache(scene, pathChunks, tileWidth, tileHeight, zoom);
+          if (!hadPathChunks) {
+            profiler?.record("render.rock-shadow-path-build", pathBuildMs, {
+              chunks: pathChunks.size, sourceClusters: clusters.length
+            });
+            if (silhouetteCache) {
+              profiler?.gauge("render.shadow-silhouette-cache-bitmaps", silhouetteCache.bitmaps.length);
+              profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache.pixelCount);
+            }
+          }
           const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
           const pathDrawStartedAt = clock();
           const scratch = scene.shadowPathDrawScratch || (scene.shadowPathDrawScratch = []);

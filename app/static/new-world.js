@@ -1266,28 +1266,18 @@
       const map = tileWorld?.map;
       const registry = tileWorld?.entityRegistry;
       if (!map || !registry) return null;
-
-      // Resolve the mineable entity covering the actual collision cell. The
-      // resource anchor may be offset from that cell (notably for crystals).
       for (const layerName of ["resources", "ground"]) {
         for (let offsetY = 0; offsetY < 2; offsetY += 1) {
           for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-            const anchorX = x - offsetX;
-            const anchorY = y - offsetY;
+            const anchorX = x - offsetX, anchorY = y - offsetY;
             const stored = map.getTile(anchorX, anchorY, layerName);
-            const id = stored?.tileId ||
-              (layerName === "ground" && !stored ? tileIdFor(anchorX, anchorY) : null);
+            const id = stored?.tileId || (layerName === "ground" && !stored ? tileIdFor(anchorX, anchorY) : null);
             if (id !== "crystal-cluster" && id !== "stone-cliff") continue;
-
             const entity = registry.get(id);
-            const footprint = entity?.appearance?.collisionFootprint ||
-              entity?.appearance?.footprint || { width: 1, height: 1 };
-            const collisionOffset = entity?.appearance?.collisionOffset || { x: 0, y: 0 };
-            const left = anchorX + (Number(collisionOffset.x) || 0);
-            const top = anchorY + (Number(collisionOffset.y) || 0);
-            if (x < left || x >= left + footprint.width ||
-                y < top || y >= top + footprint.height) continue;
-
+            const footprint = entity?.appearance?.collisionFootprint || entity?.appearance?.footprint || { width: 1, height: 1 };
+            const offset = entity?.appearance?.collisionOffset || { x: 0, y: 0 };
+            const left = anchorX + (Number(offset.x) || 0), top = anchorY + (Number(offset.y) || 0);
+            if (x < left || x >= left + footprint.width || y < top || y >= top + footprint.height) continue;
             const grid = entity?.appearance?.collisionGrid;
             if (Array.isArray(grid) && grid[y - top]?.[x - left] !== true) continue;
             return id;
@@ -1295,6 +1285,18 @@
         }
       }
       return null;
+    },
+    getResourceAtAnchor: target => {
+      const map = tileWorld?.map;
+      if (!map || !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
+      for (const layerName of ["resources", "ground"]) {
+        const stored = map.getTile(target.x, target.y, layerName);
+        if (stored) return { tileId: stored.tileId, layerName, cell: stored, revision: map.revision ?? null };
+      }
+      const generatedId = tileIdFor(target.x, target.y);
+      return generatedId === "stone-cliff"
+        ? { tileId: generatedId, layerName: "ground", cell: null, revision: map.revision ?? null }
+        : null;
     },
     setMiningActive: () => {
       miningController.setMode("preparing");

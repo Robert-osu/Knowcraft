@@ -145,7 +145,9 @@
         const baseTileWidth = tileWidth / zoom;
         const baseTileHeight = tileHeight / zoom;
         const rows = prepareSideGeometry(cluster, elevationAt, baseTileWidth, baseTileHeight);
-        if (!rows.length) return;
+        const stats = { rows: rows.length, runs: 0, visibleRuns: 0, culledRuns: 0,
+          textureDraws: 0, clipCalls: 0, contextSaves: 0, crackSegments: 0 };
+        if (!rows.length) return stats;
 
         for (const row of rows) {
           const rowDepth = (row.y * baseTileHeight + baseTileHeight * 0.43) * zoom;
@@ -154,6 +156,7 @@
             : context;
 
           for (const run of row.runs) {
+            stats.runs += 1;
             const first = run.first;
             const last = run.last;
             const baseLeft = first.x * baseTileWidth;
@@ -164,21 +167,30 @@
             const right = (baseRight - worldX) * zoom + offsetX;
             const top = (baseTop - worldY) * zoom + offsetY;
             const faceHeight = baseFaceHeight * zoom;
-            if (right < 0 || left > viewportWidth) continue;
-            if (top + faceHeight < 0 || top > viewportHeight) continue;
+            if (right < 0 || left > viewportWidth ||
+                top + faceHeight < 0 || top > viewportHeight) {
+              stats.culledRuns += 1;
+              continue;
+            }
+            stats.visibleRuns += 1;
             const transform = transformFor(first.x, first.y) || {};
             const turns = Number.isInteger(transform.quarterTurns) ? transform.quarterTurns % 4 : 0;
 
+            // Reuse one world transform for texture, shading and edge details.
+            // The nested clip scope keeps outlines unclipped, as before.
             rowContext.save();
+            stats.contextSaves += 1;
             rowContext.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
             rowContext.scale(zoom, zoom);
-            if (run.path) {
-              rowContext.clip(run.path);
-            } else {
+            rowContext.save();
+            stats.contextSaves += 1;
+            if (run.path) rowContext.clip(run.path);
+            else {
               rowContext.beginPath();
               traceSideRun(rowContext, run, baseTileWidth, baseTileHeight);
               rowContext.clip();
             }
+            stats.clipCalls += 1;
 
             const sideTexture = pickTexture(definition.rockSurfaceTextures?.side, first.x, first.y, 97);
             if (sideTexture) {
@@ -192,9 +204,12 @@
               for (let y = firstWorldY; y < lastWorldY; y += patternHeight) {
                 for (let x = firstWorldX; x < lastWorldX; x += patternWidth) {
                   rowContext.drawImage(sideTexture, x, y, patternWidth, patternHeight);
+                  stats.textureDraws += 1;
                 }
               }
             } else {
+              rowContext.save();
+              stats.contextSaves += 1;
               rowContext.translate((baseLeft + baseRight) / 2, baseTop + baseFaceHeight / 2);
               rowContext.scale((baseRight - baseLeft) / source.width, baseFaceHeight / source.height);
               if (turns) rowContext.rotate(turns * Math.PI / 2);
@@ -203,18 +218,10 @@
               rowContext.drawImage(definition.texture,
                 source.x, source.y + source.height - cropHeight, source.width, cropHeight,
                 -source.width / 2, -source.height / 2, source.width, source.height);
+              rowContext.restore();
+              stats.textureDraws += 1;
             }
-            rowContext.restore();
 
-            rowContext.save();
-            rowContext.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
-            rowContext.scale(zoom, zoom);
-            if (run.path) rowContext.clip(run.path);
-            else {
-              rowContext.beginPath();
-              traceSideRun(rowContext, run, baseTileWidth, baseTileHeight);
-              rowContext.clip();
-            }
             const shade = rowContext.createLinearGradient(0, baseTop, 0, baseTop + baseFaceHeight);
             shade.addColorStop(0, "rgba(15, 13, 12, 0.10)");
             shade.addColorStop(0.58, "rgba(15, 13, 12, 0.22)");
@@ -223,9 +230,6 @@
             rowContext.fillRect(baseLeft, baseTop, baseRight - baseLeft, baseFaceHeight);
             rowContext.restore();
 
-            rowContext.save();
-            rowContext.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
-            rowContext.scale(zoom, zoom);
             rowContext.strokeStyle = "rgba(12, 10, 9, 0.48)";
             rowContext.lineWidth = Math.max(1 / zoom, baseTileWidth * 0.045);
             rowContext.beginPath();
@@ -248,10 +252,12 @@
               rowContext.moveTo(x, y1);
               rowContext.lineTo(x + baseTileWidth * 0.025, y2);
               rowContext.stroke();
+              stats.crackSegments += 1;
             }
             rowContext.restore();
           }
         }
+        return stats;
       }
       function drawRockTop(context, cluster, definition, source, tileWidth, tileHeight,
         zoom, worldX, worldY, offsetX, offsetY) {
@@ -266,6 +272,7 @@
         const baseTileHeight = tileHeight / zoom;
         const geometry = prepareTopGeometry(cluster, baseTileWidth, baseTileHeight);
         const bounds = geometry.bounds;
+        const stats = { cells: cluster.length, textureDraws: 0, clipCalls: 0, contextSaves: 1 };
 
         context.save();
         context.translate(offsetX - worldX * zoom, offsetY - worldY * zoom);
@@ -279,6 +286,7 @@
           }
           context.clip();
         }
+        stats.clipCalls = 1;
 
         const patternWidth = topSource.width;
         const patternHeight = topSource.height;
@@ -288,9 +296,11 @@
           for (let x = firstWorldX; x < bounds.right; x += patternWidth) {
             context.drawImage(topTexture, topSource.x, topSource.y, topSource.width, topSource.height,
               x, y, patternWidth, patternHeight);
+            stats.textureDraws += 1;
           }
         }
         context.restore();
+        return stats;
       }
 
     return Object.freeze({ drawRockSideFaces, drawRockTop });

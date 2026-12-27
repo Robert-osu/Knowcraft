@@ -34,7 +34,7 @@
     "/static/tile-world/core/world-hud.js?v=world-hud-7-profile-hidden",
     "/static/tile-world/core/player-controller.js?v=player-controller-2-orphan-keyup-guard",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-1",
-    "/static/tile-world/core/world-input.js?v=world-input-10-keyup-guard",
+    "/static/tile-world/core/world-input.js?v=world-input-11-authoritative-keyup",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",

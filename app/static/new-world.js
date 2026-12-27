@@ -846,6 +846,7 @@
 
   function updateMiningUI() {
     miningUiFrameId = 0;
+    if (document.hidden) return;
     if (miningState.mode === "off" || !activeViewport) {
       renderActiveUI();
       return;
@@ -855,7 +856,7 @@
   }
 
   function resizeUI() {
-    if (!activeViewport) return;
+    if (document.hidden || !activeViewport) return;
     if (miningState.mode !== "off") {
       if (!miningUiFrameId) miningUiFrameId = requestAnimationFrame(updateMiningUI);
       return;
@@ -1111,6 +1112,11 @@
       const action = pendingCenteredAction;
       pendingCenteredAction = null;
       action();
+    }
+    if (document.hidden) {
+      // Keep simulation and agent actions alive in background, but do not
+      // repaint canvases or schedule UI animation frames for an unseen world.
+      return;
     }
     if (movement.moved || movement.facingChanged) {
       resize();

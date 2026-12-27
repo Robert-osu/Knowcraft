@@ -12,6 +12,8 @@
     const toggleMiningMode = typeof options.toggleMiningMode === "function" ? options.toggleMiningMode : () => {};
     const onScanStart = typeof options.onScanStart === "function" ? options.onScanStart : () => {};
     const onScanEnd = typeof options.onScanEnd === "function" ? options.onScanEnd : () => {};
+    const getInteraction = typeof options.getInteraction === "function" ? options.getInteraction : () => null;
+    const onInteract = typeof options.onInteract === "function" ? options.onInteract : () => {};
     const onReset = typeof options.onReset === "function" ? options.onReset : () => {};
     const onTypingStart = typeof options.onTypingStart === "function" ? options.onTypingStart : () => {};
     const onPlayerInput = typeof options.onPlayerInput === "function" ? options.onPlayerInput : () => {};
@@ -36,6 +38,15 @@
         return;
       }
       if (!isEnabled()) return;
+
+      if (event.code === "KeyY") {
+        const interaction = getInteraction();
+        if (!interaction || event.repeat) return;
+        event.preventDefault();
+        onPlayerInput({ type: "interaction", code: event.code, buildingId: interaction.buildingId });
+        onInteract(interaction);
+        return;
+      }
 
       if (event.code === "KeyZ") {
         event.preventDefault();

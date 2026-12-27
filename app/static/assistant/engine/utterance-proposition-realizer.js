@@ -498,6 +498,29 @@
         const structure = clause && grammar.mkS(clause);
         const responseStructure = applyEpistemicPolicy(structure, plan, proposition);
         if (!responseStructure) return null;
+        const describeVP = value => {
+          const lexical = value?.verb?.category === "V" ? value.verb : value?.verb?.verb;
+          return value?.category === "VP" ? {
+            category: value.category,
+            verbCategory: value.verb?.category || null,
+            lexicalLemma: lexical?.lemma || null,
+            lexicalAspect: lexical?.aspect || null,
+            lexicalFeatures: lexical?.features || null,
+            features: value.features || null,
+            copularComplement: Boolean(value.copularComplement),
+            copula: value.copula || null,
+            complements: (value.complements || []).map(item => ({
+              category: item?.category || null,
+              lemma: item?.lemma || item?.head?.lemma || null,
+              grammaticalCase: item?.grammaticalCase || item?.case || null
+            }))
+          } : null;
+        };
+        const vpDiagnostics = {
+          built: describeVP(vp),
+          clause: describeVP(clause?.predicate),
+          response: describeVP(responseStructure?.clause?.predicate || responseStructure?.predicate)
+        };
         const realized = await syntax.realizeStructure(responseStructure);
         const text = String(realized || "").trim();
         if (!text) return null;
@@ -528,7 +551,8 @@
             })),
             verbAspect: proposition.verb.aspect || null,
             subject: proposition.subject.name || null,
-            subjectAgreement
+            subjectAgreement,
+            syntaxInput: vpDiagnostics
           }
         };
       }

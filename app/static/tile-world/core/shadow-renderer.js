@@ -341,8 +341,18 @@
         // Path2D retains shadow geometry in world-tile coordinates. It is not a
         // bitmap cache: camera movement and player depth only affect transforms
         // and the target layer. The paths live as long as the prepared scene.
+        const profiler = root?.KnowcraftWorldProfiler;
+        const pathBuildStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const hadPathChunks = Boolean(scene.shadowPathChunks);
         const pathChunks = scene.shadowPathChunks || buildShadowPathChunks(scene, clusters);
+        const pathBuildMs = (typeof performance !== "undefined" ? performance.now() : Date.now()) - pathBuildStartedAt;
+        if (!hadPathChunks && pathChunks) {
+          profiler?.record("render.rock-shadow-path-build", pathBuildMs, {
+            chunks: pathChunks.size, sourceClusters: clusters.length
+          });
+        }
         if (pathChunks) {
+          const pathDrawStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
           const scratch = scene.shadowPathDrawScratch || (scene.shadowPathDrawScratch = []);
           scratch.length = 0;
           for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
@@ -362,6 +372,11 @@
             drawShadowPath(context, shadowMaskContext, entry,
               tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
           }
+          profiler?.record("render.rock-shadow-path-draw",
+            (typeof performance !== "undefined" ? performance.now() : Date.now()) - pathDrawStartedAt,
+            { visiblePathEntries: scratch.length, pathChunks: pathChunks.size });
+          profiler?.gauge("render.visible-shadow-path-entries", scratch.length);
+          profiler?.gauge("render.shadow-path-chunks", pathChunks.size);
           return;
         }
 

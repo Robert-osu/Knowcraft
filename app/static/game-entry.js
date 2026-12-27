@@ -143,9 +143,23 @@
       // Complete their one-time work while the chat input remains disabled.
       await Promise.all([
         assistant.conversationMemory.ready,
-        assistant.morphologyEngine.loadLexicon(),
-        assistant.correctAssistantText("")
+        assistant.morphologyEngine.loadLexicon()
       ]);
+
+      // The typo lexicon is required by every corrected user turn. Build its
+      // frequency/delete/morphology indexes before unlocking the first message;
+      // an empty-string correction above is intentionally not used as a proxy
+      // because the correction API skips dictionary loading for empty input.
+      const typoDictionaryPhase = loadingTiming.begin("Загрузка словаря коррекции текста");
+      try {
+        await assistant.preloadTypoDictionary();
+      } catch (dictionaryError) {
+        // Correction has a safe unchanged-text fallback, so a missing optional
+        // dictionary must not prevent the game or the assistant from becoming ready.
+        console.warn("[Knowcraft assistant] Typo dictionary prewarm failed:", dictionaryError);
+      } finally {
+        loadingTiming.end(typoDictionaryPhase);
+      }
 
       // Prime the first-use semantic pipeline before accepting player input.
       // This is an isolated analysis: it does not append a dialogue turn,
@@ -170,13 +184,6 @@
       console.info("[Knowcraft assistant] Core dialogue initialization complete.");
 
       setLoadingState(96, "Подключение знаний и семантического поиска");
-      // Build the large typo-correction index only after the game is playable.
-      // The indexer yields in short slices and the scheduler backs off during input.
-      assistant.workScheduler?.schedule(
-        () => assistant.preloadTypoDictionary?.(),
-        { delayMs: 1500 }
-      );
-
       void Promise.allSettled([
         assistant.loadGameOntology?.(),
         assistant.loadRelationSemantics?.(),

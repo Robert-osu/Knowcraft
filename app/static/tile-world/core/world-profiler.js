@@ -14,7 +14,7 @@
 
   const WINDOW_MS = 10000;
   const SLOW_MS = 8;
-  const MAX_ROWS = 12;
+  const MAX_ROWS = 16;
 
   function create(options = {}) {
     let enabled = false;
@@ -171,7 +171,7 @@
         lines.push(`Память JS: ${format(snapshot.memory.usedMB)} / ${format(snapshot.memory.limitMB)} MB`);
       }
 
-      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 10);
+      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 14);
       lines.push("", "САМЫЕ ЗАТРАТНЫЕ ЭТАПЫ");
       if (!rows.length) {
         lines.push("Пока нет измерений.");

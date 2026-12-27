@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-9-compact-copy-report",
+    "/static/tile-world/core/world-profiler.js?v=world-profiler-10-loading-report",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
@@ -134,6 +134,19 @@
 
   const loadingTimingStartedAt = performance.now();
   const loadingTimingPhases = [];
+  let loadingTimingResult = null;
+  function getLoadingResourceTimings() {
+    return performance.getEntriesByType("resource")
+      .filter(entry => entry.name.includes("/static/") && entry.duration > 0)
+      .map(entry => ({
+        resource: new URL(entry.name).pathname,
+        type: entry.initiatorType,
+        durationMs: Number(entry.duration.toFixed(1)),
+        transferKB: entry.transferSize ? Number((entry.transferSize / 1024).toFixed(1)) : 0
+      }))
+      .sort((a, b) => b.durationMs - a.durationMs)
+      .slice(0, 12);
+  }
   const loadingTiming = {
     begin(name) {
       return { name: String(name), startedAt: performance.now() };
@@ -145,29 +158,43 @@
         durationMs: Number((performance.now() - token.startedAt).toFixed(1))
       });
     },
+    getReportText() {
+      if (!loadingTimingResult) return "";
+      const lines = [
+        "Статус: " + loadingTimingResult.status,
+        "Полное время: " + loadingTimingResult.totalMs + " ms",
+        "",
+        "ЭТАПЫ ЗАГРУЗКИ"
+      ];
+      for (const phase of loadingTimingPhases) {
+        lines.push("• " + phase.stage + ": " + phase.durationMs + " ms");
+      }
+      lines.push("• ИТОГО: " + loadingTimingResult.totalMs + " ms");
+      const resources = loadingTimingResult.resources;
+      if (resources.length) {
+        lines.push("", "САМЫЕ ДОЛГИЕ РЕСУРСЫ");
+        for (const item of resources) {
+          lines.push("• " + item.resource + ": " + item.durationMs + " ms · " + item.transferKB + " KB · " + item.type);
+        }
+      }
+      lines.push("", "Этапы могут выполняться параллельно; их длительности не суммируются.");
+      return lines.join("\n");
+    },
     finish(status = "успешно") {
       const totalMs = Number((performance.now() - loadingTimingStartedAt).toFixed(1));
+      const resources = getLoadingResourceTimings();
+      loadingTimingResult = { status, totalMs, resources };
       console.groupCollapsed("[Knowcraft] Загрузка мира (" + status + "): " + totalMs + " ms");
       console.table([
         ...loadingTimingPhases,
         { stage: "ИТОГО", durationMs: totalMs }
       ]);
-      const resources = performance.getEntriesByType("resource")
-        .filter(entry => entry.name.includes("/static/") && entry.duration > 0)
-        .map(entry => ({
-          resource: new URL(entry.name).pathname,
-          type: entry.initiatorType,
-          durationMs: Number(entry.duration.toFixed(1)),
-          transferKB: entry.transferSize ? Number((entry.transferSize / 1024).toFixed(1)) : 0
-        }))
-        .sort((a, b) => b.durationMs - a.durationMs)
-        .slice(0, 12);
       if (resources.length) {
-        console.info("Самые долгие загрузки ресурсов (только консоль):");
+        console.info("Самые долгие загрузки ресурсов:");
         console.table(resources);
       }
       console.info("Этапы могут выполняться параллельно; строки не нужно суммировать. ИТОГО — полное время загрузки.");
-      console.info("Отчёт загрузки изолирован от профайлера игрового процесса.");
+      console.info("Отчёт загрузки хранится отдельно и добавляется в кнопку копирования после завершения загрузки.");
       console.groupEnd();
     }
   };

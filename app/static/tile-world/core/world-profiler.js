@@ -183,6 +183,24 @@
         }
       }
 
+      const diagnosticNames = [
+        "render.rock-shadows",
+        "render.rock-shadow-path-draw",
+        "render.rock-shadow-path-composite",
+        "render.rock-shadow-path-fallback",
+        "render.tile-obstacles-total"
+      ];
+      const diagnosticRows = diagnosticNames
+        .map(name => snapshot.rows.find(row => row.name === name))
+        .filter(row => row?.details);
+      if (diagnosticRows.length) {
+        lines.push("", "ДИАГНОСТИКА ТЕНЕЙ И ПРЕПЯТСТВИЙ");
+        for (const row of diagnosticRows) {
+          const details = JSON.stringify(row.details);
+          lines.push(`• ${row.name}: ${details.length > 420 ? details.slice(0, 417) + "..." : details}`);
+        }
+      }
+
       const signals = [
         ...snapshot.gauges.map(item => ({ name: item.name, value: format(item.value) })),
         ...snapshot.counters.map(item => ({ name: item.name, value: String(item.value) }))

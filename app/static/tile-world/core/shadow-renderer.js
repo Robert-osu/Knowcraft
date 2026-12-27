@@ -273,13 +273,15 @@
           }
           return { canvas, context, pixelWidth, pixelHeight };
         };
-        const allLayer = createLayer();
-        const backLayer = createLayer();
         const hasFrontSteps = steps.some(item => item.isFront);
         const hasBackSteps = steps.some(item => !item.isFront);
+        const allLayer = createLayer();
+        // Without a depth split, the complete shadow and its back layer are
+        // identical. Reuse one bitmap instead of retaining a duplicate.
+        const backLayer = hasDepthSplit ? createLayer() : allLayer;
         const frontLayer = hasFrontSteps ? createLayer() : null;
         if (!allLayer || !backLayer || (hasFrontSteps && !frontLayer)) {
-          for (const layer of [allLayer, backLayer, frontLayer]) {
+          for (const layer of new Set([allLayer, backLayer, frontLayer])) {
             if (layer?.canvas) {
               layer.canvas.width = 0;
               layer.canvas.height = 0;
@@ -302,10 +304,11 @@
             );
           };
           drawInto(allLayer);
-          drawInto(isFront ? frontLayer : backLayer);
+          const targetLayer = isFront ? frontLayer : backLayer;
+          if (targetLayer !== allLayer) drawInto(targetLayer);
         }
 
-        const bitmaps = [allLayer, backLayer, frontLayer].filter(Boolean);
+        const bitmaps = Array.from(new Set([allLayer, backLayer, frontLayer].filter(Boolean)));
         const pixelCount = bitmaps.reduce((sum, layer) =>
           sum + layer.pixelWidth * layer.pixelHeight, 0);
         const composite = {
@@ -442,10 +445,12 @@
             profiler?.record("render.rock-shadow-path-build", pathBuildMs, {
               chunks: pathChunks.size, sourceClusters: clusters.length
             });
-            if (silhouetteCache) {
-              profiler?.gauge("render.shadow-silhouette-cache-bitmaps", silhouetteCache.bitmaps.length);
-              profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache.pixelCount);
-            }
+          }
+          // Gauges are reset with the profiler; refresh them even when the
+          // scene and its silhouette cache were prepared before that reset.
+          if (silhouetteCache) {
+            profiler?.gauge("render.shadow-silhouette-cache-bitmaps", silhouetteCache.bitmaps.length);
+            profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache.pixelCount);
           }
           const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
           const pathDrawStartedAt = clock();
@@ -477,9 +482,66 @@
             compositeCacheBuilds: 0, compositeBuildMs: 0, compositeCachePixels: 0
           };
           const compositeStartedAt = clock();
-          for (const entry of scratch) {
-            drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
-              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
+          const canBatchShadowTargets = shadowMaskContext &&
+            shadowMaskContext !== context && shadowMaskContext !== frontContext &&
+            splitDepth === null;
+          if (canBatchShadowTargets) {
+            // Accumulate in painter order on a viewport-sized surface. The
+            // completed result is then copied once to the world and mask
+            // targets, preserving their identical no-depth-split shadow image.
+            const pixelWidth = Math.max(1, Math.ceil(width));
+            const pixelHeight = Math.max(1, Math.ceil(height));
+            let batchCanvas = scene.shadowCompositeBatchCanvas;
+            if (!batchCanvas) {
+              batchCanvas = createShadowCanvas(pixelWidth, pixelHeight);
+              scene.shadowCompositeBatchCanvas = batchCanvas;
+            }
+            if (batchCanvas && batchCanvas.width > 0 && batchCanvas.height > 0) {
+              if (batchCanvas.width !== pixelWidth) batchCanvas.width = pixelWidth;
+              if (batchCanvas.height !== pixelHeight) batchCanvas.height = pixelHeight;
+              const batchContext = batchCanvas.getContext("2d");
+              if (batchContext) {
+                batchContext.setTransform(1, 0, 0, 1, 0, 0);
+                batchContext.globalAlpha = 1;
+                batchContext.globalCompositeOperation = "source-over";
+                batchContext.clearRect(0, 0, pixelWidth, pixelHeight);
+                for (const entry of scratch) {
+                  if (!entry || entry.elevation <= 0) continue;
+                  const silhouette = entry.shadowSilhouette;
+                  if (!silhouette?.canvas || silhouette.canvas.width <= 0 || silhouette.canvas.height <= 0) continue;
+                  const composite = getShadowComposite(scene, entry, silhouette,
+                    tileWidth, tileHeight, zoom, null, null, lighting.getShadowDirection(), drawStats);
+                  if (!composite?.back) continue;
+                  const worldScreenX = (entry.minX * (tileWidth / zoom) - worldX) * zoom + offsetX;
+                  const worldScreenY = (entry.rowY * (tileHeight / zoom) - worldY) * zoom + offsetY;
+                  batchContext.drawImage(composite.back,
+                    worldScreenX + composite.minOffsetX * zoom,
+                    worldScreenY + composite.minOffsetY * zoom,
+                    composite.drawWidth, composite.drawHeight);
+                  drawStats.drawCalls += 1;
+                  drawStats.targetPasses += 1;
+                }
+                context.drawImage(batchCanvas, 0, 0, width, height);
+                shadowMaskContext.drawImage(batchCanvas, 0, 0, width, height);
+                drawStats.drawCalls += 2;
+                drawStats.targetPasses += 2;
+              } else {
+                for (const entry of scratch) {
+                  drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
+                    tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
+                }
+              }
+            } else {
+              for (const entry of scratch) {
+                drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
+                  tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
+              }
+            }
+          } else {
+            for (const entry of scratch) {
+              drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,
+                tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
+            }
           }
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
             visiblePathEntries: scratch.length, drawCalls: drawStats.drawCalls,

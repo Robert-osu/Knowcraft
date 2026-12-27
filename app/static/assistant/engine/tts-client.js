@@ -10,7 +10,7 @@
   let speech = null;
   const pendingSpeechClosures = new Map();
 
-  function startSpeechActivity(text, purpose = "assistant-response") {
+  function startSpeechActivity(text, purpose = "assistant-response", dialogueTurnId = null) {
     const awareness = window.KnowcraftAssistant?.agentAwareness;
     const session = { id: null, promise: null, terminal: false, terminalPending: false, terminalPromise: null, milestone: 0 };
     if (!awareness?.startActivity) return session;
@@ -19,6 +19,7 @@
       action_type: "speech-output", initiator: "assistant",
       goal: "Озвучить сформированный ответ Комплекса.",
       context: { text_length: String(text ?? "").trim().length, purpose,
+        dialogue_turn_id: dialogueTurnId || null,
         dialogue_activity_id: window.KnowcraftAssistant?.conversationMemory?.getCurrentActivityId?.() || null },
       provenance: { channel: "dialogue", source_type: "assistant-speech" }
     }).then(activity => { session.id = activity.id; return activity.id; })
@@ -140,7 +141,7 @@
     }
     stop();
     const current = sequence;
-    speech = startSpeechActivity(normalizedText, options.purpose || "assistant-response");
+    speech = startSpeechActivity(normalizedText, options.purpose || "assistant-response", options.dialogueTurnId || null);
     speech.text = normalizedText;
     speech.purpose = options.purpose || "assistant-response";
     const controller = new AbortController();
@@ -220,6 +221,7 @@
   namespace.stop = stop;
   window.addEventListener("knowcraft:assistant-message", event => {
     if (event.detail?.visible === false) { stop(); return; }
-    if (typeof event.detail?.text === "string") speak(event.detail.text, { purpose: event.detail?.diagnosticType === "initial-greeting" ? "initial-greeting" : "assistant-response" });
+    if (typeof event.detail?.text === "string") speak(event.detail.text, { purpose: event.detail?.diagnosticType === "initial-greeting" ? "initial-greeting" : "assistant-response",
+      dialogueTurnId: event.detail?.dialogueTurnId || null });
   });
 })();

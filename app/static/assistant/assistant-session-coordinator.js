@@ -974,10 +974,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     handlerInstanceId
   });
 
-  root.ready = true;
-  window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
-    detail: { ready: true, identity }
-  }));
+  // Runtime wiring is complete, but user input stays locked until the
+  // game bootstrap finishes the first-use data warm-up.
+  root.ready = false;
 
   // Prepare the single semantic index after the initial page workload settles.
   const scheduleKnowledgeIndexWarmup = () => {

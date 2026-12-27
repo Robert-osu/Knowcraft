@@ -519,6 +519,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const nextActionResponseTrace = values?.actionResponseTrace || null;
     const previousActionDebugTrace = latestDiagnostic.actionDebugTrace || {};
     const nextActionDebugTrace = values?.actionDebugTrace || null;
+    const previousCommunicativeDebugTrace = latestDiagnostic.communicativeDebugTrace || {};
+    const nextCommunicativeDebugTrace = values?.communicativeDebugTrace || null;
     latestDiagnostic = {
       ...latestDiagnostic,
       ...values,
@@ -530,6 +532,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       } : {}),
       ...(nextActionDebugTrace ? {
         actionDebugTrace: { ...previousActionDebugTrace, ...nextActionDebugTrace }
+      } : {}),
+      ...(nextCommunicativeDebugTrace ? {
+        communicativeDebugTrace: { ...previousCommunicativeDebugTrace, ...nextCommunicativeDebugTrace }
       } : {}),
       stageTrace: diagnosticStageTrace.map(item => ({ ...item }))
     };
@@ -688,6 +693,41 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         + (debugTrace.realization.vpRealization ? " [VP-result:" + JSON.stringify(debugTrace.realization.vpRealization).slice(0, 700) + "]" : "") : null
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
+    const communicativeTrace = latest.communicativeDebugTrace || {};
+    const plannerResult = communicativeTrace["plan-result"] || {};
+    const plannerStart = communicativeTrace["start"] || {};
+    const contractDecision = plannerResult.contractDecision || null;
+    const realizationResult = communicativeTrace["realization-result"] || {};
+    const realizationSkipped = communicativeTrace["realization-skipped"] || {};
+    const fallbackResult = communicativeTrace["fallback-result"] || {};
+    const communicativeTraceParts = [
+      plannerStart.speechAct
+        ? "ядро: " + String(plannerStart.speechAct) + "/" + String(plannerStart.intentAction || "без action")
+          + (plannerStart.predicate ? " (" + (typeof plannerStart.predicate === "string" ? plannerStart.predicate : JSON.stringify(plannerStart.predicate)) + ")" : "")
+        : null,
+      plannerResult.planAvailable != null
+        ? "план: " + (plannerResult.planAvailable ? String(plannerResult.goal || "создан")
+          : "не создан [" + String(plannerResult.plannerReason || "причина неизвестна") + "]")
+          + (plannerResult.socialInference?.status ? " {social:" + plannerResult.socialInference.status + "}" : "")
+        : null,
+      plannerResult.contractAvailable != null
+        ? "контракт: " + (plannerResult.contractAvailable ? String(contractDecision || "без решения") : "отсутствует")
+          + (plannerResult.contractReason ? " [" + plannerResult.contractReason + "]" : "")
+        : null,
+      realizationResult.generationMethod || realizationResult.text
+        ? "реализация: " + String(realizationResult.text || "текст не получен")
+          + (realizationResult.generationMethod ? " {" + realizationResult.generationMethod + "}" : "")
+        : realizationSkipped.reason ? "реализация: пропущена [" + realizationSkipped.reason + "]" : null,
+      fallbackResult.available != null
+        ? "fallback: " + (fallbackResult.available ? "есть" : "нет")
+          + (fallbackResult.strategy ? " [" + fallbackResult.strategy + "]" : "")
+        : null,
+      communicativeTrace.final
+        ? "итог: " + String(communicativeTrace.final.decision || "—")
+          + " [" + String(communicativeTrace.final.reason || "—") + "]"
+        : null
+    ].filter(Boolean);
+    const communicativeTraceText = communicativeTraceParts.join(" → ") || "—";
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
@@ -698,6 +738,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Поиск и ответ: " + responseTrace,
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
+      "Краткая трассировка ответа: " + communicativeTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),

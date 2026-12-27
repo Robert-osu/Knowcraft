@@ -107,6 +107,7 @@
       let segments = 0;
       let lastPositionKey = "";
       let stoppingTile = null;
+      let blockedReplans = 0;
       const maxSegments = 512;
       const tileSize = Number(getTileSize()) || 32;
       const safeStopMovement = () => {
@@ -159,7 +160,9 @@
             throw new Error("Path contains a non-adjacent step");
           }
           if (!isWalkable(step.x, step.y)) {
-            throw new Error("The next tile became blocked; route needs recalculation");
+            const error = new Error("The next tile became blocked; route needs recalculation");
+            error.code = "ROUTE_BLOCKED";
+            throw error;
           }
           setDirection(dx, dy);
           startMovementLoop();
@@ -244,7 +247,18 @@
             throw new Error("Navigation could not find a farther reachable waypoint");
           }
 
-          await followRoute(route, start);
+          try {
+            await followRoute(route, start);
+          } catch (error) {
+            if (error?.code !== "ROUTE_BLOCKED" || ++blockedReplans > 3) throw error;
+            safeStopMovement();
+            // Refresh the map and route from the current position on the next pass.
+            // A blocked first step may leave the player on the same tile.
+            lastPositionKey = "";
+            stoppingTile = null;
+            segments += 1;
+            continue;
+          }
           safeStopMovement();
           segments += 1;
         }

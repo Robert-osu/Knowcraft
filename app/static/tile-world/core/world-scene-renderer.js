@@ -235,17 +235,18 @@
           renderOrder: record.renderOrder,
           draw: targetContext => {
             if (visual.castShadow !== false) {
-              // Lightweight ground shadow: one ellipse, no per-character
-              // offscreen canvas, sprite mask or compositing pass.
+              // Keep the ground shadow below the sprite's opaque footprint.
+              // The previous ellipse sat inside the sprite bounds and was
+              // almost entirely covered by drawSprite().
               targetContext.save();
-              targetContext.globalAlpha *= 0.34;
+              targetContext.globalAlpha *= 0.42;
               targetContext.fillStyle = "#080d13";
               targetContext.beginPath();
               targetContext.ellipse(
                 centerX,
-                centerY + size * 0.22,
-                size * 0.34,
-                size * 0.15,
+                centerY + size * 0.43,
+                size * 0.42,
+                size * 0.14,
                 0,
                 0,
                 Math.PI * 2

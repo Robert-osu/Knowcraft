@@ -8,13 +8,11 @@
     let activeTaskId = null, activeTaskAction = null, activeTaskTypes = null;
     let activeTaskRequest = null, activeTaskIsCurrentRequest = null, activeTaskAwaitingResult = false;
     let activeTaskGoalPlanId = null;
-    let activeTaskSequenceIndex = null, activeTaskSequenceLength = null;
 
     function clearActiveTask() {
       activeTaskId = null; activeTaskAction = null; activeTaskTypes = null;
       activeTaskRequest = null; activeTaskIsCurrentRequest = null; activeTaskAwaitingResult = false;
       activeTaskGoalPlanId = null;
-      activeTaskSequenceIndex = null; activeTaskSequenceLength = null;
     }
     async function cancel(gameAgent, reason = "assistant-command-replacement") {
       if (typeof gameAgent?.cancel !== "function") throw new Error("Команда остановки пока недоступна: игровой контроллер ещё не готов.");
@@ -44,8 +42,6 @@
       activeTaskIsCurrentRequest = context.isCurrentRequest;
       activeTaskAwaitingResult = Boolean(context.awaitingResult || context.compoundPart);
       activeTaskGoalPlanId = context.goalPlanId || null;
-      activeTaskSequenceIndex = Number.isInteger(context.sequenceIndex) ? context.sequenceIndex : null;
-      activeTaskSequenceLength = Number.isInteger(context.sequenceLength) ? context.sequenceLength : null;
       if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
         root.conversationMemory.updateGoalPlanStep("execute-action", "running", {
           task_id: task.taskId, action
@@ -165,19 +161,6 @@
       } catch (error) {
         console.warn("[Knowcraft goal plan] Action completed but its plan could not be finalized:", error);
       }
-    }
-
-    function throwIfTaskAlreadyFailed(gameAgent, task) {
-      const status = gameAgent.getStatus?.() || {};
-      const failure = status.lastError;
-      if (failure?.taskId === task.taskId) throw new Error(failure.message || "Игровая задача завершилась ошибкой.");
-      if (status.lastResult?.taskId === task.taskId) {
-        const resultFailure = taskResultFailure(task.action, status.lastResult.result);
-        if (resultFailure) throw new Error(resultFailure);
-      }
-    }
-    function finishAcknowledgement(task) {
-      if (activeTaskId === task.taskId) activeTaskAwaitingResult = false;
     }
 
     async function execute(command, gameAgent, currentRequest, context = {}) {

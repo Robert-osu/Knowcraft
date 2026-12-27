@@ -37,6 +37,34 @@
       context.restore();
     }
 
+    function drawInteractionPrompt(context, width, height, state) {
+      if (!state.interactionPrompt) return;
+      const text = state.interactionPrompt.prompt;
+      const centerX = width / 2;
+      const centerY = height / 2 - 54;
+      context.save();
+      context.font = "600 13px Roboto, Arial, sans-serif";
+      const textWidth = context.measureText(text).width;
+      const panelWidth = textWidth + 28;
+      const panelHeight = 30;
+      const x = centerX - panelWidth / 2;
+      const y = centerY - panelHeight / 2;
+      context.fillStyle = "rgba(0, 12, 24, 0.9)";
+      context.strokeStyle = "rgba(89, 229, 255, 0.9)";
+      context.lineWidth = 1.25;
+      context.beginPath();
+      context.roundRect(x, y, panelWidth, panelHeight, 7);
+      context.fill();
+      context.stroke();
+      context.fillStyle = "#d9faff";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.shadowColor = "rgba(89, 229, 255, 0.45)";
+      context.shadowBlur = 5;
+      context.fillText(text, centerX, centerY);
+      context.restore();
+    }
+
     function drawMiningStatus(context, width, height, state) {
       if (state.miningMode === "off") return;
       const centerX = width / 2;
@@ -197,6 +225,7 @@
       context.restore();
 
       drawProfilerCopy(context, width, height, state);
+      drawInteractionPrompt(context, width, height, state);
       drawMiningStatus(context, width, height, state);
     }
 

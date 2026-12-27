@@ -450,10 +450,8 @@
           }
           // Gauges are reset with the profiler; refresh them even when the
           // scene and its silhouette cache were prepared before that reset.
-          if (silhouetteCache) {
-            profiler?.gauge("render.shadow-silhouette-cache-bitmaps", silhouetteCache.bitmaps.length);
-            profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache.pixelCount);
-          }
+          profiler?.gauge("render.shadow-silhouette-cache-bitmaps", silhouetteCache?.bitmaps?.length || 0);
+          profiler?.gauge("render.shadow-silhouette-cache-pixels", silhouetteCache?.pixelCount || 0);
           const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
           const pathDrawStartedAt = clock();
           const scratch = scene.shadowPathDrawScratch || (scene.shadowPathDrawScratch = []);

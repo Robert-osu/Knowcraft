@@ -49,7 +49,7 @@
       const worldTop = player.y - viewHeight / 2;
       const updateGround = () => {
         if (state.updateGroundLayer(viewWidth, viewHeight, worldLeft, worldTop)) {
-          state.groundLayerRenderer.draw(context, state.groundLayerState, worldLeft, worldTop);
+          state.groundLayerRenderer.draw(context, state.groundLayerState, worldLeft, worldTop, viewWidth, viewHeight);
         }
       };
       if (profiler?.enabled) profiler.measure("render.ground-layer", updateGround);

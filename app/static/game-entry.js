@@ -23,7 +23,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-129-tts-gated-greeting",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-130-interaction-delayed-greeting",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",

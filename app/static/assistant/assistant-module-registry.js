@@ -110,7 +110,7 @@
     ["response-planner", "engine/response-planner.js?v=response-planner-18-no-evidence-admission", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-6-append-only-semantic-revisions", "dialogue"],
     ["command-executor", "engine/command-executor.js?v=player-interruption-context-1", "execution"],
-    ["tts-client", "engine/tts-client.js?v=server-tts-initial-greeting-diagnostics-6", "speech"],
+    ["tts-client", "engine/tts-client.js?v=server-tts-greeting-dialogue-link-7", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=player-interruption-ack-1", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-8-communicative-trace", "integration"],

@@ -114,6 +114,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (!memberIds.has(group.anchor)) {
       throw new TypeError("Building group anchor must be one of its members: " + group.id);
     }
+    const anchorMember = members.find(member => member.buildingId === group.anchor);
+    if (anchorMember.offset.x !== 0 || anchorMember.offset.y !== 0) {
+      throw new TypeError("Building group anchor must have a zero offset: " + group.id);
+    }
     const groupInstance = Object.freeze({
       id: group.id,
       name: group.name || group.id,

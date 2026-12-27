@@ -40,22 +40,28 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       id: "terminal",
       name: "Терминал",
       src: "/static/worlds/2d/headquarters/terminal.png",
-      width: 3,
-      height: 3,
+      // The logical footprint is 4x4, while the artwork remains 3x3.
+      width: 4,
+      height: 4,
       visualWidth: 3,
+      // Keep the 3x3 artwork at its previous world position inside the larger footprint.
+      visualOffsetX: -0.5,
+      visualOffsetY: -1,
       // One vertical column of three animation frames.
       animation: { frames: 3, frameDurationMs: 1050 },
-      // The terminal footprint remains fully walkable.
+      // The full 4x4 terminal footprint remains walkable.
       collisionGrid: [
-        [false, false, false],
-        [false, false, false],
-        [false, false, false]
+        [false, false, false, false],
+        [false, false, false, false],
+        [false, false, false, false],
+        [false, false, false, false]
       ],
-      // Keep the upper two tile rows in front of the robot.
+      // The visible upper two rows stay in front of the robot.
       occlusionGrid: [
-        [true, true, true],
-        [true, true, true],
-        [false, false, false]
+        [true, true, true, true],
+        [true, true, true, true],
+        [false, false, false, false],
+        [false, false, false, false]
       ]
     }
   };
@@ -260,8 +266,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const frameCount = Math.max(1, Math.floor(Number(d.animation?.frames) || 1));
       const frameSourceHeight = image.naturalHeight / frameCount;
       const h = w * frameSourceHeight / image.naturalWidth;
-      const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
-      const baseY = (b.y + d.height) * tileSize - worldY;
+      const x = (b.x + d.width / 2) * tileSize - w / 2 +
+        (Number(d.visualOffsetX) || 0) * tileSize - worldX;
+      const baseY = (b.y + d.height) * tileSize +
+        (Number(d.visualOffsetY) || 0) * tileSize - worldY;
       const y = baseY - h;
       const frame = getSpriteFrame(b, image);
       const spriteY = y + h * (1 - frame.bottomRatio);

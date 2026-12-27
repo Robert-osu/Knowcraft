@@ -109,7 +109,7 @@
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-planner-18-no-evidence-admission", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-6-append-only-semantic-revisions", "dialogue"],
-    ["command-executor", "engine/command-executor.js?v=command-executor-action-trace-12-buffer-700", "execution"],
+    ["command-executor", "engine/command-executor.js?v=verified-mining-completion-response-1", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-empty-guard-5", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=action-bindings-7-copy-realization-details", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],

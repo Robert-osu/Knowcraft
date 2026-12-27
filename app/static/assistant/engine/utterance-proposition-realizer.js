@@ -515,6 +515,19 @@
             polarity: features.polarity || "positive",
             complementCount: complements.length,
             complementRoles: frames.map(frame => frame.role || null),
+            valencyFrames: frames.map(frame => ({
+              role: frame.role || null,
+              case: frame.case || null,
+              category: frame.category || "NP",
+              preposition: frame.preposition || null
+            })),
+            suppliedComplements: suppliedComplements.map(item => ({
+              role: item?.role || null,
+              value: item?.value?.name || item?.name || null,
+              grammaticalCase: item?.value?.grammaticalCase || item?.grammaticalCase || null
+            })),
+            verbAspect: proposition.verb.aspect || null,
+            subject: proposition.subject.name || null,
             subjectAgreement
           }
         };

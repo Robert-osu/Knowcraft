@@ -112,8 +112,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   const images = new Map();
   const shadowMasks = new Map();
+  const buildingShadowBitmaps = new Map();
   const imageReadyPromises = [];
   const lighting = globalThis?.KnowcraftTileWorld?.Lighting || null;
+  const profiler = globalThis?.KnowcraftWorldProfiler || null;
 
   function getShadowMask(id, image, frame) {
     const frameKey = id + ":" + frame.sy;
@@ -141,6 +143,76 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     return canvas;
   }
 
+  function getBuildingShadowBitmap(building, mask, w, h, frame, direction) {
+    const settings = building.definition.shadow;
+    const flatten = Math.max(0.05, Math.min(1, Number(settings.flatten) || 0.22));
+    const blur = Math.max(0, Number(settings.blur) || 0);
+    const cacheKey = [
+      building.definition.id,
+      frame.sy,
+      w.toFixed(2),
+      h.toFixed(2),
+      flatten.toFixed(3),
+      blur.toFixed(2),
+      direction.x.toFixed(5),
+      direction.y.toFixed(5)
+    ].join(":");
+    const cached = buildingShadowBitmaps.get(cacheKey);
+    if (cached?.canvas?.width > 0 && cached.canvas.height > 0) {
+      cached.lastUsed = performance.now();
+      if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
+      return cached;
+    }
+
+    // Bake the directional transform and blur once per sprite frame/light direction.
+    // The live render path then performs only one drawImage per building shadow.
+    const padding = Math.ceil(blur * 3 + 2);
+    const pixelWidth = Math.max(1, Math.ceil(w + padding * 2));
+    const pixelHeight = Math.max(1, Math.ceil(h * flatten + padding * 2));
+    const canvas = document.createElement("canvas");
+    canvas.width = pixelWidth;
+    canvas.height = pixelHeight;
+    const bitmapContext = canvas.getContext("2d");
+    if (!bitmapContext) return null;
+    bitmapContext.save();
+    bitmapContext.translate(padding, padding);
+    bitmapContext.scale(1, flatten);
+    bitmapContext.filter = blur > 0 ? `blur(${blur}px)` : "none";
+    bitmapContext.drawImage(mask, 0, 0, w, h);
+    bitmapContext.restore();
+
+    const entry = {
+      canvas,
+      padding,
+      flatten,
+      lastUsed: typeof performance !== "undefined" ? performance.now() : Date.now()
+    };
+    if (buildingShadowBitmaps.size >= 12) {
+      let oldestKey = null;
+      let oldestEntry = null;
+      for (const [key, value] of buildingShadowBitmaps) {
+        if (!oldestEntry || value.lastUsed < oldestEntry.lastUsed) {
+          oldestKey = key;
+          oldestEntry = value;
+        }
+      }
+      if (oldestKey !== null) {
+        oldestEntry.canvas.width = 0;
+        oldestEntry.canvas.height = 0;
+        buildingShadowBitmaps.delete(oldestKey);
+      }
+    }
+    buildingShadowBitmaps.set(cacheKey, entry);
+    if (profiler?.enabled) {
+      profiler.record("render.building-shadow-cache-build", 0, {
+        buildingId: building.definition.id,
+        pixels: pixelWidth * pixelHeight
+      });
+      profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
+    }
+    return entry;
+  }
+
   function drawBuildingShadow(context, building, image, x, y, w, h, baseY, frame) {
     const settings = building.definition.shadow;
     if (!settings || !lighting || typeof lighting.getShadowDirection !== "function") return;
@@ -148,20 +220,25 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (!mask) return;
     const direction = lighting.getShadowDirection();
     const length = w * (Number(settings.length) || 0);
-    const flatten = Math.max(0.05, Math.min(1, Number(settings.flatten) || 0.22));
+    const bitmap = getBuildingShadowBitmap(building, mask, w, h, frame, direction);
+    if (!bitmap) return;
+    const startedAt = profiler?.enabled ? performance.now() : 0;
     context.save();
     context.globalCompositeOperation = "source-over";
     context.globalAlpha = Math.max(0, Math.min(1, Number(settings.opacity) || 0));
-    context.filter = Number(settings.blur) > 0 ? `blur(${Number(settings.blur)}px)` : "none";
-    context.translate(
-      x + w / 2 + direction.x * length,
-      baseY + direction.y * length * 0.55
+    context.filter = "none";
+    context.drawImage(
+      bitmap.canvas,
+      x + direction.x * length - bitmap.padding,
+      baseY + direction.y * length * 0.55 - h * bitmap.flatten - bitmap.padding
     );
-    context.scale(1, flatten);
-    context.drawImage(mask, -w / 2, -h, w, h);
     context.restore();
+    if (profiler?.enabled) profiler.record("render.building-shadow-cache-draw",
+      performance.now() - startedAt, {
+        buildingId: building.definition.id,
+        cacheEntries: buildingShadowBitmaps.size
+      });
   }
-
   const spriteFrameMetrics = new Map();
 
   function getSpriteFrame(building, image) {

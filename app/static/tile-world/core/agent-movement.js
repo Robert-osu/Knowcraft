@@ -24,6 +24,8 @@
     const setDirection = typeof options.setDirection === "function" ? options.setDirection : () => {};
     const stopMovement = typeof options.stopMovement === "function" ? options.stopMovement : () => {};
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
+    const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
+    const setMovementTarget = typeof options.setMovementTarget === "function" ? options.setMovementTarget : () => {};
     const isWalkable = typeof options.isWalkable === "function" ? options.isWalkable : () => false;
     let currentTraceContext = {};
 
@@ -42,95 +44,86 @@
     }
 
     function waitForPosition(targetX, targetY, signal, expectedRevision) {
-      let elapsedActiveMs = 0;
-      let previousFrameTime = null;
-
+      const startedAt = performance.now();
+      let lastDistance = Infinity;
+      let lastProgressAt = startedAt;
+      let unsubscribe = null;
+      let timeoutId = 0;
       return new Promise((resolve, reject) => {
-        let frameId = 0;
-        let timerId = 0;
         let settled = false;
-
-        const cancelTick = () => {
-          if (frameId) cancelAnimationFrame(frameId);
-          if (timerId) window.clearTimeout(timerId);
-          frameId = 0;
-          timerId = 0;
-        };
-        const scheduleTick = () => {
-          if (settled || frameId || timerId) return;
-          if (document.hidden) {
-            timerId = window.setTimeout(() => {
-              timerId = 0;
-              tick(performance.now());
-            }, 100);
-          } else {
-            frameId = requestAnimationFrame(tick);
-          }
-        };
         const cleanup = () => {
-          cancelTick();
+          unsubscribe?.();
+          unsubscribe = null;
+          if (timeoutId) window.clearTimeout(timeoutId);
+          timeoutId = 0;
           signal?.removeEventListener("abort", onAbort);
-          document.removeEventListener("visibilitychange", handleVisibilityChange);
         };
-        const handleVisibilityChange = () => {
-          cancelTick();
-          scheduleTick();
-        };
-        const fail = error => {
+        const finish = error => {
           if (settled) return;
           settled = true;
           cleanup();
-          reject(error);
+          if (error) reject(error);
+          else resolve();
         };
         const onAbort = () => {
           const error = new Error("Agent movement was interrupted");
           error.name = "AbortError";
-          fail(error);
+          finish(error);
         };
-        const tick = timestamp => {
+        const checkPosition = timestamp => {
           if (settled) return;
-          try {
-            assertActive(signal, expectedRevision);
-          } catch (error) {
-            fail(error);
-            return;
-          }
-
+          try { assertActive(signal, expectedRevision); }
+          catch (error) { finish(error); return; }
           const player = getPlayer();
           if (!player || !Number.isFinite(player.x) || !Number.isFinite(player.y)) {
-            fail(new Error("Player state became unavailable during agent movement"));
+            finish(new Error("Player state became unavailable during agent movement"));
             return;
           }
-          if (Math.hypot(player.x - targetX, player.y - targetY) <= 4) {
-            // Movement advances in frame-sized increments; snap the final few pixels
-            // to the requested center so the next route step starts from a stable tile.
+          const distance = Math.hypot(player.x - targetX, player.y - targetY);
+          if (distance <= 0.75) {
             player.x = targetX;
             player.y = targetY;
-            settled = true;
-            cleanup();
-            resolve();
+            finish();
             return;
           }
-          if (previousFrameTime !== null) {
-            // Count only bounded frame time: a suspended background tab must
-            // not consume the movement timeout while the simulation is idle.
-            elapsedActiveMs += Math.max(0, Math.min(timestamp - previousFrameTime, 50));
+          if (distance < lastDistance - 0.25) lastProgressAt = timestamp;
+          lastDistance = distance;
+          if (timestamp - startedAt >= 15000) {
+            trace("movement-step-timeout", {
+              target: { x: targetX, y: targetY },
+              position: { x: player.x, y: player.y },
+              distance: Number(distance.toFixed(2)),
+              noProgressMs: Math.round(timestamp - lastProgressAt),
+              elapsedMs: Math.round(timestamp - startedAt),
+              documentHidden: document.hidden
+            });
+            finish(new Error("Agent movement timed out before reaching the next tile"));
           }
-          previousFrameTime = timestamp;
-          if (elapsedActiveMs >= 8000) {
-            fail(new Error("Agent movement timed out before reaching the next tile"));
-            return;
-          }
-          scheduleTick();
         };
-
-        if (signal?.aborted) {
-          onAbort();
-          return;
-        }
+        if (signal?.aborted) { onAbort(); return; }
         signal?.addEventListener("abort", onAbort, { once: true });
-        document.addEventListener("visibilitychange", handleVisibilityChange);
-        scheduleTick();
+        if (subscribeFrame) {
+          unsubscribe = subscribeFrame(timestamp => checkPosition(timestamp));
+        } else {
+          const poll = () => {
+            if (settled) return;
+            checkPosition(performance.now());
+            if (!settled) timeoutId = window.setTimeout(poll, 100);
+          };
+          poll();
+        }
+        timeoutId = window.setTimeout(() => {
+          if (!settled) {
+            trace("movement-simulation-timeout", {
+              target: { x: targetX, y: targetY },
+              position: (() => { const p = getPlayer(); return p ? { x: p.x, y: p.y } : null; })(),
+              elapsedMs: Math.round(performance.now() - startedAt),
+              documentHidden: document.hidden
+            });
+            finish(new Error("Agent movement timed out waiting for world simulation"));
+          }
+        }, 20000);
+        checkPosition(performance.now());
       });
     }
 
@@ -191,16 +184,20 @@
         const initialCenterY = start.y * tileSize + tileSize / 2;
 
         if (Math.abs(currentPlayer.x - initialCenterX) > 1.25) {
+          setMovementTarget(initialCenterX, currentPlayer.y);
           setDirection(Math.sign(initialCenterX - currentPlayer.x), 0);
           startMovementLoop();
-          await waitForPosition(initialCenterX, currentPlayer.y, signal, expectedRevision);
+          try { await waitForPosition(initialCenterX, currentPlayer.y, signal, expectedRevision); }
+          finally { setMovementTarget(null); }
           safeStopMovement();
         }
         currentPlayer = getPlayer();
         if (Math.abs(currentPlayer.y - initialCenterY) > 1.25) {
+          setMovementTarget(currentPlayer.x, initialCenterY);
           setDirection(0, Math.sign(initialCenterY - currentPlayer.y));
           startMovementLoop();
-          await waitForPosition(currentPlayer.x, initialCenterY, signal, expectedRevision);
+          try { await waitForPosition(currentPlayer.x, initialCenterY, signal, expectedRevision); }
+          finally { setMovementTarget(null); }
           safeStopMovement();
         }
 
@@ -218,9 +215,13 @@
             error.code = "ROUTE_BLOCKED";
             throw error;
           }
+          const targetX = step.x * tileSize + tileSize / 2;
+          const targetY = step.y * tileSize + tileSize / 2;
+          setMovementTarget(targetX, targetY);
           setDirection(dx, dy);
           startMovementLoop();
-          await waitForTileCenter(step.x, step.y, signal, expectedRevision);
+          try { await waitForTileCenter(step.x, step.y, signal, expectedRevision); }
+          finally { setMovementTarget(null); }
           safeStopMovement();
           completed += 1;
           trace("movement-step-complete", { position: step, stepIndex: completed });
@@ -344,6 +345,7 @@
         });
         throw error;
       } finally {
+        setMovementTarget(null);
         safeStopMovement();
       }
     }

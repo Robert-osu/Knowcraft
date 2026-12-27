@@ -1,6 +1,19 @@
 (() => {
   "use strict";
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
+  const actionTrace = window.KnowcraftGameActionTrace || (window.KnowcraftGameActionTrace = {
+    events: [],
+    record(event) {
+      this.events.push({ timestamp: new Date().toISOString(), ...event });
+      if (this.events.length > 120) this.events.splice(0, this.events.length - 120);
+    },
+    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); }
+  });
+  function traceGameAction(stage, details = {}) {
+    const entry = { source: "command-executor", stage, ...details };
+    actionTrace.record(entry);
+    console.info("[KnowcraftGameAction]", entry);
+  }
   function create(options = {}) {
     const respond = typeof options.respond === "function" ? options.respond : () => {};
     const updateDiagnostic = typeof options.updateDiagnostic === "function" ? options.updateDiagnostic : () => {};
@@ -23,6 +36,7 @@
       // Detach the old task before awaiting shutdown. A newer request may
       // already be tracking a different task when the old shutdown settles.
       clearActiveTask();
+      traceGameAction("cancel-requested", { reason, taskId: trackedTaskId, activeTaskId: task?.taskId || task?.id || null, queuedTasks: Number(status.queuedTasks) || 0 });
       const shutdown = gameAgent.cancel();
       if (hadTask) {
         window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
@@ -41,6 +55,7 @@
       activeTaskId = task.taskId; activeTaskAction = action; activeTaskRequest = requestId;
       activeTaskIsCurrentRequest = context.isCurrentRequest;
       activeTaskAwaitingResult = Boolean(context.awaitingResult || context.compoundPart);
+      traceGameAction("task-accepted", { taskId: task.taskId, action, requestId: requestId ?? null, sequenceId: context.sequenceId || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null, goalPlanId: context.goalPlanId || null, awaitingResult: activeTaskAwaitingResult });
       activeTaskGoalPlanId = context.goalPlanId || null;
       if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
         root.conversationMemory.updateGoalPlanStep("execute-action", "running", {
@@ -67,6 +82,7 @@
       if (!task?.taskId || typeof gameAgent.waitForIdle !== "function" || typeof gameAgent.getStatus !== "function") {
         throw new Error("Игровой агент не предоставляет контракт получения результата задачи.");
       }
+      traceGameAction("waiting-task-result", { taskId: task.taskId, action: task.action, requestId: requestId ?? null });
       await gameAgent.waitForIdle();
       if (typeof isCurrentRequest === "function" && !isCurrentRequest(requestId)) {
         return { accepted: false, interrupted: true, task };
@@ -75,10 +91,17 @@
       if (status.lastResult?.taskId === task.taskId) {
         const result = status.lastResult.result;
         const failure = taskResultFailure(task.action, result);
-        if (failure) throw new Error(failure);
+        if (failure) {
+          traceGameAction("task-result-rejected", { taskId: task.taskId, action: task.action, failure, result });
+          throw new Error(failure);
+        }
+        traceGameAction("task-result-verified", { taskId: task.taskId, action: task.action, result });
         return { accepted: true, completed: true, task, result };
       }
-      if (status.lastError?.taskId === task.taskId) throw new Error(status.lastError.message || "Игровая задача завершилась ошибкой.");
+      if (status.lastError?.taskId === task.taskId) {
+        traceGameAction("task-error-result", { taskId: task.taskId, action: task.action, error: status.lastError.message || null });
+        throw new Error(status.lastError.message || "Игровая задача завершилась ошибкой.");
+      }
       if (status.state === "idle" && status.activeTask == null) {
         throw new Error("Игровой агент завершил очередь без результата ожидаемой задачи.");
       }
@@ -132,10 +155,12 @@
       const responsePlan = context.planResponse?.(outcome);
       if (Number.isInteger(context.sequenceIndex) && Number.isInteger(context.sequenceLength)
         && context.sequenceIndex < context.sequenceLength - 1) return responsePlan;
+      traceGameAction("response-planning", { taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, completed: Boolean(outcome.completed), result: outcome.result || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null });
       const generated = await realizeResponse(responsePlan);
       if (generated.text) {
         const responseContract = generated.responseContract
           ? root.communicativeResponsePlan.recordDelivery(generated.responseContract, "delivered") : null;
+        traceGameAction("response-delivered", { taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, text: generated.text, act: responsePlan?.act || null });
         respond(generated.text, {
           act: responsePlan?.act || (outcome.completed ? "action-completion" : "action-acknowledgement"),
           topic: "gameplay",
@@ -164,6 +189,7 @@
     }
 
     async function execute(command, gameAgent, currentRequest, context = {}) {
+      traceGameAction("executor-enter", { command: command || null, requestId: currentRequest ?? null, compoundPart: Boolean(context.compoundPart), sequenceId: context.sequenceId || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null, goalPlanId: context.goalPlanId || null, gameAgentAvailable: Boolean(gameAgent) });
       console.info("[Knowcraft action-trace] executor-enter", { command: command || null, requestId: currentRequest ?? null, context: { compoundPart: Boolean(context.compoundPart), sequenceId: context.sequenceId || null, goalPlanId: context.goalPlanId || null }, gameAgentAvailable: Boolean(gameAgent), submitTaskAvailable: typeof gameAgent?.submitTask === "function" });
       updateDiagnostic({ actionDebugTrace: { executor: { action: command?.action || null, args: command?.args || null } } });
       if (!command || typeof gameAgent?.submitTask !== "function") {

@@ -27,6 +27,8 @@
     let observer = null;
     let lastFrameAt = 0;
     let frameIntervals = [];
+    let renderIntervals = [];
+    let lastRenderAt = 0;
     let longTasks = [];
 
     function now() { return root.performance?.now?.() ?? Date.now(); }
@@ -57,6 +59,7 @@
         if (!metric.samples.length) metrics.delete(name);
       }
       frameIntervals = frameIntervals.filter(item => item.at >= cutoff);
+      renderIntervals = renderIntervals.filter(item => item.at >= cutoff);
       longTasks = longTasks.filter(item => item.at >= cutoff);
     }
 
@@ -92,6 +95,14 @@
       prune(current);
     }
 
+    function renderFrame(timestamp) {
+      if (!enabled) return;
+      const current = Number(timestamp) || now();
+      if (lastRenderAt) renderIntervals.push({ at: current, duration: current - lastRenderAt });
+      lastRenderAt = current;
+      prune(current);
+    }
+
     function getSnapshot() {
       prune();
       const rows = [];
@@ -115,9 +126,17 @@
       const fps = averageFrameMs > 0 ? 1000 / averageFrameMs : 0;
       const slowFrames = intervals.filter(value => value >= 33.3).length;
       const maxFrameMs = intervals.length ? Math.max(...intervals) : 0;
+      const renderedIntervals = renderIntervals.map(item => item.duration);
+      const averageRenderFrameMs = renderedIntervals.length
+        ? renderedIntervals.reduce((sum, value) => sum + value, 0) / renderedIntervals.length : 0;
+      const renderFps = averageRenderFrameMs > 0 ? 1000 / averageRenderFrameMs : 0;
+      const slowRenderFrames = renderedIntervals.filter(value => value >= 33.3).length;
+      const maxRenderFrameMs = renderedIntervals.length ? Math.max(...renderedIntervals) : 0;
       return {
         enabled, windowMs: WINDOW_MS, slowThresholdMs: SLOW_MS,
         fps, averageFrameMs, maxFrameMs, slowFrames, frameSamples: intervals.length,
+        renderFps, averageRenderFrameMs, maxRenderFrameMs,
+        slowRenderFrames, renderSamples: renderedIntervals.length,
         longTasks: longTasks.length,
         rows: rows.slice(0, MAX_ROWS),
         counters: Array.from(counters, ([name, entry]) => ({ name, value: entry.value, details: entry.details }))
@@ -139,9 +158,13 @@
         "Knowcraft — отчёт производительности",
         `Окно: последние ${Math.round(snapshot.windowMs / 1000)} с · медленный вызов: ≥${format(snapshot.slowThresholdMs)} ms`,
         "",
-        "КАДРЫ",
-        `FPS: ${format(snapshot.fps)} · средний кадр: ${format(snapshot.averageFrameMs)} ms · максимум: ${format(snapshot.maxFrameMs)} ms`,
-        `Кадры ≥33 ms: ${snapshot.slowFrames} из ${snapshot.frameSamples} · Long tasks: ${snapshot.longTasks}`
+        "ЦИКЛ ОБНОВЛЕНИЯ МИРА",
+        `Частота: ${format(snapshot.fps)} /с · интервал: ${format(snapshot.averageFrameMs)} ms · максимум: ${format(snapshot.maxFrameMs)} ms`,
+        `Интервалы ≥33 ms: ${snapshot.slowFrames} из ${snapshot.frameSamples}`,
+        "",
+        "ОТРИСОВКА VIEWPORT",
+        `FPS: ${format(snapshot.renderFps)} · средний интервал: ${format(snapshot.averageRenderFrameMs)} ms · максимум: ${format(snapshot.maxRenderFrameMs)} ms`,
+        `Кадры ≥33 ms: ${snapshot.slowRenderFrames} из ${snapshot.renderSamples} · Long tasks: ${snapshot.longTasks}`
       ];
 
       if (snapshot.memory) {
@@ -225,7 +248,7 @@
       panel.innerHTML =
         '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
         '<div class="kw-prof-summary">FPS ' + format(snapshot.fps) +
-        ' · кадр ' + format(snapshot.averageFrameMs) + ' ms · max ' + format(snapshot.maxFrameMs) + ' ms · кадры >33 ms ' + snapshot.slowFrames + ' · Long tasks ' + snapshot.longTasks +
+        ' · цикл ' + format(snapshot.averageFrameMs) + ' ms · render ' + format(snapshot.renderFps) + ' FPS (' + format(snapshot.averageRenderFrameMs) + ' ms) · Long tasks ' + snapshot.longTasks +
         memory + '</div>' +
         '<table><thead><tr><th>Этап</th><th>Σ ms</th><th>avg</th><th>max</th><th>n</th><th>≥8 ms</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="6">Пока нет измерений</td></tr>') + '</tbody></table>' +
@@ -259,6 +282,7 @@
       enabled = true;
       panelVisible = true;
       lastFrameAt = 0;
+      lastRenderAt = 0;
       ensurePanel();
       notifyStateChange();
       if (typeof root.PerformanceObserver === "function") {
@@ -287,6 +311,7 @@
       if (panel) panel.remove();
       panel = null;
       lastFrameAt = 0;
+      lastRenderAt = 0;
     }
 
     function toggle() {
@@ -307,6 +332,8 @@
       counters.clear();
       gauges.clear();
       frameIntervals = [];
+      renderIntervals = [];
+      lastRenderAt = 0;
       longTasks = [];
       lastFrameAt = 0;
       renderPanel();
@@ -324,7 +351,7 @@
       });
     }
 
-    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport, copyReport,
+    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport, copyReport, renderFrame,
       get enabled() { return enabled; } });
   }
 

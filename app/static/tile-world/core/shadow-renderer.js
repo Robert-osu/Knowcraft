@@ -300,7 +300,7 @@
       }
 
       function drawShadowPathTarget(target, entry, tileWidth, tileHeight, zoom,
-        worldX, worldY, offsetX, offsetY, direction, splitDepth, targetIsFront, stats) {
+        worldX, worldY, offsetX, offsetY, direction, splitDepth, targetLayer, stats) {
         if (!target) return;
         const elevation = entry.elevation;
         target.save();
@@ -315,7 +315,9 @@
             (entry.maxY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom +
             direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
           const stepIsFront = splitDepth !== null && shadowDepth > splitDepth;
-          if (splitDepth === null || stepIsFront === targetIsFront) {
+          const includeStep = targetLayer === "all" || splitDepth === null ||
+            (targetLayer === "front" ? stepIsFront : !stepIsFront);
+          if (includeStep) {
             target.globalAlpha = 0.025 + (9 - step) * 0.012;
             target.fill(entry.path);
             stats.fillCalls += 1;
@@ -331,18 +333,19 @@
         if (!entry || entry.elevation <= 0) return;
         const direction = lighting.getShadowDirection();
         const hasSplitLayer = splitDepth !== null && frontContext && frontContext !== context;
+        const backLayer = maskContext === context ? "all" : "back";
         drawShadowPathTarget(context, entry, tileWidth, tileHeight, zoom,
-          worldX, worldY, offsetX, offsetY, direction, splitDepth, false, stats);
+          worldX, worldY, offsetX, offsetY, direction, splitDepth, backLayer, stats);
         if (hasSplitLayer) {
+          const frontLayer = maskContext === frontContext ? "all" : "front";
           drawShadowPathTarget(frontContext, entry, tileWidth, tileHeight, zoom,
-            worldX, worldY, offsetX, offsetY, direction, splitDepth, true, stats);
+            worldX, worldY, offsetX, offsetY, direction, splitDepth, frontLayer, stats);
         }
-        // The mask is an independent occlusion surface: it must receive the
-        // complete shadow silhouette regardless of which visual depth layer
-        // receives each individual shadow step.
+        // The mask receives every step. If it aliases either visual layer,
+        // that layer's pass above already includes the complete silhouette.
         if (maskContext && maskContext !== context && maskContext !== frontContext) {
           drawShadowPathTarget(maskContext, entry, tileWidth, tileHeight, zoom,
-            worldX, worldY, offsetX, offsetY, direction, null, false, stats);
+            worldX, worldY, offsetX, offsetY, direction, null, "all", stats);
         }
       }
 

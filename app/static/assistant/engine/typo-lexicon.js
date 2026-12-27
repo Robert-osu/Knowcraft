@@ -311,6 +311,7 @@
             if (!response.ok) throw new Error("Не удалось загрузить русский словарь.");
             const source = await response.text();
             let projectEntries = [];
+            let projectDictionaryLoaded = false;
             try {
               const projectResponse = await fetcher(PROJECT_DICTIONARY_URL, {
                 credentials: "same-origin",
@@ -320,6 +321,7 @@
                 const projectDictionary = await projectResponse.json();
                 if (projectDictionary && Array.isArray(projectDictionary.entries)) {
                   projectEntries = projectDictionary.entries;
+                  projectDictionaryLoaded = true;
                 }
               }
             } catch (error) {
@@ -384,7 +386,7 @@
               }
             }
             if (previousEntries.size !== nextEntries.size) projectChanged = true;
-            if (projectChanged) await writeProjectCache(nextEntries);
+            if (projectDictionaryLoaded && projectChanged) await writeProjectCache(nextEntries);
             const indexes = { frequencies, deleteIndex, morphologyIndex };
             return indexes;
           }).catch(error => {

@@ -673,11 +673,41 @@
           try { viewportCanvas = createShadowCanvas(pixelWidth, pixelHeight); } catch (_) { viewportCanvas = null; }
           shadowOutputViewportCanvas = viewportCanvas;
         }
-        if (!viewportCanvas) return false;
+        const prepareFallbackEntries = () => {
+          for (const item of visible) {
+            if (item.cached === false) { item.canvas.width = 0; item.canvas.height = 0; }
+          }
+          visible.length = 0;
+          const fallbackEntries = scene.shadowOutputFallbackScratch ||
+            (scene.shadowOutputFallbackScratch = []);
+          fallbackEntries.length = 0;
+          const seenEntries = new Set();
+          for (let fallbackY = top; fallbackY <= bottom; fallbackY += 1) {
+            for (let fallbackX = left; fallbackX <= right; fallbackX += 1) {
+              const fallbackChunk = index.get(fallbackX + ":" + fallbackY);
+              if (!fallbackChunk) continue;
+              for (const entry of fallbackChunk.entries) {
+                if (seenEntries.has(entry)) continue;
+                seenEntries.add(entry);
+                fallbackEntries.push(entry);
+              }
+            }
+          }
+          fallbackEntries.sort((a, b) =>
+            a.clusterIndex - b.clusterIndex || a.chunkY - b.chunkY || a.chunkX - b.chunkX
+          );
+        };
+        if (!viewportCanvas) {
+          prepareFallbackEntries();
+          return false;
+        }
         if (viewportCanvas.width !== pixelWidth) viewportCanvas.width = pixelWidth;
         if (viewportCanvas.height !== pixelHeight) viewportCanvas.height = pixelHeight;
         const viewportContext = viewportCanvas.getContext("2d");
-        if (!viewportContext) return false;
+        if (!viewportContext) {
+          prepareFallbackEntries();
+          return false;
+        }
         viewportContext.setTransform(1, 0, 0, 1, 0, 0);
         viewportContext.globalAlpha = 1;
         viewportContext.globalCompositeOperation = "source-over";
@@ -843,6 +873,8 @@
                 chunksDrawn: drawStats.outputChunksDrawn || 0,
                 drawCalls: drawStats.drawCalls
               });
+            profiler?.record("render.shadow-output-viewport-build",
+              drawStats.chunkViewportBuildMs || 0, { chunksDrawn: drawStats.outputChunksDrawn || 0 });
             profiler?.record("render.shadow-output-world-draw",
               drawStats.chunkWorldDrawMs || 0, { chunksDrawn: drawStats.outputChunksDrawn || 0 });
             profiler?.record("render.shadow-output-mask-draw",

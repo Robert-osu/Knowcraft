@@ -340,6 +340,15 @@
       let sideFaceMs = 0;
       let rockTopMs = 0;
       let propsMs = 0;
+      const sideGeometryStats = {
+        rows: 0, runs: 0, visibleRuns: 0, culledRuns: 0,
+        textureDraws: 0, clipCalls: 0, contextSaves: 0, crackSegments: 0
+      };
+      const topGeometryStats = { cells: 0, textureDraws: 0, clipCalls: 0, contextSaves: 0 };
+      function addStats(target, source) {
+        if (!source) return;
+        for (const key of Object.keys(target)) target[key] += Number(source[key]) || 0;
+      }
       if (commandSink) {
         // Populate the shared character-shadow mask before depth-sorted sprites
         // are flushed. Prop artwork itself is emitted as an ordered command.
@@ -391,16 +400,16 @@
             renderOrder: -1,
             draw: target => {
               const sideStartedAt = clock();
-              rockSurfaceRenderer.drawRockSideFaces(target, target, null, cluster.cells,
+              const sideStats = rockSurfaceRenderer.drawRockSideFaces(target, target, null, cluster.cells,
                 cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
                 offsetX, offsetY, elevationAt, transformFor, width, height);
               profiler?.record("render.rock-side-faces", clock() - sideStartedAt,
-                { fragments: 1, cells: cluster.cells.length, deferred: true });
+                { fragments: 1, cells: cluster.cells.length, deferred: true, ...sideStats });
               const topStartedAt = clock();
-              rockSurfaceRenderer.drawRockTop(target, cluster.cells, cluster.definition, source,
+              const topStats = rockSurfaceRenderer.drawRockTop(target, cluster.cells, cluster.definition, source,
                 tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
               profiler?.record("render.rock-top", clock() - topStartedAt,
-                { fragments: 1, cells: cluster.cells.length, deferred: true });
+                { fragments: 1, cells: cluster.cells.length, deferred: true, ...topStats });
             }
           });
           visibleRockFragments += 1;
@@ -425,21 +434,27 @@
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
         const sideStartedAt = clock();
-        rockSurfaceRenderer.drawRockSideFaces(context, frontContext, splitDepth, cluster.cells,
+        const sideStats = rockSurfaceRenderer.drawRockSideFaces(context, frontContext, splitDepth, cluster.cells,
           cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
           offsetX, offsetY, elevationAt, transformFor, width, height);
+        addStats(sideGeometryStats, sideStats);
         sideFaceMs += clock() - sideStartedAt;
         const topStartedAt = clock();
-        rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
+        const topStats = rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+        addStats(topGeometryStats, topStats);
         rockTopMs += clock() - topStartedAt;
         visibleRockFragments += 1;
         visibleRockCells += cluster.cells.length;
       }
       renderStats.drawableMs = clock() - drawableStartedAt;
       if (!commandSink) {
-        profiler?.record("render.rock-side-faces", sideFaceMs, { fragments: visibleRockFragments, cells: visibleRockCells, deferred: false });
-        profiler?.record("render.rock-top", rockTopMs, { fragments: visibleRockFragments, cells: visibleRockCells, deferred: false });
+        profiler?.record("render.rock-side-faces", sideFaceMs, {
+          fragments: visibleRockFragments, cells: visibleRockCells, deferred: false, ...sideGeometryStats
+        });
+        profiler?.record("render.rock-top", rockTopMs, {
+          fragments: visibleRockFragments, cells: visibleRockCells, deferred: false, ...topGeometryStats
+        });
         profiler?.record("render.props", propsMs, { visibleProps });
         profiler?.record("render.rocks-and-props", renderStats.drawableMs, { drawables: visibleDrawables.length, clusters: clusters.length });
       } else {

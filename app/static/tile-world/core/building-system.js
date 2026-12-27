@@ -47,6 +47,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // Keep the 3x3 artwork at its previous world position inside the larger footprint.
       visualOffsetX: 19 / 60,
       visualOffsetY: -0.5,
+      // Reuse the shared sun-driven cast shadow; it falls opposite the light direction.
+      shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.37 },
       // One vertical column of three animation frames.
       animation: { frames: 3, frameDurationMs: 1050 },
       // The full 4x4 terminal footprint remains walkable.

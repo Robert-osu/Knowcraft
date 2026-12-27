@@ -71,12 +71,15 @@
     });
   }
 
-  async function loadScriptsInOrder(sources) {
+  async function loadScriptsInOrder(sources, onProgress) {
     // Execute each classic script only after the preceding dependency has
     // finished loading and registered its namespace.
-    for (const src of sources) {
-      if (typeof src !== "string" || !src) continue;
+    const validSources = sources.filter(src => typeof src === "string" && src);
+    let loadedCount = 0;
+    for (const src of validSources) {
       await loadScript(src);
+      loadedCount += 1;
+      if (typeof onProgress === "function") onProgress(loadedCount, validSources.length, src);
     }
   }
 
@@ -269,7 +272,11 @@
     try {
       const modulesPhase = loadingTiming.begin("Игровые модули");
       setLoadingState(4, "Загрузка игровых модулей");
-      await loadScriptsInOrder(versionedScripts);
+      await loadScriptsInOrder(versionedScripts, (loaded, total, src) => {
+        const moduleName = src.split("/").pop().split("?")[0];
+        setLoadingState(4 + (loaded / Math.max(1, total)) * 18,
+          "Загрузка игрового модуля · " + moduleName);
+      });
       loadingTiming.end(modulesPhase);
 
       const attributesPhase = loadingTiming.begin("Атрибуты робота");

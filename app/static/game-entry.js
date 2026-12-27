@@ -188,15 +188,25 @@
       // Semantic warm-up is optional: the first real request can initialize
       // this path lazily. It must not add tens of seconds to chat readiness.
       if (typeof assistant.semanticCore?.analyzeKnowledgeSentence === "function") {
-        const semanticWarmupPhase = loadingTiming.begin("Фоновый прогрев семантического конвейера");
-        Promise.resolve()
-          .then(() => assistant.semanticCore.analyzeKnowledgeSentence("копай", {
-            sourceId: "assistant-runtime-warmup"
-          }))
-          .catch(warmupError => {
+        const runSemanticWarmup = async () => {
+          const semanticWarmupPhase = loadingTiming.begin("Фоновый прогрев семантического конвейера");
+          try {
+            await assistant.semanticCore.analyzeKnowledgeSentence("копай", {
+              sourceId: "assistant-runtime-warmup"
+            });
+          } catch (warmupError) {
             console.warn("[Knowcraft assistant] Semantic pipeline prewarm skipped:", warmupError);
-          })
-          .finally(() => loadingTiming.end(semanticWarmupPhase));
+          } finally {
+            loadingTiming.end(semanticWarmupPhase);
+          }
+        };
+        window.setTimeout(() => {
+          if (typeof assistant.workScheduler?.schedule === "function") {
+            assistant.workScheduler.schedule(runSemanticWarmup, { delayMs: 0 });
+          } else {
+            void runSemanticWarmup();
+          }
+        }, 3000);
       }
 
       // Core dialogue dependencies are sufficient to unlock chat. Optional

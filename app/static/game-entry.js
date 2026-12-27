@@ -28,7 +28,7 @@
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
-    "/static/tile-world/core/world-scene-renderer.js?v=command-profiler-breakdown-2",
+    "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
     "/static/tile-world/core/world-hud.js?v=world-hud-6-terminal-entry-prompt",
     "/static/tile-world/core/player-controller.js?v=frame-facing-4",
     "/static/tile-world/core/world-input.js?v=world-input-8-building-interaction-key",

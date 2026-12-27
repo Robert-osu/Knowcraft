@@ -169,7 +169,10 @@
         for (const item of signals) lines.push(`• ${item.name}: ${item.value}`);
       }
 
-      return lines.join("\\n");
+      const loadingReport = root.KnowcraftWorldLoadingTiming?.getReportText?.();
+      if (loadingReport) lines.push("", "ОТДЕЛЬНЫЙ ОТЧЁТ ЗАГРУЗКИ", loadingReport);
+
+      return lines.join("\n");
     }
 
     async function copyReport() {

@@ -32,9 +32,9 @@
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
     "/static/tile-world/core/world-hud.js?v=world-hud-6-terminal-entry-prompt",
-    "/static/tile-world/core/player-controller.js?v=frame-facing-4",
+    "/static/tile-world/core/player-controller.js?v=agent-target-clamp-1",
     "/static/tile-world/core/world-input.js?v=world-input-8-building-interaction-key",
-    "/static/tile-world/core/world-loop.js?v=world-loop-idle-animation-1",
+    "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-observation-1",
@@ -44,7 +44,7 @@
     "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-2",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-profiler-1",
-    "/static/tile-world/core/agent-movement.js?v=agent-movement-action-trace-6-buffer-700",
+    "/static/tile-world/core/agent-movement.js?v=simulation-frame-movement-1",
     "/static/tile-world/core/agent-mining.js?v=break-event-completion-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
@@ -55,7 +55,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=agent-mining-break-event-1",
+    "/static/new-world.js?v=agent-movement-frame-sync-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

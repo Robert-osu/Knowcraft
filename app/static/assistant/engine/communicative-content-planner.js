@@ -500,8 +500,11 @@
       const types = [...new Set(execution.command?.args?.types || intent.execution?.args?.types || [])]
         .filter(type => type === "crystal" || type === "rock");
       const alreadyActive = execution.alreadyActive === true;
-      const started = execution.started === true && !alreadyActive;
-      const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
+      const completed = execution.completed === true && execution.result?.mined === true;
+      const started = execution.started === true && !alreadyActive && !completed;
+      const resultResource = completed && ["crystal", "rock"].includes(execution.result?.resource)
+        ? execution.result.resource : null;
+      const target = resultResource || (types.length === 1 ? types[0] : "nearest-compatible-resource");
       // The runtime action is shared by mineable resources, but its physical
       // realization depends on the selected target concept. Keep the operation,
       // physical action, object and outcome as separate semantic fields.
@@ -546,7 +549,7 @@
       const selectedSemantics = resourceSemantics[target];
       const object = selectedSemantics?.object || null;
       const actionResponseTrace = {
-        stage: "action-acknowledgement-content-selection",
+        stage: completed ? "action-completion-content-selection" : "action-acknowledgement-content-selection",
         intentAction: action,
         commandAction: execution.command?.action || null,
         executionTypes: execution.command?.args?.types || [],
@@ -581,14 +584,22 @@
           policy: "realize-the-selected-world-entity-in-singular; use-plural-only-for-an-explicit-multiple-target"
         },
         alreadyActive,
-        started
+        started,
+        completed,
+        result: completed ? {
+          mined: true,
+          resource: resultResource,
+          tile: execution.result?.tile || null
+        } : null
       };
       root.__lastActionResponsePlanTrace = actionResponseTrace;
       console.info("[Knowcraft action-response-trace] content-selection", actionResponseTrace);
       return {
         schema: "knowcraft.communicative-content-plan", version: 1,
-        communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",
-        responseAct: alreadyActive ? "report-action-status" : "acknowledge-command",
+        communicativeGoal: completed ? "confirm-action-completion"
+          : alreadyActive ? "report-current-action" : "acknowledge-action-request",
+        responseAct: completed ? "confirm-action-completion"
+          : alreadyActive ? "report-action-status" : "acknowledge-command",
         sourceSpeechAct: "Directive",
         intent: { id: intent.id || null, action, taskId },
         context: {
@@ -598,13 +609,21 @@
         },
         content: {
           kind: "action-state", action,
-          state: alreadyActive ? "already-active" : started ? "started" : "accepted",
+          state: completed ? "completed" : alreadyActive ? "already-active" : started ? "started" : "accepted",
           target, resourceTypes: types, taskId,
+          result: completed ? {
+            mined: true,
+            resource: resultResource,
+            tile: execution.result?.tile || null
+          } : null,
           proposition: {
             kind: "verbal-proposition",
-            predicate: alreadyActive ? "currently-performing" : started ? "action-started" : "accepted-for-execution",
+            predicate: completed ? "action-completed"
+              : alreadyActive ? "currently-performing" : started ? "action-started" : "accepted-for-execution",
             subject: { name: "я", agreement: { person: 1, number: "singular", gender: "feminine" } },
-            verb: { lemma: started ? "начинать" : selectedSemantics.physicalAction, aspect: "imperfective" },
+            verb: completed
+              ? { lemma: target === "rock" ? "разрушить" : "добыть", aspect: "perfective" }
+              : { lemma: started ? "начинать" : selectedSemantics.physicalAction, aspect: "imperfective" },
             ...(started ? {
               complements: [{
                 role: "verb-complement",
@@ -616,8 +635,19 @@
                 }
               }]
             } : { object }),
-            features: { tense: alreadyActive || started ? "present" : "future", mood: "indicative", polarity: "positive" },
-            semanticRoles: { agent: "assistant", action, physicalAction: selectedSemantics.physicalAction, patient: selectedSemantics.objectConcept, outcome: selectedSemantics.resultConcept }
+            features: {
+              tense: completed ? "past" : alreadyActive || started ? "present" : "future",
+              mood: "indicative",
+              polarity: "positive"
+            },
+            semanticRoles: {
+              agent: "assistant",
+              action,
+              physicalAction: completed ? (target === "rock" ? "разрушить" : "добыть") : selectedSemantics.physicalAction,
+              patient: selectedSemantics.objectConcept,
+              outcome: completed ? "resource-acquired" : selectedSemantics.resultConcept,
+              completion: completed ? "verified-resource-removal" : null
+            }
           }
         },
         grounding: { status: "verified", source: "agent-runtime", taskId, provenance: runtimeActionProvenance(intent, execution) },

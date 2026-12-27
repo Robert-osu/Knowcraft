@@ -715,6 +715,8 @@
       assistantSprite.style.cursor = assistantInteractionReady ? "pointer" : "wait";
       const openAssistantDialog = () => {
         if (!assistantInteractionReady || !assistantDialogGroup || !assistantDialogGroup.hidden) return;
+        // The first click is the activation gesture for the delayed initial greeting.
+        if (assistantGreetingTimer && !assistantGreetingStarted) return;
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
           detail: { text: "Привет! Я рядом, если понадобится помощь." }
         }));

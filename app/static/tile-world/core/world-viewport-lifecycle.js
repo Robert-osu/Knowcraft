@@ -53,6 +53,8 @@
     let assistantCloseButton = null;
     let assistantSpriteStyle = null;
     let assistantWorldActive = true;
+    let assistantInteractionReady = window.KnowcraftAssistant?.ready === true;
+    let assistantGreetingStarted = false;
     let assistantPresentation = null;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
@@ -81,6 +83,32 @@
       const isVisible = Boolean(visible);
       if (assistantDialogGroup) assistantDialogGroup.hidden = !isVisible;
       if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
+    }
+
+    function setAssistantInteractionReady(ready) {
+      assistantInteractionReady = Boolean(ready);
+      if (assistantSprite) {
+        assistantSprite.setAttribute("aria-disabled", String(!assistantInteractionReady));
+        assistantSprite.tabIndex = assistantInteractionReady ? 0 : -1;
+        assistantSprite.style.pointerEvents = assistantInteractionReady ? "auto" : "none";
+        assistantSprite.style.cursor = assistantInteractionReady ? "pointer" : "wait";
+      }
+      if (!assistantInteractionReady || assistantGreetingStarted) return;
+      assistantGreetingStarted = true;
+      const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
+      setAssistantDialogVisible(true);
+      try {
+        window.KnowcraftAssistant?.conversationMemory?.addTurn(
+          "assistant",
+          greeting,
+          { act: "offer", onceKey: "initial-assistant-greeting" }
+        );
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
+      }
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+        detail: { text: greeting }
+      }));
     }
 
     function setAssistantThinking(thinking) {
@@ -647,19 +675,22 @@
       assistantSprite = document.createElement("div");
       assistantSprite.className = "knowcraft-assistant-sprite";
       assistantSprite.setAttribute("role", "button");
-      assistantSprite.setAttribute("tabindex", "0");
+      assistantSprite.setAttribute("tabindex", assistantInteractionReady ? "0" : "-1");
       assistantSprite.setAttribute("aria-label", "Открыть диалог с виртуальным помощником");
-      assistantSprite.setAttribute("aria-expanded", "true");
+      assistantSprite.setAttribute("aria-expanded", "false");
+      assistantSprite.setAttribute("aria-disabled", String(!assistantInteractionReady));
       assistantSprite.style.backgroundColor = "transparent";
+      assistantSprite.style.pointerEvents = assistantInteractionReady ? "auto" : "none";
+      assistantSprite.style.cursor = assistantInteractionReady ? "pointer" : "wait";
       const openAssistantDialog = () => {
-        if (!assistantDialogGroup || !assistantDialogGroup.hidden) return;
+        if (!assistantInteractionReady || !assistantDialogGroup || !assistantDialogGroup.hidden) return;
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
           detail: { text: "Привет! Я рядом, если понадобится помощь." }
         }));
       };
       assistantSprite.addEventListener("click", openAssistantDialog);
       assistantSprite.addEventListener("keydown", (event) => {
-        if (event.key !== "Enter" && event.key !== " ") return;
+        if (!assistantInteractionReady || (event.key !== "Enter" && event.key !== " ")) return;
         event.preventDefault();
         openAssistantDialog();
       });
@@ -693,12 +724,7 @@
 
       assistantDialogText = document.createElement("span");
       assistantDialogText.className = "knowcraft-assistant-dialog-text";
-      assistantDialogText.textContent = "Привет! Я рядом, если понадобится помощь.";
-      window.KnowcraftAssistant?.conversationMemory?.addTurn(
-        "assistant",
-        assistantDialogText.textContent,
-        { act: "offer", onceKey: "initial-assistant-greeting" }
-      );
+      assistantDialogText.textContent = "";
       assistantDialog.append(assistantTitle, assistantDialogText);
 
       assistantChoices = document.createElement("div");
@@ -930,6 +956,7 @@
       thoughtHeader.append(thoughtTitle, assistantThoughtToggle);
       assistantThoughtPanel.append(thoughtHeader, assistantThoughtList);
       assistantWidget.append(assistantThoughtPanel, assistantDialogGroup, assistantSprite);
+      assistantDialogGroup.hidden = true;
 
       assistantWorldActive = isActive();
       assistantWidget.hidden = !assistantWorldActive;
@@ -942,6 +969,9 @@
       document.addEventListener("visibilitychange", syncAssistantAnimation);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
+      window.addEventListener("knowcraft:assistant-ready", () => setAssistantInteractionReady(true));
+      window.addEventListener("knowcraft:assistant-initialization-error", () => setAssistantInteractionReady(false));
+      setAssistantInteractionReady(window.KnowcraftAssistant?.ready === true);
       loadAssistantThoughtResults();
       assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 60000);
     }

@@ -57,6 +57,10 @@
     let assistantGreetingStarted = false;
     let assistantGreetingPendingSpeech = false;
     let assistantUserInteracted = false;
+    let assistantFirstInteractionAt = null;
+    let assistantInteractionReadyAt = assistantInteractionReady ? performance.now() : null;
+    let assistantGreetingTimerScheduledAt = null;
+    let assistantGreetingScheduleCount = 0;
     let assistantGreetingTimer = 0;
     let assistantPresentation = null;
     let assistantHolderPositionChanged = false;
@@ -132,16 +136,35 @@
 
     function scheduleInitialAssistantGreeting() {
       if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted || assistantGreetingTimer) return;
+      assistantGreetingTimerScheduledAt = performance.now();
+      assistantGreetingScheduleCount += 1;
       assistantGreetingTimer = window.setTimeout(() => {
         assistantGreetingTimer = 0;
         if (document.hidden) return;
         if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted) return;
         assistantGreetingStarted = true;
         const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
+        const dispatchedAt = performance.now();
+        const greetingTiming = {
+          firstInteractionAt: assistantFirstInteractionAt,
+          assistantReadyAt: assistantInteractionReadyAt,
+          timerScheduledAt: assistantGreetingTimerScheduledAt,
+          dispatchedAt,
+          interactionToReadyMs: assistantFirstInteractionAt != null && assistantInteractionReadyAt != null
+            ? Math.round(Math.max(0, assistantInteractionReadyAt - assistantFirstInteractionAt)) : null,
+          readyToScheduleMs: assistantInteractionReadyAt != null && assistantGreetingTimerScheduledAt != null
+            ? Math.round(Math.max(0, assistantGreetingTimerScheduledAt - assistantInteractionReadyAt)) : null,
+          scheduledWaitMs: assistantGreetingTimerScheduledAt != null
+            ? Math.round(Math.max(0, dispatchedAt - assistantGreetingTimerScheduledAt)) : null,
+          firstInteractionToDispatchMs: assistantFirstInteractionAt != null
+            ? Math.round(Math.max(0, dispatchedAt - assistantFirstInteractionAt)) : null,
+          scheduleCount: assistantGreetingScheduleCount
+        };
         const event = window.KnowcraftAssistant?.conversationMemory?.recordDialogueEvent?.({
           diagnosticKind: "initial-greeting",
           trigger: "first-user-interaction",
           delayMs: 2000,
+          greetingTiming,
           reaction: { text: greeting, act: "offer", onceKey: "initial-assistant-greeting" },
           assistantReady: assistantInteractionReady
         });
@@ -160,13 +183,16 @@
       if (assistantUserInteracted || event?.isTrusted !== true) return;
       if (event.type === "keydown" && (event.altKey || event.ctrlKey || event.metaKey)) return;
       assistantUserInteracted = true;
+      assistantFirstInteractionAt = performance.now();
       document.removeEventListener("pointerdown", handleAssistantFirstInteraction, true);
       document.removeEventListener("keydown", handleAssistantFirstInteraction, true);
       scheduleInitialAssistantGreeting();
     }
 
     function setAssistantInteractionReady(ready) {
+      const wasReady = assistantInteractionReady;
       assistantInteractionReady = Boolean(ready);
+      if (assistantInteractionReady && !wasReady) assistantInteractionReadyAt = performance.now();
       if (assistantSprite) {
         assistantSprite.setAttribute("aria-disabled", String(!assistantInteractionReady));
         assistantSprite.tabIndex = assistantInteractionReady ? 0 : -1;

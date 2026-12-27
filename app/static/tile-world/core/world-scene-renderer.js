@@ -3,7 +3,6 @@
 
   function create() {
     let shadowMaskCanvas = null;
-    let playerShadowCanvas = null;
     const renderQueueApi = window.KnowcraftTileWorld?.RenderCommandQueue;
     const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
     if (!renderQueueApi || !depthResolverApi) {
@@ -235,31 +234,27 @@
             : actor.y + (Number(record.depthOffset) || 0),
           renderOrder: record.renderOrder,
           draw: targetContext => {
-            drawSprite(targetContext);
-
             if (visual.castShadow !== false) {
-              const shadowStartedAt = profiler?.enabled ? performance.now() : 0;
-              // Composite only the sprite's rotated bounds, not the entire viewport.
-              const shadowHalfSize = Math.ceil(size * 0.75 + 2);
-              const shadowSize = shadowHalfSize * 2;
-              const shadowLeft = centerX - shadowHalfSize;
-              const shadowTop = centerY + bob - shadowHalfSize;
-              playerShadowCanvas = ensureCanvas(playerShadowCanvas, shadowSize, shadowSize);
-              const overlayContext = playerShadowCanvas.getContext("2d");
-              overlayContext.clearRect(0, 0, shadowSize, shadowSize);
-              drawSprite(overlayContext, shadowLeft, shadowTop);
-              overlayContext.globalCompositeOperation = "destination-in";
-              overlayContext.drawImage(shadowMaskCanvas,
-                shadowLeft, shadowTop, shadowSize, shadowSize,
-                0, 0, shadowSize, shadowSize);
-              overlayContext.globalCompositeOperation = "source-atop";
-              overlayContext.fillStyle = "rgba(12, 16, 22, 0.42)";
-              overlayContext.fillRect(0, 0, shadowSize, shadowSize);
-              overlayContext.globalCompositeOperation = "source-over";
-              targetContext.drawImage(playerShadowCanvas, shadowLeft, shadowTop);
-              if (profiler?.enabled) profiler.record("render.character-shadow-composite",
-                performance.now() - shadowStartedAt, { pixels: shadowSize * shadowSize });
+              // Lightweight ground shadow: one ellipse, no per-character
+              // offscreen canvas, sprite mask or compositing pass.
+              targetContext.save();
+              targetContext.globalAlpha *= 0.34;
+              targetContext.fillStyle = "#080d13";
+              targetContext.beginPath();
+              targetContext.ellipse(
+                centerX,
+                centerY + size * 0.22,
+                size * 0.34,
+                size * 0.15,
+                0,
+                0,
+                Math.PI * 2
+              );
+              targetContext.fill();
+              targetContext.restore();
             }
+
+            drawSprite(targetContext);
           }
         });
       }

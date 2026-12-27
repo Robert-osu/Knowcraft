@@ -19,7 +19,7 @@
       }
     });
     function planActionOutcome(intent, context, outcome) {
-      const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome) || null;
+      const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome, context) || null;
       updateDiagnostic({
         actionResponseTrace: {
           phase: "planned",

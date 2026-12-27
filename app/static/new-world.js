@@ -192,6 +192,19 @@
   });
   window.KnowcraftGameCharacters = characterRegistry;
 
+  const botManagerApi = window.KnowcraftTileWorld?.BotManager;
+  if (!botManagerApi) throw new Error("Bot manager module must load before the game renderer");
+  const botManager = botManagerApi.create({
+    registry: characterRegistry,
+    getPlayer: () => player,
+    tileSize: TILE_SIZE,
+    onChange: () => {
+      if (tileWorld) resize();
+    }
+  });
+  window.KnowcraftBots = botManager;
+  window.KnowcraftTileWorld.Bots = botManager;
+
   function setPlayerSprite(spritePath, spriteSize = TILE_SIZE) {
     if (typeof spritePath !== "string" || !spritePath.startsWith("/static/worlds/2d/characters/")) {
       spritePath = DEFAULT_PLAYER_SPRITE;

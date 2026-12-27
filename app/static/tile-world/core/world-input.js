@@ -62,14 +62,25 @@
       const key = playerController.movementKey(event);
       if (!key) return;
       event.preventDefault();
-      if (!event.repeat) onPlayerInput({ type: "movement", code: event.code });
-      // An autonomous mining task may have been stopped synchronously by the
-      // interruption above. Re-read the mode so this same key press can move
-      // the robot instead of being consumed only as a cancel request.
-      if (getMiningMode() !== "off") return;
       manualKeys.add(key);
-      // onPlayerInput cancels the agent and clears its movement state. Reapply
-      // every physically held player key so diagonal WASD input remains intact.
+      if (!event.repeat) {
+        const interruption = onPlayerInput({ type: "movement", code: event.code });
+        // If the assistant was mining, cancellation must finish the normal
+        // mining shutdown/cooldown before player movement is restored. Keep the
+        // physical key pending; keyup removes it before this promise resolves.
+        if (getMiningMode() !== "off") {
+          if (interruption && typeof interruption.then === "function") {
+            interruption.then(() => {
+              if (getMiningMode() === "off") restoreManualMovement();
+            }).catch(error => {
+              console.error("[KnowcraftWorldInput] Could not finish agent interruption", error);
+            });
+          }
+          return;
+        }
+      }
+      if (getMiningMode() !== "off") return;
+      // Reapply every physically held player key so diagonal WASD input remains intact.
       restoreManualMovement();
     }
 

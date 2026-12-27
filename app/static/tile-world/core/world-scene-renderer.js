@@ -4,6 +4,9 @@
   function create() {
     let shadowMaskCanvas = null;
     let playerShadowCanvas = null;
+    const renderQueueApi = window.KnowcraftTileWorld?.RenderCommandQueue;
+    if (!renderQueueApi) throw new Error("Render command queue must load before the world scene renderer");
+    const renderQueue = renderQueueApi.create();
 
     function ensureCanvas(canvas, width, height) {
       const pixelWidth = Math.max(1, Math.ceil(width));
@@ -91,11 +94,6 @@
         : renderObstacles();
       state.onObstacleRenderStats(obstacleRenderResult?.stats || null);
       state.obstacleLayerRenderer.drawBack(context, state.obstacleBackCanvas, viewWidth, viewHeight);
-      tileWorld.buildings?.draw(context, {
-        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
-        splitY: player.y, front: false
-      });
-
       // Character movement trails belong above the building's rear/lower
       // artwork and below the robot sprite, matching the character's depth.
       if (profiler?.enabled) profiler.measure("render.trails", () =>
@@ -152,6 +150,12 @@
             (Number(b.character?.y) + (Number(b.depthOffset) || 0)) ||
             String(a.id).localeCompare(String(b.id))
           );
+
+      renderQueue.clear();
+      const buildingCommands = tileWorld.buildings?.getRenderCommands?.({
+        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight
+      }) || [];
+      for (const command of buildingCommands) renderQueue.push(command);
 
       for (const record of orderedCharacters) {
         const actor = record.character;
@@ -218,25 +222,30 @@
           target.restore();
         };
 
-        drawSprite(context);
+        renderQueue.push({
+          id: "character:" + record.id,
+          depth: state.depthResolver?.getDepth
+            ? state.depthResolver.getDepth(record)
+            : actor.y + (Number(record.depthOffset) || 0),
+          renderOrder: record.renderOrder,
+          draw: targetContext => {
+            drawSprite(targetContext);
 
-        // Every character uses the same world shadow mask and one reusable
-        // viewport-sized scratch canvas; no per-character full-screen buffers.
-        const overlayContext = playerShadowCanvas.getContext("2d");
-        overlayContext.clearRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
-        drawSprite(overlayContext);
-        overlayContext.globalCompositeOperation = "destination-in";
-        overlayContext.drawImage(shadowMaskCanvas, 0, 0);
-        overlayContext.globalCompositeOperation = "source-atop";
-        overlayContext.fillStyle = "rgba(12, 16, 22, 0.42)";
-        overlayContext.fillRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
-        overlayContext.globalCompositeOperation = "source-over";
-        context.drawImage(playerShadowCanvas, 0, 0, viewWidth, viewHeight);
+            // Every character shares one reusable viewport-sized scratch canvas.
+            const overlayContext = playerShadowCanvas.getContext("2d");
+            overlayContext.clearRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
+            drawSprite(overlayContext);
+            overlayContext.globalCompositeOperation = "destination-in";
+            overlayContext.drawImage(shadowMaskCanvas, 0, 0);
+            overlayContext.globalCompositeOperation = "source-atop";
+            overlayContext.fillStyle = "rgba(12, 16, 22, 0.42)";
+            overlayContext.fillRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
+            overlayContext.globalCompositeOperation = "source-over";
+            targetContext.drawImage(playerShadowCanvas, 0, 0, viewWidth, viewHeight);
+          }
+        });
       }
-      tileWorld.buildings?.draw(context, {
-        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
-        splitY: player.y, front: true, drawShadow: true
-      });
+      renderQueue.flush(context);
       state.obstacleLayerRenderer.drawFront(context, state.obstacleFrontCanvas, viewWidth, viewHeight);
       state.worldEffectsRenderer.drawScan(
         context, viewWidth, viewHeight, player, state.scanRipples, state.scanLifetime, true
@@ -250,12 +259,6 @@
         state.drawDurabilityBars(viewWidth, viewHeight);
       }
       state.worldEffectsRenderer.drawFlashlight(context, viewWidth, viewHeight);
-      // The building's occlusion cap is the final world-space layer.
-      tileWorld.buildings?.draw(context, {
-        worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
-        front: true
-      });
-
       // Restore every world canvas before drawing screen-space scan UI.
       // This keeps the progress ring and completed scan panel centered and
       // sized in CSS pixels, independent of WORLD_RENDER_SCALE.

@@ -1,6 +1,6 @@
 {
   "schema": "knowcraft.russian-verb-valency",
-  "version": 14,
+  "version": 15,
   "language": "ru",
   "source": {
     "model": "Grammatical Framework Resource Grammar Library",
@@ -672,6 +672,28 @@
         {
           "role": "topic",
           "case": "instrumental"
+        }
+      ]
+    },
+    {
+      "lemma": "начинать",
+      "category": "VV",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "category": "VP",
+          "role": "verb-complement"
+        }
+      ]
+    },
+    {
+      "lemma": "разрушать",
+      "category": "V2",
+      "aspect": "imperfective",
+      "complements": [
+        {
+          "role": "object",
+          "case": "accusative"
         }
       ]
     }

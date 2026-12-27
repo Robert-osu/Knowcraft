@@ -1305,7 +1305,12 @@ function bindTaskPrompt(turn, act) {
       text: [
         currentTopic ? "Текущая тема: " + currentTopic : "",
         relevantFacts.length ? "Изученный материал из диалога: " + relevantFacts.map(item => "[" + item.kind + "] " + item.text).join(" | ") : "",
-        recent.length ? "Последние реплики: " + recent.map(turn => (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text).join(" | ") : "",
+        recent.length ? "Последние реплики: " + recent.map(turn =>
+          (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text
+          + (turn.interaction?.type === "ui-action"
+            ? " [действие интерфейса: " + String(turn.interaction.action || "ui-action")
+              + "; цель: " + String(turn.interaction.target || "—") + "]" : "")
+        ).join(" | ") : "",
         semanticContextText.length ? "Полный семантический контекст диалога: " + semanticContextText.join(" || ") : "",
         dialogueChain?.turns?.length ? "Восстановленная цепочка диалога: " + dialogueChain.turns.map(turn =>
           (turn.role === "assistant" ? "Комплекс: " : "Пользователь: ") + turn.text

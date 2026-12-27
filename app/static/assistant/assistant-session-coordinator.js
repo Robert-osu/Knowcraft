@@ -515,9 +515,17 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       diagnosticStageStartedAt = now;
     }
 
+    const previousActionResponseTrace = latestDiagnostic.actionResponseTrace || null;
+    const nextActionResponseTrace = values?.actionResponseTrace || null;
     latestDiagnostic = {
       ...latestDiagnostic,
       ...values,
+      ...(nextActionResponseTrace ? {
+        actionResponseTrace: {
+          ...(previousActionResponseTrace || {}),
+          ...nextActionResponseTrace
+        }
+      } : {}),
       stageTrace: diagnosticStageTrace.map(item => ({ ...item }))
     };
   }
@@ -658,6 +666,10 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       latest.answerPlanType ? "план: " + latest.answerPlanType : null,
       validationStatus ? "проверка: " + validationStatus : null
     ].filter(Boolean).join(" · ") || "—";
+    const actionTrace = latest.actionResponseTrace || null;
+    const actionTraceText = actionTrace
+      ? JSON.stringify(actionTrace)
+      : null;
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
@@ -667,6 +679,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Семантика: " + semanticSummary,
       "Поиск и ответ: " + responseTrace,
       "Основания: " + answerBasis,
+      actionTraceText ? "Трассировка действия / реализации: " + actionTraceText : "Трассировка действия / реализации: —",
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),

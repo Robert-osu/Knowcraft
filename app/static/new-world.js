@@ -764,7 +764,9 @@
       if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;
       const left = Math.floor((worldX - playerHalfSize + collisionEpsilon) / TILE_SIZE);
       const right = Math.floor((worldX + playerHalfSize - collisionEpsilon) / TILE_SIZE);
-      const top = Math.floor((worldY - playerHalfSize + collisionEpsilon) / TILE_SIZE);
+      // Allow the robot to approach obstacles 10 px closer from below.
+      // Only the north-facing footprint changes; other sides stay unchanged.
+      const top = Math.floor((worldY - playerHalfSize + 10 + collisionEpsilon) / TILE_SIZE);
       const bottom = Math.floor((worldY + playerHalfSize - collisionEpsilon) / TILE_SIZE);
       for (let tileY = top; tileY <= bottom; tileY += 1) {
         for (let tileX = left; tileX <= right; tileX += 1) {

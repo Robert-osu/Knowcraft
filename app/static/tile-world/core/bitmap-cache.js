@@ -47,7 +47,7 @@
 
     function releaseScene(scene) {
       if (!scene) return;
-      for (const cacheName of ["shadowBitmapCache", "shadowCompositeCache", "drawableBitmapCache"]) {
+      for (const cacheName of ["shadowBitmapCache", "shadowCompositeCache", "shadowOutputChunkCache", "drawableBitmapCache"]) {
         const cache = scene[cacheName];
         if (!cache) continue;
         for (const entry of cache.values()) {
@@ -68,7 +68,7 @@
         let oldestKey = null;
         let oldestEntry = null;
         for (const scene of activeScenes) {
-          for (const cacheName of ["shadowBitmapCache", "shadowCompositeCache", "drawableBitmapCache"]) {
+          for (const cacheName of ["shadowBitmapCache", "shadowCompositeCache", "shadowOutputChunkCache", "drawableBitmapCache"]) {
             const cache = scene[cacheName];
             if (!cache) continue;
             for (const [key, entry] of cache) {

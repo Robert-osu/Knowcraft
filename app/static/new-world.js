@@ -448,6 +448,9 @@
     sceneFrameState.scanProgress = scanState.progress;
     sceneFrameState.inspectedEntity = scanState.inspectedEntity;
     worldSceneRenderer.render(context, width, height, sceneFrameState);
+    const profiler = window.KnowcraftWorldProfiler;
+    profiler?.gauge("cache.ground-cache-MB", groundChunkCache.cachedPixels * 4 / 1048576);
+    profiler?.gauge("cache.ground-cache-chunks", groundChunkCache.size);
   }
 
 

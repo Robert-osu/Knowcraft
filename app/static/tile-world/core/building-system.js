@@ -70,6 +70,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   const images = new Map();
   const shadowMasks = new Map();
+  const imageReadyPromises = [];
   const lighting = globalThis?.KnowcraftTileWorld?.Lighting || null;
 
   function getShadowMask(id, image) {
@@ -114,10 +115,16 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   for (const { definition } of instances) {
     if (images.has(definition.id)) continue;
     const image = new Image();
-    image.onload = () => onReady?.();
-    image.onerror = () => console.error("Building texture failed:", definition.src);
+    const imageReady = new Promise((resolve, reject) => {
+      image.onload = () => {
+        onReady?.();
+        resolve();
+      };
+      image.onerror = () => reject(new Error("Не удалось загрузить текстуру здания: " + definition.src));
+    });
     image.src = definition.src;
     images.set(definition.id, image);
+    imageReadyPromises.push(imageReady);
   }
 
   function at(x, y) {
@@ -212,6 +219,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   return Object.freeze({
+    ready: Promise.all(imageReadyPromises),
     at,
     isBlocked,
     isWithinClearance,

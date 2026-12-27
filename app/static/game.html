@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#edf4ff">
+  <meta name="theme-color" content="#000814">
   <title>Knowcraft — Игра</title>
   <link rel="icon" type="image/svg+xml" href="/static/knowcraft-mark.svg?v=1">
   <script>
@@ -13,12 +13,29 @@
     } catch (_) { document.documentElement.dataset.theme = "light"; }
   </script>
   <link rel="stylesheet" href="/static/island.css?v=standalone-game-route-2">
-  <link rel="stylesheet" href="/static/game.css?v=hide-background-work-results-3">
+  <link rel="stylesheet" href="/static/game.css?v=world-loading-screen-1">
   <link rel="stylesheet" href="/static/evolution-choice.css?v=hit-zones-4">
   <script src="/static/modal-manager.js?v=1" defer></script>
-  <script src="/static/game-entry.js?v=free-position-collision-2" defer></script>
+  <script src="/static/game-entry.js?v=world-loading-lifecycle-1" defer></script>
 </head>
 <body>
+  <section id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite">
+    <div class="game-loading-content">
+      <div class="game-loading-mark" aria-hidden="true">K</div>
+      <p class="game-loading-eyebrow">KNOWCRAFT / WORLD SYSTEM</p>
+      <h1>Подготовка мира</h1>
+      <p id="game-loading-label" class="game-loading-label">Запуск игровых систем</p>
+      <div class="game-loading-track" aria-hidden="true">
+        <span id="game-loading-bar" class="game-loading-bar"></span>
+      </div>
+      <div class="game-loading-meta">
+        <span>INITIALIZING</span>
+        <span id="game-loading-progress">0%</span>
+      </div>
+      <p id="game-loading-description" class="game-loading-description">Загружаем ресурсы и собираем стартовую область.</p>
+      <button id="game-loading-retry" class="game-loading-retry" type="button" hidden onclick="window.location.reload()">Повторить загрузку</button>
+    </div>
+  </section>
   <!-- The shared world engine bootstraps from this host, then creates its
        independent full-viewport canvas using the same world state. -->
   <main class="game-bootstrap-host" aria-hidden="true">

@@ -625,7 +625,7 @@
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-18-terminal-bottom-alignment");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-19-terminal-animation-cadence");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       placements: [
@@ -858,7 +858,16 @@
     isPaused: () => modalPaused,
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
-      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 || miningEffects.length > 0 || Boolean(spawnEffect),
+      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
+      miningEffects.length > 0 || Boolean(spawnEffect) || Boolean(buildingSystem.hasAnimation?.()),
+    // Static world animation is refreshed at its own cadence instead of
+    // forcing the expensive full scene renderer to run at display refresh rate.
+    getFrameIntervalMs: () => {
+      const hasDynamicWork = pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
+        miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
+        miningEffects.length > 0 || Boolean(spawnEffect);
+      return hasDynamicWork ? 0 : 1050;
+    },
     onFrame: delta => updateWorldFrame(delta),
     onInactive: () => {
       trailParticles.length = 0;

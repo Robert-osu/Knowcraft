@@ -94,6 +94,7 @@
 
       freezeMovement();
       state.mode = "disabling";
+      cooldownUntil = Math.max(cooldownUntil, now + duration * 1000);
       state.transitionDuration = duration;
       state.transitionEndsAt = now + duration * 1000;
       state.nextMiningAt = Number.POSITIVE_INFINITY;
@@ -110,6 +111,7 @@
       state.mode = nextMode;
       const now = Date.now();
       if (nextMode === "preparing" || nextMode === "disabling") {
+        if (nextMode === "disabling") cooldownUntil = Math.max(cooldownUntil, now + transitionDuration * 1000);
         const wait = nextMode === "preparing" ? Math.max(0, cooldownUntil - now) / 1000 : 0;
         state.transitionDuration = transitionDuration + wait;
         state.transitionEndsAt = now + state.transitionDuration * 1000;
@@ -138,6 +140,7 @@
         } else {
           freezeMovement();
           state.mode = "disabling";
+          cooldownUntil = Math.max(cooldownUntil, Date.now() + preparedSeconds * 1000);
           state.transitionDuration = preparedSeconds;
           state.transitionEndsAt = Date.now() + preparedSeconds * 1000;
           state.nextMiningAt = Number.POSITIVE_INFINITY;

@@ -2,6 +2,17 @@
   "use strict";
 
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
+  const actionTrace = window.KnowcraftGameActionTrace || (window.KnowcraftGameActionTrace = {
+    events: [],
+    record(event) {
+      this.events.push({ timestamp: new Date().toISOString(), ...event });
+      if (this.events.length > 300) this.events.splice(0, this.events.length - 300);
+    },
+    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); },
+    getForRequest(requestId, limit = 150) {
+      return this.events.filter(event => event.requestId === requestId).slice(-Math.max(1, limit));
+    }
+  });
 
   function create(options = {}) {
     const getState = typeof options.getState === "function" ? options.getState : () => null;
@@ -14,6 +25,13 @@
     const stopMovement = typeof options.stopMovement === "function" ? options.stopMovement : () => {};
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
     const isWalkable = typeof options.isWalkable === "function" ? options.isWalkable : () => false;
+    let currentTraceContext = {};
+
+    function trace(stage, details = {}) {
+      const entry = { source: "agent-movement", stage, ...currentTraceContext, ...details };
+      actionTrace.record(entry);
+      console.info("[KnowcraftAgentMovement]", entry);
+    }
 
     function assertActive(signal, expectedRevision) {
       if (signal?.aborted || getControlRevision() !== expectedRevision) {
@@ -129,6 +147,11 @@
     async function moveTo(args = {}, context = {}) {
       const signal = context.signal;
       const expectedRevision = context.controlRevision;
+      currentTraceContext = {
+        taskId: context.taskId ?? null,
+        ...(context.traceContext && typeof context.traceContext === "object" ? context.traceContext : {})
+      };
+      trace("movement-start", { destination: { x: args.x, y: args.y } });
       if (!Number.isInteger(args.x) || !Number.isInteger(args.y)) {
         throw new TypeError("move_to requires integer tile coordinates x and y");
       }
@@ -195,11 +218,13 @@
             error.code = "ROUTE_BLOCKED";
             throw error;
           }
+          trace("movement-step-start", { from: previous, to: step, stepIndex: completed + 1 });
           setDirection(dx, dy);
           startMovementLoop();
           await waitForTileCenter(step.x, step.y, signal, expectedRevision);
           safeStopMovement();
           completed += 1;
+          trace("movement-step-complete", { position: step, stepIndex: completed });
         }
       }
 
@@ -211,6 +236,12 @@
           const start = { x: state.player.tileX, y: state.player.tileY };
           if ((start.x === args.x && start.y === args.y)
             || (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y)) {
+            trace("movement-destination-reached", {
+              destination: { x: args.x, y: args.y },
+              stoppingAt: stoppingTile || { x: args.x, y: args.y },
+              steps: completed,
+              segments
+            });
             return {
               reached: true,
               destination: { x: args.x, y: args.y },
@@ -285,6 +316,11 @@
             safeStopMovement();
             // Refresh the map and route from the current position on the next pass.
             // A blocked first step may leave the player on the same tile.
+            trace("route-replanned", {
+              reason: error?.message || String(error),
+              position: getState()?.player ? { x: getState().player.tileX, y: getState().player.tileY } : null,
+              replan: blockedReplans
+            });
             lastPositionKey = "";
             stoppingTile = null;
             segments += 1;

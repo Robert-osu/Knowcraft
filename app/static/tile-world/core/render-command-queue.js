@@ -41,13 +41,16 @@
         clock() - sortStartedAt, { commands: ordered.length });
       const typeCounts = Object.create(null);
       for (const command of ordered) {
-        const profileName = command.profileName || "render.command.other";
+        const profileName = command.profileName || "render.command.unclassified";
         const startedAt = profiler?.enabled ? clock() : 0;
         try {
           command.draw(context);
         } finally {
           if (profiler?.enabled) profiler.record(profileName, clock() - startedAt,
-            command.profileDetails || null);
+            command.profileDetails || {
+              id: command.id,
+              renderOrder: command.renderOrder
+            });
         }
         typeCounts[profileName] = (typeCounts[profileName] || 0) + 1;
       }

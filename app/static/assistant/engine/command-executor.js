@@ -5,9 +5,12 @@
     events: [],
     record(event) {
       this.events.push({ timestamp: new Date().toISOString(), ...event });
-      if (this.events.length > 120) this.events.splice(0, this.events.length - 120);
+      if (this.events.length > 300) this.events.splice(0, this.events.length - 300);
     },
-    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); }
+    getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); },
+    getForRequest(requestId, limit = 150) {
+      return this.events.filter(event => event.requestId === requestId).slice(-Math.max(1, limit));
+    }
   });
   function traceGameAction(stage, details = {}) {
     const entry = { source: "command-executor", stage, ...details };
@@ -155,12 +158,12 @@
       const responsePlan = context.planResponse?.(outcome);
       if (Number.isInteger(context.sequenceIndex) && Number.isInteger(context.sequenceLength)
         && context.sequenceIndex < context.sequenceLength - 1) return responsePlan;
-      traceGameAction("response-planning", { taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, completed: Boolean(outcome.completed), result: outcome.result || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null });
+      traceGameAction("response-planning", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, completed: Boolean(outcome.completed), result: outcome.result || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null });
       const generated = await realizeResponse(responsePlan);
       if (generated.text) {
         const responseContract = generated.responseContract
           ? root.communicativeResponsePlan.recordDelivery(generated.responseContract, "delivered") : null;
-        traceGameAction("response-delivered", { taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, text: generated.text, act: responsePlan?.act || null });
+        traceGameAction("response-delivered", { requestId: context.requestId ?? null, taskId: outcome.task?.taskId || null, action: outcome.command?.action || outcome.task?.action || null, text: generated.text, act: responsePlan?.act || null });
         respond(generated.text, {
           act: responsePlan?.act || (outcome.completed ? "action-completion" : "action-acknowledgement"),
           topic: "gameplay",
@@ -189,6 +192,7 @@
     }
 
     async function execute(command, gameAgent, currentRequest, context = {}) {
+      context = { ...context, requestId: currentRequest ?? null };
       traceGameAction("executor-enter", { command: command || null, requestId: currentRequest ?? null, compoundPart: Boolean(context.compoundPart), sequenceId: context.sequenceId || null, sequenceIndex: context.sequenceIndex ?? null, sequenceLength: context.sequenceLength ?? null, goalPlanId: context.goalPlanId || null, gameAgentAvailable: Boolean(gameAgent) });
       console.info("[Knowcraft action-trace] executor-enter", { command: command || null, requestId: currentRequest ?? null, context: { compoundPart: Boolean(context.compoundPart), sequenceId: context.sequenceId || null, goalPlanId: context.goalPlanId || null }, gameAgentAvailable: Boolean(gameAgent), submitTaskAvailable: typeof gameAgent?.submitTask === "function" });
       updateDiagnostic({ actionDebugTrace: { executor: { action: command?.action || null, args: command?.args || null } } });
@@ -260,7 +264,14 @@
           }
           await cancel(gameAgent);
           if (!isCurrent(currentRequest)) return { accepted: false, reason: "stale-request" };
-          const task = trackTask(gameAgent.submitTask("mine", { types }), "mine", currentRequest,
+          const traceContext = {
+            requestId: currentRequest ?? null,
+            sequenceId: context.sequenceId || null,
+            sequenceIndex: context.sequenceIndex ?? null,
+            sequenceLength: context.sequenceLength ?? null,
+            goalPlanId: context.goalPlanId || null
+          };
+          const task = trackTask(gameAgent.submitTask("mine", { types, __traceContext: traceContext }), "mine", currentRequest,
             { ...context, awaitingResult: true });
           activeTaskTypes = [...new Set(types)].sort();
           const latestRuntimeStatus = typeof gameAgent.getStatus === "function" ? gameAgent.getStatus() : null;
@@ -276,6 +287,12 @@
         }
         return { accepted: false, reason: "unsupported-game-action" };
       } catch (error) {
+        traceGameAction("executor-error", {
+          requestId: currentRequest ?? null,
+          action: command?.action || null,
+          name: error?.name || "Error",
+          message: error?.message || String(error)
+        });
         console.error("[Knowcraft assistant] Game command failed:", error);
         if (isCurrent(currentRequest) && context.goalPlanId
           && root.conversationMemory?.getGoalPlan?.()?.id === context.goalPlanId) {

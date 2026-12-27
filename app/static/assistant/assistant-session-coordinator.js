@@ -1061,6 +1061,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     knowledgeResponseHandler,
     monotonicNow,
     recordStageTiming,
+    recordStageDuration,
     recordDiagnosticTurn,
     diagnostics: {
       get latestDiagnostic() { return latestDiagnostic; },

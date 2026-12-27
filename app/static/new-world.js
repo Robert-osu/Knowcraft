@@ -768,8 +768,12 @@
   }
 
   function drawUI(width, height) {
+    const playerTileX = Math.floor(player.x / TILE_SIZE);
+    const playerTileY = Math.floor(player.y / TILE_SIZE);
+    const interactionPrompt = buildingSystem?.getInteractionAt(playerTileX, playerTileY) || null;
     worldHudRenderer.render(uiContext, width, height, {
       ...performanceMonitor.getSnapshot(),
+      interactionPrompt,
       lastObstacleRenderStats,
       player,
       tileSize: TILE_SIZE,
@@ -1090,6 +1094,14 @@
     toggleMiningMode: requestMiningToggle,
     onScanStart: requestScanStart,
     onScanEnd: requestScanEnd,
+    getInteraction: () => {
+      const tileX = Math.floor(player.x / TILE_SIZE);
+      const tileY = Math.floor(player.y / TILE_SIZE);
+      return buildingSystem?.getInteractionAt(tileX, tileY) || null;
+    },
+    onInteract: interaction => {
+      window.dispatchEvent(new CustomEvent("knowcraft:building-interact", { detail: interaction }));
+    },
     onPlayerInput: detail => {
       // Every new manual action supersedes pending centered actions and scans,
       // not only movement. The selected action is scheduled immediately after

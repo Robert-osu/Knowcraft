@@ -673,12 +673,15 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     ].filter(Boolean).join(" · ") || "—";
     const debugTrace = latest.actionDebugTrace || {};
     const debugTraceParts = [
-      debugTrace.semantic ? "ядро: " + String(debugTrace.semantic.speechAct || "—") + "/" + String(debugTrace.semantic.intent || "без action") + (debugTrace.semantic.predicate ? " (" + debugTrace.semantic.predicate + ")" : "") : null,
+      debugTrace.semantic ? "ядро: " + String(debugTrace.semantic.speechAct || "—") + "/" + String(debugTrace.semantic.intent || "без action") + (debugTrace.semantic.predicate ? " (" + (typeof debugTrace.semantic.predicate === "string" ? debugTrace.semantic.predicate : JSON.stringify(debugTrace.semantic.predicate)) + ")" : "") : null,
       debugTrace.dispatch ? "dispatch: " + String(debugTrace.dispatch.route || "—") + "/" + String(debugTrace.dispatch.action || "—") + (debugTrace.dispatch.reason ? " [" + debugTrace.dispatch.reason + "]" : "") : null,
       debugTrace.handler ? "handler: " + String(debugTrace.handler.action || "—") + (debugTrace.handler.args ? " " + JSON.stringify(debugTrace.handler.args).slice(0, 100) : "") : null,
       debugTrace.executor ? "executor: " + String(debugTrace.executor.action || "—") + (debugTrace.executor.result ? " → " + String(debugTrace.executor.result) : "") : null,
-      debugTrace.plan ? "план: " + String(debugTrace.plan.decision || debugTrace.plan.act || "—") : null,
-      debugTrace.realization ? "реализация: " + String(debugTrace.realization.text || "текст не получен").slice(0, 140) : null
+      debugTrace.plan ? "план: " + String(debugTrace.plan.decision || debugTrace.plan.act || "—")
+        + (debugTrace.plan.verb ? " [" + debugTrace.plan.verb + (debugTrace.plan.object ? " → " + debugTrace.plan.object : "") + "]" : "") : null,
+      debugTrace.realization ? "реализация: " + String(debugTrace.realization.text || "текст не получен").slice(0, 140)
+        + (debugTrace.realization.method ? " {" + debugTrace.realization.method + "}" : "")
+        + (debugTrace.realization.complementCount != null ? " [complements:" + debugTrace.realization.complementCount + "]" : "") : null
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
     return [

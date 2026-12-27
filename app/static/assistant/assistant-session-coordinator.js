@@ -668,7 +668,16 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "answer-generated": "ответ сформирован",
       answered: "ответ отправлен",
       error: "ошибка",
-      "knowledge-answer-error": "ошибка поиска ответа"
+      "knowledge-answer-error": "ошибка поиска ответа",
+      "initial-greeting-scheduled": "приветствие запланировано",
+      "initial-greeting-dispatched": "приветствие передано в TTS",
+      "initial-greeting-tts-requested": "запрос синтеза приветствия",
+      "initial-greeting-tts-ready": "аудио приветствия готово",
+      "initial-greeting-playing": "воспроизведение приветствия",
+      "initial-greeting-completed": "приветствие завершено",
+      "initial-greeting-tts-failed": "ошибка TTS приветствия",
+      "initial-greeting-tts-cancelled": "воспроизведение приветствия отменено",
+      "initial-greeting-tts-progress": "воспроизведение приветствия"
     };
     const trace = (Array.isArray(latest.stageTrace) ? latest.stageTrace : [])
       .map((item, index, items) => {

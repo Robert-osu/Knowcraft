@@ -38,7 +38,7 @@
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-2",
-    "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-1",
+    "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-profiler-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
     "/static/tile-world/core/agent-mining.js?v=active-timeout-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",

@@ -120,6 +120,47 @@
       context.drawImage(profileImage, x, y, width, height);
     }
 
+    function getProfilerCopyBounds(context, height, state) {
+      if (!state?.profilerEnabled || !context || !state.player) return null;
+      const tileX = Math.floor(state.player.x / state.tileSize);
+      const tileY = Math.floor(state.player.y / state.tileSize);
+      context.save();
+      context.font = "600 12px Roboto, Arial, sans-serif";
+      const textWidth = context.measureText(`${tileX}:${tileY}`).width;
+      context.restore();
+      return { x: 10 + textWidth + 24, y: height - 30, width: 28, height: 20 };
+    }
+
+    function hitTestProfilerCopy(context, width, height, state, x, y) {
+      const bounds = getProfilerCopyBounds(context, height, state);
+      return Boolean(bounds && x >= bounds.x && x <= bounds.x + bounds.width &&
+        y >= bounds.y && y <= bounds.y + bounds.height);
+    }
+
+    function drawProfilerCopy(context, width, height, state) {
+      const bounds = getProfilerCopyBounds(context, height, state);
+      if (!bounds) return;
+      const { x, y, width: buttonWidth, height: buttonHeight } = bounds;
+      context.save();
+      context.fillStyle = "rgba(4, 25, 38, 0.88)";
+      context.strokeStyle = "rgba(89, 229, 255, 0.72)";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.roundRect(x, y, buttonWidth, buttonHeight, 5);
+      context.fill();
+      context.stroke();
+      context.strokeStyle = "#a9f4ff";
+      context.lineWidth = 1.35;
+      context.lineJoin = "round";
+      context.beginPath();
+      context.rect(x + 8, y + 5, 8, 10);
+      context.moveTo(x + 11, y + 3);
+      context.lineTo(x + 19, y + 3);
+      context.lineTo(x + 19, y + 13);
+      context.stroke();
+      context.restore();
+    }
+
     function render(context, width, height, state) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
@@ -143,10 +184,11 @@
       context.fillText(coordinateText, panelX + 9, panelY + 10);
       context.restore();
 
+      drawProfilerCopy(context, width, height, state);
       drawMiningStatus(context, width, height, state);
     }
 
-    return Object.freeze({ render });
+    return Object.freeze({ render, hitTestProfilerCopy });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

@@ -40,27 +40,31 @@
       if (patch.character && patch.character !== record.character) {
         throw new Error("A registered character reference cannot be replaced");
       }
-      if (patch.visual && typeof patch.visual === "object") {
-        Object.assign(record.visual, patch.visual);
+
+      const nextX = patch.x === undefined ? Number(record.character.x) : Number(patch.x);
+      const nextY = patch.y === undefined ? Number(record.character.y) : Number(patch.y);
+      const nextDepthOffset = patch.depthOffset === undefined
+        ? record.depthOffset
+        : Number(patch.depthOffset);
+      const nextRenderOrder = patch.renderOrder === undefined
+        ? record.renderOrder
+        : Number(patch.renderOrder);
+      if (!Number.isFinite(nextX) || !Number.isFinite(nextY)) {
+        throw new TypeError("Character coordinates must remain finite numbers");
       }
-      if (patch.depthOffset !== undefined) {
-        const depthOffset = Number(patch.depthOffset);
-        if (!Number.isFinite(depthOffset)) throw new TypeError("Character depth offset must be finite");
-        record.depthOffset = depthOffset;
-      }
-      if (patch.renderOrder !== undefined) {
-        const renderOrder = Number(patch.renderOrder);
-        if (!Number.isFinite(renderOrder)) throw new TypeError("Character render order must be finite");
-        record.renderOrder = renderOrder;
-      }
+      if (!Number.isFinite(nextDepthOffset)) throw new TypeError("Character depth offset must be finite");
+      if (!Number.isFinite(nextRenderOrder)) throw new TypeError("Character render order must be finite");
+
       const characterPatch = { ...patch };
       delete characterPatch.visual;
       delete characterPatch.depthOffset;
       delete characterPatch.renderOrder;
       delete characterPatch.character;
       Object.assign(record.character, characterPatch);
-      if (!Number.isFinite(Number(record.character.x)) || !Number.isFinite(Number(record.character.y))) {
-        throw new TypeError("Character coordinates must remain finite numbers");
+      record.depthOffset = nextDepthOffset;
+      record.renderOrder = nextRenderOrder;
+      if (patch.visual && typeof patch.visual === "object") {
+        Object.assign(record.visual, patch.visual);
       }
       return record;
     }

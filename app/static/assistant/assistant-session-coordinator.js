@@ -710,7 +710,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       ? actionTrace.getForRequest(tracedRequestId, 150)
       : actionTrace?.getRecent?.(100) || [];
     const gameActionTraceText = gameActionEvents.length
-      ? gameActionEvents.map(event => JSON.stringify(event)).join("\\n")
+      ? gameActionEvents.map(event => JSON.stringify(event)).join("\n")
       : tracedRequestId != null
         ? "для requestId=" + tracedRequestId + " событий нет"
         : "нет событий";

@@ -93,45 +93,42 @@
       if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
     }
 
+    function recordAssistantUiAction(action, text, details = {}) {
+      const event = window.KnowcraftAssistant?.conversationMemory?.recordDialogueEvent?.({
+        diagnosticKind: "user-action",
+        trigger: "assistant-ui",
+        action: { action, text, target: "assistant", source: "assistant-widget", details },
+        assistantReady: assistantInteractionReady
+      });
+      if (!event) console.warn("[Knowcraft assistant] Dialogue event recorder is unavailable:", action);
+      return event;
+    }
+
     function dispatchAssistantSystemDialogue(text, trigger, userAction = null) {
       const message = String(text ?? "").trim();
       if (!message) return;
-      let userActionTurn = null;
-      if (userAction?.action) {
-        try {
-          userActionTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
-            "user", userAction.text || "Открыл диалог с Комплексом.",
-            { interaction: { type: "ui-action", action: userAction.action, target: "assistant", source: "assistant-widget" } }
-          ) || null;
-        } catch (error) {
-          console.warn("[Knowcraft assistant] Could not store user interaction:", error);
-        }
+      const event = window.KnowcraftAssistant?.conversationMemory?.recordDialogueEvent?.({
+        diagnosticKind: "system-dialogue",
+        trigger,
+        action: userAction ? {
+          action: userAction.action,
+          text: userAction.text || ("Выполнил действие интерфейса: " + userAction.action + "."),
+          target: "assistant", source: "assistant-widget",
+          details: userAction.details || {}
+        } : null,
+        reaction: { text: message, act: "offer" },
+        assistantReady: assistantInteractionReady
+      });
+      if (!event) {
+        console.warn("[Knowcraft assistant] Dialogue event recorder is unavailable:", trigger);
+        return;
       }
-      let dialogueTurn = null;
-      try {
-        dialogueTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
-          "assistant", message, { act: "offer" }
-        ) || null;
-      } catch (error) {
-        console.warn("[Knowcraft assistant] Could not store scripted dialogue:", error);
-      }
-      const dialogueTurnId = dialogueTurn?.id
-        || (dialogueTurn?.timestamp ? "turn:" + dialogueTurn.timestamp : null);
-      window.dispatchEvent(new CustomEvent("knowcraft:assistant-system-dialogue", {
-        detail: { text: message, trigger, dialogueTurnId,
-          userAction: userAction ? { action: userAction.action,
-            text: userAction.text || "Открыл диалог с Комплексом.",
-            turnId: userActionTurn?.id || (userActionTurn?.timestamp ? "turn:" + userActionTurn.timestamp : null) } : null,
-          assistantReady: assistantInteractionReady }
-      }));
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
         detail: {
-          text: message, diagnosticType: "system-dialogue", dialogueTurnId,
-          userAction: userAction ? {
-            action: userAction.action,
-            text: userAction.text || "Открыл диалог с Комплексом.",
-            turnId: userActionTurn?.id || (userActionTurn?.timestamp ? "turn:" + userActionTurn.timestamp : null)
-          } : null
+          text: message, diagnosticType: "system-dialogue",
+          dialogueTurnId: event.reaction?.turnId || null,
+          dialogueEventId: event.eventId,
+          userAction: event.action || null
         }
       }));
     }
@@ -144,23 +141,25 @@
         if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted) return;
         assistantGreetingStarted = true;
         const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
-        let greetingTurn = null;
-        try {
-          greetingTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
-            "assistant",
-            greeting,
-            { act: "offer", onceKey: "initial-assistant-greeting" }
-          ) || null;
-        } catch (error) {
-          console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
-        }
+        const event = window.KnowcraftAssistant?.conversationMemory?.recordDialogueEvent?.({
+          diagnosticKind: "initial-greeting",
+          trigger: "first-user-interaction",
+          delayMs: 2000,
+          reaction: { text: greeting, act: "offer", onceKey: "initial-assistant-greeting" },
+          assistantReady: assistantInteractionReady
+        });
         assistantGreetingPendingSpeech = true;
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-initial-greeting", {
-          detail: { text: greeting, dialogueTurnId: greetingTurn?.id || (greetingTurn?.timestamp ? "turn:" + greetingTurn.timestamp : null), trigger: "first-user-interaction", delayMs: 2000, assistantReady: assistantInteractionReady }
-        }));
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-          detail: { text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting", dialogueTurnId: greetingTurn?.id || null }
-        }));
+        if (event) {
+          window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+            detail: {
+              text: greeting, deferVisibleUntilSpeech: true, diagnosticType: "initial-greeting",
+              dialogueTurnId: event.reaction?.turnId || null, dialogueEventId: event.eventId
+            }
+          }));
+        } else {
+          assistantGreetingPendingSpeech = false;
+          console.warn("[Knowcraft assistant] Initial greeting could not be registered.");
+        }
       }, 2000);
     }
 
@@ -879,7 +878,8 @@
             const previousMessage = assistantPresentation?.getText?.().trim() || "";
             dispatchAssistantSystemDialogue(
               previousMessage || "Привет! Я рядом, если понадобится помощь.",
-              "repeat-button"
+              "repeat-button",
+              { action: "repeat-assistant-speech", text: "Попросил Комплекс повторить последнюю реплику." }
             );
             return;
           }
@@ -889,7 +889,8 @@
           };
           dispatchAssistantSystemDialogue(
             replies[option.id] || "Я здесь, если понадобится помощь.",
-            "quick-reply:" + option.id
+            "quick-reply:" + option.id,
+            { action: "assistant-quick-reply:" + option.id, text: "Выбрал готовый ответ: " + option.label + "." }
           );
           window.dispatchEvent(new CustomEvent("knowcraft:assistant-choice", {
             detail: { id: option.id, label: option.label, index }
@@ -926,6 +927,7 @@
             if (!copied) throw new Error("Clipboard copy was rejected");
           }
           copyContextButton.textContent = "Контекст скопирован";
+          recordAssistantUiAction("copy-diagnostic-context", "Скопировал диагностический контекст Комплекса.");
         } catch (error) {
           console.warn("[Knowcraft assistant] Could not copy diagnostic context:", error);
           copyContextButton.textContent = "Не удалось скопировать";
@@ -968,6 +970,10 @@
       lazinessToggle.addEventListener("click", () => {
         lazinessPanel.hidden = !lazinessPanel.hidden;
         lazinessToggle.setAttribute("aria-expanded", String(!lazinessPanel.hidden));
+        recordAssistantUiAction(
+          lazinessPanel.hidden ? "close-response-style-settings" : "open-response-style-settings",
+          lazinessPanel.hidden ? "Закрыл настройки стиля ответа Комплекса." : "Открыл настройки стиля ответа Комплекса."
+        );
       });
       lazinessRange.addEventListener("input", () => {
         const level = Number(lazinessRange.value);
@@ -975,6 +981,10 @@
         lazinessValue.value = String(savedLevel);
         lazinessValue.textContent = String(savedLevel);
         lazinessToggle.textContent = "Лень: " + savedLevel + "/100";
+      });
+      lazinessRange.addEventListener("change", () => {
+        recordAssistantUiAction("change-response-style-level", "Изменил уровень лени Комплекса.",
+          { level: Number(lazinessRange.value) });
       });
       assistantChoices.append(lazinessToggle, lazinessPanel);
 
@@ -1002,6 +1012,7 @@
       assistantCloseButton.setAttribute("aria-label", "Закрыть диалог с помощником");
       assistantCloseButton.title = "Закрыть диалог";
       assistantCloseButton.addEventListener("click", () => {
+        recordAssistantUiAction("close-assistant-dialog", "Закрыл диалог с Комплексом.");
         // Closing the dialogue is an explicit stop command for both playback
         // and any synthesis request that is still in flight.
         window.KnowcraftTTS?.stop?.();

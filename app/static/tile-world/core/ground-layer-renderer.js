@@ -132,10 +132,17 @@
       if (!(right > left && bottom > top)) return false;
       const scaleX = state.buffer.width / bounds.width;
       const scaleY = state.buffer.height / bounds.height;
+      const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
       context.drawImage(state.buffer,
         (left - bounds.left) * scaleX, (top - bounds.top) * scaleY,
         (right - left) * scaleX, (bottom - top) * scaleY,
         left - worldLeft, top - worldTop, right - left, bottom - top);
+      const profiler = window.KnowcraftWorldProfiler;
+      profiler?.record("render.ground-layer-draw", 
+        (typeof performance !== "undefined" ? performance.now() : Date.now()) - startedAt, {
+          sourcePixels: (right - left) * scaleX * (bottom - top) * scaleY,
+          destinationArea: (right - left) * (bottom - top)
+        });
       return true;
     }
 

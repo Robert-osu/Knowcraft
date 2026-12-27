@@ -287,12 +287,6 @@
         const result = status.lastResult;
         const resultFailure = taskResultFailure(activeTaskAction, result.result);
         if (resultFailure) {
-          if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
-            root.conversationMemory.finishGoalPlan("failed", {
-              task_id: activeTaskId, action: activeTaskAction,
-              error: resultFailure, result: result.result || null
-            }).catch(error => console.warn("[Knowcraft goal plan] Could not fail goal plan:", error));
-          }
           const shouldRespond = !activeTaskAwaitingResult
             && (typeof activeTaskIsCurrentRequest !== "function" || activeTaskIsCurrentRequest(activeTaskRequest));
           const label = activeTaskAction === "move_to" || activeTaskAction === "go_to_location"

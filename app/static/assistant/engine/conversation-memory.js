@@ -953,6 +953,57 @@ function bindTaskPrompt(turn, act) {
     if (metadata.topic) updateTopic(metadata.topic, turn.timestamp);
     return { id: turn.id, timestamp: turn.timestamp, role: turn.role };
   }
+  function recordDialogueEvent({
+    diagnosticKind = null, trigger = "assistant-ui", action = null, reaction = null,
+    assistantReady = true, delayMs = 0
+  } = {}) {
+    const eventId = globalThis.crypto?.randomUUID?.()
+      || ("dialogue-event:" + Date.now().toString(16) + ":" + Math.random().toString(16).slice(2));
+    let actionTurn = null;
+    let reactionTurn = null;
+    const actionName = String(action?.action || "").trim();
+    const actionText = String(action?.text || "").trim();
+    if (actionName) {
+      const interaction = {
+        type: "ui-action",
+        action: actionName,
+        target: String(action.target || "assistant"),
+        source: String(action.source || "assistant-widget"),
+        ...(action.details && typeof action.details === "object"
+          ? { details: JSON.parse(JSON.stringify(action.details)) } : {})
+      };
+      actionTurn = addTurn("user", actionText || ("Выполнил действие интерфейса: " + actionName + "."),
+        { interaction });
+    }
+    const reactionText = String(reaction?.text || "").trim();
+    if (reactionText) {
+      reactionTurn = addTurn("assistant", reactionText, {
+        act: reaction.act || "offer",
+        ...(reaction.onceKey ? { onceKey: reaction.onceKey } : {})
+      });
+    }
+    const kind = diagnosticKind || (reactionText
+      ? "system-dialogue" : "user-action");
+    const detail = {
+      eventId, diagnosticKind: kind, trigger, assistantReady: assistantReady === true,
+      delayMs: Math.max(0, Number(delayMs) || 0),
+      action: actionName ? {
+        action: actionName,
+        text: actionText || ("Выполнил действие интерфейса: " + actionName + "."),
+        target: String(action.target || "assistant"),
+        source: String(action.source || "assistant-widget"),
+        turnId: refId(actionTurn)
+      } : null,
+      reaction: reactionText ? {
+        text: reactionText, turnId: refId(reactionTurn)
+      } : null,
+      dialogueTurnId: refId(reactionTurn) || refId(actionTurn),
+      occurredAt: new Date().toISOString()
+    };
+    window.dispatchEvent(new CustomEvent("knowcraft:assistant-dialogue-event", { detail }));
+    return JSON.parse(JSON.stringify(detail));
+  }
+
   function resolvePendingPrompt({ promptTimestamp, responseTurn, relation = "answer" } = {}) {
     if (!pendingPrompt || pendingPrompt.turnTimestamp !== promptTimestamp
       || pendingPrompt.candidateTurn !== responseTurn) return false;
@@ -1596,7 +1647,7 @@ function bindTaskPrompt(turn, act) {
     }).catch(() => {});
   });
   root.conversationMemory = Object.freeze({
-    ready, addTurn, getContext, getContextAsync, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
+    ready, addTurn, recordDialogueEvent, getContext, getContextAsync, getSummary, getCurrentActivityId, resolveFollowUp, resolveAssistantReply, recallPersonalEvent,
     rememberSemanticRecord({ turnId, semanticRecord, createdAt = null, updatedAt = null } = {}) {
       const id = String(turnId || "").trim();
       if (!id || !semanticRecord || typeof semanticRecord !== "object") return false;

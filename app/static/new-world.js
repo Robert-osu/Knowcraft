@@ -973,7 +973,9 @@
     get movementPhase() { return movementPhase; },
     set movementPhase(value) { movementPhase = value; },
     get trailClock() { return trailClock; },
-    set trailClock(value) { trailClock = value; }
+    set trailClock(value) { trailClock = value; },
+    get agentMovementTarget() { return agentMovementTarget; },
+    set agentMovementTarget(value) { agentMovementTarget = value; }
   };
   const playerController = window.KnowcraftTileWorld?.PlayerController?.create({
     state: playerControllerState,
@@ -988,6 +990,7 @@
 
   let pendingCenteredAction = null;
   let scanRequested = false;
+  let agentMovementTarget = null;
 
   function runAfterCentering(action) {
     pressedKeys.clear();
@@ -1259,10 +1262,15 @@
       settling = false;
       collisionReturn = null;
       collisionBlockedDirection = null;
+      agentMovementTarget = null;
       stopMovementLoop();
       resize();
     },
     startMovementLoop: () => startMovementLoop(),
+    subscribeFrame: listener => worldLoop.subscribeFrame(listener),
+    setMovementTarget: (x, y) => {
+      agentMovementTarget = x == null || y == null ? null : { x: Number(x), y: Number(y) };
+    },
     isWalkable: (x, y) => Boolean(tileWorld.navigation?.isTileWalkable(x, y))
   });
 

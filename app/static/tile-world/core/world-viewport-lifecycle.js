@@ -55,6 +55,7 @@
     let assistantWorldActive = true;
     let assistantInteractionReady = window.KnowcraftAssistant?.ready === true;
     let assistantGreetingStarted = false;
+    let assistantGreetingPendingSpeech = false;
     let assistantPresentation = null;
     let assistantHolderPositionChanged = false;
     const assistantHolderOriginalPosition = holder.style.position;
@@ -106,8 +107,9 @@
       } catch (error) {
         console.warn("[Knowcraft assistant] Could not store the initial greeting:", error);
       }
+      assistantGreetingPendingSpeech = true;
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-        detail: { text: greeting }
+        detail: { text: greeting, deferVisibleUntilSpeech: true }
       }));
     }
 
@@ -179,6 +181,11 @@
         // Keep the dialogue usable while the presentation bundle is still loading.
         if (!assistantPresentation && assistantDialogText) {
           assistantDialogText.textContent = event.detail.text;
+        }
+        if (event.detail.deferVisibleUntilSpeech === true) {
+          // Keep the greeting hidden while the TTS service synthesizes audio.
+          // The dialog opens only after the browser confirms actual playback.
+          return;
         }
         setAssistantDialogVisible(event.detail.visible !== false && Boolean(event.detail.text.trim()));
       } else if (typeof event.detail?.visible === "boolean" && assistantDialogGroup) {
@@ -971,6 +978,17 @@
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       window.addEventListener("knowcraft:assistant-ready", () => setAssistantInteractionReady(true));
       window.addEventListener("knowcraft:assistant-initialization-error", () => setAssistantInteractionReady(false));
+      window.addEventListener("knowcraft:assistant-speech-start", () => {
+        if (!assistantGreetingPendingSpeech) return;
+        assistantGreetingPendingSpeech = false;
+        setAssistantDialogVisible(true);
+      });
+      window.addEventListener("knowcraft:assistant-speech-end", event => {
+        if (!assistantGreetingPendingSpeech || !event.detail?.error) return;
+        // If synthesis or playback fails, still expose the written greeting.
+        assistantGreetingPendingSpeech = false;
+        setAssistantDialogVisible(true);
+      });
       setAssistantInteractionReady(window.KnowcraftAssistant?.ready === true);
       loadAssistantThoughtResults();
       assistantThoughtPollTimer = window.setInterval(loadAssistantThoughtResults, 60000);

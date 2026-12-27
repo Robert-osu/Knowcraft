@@ -6,10 +6,10 @@
     events: [],
     record(event) {
       this.events.push({ timestamp: new Date().toISOString(), ...event });
-      if (this.events.length > 300) this.events.splice(0, this.events.length - 300);
+      if (this.events.length > 700) this.events.splice(0, this.events.length - 700);
     },
     getRecent(limit = 80) { return this.events.slice(-Math.max(1, limit)); },
-    getForRequest(requestId, limit = 150) {
+    getForRequest(requestId, limit = 650) {
       return this.events.filter(event => event.requestId === requestId).slice(-Math.max(1, limit));
     }
   });

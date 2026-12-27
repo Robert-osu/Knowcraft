@@ -671,8 +671,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       latest.answerPlanType ? "план: " + latest.answerPlanType : null,
       validationStatus ? "проверка: " + validationStatus : null
     ].filter(Boolean).join(" · ") || "—";
-    const actionTrace = latest.actionResponseTrace || null;
-    const actionTraceText = actionTrace ? JSON.stringify(actionTrace) : null;
     const debugTrace = latest.actionDebugTrace || {};
     const debugTraceParts = [
       debugTrace.semantic ? "ядро: " + String(debugTrace.semantic.speechAct || "—") + "/" + String(debugTrace.semantic.intent || "без action") + (debugTrace.semantic.predicate ? " (" + debugTrace.semantic.predicate + ")" : "") : null,
@@ -693,7 +691,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Поиск и ответ: " + responseTrace,
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
-      actionTraceText ? "Детали плана / реализации: " + actionTraceText : null,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),

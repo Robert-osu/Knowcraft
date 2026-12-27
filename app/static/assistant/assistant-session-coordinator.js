@@ -593,9 +593,13 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
 
   function recordSystemDialogueTts(event, name) {
     const kind = latestDiagnostic.diagnosticKind;
-    if (!["initial-greeting", "system-dialogue"].includes(kind) || event.detail?.purpose !== kind) return;
-    if (latestDiagnostic.eventId && event.detail?.dialogueEventId
-      && latestDiagnostic.eventId !== event.detail.dialogueEventId) return;
+    const isSystemDialogue = ["initial-greeting", "system-dialogue"].includes(kind)
+      && event.detail?.purpose === kind
+      && (!latestDiagnostic.eventId || !event.detail?.dialogueEventId
+        || latestDiagnostic.eventId === event.detail.dialogueEventId);
+    const isCurrentRequest = Number.isInteger(latestDiagnostic.requestId)
+      && event.detail?.requestId === latestDiagnostic.requestId;
+    if (!isSystemDialogue && !isCurrentRequest) return;
     const detail = event.detail || {};
     const error = detail.error ? String(detail.error).slice(0, 500) : null;
     systemDialogueDiagnosticEvents.push({
@@ -604,7 +608,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     });
     const cancelled = name === "playback-cancelled";
     const failed = Boolean(error);
-    if (name === "playback-completed" || cancelled || failed) diagnosticCompletedAt = monotonicNow();
+    if (isSystemDialogue && (name === "playback-completed" || cancelled || failed)) diagnosticCompletedAt = monotonicNow();
     const prefix = isSystemDialogue
       ? (kind === "initial-greeting" ? "initial-greeting" : "system-dialogue")
       : "assistant-response";

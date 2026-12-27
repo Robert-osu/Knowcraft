@@ -29,7 +29,7 @@
     "/static/tile-world/core/world-hud.js?v=world-hud-5-profiler-copy-interaction-states",
     "/static/tile-world/core/player-controller.js?v=frame-facing-4",
     "/static/tile-world/core/world-input.js?v=world-input-7-cooldown-aware-player-interrupt",
-    "/static/tile-world/core/world-loop.js?v=world-loop-profiler-1",
+    "/static/tile-world/core/world-loop.js?v=world-loop-idle-animation-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/game-events.js?v=game-events-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-observation-1",

@@ -4,8 +4,6 @@
   function create() {
     const progressRingImage = new Image();
     progressRingImage.src = "/static/worlds/2d/ui/progress-cyrcle.png";
-    const profileImage = new Image();
-    profileImage.src = "/static/worlds/2d/ui/profile/profile-full.png";
     function drawMiningProgressRing(context, centerX, centerY, progress) {
       const imageSize = 50;
       const outerRadius = 24.5;
@@ -137,17 +135,6 @@
       context.restore();
     }
 
-    function drawPlayerProfile(context) {
-      if (!profileImage.complete || profileImage.naturalWidth <= 0) return;
-
-      const x = 10;
-      const y = 10;
-      const width = 495;
-      const height = width * profileImage.naturalHeight / profileImage.naturalWidth;
-
-      context.drawImage(profileImage, x, y, width, height);
-    }
-
     function getProfilerCopyBounds(context, height, state) {
       if (!state?.profilerEnabled || !context || !state.player || !state.tileSize) return null;
       const tileX = Math.floor(state.player.x / state.tileSize);
@@ -204,8 +191,6 @@
     function render(context, width, height, state) {
       if (!context) return;
       context.clearRect(0, 0, width, height);
-
-      drawPlayerProfile(context);
 
       const tileX = Math.floor(state.player.x / state.tileSize);
       const tileY = Math.floor(state.player.y / state.tileSize);

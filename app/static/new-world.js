@@ -1074,6 +1074,10 @@
     } else if (miningState.mode !== "off") {
       // Progress-only UI frames update the transparent overlay without repainting the world.
       resizeUI();
+    } else if (buildingSystem.hasAnimation?.()) {
+      // Idle animated buildings still need an explicit world redraw at the
+      // throttled world-loop cadence; keeping the loop alive alone is not enough.
+      resize();
     }
   }
 

@@ -130,10 +130,11 @@
       const right = Math.min(worldLeft + viewWidth, bounds.left + bounds.width);
       const bottom = Math.min(worldTop + viewHeight, bounds.top + bounds.height);
       if (!(right > left && bottom > top)) return false;
-      const scale = state.scale;
+      const scaleX = state.buffer.width / bounds.width;
+      const scaleY = state.buffer.height / bounds.height;
       context.drawImage(state.buffer,
-        (left - bounds.left) * scale, (top - bounds.top) * scale,
-        (right - left) * scale, (bottom - top) * scale,
+        (left - bounds.left) * scaleX, (top - bounds.top) * scaleY,
+        (right - left) * scaleX, (bottom - top) * scaleY,
         left - worldLeft, top - worldTop, right - left, bottom - top);
       return true;
     }

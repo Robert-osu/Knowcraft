@@ -469,6 +469,7 @@
         );
         if (!subject) return null;
     
+        root.__lastTypedComplementRealizations = [];
         const complements = [];
         for (let index = 0; index < frames.length; index++) {
           const frame = frames[index];
@@ -532,7 +533,6 @@
           response: describeVP(responseStructure?.clause?.predicate || responseStructure?.predicate)
         };
         root.__lastTypedVPRealization = null;
-        root.__lastTypedComplementRealizations = [];
         const realized = await syntax.realizeStructure(responseStructure);
         const typedVPRealization = root.__lastTypedVPRealization || null;
         const text = String(realized || "").trim();

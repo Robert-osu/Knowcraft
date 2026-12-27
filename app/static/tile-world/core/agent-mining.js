@@ -180,7 +180,9 @@
       trace("move-start", { approach: found.approach, cost: found.cost });
       await moveTo({ x: found.approach.x, y: found.approach.y }, {
         signal,
-        controlRevision: revision
+        controlRevision: revision,
+        taskId: context.taskId ?? null,
+        traceContext: context.traceContext || null
       });
       trace("move-complete");
       assertActive(signal, revision);

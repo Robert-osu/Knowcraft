@@ -689,12 +689,12 @@
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-shadow-cache-1");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-groups-1");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
-      placements: [
-        { id: "headquarters", x: 10, y: 10 },
-        { id: "terminal", x: 7, y: 12 }
+      groupPlacements: [
+        // The headquarters is the anchor; terminal remains three tiles west and two south.
+        { id: "starting_base", x: 10, y: 10 }
       ],
       onReady: () => { if (tileWorld) resize(); }
     });

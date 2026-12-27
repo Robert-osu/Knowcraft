@@ -21,8 +21,10 @@
       const hadTask = activeTaskId != null || Boolean(status.activeTask) || Number(status.queuedTasks || 0) > 0;
       const task = status.activeTask || null;
       const trackedTaskId = activeTaskId;
-      const result = await gameAgent.cancel();
+      // Detach the old task before awaiting shutdown. A newer request may
+      // already be tracking a different task when the old shutdown settles.
       clearActiveTask();
+      const shutdown = gameAgent.cancel();
       if (hadTask) {
         window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
           detail: {
@@ -33,7 +35,7 @@
           }
         }));
       }
-      return result;
+      return await shutdown;
     }
     function trackTask(task, action, requestId, context = {}) {
       if (!task?.taskId) throw new Error("Игровой агент не вернул идентификатор принятой задачи.");

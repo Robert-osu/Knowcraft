@@ -552,6 +552,58 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     if (diagnosticHistory.length > 8) diagnosticHistory.shift();
   }
 
+  const initialGreetingDiagnosticEvents = [];
+  window.addEventListener("knowcraft:assistant-initial-greeting", event => {
+    const detail = event.detail || {};
+    const greeting = String(detail.text || "").trim();
+    if (!greeting) return;
+    diagnosticStartedAt = monotonicNow();
+    diagnosticCompletedAt = 0;
+    for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
+    diagnosticStageTrace = [];
+    diagnosticStageStartedAt = diagnosticStartedAt;
+    initialGreetingDiagnosticEvents.length = 0;
+    latestDiagnostic = {
+      diagnosticKind: "initial-greeting",
+      trigger: detail.trigger || "first-user-interaction",
+      delayMs: Number(detail.delayMs) || 0,
+      assistantReady: detail.assistantReady === true,
+      greeting, answer: greeting, originalText: null, correctedText: null,
+      semanticApplicability: "not-applicable", searchApplicability: "not-applicable",
+      receivedAt: new Date().toISOString(), stage: "initial-greeting-scheduled", stageTrace: []
+    };
+    recordDiagnosticTurn("assistant", greeting);
+    updateDiagnostic({ stage: "initial-greeting-dispatched" });
+  });
+
+  function recordInitialGreetingTts(event, name) {
+    if (latestDiagnostic.diagnosticKind !== "initial-greeting" || event.detail?.purpose !== "initial-greeting") return;
+    const detail = event.detail || {};
+    const error = detail.error ? String(detail.error).slice(0, 500) : null;
+    initialGreetingDiagnosticEvents.push({
+      event: name, audioBytes: Number(detail.audioBytes) || null,
+      error, occurredAt: new Date().toISOString()
+    });
+    const cancelled = name === "playback-cancelled";
+    const failed = Boolean(error);
+    if (name === "playback-completed" || cancelled || failed) diagnosticCompletedAt = monotonicNow();
+    updateDiagnostic({
+      stage: failed ? "initial-greeting-tts-failed"
+        : cancelled ? "initial-greeting-tts-cancelled"
+          : name === "playback-started" ? "initial-greeting-playing"
+            : name === "synthesis-completed" ? "initial-greeting-tts-ready"
+              : name === "synthesis-requested" ? "initial-greeting-tts-requested" : "initial-greeting-tts-progress",
+      answer: latestDiagnostic.greeting, ttsError: error,
+      ttsTrace: [...initialGreetingDiagnosticEvents],
+      totalElapsedMs: diagnosticCompletedAt ? Math.round((diagnosticCompletedAt - diagnosticStartedAt) * 100) / 100 : null
+    });
+  }
+  window.addEventListener("knowcraft:assistant-speech-synthesis-requested", event => recordInitialGreetingTts(event, "synthesis-requested"));
+  window.addEventListener("knowcraft:assistant-speech-synthesis-completed", event => recordInitialGreetingTts(event, "synthesis-completed"));
+  window.addEventListener("knowcraft:assistant-speech-start", event => recordInitialGreetingTts(event, "playback-started"));
+  window.addEventListener("knowcraft:assistant-speech-end", event => recordInitialGreetingTts(event,
+    event.detail?.cancelled ? "playback-cancelled" : event.detail?.error ? "playback-failed" : "playback-completed"));
+
   root.getDiagnosticReport = function getDiagnosticReport() {
     const moduleNames = [
       "semanticMessage", "knowledgeService", "semanticCore", "intentDispatcher", "syntaxGenerator",
@@ -560,6 +612,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const missingModules = moduleNames.filter(name => !root[name]);
     if (typeof root.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
     const latest = latestDiagnostic || {};
+    const isInitialGreeting = latest.diagnosticKind === "initial-greeting";
     const analysis = latest.semanticAnalysis || null;
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
@@ -771,16 +824,18 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
+      ...(isInitialGreeting ? ["Тип события: начальное приветствие Комплекса (без пользовательского запроса)", "Причина запуска: " + String(latest.trigger || "—") + "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет")] : []),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Цепочка: " + (trace || String(latest.stage || "—")),
       "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),
-      "Семантика: " + semanticSummary,
-      "Поиск и ответ: " + responseTrace,
+      "Семантика: " + (isInitialGreeting ? "не применимо — системное приветствие" : semanticSummary),
+      "Поиск и ответ: " + (isInitialGreeting ? "не применимо — текст приветствия задан системой" : responseTrace),
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
       "Краткая трассировка ответа: " + communicativeTraceText,
       "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
+      ...(isInitialGreeting ? ["Трассировка TTS: " + (latest.ttsTrace?.length ? latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ") : "ожидание событий TTS"), ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : [])] : []),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
       timings ? "Замеры: " + timings : null,

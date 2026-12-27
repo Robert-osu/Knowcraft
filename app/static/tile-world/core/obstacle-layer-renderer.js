@@ -5,10 +5,24 @@
     function render(options = {}) {
       const {
         renderer, map, registry, backContext, frontContext,
-        width, height, renderOptions, splitY, shadowMaskContext
+        width, height, renderOptions, splitY, shadowMaskContext,
+        context, commandSink
       } = options;
-      if (!renderer || !map || !registry || !backContext || !frontContext) return null;
+      if (!renderer || !map || !registry) return null;
 
+      if (typeof commandSink === "function" && context) {
+        return renderer.render(context, map, registry, {
+          ...renderOptions,
+          clearBackground: false,
+          deferredOverlays: [],
+          flushDeferredOverlays: true,
+          tileFilter: definition => definition.id === "crystal-cluster",
+          sceneCacheKey: "topdown-obstacles-v1",
+          commandSink,
+          shadowMaskContext
+        });
+      }
+      if (!backContext || !frontContext) return null;
       backContext.clearRect(0, 0, width, height);
       frontContext.clearRect(0, 0, width, height);
       return renderer.render(backContext, map, registry, {

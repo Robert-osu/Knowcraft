@@ -38,9 +38,6 @@
         return;
       }
       if (!isEnabled()) return;
-      // A management window owns keyboard focus while open. Do not let game
-      // controls (including the terminal interaction key) leak through it.
-      if (window.AppModalManager?.isOpen?.()) return;
 
       if (event.code === "KeyY") {
         const interaction = getInteraction();
@@ -101,8 +98,6 @@
     function handleKeyUp(event) {
       if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
       if (!isZoomed()) return;
-      // A modal owns keyboard input; ignore releases as well as presses.
-      if (window.AppModalManager?.isOpen?.()) return;
       if (event.code === "KeyZ") return;
       if (event.code === "KeyE") {
         onScanEnd();
@@ -113,8 +108,6 @@
       const key = playerController.movementKey(event);
       if (key) manualKeys.delete(key);
       if (getMiningMode() !== "off") return;
-      // PlayerController itself ignores releases for keys it never accepted.
-      // Keep forwarding keyup here so its pressed-key state remains authoritative.
       playerController.handleKeyUp(event);
     }
 

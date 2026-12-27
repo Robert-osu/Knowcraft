@@ -463,8 +463,14 @@
         diagnostics.diagnosticStartedAt = monotonicNow();
         root.resetEmbeddingDiagnostics?.();
         for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
-        if (Number.isFinite(event.detail?.submittedAt)) {
-          recordStageDuration("uiToHandler", monotonicNow() - event.detail.submittedAt);
+        if (Number.isFinite(event.detail?.uiToHandlerMs)) {
+          recordStageDuration("uiToHandler", event.detail.uiToHandlerMs);
+        }
+        if (Number.isFinite(event.detail?.preSemanticPreparationMs)) {
+          recordStageDuration("preSemanticPreparation", event.detail.preSemanticPreparationMs);
+        }
+        if (Number.isFinite(event.detail?.preSemanticCorrectionMs)) {
+          recordStageDuration("preSemanticCorrection", event.detail.preSemanticCorrectionMs);
         }
         diagnostics.latestDiagnostic = {
           receivedAt: new Date().toISOString(),
@@ -551,6 +557,7 @@
       }
 
       async function handleQuestion(event) {
+        const handlerEnteredAt = monotonicNow();
         const receivedText = String(event.detail?.text || "").trim();
         if (!receivedText) return;
         const originalText = String(event.detail?.originalText ?? receivedText).trim();
@@ -566,6 +573,11 @@
         }
         const correctionStartedAt = monotonicNow();
         const correction = await root.correctAssistantText(receivedText);
+        const preSemanticCorrectionMs = monotonicNow() - correctionStartedAt;
+        const uiToHandlerMs = Number.isFinite(event.detail?.submittedAt)
+          ? handlerEnteredAt - event.detail.submittedAt : null;
+        const preSemanticPreparationMs = Number.isFinite(event.detail?.submittedAt)
+          ? monotonicNow() - event.detail.submittedAt : null;
         recordStageTiming("textCorrection", correctionStartedAt);
         if (!turnController.isCurrent(currentRequest)) return;
         if (!correction || typeof correction.text !== "string") {
@@ -581,7 +593,10 @@
               text: receivedText,
               originalText,
               requestId: currentRequest,
-              correctedInput: { text: correctedText, corrections: correction.corrections || [] }
+              correctedInput: { text: correctedText, corrections: correction.corrections || [] },
+              uiToHandlerMs,
+              preSemanticPreparationMs,
+              preSemanticCorrectionMs
             }
           });
         }

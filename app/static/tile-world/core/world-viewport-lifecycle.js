@@ -125,7 +125,14 @@
           assistantReady: assistantInteractionReady }
       }));
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-        detail: { text: message, diagnosticType: "system-dialogue", dialogueTurnId }
+        detail: {
+          text: message, diagnosticType: "system-dialogue", dialogueTurnId,
+          userAction: userAction ? {
+            action: userAction.action,
+            text: userAction.text || "Открыл диалог с Комплексом.",
+            turnId: userActionTurn?.id || (userActionTurn?.timestamp ? "turn:" + userActionTurn.timestamp : null)
+          } : null
+        }
       }));
     }
 

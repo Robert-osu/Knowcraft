@@ -93,6 +93,27 @@
       if (assistantSprite) assistantSprite.setAttribute("aria-expanded", String(isVisible));
     }
 
+    function dispatchAssistantSystemDialogue(text, trigger) {
+      const message = String(text ?? "").trim();
+      if (!message) return;
+      let dialogueTurn = null;
+      try {
+        dialogueTurn = window.KnowcraftAssistant?.conversationMemory?.addTurn(
+          "assistant", message, { act: "offer" }
+        ) || null;
+      } catch (error) {
+        console.warn("[Knowcraft assistant] Could not store scripted dialogue:", error);
+      }
+      const dialogueTurnId = dialogueTurn?.id
+        || (dialogueTurn?.timestamp ? "turn:" + dialogueTurn.timestamp : null);
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-system-dialogue", {
+        detail: { text: message, trigger, dialogueTurnId, assistantReady: assistantInteractionReady }
+      }));
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
+        detail: { text: message, diagnosticType: "system-dialogue", dialogueTurnId }
+      }));
+    }
+
     function scheduleInitialAssistantGreeting() {
       if (!assistantInteractionReady || !assistantUserInteracted || assistantGreetingStarted || assistantGreetingTimer) return;
       assistantGreetingTimer = window.setTimeout(() => {
@@ -721,9 +742,7 @@
         if (!assistantInteractionReady || !assistantDialogGroup || !assistantDialogGroup.hidden) return;
         // The first click is the activation gesture for the delayed initial greeting.
         if (assistantGreetingTimer && !assistantGreetingStarted) return;
-        window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-          detail: { text: "Привет! Я рядом, если понадобится помощь." }
-        }));
+        dispatchAssistantSystemDialogue("Привет! Я рядом, если понадобится помощь.", "assistant-dialog-open");
       };
       assistantSprite.addEventListener("click", openAssistantDialog);
       assistantSprite.addEventListener("keydown", (event) => {
@@ -835,18 +854,20 @@
             // The initial greeting may not have been stored yet.
             // Repeating an empty message must never hide the dialog.
             const previousMessage = assistantPresentation?.getText?.().trim() || "";
-            window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-              detail: { text: previousMessage || "Привет! Я рядом, если понадобится помощь." }
-            }));
+            dispatchAssistantSystemDialogue(
+              previousMessage || "Привет! Я рядом, если понадобится помощь.",
+              "repeat-button"
+            );
             return;
           }
           const replies = {
             "more-details": "Конечно! Я могу объяснить, как всё устроено, и показать важные детали. С чего начнём?",
             help: "Давай разберёмся вместе. Опиши, что именно вызывает вопросы, и я помогу найти решение.",
           };
-          window.dispatchEvent(new CustomEvent("knowcraft:assistant-message", {
-            detail: { text: replies[option.id] || "Я здесь, если понадобится помощь." }
-          }));
+          dispatchAssistantSystemDialogue(
+            replies[option.id] || "Я здесь, если понадобится помощь.",
+            "quick-reply:" + option.id
+          );
           window.dispatchEvent(new CustomEvent("knowcraft:assistant-choice", {
             detail: { id: option.id, label: option.label, index }
           }));

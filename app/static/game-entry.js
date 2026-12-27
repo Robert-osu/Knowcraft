@@ -50,7 +50,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=world-loading-timings-1",
+    "/static/new-world.js?v=ground-chunk-prefetch-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

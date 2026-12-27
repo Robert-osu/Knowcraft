@@ -15,6 +15,7 @@
     verificationDialogue,
     monotonicNow,
     recordStageTiming,
+    recordStageDuration,
     recordDiagnosticTurn,
     diagnostics,
     handlerInstanceId
@@ -59,6 +60,7 @@
         const analysis = detail.analysis;
         if (!analysis || analysis.schema !== "knowcraft.semantic-analysis") return;
         updateDiagnostic({
+          semanticCoreTimingsMs: detail.semanticCoreTimingsMs || analysis.stageTimingsMs || null,
           stage: analysis.intent ? "intent-resolved" : "intent-unresolved",
           semanticAnalysis: analysis,
           resolvedIntent: analysis.intent?.id || null
@@ -457,7 +459,7 @@
         const originalText = String(event.detail?.originalText ?? receivedText).trim();
     
         const receivedAt = new Date().toISOString();
-        await root.conversationMemory?.ready;
+        // Start timing at handler entry, before waiting for memory or other dependencies.
         diagnostics.diagnosticStartedAt = monotonicNow();
         root.resetEmbeddingDiagnostics?.();
         for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
@@ -480,7 +482,12 @@
         const currentRequest = Number.isInteger(event.detail?.requestId)
           ? event.detail.requestId
           : turnController.beginRequest();
-        updateDiagnostic({ requestId: currentRequest });
+        updateDiagnostic({ requestId: currentRequest, stage: "received" });
+
+        const memoryReadyStartedAt = monotonicNow();
+        await root.conversationMemory?.ready;
+        recordStageDuration("conversationMemoryReady", monotonicNow() - memoryReadyStartedAt);
+        if (!turnController.isCurrent(currentRequest)) return;
     
         // Correction creates the sole canonical input for every downstream stage.
         const correctionStartedAt = monotonicNow();
@@ -514,10 +521,12 @@
           corrections: correction.corrections || [],
           handoff: "knowcraft:assistant-corrected-message"
         });
+        const semanticHandoffStartedAt = monotonicNow();
         const analysisCompleted = new Promise(resolve => {
           const onComplete = completionEvent => {
             if (completionEvent.detail?.requestId !== currentRequest) return;
             window.removeEventListener("knowcraft:assistant-turn-complete", onComplete);
+            recordStageDuration("semanticEventRoundTrip", monotonicNow() - semanticHandoffStartedAt);
             resolve();
           };
           window.addEventListener("knowcraft:assistant-turn-complete", onComplete);

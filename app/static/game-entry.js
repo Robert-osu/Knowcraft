@@ -176,34 +176,35 @@
   });
 
   async function start() {
-  const loadingTimingStartedAt = performance.now();
-  const loadingTimingPhases = [];
-  const loadingTiming = {
-    begin(name) {
-      return { name: String(name), startedAt: performance.now() };
-    },
-    end(token) {
-      if (!token || !Number.isFinite(token.startedAt)) return;
-      loadingTimingPhases.push({
-        stage: token.name,
-        durationMs: Number((performance.now() - token.startedAt).toFixed(1))
-      });
-    },
-    finish() {
-      const totalMs = Number((performance.now() - loadingTimingStartedAt).toFixed(1));
-      console.groupCollapsed("[Knowcraft] Загрузка мира: " + totalMs + " ms");
-      console.table([
-        ...loadingTimingPhases,
-        { stage: "ИТОГО", durationMs: totalMs }
-      ]);
-      console.info("Отчёт загрузки изолирован от профайлера игрового процесса.");
-      console.groupEnd();
-    }
-  };
-  window.KnowcraftWorldLoadingTiming = loadingTiming;
+    try {
+      const modulesPhase = loadingTiming.begin("Игровые модули");
+      setLoadingState(4, "Загрузка игровых модулей");
+      await loadScriptsInOrder(versionedScripts);
+      loadingTiming.end(modulesPhase);
 
-  const loadingScreen = document.getElementById("game-loading-screen");
-  const loadingLabel = document.getElementById("game-loading-label");
+      const attributesPhase = loadingTiming.begin("Атрибуты робота");
+      setLoadingState(22, "Подготовка ресурсов");
+      await window.KnowcraftTileWorld?.RobotAttributes?.ready;
+      loadingTiming.end(attributesPhase);
+
+      const trailingPhase = loadingTiming.begin("Игровой bootstrap и регистрация мира");
+      for (const src of trailingScripts) {
+        await loadScript(src);
+      }
+      loadingTiming.end(trailingPhase);
+
+      if (!window.KnowcraftWorldReady || typeof window.KnowcraftWorldReady.then !== "function") {
+        throw new Error("Игровой мир не сообщил о готовности к запуску.");
+      }
+      const worldPhase = loadingTiming.begin("Ожидание готовности мира и первого кадра");
+      await window.KnowcraftWorldReady;
+      loadingTiming.end(worldPhase);
+
+      loadingTiming.finish();
+      // Startup rendering belongs to the loading report, not gameplay profiling.
+      window.KnowcraftWorldProfiler?.reset?.();
+
+      setLoadingState(100, "Мир готов");
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
       loadingScreen?.classList.add("is-complete");

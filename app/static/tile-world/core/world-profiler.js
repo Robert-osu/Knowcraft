@@ -30,8 +30,64 @@
     let renderIntervals = [];
     let lastRenderAt = 0;
     let longTasks = [];
+    const lifetime = {
+      frames: { count: 0, total: 0, min: Infinity, max: 0, slow: 0 },
+      renders: { count: 0, total: 0, min: Infinity, max: 0, slow: 0 },
+      longTasks: { count: 0, total: 0, max: 0 }
+    };
 
     function now() { return root.performance?.now?.() ?? Date.now(); }
+
+    function createDetailAccumulator() {
+      return { numericSum: 0, numericCount: 0, categories: new Map(), children: new Map(), kind: null, lastCategory: null };
+    }
+
+    function addDetailValue(accumulator, value) {
+      if (value === undefined || value === null) return;
+      if (typeof value === "number" && Number.isFinite(value)) {
+        accumulator.kind = accumulator.kind || "number";
+        if (accumulator.kind !== "number") return;
+        accumulator.numericSum += value;
+        accumulator.numericCount += 1;
+        return;
+      }
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        accumulator.kind = accumulator.kind || "object";
+        if (accumulator.kind !== "object") return;
+        for (const [key, nestedValue] of Object.entries(value)) {
+          if (!accumulator.children.has(key)) accumulator.children.set(key, createDetailAccumulator());
+          addDetailValue(accumulator.children.get(key), nestedValue);
+        }
+        return;
+      }
+      accumulator.kind = accumulator.kind || "category";
+      if (accumulator.kind !== "category") return;
+      const key = typeof value + ":" + String(value);
+      const entry = accumulator.categories.get(key) || { value, count: 0, last: 0 };
+      entry.count += 1;
+      entry.last = ++detailCategorySequence;
+      accumulator.categories.set(key, entry);
+      accumulator.lastCategory = key;
+    }
+
+    let detailCategorySequence = 0;
+
+    function readDetailAccumulator(accumulator) {
+      if (accumulator.kind === "number") {
+        return accumulator.numericCount ? accumulator.numericSum / accumulator.numericCount : null;
+      }
+      if (accumulator.kind === "object") {
+        const result = {};
+        for (const [key, child] of accumulator.children) result[key] = readDetailAccumulator(child);
+        return result;
+      }
+      if (accumulator.kind === "category") {
+        return Array.from(accumulator.categories.values()).sort((a, b) =>
+          b.count - a.count || b.last - a.last
+        )[0]?.value ?? null;
+      }
+      return null;
+    }
 
     function record(name, duration, details) {
       if (!enabled) return;
@@ -39,16 +95,25 @@
       const timestamp = now();
       let metric = metrics.get(name);
       if (!metric) {
-        metric = { samples: [], detailSamples: [], total: 0, max: 0, slow: 0, last: 0, calls: 0 };
+        metric = {
+          samples: [], detailSamples: [], total: 0, max: 0, min: Infinity,
+          slow: 0, last: 0, calls: 0, detailAccumulator: createDetailAccumulator(),
+          detailCalls: 0
+        };
         metrics.set(name, metric);
       }
       metric.samples.push({ at: timestamp, duration: value });
       metric.total += value;
       metric.calls += 1;
       metric.max = Math.max(metric.max, value);
+      metric.min = Math.min(metric.min, value);
       metric.last = value;
       metric.slow += value >= SLOW_MS ? 1 : 0;
-      if (details !== undefined) metric.detailSamples.push({ at: timestamp, value: details });
+      if (details !== undefined) {
+        metric.detailSamples.push({ at: timestamp, value: details });
+        addDetailValue(metric.detailAccumulator, details);
+        metric.detailCalls += 1;
+      }
       prune(timestamp);
     }
 
@@ -132,7 +197,15 @@
     function frame(timestamp) {
       if (!enabled) return;
       const current = Number(timestamp) || now();
-      if (lastFrameAt) frameIntervals.push({ at: current, duration: current - lastFrameAt });
+      if (lastFrameAt) {
+        const duration = current - lastFrameAt;
+        frameIntervals.push({ at: current, duration });
+        lifetime.frames.count += 1;
+        lifetime.frames.total += duration;
+        lifetime.frames.min = Math.min(lifetime.frames.min, duration);
+        lifetime.frames.max = Math.max(lifetime.frames.max, duration);
+        lifetime.frames.slow += duration >= 33.3 ? 1 : 0;
+      }
       lastFrameAt = current;
       prune(current);
     }
@@ -140,7 +213,15 @@
     function renderFrame(timestamp) {
       if (!enabled) return;
       const current = Number(timestamp) || now();
-      if (lastRenderAt) renderIntervals.push({ at: current, duration: current - lastRenderAt });
+      if (lastRenderAt) {
+        const duration = current - lastRenderAt;
+        renderIntervals.push({ at: current, duration });
+        lifetime.renders.count += 1;
+        lifetime.renders.total += duration;
+        lifetime.renders.min = Math.min(lifetime.renders.min, duration);
+        lifetime.renders.max = Math.max(lifetime.renders.max, duration);
+        lifetime.renders.slow += duration >= 33.3 ? 1 : 0;
+      }
       lastRenderAt = current;
       prune(current);
     }
@@ -160,7 +241,15 @@
           slowCalls: values.filter(value => value >= SLOW_MS).length,
           lastMs: values.length ? values[values.length - 1] : 0,
           details: aggregateDetails(metric.detailSamples),
-          detailSamples: metric.detailSamples.length
+          detailSamples: metric.detailSamples.length,
+          allTime: {
+            calls: metric.calls, totalMs: metric.total,
+            avgMs: metric.calls ? metric.total / metric.calls : 0,
+            minMs: metric.calls ? metric.min : 0, maxMs: metric.max,
+            slowCalls: metric.slow,
+            details: readDetailAccumulator(metric.detailAccumulator),
+            detailSamples: metric.detailCalls
+          }
         });
       }
       rows.sort((a, b) => b.totalMs - a.totalMs);
@@ -182,6 +271,13 @@
         renderFps, averageRenderFrameMs, maxRenderFrameMs,
         slowRenderFrames, renderSamples: renderedIntervals.length,
         longTasks: longTasks.length,
+        allTime: {
+          frames: { ...lifetime.frames, avgMs: lifetime.frames.count ? lifetime.frames.total / lifetime.frames.count : 0,
+            minMs: lifetime.frames.count ? lifetime.frames.min : 0 },
+          renders: { ...lifetime.renders, avgMs: lifetime.renders.count ? lifetime.renders.total / lifetime.renders.count : 0,
+            minMs: lifetime.renders.count ? lifetime.renders.min : 0 },
+          longTasks: { ...lifetime.longTasks }
+        },
         rows: rows.slice(0, MAX_ROWS),
         counters: Array.from(counters, ([name, entry]) => ({ name, value: entry.value, details: entry.details }))
           .sort((a, b) => b.value - a.value),
@@ -208,7 +304,12 @@
         "",
         "ОТРИСОВКА VIEWPORT",
         `FPS: ${format(snapshot.renderFps)} · средний интервал: ${format(snapshot.averageRenderFrameMs)} ms · максимум: ${format(snapshot.maxRenderFrameMs)} ms`,
-        `Кадры ≥33 ms: ${snapshot.slowRenderFrames} из ${snapshot.renderSamples} · Long tasks: ${snapshot.longTasks}`
+        `Кадры ≥33 ms: ${snapshot.slowRenderFrames} из ${snapshot.renderSamples} · Long tasks: ${snapshot.longTasks}`,
+        "",
+        "НАКОПИТЕЛЬНО С МОМЕНТА СБРОСА",
+        `Цикл мира: ${snapshot.allTime.frames.count} интервалов · avg ${format(snapshot.allTime.frames.avgMs)} ms · min ${format(snapshot.allTime.frames.minMs)} · max ${format(snapshot.allTime.frames.max)} · ≥33 ms: ${snapshot.allTime.frames.slow}`,
+        `Viewport: ${snapshot.allTime.renders.count} интервалов · avg ${format(snapshot.allTime.renders.avgMs)} ms · min ${format(snapshot.allTime.renders.minMs)} · max ${format(snapshot.allTime.renders.max)} · ≥33 ms: ${snapshot.allTime.renders.slow}`,
+        `Long tasks: ${snapshot.allTime.longTasks.count} · суммарно ${format(snapshot.allTime.longTasks.total)} ms · max ${format(snapshot.allTime.longTasks.max)} ms`
       ];
 
       if (snapshot.memory) {
@@ -222,7 +323,8 @@
       } else {
         for (const row of rows) {
           lines.push(
-            `• ${row.name}: Σ ${format(row.totalMs)} ms · avg ${format(row.avgMs)} · max ${format(row.maxMs)} · ${row.calls} выз. · медленных ${row.slowCalls}`
+            `• ${row.name}: Σ ${format(row.totalMs)} ms · avg ${format(row.avgMs)} · max ${format(row.maxMs)} · ${row.calls} выз. · медленных ${row.slowCalls}`,
+            `  накопительно: Σ ${format(row.allTime.totalMs)} ms · avg ${format(row.allTime.avgMs)} · min ${format(row.allTime.minMs)} · max ${format(row.allTime.maxMs)} · ${row.allTime.calls} выз. · медленных ${row.allTime.slowCalls}`
           );
         }
       }
@@ -241,7 +343,9 @@
         lines.push("", "ДИАГНОСТИКА ТЕНЕЙ И ПРЕПЯТСТВИЙ");
         for (const row of diagnosticRows) {
           const details = JSON.stringify(row.details);
-          lines.push(`• ${row.name}: ${details.length > 420 ? details.slice(0, 417) + "..." : details}`);
+          const allTimeDetails = JSON.stringify(row.allTime.details);
+          lines.push(`• ${row.name}: окно ${details.length > 420 ? details.slice(0, 417) + "..." : details}`);
+          lines.push(`  накопительно (${row.allTime.detailSamples} выз.): ${allTimeDetails.length > 420 ? allTimeDetails.slice(0, 417) + "..." : allTimeDetails}`);
         }
       }
 
@@ -356,6 +460,9 @@
             observer = new root.PerformanceObserver(list => {
               for (const entry of list.getEntries()) {
                 longTasks.push({ at: now(), duration: entry.duration });
+                lifetime.longTasks.count += 1;
+                lifetime.longTasks.total += entry.duration;
+                lifetime.longTasks.max = Math.max(lifetime.longTasks.max, entry.duration);
               }
               prune();
             });
@@ -402,6 +509,10 @@
       renderIntervals = [];
       lastRenderAt = 0;
       longTasks = [];
+      lifetime.frames = { count: 0, total: 0, min: Infinity, max: 0, slow: 0 };
+      lifetime.renders = { count: 0, total: 0, min: Infinity, max: 0, slow: 0 };
+      lifetime.longTasks = { count: 0, total: 0, max: 0 };
+      detailCategorySequence = 0;
       lastFrameAt = 0;
       renderPanel();
     }

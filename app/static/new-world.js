@@ -410,7 +410,7 @@
   let groundTerrainManager = null;
   const groundChunkCache = window.KnowcraftTileWorld?.GroundChunkCache?.create({
     tileSize: TILE_SIZE,
-    chunkTiles: 32,
+    chunkTiles: 16,
     pixelBudget: 8000000,
     groundColor: GROUND_COLOR,
     createCanvas: () => document.createElement("canvas"),
@@ -439,7 +439,7 @@
   }
   groundTerrainManager = groundTerrainApi.create({
     tileSize: TILE_SIZE,
-    chunkTiles: 32,
+    chunkTiles: 16,
     getTileWorld: () => tileWorld,
     tileIdFor,
     crystalIdFor,

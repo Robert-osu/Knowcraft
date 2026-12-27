@@ -928,6 +928,10 @@
       assistantCloseButton.setAttribute("aria-label", "Закрыть диалог с помощником");
       assistantCloseButton.title = "Закрыть диалог";
       assistantCloseButton.addEventListener("click", () => {
+        // Closing the dialogue is an explicit stop command for both playback
+        // and any synthesis request that is still in flight.
+        window.KnowcraftTTS?.stop?.();
+        assistantGreetingPendingSpeech = false;
         setAssistantDialogVisible(false);
         assistantPresentation?.stop();
         if (assistantThoughtPollTimer) window.clearInterval(assistantThoughtPollTimer);

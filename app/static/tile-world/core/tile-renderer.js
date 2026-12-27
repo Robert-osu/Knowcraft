@@ -165,6 +165,7 @@
 
     function render(context, map, registry, viewport) {
       if (!context || !map || !registry) throw new TypeError("Canvas context, tile map and registry are required");
+      const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
       const profileStartedAt = clock();
       const profiler = window.KnowcraftWorldProfiler;
       const view = viewport || {};
@@ -249,7 +250,6 @@
         mapSceneCaches.delete(cacheKey);
         mapSceneCaches.set(cacheKey, scene);
       }
-      const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
       const renderStats = {
         cacheHit: Boolean(scene),
         shadowCacheHit: false,

@@ -22,7 +22,14 @@
       console.info("[Knowcraft action-trace] response-plan-start", { intent: intent ? { id: intent.id || null, action: intent.action || null, predicate: intent.predicate || null, execution: intent.execution || null } : null, outcome: outcome || null, context: { requestId: context?.requestId ?? null, compoundPart: Boolean(context?.compoundPart), sequenceId: context?.sequenceId || null } });
       const plan = assistant.responsePlanner?.planActionOutcome?.(intent, outcome, context) || null;
       console.info("[Knowcraft action-trace] response-plan-result", { available: Boolean(assistant.responsePlanner?.planActionOutcome), plan: plan ? { decision: plan.decision || null, act: plan.act || null, action: plan.action || null, communicativePlan: plan.communicativePlan || null, responseContract: plan.communicativeResponseContract || null } : null });
-      updateDiagnostic({ actionDebugTrace: { plan: { decision: plan?.decision || null, act: plan?.act || null, action: plan?.action || null } } });
+      const proposition = plan?.communicativePlan?.content?.proposition || null;
+      updateDiagnostic({ actionDebugTrace: { plan: {
+        decision: plan?.decision || null, act: plan?.act || null, action: plan?.action || null,
+        responseAct: plan?.communicativePlan?.responseAct || null,
+        verb: proposition?.verb?.lemma || null,
+        object: proposition?.object?.name || proposition?.complements?.[0]?.value?.name || null,
+        features: proposition?.features || null
+      } } });
       updateDiagnostic({
         actionResponseTrace: {
           phase: "planned",

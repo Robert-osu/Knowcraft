@@ -13,8 +13,7 @@
     const lighting = root?.KnowcraftTileWorld?.Lighting;
     if (!lighting) throw new Error("Lighting config must load before shadow renderer");
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
-    // Reusable viewport surfaces for the normal and compatibility routes.
-    let shadowOutputViewportCanvas = null;
+    // Reusable compatibility surface for the legacy non-batched route.
     let shadowCompositeBatchCanvas = null;
 
       function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
@@ -663,91 +662,45 @@
         stats.chunkCandidates = chunkCandidates;
         stats.outputEntryReferences = outputEntryReferences;
         const chunkDrawStartedAt = clock();
-        // Rasterize each visible output chunk once into a viewport surface.
-        // The completed pixels are then copied identically to the world and
-        // character-shadow mask, avoiding a separate chunk blit for each target.
-        const pixelWidth = Math.max(1, Math.ceil(width));
-        const pixelHeight = Math.max(1, Math.ceil(height));
-        let viewportCanvas = shadowOutputViewportCanvas;
-        if (!viewportCanvas) {
-          try { viewportCanvas = createShadowCanvas(pixelWidth, pixelHeight); } catch (_) { viewportCanvas = null; }
-          shadowOutputViewportCanvas = viewportCanvas;
-        }
-        const prepareFallbackEntries = () => {
-          for (const item of visible) {
-            if (item.cached === false) { item.canvas.width = 0; item.canvas.height = 0; }
+        // Draw cached output chunks directly into both targets. The output
+        // chunks are non-overlapping 16-tile surfaces, so a viewport-sized
+        // intermediate canvas would add a full-frame clear and two full-frame
+        // copies without changing painter order or the resulting pixels.
+        const drawTarget = (target, targetStartedAt) => {
+          target.save();
+          target.globalAlpha = 1;
+          for (const bitmap of visible) {
+            const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
+            const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
+            const drawWidth = chunkSize * tileWidth;
+            const drawHeight = chunkSize * tileHeight;
+            const visibleLeft = Math.max(0, screenX);
+            const visibleTop = Math.max(0, screenY);
+            const visibleRight = Math.min(width, screenX + drawWidth);
+            const visibleBottom = Math.min(height, screenY + drawHeight);
+            const visibleWidth = visibleRight - visibleLeft;
+            const visibleHeight = visibleBottom - visibleTop;
+            if (visibleWidth <= 0 || visibleHeight <= 0) continue;
+            const sourceX = (visibleLeft - screenX) * bitmap.canvas.width / drawWidth;
+            const sourceY = (visibleTop - screenY) * bitmap.canvas.height / drawHeight;
+            const sourceWidth = visibleWidth * bitmap.canvas.width / drawWidth;
+            const sourceHeight = visibleHeight * bitmap.canvas.height / drawHeight;
+            target.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
+              visibleLeft, visibleTop, visibleWidth, visibleHeight);
           }
-          visible.length = 0;
-          const fallbackEntries = scene.shadowOutputFallbackScratch ||
-            (scene.shadowOutputFallbackScratch = []);
-          fallbackEntries.length = 0;
-          const seenEntries = new Set();
-          for (let fallbackY = top; fallbackY <= bottom; fallbackY += 1) {
-            for (let fallbackX = left; fallbackX <= right; fallbackX += 1) {
-              const fallbackChunk = index.get(fallbackX + ":" + fallbackY);
-              if (!fallbackChunk) continue;
-              for (const entry of fallbackChunk.entries) {
-                if (seenEntries.has(entry)) continue;
-                seenEntries.add(entry);
-                fallbackEntries.push(entry);
-              }
-            }
-          }
-          fallbackEntries.sort((a, b) =>
-            a.clusterIndex - b.clusterIndex || a.chunkY - b.chunkY || a.chunkX - b.chunkX
-          );
+          target.restore();
+          return clock() - targetStartedAt;
         };
-        if (!viewportCanvas) {
-          prepareFallbackEntries();
-          return false;
-        }
-        if (viewportCanvas.width !== pixelWidth) viewportCanvas.width = pixelWidth;
-        if (viewportCanvas.height !== pixelHeight) viewportCanvas.height = pixelHeight;
-        const viewportContext = viewportCanvas.getContext("2d");
-        if (!viewportContext) {
-          prepareFallbackEntries();
-          return false;
-        }
-        viewportContext.setTransform(1, 0, 0, 1, 0, 0);
-        viewportContext.globalAlpha = 1;
-        viewportContext.globalCompositeOperation = "source-over";
-        viewportContext.clearRect(0, 0, pixelWidth, pixelHeight);
-        for (const bitmap of visible) {
-          const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
-          const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
-          const drawWidth = chunkSize * tileWidth;
-          const drawHeight = chunkSize * tileHeight;
-          const visibleLeft = Math.max(0, screenX);
-          const visibleTop = Math.max(0, screenY);
-          const visibleRight = Math.min(width, screenX + drawWidth);
-          const visibleBottom = Math.min(height, screenY + drawHeight);
-          const visibleWidth = visibleRight - visibleLeft;
-          const visibleHeight = visibleBottom - visibleTop;
-          if (visibleWidth <= 0 || visibleHeight <= 0) continue;
-          const sourceX = (visibleLeft - screenX) * bitmap.canvas.width / drawWidth;
-          const sourceY = (visibleTop - screenY) * bitmap.canvas.height / drawHeight;
-          const sourceWidth = visibleWidth * bitmap.canvas.width / drawWidth;
-          const sourceHeight = visibleHeight * bitmap.canvas.height / drawHeight;
-          viewportContext.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
-            visibleLeft, visibleTop, visibleWidth, visibleHeight);
-          stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + 1;
-        }
-        stats.chunkViewportBuildMs = clock() - chunkDrawStartedAt;
         const worldDrawStartedAt = clock();
-        context.save();
-        context.globalAlpha = 1;
-        context.drawImage(viewportCanvas, 0, 0, width, height);
-        context.restore();
-        stats.chunkWorldDrawMs = (stats.chunkWorldDrawMs || 0) + clock() - worldDrawStartedAt;
+        stats.chunkWorldDrawMs = (stats.chunkWorldDrawMs || 0) +
+          drawTarget(context, worldDrawStartedAt);
         const maskDrawStartedAt = clock();
-        maskContext.save();
-        maskContext.globalAlpha = 1;
-        maskContext.drawImage(viewportCanvas, 0, 0, width, height);
-        maskContext.restore();
-        stats.chunkMaskDrawMs = (stats.chunkMaskDrawMs || 0) + clock() - maskDrawStartedAt;
-        stats.drawCalls += visible.length + 2;
-        stats.targetPasses += visible.length + 2;
-        stats.chunkDrawMs = (stats.chunkDrawMs || 0) + clock() - chunkDrawStartedAt;
+        stats.chunkMaskDrawMs = (stats.chunkMaskDrawMs || 0) +
+          drawTarget(maskContext, maskDrawStartedAt);
+        stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + visible.length;
+        stats.drawCalls += visible.length * 2;
+        stats.targetPasses += visible.length * 2;
+        stats.chunkDirectDrawMs = (stats.chunkDirectDrawMs || 0) + clock() - chunkDrawStartedAt;
         // All visible chunks have now been drawn. Retain them only afterwards,
         // so LRU eviction cannot invalidate a canvas still needed this frame.
         const chunkRetainStartedAt = clock();
@@ -873,8 +826,12 @@
                 chunksDrawn: drawStats.outputChunksDrawn || 0,
                 drawCalls: drawStats.drawCalls
               });
-            profiler?.record("render.shadow-output-viewport-build",
-              drawStats.chunkViewportBuildMs || 0, { chunksDrawn: drawStats.outputChunksDrawn || 0 });
+            profiler?.record("render.shadow-output-direct-draw",
+              drawStats.chunkDirectDrawMs || 0, {
+                chunksDrawn: drawStats.outputChunksDrawn || 0,
+                worldDrawMs: drawStats.chunkWorldDrawMs || 0,
+                maskDrawMs: drawStats.chunkMaskDrawMs || 0
+              });
             profiler?.record("render.shadow-output-world-draw",
               drawStats.chunkWorldDrawMs || 0, { chunksDrawn: drawStats.outputChunksDrawn || 0 });
             profiler?.record("render.shadow-output-mask-draw",

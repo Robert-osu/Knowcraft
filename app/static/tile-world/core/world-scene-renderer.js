@@ -9,7 +9,7 @@
     if (!renderQueueApi || !depthResolverApi) {
       throw new Error("Depth resolver and render command queue must load before the world scene renderer");
     }
-    const renderQueue = renderQueueApi.create({ depthResolver: depthResolverApi.create() });
+    const profiler = window.KnowcraftWorldProfiler;\n    const renderQueue = renderQueueApi.create({ depthResolver: depthResolverApi.create(), profiler });
 
     function ensureCanvas(canvas, width, height) {
       const pixelWidth = Math.max(1, Math.ceil(width));
@@ -144,6 +144,7 @@
       // surface at the player's feet, but remains underneath the robot sprite.
       renderQueue.push({
         id: "character-trail:player",
+        profileName: "render.command.trail",
         depth: player.y + (Number(state.tileSize) || 32) / 2 - 0.1,
         renderOrder: -5,
         draw: target => {
@@ -225,6 +226,8 @@
 
         renderQueue.push({
           id: "character:" + record.id,
+          profileName: "render.command.character",
+          profileDetails: { role: record.role || "unknown" },
           depth: state.depthResolver?.getDepth
             ? state.depthResolver.getDepth(record)
             : actor.y + (Number(record.depthOffset) || 0),

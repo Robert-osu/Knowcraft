@@ -63,17 +63,27 @@
     }
 
     function drawChunkRegion(bufferContext, region, bufferWorldLeft, bufferWorldTop, scale) {
+      const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+      const startedAt = clock();
       const firstChunkX = Math.floor(region.x / chunkSize);
       const firstChunkY = Math.floor(region.y / chunkSize);
       const lastChunkX = Math.floor((region.x + region.width - 0.001) / chunkSize);
       const lastChunkY = Math.floor((region.y + region.height - 0.001) / chunkSize);
+      let chunksRequested = 0;
+      let chunksDrawn = 0;
+      let cacheLookupMs = 0;
+      let drawImageMs = 0;
 
       for (let chunkY = firstChunkY; chunkY <= lastChunkY; chunkY += 1) {
         for (let chunkX = firstChunkX; chunkX <= lastChunkX; chunkX += 1) {
+          chunksRequested += 1;
+          const lookupStartedAt = clock();
           const chunkCanvas = cache.get(chunkX, chunkY, scale);
+          cacheLookupMs += clock() - lookupStartedAt;
           if (!chunkCanvas) continue;
           // Extend opaque edges by one physical pixel to avoid fractional-scale hairline gaps.
           const bleed = 1 / scale;
+          const drawStartedAt = clock();
           bufferContext.drawImage(
             chunkCanvas,
             chunkX * chunkSize - bufferWorldLeft - bleed,
@@ -81,8 +91,22 @@
             chunkSize + bleed * 2,
             chunkSize + bleed * 2
           );
+          drawImageMs += clock() - drawStartedAt;
+          chunksDrawn += 1;
         }
       }
+      const profiler = window.KnowcraftWorldProfiler;
+      profiler?.record("render.ground-chunk-region", clock() - startedAt, {
+        chunksRequested, chunksDrawn, regionWidth: region.width, regionHeight: region.height
+      });
+      profiler?.record("render.ground-chunk-cache-lookup", cacheLookupMs, {
+        chunksRequested, chunksDrawn
+      });
+      profiler?.record("render.ground-chunk-blit", drawImageMs, {
+        chunksDrawn
+      });
+      profiler?.gauge("render.ground-region-chunks-requested", chunksRequested);
+      profiler?.gauge("render.ground-region-chunks-drawn", chunksDrawn);
     }
 
     function invalidateChunk(tileX, tileY) {

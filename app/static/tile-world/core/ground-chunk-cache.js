@@ -41,11 +41,14 @@
       const key = chunkX + "," + chunkY + ":" + scale.toFixed(3);
       const cached = cache.get(key);
       if (cached) {
+        root.KnowcraftWorldProfiler?.count("cache.ground-hit");
         cache.delete(key);
         cache.set(key, cached);
         return cached.canvas;
       }
 
+      root.KnowcraftWorldProfiler?.count("cache.ground-miss");
+      const renderStartedAt = root.performance?.now?.() ?? Date.now();
       const worldLeft = chunkX * chunkSize;
       const worldTop = chunkY * chunkSize;
       const canvas = createCanvas();
@@ -58,8 +61,12 @@
       context.fillStyle = config.groundColor || "#5b3b28";
       context.fillRect(0, 0, chunkSize, chunkSize);
       renderChunk(context, worldLeft, worldTop, chunkSize);
+      root.KnowcraftWorldProfiler?.record("cache.ground-rebuild", (root.performance?.now?.() ?? Date.now()) - renderStartedAt, {
+        chunkX, chunkY, pixelWidth: canvas.width, pixelHeight: canvas.height
+      });
 
       const pixels = canvas.width * canvas.height;
+      root.KnowcraftWorldProfiler?.count("cache.ground-allocated-pixels", pixels);
       // A chunk larger than the budget is returned for this draw but not cached.
       if (pixels <= pixelBudget) {
         cache.set(key, { canvas });

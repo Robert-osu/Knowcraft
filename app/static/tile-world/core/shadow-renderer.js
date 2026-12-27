@@ -470,6 +470,29 @@
         }
       }
 
+      function drawShadowPathBatchFallback(target, entry, tileWidth, tileHeight,
+        zoom, worldX, worldY, offsetX, offsetY, direction, stats) {
+        if (!target || !entry || entry.elevation <= 0) return false;
+        const elevation = entry.elevation;
+        target.save();
+        target.scale(tileWidth, tileHeight);
+        target.translate(
+          (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + 8 * tileWidth * 0.17)) / tileWidth,
+          (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + 8 * tileHeight * 0.17)) / tileHeight
+        );
+        target.fillStyle = "#171a20";
+        for (let step = 8; step >= 1; step -= 1) {
+          target.globalAlpha = 0.025 + (9 - step) * 0.012;
+          target.fill(entry.path);
+          stats.drawCalls += 1;
+          if (step > 1) target.translate(-direction.x * 0.17, -direction.y * 0.17);
+        }
+        target.restore();
+        stats.targetPasses += 1;
+        stats.directFallbackEntries = (stats.directFallbackEntries || 0) + 1;
+        return true;
+      }
+
       function drawVisibleShadowChunks(context, frontContext, scene, clusters,
         tileWidth, tileHeight, zoom, worldX, worldY, width, height, offsetX, offsetY, splitDepth, shadowMaskContext) {
         const chunkSize = 16;
@@ -563,21 +586,35 @@
                   batchContext.globalCompositeOperation = "source-over";
                   batchContext.clearRect(0, 0, pixelWidth, pixelHeight);
                   let hasBatchedShadows = false;
+                  const shadowDirection = lighting.getShadowDirection();
                   for (const entry of scratch) {
                     if (!entry || entry.elevation <= 0) continue;
                     const silhouette = entry.shadowSilhouette;
-                    if (!silhouette?.canvas || silhouette.canvas.width <= 0 || silhouette.canvas.height <= 0) continue;
-                    const composite = getShadowComposite(scene, entry, silhouette,
-                      tileWidth, tileHeight, zoom, null, null, lighting.getShadowDirection(), drawStats);
-                    if (!composite?.back) continue;
-                    const worldScreenX = (entry.minX * (tileWidth / zoom) - worldX) * zoom + offsetX;
-                    const worldScreenY = (entry.rowY * (tileHeight / zoom) - worldY) * zoom + offsetY;
-                    batchContext.drawImage(composite.back,
-                      worldScreenX + composite.minOffsetX * zoom,
-                      worldScreenY + composite.minOffsetY * zoom,
-                      composite.drawWidth, composite.drawHeight);
-                    drawStats.drawCalls += 1;
-                    drawStats.targetPasses += 1;
+                    const hasSilhouette = silhouette?.canvas &&
+                      silhouette.canvas.width > 0 && silhouette.canvas.height > 0;
+                    const composite = hasSilhouette
+                      ? getShadowComposite(scene, entry, silhouette,
+                        tileWidth, tileHeight, zoom, null, null, shadowDirection, drawStats)
+                      : null;
+                    if (composite?.back?.width > 0 && composite.back.height > 0) {
+                      const worldScreenX = (entry.minX * (tileWidth / zoom) - worldX) * zoom + offsetX;
+                      const worldScreenY = (entry.rowY * (tileHeight / zoom) - worldY) * zoom + offsetY;
+                      batchContext.save();
+                      batchContext.globalAlpha = 1;
+                      batchContext.drawImage(composite.back,
+                        worldScreenX + composite.minOffsetX * zoom,
+                        worldScreenY + composite.minOffsetY * zoom,
+                        composite.drawWidth, composite.drawHeight);
+                      batchContext.restore();
+                      drawStats.drawCalls += 1;
+                      drawStats.targetPasses += 1;
+                    } else {
+                      // Keep the entry in painter order when its silhouette or
+                      // cached composite cannot be allocated or retained.
+                      drawShadowPathBatchFallback(batchContext, entry,
+                        tileWidth, tileHeight, zoom, worldX, worldY,
+                        offsetX, offsetY, shadowDirection, drawStats);
+                    }
                     hasBatchedShadows = true;
                   }
                   if (hasBatchedShadows) {

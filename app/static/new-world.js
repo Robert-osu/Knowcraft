@@ -945,14 +945,17 @@
     onScanStart: requestScanStart,
     onScanEnd: requestScanEnd,
     onPlayerInput: detail => {
-      if (detail?.type === "movement") {
-        pendingCenteredAction = null;
-        scanRequested = false;
-      }
+      // Every new manual action supersedes pending centered actions and scans,
+      // not only movement. The selected action is scheduled immediately after
+      // this callback returns.
+      pendingCenteredAction = null;
+      scanRequested = false;
       worldAgent.interruptForPlayerInput(detail);
     },
     onReset: detail => {
       pressedKeys.clear();
+      pendingCenteredAction = null;
+      scanRequested = false;
       settling = false;
       collisionReturn = null;
       if (!detail?.preserveMining) miningController.stopImmediately();

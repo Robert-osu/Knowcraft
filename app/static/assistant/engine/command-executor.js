@@ -148,6 +148,25 @@
       }
       return responsePlan;
     }
+    async function finishCompletedGoalPlan(context, task, outcome) {
+      const sequenceHasNextStep = Number.isInteger(context.sequenceIndex)
+        && Number.isInteger(context.sequenceLength)
+        && context.sequenceIndex < context.sequenceLength - 1;
+      const planId = context.goalPlanId || null;
+      if (sequenceHasNextStep || !planId
+        || root.conversationMemory?.getGoalPlan?.()?.id !== planId) return;
+      try {
+        await root.conversationMemory.finishGoalPlan("completed", {
+          task_id: task.taskId,
+          action: task.action,
+          result: outcome.result || outcome,
+          verification: { status: "verified", method: "executor-success-result" }
+        });
+      } catch (error) {
+        console.warn("[Knowcraft goal plan] Action completed but its plan could not be finalized:", error);
+      }
+    }
+
     function throwIfTaskAlreadyFailed(gameAgent, task) {
       const status = gameAgent.getStatus?.() || {};
       const failure = status.lastError;
@@ -179,6 +198,7 @@
           const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
           if (!outcome.accepted) return outcome;
           await sendActionResponse(context, { ...outcome, command });
+          await finishCompletedGoalPlan(context, task, outcome);
           return outcome;
         }
 
@@ -193,16 +213,10 @@
           if (!isCurrent(currentRequest)) return { accepted: false, reason: "stale-request" };
           const task = trackTask(gameAgent.submitTask(command.action, command.args || {}),
             command.action, currentRequest, { ...context, awaitingResult: true });
-          let outcome = { accepted: true, completed: false, task };
-          if (context.compoundPart) {
-            outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
-            if (!outcome.accepted) return outcome;
-          }
+          const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
+          if (!outcome.accepted) return outcome;
           await sendActionResponse(context, { ...outcome, command });
-          if (!context.compoundPart) {
-            throwIfTaskAlreadyFailed(gameAgent, task);
-            finishAcknowledgement(task);
-          }
+          await finishCompletedGoalPlan(context, task, outcome);
           return outcome;
         }
 
@@ -226,14 +240,13 @@
               });
               activeTaskTypes = requestedTypes;
             }
-            const outcome = { accepted: true, alreadyActive: true,
-              task: { taskId: existingTaskId }, command };
-            if (context.compoundPart && existingTaskId) {
-              const completed = await waitForTaskOutcome(gameAgent, { taskId: existingTaskId, action: "mine" }, currentRequest, isCurrent);
-              await sendActionResponse(context, { ...completed, alreadyActive: true, command });
-              return { ...completed, alreadyActive: true, command };
-            }
+            if (!existingTaskId) throw new Error("Не удалось определить идентификатор уже выполняемой добычи.");
+            const existingTask = { taskId: existingTaskId, action: "mine" };
+            const completed = await waitForTaskOutcome(gameAgent, existingTask, currentRequest, isCurrent);
+            if (!completed.accepted) return completed;
+            const outcome = { ...completed, alreadyActive: true, command };
             await sendActionResponse(context, outcome);
+            await finishCompletedGoalPlan(context, existingTask, outcome);
             return outcome;
           }
           await cancel(gameAgent);
@@ -245,16 +258,12 @@
           const activeTask = latestRuntimeStatus?.activeTask || null;
           const started = Boolean(activeTask && task?.taskId
             && (activeTask.taskId === task.taskId || activeTask.id === task.taskId));
-          const outcome = { accepted: true, completed: false, started, task, command };
-          if (context.compoundPart) {
-            const completed = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
-            await sendActionResponse(context, { ...completed, command });
-            return { ...completed, command };
-          }
-          await sendActionResponse(context, outcome);
-          throwIfTaskAlreadyFailed(gameAgent, task);
-          finishAcknowledgement(task);
-          return outcome;
+          const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
+          if (!outcome.accepted) return outcome;
+          const completed = { ...outcome, started, command };
+          await sendActionResponse(context, completed);
+          await finishCompletedGoalPlan(context, task, completed);
+          return completed;
         }
         return { accepted: false, reason: "unsupported-game-action" };
       } catch (error) {
@@ -292,27 +301,12 @@
           if (shouldRespond) respond("Не удалось " + label + ": " + resultFailure);
           return;
         }
-        const sequenceHasNextStep = Number.isInteger(activeTaskSequenceIndex)
-          && Number.isInteger(activeTaskSequenceLength)
-          && activeTaskSequenceIndex < activeTaskSequenceLength - 1;
-        if (!sequenceHasNextStep && activeTaskGoalPlanId
-          && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
-          root.conversationMemory.finishGoalPlan("completed", {
-            task_id: activeTaskId, action: activeTaskAction,
-            result: result.result || result, verification: { status: "verified", method: "executor-success-result" }
-          }).catch(error => console.warn("[Knowcraft goal plan] Could not complete goal plan:", error));
-        }
         clearActiveTask();
         return;
       }
       const failure = status.lastError;
       if (failure?.taskId === activeTaskId) {
         const message = failure.message || "Task failed";
-        if (activeTaskGoalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === activeTaskGoalPlanId) {
-          root.conversationMemory.finishGoalPlan("failed", {
-            task_id: activeTaskId, action: activeTaskAction, error: message
-          }).catch(error => console.warn("[Knowcraft goal plan] Could not fail goal plan:", error));
-        }
         const shouldRespond = !activeTaskAwaitingResult
           && (typeof activeTaskIsCurrentRequest !== "function" || activeTaskIsCurrentRequest(activeTaskRequest));
         const label = activeTaskAction === "move_to" || activeTaskAction === "go_to_location"

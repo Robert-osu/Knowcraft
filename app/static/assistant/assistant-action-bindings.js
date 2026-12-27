@@ -10,10 +10,32 @@
       updateDiagnostic,
       onInterrupted(detail = {}) {
         const playerInput = detail.reason === "player_input";
-        if (playerInput) turnController.invalidate();
+        if (playerInput) {
+          const action = detail.action || null;
+          const text = action === "mine"
+            ? "Остановила добычу по твоему вводу."
+            : action === "move_to" || action === "go_to_location"
+              ? "Остановила движение по твоему вводу."
+              : "Остановила текущее действие по твоему вводу.";
+          // Deliver the interruption notice before invalidating the old turn.
+          // Player control still cancels the task immediately; this is only a
+          // short acknowledgement and must not resume or replace the action.
+          respond(text, { act: "action-interrupted", topic: "gameplay" });
+          updateDiagnostic({
+            stage: "action-interruption-response-delivered",
+            interruptionReason: detail.reason,
+            interruptedAction: action,
+            taskId: detail.task_id || null,
+            responseDecision: "confirmed-player-interruption",
+            responseText: text
+          });
+          turnController.invalidate();
+          return;
+        }
         updateDiagnostic({
-          stage: playerInput ? "action-interrupted-by-player" : "action-cancelled",
+          stage: "action-cancelled",
           interruptionReason: detail.reason || "unknown",
+          interruptedAction: detail.action || null,
           responseDecision: "no-realization"
         });
       }

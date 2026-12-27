@@ -11,6 +11,9 @@
     const createViewport = options.createViewport;
     const resize = typeof options.resize === "function" ? options.resize : () => {};
     const isActive = typeof options.isActive === "function" ? options.isActive : () => true;
+    const isReady = typeof options.isReady === "function" ? options.isReady : () => true;
+    const onViewportReady = typeof options.onViewportReady === "function" ? options.onViewportReady : () => {};
+    const onViewportError = typeof options.onViewportError === "function" ? options.onViewportError : () => {};
     const isStandalone = Boolean(options.isStandalone);
     const zoomStorageKey = options.zoomStorageKey || "";
     const onClose = typeof options.onClose === "function" ? options.onClose : () => {};
@@ -1458,6 +1461,7 @@
     }
 
     function openZoom() {
+      if (!isReady()) return false;
       if (!overlay) createOverlay();
       setZoomed(true);
       if (!isStandalone) {
@@ -1470,13 +1474,31 @@
       if (window.AppModalManager) window.AppModalManager.open(overlay);
       document.body.classList.add("island-zoom-open");
 
-      resize();
+      try {
+        resize();
+      } catch (error) {
+        onViewportError(error);
+        return false;
+      }
       requestAnimationFrame(() => {
         if (!zoomed || !gameFrame?.isConnected) return;
-        resize();
-        requestAnimationFrame(() => {
-          if (zoomed && gameFrame?.isConnected) resize();
-        });
+        try {
+          resize();
+          requestAnimationFrame(() => {
+            if (!zoomed || !gameFrame?.isConnected) return;
+            try {
+              if (resize() === false) {
+                onViewportError(new Error("Не удалось отрисовать первый кадр игрового мира."));
+                return;
+              }
+              onViewportReady();
+            } catch (error) {
+              onViewportError(error);
+            }
+          });
+        } catch (error) {
+          onViewportError(error);
+        }
       });
       overlay.querySelector("button")?.focus();
     }
@@ -1553,9 +1575,9 @@
     }
 
     function restoreExpandedView() {
-      if (!shouldRestoreExpandedView() || !isActive() || zoomed) return;
+      if (!isReady() || !shouldRestoreExpandedView() || !isActive() || zoomed) return;
       requestAnimationFrame(() => {
-        if (shouldRestoreExpandedView() && isActive() && !zoomed) openZoom();
+        if (isReady() && shouldRestoreExpandedView() && isActive() && !zoomed) openZoom();
       });
     }
 

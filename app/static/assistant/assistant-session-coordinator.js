@@ -894,7 +894,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       embeddingSummary ? "Эмбеддинги: " + embeddingSummary : null,
       root.__lastKnowledgeIndexDiagnostics
         ? "Семантический индекс: " + JSON.stringify(root.__lastKnowledgeIndexDiagnostics) : null,
-      "Время ответа: "  + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
+      ...(latest.semanticCoreTimingsMs ? ["Этапы Semantic Core: " + Object.entries(latest.semanticCoreTimingsMs).map(([name, ms]) => name + "=" + ms + "мс").join(" → ")] : []),
+      "Время ответа: " + String(diagnosticStartedAt ? Math.round(((diagnosticCompletedAt || monotonicNow()) - diagnosticStartedAt) * 100) / 100 : latest.totalElapsedMs ?? "—") + " мс"
     ].filter(Boolean).join("\n");
   };
 

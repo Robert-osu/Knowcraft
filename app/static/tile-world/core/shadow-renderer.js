@@ -302,7 +302,6 @@
       function drawShadowPath(context, maskContext, entry,
         tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, stats) {
         if (!entry || entry.elevation <= 0) return;
-        const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
         const elevation = entry.elevation;
         const direction = lighting.getShadowDirection();
         const targets = maskContext && maskContext !== context ? [context, maskContext] : [context];
@@ -310,7 +309,6 @@
           if (!target) continue;
           stats.targetPasses += 1;
           for (let step = 8; step >= 1; step -= 1) {
-            const setupStartedAt = clock();
             target.save();
             target.scale(tileWidth, tileHeight);
             target.globalAlpha = 0.025 + (9 - step) * 0.012;
@@ -319,14 +317,9 @@
               (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
               (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
             );
-            stats.contextMs += clock() - setupStartedAt;
-            const fillStartedAt = clock();
             target.fill(entry.path);
-            stats.fillMs += clock() - fillStartedAt;
             stats.fillCalls += 1;
-            const restoreStartedAt = clock();
             target.restore();
-            stats.contextMs += clock() - restoreStartedAt;
           }
         }
       }
@@ -386,7 +379,7 @@
           profiler?.record("render.rock-shadow-path-sort", clock() - sortStartedAt, {
             visiblePathEntries: scratch.length
           });
-          const drawStats = { fillMs: 0, contextMs: 0, fillCalls: 0, targetPasses: 0 };
+          const drawStats = { fillCalls: 0, targetPasses: 0 };
           const compositeStartedAt = clock();
           for (const entry of scratch) {
             drawShadowPath(context, shadowMaskContext, entry,
@@ -395,12 +388,6 @@
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
             visiblePathEntries: scratch.length, fillCalls: drawStats.fillCalls,
             targetPasses: drawStats.targetPasses
-          });
-          profiler?.record("render.rock-shadow-path-fill", drawStats.fillMs, {
-            fillCalls: drawStats.fillCalls
-          });
-          profiler?.record("render.rock-shadow-path-context", drawStats.contextMs, {
-            fillCalls: drawStats.fillCalls, targetPasses: drawStats.targetPasses
           });
           profiler?.record("render.rock-shadow-path-draw", clock() - pathDrawStartedAt,
             { visiblePathEntries: scratch.length, pathChunks: pathChunks.size,

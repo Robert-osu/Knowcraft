@@ -314,7 +314,9 @@
           back: hasBackSteps ? backLayer.canvas : null,
           front: frontLayer?.canvas || null,
           minOffsetX,
-          minOffsetY
+          minOffsetY,
+          drawWidth: (entry.cellWidth * baseTileWidth + maxOffsetX - minOffsetX) * zoom,
+          drawHeight: (baseTileHeight + maxOffsetY - minOffsetY) * zoom
         };
         if (!bitmapCache.retain(scene, "shadowCompositeCache", cacheKey, composite)) {
           for (const layer of bitmaps) {
@@ -349,10 +351,12 @@
               const worldScreenY = (entry.rowY * baseTileHeight - worldY) * zoom + offsetY;
               const drawLayer = (target, canvas) => {
                 if (!target || !canvas || canvas.width <= 0 || canvas.height <= 0) return;
+                target.save();
                 target.drawImage(canvas,
                   worldScreenX + composite.minOffsetX * zoom,
                   worldScreenY + composite.minOffsetY * zoom,
-                  canvas.width * zoom, canvas.height * zoom);
+                  composite.drawWidth, composite.drawHeight);
+                target.restore();
                 stats.drawCalls += 1;
                 stats.targetPasses += 1;
               };

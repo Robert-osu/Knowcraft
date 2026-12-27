@@ -299,32 +299,50 @@
         return pathsByChunk;
       }
 
-      function drawShadowPath(context, maskContext, entry,
-        tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, stats) {
-        if (!entry || entry.elevation <= 0) return;
+      function drawShadowPathTarget(target, entry, tileWidth, tileHeight, zoom,
+        worldX, worldY, offsetX, offsetY, direction, splitDepth, targetIsFront, stats) {
+        if (!target) return;
         const elevation = entry.elevation;
-        const direction = lighting.getShadowDirection();
-        const targets = maskContext && maskContext !== context ? [context, maskContext] : [context];
-        for (const target of targets) {
-          if (!target) continue;
-          stats.targetPasses += 1;
-          // Keep the original eight fill operations and their compositing order,
-          // but retain the transform across the layer sequence. Each incremental
-          // translation moves exactly one shadow step toward the source.
-          target.save();
-          target.scale(tileWidth, tileHeight);
-          target.translate(
-            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + 8 * tileWidth * 0.17)) / tileWidth,
-            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + 8 * tileHeight * 0.17)) / tileHeight
-          );
-          target.fillStyle = "#171a20";
-          for (let step = 8; step >= 1; step -= 1) {
+        target.save();
+        target.scale(tileWidth, tileHeight);
+        target.translate(
+          (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + 8 * tileWidth * 0.17)) / tileWidth,
+          (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + 8 * tileHeight * 0.17)) / tileHeight
+        );
+        target.fillStyle = "#171a20";
+        for (let step = 8; step >= 1; step -= 1) {
+          const shadowDepth =
+            (entry.maxY * tileHeight / zoom + tileHeight / zoom * 0.43) * zoom +
+            direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17);
+          const stepIsFront = splitDepth !== null && shadowDepth > splitDepth;
+          if (splitDepth === null || stepIsFront === targetIsFront) {
             target.globalAlpha = 0.025 + (9 - step) * 0.012;
             target.fill(entry.path);
             stats.fillCalls += 1;
-            if (step > 1) target.translate(-direction.x * 0.17, -direction.y * 0.17);
           }
-          target.restore();
+          if (step > 1) target.translate(-direction.x * 0.17, -direction.y * 0.17);
+        }
+        target.restore();
+        stats.targetPasses += 1;
+      }
+
+      function drawShadowPath(context, frontContext, maskContext, entry,
+        tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, stats) {
+        if (!entry || entry.elevation <= 0) return;
+        const direction = lighting.getShadowDirection();
+        const hasSplitLayer = splitDepth !== null && frontContext && frontContext !== context;
+        drawShadowPathTarget(context, entry, tileWidth, tileHeight, zoom,
+          worldX, worldY, offsetX, offsetY, direction, splitDepth, false, stats);
+        if (hasSplitLayer) {
+          drawShadowPathTarget(frontContext, entry, tileWidth, tileHeight, zoom,
+            worldX, worldY, offsetX, offsetY, direction, splitDepth, true, stats);
+        }
+        // The mask is an independent occlusion surface: it must receive the
+        // complete shadow silhouette regardless of which visual depth layer
+        // receives each individual shadow step.
+        if (maskContext && maskContext !== context && maskContext !== frontContext) {
+          drawShadowPathTarget(maskContext, entry, tileWidth, tileHeight, zoom,
+            worldX, worldY, offsetX, offsetY, direction, null, false, stats);
         }
       }
 
@@ -386,8 +404,8 @@
           const drawStats = { fillCalls: 0, targetPasses: 0 };
           const compositeStartedAt = clock();
           for (const entry of scratch) {
-            drawShadowPath(context, shadowMaskContext, entry,
-              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, drawStats);
+            drawShadowPath(context, frontContext, shadowMaskContext, entry,
+              tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
           }
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
             visiblePathEntries: scratch.length, fillCalls: drawStats.fillCalls,

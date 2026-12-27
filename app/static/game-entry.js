@@ -45,7 +45,7 @@
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-2",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-profiler-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-action-trace-6-buffer-700",
-    "/static/tile-world/core/agent-mining.js?v=active-timeout-trace-3-buffer-700",
+    "/static/tile-world/core/agent-mining.js?v=exact-resource-identity-4",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-14-action-trace",
@@ -55,7 +55,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=ground-chunk-prefetch-1",
+    "/static/new-world.js?v=agent-mining-exact-anchor-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

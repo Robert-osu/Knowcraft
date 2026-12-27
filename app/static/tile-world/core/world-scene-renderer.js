@@ -9,7 +9,8 @@
     if (!renderQueueApi || !depthResolverApi) {
       throw new Error("Depth resolver and render command queue must load before the world scene renderer");
     }
-    const profiler = window.KnowcraftWorldProfiler;\n    const renderQueue = renderQueueApi.create({ depthResolver: depthResolverApi.create(), profiler });
+    const profiler = window.KnowcraftWorldProfiler;
+    const renderQueue = renderQueueApi.create({ depthResolver: depthResolverApi.create(), profiler });
 
     function ensureCanvas(canvas, width, height) {
       const pixelWidth = Math.max(1, Math.ceil(width));

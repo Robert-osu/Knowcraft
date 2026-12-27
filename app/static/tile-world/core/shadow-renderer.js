@@ -483,11 +483,26 @@
           }
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
             visiblePathEntries: scratch.length, drawCalls: drawStats.drawCalls,
-            targetPasses: drawStats.targetPasses
+            targetPasses: drawStats.targetPasses,
+            compositeCacheHits: drawStats.compositeCacheHits,
+            compositeCacheBuilds: drawStats.compositeCacheBuilds,
+            compositeBuildMs: drawStats.compositeBuildMs,
+            compositeCachePixels: drawStats.compositeCachePixels
           });
-          profiler?.record("render.rock-shadow-path-draw", clock() - pathDrawStartedAt,
-            { visiblePathEntries: scratch.length, pathChunks: pathChunks.size,
-              drawCalls: drawStats.drawCalls, targetPasses: drawStats.targetPasses });
+          profiler?.record("render.rock-shadow-path-draw", clock() - pathDrawStartedAt, {
+            mode: "Path2D",
+            visiblePathEntries: scratch.length,
+            pathChunks: pathChunks.size,
+            drawCalls: drawStats.drawCalls,
+            targetPasses: drawStats.targetPasses,
+            compositeCacheHits: drawStats.compositeCacheHits,
+            compositeCacheBuilds: drawStats.compositeCacheBuilds,
+            compositeBuildMs: drawStats.compositeBuildMs,
+            compositeCachePixels: drawStats.compositeCachePixels,
+            silhouetteCache: Boolean(silhouetteCache),
+            silhouetteBitmaps: silhouetteCache?.bitmaps?.length || 0,
+            silhouettePixels: silhouetteCache?.pixelCount || 0
+          });
           profiler?.gauge("render.visible-shadow-path-entries", scratch.length);
           profiler?.gauge("render.shadow-path-draw-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
@@ -498,7 +513,17 @@
             builds: drawStats.compositeCacheBuilds, hits: drawStats.compositeCacheHits
           });
           profiler?.gauge("render.shadow-path-chunks", pathChunks.size);
-          return;
+          return {
+            mode: "Path2D",
+            visiblePathEntries: scratch.length,
+            pathChunks: pathChunks.size,
+            drawCalls: drawStats.drawCalls,
+            targetPasses: drawStats.targetPasses,
+            compositeCacheHits: drawStats.compositeCacheHits,
+            compositeCacheBuilds: drawStats.compositeCacheBuilds,
+            compositeBuildMs: drawStats.compositeBuildMs,
+            compositeCachePixels: drawStats.compositeCachePixels
+          };
         }
 
         // Compatibility fallback for browsers without Path2D.
@@ -522,6 +547,9 @@
         frontGroups.length = 0;
         let behindPoolIndex = 0;
         let frontPoolIndex = 0;
+        let visibleCells = 0;
+        const fallbackStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+        const profiler = root?.KnowcraftWorldProfiler;
 
         for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
           for (let chunkX = left; chunkX <= right; chunkX += 1) {
@@ -532,6 +560,7 @@
                   cell.y < worldTopTile - 2 || cell.y > viewBottomTile + 2) continue;
               const cluster = clusters[cell.clusterIndex];
               if (!cluster) continue;
+              visibleCells += 1;
               const isFront = splitDepth !== null && cluster.depth > splitDepth;
               const target = isFront ? frontByCluster : behindByCluster;
               const groups = isFront ? frontGroups : behindGroups;
@@ -556,6 +585,16 @@
           drawRockClusterShadow(context, group, tileWidth, tileHeight,
             zoom, worldX, worldY, offsetX, offsetY, frontContext, splitDepth, shadowMaskContext);
         }
+        const fallbackDuration = (typeof performance !== "undefined" ? performance.now() : Date.now()) - fallbackStartedAt;
+        const fallbackStats = {
+          mode: "cell-fallback",
+          visibleCells,
+          behindGroups: behindGroups.length,
+          frontGroups: frontGroups.length,
+          visitedChunks: Math.max(0, right - left + 1) * Math.max(0, bottom - top + 1)
+        };
+        profiler?.record("render.rock-shadow-path-fallback", fallbackDuration, fallbackStats);
+        return fallbackStats;
       }
 
     return Object.freeze({

@@ -10,6 +10,9 @@
 
   function createRenderer(options) {
     const bitmapCache = options?.bitmapCache;
+    // Shadow output is soft, layered geometry; rasterize below native canvas
+    // resolution to reduce the pixel cost of copying each cached chunk twice.
+    const shadowOutputRasterScale = 0.75;
     const lighting = root?.KnowcraftTileWorld?.Lighting;
     if (!lighting) throw new Error("Lighting config must load before shadow renderer");
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
@@ -547,7 +550,7 @@
       function getShadowOutputChunk(scene, chunk, tileWidth, tileHeight, zoom,
         baseTileWidth, baseTileHeight, stats) {
         const cacheKey = [
-          "shadow-output-chunk-v1", lighting.sunAngleDegrees,
+          "shadow-output-chunk-v2", shadowOutputRasterScale, lighting.sunAngleDegrees,
           baseTileWidth.toFixed(3), baseTileHeight.toFixed(3),
           zoom.toFixed(3), chunk.x, chunk.y
         ].join(":");
@@ -566,8 +569,8 @@
         }
 
         const chunkSize = 16;
-        const pixelWidth = Math.max(1, Math.ceil(chunkSize * tileWidth));
-        const pixelHeight = Math.max(1, Math.ceil(chunkSize * tileHeight));
+        const pixelWidth = Math.max(1, Math.ceil(chunkSize * tileWidth * shadowOutputRasterScale));
+        const pixelHeight = Math.max(1, Math.ceil(chunkSize * tileHeight * shadowOutputRasterScale));
         if (pixelWidth * pixelHeight > 4000000) return null;
         let canvas = null;
         try { canvas = createShadowCanvas(pixelWidth, pixelHeight); } catch (_) { return null; }
@@ -582,7 +585,8 @@
         // Build the final chunk directly from retained Path2D geometry. This
         // avoids per-entry composite bitmaps and preserves painter order.
         for (const entry of chunk.entries) {
-          drawShadowPathBatchFallback(target, entry, tileWidth, tileHeight,
+          drawShadowPathBatchFallback(target, entry,
+            tileWidth * shadowOutputRasterScale, tileHeight * shadowOutputRasterScale,
             zoom, chunkWorldX, chunkWorldY, 0, 0, direction, stats, false);
         }
         const chunkEntry = {

@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-expanded-obstacle-report-1",
+    "/static/tile-world/core/world-profiler.js?v=world-profiler-render-vs-tick-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
@@ -22,7 +22,7 @@
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
     "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-path-profiler-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
-    "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-profiler-2",
+    "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-124-world-load-gate",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-profiler-1",

@@ -149,6 +149,19 @@
   let zoomed = false;
   let viewportLifecycle = null;
   let tileWorld = null;
+  let worldReady = false;
+  let resolveFirstViewportFrame;
+  let rejectFirstViewportFrame;
+  const firstViewportFrameReady = new Promise((resolve, reject) => {
+    resolveFirstViewportFrame = resolve;
+    rejectFirstViewportFrame = reject;
+  });
+
+  function reportWorldLoading(progress, label) {
+    window.dispatchEvent(new CustomEvent("knowcraft:world-loading-progress", {
+      detail: { progress, label }
+    }));
+  }
   // Changes only when a rock/crystal obstacle is mined or otherwise edited.
   let obstacleSceneRevision = 0;
   let lastObstacleRenderStats = null;
@@ -606,6 +619,7 @@
   }
 
   async function initializeTileWorld() {
+    reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
     const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-15-ready-promise");
@@ -614,6 +628,7 @@
       placements: [{ id: "headquarters", x: 10, y: 10 }],
       onReady: () => { if (tileWorld) resize(); }
     });
+    reportWorldLoading(34, "Загрузка текстур и спрайтов");
     const api = window.KnowcraftTileWorld;
     if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
       throw new Error("Tile World Core modules are not available");
@@ -632,13 +647,20 @@
       src,
       await loader.load(src + "?v=entity-textures-2")
     ])));
-    explorerImage = new Image();
-    explorerImage.onload = resize;
-    explorerImage.onerror = () => {
-      if (explorerImage.src.endsWith(DEFAULT_PLAYER_SPRITE)) return;
-      setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
-    };
     setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
+    await new Promise((resolve, reject) => {
+      if (explorerImage.complete) {
+        if (explorerImage.naturalWidth > 0) resolve();
+        else reject(new Error("Не удалось загрузить спрайт робота: " + DEFAULT_PLAYER_SPRITE));
+        return;
+      }
+      explorerImage.addEventListener("load", resolve, { once: true });
+      explorerImage.addEventListener("error", () => reject(
+        new Error("Не удалось загрузить спрайт робота: " + DEFAULT_PLAYER_SPRITE)
+      ), { once: true });
+    });
+    await buildingSystem.ready;
+    reportWorldLoading(58, "Создание игрового мира");
     const registry = api.TileRegistry.createRegistry();
     entityDefinitions.forEach(entity => {
       const source = entity.texture;
@@ -724,7 +746,7 @@
     } catch (_) { /* Storage may be unavailable. */ }
 
     triggerSpawnEffect();
-    resize();
+    reportWorldLoading(72, "Подготовка стартовой области");
   }
 
   function drawUI(width, height) {
@@ -779,13 +801,14 @@
 
   function resize() {
     if (zoomed && zoomViewport) {
-      zoomViewport.render();
+      const rendered = zoomViewport.render();
       resizeUI();
-      return;
+      return rendered;
     }
-    if (!activeViewport || !primaryRenderSurface) return;
-    viewportRenderer.render(primaryRenderSurface);
+    if (!activeViewport || !primaryRenderSurface) return false;
+    const rendered = viewportRenderer.render(primaryRenderSurface);
     resizeUI();
+    return rendered;
   }
 
   function isTypingTarget(target) {
@@ -1274,6 +1297,9 @@
   }
 
   viewportLifecycle = window.KnowcraftTileWorld?.WorldViewportLifecycle?.create({
+    isReady: () => worldReady,
+    onViewportReady: () => resolveFirstViewportFrame?.(),
+    onViewportError: error => rejectFirstViewportFrame?.(error),
     holder,
     canvas,
     uiCanvas,
@@ -1316,15 +1342,26 @@
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());
-  requestAnimationFrame(resize);
   performanceMonitor.start();
 
-  // The selected world may be restored asynchronously by the application.
-  // Try immediately, on world selection, and after the browser finishes restoring
-  // the page (deferred scripts and layout initializers may run in between).
-  viewportLifecycle.restoreExpandedView();
-
-  initializeTileWorld().catch(error => {
-    console.warn("[TileWorld] Could not load 2D world textures:", error);
-  });
+  // Do not expose the game viewport until required assets and world state are
+  // ready. The lifecycle then renders the full-screen scene behind the loader.
+  window.KnowcraftWorldReady = (async () => {
+    try {
+      await initializeTileWorld();
+      worldReady = true;
+      reportWorldLoading(78, "Построение видимой области");
+      viewportLifecycle.restoreExpandedView();
+      await firstViewportFrameReady;
+      reportWorldLoading(100, "Мир готов");
+      window.dispatchEvent(new Event("knowcraft:world-ready"));
+      return true;
+    } catch (error) {
+      console.error("[TileWorld] World initialization failed:", error);
+      window.dispatchEvent(new CustomEvent("knowcraft:world-loading-error", {
+        detail: { message: String(error?.message || error) }
+      }));
+      throw error;
+    }
+  })();
 })();

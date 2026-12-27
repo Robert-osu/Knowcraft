@@ -72,6 +72,11 @@
       assistantPresentation?.sync();
     }
 
+    function handleAssistantVisibilityChange() {
+      syncAssistantAnimation();
+      if (!document.hidden) scheduleInitialAssistantGreeting();
+    }
+
     function setAssistantAnimationEnabled(enabled) {
       assistantPresentation?.setAnimationEnabled(Boolean(enabled));
     }
@@ -998,10 +1003,7 @@
       initializeAssistantPresentation();
       document.addEventListener("pointerdown", handleAssistantFirstInteraction, { capture: true, passive: true });
       document.addEventListener("keydown", handleAssistantFirstInteraction, true);
-      document.addEventListener("visibilitychange", () => {
-        syncAssistantAnimation();
-        if (!document.hidden) scheduleInitialAssistantGreeting();
-      });
+      document.addEventListener("visibilitychange", handleAssistantVisibilityChange);
       window.addEventListener("knowcraft:assistant-message", handleAssistantMessage);
       window.addEventListener("knowcraft:assistant-thinking", handleAssistantThinking);
       window.addEventListener("knowcraft:assistant-ready", () => setAssistantInteractionReady(true));
@@ -1702,7 +1704,7 @@
       destroy() {
         document.removeEventListener("click", handleExpandClick, true);
         document.removeEventListener("keydown", handleEscape);
-        document.removeEventListener("visibilitychange", syncAssistantAnimation);
+        document.removeEventListener("visibilitychange", handleAssistantVisibilityChange);
         document.removeEventListener("pointerdown", handleAssistantFirstInteraction, true);
         document.removeEventListener("keydown", handleAssistantFirstInteraction, true);
         if (assistantGreetingTimer) window.clearTimeout(assistantGreetingTimer);

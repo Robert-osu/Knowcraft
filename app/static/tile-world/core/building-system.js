@@ -403,18 +403,24 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   function getInteractionAt(x, y) {
-    const building = at(x, y);
-    if (!building) return null;
-    const point = (building.definition.interactionPoints || []).find(item =>
-      item.x === x - building.x && item.y === y - building.y
-    );
-    return point ? {
-      buildingId: building.definition.id,
-      buildingName: building.definition.name,
-      x,
-      y,
-      prompt: point.prompt
-    } : null;
+    for (const building of instances) {
+      const point = (building.definition.interactionPoints || []).find(item => {
+        const pointX = building.x + item.x;
+        const pointY = building.y + item.y;
+        // Interaction is available on the entrance tile and the immediately
+        // adjacent walkable tiles, rather than requiring pixel-perfect footing.
+        return Math.abs(x - pointX) <= 1 && Math.abs(y - pointY) <= 1;
+      });
+      if (!point) continue;
+      return {
+        buildingId: building.definition.id,
+        buildingName: building.definition.name,
+        x: building.x + point.x,
+        y: building.y + point.y,
+        prompt: point.prompt
+      };
+    }
+    return null;
   }
 
   // Clearance is measured from the nearest tile of the building footprint.

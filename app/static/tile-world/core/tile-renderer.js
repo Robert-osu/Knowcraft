@@ -315,18 +315,31 @@
       const worldTopTile = worldY / map.tileHeight;
       const viewWidthTiles = width / tileWidth;
       const viewHeightTiles = height / tileHeight;
+      const queryStartedAt = clock();
       const visibleDrawables = scenePreparer.getVisibleDrawables(scene,
         worldLeftTile - 2, worldTopTile - 2,
         worldLeftTile + viewWidthTiles + 2, worldTopTile + viewHeightTiles + 2);
+      profiler?.record("render.drawable-query", clock() - queryStartedAt, {
+        visible: visibleDrawables.length, sceneItems: scene.drawables.length
+      });
+      let visibleProps = 0;
+      let visibleRockFragments = 0;
+      let visibleRockCells = 0;
+      let sideFaceMs = 0;
+      let rockTopMs = 0;
+      let propsMs = 0;
       for (const item of visibleDrawables) {
         const targetContext = depthSplit && item.depth > splitDepth ? frontContext : context;
         if (item.type === "prop") {
+          const propStartedAt = clock();
           const prop = item.prop;
           drawProp(targetContext, prop.definition,
             (prop.x * map.tileWidth - worldX) * zoom + offsetX,
             (prop.y * map.tileHeight - worldY) * zoom + offsetY,
             tileWidth, tileHeight, depthSplit?.shadowMaskContext || null,
             prop.x, prop.y);
+          propsMs += clock() - propStartedAt;
+          visibleProps += 1;
           continue;
         }
         const cluster = item.cluster;
@@ -334,16 +347,32 @@
           ? cluster.definition.getSourceRect()
           : { x: cluster.definition.sourceX || 0, y: cluster.definition.sourceY || 0,
               width: cluster.definition.width, height: cluster.definition.height };
+        const sideStartedAt = clock();
         rockSurfaceRenderer.drawRockSideFaces(context, frontContext, splitDepth, cluster.cells,
           cluster.definition, source, tileWidth, tileHeight, zoom, worldX, worldY,
           offsetX, offsetY, elevationAt, transformFor, width, height);
+        sideFaceMs += clock() - sideStartedAt;
+        const topStartedAt = clock();
         rockSurfaceRenderer.drawRockTop(targetContext, cluster.cells, cluster.definition, source,
           tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY);
+        rockTopMs += clock() - topStartedAt;
+        visibleRockFragments += 1;
+        visibleRockCells += cluster.cells.length;
       }
       renderStats.drawableMs = clock() - drawableStartedAt;
+      profiler?.record("render.rock-side-faces", sideFaceMs, { fragments: visibleRockFragments, cells: visibleRockCells });
+      profiler?.record("render.rock-top", rockTopMs, { fragments: visibleRockFragments, cells: visibleRockCells });
+      profiler?.record("render.props", propsMs, { visibleProps });
       profiler?.record("render.rocks-and-props", renderStats.drawableMs, { drawables: visibleDrawables.length, clusters: clusters.length });
-      profiler?.count("render.visible-drawables", visibleDrawables.length);
-      profiler?.count("render.visible-rock-clusters", clusters.length);
+      // Gauges describe the most recent obstacle pass; count() would accumulate
+      // these values across the profiler session and misrepresent visible load.
+      profiler?.gauge("render.visible-drawables", visibleDrawables.length);
+      profiler?.gauge("render.visible-rock-fragments", visibleRockFragments);
+      profiler?.gauge("render.visible-rock-cells", visibleRockCells);
+      profiler?.gauge("render.visible-props", visibleProps);
+      profiler?.gauge("render.scene-rock-clusters", clusters.length);
+      profiler?.gauge("render.scene-shadow-groups", shadowGroups.length);
+      profiler?.gauge("render.scene-drawables", drawables.length);
       if (frontContext !== context) frontContext.restore();
       context.restore();
       profiler?.record("render.tile-obstacles-total", clock() - profileStartedAt);

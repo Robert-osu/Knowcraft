@@ -1361,7 +1361,8 @@ function bindTaskPrompt(turn, act) {
           (turn.role === "user" ? "Пользователь: " : "Комплекс: ") + turn.text
           + (turn.interaction?.type === "ui-action"
             ? " [действие интерфейса: " + String(turn.interaction.action || "ui-action")
-              + "; цель: " + String(turn.interaction.target || "—") + "]" : "")
+              + "; цель: " + String(turn.interaction.target || "—")
+              + (turn.interaction.details ? "; параметры: " + JSON.stringify(turn.interaction.details) : "") + "]" : "")
         ).join(" | ") : "",
         semanticContextText.length ? "Полный семантический контекст диалога: " + semanticContextText.join(" || ") : "",
         dialogueChain?.turns?.length ? "Восстановленная цепочка диалога: " + dialogueChain.turns.map(turn =>

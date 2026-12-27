@@ -14,6 +14,88 @@
     const MAX_EDIT_DISTANCE=2;
     let dictionaryPromise=null;
 
+    // Persist expensive derived typo indexes in IndexedDB. Exact source
+    // fingerprints invalidate the cache whenever either dictionary changes.
+    const INDEX_CACHE_DB = "knowcraft-assistant-indexes";
+    const INDEX_CACHE_STORE = "indexes";
+    const INDEX_CACHE_KEY = "typo-lexicon";
+    const INDEX_CACHE_SCHEMA = 1;
+
+    function openIndexCache() {
+      if (typeof indexedDB === "undefined") return Promise.resolve(null);
+      return new Promise(resolve => {
+        let request;
+        try { request = indexedDB.open(INDEX_CACHE_DB, 1); }
+        catch (_) { resolve(null); return; }
+        request.onupgradeneeded = () => {
+          const database = request.result;
+          if (!database.objectStoreNames.contains(INDEX_CACHE_STORE)) database.createObjectStore(INDEX_CACHE_STORE);
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = request.onblocked = () => resolve(null);
+      });
+    }
+
+    async function getIndexFingerprint(source, projectEntries) {
+      if (!window.crypto?.subtle || typeof TextEncoder === "undefined") return null;
+      const payload = [
+        "schema=" + INDEX_CACHE_SCHEMA,
+        "maxWords=" + MAX_DICTIONARY_WORDS,
+        "editDistance=" + MAX_EDIT_DISTANCE,
+        source,
+        JSON.stringify(projectEntries)
+      ].join("\\n");
+      const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+      return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function readCachedIndexes(fingerprint) {
+      if (!fingerprint) return null;
+      const database = await openIndexCache();
+      if (!database) return null;
+      try {
+        const value = await new Promise((resolve, reject) => {
+          const transaction = database.transaction(INDEX_CACHE_STORE, "readonly");
+          const request = transaction.objectStore(INDEX_CACHE_STORE).get(INDEX_CACHE_KEY);
+          request.onsuccess = () => resolve(request.result || null);
+          request.onerror = () => reject(request.error);
+        });
+        if (value?.schema !== INDEX_CACHE_SCHEMA || value.fingerprint !== fingerprint) return null;
+        if (!(value.frequencies instanceof Map) || !(value.deleteIndex instanceof Map) ||
+            !(value.morphologyIndex instanceof Map)) return null;
+        return { frequencies: value.frequencies, deleteIndex: value.deleteIndex, morphologyIndex: value.morphologyIndex };
+      } catch (_) {
+        return null;
+      } finally {
+        database.close();
+      }
+    }
+
+    async function writeCachedIndexes(fingerprint, indexes) {
+      if (!fingerprint) return;
+      const database = await openIndexCache();
+      if (!database) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const transaction = database.transaction(INDEX_CACHE_STORE, "readwrite");
+          transaction.objectStore(INDEX_CACHE_STORE).put({
+            schema: INDEX_CACHE_SCHEMA,
+            fingerprint,
+            frequencies: indexes.frequencies,
+            deleteIndex: indexes.deleteIndex,
+            morphologyIndex: indexes.morphologyIndex,
+            savedAt: Date.now()
+          }, INDEX_CACHE_KEY);
+          transaction.oncomplete = resolve;
+          transaction.onerror = transaction.onabort = () => reject(transaction.error);
+        });
+      } catch (error) {
+        reportWarning("[Knowcraft assistant] Typo index cache could not be saved:", error);
+      } finally {
+        database.close();
+      }
+    }
+
       function normalizeWord(value) {
         return String(value || "").toLocaleLowerCase("ru").replace(/ё/g, "е");
       }
@@ -162,6 +244,13 @@
               reportDiagnosticWarning?.(error, { stage: "project-typo-dictionary-load" });
             }
 
+            const fingerprint = await getIndexFingerprint(source, projectEntries);
+            const cachedIndexes = await readCachedIndexes(fingerprint);
+            if (cachedIndexes) {
+              reportWarning("[Knowcraft assistant] Restored typo indexes from persistent cache.");
+              return cachedIndexes;
+            }
+
             const frequencies = new Map();
             const deleteIndex = new Map();
             const morphologyIndex = new Map();
@@ -215,7 +304,10 @@
                 sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
               }
             }
-            return { frequencies, deleteIndex, morphologyIndex };
+            const indexes = { frequencies, deleteIndex, morphologyIndex };
+            // Persistence is asynchronous and must not delay assistant readiness.
+            void writeCachedIndexes(fingerprint, indexes);
+            return indexes;
           }).catch(error => {
             dictionaryPromise = null;
             throw error;

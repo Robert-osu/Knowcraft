@@ -554,30 +554,39 @@
               if (batchCanvas.height !== pixelHeight) batchCanvas.height = pixelHeight;
               const batchContext = batchCanvas.getContext("2d");
               if (batchContext) {
-                batchContext.setTransform(1, 0, 0, 1, 0, 0);
-                batchContext.globalAlpha = 1;
-                batchContext.globalCompositeOperation = "source-over";
-                batchContext.clearRect(0, 0, pixelWidth, pixelHeight);
-                for (const entry of scratch) {
-                  if (!entry || entry.elevation <= 0) continue;
-                  const silhouette = entry.shadowSilhouette;
-                  if (!silhouette?.canvas || silhouette.canvas.width <= 0 || silhouette.canvas.height <= 0) continue;
-                  const composite = getShadowComposite(scene, entry, silhouette,
-                    tileWidth, tileHeight, zoom, null, null, lighting.getShadowDirection(), drawStats);
-                  if (!composite?.back) continue;
-                  const worldScreenX = (entry.minX * (tileWidth / zoom) - worldX) * zoom + offsetX;
-                  const worldScreenY = (entry.rowY * (tileHeight / zoom) - worldY) * zoom + offsetY;
-                  batchContext.drawImage(composite.back,
-                    worldScreenX + composite.minOffsetX * zoom,
-                    worldScreenY + composite.minOffsetY * zoom,
-                    composite.drawWidth, composite.drawHeight);
-                  drawStats.drawCalls += 1;
-                  drawStats.targetPasses += 1;
+                // An empty visible set must be a true no-op. In particular, do
+                // not clear and blit a full-viewport transparent canvas twice
+                // when the prepared scene has no shadow path entries.
+                if (scratch.length > 0) {
+                  batchContext.setTransform(1, 0, 0, 1, 0, 0);
+                  batchContext.globalAlpha = 1;
+                  batchContext.globalCompositeOperation = "source-over";
+                  batchContext.clearRect(0, 0, pixelWidth, pixelHeight);
+                  let hasBatchedShadows = false;
+                  for (const entry of scratch) {
+                    if (!entry || entry.elevation <= 0) continue;
+                    const silhouette = entry.shadowSilhouette;
+                    if (!silhouette?.canvas || silhouette.canvas.width <= 0 || silhouette.canvas.height <= 0) continue;
+                    const composite = getShadowComposite(scene, entry, silhouette,
+                      tileWidth, tileHeight, zoom, null, null, lighting.getShadowDirection(), drawStats);
+                    if (!composite?.back) continue;
+                    const worldScreenX = (entry.minX * (tileWidth / zoom) - worldX) * zoom + offsetX;
+                    const worldScreenY = (entry.rowY * (tileHeight / zoom) - worldY) * zoom + offsetY;
+                    batchContext.drawImage(composite.back,
+                      worldScreenX + composite.minOffsetX * zoom,
+                      worldScreenY + composite.minOffsetY * zoom,
+                      composite.drawWidth, composite.drawHeight);
+                    drawStats.drawCalls += 1;
+                    drawStats.targetPasses += 1;
+                    hasBatchedShadows = true;
+                  }
+                  if (hasBatchedShadows) {
+                    context.drawImage(batchCanvas, 0, 0, width, height);
+                    shadowMaskContext.drawImage(batchCanvas, 0, 0, width, height);
+                    drawStats.drawCalls += 2;
+                    drawStats.targetPasses += 2;
+                  }
                 }
-                context.drawImage(batchCanvas, 0, 0, width, height);
-                shadowMaskContext.drawImage(batchCanvas, 0, 0, width, height);
-                drawStats.drawCalls += 2;
-                drawStats.targetPasses += 2;
               } else {
                 for (const entry of scratch) {
                   drawShadowPath(context, frontContext, shadowMaskContext, scene, entry,

@@ -87,9 +87,35 @@
             const head = grammar.mkN(entry.lemma, entry);
             const modifiers = [];
             for (const modifier of descriptor.modifiers || []) {
-              const adjective = await resolveLexeme(modifier.lemma || modifier);
-              if (adjective?.entry?.partOfSpeech !== "adjective") return null;
-              modifiers.push(grammar.mkA(adjective.entry.lemma));
+              const modifierLemma = modifier.lemma || modifier;
+              const adjective = await resolveLexeme(modifierLemma);
+              if (adjective?.entry?.partOfSpeech !== "adjective") {
+                root.__lastConceptRealizationTrace = {
+                  source: "grammar-lemma",
+                  lemma: entry.lemma,
+                  grammaticalCase,
+                  failedStage: "modifier-lexeme-lookup",
+                  failedModifier: modifierLemma,
+                  resolvedPartOfSpeech: adjective?.entry?.partOfSpeech || null,
+                  reason: adjective ? "modifier-is-not-an-adjective" : "modifier-lexeme-not-found"
+                };
+                console.warn("[Knowcraft morphology-trace] concept-realization-failed",
+                  root.__lastConceptRealizationTrace);
+                return null;
+              }
+              const adjectiveNode = grammar.mkA(adjective.entry.lemma);
+              if (!adjectiveNode) {
+                root.__lastConceptRealizationTrace = {
+                  source: "grammar-lemma",
+                  lemma: entry.lemma,
+                  grammaticalCase,
+                  failedStage: "modifier-node-construction",
+                  failedModifier: modifierLemma,
+                  reason: "grammar-mkA-returned-empty"
+                };
+                return null;
+              }
+              modifiers.push(adjectiveNode);
             }
             if (Array.isArray(descriptor.purpose?.phrase) && descriptor.purpose.phrase.length) {
               const modifierParts = (descriptor.modifiers || []).map(modifier => ({

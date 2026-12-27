@@ -95,6 +95,15 @@
           chunksDrawn += 1;
         }
       }
+      // Prepare the immediate neighboring ring while the browser is idle so
+      // camera movement is less likely to trigger a synchronous chunk build.
+      for (let chunkY = firstChunkY - 1; chunkY <= lastChunkY + 1; chunkY += 1) {
+        for (let chunkX = firstChunkX - 1; chunkX <= lastChunkX + 1; chunkX += 1) {
+          if (chunkX >= firstChunkX && chunkX <= lastChunkX &&
+              chunkY >= firstChunkY && chunkY <= lastChunkY) continue;
+          cache.prefetch?.(chunkX, chunkY, scale);
+        }
+      }
       const profiler = window.KnowcraftWorldProfiler;
       profiler?.record("render.ground-chunk-region", clock() - startedAt, {
         chunksRequested, chunksDrawn, regionWidth: region.width, regionHeight: region.height

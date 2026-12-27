@@ -97,6 +97,7 @@
         : null;
       const realizedContract = generated?.responseContract || contract || null;
       console.info("[Knowcraft action-trace] realization-result", { generated: generated ? { text: generated.text || null, generationMethod: generated.generationMethod || null, validation: generated.validation || null, diagnostics: generated.diagnostics || null } : null, realizedContract });
+      updateDiagnostic({ actionDebugTrace: { realization: { text: generated?.text || null, generationMethod: generated?.generationMethod || null, validation: generated?.validation?.status || null } } });
       updateDiagnostic({
         actionResponseTrace: {
           phase: "realized",
@@ -152,8 +153,10 @@
 
     async function execute(command, gameAgent, currentRequest, context = {}) {
       console.info("[Knowcraft action-trace] executor-enter", { command: command || null, requestId: currentRequest ?? null, context: { compoundPart: Boolean(context.compoundPart), sequenceId: context.sequenceId || null, goalPlanId: context.goalPlanId || null }, gameAgentAvailable: Boolean(gameAgent), submitTaskAvailable: typeof gameAgent?.submitTask === "function" });
+      updateDiagnostic({ actionDebugTrace: { executor: { action: command?.action || null, args: command?.args || null } } });
       if (!command || typeof gameAgent?.submitTask !== "function") {
         console.warn("[Knowcraft action-trace] executor-rejected", { reason: "game-agent-unavailable", command: command || null });
+        updateDiagnostic({ actionDebugTrace: { executor: { action: command?.action || null, result: "rejected: game-agent-unavailable" } } });
         return { accepted: false, reason: "game-agent-unavailable" };
       }
       const isCurrent = typeof context.isCurrentRequest === "function" ? context.isCurrentRequest : () => true;

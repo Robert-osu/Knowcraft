@@ -605,16 +605,26 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const cancelled = name === "playback-cancelled";
     const failed = Boolean(error);
     if (name === "playback-completed" || cancelled || failed) diagnosticCompletedAt = monotonicNow();
-    const prefix = kind === "initial-greeting" ? "initial-greeting" : "system-dialogue";
+    const prefix = isSystemDialogue
+      ? (kind === "initial-greeting" ? "initial-greeting" : "system-dialogue")
+      : "assistant-response";
+    const ttsTrace = [...(latestDiagnostic.ttsTrace || []), {
+      event: name, requestId: detail.requestId ?? null,
+      audioBytes: Number(detail.audioBytes) || null, error,
+      occurredAt: new Date().toISOString()
+    }];
     updateDiagnostic({
-      stage: failed ? prefix + "-tts-failed"
-        : cancelled ? prefix + "-tts-cancelled"
-          : name === "playback-started" ? prefix + "-playing"
-            : name === "synthesis-completed" ? prefix + "-tts-ready"
-              : name === "synthesis-requested" ? prefix + "-tts-requested" : prefix + "-tts-progress",
-      answer: latestDiagnostic.greeting, ttsError: error,
-      ttsTrace: [...systemDialogueDiagnosticEvents],
-      totalElapsedMs: diagnosticCompletedAt ? Math.round((diagnosticCompletedAt - diagnosticStartedAt) * 100) / 100 : null
+      ...(isSystemDialogue ? {
+        stage: failed ? prefix + "-tts-failed"
+          : cancelled ? prefix + "-tts-cancelled"
+            : name === "playback-started" ? prefix + "-playing"
+              : name === "synthesis-completed" ? prefix + "-tts-ready"
+                : name === "synthesis-requested" ? prefix + "-tts-requested" : prefix + "-tts-progress",
+        answer: latestDiagnostic.greeting,
+        totalElapsedMs: diagnosticCompletedAt ? Math.round((diagnosticCompletedAt - diagnosticStartedAt) * 100) / 100 : null
+      } : {}),
+      ttsError: error,
+      ttsTrace
     });
   }
   window.addEventListener("knowcraft:assistant-speech-synthesis-requested", event => recordSystemDialogueTts(event, "synthesis-requested"));

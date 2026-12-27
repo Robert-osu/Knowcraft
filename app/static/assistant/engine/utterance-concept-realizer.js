@@ -119,11 +119,32 @@
               });
             }
             const cn = grammar.mkCN(head, modifiers);
-            return grammar.mkNP(cn, {
+            const number = descriptor.number || concept.number
+              || concept.agreement?.number || "singular";
+            const agreement = concept.agreement || {};
+            const phrase = grammar.mkNP(cn, {
               grammaticalCase,
-              number: descriptor.number || concept.number || "singular",
-              agreement: concept.agreement || {}
+              number,
+              agreement
             });
+            root.__lastConceptRealizationTrace = {
+              source: "grammar-lemma",
+              lemma: entry.lemma,
+              grammaticalCase,
+              descriptorNumber: descriptor.number || null,
+              conceptNumber: concept.number || null,
+              agreementNumber: agreement.number || null,
+              selectedNumber: number,
+              output: phrase ? {
+                category: phrase.category || null,
+                number: phrase.number || phrase.features?.number || phrase.agreement?.number || null,
+                grammaticalCase: phrase.grammaticalCase || null,
+                agreement: phrase.agreement || null
+              } : null
+            };
+            console.info("[Knowcraft morphology-trace] concept-realization",
+              root.__lastConceptRealizationTrace);
+            return phrase;
           }
         }
     

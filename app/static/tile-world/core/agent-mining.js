@@ -21,6 +21,10 @@
     const moveTo = options.moveTo || (() => Promise.reject(new Error("Movement is unavailable")));
     const getPlayer = options.getPlayer || (() => null);
     const getTileIdAt = options.getTileIdAt || (() => null);
+    const getResourceAtAnchor = options.getResourceAtAnchor || (target => {
+      const tileId = getTileIdAt(target.x, target.y);
+      return tileId ? { tileId, layerName: null, cell: null, revision: null } : null;
+    });
     const setMiningActive = options.setMiningActive || (() => {});
     const stopMining = options.stopMining || (() => {});
     const timeoutMs = Math.max(10000, Number(options.timeoutMs) || 180000);
@@ -47,7 +51,7 @@
       }
     }
 
-    function waitUntilResourceRemoved(target, expectedId, signal, revision) {
+    function waitUntilResourceRemoved(target, expectedResource, signal, revision) {
       // Measure the timeout in active simulation time. requestAnimationFrame is
       // suspended in background tabs; wall-clock time must not expire mining
       // while the world simulation itself is not advancing.
@@ -105,8 +109,20 @@
             return;
           }
 
-          if (getTileIdAt(target.x, target.y) !== expectedId) {
-            finish(null, { destroyed: true, target });
+          const currentResource = getResourceAtAnchor(target);
+          const sameCell = expectedResource.cell
+            ? currentResource?.cell === expectedResource.cell
+            : currentResource?.cell == null;
+          const sameResource = currentResource?.tileId === expectedResource.tileId
+            && currentResource?.layerName === expectedResource.layerName
+            && sameCell;
+          if (!sameResource) {
+            trace("resource-identity-changed", {
+              target,
+              expected: { tileId: expectedResource.tileId, layerName: expectedResource.layerName, revision: expectedResource.revision ?? null },
+              actual: currentResource ? { tileId: currentResource.tileId, layerName: currentResource.layerName, revision: currentResource.revision ?? null } : null
+            });
+            finish(null, { destroyed: true, target, expected: expectedResource, actual: currentResource });
             return;
           }
           if (previousFrameTime !== null) {
@@ -119,7 +135,10 @@
             trace("resource-removal-timeout", {
               target,
               expectedId,
-              actualId: getTileIdAt(target.x, target.y),
+              actualResource: (() => {
+                const current = getResourceAtAnchor(target);
+                return current ? { tileId: current.tileId, layerName: current.layerName, revision: current.revision ?? null } : null;
+              })(),
               elapsedActiveMs,
               timeoutMs
             });
@@ -167,13 +186,12 @@
 
       const expectedId = found.target.type === "crystal" ? "crystal-cluster" : "stone-cliff";
       const hitCell = found.hit || found.target;
-      const beforeId = getTileIdAt(hitCell.x, hitCell.y);
+      const resourceIdentity = getResourceAtAnchor(found.target);
+      const beforeId = resourceIdentity?.tileId || null;
       trace("target-found", {
-        target: found.target,
-        approach: found.approach,
-        path: found.path,
-        cost: found.cost,
-        tileId: beforeId
+        target: found.target, hitCell, approach: found.approach, path: found.path, cost: found.cost,
+        tileId: beforeId, resourceLayer: resourceIdentity?.layerName || null,
+        mapRevision: resourceIdentity?.revision ?? null
       });
       if (beforeId !== expectedId) throw new Error("The selected resource is no longer there");
 
@@ -198,17 +216,24 @@
       if (Math.abs(dx) + Math.abs(dy) !== 1) {
         throw new Error("The robot did not reach a valid mining position");
       }
-      if (getTileIdAt(hitCell.x, hitCell.y) !== expectedId) {
+      const resourceBeforeStrike = getResourceAtAnchor(found.target);
+      const identityStillMatches = resourceBeforeStrike?.tileId === resourceIdentity.tileId
+        && resourceBeforeStrike?.layerName === resourceIdentity.layerName
+        && (resourceIdentity.cell ? resourceBeforeStrike?.cell === resourceIdentity.cell : resourceBeforeStrike?.cell == null);
+      if (!identityStillMatches) {
+        trace("resource-changed-before-mining", {
+          target: found.target,
+          expected: { tileId: resourceIdentity.tileId, layerName: resourceIdentity.layerName },
+          actual: resourceBeforeStrike ? { tileId: resourceBeforeStrike.tileId, layerName: resourceBeforeStrike.layerName } : null
+        });
         throw new Error("The selected resource changed before mining began");
       }
 
       player.facingAngle = Math.atan2(-dx, dy);
       trace("adjacency-verified", {
         playerTile: { x: state.player.tileX, y: state.player.tileY },
-        target: found.target,
-        hit,
-        dx,
-        dy
+        target: found.target, hitCell, resourceLayer: resourceIdentity.layerName || null,
+        resourceRevision: resourceIdentity.revision ?? null, hit, dx, dy
       });
       assertActive(signal, revision);
       trace("mining-start-call");
@@ -219,14 +244,12 @@
 
       try {
         trace("waiting-resource-removal", { target: found.target });
-        const result = await waitUntilResourceRemoved(
-          hitCell,
-          expectedId,
-          signal,
-          revision
-        );
+        const result = await waitUntilResourceRemoved(found.target, resourceIdentity, signal, revision);
         assertActive(signal, revision);
-        trace("resource-removed", { target: found.target });
+        trace("resource-removed", {
+          target: found.target, hitCell, layerName: resourceIdentity.layerName || null,
+          mapRevision: result.actual?.revision ?? null
+        });
         return {
           mined: true,
           resource: found.target.type,

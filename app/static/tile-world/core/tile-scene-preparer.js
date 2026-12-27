@@ -24,22 +24,30 @@
       const scratch = scene.drawableQueryScratch || (scene.drawableQueryScratch = []);
       const sources = scene.drawableQuerySources || (scene.drawableQuerySources = []);
       const offsets = scene.drawableQueryOffsets || (scene.drawableQueryOffsets = []);
+      const queryStats = {
+        sources: 0, chunkSources: 0, largeSources: 0,
+        mergeComparisons: 0, consumedItems: 0, duplicates: 0,
+        boundsTests: 0, visibleItems: 0
+      };
       const stamp = (scene.drawableQueryStamp || 0) + 1;
       scene.drawableQueryStamp = stamp;
       scratch.length = 0;
       sources.length = 0;
       offsets.length = 0;
 
-      const addSource = source => {
+      const addSource = (source, kind) => {
         if (!source || source.length === 0) return;
         sources.push(source);
         offsets.push(0);
+        queryStats.sources += 1;
+        if (kind === "large") queryStats.largeSources += 1;
+        else queryStats.chunkSources += 1;
       };
 
-      addSource(scene.largeDrawableItems);
+      addSource(scene.largeDrawableItems, "large");
       for (let chunkY = top; chunkY <= bottom; chunkY += 1) {
         for (let chunkX = left; chunkX <= right; chunkX += 1) {
-          addSource(scene.drawableChunks?.get(chunkX + ":" + chunkY));
+          addSource(scene.drawableChunks?.get(chunkX + ":" + chunkY), "chunk");
         }
       }
 
@@ -50,6 +58,7 @@
         let bestSource = -1;
         let bestItem = null;
         for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex += 1) {
+          queryStats.mergeComparisons += 1;
           const item = sources[sourceIndex][offsets[sourceIndex]];
           if (item && (!bestItem || item.depth < bestItem.depth)) {
             bestItem = item;
@@ -58,14 +67,21 @@
         }
         if (bestSource < 0) break;
         offsets[bestSource] += 1;
-        if (bestItem.drawableQueryStamp === stamp) continue;
+        queryStats.consumedItems += 1;
+        if (bestItem.drawableQueryStamp === stamp) {
+          queryStats.duplicates += 1;
+          continue;
+        }
         bestItem.drawableQueryStamp = stamp;
+        queryStats.boundsTests += 1;
         const bounds = bestItem.bounds;
         if (bounds && bounds.maxX >= worldLeft && bounds.minX <= worldRight &&
             bounds.maxY >= worldTop && bounds.minY <= worldBottom) {
           scratch.push(bestItem);
+          queryStats.visibleItems += 1;
         }
       }
+      scene.drawableQueryStats = queryStats;
       return scratch;
     }
 

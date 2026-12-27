@@ -50,7 +50,13 @@
             const entity = tileWorld.entityRegistry?.get(crystal.tileId);
             if (entity?.appearance?.collisionGrid?.[0]?.[0] === true) return 2;
           }
-          return encodeTile(tileId);
+          const code = encodeTile(tileId);
+          if (code !== 0) return code;
+          // Navigation is authoritative for all other obstacles, including
+          // collision footprints not represented by the resource encoding.
+          if (typeof tileWorld.navigation?.isTileWalkable === "function"
+            && !tileWorld.navigation.isTileWalkable(x, y)) return 3;
+          return 0;
         });
       });
 

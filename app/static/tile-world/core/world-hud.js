@@ -121,11 +121,20 @@
     }
 
     function getProfilerCopyBounds(context, height, state) {
-      if (!state?.profilerEnabled || !context) return null;
-      // Anchor the control to the profile panel (top-left), not the coordinate
-      // readout at the bottom edge of the viewport.
-      const profileWidth = 495;
-      return { x: 10 + profileWidth - 38, y: 18, width: 28, height: 24 };
+      if (!state?.profilerEnabled || !context || !state.player || !state.tileSize) return null;
+      const tileX = Math.floor(state.player.x / state.tileSize);
+      const tileY = Math.floor(state.player.y / state.tileSize);
+      const coordinateText = `${tileX}:${tileY}`;
+      context.save();
+      context.font = "600 12px Roboto, Arial, sans-serif";
+      const textWidth = context.measureText(coordinateText).width;
+      context.restore();
+
+      // Place the copy control immediately to the right of the coordinate chip
+      // in the lower-left corner, with a small gap.
+      const x = 10 + textWidth + 18 + 6;
+      const y = height - 30;
+      return { x, y, width: 28, height: 20 };
     }
 
     function hitTestProfilerCopy(context, width, height, state, x, y) {

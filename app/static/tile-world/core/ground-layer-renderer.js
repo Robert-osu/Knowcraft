@@ -11,6 +11,9 @@
         typeof drawChunkRegion !== "function") return null;
 
     function rebuild(state, config) {
+      const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+      const profiler = window.KnowcraftWorldProfiler;
+      const rebuildStartedAt = clock();
       const { width, height, ratio, playerX, playerY, tileSize } = config;
       const bufferWidth = Math.max(1, Math.ceil(width * 3));
       const bufferHeight = Math.max(1, Math.ceil(height * 3));
@@ -19,6 +22,7 @@
       const scale = Math.min(ratio, Math.sqrt(pixelBudget / (bufferWidth * bufferHeight)));
       const pixelWidth = Math.ceil(bufferWidth * scale);
       const pixelHeight = Math.ceil(bufferHeight * scale);
+      const setupStartedAt = clock();
       const buffer = createCanvas();
       buffer.width = pixelWidth;
       buffer.height = pixelHeight;
@@ -27,6 +31,9 @@
       bufferContext.setTransform(scale, 0, 0, scale, 0, 0);
       bufferContext.fillStyle = groundColor;
       bufferContext.fillRect(0, 0, bufferWidth, bufferHeight);
+      profiler?.record("render.ground-buffer-setup", clock() - setupStartedAt, {
+        pixelWidth, pixelHeight, scale
+      });
 
       const previousBuffer = state.buffer;
       const previousBounds = state.bounds;
@@ -43,9 +50,13 @@
       const hasOverlap = canExtend && overlapRight > overlapLeft && overlapBottom > overlapTop;
 
       if (hasOverlap) {
+        const copyStartedAt = clock();
         const offsetX = Math.round((previousBounds.left - worldLeft) * scale);
         const offsetY = Math.round((previousBounds.top - worldTop) * scale);
         bufferContext.drawImage(previousBuffer, offsetX, offsetY);
+        profiler?.record("render.ground-overlap-copy", clock() - copyStartedAt, {
+          overlapWidth: overlapRight - overlapLeft, overlapHeight: overlapBottom - overlapTop
+        });
       }
 
       const exposed = hasOverlap ? [
@@ -55,7 +66,10 @@
         ...(overlapRight < worldLeft + bufferWidth ? [{ x: overlapRight, y: overlapTop, width: worldLeft + bufferWidth - overlapRight, height: overlapBottom - overlapTop }] : [])
       ] : [{ x: worldLeft, y: worldTop, width: bufferWidth, height: bufferHeight }];
 
+      const exposedStartedAt = clock();
+      let exposedArea = 0;
       for (const region of exposed) {
+        exposedArea += region.width * region.height;
         bufferContext.save();
         bufferContext.beginPath();
         bufferContext.rect(region.x - worldLeft, region.y - worldTop, region.width, region.height);
@@ -63,14 +77,26 @@
         drawChunkRegion(bufferContext, region, worldLeft, worldTop, scale);
         bufferContext.restore();
       }
+      profiler?.record("render.ground-exposed-regions", clock() - exposedStartedAt, {
+        regions: exposed.length, exposedArea, fullArea: bufferWidth * bufferHeight
+      });
       if (previousBuffer && previousBuffer !== buffer) releaseCanvas(previousBuffer);
       state.buffer = buffer;
       state.bounds = bounds;
       state.scale = scale;
+      profiler?.record("render.ground-layer-rebuild", clock() - rebuildStartedAt, {
+        pixelWidth, pixelHeight, hasOverlap, exposedRegions: exposed.length,
+        exposedArea, fullArea: bufferWidth * bufferHeight
+      });
+      profiler?.gauge("render.ground-rebuild-exposed-regions", exposed.length);
+      profiler?.gauge("render.ground-rebuild-exposed-percent",
+        bufferWidth * bufferHeight > 0 ? exposedArea / (bufferWidth * bufferHeight) * 100 : 0);
       return true;
     }
 
     function update(state, config) {
+      const clock = () => typeof performance !== "undefined" ? performance.now() : Date.now();
+      const startedAt = clock();
       const expectedScale = Math.min(config.ratio,
         Math.sqrt(pixelBudget / (config.width * 3 * config.height * 3)));
       const bounds = state.bounds;
@@ -79,6 +105,10 @@
         config.worldLeft + config.width > bounds.left + bounds.width ||
         config.worldTop + config.height > bounds.top + bounds.height;
       if (needsRebuild) rebuild(state, config);
+      const profiler = window.KnowcraftWorldProfiler;
+      profiler?.record("render.ground-layer-update", clock() - startedAt, {
+        needsRebuild, hasBuffer: Boolean(state.buffer), expectedScale
+      });
       return Boolean(state.buffer && state.bounds);
     }
 

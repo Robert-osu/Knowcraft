@@ -955,7 +955,7 @@ function bindTaskPrompt(turn, act) {
   }
   function recordDialogueEvent({
     diagnosticKind = null, trigger = "assistant-ui", action = null, reaction = null,
-    assistantReady = true, delayMs = 0
+    assistantReady = true, delayMs = 0, greetingTiming = null
   } = {}) {
     const eventId = globalThis.crypto?.randomUUID?.()
       || ("dialogue-event:" + Date.now().toString(16) + ":" + Math.random().toString(16).slice(2));
@@ -988,6 +988,8 @@ function bindTaskPrompt(turn, act) {
     const detail = {
       eventId, diagnosticKind: kind, trigger, assistantReady: assistantReady === true,
       delayMs: Math.max(0, Number(delayMs) || 0),
+      ...(diagnosticKind === "initial-greeting" && greetingTiming && typeof greetingTiming === "object"
+        ? { greetingTiming: JSON.parse(JSON.stringify(greetingTiming)) } : {}),
       action: actionName ? {
         action: actionName,
         text: actionText || ("Выполнил действие интерфейса: " + actionName + "."),

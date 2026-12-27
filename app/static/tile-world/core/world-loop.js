@@ -15,9 +15,38 @@
     let frameId = 0;
     let timerId = 0;
     let previousFrameTime = 0;
+    const backgroundTickIntervalMs = 100;
+
+    function cancelScheduledTick() {
+      if (frameId) cancelAnimationFrame(frameId);
+      if (timerId) window.clearTimeout(timerId);
+      frameId = 0;
+      timerId = 0;
+    }
+
+    function scheduleTick(delay = 0) {
+      if (frameId || timerId || isPaused() || !isActive() || !hasWork()) return;
+      if (document.hidden) {
+        const interval = Math.max(backgroundTickIntervalMs, delay || 0);
+        timerId = window.setTimeout(() => {
+          timerId = 0;
+          tick(performance.now());
+        }, interval);
+      } else if (delay > 0) {
+        timerId = window.setTimeout(() => {
+          timerId = 0;
+          if (!frameId && !isPaused() && isActive() && hasWork()) {
+            frameId = requestAnimationFrame(tick);
+          }
+        }, delay);
+      } else {
+        frameId = requestAnimationFrame(tick);
+      }
+    }
 
     function tick(timestamp) {
       frameId = 0;
+      timerId = 0;
       if (isPaused()) {
         previousFrameTime = 0;
         return;
@@ -31,8 +60,8 @@
         previousFrameTime = 0;
         return;
       }
-      // Simulation stays bounded; visual effects may expire in real time
-      // after a background-tab stall without replaying missed frames.
+      // Background tabs receive low-frequency logic ticks only. The renderer
+      // is suppressed by the world update path while document.hidden is true.
       const effectDelta = previousFrameTime
         ? Math.max(0, (timestamp - previousFrameTime) / 1000)
         : 0;
@@ -44,29 +73,23 @@
       else onFrame(delta, timestamp, effectDelta);
 
       const intervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
-      if (intervalMs > 0) {
-        timerId = window.setTimeout(() => {
-          timerId = 0;
-          if (!frameId && !isPaused() && isActive() && hasWork()) {
-            frameId = requestAnimationFrame(tick);
-          }
-        }, intervalMs);
-      } else {
-        frameId = requestAnimationFrame(tick);
-      }
+      scheduleTick(document.hidden
+        ? Math.max(backgroundTickIntervalMs, intervalMs)
+        : intervalMs);
+    }
+
+    function handleVisibilityChange() {
+      cancelScheduledTick();
+      previousFrameTime = 0;
+      scheduleTick();
     }
 
     function start() {
-      if (!frameId && !isPaused() && isActive() && hasWork()) {
-        frameId = requestAnimationFrame(tick);
-      }
+      scheduleTick();
     }
 
     function stop() {
-      if (frameId) cancelAnimationFrame(frameId);
-      if (timerId) window.clearTimeout(timerId);
-      frameId = 0;
-      timerId = 0;
+      cancelScheduledTick();
       previousFrameTime = 0;
     }
 
@@ -74,7 +97,17 @@
       previousFrameTime = 0;
     }
 
-    return Object.freeze({ start, stop, resetClock });
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return Object.freeze({
+      start,
+      stop,
+      resetClock,
+      destroy() {
+        stop();
+        document.removeEventListener("visibilitychange", handleVisibilityChange);
+      }
+    });
   }
 
   namespace.WorldLoop = Object.freeze({ create });

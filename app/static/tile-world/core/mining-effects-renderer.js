@@ -16,8 +16,10 @@
       context.lineJoin = "round";
 
       for (const effect of effects) {
-        const progress = Math.min(effect.age / 0.34, 1);
-        const fade = Math.max(0, 1 - effect.age / effectLifetime);
+        // Reverse the visual timeline only; mining and completion timing stay unchanged.
+        const visualAge = Math.max(0, effectLifetime - effect.age);
+        const progress = Math.min(visualAge / 0.34, 1);
+        const fade = Math.max(0, 1 - visualAge / effectLifetime);
         const cx = effect.x - worldLeft;
         const cy = effect.y - worldTop;
         const reach = tileSize * (0.3 + progress * 0.42);
@@ -29,18 +31,18 @@
         for (let bolt = 0; bolt < 3; bolt += 1) {
           const side = bolt - 1;
           const startX = side * 7;
-          const endX = side * 5 + Math.sin(effect.age * 42 + bolt * 2) * 4;
+          const endX = side * 5 + Math.sin(visualAge * 42 + bolt * 2) * 4;
           const startY = -reach * 0.75;
           const endY = reach * 0.7;
           context.beginPath();
           context.moveTo(startX, startY);
           for (let step = 1; step < 6; step += 1) {
             const t = step / 6;
-            const jitter = Math.sin(effect.age * 55 + bolt * 9 + step * 13) * (5 + progress * 3);
+            const jitter = Math.sin(visualAge * 55 + bolt * 9 + step * 13) * (5 + progress * 3);
             context.lineTo(startX + (endX - startX) * t + jitter, startY + (endY - startY) * t);
           }
           context.lineTo(endX, endY);
-          context.globalAlpha = fade * (0.72 + 0.28 * Math.sin(effect.age * 38 + bolt));
+          context.globalAlpha = fade * (0.72 + 0.28 * Math.sin(visualAge * 38 + bolt));
           context.strokeStyle = "#ffbd32";
           context.shadowColor = "#ff9d16";
           context.shadowBlur = 13;
@@ -57,7 +59,7 @@
         context.shadowColor = "#ffb51f";
         context.shadowBlur = 16;
         context.beginPath();
-        context.arc(0, 0, 3 + Math.sin(effect.age * 45) * 1.5, 0, Math.PI * 2);
+        context.arc(0, 0, 3 + Math.sin(visualAge * 45) * 1.5, 0, Math.PI * 2);
         context.fill();
         context.shadowBlur = 0;
 

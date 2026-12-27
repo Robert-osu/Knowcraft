@@ -168,7 +168,8 @@
         const headFeatures = entries[headIndex].features || {};
         const inferredNumber = headFeatures.numbers?.length === 1
           ? headFeatures.numbers[0] : headFeatures.number;
-        const number = descriptor.number || concept.number || inferredNumber || "singular";
+        const number = descriptor.number || concept.number
+          || concept.agreement?.number || inferredNumber || "singular";
         const head = grammar.mkN(headEntry.lemma, headEntry);
         const modifiers = [];
         for (let index = 0; index < headIndex; index += 1) {

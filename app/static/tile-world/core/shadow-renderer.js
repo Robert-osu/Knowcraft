@@ -308,19 +308,23 @@
         for (const target of targets) {
           if (!target) continue;
           stats.targetPasses += 1;
+          // Keep the original eight fill operations and their compositing order,
+          // but retain the transform across the layer sequence. Each incremental
+          // translation moves exactly one shadow step toward the source.
+          target.save();
+          target.scale(tileWidth, tileHeight);
+          target.translate(
+            (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + 8 * tileWidth * 0.17)) / tileWidth,
+            (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + 8 * tileHeight * 0.17)) / tileHeight
+          );
+          target.fillStyle = "#171a20";
           for (let step = 8; step >= 1; step -= 1) {
-            target.save();
-            target.scale(tileWidth, tileHeight);
             target.globalAlpha = 0.025 + (9 - step) * 0.012;
-            target.fillStyle = "#171a20";
-            target.translate(
-              (offsetX - worldX * zoom + direction.x * (elevation * zoom * 0.72 + step * tileWidth * 0.17)) / tileWidth,
-              (offsetY - worldY * zoom + direction.y * (elevation * zoom * 0.42 + step * tileHeight * 0.17)) / tileHeight
-            );
             target.fill(entry.path);
             stats.fillCalls += 1;
-            target.restore();
+            if (step > 1) target.translate(-direction.x * 0.17, -direction.y * 0.17);
           }
+          target.restore();
         }
       }
 

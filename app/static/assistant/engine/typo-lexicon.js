@@ -20,6 +20,9 @@
     const INDEX_CACHE_STORE = "indexes";
     const INDEX_CACHE_KEY = "typo-lexicon-base";
     const INDEX_CACHE_SCHEMA = 2;
+    const PROJECT_CACHE_KEY = "typo-lexicon-project";
+    // Bump when morphology generation or project index semantics change.
+    const PROJECT_CACHE_SCHEMA = 1;
 
     function openIndexCache() {
       if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -34,6 +37,83 @@
         request.onsuccess = () => resolve(request.result);
         request.onerror = request.onblocked = () => resolve(null);
       });
+    }
+
+    async function readProjectCache() {
+      const database = await openIndexCache();
+      if (!database) return new Map();
+      try {
+        const value = await new Promise((resolve, reject) => {
+          const request = database.transaction(INDEX_CACHE_STORE, "readonly")
+            .objectStore(INDEX_CACHE_STORE).get(PROJECT_CACHE_KEY);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        return value?.schema === PROJECT_CACHE_SCHEMA && value.entries instanceof Map
+          ? value.entries : new Map();
+      } catch (_) { return new Map(); }
+      finally { database.close(); }
+    }
+
+    async function writeProjectCache(entries) {
+      const database = await openIndexCache();
+      if (!database) return;
+      try {
+        await new Promise((resolve, reject) => {
+          const transaction = database.transaction(INDEX_CACHE_STORE, "readwrite");
+          transaction.objectStore(INDEX_CACHE_STORE).put({
+            schema: PROJECT_CACHE_SCHEMA, entries
+          }, PROJECT_CACHE_KEY);
+          transaction.oncomplete = resolve;
+          transaction.onerror = transaction.onabort = () => reject(transaction.error);
+        });
+      } catch (error) {
+        reportWarning("[Knowcraft assistant] Project typo cache could not be saved:", error);
+      } finally { database.close(); }
+    }
+
+    // Cache each source entry independently, including its generated signatures
+    // and morphology. Replaying cached entries never mutates the base cache.
+    function buildProjectEntry(entry) {
+      const frequencies = new Map(), deleteIndex = new Map(), morphologyIndex = new Map();
+      const lemma = normalizeWord(entry.lemma);
+      if (lemma) {
+        const basePartOfSpeech = entry.partOfSpeech ||
+          (["action", "verb"].includes(entry.category) ? "verb" :
+            ["resource", "entity", "attribute", "mechanic", "assistant"].includes(entry.category) ? "noun" : "unknown");
+        for (const word of generateProjectForms(entry)) {
+          const override = entry.exceptions?.[word] || {};
+          registerProjectWord(word, entry, lemma, override.partOfSpeech || basePartOfSpeech,
+            override, frequencies, deleteIndex, morphologyIndex);
+        }
+        for (const [rawWord, override] of Object.entries(entry.exceptions || {})) {
+          registerProjectWord(normalizeWord(rawWord), entry, lemma, override.partOfSpeech || basePartOfSpeech,
+            override, frequencies, deleteIndex, morphologyIndex);
+        }
+      }
+      return { frequencies, deleteIndex, morphologyIndex };
+    }
+
+    function mergeProjectEntry(entry, frequencies, deleteIndex, morphologyIndex) {
+      const added = new Set();
+      for (const [word, frequency] of entry.frequencies) {
+        if (!frequencies.has(word)) {
+          frequencies.set(word, frequency);
+          added.add(word);
+        }
+      }
+      for (const [signature, words] of entry.deleteIndex) {
+        for (const word of words) if (added.has(word)) addIndexEntry(deleteIndex, signature, word);
+      }
+      for (const [word, analyses] of entry.morphologyIndex) {
+        let bucket = morphologyIndex.get(word);
+        if (!bucket) morphologyIndex.set(word, bucket = []);
+        for (const analysis of analyses) {
+          const existing = bucket.find(item => item.lemma === analysis.lemma && item.partOfSpeech === analysis.partOfSpeech);
+          if (existing) existing.features = { ...existing.features, ...analysis.features };
+          else bucket.push({ ...analysis, features: { ...analysis.features } });
+        }
+      }
     }
 
     async function getIndexFingerprint(source) {
@@ -282,31 +362,29 @@
             // transaction so its structured clone cannot include project forms.
             if (!cachedIndexes) await writeCachedIndexes(fingerprint, { frequencies, deleteIndex, morphologyIndex });
 
-            // Project entries can expand into many inflected forms. Process
-            // them cooperatively as well instead of creating one long task.
+            // Compare exact entry contents, not the entire dictionary. Changed
+            // and removed entries are replaced by rebuilding the overlay from
+            // current entries; unchanged entries reuse their derived data.
+            const previousEntries = await readProjectCache();
+            const nextEntries = new Map();
+            let projectChanged = false;
             for (const entry of projectEntries) {
-              const lemma = normalizeWord(entry.lemma);
-              if (lemma) {
-                const basePartOfSpeech = entry.partOfSpeech ||
-                  (["action", "verb"].includes(entry.category) ? "verb" :
-                    ["resource", "entity", "attribute", "mechanic", "assistant"].includes(entry.category) ? "noun" : "unknown");
-                const generatedForms = generateProjectForms(entry);
-                for (const word of generatedForms) {
-                  const override = entry.exceptions?.[word] || {};
-                  const partOfSpeech = override.partOfSpeech || basePartOfSpeech;
-                  registerProjectWord(word, entry, lemma, partOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
-                }
-                for (const [rawWord, override] of Object.entries(entry.exceptions || {})) {
-                  const word = normalizeWord(rawWord);
-                  registerProjectWord(word, entry, lemma, override.partOfSpeech || basePartOfSpeech, override, frequencies, deleteIndex, morphologyIndex);
-                }
+              const key = JSON.stringify(entry);
+              let derived = nextEntries.get(key) || previousEntries.get(key);
+              if (!derived) {
+                derived = buildProjectEntry(entry);
+                projectChanged = true;
               }
+              nextEntries.set(key, derived);
+              mergeProjectEntry(derived, frequencies, deleteIndex, morphologyIndex);
               const now = typeof performance !== "undefined" ? performance.now() : Date.now();
               if (now - sliceStartedAt >= 4) {
                 await yieldDictionaryIndexing();
                 sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
               }
             }
+            if (previousEntries.size !== nextEntries.size) projectChanged = true;
+            if (projectChanged) await writeProjectCache(nextEntries);
             const indexes = { frequencies, deleteIndex, morphologyIndex };
             return indexes;
           }).catch(error => {

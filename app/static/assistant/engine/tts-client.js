@@ -147,8 +147,15 @@
     const controller = new AbortController();
     activeController = controller;
     try {
-      await recordSpeechActivity(speech, "synthesis-requested", { progress: { text_length: normalizedText.length } });
-      if (speech.purpose === "initial-greeting") window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", { detail: { purpose: speech.purpose, textLength: normalizedText.length } }));
+      if (speech.purpose === "initial-greeting") {
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", {
+          detail: { purpose: speech.purpose, textLength: normalizedText.length }
+        }));
+      }
+      // Activity persistence is telemetry: it must never delay or block audio synthesis.
+      recordSpeechActivity(speech, "synthesis-requested", {
+        progress: { text_length: normalizedText.length }
+      });
       const response = await fetch("/api/tts/synthesize", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -176,7 +183,11 @@
         throw new Error("TTS HTTP " + response.status + ": " + detail);
       }
       const blob = await response.blob();
-      if (speech?.purpose === "initial-greeting") window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", { detail: { purpose: speech.purpose, audioBytes: blob.size } }));
+      if (speech?.purpose === "initial-greeting") {
+        window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", {
+          detail: { purpose: speech.purpose, audioBytes: blob.size }
+        }));
+      }
       if (!blob.size) throw new Error("Сервер вернул пустое аудио.");
       if (current !== sequence) return;
       activeUrl = URL.createObjectURL(blob);

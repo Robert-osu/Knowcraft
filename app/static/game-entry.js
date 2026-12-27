@@ -23,7 +23,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-139-greeting-latency",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-140-greeting-time-scope",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
@@ -92,7 +92,7 @@
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
       ]);
       window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-116-greeting-latency-diagnostics");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-117-greeting-time-scope");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");

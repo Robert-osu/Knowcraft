@@ -138,8 +138,11 @@
       state = getState();
       const player = getPlayer();
       if (!state?.ready || !player) throw new Error("Player state is unavailable after movement");
-      const dx = found.target.x - state.player.tileX;
-      const dy = found.target.y - state.player.tileY;
+      // The resource anchor may be above or beside its mineable base.
+      // Face the collision cell selected by the target finder, not the artwork origin.
+      const hit = found.hit || found.target;
+      const dx = hit.x - state.player.tileX;
+      const dy = hit.y - state.player.tileY;
       if (Math.abs(dx) + Math.abs(dy) !== 1) {
         throw new Error("The robot did not reach a valid mining position");
       }
@@ -151,6 +154,7 @@
       trace("adjacency-verified", {
         playerTile: { x: state.player.tileX, y: state.player.tileY },
         target: found.target,
+        hit,
         dx,
         dy
       });

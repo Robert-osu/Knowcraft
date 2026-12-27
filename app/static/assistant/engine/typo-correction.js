@@ -131,12 +131,17 @@
     );
   }
 
+  // Explicit background prewarm hook. The dictionary builder yields between
+  // short CPU slices, so it can run without monopolizing the game thread.
+  root.preloadTypoDictionary = () => loadDictionary();
+
   root.correctAssistantText = async function correctAssistantText(value) {
     const original = String(value || "");
+    const tokens = [...original.matchAll(/[А-Яа-яЁё]{2,}/gu)];
+    // Empty input has nothing to correct; do not trigger a full dictionary build.
+    if (!tokens.length) return { text: original, corrections: [] };
     try {
       const dictionary = await loadDictionary();
-      const tokens = [...original.matchAll(/[А-Яа-яЁё]{2,}/gu)];
-      if (!tokens.length) return { text: original, corrections: [] };
 
       // Each beam contains one coherent partial reading of the sentence.
       // The unchanged spelling is always retained as a safe alternative.

@@ -20,6 +20,10 @@
     let nextId = 1;
     let destroyed = false;
     image.decoding = "async";
+    image.onload = () => publish("sprite-ready", null);
+    image.onerror = () => window.dispatchEvent(new CustomEvent("knowcraft:bot-error", {
+      detail: { message: "Не удалось загрузить спрайт бота", spritePath }
+    }));
     image.src = spritePath + "?v=bot-robot-sprite-1";
 
     const processor = processorApi.create({

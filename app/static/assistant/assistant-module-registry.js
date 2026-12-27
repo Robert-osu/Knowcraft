@@ -37,7 +37,7 @@
     ["syntax-generator", "engine/syntax-generator.js?v=syntax-structure-realizer-3-coordinate-fix", "grammar"],
     ["utterance-concept-realizer", "engine/utterance-concept-realizer.js?v=utterance-concept-realizer-3-plural-agreement-trace-v2-plural-agreement-trace", "dialogue"],
     ["utterance-relation-realizer", "engine/utterance-relation-realizer.js?v=utterance-relation-realizer-2-granular-diagnostics", "dialogue"],
-    ["utterance-proposition-realizer", "engine/utterance-proposition-realizer.js?v=utterance-proposition-realizer-12-nominal-realization-trace-vp-output-trace", "dialogue"],
+    ["utterance-proposition-realizer", "engine/utterance-proposition-realizer.js?v=utterance-proposition-realizer-13-granular-failure-diagnostics", "dialogue"],
     ["utterance-communicative-realizer", "engine/utterance-communicative-realizer.js?v=utterance-communicative-realizer-6-mixed-discourse-completeness", "dialogue"],
     ["utterance-planner", "engine/utterance-planner.js?v=utterance-planner-4-contract-policy-forwarding", "dialogue"],
     ["communicative-proof-tree", "engine/communicative-proof-tree.js?v=communicative-proof-tree-3-preserve-entity-grammar", "dialogue"],
@@ -115,7 +115,7 @@
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-8-communicative-trace", "integration"],
     ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-14-copy-diagnostic-trace", "runtime"],
-    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-27-action-response-plan-trace", "runtime"],
+    ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-28-proposition-realization-diagnostics", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({
     id,

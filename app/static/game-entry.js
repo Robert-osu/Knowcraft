@@ -166,6 +166,7 @@
         console.info("Самые долгие загрузки ресурсов (только консоль):");
         console.table(resources);
       }
+      console.info("Этапы могут выполняться параллельно; строки не нужно суммировать. ИТОГО — полное время загрузки.");
       console.info("Отчёт загрузки изолирован от профайлера игрового процесса.");
       console.groupEnd();
     }
@@ -210,7 +211,7 @@
       if (!window.KnowcraftWorldReady || typeof window.KnowcraftWorldReady.then !== "function") {
         throw new Error("Игровой мир не сообщил о готовности к запуску.");
       }
-      const worldPhase = loadingTiming.begin("Ожидание готовности мира и первого кадра");
+      const worldPhase = loadingTiming.begin("Ожидание первого кадра после bootstrap");
       await window.KnowcraftWorldReady;
       loadingTiming.end(worldPhase);
 

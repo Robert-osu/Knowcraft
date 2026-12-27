@@ -26,7 +26,7 @@
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-123-copy-diagnostic-trace",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=world-scene-renderer-profiler-1",
-    "/static/tile-world/core/world-hud.js?v=world-hud-3-profiler-copy-beside-profile",
+    "/static/tile-world/core/world-hud.js?v=world-hud-4-profiler-copy-beside-coordinates",
     "/static/tile-world/core/player-controller.js?v=frame-facing-4",
     "/static/tile-world/core/world-input.js?v=world-input-7-cooldown-aware-player-interrupt",
     "/static/tile-world/core/world-loop.js?v=world-loop-profiler-1",

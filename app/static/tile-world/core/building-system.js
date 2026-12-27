@@ -44,7 +44,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       height: 2,
       visualWidth: 2,
       // One vertical column of three animation frames.
-      animation: { frames: 3, frameDurationMs: 420 },
+      animation: { frames: 3, frameDurationMs: 1050 },
       // The terminal is fully walkable for now; collision can be refined later.
       collisionGrid: [
         [false, false],
@@ -312,6 +312,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   return Object.freeze({
     ready: Promise.all(imageReadyPromises),
+    hasAnimation: () => instances.some(({ definition }) =>
+      Math.max(1, Math.floor(Number(definition.animation?.frames) || 1)) > 1
+    ),
     at,
     isBlocked,
     isWithinClearance,

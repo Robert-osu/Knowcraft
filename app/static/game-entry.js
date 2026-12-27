@@ -100,6 +100,36 @@
     }
   }
 
+  // Optional preparation waits for speech and player activity to settle.
+  let speechActive = false;
+  let lastBackgroundBlockAt = performance.now();
+  const markBackgroundBusy = () => { lastBackgroundBlockAt = performance.now(); };
+  window.addEventListener("knowcraft:assistant-speech-synthesis-requested", () => {
+    speechActive = true;
+    markBackgroundBusy();
+  });
+  window.addEventListener("knowcraft:assistant-speech-end", () => {
+    speechActive = false;
+    markBackgroundBusy();
+  });
+  window.addEventListener("pointerdown", markBackgroundBusy, { passive: true });
+  window.addEventListener("keydown", markBackgroundBusy, { passive: true });
+  window.addEventListener("knowcraft:assistant-ready", markBackgroundBusy);
+
+  async function runOptionalWhenIdle(name, work) {
+    while (speechActive || document.hidden || performance.now() - lastBackgroundBlockAt < 10000) {
+      await new Promise(resolve => window.setTimeout(resolve, 500));
+    }
+    const phase = loadingTiming.begin(name);
+    try {
+      return await work();
+    } catch (error) {
+      console.warn("[Knowcraft assistant] Optional preparation failed: " + name, error);
+    } finally {
+      loadingTiming.end(phase);
+    }
+  }
+
   async function initializeAssistantInBackground() {
     try {
       const presentationScripts = [
@@ -185,32 +215,7 @@
       }));
       console.info("[Knowcraft assistant] Core dependencies ready:", coreDependencyResults);
 
-      // Semantic warm-up is optional: the first real request can initialize
-      // this path lazily. It must not add tens of seconds to chat readiness.
-      if (typeof assistant.semanticCore?.analyzeKnowledgeSentence === "function") {
-        const runSemanticWarmup = async () => {
-          const semanticWarmupPhase = loadingTiming.begin("Фоновый прогрев семантического конвейера");
-          try {
-            await assistant.semanticCore.analyzeKnowledgeSentence("копай", {
-              sourceId: "assistant-runtime-warmup"
-            });
-          } catch (warmupError) {
-            console.warn("[Knowcraft assistant] Semantic pipeline prewarm skipped:", warmupError);
-          } finally {
-            loadingTiming.end(semanticWarmupPhase);
-          }
-        };
-        window.setTimeout(() => {
-          if (typeof assistant.workScheduler?.schedule === "function") {
-            assistant.workScheduler.schedule(runSemanticWarmup, { delayMs: 0 });
-          } else {
-            void runSemanticWarmup();
-          }
-        }, 3000);
-      }
-
-      // Core dialogue dependencies are sufficient to unlock chat. Optional
-      // knowledge/search warm-ups must not hold readiness if a source stalls.
+      // Optional work is serialized and starts only after a quiet interval.
       loadingTiming.end(warmupPhase);
       assistant.ready = true;
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
@@ -224,34 +229,20 @@
       });
       console.table(loadingTimingPhases);
 
-      // Restore the original cold-preparation model: typo indexes are built
-      // after readiness, in the background, and never gate the playable world
-      // or the first assistant interaction. The lexicon builder cooperatively
-      // yields (including the longer delay while the player is active).
-      window.setTimeout(() => {
-        const typoDictionaryPhase = loadingTiming.begin("Фоновая подготовка словаря коррекции текста");
-        Promise.resolve()
-          .then(() => assistant.preloadTypoDictionary())
-          .catch(dictionaryError => {
-            console.warn("[Knowcraft assistant] Background typo dictionary prewarm failed:", dictionaryError);
-          })
-          .finally(() => loadingTiming.end(typoDictionaryPhase));
-      }, 1500);
-
-      setLoadingState(96, "Подключение знаний и семантического поиска");
-      void Promise.allSettled([
-        assistant.loadGameOntology?.(),
-        assistant.loadRelationSemantics?.(),
-        assistant.knowledgeService?.loadKnowledge?.().then(knowledge =>
-          assistant.prepareKnowledgeSearch?.(knowledge, { priority: "background" })
-        )
-      ]).then(optionalWarmups => {
-        optionalWarmups.forEach((result, index) => {
-          if (result.status === "rejected") {
-            console.warn("[Knowcraft assistant] Optional warm-up failed:", index, result.reason);
-          }
+      void (async () => {
+        await runOptionalWhenIdle("Фоновая подготовка словаря коррекции текста",
+          () => assistant.preloadTypoDictionary());
+        await runOptionalWhenIdle("Загрузка онтологии мира", () => assistant.loadGameOntology?.());
+        await runOptionalWhenIdle("Загрузка семантики отношений", () => assistant.loadRelationSemantics?.());
+        await runOptionalWhenIdle("Подготовка семантического поиска", async () => {
+          const knowledge = await assistant.knowledgeService?.loadKnowledge?.();
+          if (knowledge) await assistant.prepareKnowledgeSearch?.(knowledge, { priority: "background" });
         });
-      });
+        if (typeof assistant.semanticCore?.analyzeKnowledgeSentence === "function") {
+          await runOptionalWhenIdle("Фоновый прогрев семантического конвейера",
+            () => assistant.semanticCore.analyzeKnowledgeSentence("копай", { sourceId: "assistant-runtime-warmup" }));
+        }
+      })();
       return true;
     } catch (error) {
       // Assistant startup must never hold the playable world behind its loader.

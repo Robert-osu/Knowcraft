@@ -620,6 +620,7 @@
 
   async function initializeTileWorld() {
     const loadingTiming = window.KnowcraftWorldLoadingTiming;
+    const completeWorldPhase = loadingTiming?.begin("Полная инициализация мира");
     const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
@@ -760,6 +761,7 @@
     triggerSpawnEffect();
     loadingTiming?.end(worldBuildPhase);
     reportWorldLoading(72, "Подготовка стартовой области");
+    loadingTiming?.end(completeWorldPhase);
   }
 
   function drawUI(width, height) {

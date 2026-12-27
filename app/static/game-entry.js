@@ -146,21 +146,6 @@
         assistant.morphologyEngine.loadLexicon()
       ]);
 
-      // The typo lexicon is required by every corrected user turn. Build its
-      // frequency/delete/morphology indexes before unlocking the first message;
-      // an empty-string correction above is intentionally not used as a proxy
-      // because the correction API skips dictionary loading for empty input.
-      const typoDictionaryPhase = loadingTiming.begin("Загрузка словаря коррекции текста");
-      try {
-        await assistant.preloadTypoDictionary();
-      } catch (dictionaryError) {
-        // Correction has a safe unchanged-text fallback, so a missing optional
-        // dictionary must not prevent the game or the assistant from becoming ready.
-        console.warn("[Knowcraft assistant] Typo dictionary prewarm failed:", dictionaryError);
-      } finally {
-        loadingTiming.end(typoDictionaryPhase);
-      }
-
       // Prime the first-use semantic pipeline before accepting player input.
       // This is an isolated analysis: it does not append a dialogue turn,
       // commit a prompt response, or dispatch a game action.
@@ -182,6 +167,20 @@
         detail: { ready: true }
       }));
       console.info("[Knowcraft assistant] Core dialogue initialization complete.");
+
+      // Restore the original cold-preparation model: typo indexes are built
+      // after readiness, in the background, and never gate the playable world
+      // or the first assistant interaction. The lexicon builder cooperatively
+      // yields (including the longer delay while the player is active).
+      window.setTimeout(() => {
+        const typoDictionaryPhase = loadingTiming.begin("Фоновая подготовка словаря коррекции текста");
+        Promise.resolve()
+          .then(() => assistant.preloadTypoDictionary())
+          .catch(dictionaryError => {
+            console.warn("[Knowcraft assistant] Background typo dictionary prewarm failed:", dictionaryError);
+          })
+          .finally(() => loadingTiming.end(typoDictionaryPhase));
+      }, 1500);
 
       setLoadingState(96, "Подключение знаний и семантического поиска");
       void Promise.allSettled([

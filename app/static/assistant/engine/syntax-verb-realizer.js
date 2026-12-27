@@ -199,7 +199,7 @@
         const verbParts=[];
         if(anteriority)verbParts.push(features.polarity==="negative"?"ещё":"уже");
         if(features.polarity==="negative")verbParts.push("не");
-        if (auxiliary) verbParts.push(auxiliary);
+        if (auxiliary) verbParts.push(auxiliary, finiteVerb);
         else if (features.mood === "conditional") verbParts.push(finiteVerb, "бы");
         else verbParts.push(finiteVerb);
     

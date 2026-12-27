@@ -75,7 +75,7 @@
     const session = speech;
     const eventDetail = { ...detail, purpose: session?.purpose || "assistant-response",
       text: session?.text || "", dialogueEventId: session?.dialogueEventId || null,
-      requestId: session?.requestId ?? null };
+      requestId: session?.requestId ?? null, performanceTime: performance.now() };
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-" + name, { detail: eventDetail }));
     if (name === "start") recordSpeechActivity(session, "playback-started", { status: "running" });
     else if (name === "progress" && session) {
@@ -155,7 +155,8 @@
     try {
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-requested", {
         detail: { purpose: speech.purpose, textLength: normalizedText.length,
-          dialogueEventId: speech.dialogueEventId || null, requestId: speech.requestId }
+          dialogueEventId: speech.dialogueEventId || null, requestId: speech.requestId,
+          performanceTime: performance.now() }
       }));
       // Activity persistence is telemetry: it must never delay or block audio synthesis.
       recordSpeechActivity(speech, "synthesis-requested", {
@@ -190,7 +191,8 @@
       const blob = await response.blob();
       window.dispatchEvent(new CustomEvent("knowcraft:assistant-speech-synthesis-completed", {
         detail: { purpose: speech.purpose, audioBytes: blob.size,
-          dialogueEventId: speech.dialogueEventId || null, requestId: speech.requestId }
+          dialogueEventId: speech.dialogueEventId || null, requestId: speech.requestId,
+          performanceTime: performance.now() }
       }));
       if (!blob.size) throw new Error("Сервер вернул пустое аудио.");
       if (current !== sequence) return;

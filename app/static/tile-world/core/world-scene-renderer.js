@@ -127,28 +127,62 @@
         context.restore();
       }
 
-      if (state.explorerImage?.complete && state.explorerImage.naturalWidth > 0) {
-        const size = state.playerSpriteSize || state.tileSize;
-        const centerX = viewWidth / 2;
-        const centerY = viewHeight / 2;
-        const walking = (state.pressedKeys.size > 0 || state.settling) && state.isActive();
-        const bob = walking ? Math.sin(state.movementPhase * 2) * 1.15 : 0;
-        const gait = walking ? Math.sin(state.movementPhase) * 0.045 : 0;
-        const stretch = walking ? 1 + Math.sin(state.movementPhase * 2) * 0.025 : 1;
+      const registeredCharacters = Array.isArray(state.characters) && state.characters.length
+        ? state.characters
+        : [{
+            id: "player",
+            role: "player",
+            character: player,
+            depthOffset: (Number(state.tileSize) || 32) / 2,
+            visual: {
+              image: state.explorerImage,
+              spritePath: state.playerSpritePath,
+              spriteSize: state.playerSpriteSize,
+              movementPhase: state.movementPhase,
+              pressedKeys: state.pressedKeys,
+              settling: state.settling,
+              spawnEffect: state.spawnEffect,
+              active: state.isActive?.() !== false
+            }
+          }];
+      const orderedCharacters = state.depthResolver?.sort
+        ? state.depthResolver.sort(registeredCharacters)
+        : registeredCharacters.slice().sort((a, b) =>
+            (Number(a.character?.y) + (Number(a.depthOffset) || 0)) -
+            (Number(b.character?.y) + (Number(b.depthOffset) || 0)) ||
+            String(a.id).localeCompare(String(b.id))
+          );
+
+      for (const record of orderedCharacters) {
+        const actor = record.character;
+        const visual = record.visual || {};
+        const image = visual.image || (record.role === "player" ? state.explorerImage : null);
+        if (!actor || !image?.complete || image.naturalWidth <= 0) continue;
+
+        const size = Number(visual.spriteSize) || state.tileSize;
+        const centerX = actor.x - worldLeft;
+        const centerY = actor.y - worldTop;
+        const active = visual.active !== false;
+        const walking = Boolean(visual.pressedKeys?.size || visual.settling) && active;
+        const movementPhase = Number(visual.movementPhase) || 0;
+        const bob = walking ? Math.sin(movementPhase * 2) * 1.15 : 0;
+        const gait = walking ? Math.sin(movementPhase) * 0.045 : 0;
+        const stretch = walking ? 1 + Math.sin(movementPhase * 2) * 0.025 : 1;
+        const spawnEffect = visual.spawnEffect || null;
+        const spritePath = visual.spritePath || "";
         const drawSprite = target => {
           target.save();
           target.translate(centerX, centerY + bob);
-          const spawnProgress = state.spawnEffect
-            ? Math.max(0, Math.min(1, state.spawnEffect.age / 0.34))
+          const spawnProgress = spawnEffect
+            ? Math.max(0, Math.min(1, spawnEffect.age / 0.34))
             : 1;
-          const spawnScale = state.spawnEffect ? 0.72 + spawnProgress * 0.28 : 1;
-          target.globalAlpha *= state.spawnEffect ? spawnProgress : 1;
+          const spawnScale = spawnEffect ? 0.72 + spawnProgress * 0.28 : 1;
+          target.globalAlpha *= spawnEffect ? spawnProgress : 1;
           target.scale(stretch * spawnScale, (1 / stretch) * spawnScale);
 
-          if (state.playerSpritePath === "/static/worlds/2d/characters/robot/robots.png") {
+          if (spritePath === "/static/worlds/2d/characters/robot/robots.png") {
             // Atlas cells: down, up, up-right, right, down-right; cell six is unused.
-            // facingAngle uses 0=down, -PI/2=right, PI=up, +PI/2=left.
-            const angle = Math.atan2(Math.sin(player.facingAngle), Math.cos(player.facingAngle));
+            const angle = Math.atan2(Math.sin(actor.facingAngle || 0), Math.cos(actor.facingAngle || 0));
             const absAngle = Math.abs(angle);
             let cell = 0;
             let mirror = false;
@@ -166,29 +200,28 @@
             }
 
             const columns = 3;
-            const cellWidth = state.explorerImage.naturalWidth / columns;
-            const cellHeight = state.explorerImage.naturalHeight / 2;
+            const cellWidth = image.naturalWidth / columns;
+            const cellHeight = image.naturalHeight / 2;
             const sourceX = (cell % columns) * cellWidth;
             const sourceY = Math.floor(cell / columns) * cellHeight;
-            const drawWidth = size;
             const drawHeight = size * Math.min(cellHeight / cellWidth, 1);
             if (mirror) target.scale(-1, 1);
             target.drawImage(
-              state.explorerImage,
+              image,
               sourceX, sourceY, cellWidth, cellHeight,
-              -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight
+              -size / 2, -drawHeight / 2, size, drawHeight
             );
           } else {
-            target.rotate(player.facingAngle + gait);
-            target.drawImage(state.explorerImage, -size / 2, -size / 2, size, size);
+            target.rotate((Number(actor.facingAngle) || 0) + gait);
+            target.drawImage(image, -size / 2, -size / 2, size, size);
           }
           target.restore();
         };
 
         drawSprite(context);
 
-        // Intersect the projected rock-shadow geometry with the real animated
-        // sprite alpha. This shades only opaque character pixels under a shadow.
+        // Every character uses the same world shadow mask and one reusable
+        // viewport-sized scratch canvas; no per-character full-screen buffers.
         const overlayContext = playerShadowCanvas.getContext("2d");
         overlayContext.clearRect(0, 0, playerShadowCanvas.width, playerShadowCanvas.height);
         drawSprite(overlayContext);
@@ -200,7 +233,6 @@
         overlayContext.globalCompositeOperation = "source-over";
         context.drawImage(playerShadowCanvas, 0, 0, viewWidth, viewHeight);
       }
-
       tileWorld.buildings?.draw(context, {
         worldX: worldLeft, worldY: worldTop, width: viewWidth, height: viewHeight,
         splitY: player.y, front: true, drawShadow: true

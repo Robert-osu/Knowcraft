@@ -1012,10 +1012,9 @@
       assistantCloseButton.setAttribute("aria-label", "Закрыть диалог с помощником");
       assistantCloseButton.title = "Закрыть диалог";
       assistantCloseButton.addEventListener("click", () => {
-        recordAssistantUiAction("close-assistant-dialog", "Закрыл диалог с Комплексом.");
-        // Closing the dialogue is an explicit stop command for both playback
-        // and any synthesis request that is still in flight.
+        // Stop first so cancellation is attached to the speech event being closed.
         window.KnowcraftTTS?.stop?.();
+        recordAssistantUiAction("close-assistant-dialog", "Закрыл диалог с Комплексом.");
         assistantGreetingPendingSpeech = false;
         setAssistantDialogVisible(false);
         assistantPresentation?.stop();

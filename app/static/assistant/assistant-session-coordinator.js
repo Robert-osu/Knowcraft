@@ -702,6 +702,10 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         + (debugTrace.realization.complementRealizations?.length ? " [NP-result:" + JSON.stringify(debugTrace.realization.complementRealizations).slice(0, 900) + "]" : "") : null
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
+    const gameActionEvents = window.KnowcraftGameActionTrace?.getRecent?.(100) || [];
+    const gameActionTraceText = gameActionEvents.length
+      ? gameActionEvents.map(event => JSON.stringify(event)).join("\\n")
+      : "нет событий";
     const communicativeTrace = latest.communicativeDebugTrace || {};
     const plannerResult = communicativeTrace["plan-result"] || {};
     const plannerStart = communicativeTrace["start"] || {};
@@ -764,6 +768,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
       "Краткая трассировка ответа: " + communicativeTraceText,
+      "Подробная трассировка игровых действий (последние 100 событий):\\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),

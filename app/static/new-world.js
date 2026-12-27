@@ -625,7 +625,7 @@
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-21-terminal-4x4-footprint");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=buildings-22-terminal-offset-adjustment");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       placements: [

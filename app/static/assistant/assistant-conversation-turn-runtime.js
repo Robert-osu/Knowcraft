@@ -463,6 +463,9 @@
         diagnostics.diagnosticStartedAt = monotonicNow();
         root.resetEmbeddingDiagnostics?.();
         for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
+        if (Number.isFinite(event.detail?.submittedAt)) {
+          recordStageDuration("uiToHandler", monotonicNow() - event.detail.submittedAt);
+        }
         diagnostics.latestDiagnostic = {
           receivedAt: new Date().toISOString(),
           question: originalText,

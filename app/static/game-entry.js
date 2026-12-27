@@ -50,7 +50,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=manual-action-interrupt-3-mining-cooldown",
+    "/static/new-world.js?v=manual-action-interrupt-profiler-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

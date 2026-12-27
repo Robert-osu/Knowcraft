@@ -52,8 +52,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // The full 4x4 terminal footprint remains walkable.
       collisionGrid: [
         [false, false, false, false],
-        [false, false, false, false],
-        [false, false, false, false],
+        [false, true, true, false],
+        [false, true, false, false],
         [false, false, false, false]
       ],
       // The visible upper two rows stay in front of the robot.

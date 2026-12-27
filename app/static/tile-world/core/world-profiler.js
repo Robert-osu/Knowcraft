@@ -186,7 +186,7 @@
       const signals = [
         ...snapshot.gauges.map(item => ({ name: item.name, value: format(item.value) })),
         ...snapshot.counters.map(item => ({ name: item.name, value: String(item.value) }))
-      ].slice(0, 12);
+      ].slice(0, 20);
       if (signals.length) {
         lines.push("", "СОСТОЯНИЕ");
         for (const item of signals) lines.push(`• ${item.name}: ${item.value}`);

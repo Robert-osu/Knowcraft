@@ -231,7 +231,10 @@
   }
 
   bindProfilerUiCanvas(uiCanvas);
-  window.addEventListener("knowcraft:world-profiler-state-change", syncProfilerUiCanvasInput);
+  window.addEventListener("knowcraft:world-profiler-state-change", () => {
+    syncProfilerUiCanvasInput();
+    resizeUI();
+  });
 
   const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
   if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");

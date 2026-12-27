@@ -133,29 +133,71 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     context.restore();
   }
 
+  const spriteFrameMetrics = new Map();
+
   function getSpriteFrame(building, image) {
     const animation = building.definition.animation;
     const frames = Math.max(1, Math.floor(Number(animation?.frames) || 1));
-    if (frames === 1) {
-      return { sx: 0, sy: 0, sw: image.naturalWidth, sh: image.naturalHeight };
-    }
-    const frameDurationMs = Math.max(1, Number(animation.frameDurationMs) || 500);
-    const frameIndex = Math.floor(performance.now() / frameDurationMs) % frames;
     const frameHeight = image.naturalHeight / frames;
-    return {
+    const frameDurationMs = Math.max(1, Number(animation?.frameDurationMs) || 500);
+    const frameIndex = frames === 1
+      ? 0
+      : Math.floor(performance.now() / frameDurationMs) % frames;
+    const frame = {
       sx: 0,
       sy: frameIndex * frameHeight,
       sw: image.naturalWidth,
-      sh: frameHeight
+      sh: frameHeight,
+      bottomRatio: 1
     };
+
+    // Sprite-sheet frames can contain different amounts of transparent space
+    // below the artwork. Measure the visible bottom once per frame so animation
+    // changes do not make the whole building jump vertically.
+    if (frames > 1) {
+      const key = building.definition.id + ":" + frameIndex;
+      let metrics = spriteFrameMetrics.get(key);
+      if (!metrics) {
+        const canvas = document.createElement("canvas");
+        canvas.width = image.naturalWidth;
+        canvas.height = Math.ceil(frameHeight);
+        const frameContext = canvas.getContext("2d", { willReadFrequently: true });
+        if (frameContext) {
+          frameContext.drawImage(
+            image,
+            frame.sx, frame.sy, frame.sw, frame.sh,
+            0, 0, canvas.width, canvas.height
+          );
+          const pixels = frameContext.getImageData(0, 0, canvas.width, canvas.height).data;
+          let bottom = -1;
+          for (let row = canvas.height - 1; row >= 0 && bottom < 0; row -= 1) {
+            for (let column = 0; column < canvas.width; column += 1) {
+              if (pixels[(row * canvas.width + column) * 4 + 3] > 0) {
+                bottom = row;
+                break;
+              }
+            }
+          }
+          metrics = { bottomRatio: bottom < 0 ? 1 : (bottom + 1) / canvas.height };
+        } else {
+          metrics = { bottomRatio: 1 };
+        }
+        spriteFrameMetrics.set(key, metrics);
+      }
+      frame.bottomRatio = metrics.bottomRatio;
+    }
+
+    return frame;
   }
 
-  function drawBuildingSprite(context, image, building, x, y, w, h) {
-    const frame = getSpriteFrame(building, image);
+  function drawBuildingSprite(context, image, building, x, y, w, h, frame) {
+    const currentFrame = frame || getSpriteFrame(building, image);
+    // Keep the opaque bottom edge on the building's fixed world baseline.
+    const alignedY = y + h * (1 - currentFrame.bottomRatio);
     context.drawImage(
       image,
-      frame.sx, frame.sy, frame.sw, frame.sh,
-      x, y, w, h
+      currentFrame.sx, currentFrame.sy, currentFrame.sw, currentFrame.sh,
+      x, alignedY, w, h
     );
   }
   for (const { definition } of instances) {
@@ -217,13 +259,15 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       const frameSourceHeight = image.naturalHeight / frameCount;
       const h = w * frameSourceHeight / image.naturalWidth;
       const x = (b.x + d.width / 2) * tileSize - w / 2 - worldX;
-      const y = (b.y + d.height) * tileSize - h - worldY;
-      if (x + w < 0 || y + h < 0 || x > width || y > height) continue;
+      const baseY = (b.y + d.height) * tileSize - worldY;
+      const y = baseY - h;
+      const frame = getSpriteFrame(b, image);
+      const spriteY = y + h * (1 - frame.bottomRatio);
+      if (x + w < 0 || spriteY + h < 0 || x > width || spriteY > height) continue;
 
       // Draw the cast shadow in the foreground pass when requested. This lets
       // the shadow fall across the player instead of being hidden behind it.
       if (front && options.drawShadow) {
-        const baseY = (b.y + d.height) * tileSize - worldY;
         drawBuildingShadow(context, b, image, x, y, w, h, baseY);
       }
 
@@ -252,15 +296,15 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
           const bottomInset = h * 0.10;
           context.rect(
             x,
-            y,
+            spriteY,
             w,
-            Math.max(0, foregroundBottom - y - bottomInset)
+            Math.max(0, foregroundBottom - spriteY - bottomInset)
           );
           context.clip();
-          drawBuildingSprite(context, image, b, x, y, w, h);
+          drawBuildingSprite(context, image, b, x, y, w, h, frame);
         }
       } else {
-        drawBuildingSprite(context, image, b, x, y, w, h);
+        drawBuildingSprite(context, image, b, x, y, w, h, frame);
       }
       context.restore();
     }

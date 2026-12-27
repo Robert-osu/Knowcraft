@@ -702,10 +702,21 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         + (debugTrace.realization.complementRealizations?.length ? " [NP-result:" + JSON.stringify(debugTrace.realization.complementRealizations).slice(0, 900) + "]" : "") : null
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
-    const gameActionEvents = window.KnowcraftGameActionTrace?.getRecent?.(100) || [];
+    const actionTrace = window.KnowcraftGameActionTrace;
+    const latestCommandEvent = actionTrace?.getRecent?.(300)?.slice().reverse()
+      .find(event => event.source === "command-executor" && event.requestId != null);
+    const tracedRequestId = latestCommandEvent?.requestId ?? null;
+    const gameActionEvents = tracedRequestId != null && typeof actionTrace?.getForRequest === "function"
+      ? actionTrace.getForRequest(tracedRequestId, 150)
+      : actionTrace?.getRecent?.(100) || [];
     const gameActionTraceText = gameActionEvents.length
       ? gameActionEvents.map(event => JSON.stringify(event)).join("\\n")
-      : "нет событий";
+      : tracedRequestId != null
+        ? "для requestId=" + tracedRequestId + " событий нет"
+        : "нет событий";
+    const gameActionTraceHeader = tracedRequestId != null
+      ? "Трассировка requestId=" + tracedRequestId + " (" + gameActionEvents.length + " событий):"
+      : "Последние игровые события (" + gameActionEvents.length + "):";
     const communicativeTrace = latest.communicativeDebugTrace || {};
     const plannerResult = communicativeTrace["plan-result"] || {};
     const plannerStart = communicativeTrace["start"] || {};

@@ -666,6 +666,11 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
     ];
     const missingModules = moduleNames.filter(name => !root[name]);
+    if (typeof root.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
+    const latest = latestDiagnostic || {};
+    const isInitialGreeting = latest.diagnosticKind === "initial-greeting";
+    const isSystemDialogue = isInitialGreeting || latest.diagnosticKind === "system-dialogue";
+    const isUserAction = latest.diagnosticKind === "user-action";
     const greetingTiming = latest.greetingTiming || {};
     const greetingTimingLine = isInitialGreeting ? [
       "От первого взаимодействия до приветствия: " + String(greetingTiming.firstInteractionToDispatchMs ?? "—") + " мс",
@@ -677,11 +682,6 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "  ожидание после готовности аудио: " + String(greetingTiming.audioReadyToPlaybackMs ?? "—") + " мс",
       "  повторных планирований таймера: " + String(Math.max(0, Number(greetingTiming.scheduleCount || 0) - 1))
     ].join("\n") : null;
-    if (typeof root.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
-    const latest = latestDiagnostic || {};
-    const isInitialGreeting = latest.diagnosticKind === "initial-greeting";
-    const isSystemDialogue = isInitialGreeting || latest.diagnosticKind === "system-dialogue";
-    const isUserAction = latest.diagnosticKind === "user-action";
     const analysis = latest.semanticAnalysis || null;
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];

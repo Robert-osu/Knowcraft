@@ -505,9 +505,9 @@
       // lexical lemma for morphology and explicitly realize the generic
       // category in plural in the assistant's acknowledgement.
       const resourceNouns = {
-        crystal: { name: "кристалл", agreement: { person: 3, number: "plural", gender: "masculine" } },
-        rock: { name: "скала", agreement: { person: 3, number: "plural", gender: "feminine" } },
-        "nearest-compatible-resource": { name: "ресурс", agreement: { person: 3, number: "plural", gender: "masculine" } }
+        crystal: { name: "кристалл", grammar: { lemma: "кристалл" }, agreement: { person: 3, number: "plural", gender: "masculine" } },
+        rock: { name: "скала", grammar: { lemma: "скала" }, agreement: { person: 3, number: "plural", gender: "feminine" } },
+        "nearest-compatible-resource": { name: "ресурс", grammar: { lemma: "ресурс" }, agreement: { person: 3, number: "plural", gender: "masculine" } }
       };
       const object = resourceNouns[target];
       return {

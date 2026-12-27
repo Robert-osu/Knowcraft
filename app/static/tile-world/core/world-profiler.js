@@ -22,7 +22,6 @@
     const counters = new Map();
     const gauges = new Map();
     let panel = null;
-    let copyButton = null;
     let refreshTimer = 0;
     let observer = null;
     let lastFrameAt = 0;
@@ -137,12 +136,33 @@
     async function copyReport() {
       const report = JSON.stringify(getSnapshot(), null, 2);
       try {
-        await root.navigator?.clipboard?.writeText(report);
-        return true;
+        const clipboard = root.navigator?.clipboard;
+        if (clipboard?.writeText) {
+          await clipboard.writeText(report);
+          return true;
+        }
+      } catch (_) { /* Fall through to the legacy clipboard path. */ }
+      try {
+        const textarea = root.document?.createElement("textarea");
+        if (!textarea || !root.document.body) return false;
+        textarea.value = report;
+        textarea.setAttribute("readonly", "");
+        textarea.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+        root.document.body.append(textarea);
+        textarea.select();
+        const copied = Boolean(root.document.execCommand?.("copy"));
+        textarea.remove();
+        return copied;
       } catch (_) {
-        if (copyButton) copyButton.title = "Не удалось скопировать: разрешите доступ к буферу обмена";
         return false;
       }
+    }
+
+    function notifyStateChange() {
+      if (typeof root.dispatchEvent !== "function" || typeof root.CustomEvent !== "function") return;
+      root.dispatchEvent(new root.CustomEvent("knowcraft:world-profiler-state-change", {
+        detail: { enabled }
+      }));
     }
 
     function renderPanel() {
@@ -190,17 +210,6 @@
       root.document.head.append(style);
       root.document.body.append(panel);
 
-      copyButton = root.document.createElement("button");
-      copyButton.type = "button";
-      copyButton.id = "knowcraft-profiler-copy-logs";
-      copyButton.textContent = "⧉";
-      copyButton.title = "Скопировать логи профилировщика";
-      copyButton.setAttribute("aria-label", "Скопировать логи профилировщика");
-      copyButton.style.cssText = "position:fixed;z-index:2147482999;left:58px;bottom:8px;width:24px;height:20px;padding:0;border:1px solid rgba(130,205,220,.24);border-radius:5px;background:rgba(8,20,30,.34);color:rgba(205,240,248,.58);font:13px/18px ui-monospace,monospace;opacity:.48;cursor:pointer;transition:opacity .15s ease,background .15s ease";
-      copyButton.addEventListener("mouseenter", () => { copyButton.style.opacity = "1"; copyButton.style.background = "rgba(8,30,42,.88)"; });
-      copyButton.addEventListener("mouseleave", () => { copyButton.style.opacity = ".48"; copyButton.style.background = "rgba(8,20,30,.34)"; });
-      copyButton.addEventListener("click", copyReport);
-      root.document.body.append(copyButton);
     }
 
     function enable() {
@@ -208,6 +217,7 @@
       enabled = true;
       lastFrameAt = 0;
       ensurePanel();
+      notifyStateChange();
       if (typeof root.PerformanceObserver === "function") {
         try {
           observer = new root.PerformanceObserver(list => {
@@ -225,14 +235,13 @@
 
     function disable() {
       enabled = false;
+      notifyStateChange();
       if (refreshTimer) root.clearInterval(refreshTimer);
       refreshTimer = 0;
       observer?.disconnect();
       observer = null;
       if (panel) panel.remove();
-      if (copyButton) copyButton.remove();
       panel = null;
-      copyButton = null;
       lastFrameAt = 0;
     }
 
@@ -260,7 +269,7 @@
       });
     }
 
-    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport,
+    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport, copyReport,
       get enabled() { return enabled; } });
   }
 

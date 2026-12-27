@@ -76,7 +76,10 @@
       }
       return withSurface(surface, () => {
         const startedAt = performance.now();
-        drawWorld(width, height);
+        const profiler = window.KnowcraftWorldProfiler;
+        if (profiler?.enabled) profiler.measure("render.world", () => drawWorld(width, height));
+        else drawWorld(width, height);
+        profiler?.count("render.canvas-pixels", pixelWidth * pixelHeight * (1 + Number(Boolean(canvasB)) + Number(Boolean(canvasC)) + Number(Boolean(canvasD))));
         if (surface.canvas === getVisibleCanvas()) {
           recordRender(performance.now() - startedAt);
         }

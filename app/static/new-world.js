@@ -199,6 +199,20 @@
   if (!worldHudApi) throw new Error("World HUD module must load before the game renderer");
   const worldHudRenderer = worldHudApi.create();
   const profilerUiCanvases = new Set();
+  let profilerCopyHovered = false;
+  let profilerCopyPressed = false;
+
+  function getProfilerCopyPointerHit(target, event) {
+    const profiler = window.KnowcraftWorldProfiler;
+    if (!profiler?.enabled) return false;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width || !rect.height) return false;
+    return worldHudRenderer.hitTestProfilerCopy(
+      target.getContext("2d"), rect.width, rect.height,
+      { player, tileSize: TILE_SIZE, profilerEnabled: true },
+      event.clientX - rect.left, event.clientY - rect.top
+    );
+  }
 
   function syncProfilerUiCanvasInput() {
     const enabled = Boolean(window.KnowcraftWorldProfiler?.enabled);
@@ -213,6 +227,32 @@
   function bindProfilerUiCanvas(target) {
     if (!target || profilerUiCanvases.has(target)) return;
     profilerUiCanvases.add(target);
+    target.addEventListener("pointermove", event => {
+      const hovered = getProfilerCopyPointerHit(target, event);
+      if (hovered !== profilerCopyHovered) {
+        profilerCopyHovered = hovered;
+        target.style.cursor = hovered ? "pointer" : "";
+        renderActiveUI();
+      }
+    });
+    target.addEventListener("pointerleave", () => {
+      if (profilerCopyHovered || profilerCopyPressed) {
+        profilerCopyHovered = false;
+        profilerCopyPressed = false;
+        target.style.cursor = "";
+        renderActiveUI();
+      }
+    });
+    target.addEventListener("pointerdown", event => {
+      if (!getProfilerCopyPointerHit(target, event)) return;
+      profilerCopyPressed = true;
+      renderActiveUI();
+    });
+    target.addEventListener("pointerup", () => {
+      if (!profilerCopyPressed) return;
+      profilerCopyPressed = false;
+      renderActiveUI();
+    });
     target.addEventListener("click", event => {
       const profiler = window.KnowcraftWorldProfiler;
       if (!profiler?.enabled) return;
@@ -698,7 +738,9 @@
       miningTransitionDuration: miningState.transitionDuration,
       miningInterval: MINING_INTERVAL,
       nextMiningAt: miningState.nextMiningAt,
-      profilerEnabled: Boolean(window.KnowcraftWorldProfiler?.enabled)
+      profilerEnabled: Boolean(window.KnowcraftWorldProfiler?.enabled),
+      profilerCopyHovered,
+      profilerCopyPressed
     });
   }
 

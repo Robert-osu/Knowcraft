@@ -15,12 +15,12 @@
     "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/mining-action.js?v=mining-action-profiler-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
-    "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-profiler-1",
+    "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-phase-profiler-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-phase-profiler-1",
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
     "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-textures-1",
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
-    "/static/tile-world/core/shadow-renderer.js?v=shadow-render-path-breakdown-1",
+    "/static/tile-world/core/shadow-renderer.js?v=shadow-render-transform-batch-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-124-world-load-gate",
@@ -45,7 +45,7 @@
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
-    "/static/tile-world/core/ground-terrain-manager.js?v=expanded-obstacle-profiler-1",
+    "/static/tile-world/core/ground-terrain-manager.js?v=ground-terrain-region-profiler-1",
     "/static/tile-world/core/tile-renderer.js?v=obstacle-profiler-granular-1"
   ];
 

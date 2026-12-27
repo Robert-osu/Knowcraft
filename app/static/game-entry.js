@@ -88,7 +88,7 @@
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
       ]);
       window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-113-player-interruption-ack");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-114-chat-ready-warmup");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");
@@ -126,6 +126,36 @@
           }
         }
       }
+      const assistant = window.KnowcraftAssistant;
+      const warmupPhase = loadingTiming.begin("Подготовка Комплекса к первому сообщению");
+      // These operations used to start lazily during the first user message.
+      // Complete their one-time work while the chat input remains disabled.
+      await Promise.all([
+        assistant.conversationMemory.ready,
+        assistant.morphologyEngine.loadLexicon(),
+        assistant.correctAssistantText("")
+      ]);
+
+      // Warm optional knowledge/search resources as part of startup too. A
+      // missing optional knowledge endpoint must not make dialogue unusable.
+      const optionalWarmups = await Promise.allSettled([
+        assistant.loadGameOntology?.(),
+        assistant.loadRelationSemantics?.(),
+        assistant.knowledgeService?.loadKnowledge?.().then(knowledge =>
+          assistant.prepareKnowledgeSearch?.(knowledge, { priority: "background" })
+        )
+      ]);
+      optionalWarmups.forEach((result, index) => {
+        if (result.status === "rejected") {
+          console.warn("[Knowcraft assistant] Optional warm-up failed:", index, result.reason);
+        }
+      });
+      loadingTiming.end(warmupPhase);
+
+      assistant.ready = true;
+      window.dispatchEvent(new CustomEvent("knowcraft:assistant-ready", {
+        detail: { ready: true }
+      }));
       console.info("[Knowcraft assistant] Background initialization complete.");
     } catch (error) {
       // Assistant startup must never hold the playable world behind its loader.

@@ -44,7 +44,7 @@
     }
 
     function stopImmediately() {
-      if (state.mode === "active" || state.mode === "disabling") {
+      if (state.mode === "active") {
         cooldownUntil = Math.max(cooldownUntil, Date.now() + transitionDuration * 1000);
       }
       stopRequestedAfterStrike = false;

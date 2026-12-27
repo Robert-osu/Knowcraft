@@ -501,10 +501,19 @@
         .filter(type => type === "crystal" || type === "rock");
       const alreadyActive = execution.alreadyActive === true;
       const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
+      // A resource type names a category, not one individual item. Keep the
+      // lexical lemma for morphology and explicitly realize the generic
+      // category in plural in the assistant's acknowledgement.
+      const resourceNouns = {
+        crystal: { name: "кристалл", agreement: { person: 3, number: "plural", gender: "masculine" } },
+        rock: { name: "скала", agreement: { person: 3, number: "plural", gender: "feminine" } },
+        "nearest-compatible-resource": { name: "ресурс", agreement: { person: 3, number: "plural", gender: "masculine" } }
+      };
+      const object = resourceNouns[target];
       return {
         schema: "knowcraft.communicative-content-plan", version: 1,
         communicativeGoal: alreadyActive ? "report-current-action" : "acknowledge-action-request",
-        responseAct: alreadyActive ? "report-action-status" : "acknowledge-command",
+        responseAct: alreadyActive ? "report-action-status" : "acknowledge-action-request",
         sourceSpeechAct: "Directive",
         intent: { id: intent.id || null, action, taskId },
         context: {
@@ -521,7 +530,7 @@
             predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
             subject: { name: "я", agreement: { person: 1, number: "singular", gender: "feminine" } },
             verb: { lemma: "добывать", aspect: "imperfective" },
-            object: { name: target === "crystal" ? "кристалл" : target === "rock" ? "скала" : "ресурс" },
+            object,
             features: { tense: alreadyActive ? "present" : "future", mood: "indicative", polarity: "positive" },
             semanticRoles: { agent: "assistant", action, patient: target }
           }

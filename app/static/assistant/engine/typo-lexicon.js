@@ -18,8 +18,8 @@
     // fingerprints invalidate the cache whenever either dictionary changes.
     const INDEX_CACHE_DB = "knowcraft-assistant-indexes";
     const INDEX_CACHE_STORE = "indexes";
-    const INDEX_CACHE_KEY = "typo-lexicon";
-    const INDEX_CACHE_SCHEMA = 1;
+    const INDEX_CACHE_KEY = "typo-lexicon-base";
+    const INDEX_CACHE_SCHEMA = 2;
 
     function openIndexCache() {
       if (typeof indexedDB === "undefined") return Promise.resolve(null);
@@ -36,14 +36,13 @@
       });
     }
 
-    async function getIndexFingerprint(source, projectEntries) {
+    async function getIndexFingerprint(source) {
       if (!window.crypto?.subtle || typeof TextEncoder === "undefined") return null;
       const payload = [
         "schema=" + INDEX_CACHE_SCHEMA,
         "maxWords=" + MAX_DICTIONARY_WORDS,
         "editDistance=" + MAX_EDIT_DISTANCE,
-        source,
-        JSON.stringify(projectEntries)
+        source
       ].join("\\n");
       try {
         const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
@@ -248,22 +247,18 @@
               reportDiagnosticWarning?.(error, { stage: "project-typo-dictionary-load" });
             }
 
-            const fingerprint = await getIndexFingerprint(source, projectEntries);
+            const fingerprint = await getIndexFingerprint(source);
             const cachedIndexes = await readCachedIndexes(fingerprint);
-            if (cachedIndexes) {
-              reportWarning("[Knowcraft assistant] Restored typo indexes from persistent cache.");
-              return cachedIndexes;
-            }
-
-            const frequencies = new Map();
-            const deleteIndex = new Map();
-            const morphologyIndex = new Map();
-            const lines = source.split(/\r?\n/);
+            if (cachedIndexes) reportWarning("[Knowcraft assistant] Restored base typo index from persistent cache.");
+            const frequencies = cachedIndexes?.frequencies || new Map();
+            const deleteIndex = cachedIndexes?.deleteIndex || new Map();
+            const morphologyIndex = cachedIndexes?.morphologyIndex || new Map();
+            const lines = cachedIndexes ? [] : source.split(/\r?\n/);
             let sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
 
             // Building SymSpell delete signatures for 40k words is CPU-heavy.
             // Keep each main-thread slice short so rendering and input continue.
-            for (const line of lines) {
+            if (!cachedIndexes) for (const line of lines) {
               const match = line.trim().match(/^([а-яё]+)\s+(\d+)$/i);
               if (match) {
                 const word = normalizeWord(match[1]);
@@ -282,6 +277,10 @@
                 sliceStartedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
               }
             }
+
+            // Persist only the base before adding project entries. Await the IDB
+            // transaction so its structured clone cannot include project forms.
+            if (!cachedIndexes) await writeCachedIndexes(fingerprint, { frequencies, deleteIndex, morphologyIndex });
 
             // Project entries can expand into many inflected forms. Process
             // them cooperatively as well instead of creating one long task.
@@ -309,8 +308,6 @@
               }
             }
             const indexes = { frequencies, deleteIndex, morphologyIndex };
-            // Persistence is asynchronous and must not delay assistant readiness.
-            void writeCachedIndexes(fingerprint, indexes);
             return indexes;
           }).catch(error => {
             dictionaryPromise = null;

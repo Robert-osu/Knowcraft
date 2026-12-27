@@ -176,6 +176,22 @@
   } catch (_) { /* Storage may be unavailable. */ }
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
 
+  const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
+  const characterRegistryApi = window.KnowcraftTileWorld?.CharacterRegistry;
+  if (!depthResolverApi || !characterRegistryApi) {
+    throw new Error("Character registry and depth resolver modules must load before the game renderer");
+  }
+  const depthResolver = depthResolverApi.create();
+  const characterRegistry = characterRegistryApi.create({ depthResolver });
+  characterRegistry.register(player, {
+    id: "player",
+    kind: "robot",
+    role: "player",
+    primary: true,
+    depthOffset: TILE_SIZE / 2
+  });
+  window.KnowcraftGameCharacters = characterRegistry;
+
   function setPlayerSprite(spritePath, spriteSize = TILE_SIZE) {
     if (typeof spritePath !== "string" || !spritePath.startsWith("/static/worlds/2d/characters/")) {
       spritePath = DEFAULT_PLAYER_SPRITE;
@@ -498,6 +514,8 @@
     tileWorld: null,
     groundColor: GROUND_COLOR,
     player,
+    characters: [],
+    depthResolver,
     updateGroundLayer,
     groundLayerRenderer,
     groundLayerState,
@@ -548,6 +566,19 @@
     sceneFrameState.scanTarget = scanState.target;
     sceneFrameState.scanProgress = scanState.progress;
     sceneFrameState.inspectedEntity = scanState.inspectedEntity;
+    characterRegistry.update("player", {
+      visual: {
+        image: explorerImage,
+        spritePath: activePlayerSpritePath,
+        spriteSize: activePlayerSpriteSize,
+        movementPhase,
+        pressedKeys,
+        settling,
+        spawnEffect,
+        active: isActive()
+      }
+    });
+    sceneFrameState.characters = characterRegistry.getRenderList();
     worldSceneRenderer.render(context, width, height, sceneFrameState);
     const profiler = window.KnowcraftWorldProfiler;
     profiler?.gauge("cache.ground-cache-MB", groundChunkCache.cachedPixels * 4 / 1048576);

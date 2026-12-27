@@ -1,10 +1,13 @@
 ((root, factory) => {
   const api = factory(root);
+  const profiler = api.create({
+    enabled: new URLSearchParams(root.location?.search || "").get("perf") === "1"
+  });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) {
     root.KnowcraftTileWorld = root.KnowcraftTileWorld || {};
     root.KnowcraftTileWorld.WorldProfiler = api;
-    root.KnowcraftWorldProfiler = api;
+    root.KnowcraftWorldProfiler = profiler;
   }
 })(typeof window !== "undefined" ? window : globalThis, function (root) {
   "use strict";

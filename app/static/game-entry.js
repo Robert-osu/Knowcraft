@@ -55,7 +55,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=agent-movement-frame-sync-1",
+    "/static/new-world.js?v=first-viewport-timeout-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];
@@ -98,6 +98,9 @@
       let loadedModuleCount = 0;
       setLoadingState(82, "Подготовка Комплекса");
       for (const src of assistantScripts) {
+        const moduleName = src.split("/").pop().split("?")[0];
+        setLoadingState(82 + (loadedModuleCount / Math.max(1, assistantScripts.length)) * 10,
+          "Подключение Комплекса · " + moduleName);
         await loadScript(src);
         loadedModuleCount += 1;
         const moduleProgress = 82 + (loadedModuleCount / Math.max(1, assistantScripts.length)) * 10;
@@ -286,22 +289,26 @@
       await window.KnowcraftWorldReady;
       loadingTiming.end(worldPhase);
 
-      // The world is now usable, but keep the startup screen until the assistant's
-      // first-message dependencies have also been prepared in the background.
+      // World readiness is independent from assistant readiness. The first
+      // rendered viewport is the only gate for exposing the playable world.
       document.documentElement.dataset.gameReady = "true";
+      document.documentElement.dataset.assistantReady = "false";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
       window.KnowcraftWorldProfiler?.reset?.();
 
-      const assistantReady = await initializeAssistantInBackground();
-      if (assistantReady) {
-        setLoadingState(100, "Мир и Комплекс готовы");
-      } else {
-        setLoadingState(100, "Мир готов");
-        const description = document.getElementById("game-loading-description");
-        if (description) description.textContent = "Игровой мир доступен, но Комплекс не удалось подготовить. Чат временно отключён.";
-      }
-      loadingTiming.finish(assistantReady ? "успешно" : "мир готов, Комплекс недоступен");
+      setLoadingState(100, "Мир готов");
+      loadingTiming.finish("мир готов; Комплекс продолжает подготовку");
       loadingScreen?.classList.add("is-complete");
+
+      // Keep one initialization in flight. Its own error boundary reports a
+      // failure; a slow/hung assistant must never keep the world behind loader.
+      void initializeAssistantInBackground().then(assistantReady => {
+        document.documentElement.dataset.assistantReady = assistantReady ? "true" : "false";
+        if (!assistantReady) {
+          document.documentElement.dataset.assistantUnavailable = "true";
+          console.warn("[Knowcraft game] World is playable; assistant chat remains unavailable.");
+        }
+      });
     } catch (error) {
       loadingTiming.finish("ошибка");
       console.error("[Knowcraft game] Startup failed:", error);

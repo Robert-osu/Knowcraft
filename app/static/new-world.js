@@ -600,6 +600,7 @@
 
 
   let miningTraceContext = {};
+  let agentMiner = null;
   function startMining(onComplete) {
     const hitMineable = miningAction.strike({
       player,
@@ -618,6 +619,9 @@
           ...diagnostic,
           timestamp: new Date().toISOString()
         });
+        if (diagnostic.stage === "strike-resolved") {
+          agentMiner?.notifyStrikeResolved(diagnostic, miningTraceContext);
+        }
       },
       onObservation: observation => {
         window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit", 1, {
@@ -1264,7 +1268,7 @@
 
   const agentMiningApi = window.KnowcraftTileWorld?.AgentMining;
   if (!agentMiningApi) throw new Error("Agent mining must load before the game renderer");
-  const agentMiner = agentMiningApi.create({
+  agentMiner = agentMiningApi.create({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
     findNearestResource: (map, start, types) =>

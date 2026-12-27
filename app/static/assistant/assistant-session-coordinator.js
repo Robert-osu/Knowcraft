@@ -570,6 +570,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       trigger: detail.trigger || (diagnosticKind === "initial-greeting" ? "first-user-interaction" : "assistant-ui"),
       delayMs: Number(detail.delayMs) || 0,
       assistantReady: detail.assistantReady === true,
+      greetingTiming: detail.greetingTiming && typeof detail.greetingTiming === "object"
+        ? { ...detail.greetingTiming } : null,
       dialogueTurnId: detail.dialogueTurnId || null,
       userAction: detail.action || null,
       greeting: message, answer: message || "—", originalText: null, correctedText: null,
@@ -604,8 +606,28 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const error = detail.error ? String(detail.error).slice(0, 500) : null;
     systemDialogueDiagnosticEvents.push({
       event: name, audioBytes: Number(detail.audioBytes) || null,
-      error, occurredAt: new Date().toISOString()
+      error, occurredAt: new Date().toISOString(),
+      performanceTime: Number.isFinite(detail.performanceTime) ? detail.performanceTime : null
     });
+    if (isSystemDialogue && kind === "initial-greeting" && Number.isFinite(detail.performanceTime)) {
+      const timing = { ...(latestDiagnostic.greetingTiming || {}) };
+      const elapsed = Number.isFinite(timing.firstInteractionAt)
+        ? Math.round(Math.max(0, detail.performanceTime - timing.firstInteractionAt)) : null;
+      if (name === "synthesis-requested") timing.synthesisRequestedElapsedMs = elapsed;
+      if (name === "synthesis-completed") {
+        timing.synthesisCompletedElapsedMs = elapsed;
+        timing.synthesisDurationMs = Number.isFinite(timing.synthesisRequestedAt)
+          ? Math.round(Math.max(0, detail.performanceTime - timing.synthesisRequestedAt)) : null;
+      }
+      if (name === "playback-started") {
+        timing.playbackStartedElapsedMs = elapsed;
+        timing.audioReadyToPlaybackMs = Number.isFinite(timing.synthesisCompletedAt)
+          ? Math.round(Math.max(0, detail.performanceTime - timing.synthesisCompletedAt)) : null;
+      }
+      if (name === "synthesis-requested") timing.synthesisRequestedAt = detail.performanceTime;
+      if (name === "synthesis-completed") timing.synthesisCompletedAt = detail.performanceTime;
+      updateDiagnostic({ greetingTiming: timing });
+    }
     const cancelled = name === "playback-cancelled";
     const failed = Boolean(error);
     if (isSystemDialogue && (name === "playback-completed" || cancelled || failed)) diagnosticCompletedAt = monotonicNow();
@@ -615,7 +637,8 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const ttsTrace = [...(latestDiagnostic.ttsTrace || []), {
       event: name, requestId: detail.requestId ?? null,
       audioBytes: Number(detail.audioBytes) || null, error,
-      occurredAt: new Date().toISOString()
+      occurredAt: new Date().toISOString(),
+      performanceTime: Number.isFinite(detail.performanceTime) ? detail.performanceTime : null
     }];
     updateDiagnostic({
       ...(isSystemDialogue ? {
@@ -643,6 +666,17 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "morphologyEngine", "syntaxParser", "gfRglAdapter", "commandExecutor"
     ];
     const missingModules = moduleNames.filter(name => !root[name]);
+    const greetingTiming = latest.greetingTiming || {};
+    const greetingTimingLine = isInitialGreeting ? [
+      "От первого взаимодействия до приветствия: " + String(greetingTiming.firstInteractionToDispatchMs ?? "—") + " мс",
+      "  готовность Комплекса: " + String(greetingTiming.interactionToReadyMs ?? "—") + " мс",
+      "  ожидание перед запуском: " + String(greetingTiming.scheduledWaitMs ?? "—") + " мс",
+      "  синтез начат: " + String(greetingTiming.synthesisRequestedElapsedMs ?? "—") + " мс от первого взаимодействия",
+      "  аудио готово: " + String(greetingTiming.synthesisCompletedElapsedMs ?? "—") + " мс от первого взаимодействия",
+      "  воспроизведение началось: " + String(greetingTiming.playbackStartedElapsedMs ?? "—") + " мс от первого взаимодействия",
+      "  ожидание после готовности аудио: " + String(greetingTiming.audioReadyToPlaybackMs ?? "—") + " мс",
+      "  повторных планирований таймера: " + String(Math.max(0, Number(greetingTiming.scheduleCount || 0) - 1))
+    ].join("\n") : null;
     if (typeof root.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
     const latest = latestDiagnostic || {};
     const isInitialGreeting = latest.diagnosticKind === "initial-greeting";
@@ -900,6 +934,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Краткая трассировка ответа: " + communicativeTraceText,
       "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
+      greetingTimingLine,
       ...(latest.ttsTrace?.length ? ["Трассировка TTS: " + latest.ttsTrace.map((item, index, items) => item.event
         + (index ? " +" + Math.max(0, Date.parse(item.occurredAt) - Date.parse(items[index - 1].occurredAt)) + "мс" : "")
         + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "")

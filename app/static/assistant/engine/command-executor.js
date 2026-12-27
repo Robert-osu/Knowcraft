@@ -105,7 +105,8 @@
         typedSyntax: generated?.validation?.syntaxInput || null,
         valencyFrames: generated?.validation?.valencyFrames || null,
         suppliedComplements: generated?.validation?.suppliedComplements || null,
-        vpRealization: generated?.validation?.vpRealization || null
+        vpRealization: generated?.validation?.vpRealization || null,
+        complementRealizations: generated?.validation?.complementRealizations || []
       } } });
       updateDiagnostic({
         actionResponseTrace: {

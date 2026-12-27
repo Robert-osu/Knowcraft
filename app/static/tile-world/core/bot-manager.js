@@ -102,7 +102,7 @@
           spritePath,
           spriteSize: tileSize,
           active: true,
-          castShadow: false
+          castShadow: true
         }
       });
       const entry = { id, name, character, record };

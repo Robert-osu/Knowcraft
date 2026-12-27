@@ -568,6 +568,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       delayMs: Number(detail.delayMs) || 0,
       assistantReady: detail.assistantReady === true,
       dialogueTurnId: detail.dialogueTurnId || null,
+      userAction: detail.userAction || null,
       greeting: message, answer: message, originalText: null, correctedText: null,
       semanticApplicability: "not-applicable", searchApplicability: "not-applicable",
       receivedAt: new Date().toISOString(),
@@ -858,7 +859,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
         "Тип события: " + (isInitialGreeting ? "начальное приветствие Комплекса" : "системная реплика Комплекса") + " (без пользовательского запроса)",
         "Причина запуска: " + String(latest.trigger || "—")
           + (isInitialGreeting ? "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет") : "")
-          + "; запись диалога: " + String(latest.dialogueTurnId || "не получен")
+          + "; запись диалога: " + String(latest.dialogueTurnId || "не получен"),
+        ...(latest.userAction ? ["Действие пользователя: " + String(latest.userAction.text || latest.userAction.action)
+          + "; запись: " + String(latest.userAction.turnId || "не получена")] : [])
       ] : []),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Цепочка: " + (trace || String(latest.stage || "—")),

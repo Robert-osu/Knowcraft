@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-render-vs-tick-1",
+    "/static/tile-world/core/world-profiler.js?v=world-profiler-render-breakdown-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
@@ -16,11 +16,11 @@
     "/static/tile-world/core/mining-action.js?v=mining-action-profiler-1",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-chunk-cache-profiler-1",
-    "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-renderer-1",
+    "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-phase-profiler-1",
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
     "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-textures-1",
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
-    "/static/tile-world/core/shadow-renderer.js?v=shadow-renderer-path-profiler-1",
+    "/static/tile-world/core/shadow-renderer.js?v=shadow-render-path-breakdown-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-124-world-load-gate",

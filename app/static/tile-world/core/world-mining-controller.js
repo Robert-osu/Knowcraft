@@ -67,6 +67,14 @@
       }
     }
 
+    // Preparation may include a pending cooldown. Only the actual preparation
+    // portion needs to be reversed when the command is cancelled.
+    function preparedSeconds(now) {
+      const start = state.transitionEndsAt - state.transitionDuration * 1000;
+      const preparationStart = Math.max(start, cooldownUntil);
+      return Math.max(0, Math.min(transitionDuration, (now - preparationStart) / 1000));
+    }
+
     function stopAndWait() {
       if (state.mode === "off") return Promise.resolve();
       if (state.mode === "disabling") {
@@ -80,10 +88,7 @@
       const now = Date.now();
       let duration = transitionDuration;
       if (state.mode === "preparing") {
-        const elapsed = Math.max(0, Math.min(
-          state.transitionDuration,
-          (now - (state.transitionEndsAt - state.transitionDuration * 1000)) / 1000
-        ));
+        const elapsed = preparedSeconds(now);
         duration = elapsed;
       }
 
@@ -131,10 +136,7 @@
       if (state.mode === "off") {
         setMode("preparing");
       } else if (state.mode === "preparing") {
-        const preparedSeconds = Math.max(0, Math.min(
-          state.transitionDuration,
-          (Date.now() - (state.transitionEndsAt - state.transitionDuration * 1000)) / 1000
-        ));
+        const preparedSeconds = preparedSeconds(Date.now());
         if (preparedSeconds === 0) {
           stopImmediately();
         } else {

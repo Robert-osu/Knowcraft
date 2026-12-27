@@ -552,57 +552,67 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     if (diagnosticHistory.length > 8) diagnosticHistory.shift();
   }
 
-  const initialGreetingDiagnosticEvents = [];
-  window.addEventListener("knowcraft:assistant-initial-greeting", event => {
-    const detail = event.detail || {};
-    const greeting = String(detail.text || "").trim();
-    if (!greeting) return;
+  const systemDialogueDiagnosticEvents = [];
+  function beginSystemDialogueDiagnostic(detail, diagnosticKind) {
+    const message = String(detail.text || "").trim();
+    if (!message) return;
     diagnosticStartedAt = monotonicNow();
     diagnosticCompletedAt = 0;
     for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
     diagnosticStageTrace = [];
     diagnosticStageStartedAt = diagnosticStartedAt;
-    initialGreetingDiagnosticEvents.length = 0;
+    systemDialogueDiagnosticEvents.length = 0;
     latestDiagnostic = {
-      diagnosticKind: "initial-greeting",
-      trigger: detail.trigger || "first-user-interaction",
+      diagnosticKind,
+      trigger: detail.trigger || (diagnosticKind === "initial-greeting" ? "first-user-interaction" : "assistant-dialogue-open"),
       delayMs: Number(detail.delayMs) || 0,
       assistantReady: detail.assistantReady === true,
       dialogueTurnId: detail.dialogueTurnId || null,
-      greeting, answer: greeting, originalText: null, correctedText: null,
+      greeting: message, answer: message, originalText: null, correctedText: null,
       semanticApplicability: "not-applicable", searchApplicability: "not-applicable",
-      receivedAt: new Date().toISOString(), stage: "initial-greeting-scheduled", stageTrace: []
+      receivedAt: new Date().toISOString(),
+      stage: diagnosticKind === "initial-greeting" ? "initial-greeting-scheduled" : "system-dialogue-started",
+      stageTrace: []
     };
-    recordDiagnosticTurn("assistant", greeting);
-    updateDiagnostic({ stage: "initial-greeting-dispatched" });
+    recordDiagnosticTurn("assistant", message);
+    updateDiagnostic({ stage: diagnosticKind === "initial-greeting" ? "initial-greeting-dispatched" : "system-dialogue-dispatched" });
+  }
+
+  window.addEventListener("knowcraft:assistant-initial-greeting", event => {
+    beginSystemDialogueDiagnostic(event.detail || {}, "initial-greeting");
+  });
+  window.addEventListener("knowcraft:assistant-system-dialogue", event => {
+    beginSystemDialogueDiagnostic(event.detail || {}, "system-dialogue");
   });
 
-  function recordInitialGreetingTts(event, name) {
-    if (latestDiagnostic.diagnosticKind !== "initial-greeting" || event.detail?.purpose !== "initial-greeting") return;
+  function recordSystemDialogueTts(event, name) {
+    const kind = latestDiagnostic.diagnosticKind;
+    if (!["initial-greeting", "system-dialogue"].includes(kind) || event.detail?.purpose !== kind) return;
     const detail = event.detail || {};
     const error = detail.error ? String(detail.error).slice(0, 500) : null;
-    initialGreetingDiagnosticEvents.push({
+    systemDialogueDiagnosticEvents.push({
       event: name, audioBytes: Number(detail.audioBytes) || null,
       error, occurredAt: new Date().toISOString()
     });
     const cancelled = name === "playback-cancelled";
     const failed = Boolean(error);
     if (name === "playback-completed" || cancelled || failed) diagnosticCompletedAt = monotonicNow();
+    const prefix = kind === "initial-greeting" ? "initial-greeting" : "system-dialogue";
     updateDiagnostic({
-      stage: failed ? "initial-greeting-tts-failed"
-        : cancelled ? "initial-greeting-tts-cancelled"
-          : name === "playback-started" ? "initial-greeting-playing"
-            : name === "synthesis-completed" ? "initial-greeting-tts-ready"
-              : name === "synthesis-requested" ? "initial-greeting-tts-requested" : "initial-greeting-tts-progress",
+      stage: failed ? prefix + "-tts-failed"
+        : cancelled ? prefix + "-tts-cancelled"
+          : name === "playback-started" ? prefix + "-playing"
+            : name === "synthesis-completed" ? prefix + "-tts-ready"
+              : name === "synthesis-requested" ? prefix + "-tts-requested" : prefix + "-tts-progress",
       answer: latestDiagnostic.greeting, ttsError: error,
-      ttsTrace: [...initialGreetingDiagnosticEvents],
+      ttsTrace: [...systemDialogueDiagnosticEvents],
       totalElapsedMs: diagnosticCompletedAt ? Math.round((diagnosticCompletedAt - diagnosticStartedAt) * 100) / 100 : null
     });
   }
-  window.addEventListener("knowcraft:assistant-speech-synthesis-requested", event => recordInitialGreetingTts(event, "synthesis-requested"));
-  window.addEventListener("knowcraft:assistant-speech-synthesis-completed", event => recordInitialGreetingTts(event, "synthesis-completed"));
-  window.addEventListener("knowcraft:assistant-speech-start", event => recordInitialGreetingTts(event, "playback-started"));
-  window.addEventListener("knowcraft:assistant-speech-end", event => recordInitialGreetingTts(event,
+  window.addEventListener("knowcraft:assistant-speech-synthesis-requested", event => recordSystemDialogueTts(event, "synthesis-requested"));
+  window.addEventListener("knowcraft:assistant-speech-synthesis-completed", event => recordSystemDialogueTts(event, "synthesis-completed"));
+  window.addEventListener("knowcraft:assistant-speech-start", event => recordSystemDialogueTts(event, "playback-started"));
+  window.addEventListener("knowcraft:assistant-speech-end", event => recordSystemDialogueTts(event,
     event.detail?.cancelled ? "playback-cancelled" : event.detail?.error ? "playback-failed" : "playback-completed"));
 
   root.getDiagnosticReport = function getDiagnosticReport() {
@@ -614,6 +624,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     if (typeof root.syntaxParser?.parse !== "function") missingModules.push("syntaxParser.parse");
     const latest = latestDiagnostic || {};
     const isInitialGreeting = latest.diagnosticKind === "initial-greeting";
+    const isSystemDialogue = isInitialGreeting || latest.diagnosticKind === "system-dialogue";
     const analysis = latest.semanticAnalysis || null;
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
@@ -678,7 +689,16 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "initial-greeting-completed": "приветствие завершено",
       "initial-greeting-tts-failed": "ошибка TTS приветствия",
       "initial-greeting-tts-cancelled": "воспроизведение приветствия отменено",
-      "initial-greeting-tts-progress": "воспроизведение приветствия"
+      "initial-greeting-tts-progress": "воспроизведение приветствия",
+      "system-dialogue-started": "системная реплика подготовлена",
+      "system-dialogue-dispatched": "реплика передана в TTS",
+      "system-dialogue-tts-requested": "запрос синтеза реплики",
+      "system-dialogue-tts-ready": "аудио реплики готово",
+      "system-dialogue-playing": "воспроизведение реплики",
+      "system-dialogue-completed": "реплика завершена",
+      "system-dialogue-tts-failed": "ошибка TTS реплики",
+      "system-dialogue-tts-cancelled": "воспроизведение реплики отменено",
+      "system-dialogue-tts-progress": "воспроизведение реплики"
     };
     const trace = (Array.isArray(latest.stageTrace) ? latest.stageTrace : [])
       .map((item, index, items) => {
@@ -834,18 +854,23 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
-      ...(isInitialGreeting ? ["Тип события: начальное приветствие Комплекса (без пользовательского запроса)", "Причина запуска: " + String(latest.trigger || "—") + "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет") + "; запись диалога: " + String(latest.dialogueTurnId || "не получен")] : []),
+      ...(isSystemDialogue ? [
+        "Тип события: " + (isInitialGreeting ? "начальное приветствие Комплекса" : "системная реплика Комплекса") + " (без пользовательского запроса)",
+        "Причина запуска: " + String(latest.trigger || "—")
+          + (isInitialGreeting ? "; задержка: " + String(latest.delayMs ?? "—") + " мс; готовность: " + (latest.assistantReady ? "да" : "нет") : "")
+          + "; запись диалога: " + String(latest.dialogueTurnId || "не получен")
+      ] : []),
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Цепочка: " + (trace || String(latest.stage || "—")),
       "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),
-      "Семантика: " + (isInitialGreeting ? "не применимо — системное приветствие" : semanticSummary),
-      "Поиск и ответ: " + (isInitialGreeting ? "не применимо — текст приветствия задан системой" : responseTrace),
+      "Семантика: " + (isSystemDialogue ? "не применимо — системная реплика задана интерфейсом" : semanticSummary),
+      "Поиск и ответ: " + (isSystemDialogue ? "не применимо — текст реплики задан интерфейсом" : responseTrace),
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
       "Краткая трассировка ответа: " + communicativeTraceText,
       "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
-      ...(isInitialGreeting ? ["Трассировка TTS: " + (latest.ttsTrace?.length ? latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ") : "ожидание событий TTS"), ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : [])] : []),
+      ...(isSystemDialogue ? ["Трассировка TTS: " + (latest.ttsTrace?.length ? latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ") : "ожидание событий TTS"), ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : [])] : []),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
       timings ? "Замеры: " + timings : null,

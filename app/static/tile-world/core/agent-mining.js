@@ -41,11 +41,34 @@
       let previousFrameTime = null;
       return new Promise((resolve, reject) => {
         let frameId = 0;
+        let timerId = 0;
         let settled = false;
 
-        const cleanup = () => {
+        const cancelTick = () => {
           if (frameId) cancelAnimationFrame(frameId);
+          if (timerId) window.clearTimeout(timerId);
+          frameId = 0;
+          timerId = 0;
+        };
+        const scheduleTick = () => {
+          if (settled || frameId || timerId) return;
+          if (document.hidden) {
+            timerId = window.setTimeout(() => {
+              timerId = 0;
+              tick(performance.now());
+            }, 100);
+          } else {
+            frameId = requestAnimationFrame(tick);
+          }
+        };
+        const cleanup = () => {
+          cancelTick();
           signal?.removeEventListener("abort", onAbort);
+          document.removeEventListener("visibilitychange", handleVisibilityChange);
+        };
+        const handleVisibilityChange = () => {
+          cancelTick();
+          scheduleTick();
         };
         const finish = (error, value) => {
           if (settled) return;
@@ -82,7 +105,7 @@
             finish(new Error("Mining timed out; the resource is still present"));
             return;
           }
-          frameId = requestAnimationFrame(tick);
+          scheduleTick();
         };
 
         if (signal?.aborted) {
@@ -90,7 +113,8 @@
           return;
         }
         signal?.addEventListener("abort", onAbort, { once: true });
-        frameId = requestAnimationFrame(tick);
+        document.addEventListener("visibilitychange", handleVisibilityChange);
+        scheduleTick();
       });
     }
 

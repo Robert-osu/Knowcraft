@@ -35,6 +35,33 @@
         return textures[index] || null;
       }
 
+      function traceSideRun(path, run, baseTileWidth, baseTileHeight) {
+        const first = run.first;
+        const last = run.last;
+        const left = first.x * baseTileWidth;
+        const right = (last.x + 1) * baseTileWidth;
+        const top = first.y * baseTileHeight + baseTileHeight - first.elevation;
+        const faceHeight = run.depth;
+        const lastNoise = stableEdgeNoise(last.x + 1, first.y, 31);
+        path.moveTo(left, top);
+        path.lineTo(right, top);
+        path.lineTo(right, top + faceHeight * (0.72 + lastNoise * 0.12));
+        for (let i = run.cells.length - 1; i >= 0; i -= 1) {
+          const cell = run.cells[i];
+          const cellLeft = cell.x * baseTileWidth;
+          const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
+          path.lineTo(cellLeft + baseTileWidth / 2,
+            top + faceHeight * (0.76 + middleNoise * 0.16));
+          if (i > 0) {
+            path.lineTo(cellLeft,
+              top + faceHeight * (0.72 + middleNoise * 0.12));
+          }
+        }
+        path.lineTo(left,
+          top + faceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
+        path.closePath();
+      }
+
       function prepareSideGeometry(cluster, elevationAt, baseTileWidth, baseTileHeight) {
         const cached = sideGeometryCache.get(cluster);
         if (cached && cached.baseTileWidth === baseTileWidth &&
@@ -78,34 +105,9 @@
               }
             }
             if (typeof Path2D !== "undefined") {
-              const first = currentRun.first;
-              const last = currentRun.last;
-              const left = first.x * baseTileWidth;
-              const right = (last.x + 1) * baseTileWidth;
-              const top = first.y * baseTileHeight + baseTileHeight - first.elevation;
-              const faceHeight = currentRun.depth;
-              const lastNoise = stableEdgeNoise(last.x + 1, first.y, 31);
               const path = new Path2D();
-              path.moveTo(left, top);
-              path.lineTo(right, top);
-              path.lineTo(right, top + faceHeight * (0.72 + lastNoise * 0.12));
-              for (let i = currentRun.cells.length - 1; i >= 0; i -= 1) {
-                const cell = currentRun.cells[i];
-                const cellLeft = cell.x * baseTileWidth;
-                const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
-                path.lineTo(cellLeft + baseTileWidth / 2,
-                  top + faceHeight * (0.76 + middleNoise * 0.16));
-                if (i > 0) {
-                  path.lineTo(cellLeft,
-                    top + faceHeight * (0.72 + middleNoise * 0.12));
-                }
-              }
-              path.lineTo(left,
-                top + faceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
-              path.closePath();
+              traceSideRun(path, currentRun, baseTileWidth, baseTileHeight);
               currentRun.path = path;
-              currentRun.bounds = { left, right, top, bottom: top + faceHeight };
-              currentRun.lastNoise = lastNoise;
             }
           }
           rows.push({ y: row.y, depth: row.depth, runs });
@@ -174,22 +176,7 @@
               rowContext.clip(run.path);
             } else {
               rowContext.beginPath();
-              rowContext.moveTo(baseLeft, baseTop);
-              rowContext.lineTo(baseRight, baseTop);
-              const lastNoise = stableEdgeNoise(last.x + 1, first.y, 31);
-              rowContext.lineTo(baseRight, baseTop + baseFaceHeight * (0.72 + lastNoise * 0.12));
-              for (let i = run.cells.length - 1; i >= 0; i -= 1) {
-                const cell = run.cells[i];
-                const cellLeft = cell.x * baseTileWidth;
-                const middleNoise = stableEdgeNoise(cell.x, cell.y, 31);
-                rowContext.lineTo(cellLeft + baseTileWidth / 2,
-                  baseTop + baseFaceHeight * (0.76 + middleNoise * 0.16));
-                if (i > 0) rowContext.lineTo(cellLeft,
-                  baseTop + baseFaceHeight * (0.72 + middleNoise * 0.12));
-              }
-              rowContext.lineTo(baseLeft,
-                baseTop + baseFaceHeight * (0.72 + stableEdgeNoise(first.x, first.y, 17) * 0.12));
-              rowContext.closePath();
+              traceSideRun(rowContext, run, baseTileWidth, baseTileHeight);
               rowContext.clip();
             }
 
@@ -225,7 +212,7 @@
             if (run.path) rowContext.clip(run.path);
             else {
               rowContext.beginPath();
-              rowContext.rect(baseLeft, baseTop, baseRight - baseLeft, baseFaceHeight);
+              traceSideRun(rowContext, run, baseTileWidth, baseTileHeight);
               rowContext.clip();
             }
             const shade = rowContext.createLinearGradient(0, baseTop, 0, baseTop + baseFaceHeight);

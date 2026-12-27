@@ -60,9 +60,12 @@
               cursor = parent.get(cursor);
             }
             path.reverse();
+            const hit = { x: resource.x + map.origin.x, y: resource.y + map.origin.y };
+            const anchor = map.resourceAnchors?.[hit.x + "," + hit.y] || hit;
             return {
               found: true,
-              target: { x: resource.x + map.origin.x, y: resource.y + map.origin.y, type },
+              target: { x: anchor.x, y: anchor.y, type },
+              hit,
               approach: { x: current.x + map.origin.x, y: current.y + map.origin.y },
               path,
               cost: path.length - 1,

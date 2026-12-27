@@ -492,8 +492,15 @@
       }
     }
     function handleInterrupted(event) {
+      const detail = event?.detail || {};
+      const interruptedAction = activeTaskAction;
+      const interruptedTaskId = activeTaskId;
       if (activeTaskId != null) clearActiveTask();
-      onInterrupted(event?.detail || {});
+      onInterrupted({
+        ...detail,
+        action: detail.action || interruptedAction || null,
+        task_id: detail.task_id || interruptedTaskId || null
+      });
     }
     window.addEventListener("knowcraft:agent-status", handleStatus);
     window.addEventListener("knowcraft:agent-interrupted", handleInterrupted);

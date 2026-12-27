@@ -501,15 +501,52 @@
         .filter(type => type === "crystal" || type === "rock");
       const alreadyActive = execution.alreadyActive === true;
       const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
-      // A resource type names a category, not one individual item. Keep the
-      // lexical lemma for morphology and explicitly realize the generic
-      // category in plural in the assistant's acknowledgement.
-      const resourceNouns = {
-        crystal: { name: "кристалл", grammar: { lemma: "кристалл" }, agreement: { person: 3, number: "plural", gender: "masculine" } },
-        rock: { name: "скала", grammar: { lemma: "скала" }, agreement: { person: 3, number: "plural", gender: "feminine" } },
-        "nearest-compatible-resource": { name: "ресурс", grammar: { lemma: "ресурс" }, agreement: { person: 3, number: "plural", gender: "masculine" } }
+      // The runtime action is shared by mineable resources, but its physical
+      // realization depends on the selected target concept. Keep the operation,
+      // physical action, object and outcome as separate semantic fields.
+      const resourceSemantics = {
+        crystal: {
+          targetConcept: "crystal-cluster",
+          physicalAction: "добывать",
+          object: {
+            name: "кристалл",
+            grammar: { lemma: "кристалл" },
+            agreement: { person: 3, number: "singular", gender: "masculine" }
+          },
+          objectConcept: "mineral",
+          resultConcept: "resource-acquired",
+          objectCardinality: "single-target-entity"
+        },
+        rock: {
+          targetConcept: "stone-cliff",
+          physicalAction: "копать",
+          object: {
+            name: "скальная порода",
+            grammar: {
+              lemma: "порода",
+              modifiers: [{ lemma: "скальный", partOfSpeech: "adjective" }]
+            },
+            agreement: { person: 3, number: "singular", gender: "feminine" }
+          },
+          objectConcept: "rock",
+          resultConcept: "resource-acquired",
+          objectCardinality: "single-target-entity"
+        },
+        "nearest-compatible-resource": {
+          targetConcept: "mineable_object",
+          physicalAction: "добывать",
+          object: {
+            name: "ресурс",
+            grammar: { lemma: "ресурс" },
+            agreement: { person: 3, number: "singular", gender: "masculine" }
+          },
+          objectConcept: "mineable_object",
+          resultConcept: "resource-acquired",
+          objectCardinality: "single-target-fallback"
+        }
       };
-      const object = resourceNouns[target];
+      const selectedSemantics = resourceSemantics[target];
+      const object = selectedSemantics?.object || null;
       const actionResponseTrace = {
         stage: "action-acknowledgement-content-selection",
         intentAction: action,
@@ -520,22 +557,30 @@
         targetSelection: types.length === 1
           ? "single-resource-type"
           : "nearest-compatible-resource-fallback",
+        semanticOperation: {
+          gameAction: "mine",
+          physicalAction: selectedSemantics?.physicalAction || null,
+          objectConcept: selectedSemantics?.objectConcept || null,
+          targetConcept: selectedSemantics?.targetConcept || null,
+          resultConcept: selectedSemantics?.resultConcept || null
+        },
         predicate: {
-          lemma: "добывать",
-          source: "communicative-content-planner.mine",
-          selectionRule: "hardcoded-mine-action-acknowledgement",
+          lemma: selectedSemantics?.physicalAction || null,
+          source: "resourceSemantics[target].physicalAction",
+          selectionRule: "resource-concept-physical-action",
           semanticAction: action
         },
         object: object ? {
           name: object.name,
           lemma: object.grammar?.lemma || null,
           agreement: object.agreement || null,
-          source: "resourceNouns[target]"
+          modifiers: object.grammar?.modifiers || [],
+          source: "resourceSemantics[target].object"
         } : null,
         numberSelection: {
           selected: object?.agreement?.number || null,
-          source: "resourceNouns[target].agreement.number",
-          policy: "resource-category-is-realized-as-plural"
+          source: "resourceSemantics[target].objectCardinality",
+          policy: "realize-the-selected-world-entity-in-singular; use-plural-only-for-an-explicit-multiple-target"
         },
         alreadyActive
       };
@@ -560,10 +605,10 @@
             kind: "verbal-proposition",
             predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
             subject: { name: "я", agreement: { person: 1, number: "singular", gender: "feminine" } },
-            verb: { lemma: "добывать", aspect: "imperfective" },
+            verb: { lemma: selectedSemantics.physicalAction, aspect: "imperfective" },
             object,
             features: { tense: alreadyActive ? "present" : "future", mood: "indicative", polarity: "positive" },
-            semanticRoles: { agent: "assistant", action, patient: target }
+            semanticRoles: { agent: "assistant", action, physicalAction: selectedSemantics.physicalAction, patient: selectedSemantics.objectConcept, outcome: selectedSemantics.resultConcept }
           }
         },
         grounding: { status: "verified", source: "agent-runtime", taskId, provenance: runtimeActionProvenance(intent, execution) },

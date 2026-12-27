@@ -46,7 +46,7 @@
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=expanded-obstacle-profiler-1",
-    "/static/tile-world/core/tile-renderer.js?v=ground-regions-profiler-1"
+    "/static/tile-world/core/tile-renderer.js?v=clock-init-order-fix-1"
   ];
 
   const trailingScripts = [

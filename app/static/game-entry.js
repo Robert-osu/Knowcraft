@@ -145,13 +145,27 @@
         durationMs: Number((performance.now() - token.startedAt).toFixed(1))
       });
     },
-    finish() {
+    finish(status = "успешно") {
       const totalMs = Number((performance.now() - loadingTimingStartedAt).toFixed(1));
-      console.groupCollapsed("[Knowcraft] Загрузка мира: " + totalMs + " ms");
+      console.groupCollapsed("[Knowcraft] Загрузка мира (" + status + "): " + totalMs + " ms");
       console.table([
         ...loadingTimingPhases,
         { stage: "ИТОГО", durationMs: totalMs }
       ]);
+      const resources = performance.getEntriesByType("resource")
+        .filter(entry => entry.name.includes("/static/") && entry.duration > 0)
+        .map(entry => ({
+          resource: new URL(entry.name).pathname,
+          type: entry.initiatorType,
+          durationMs: Number(entry.duration.toFixed(1)),
+          transferKB: entry.transferSize ? Number((entry.transferSize / 1024).toFixed(1)) : 0
+        }))
+        .sort((a, b) => b.durationMs - a.durationMs)
+        .slice(0, 12);
+      if (resources.length) {
+        console.info("Самые долгие загрузки ресурсов (только консоль):");
+        console.table(resources);
+      }
       console.info("Отчёт загрузки изолирован от профайлера игрового процесса.");
       console.groupEnd();
     }
@@ -210,6 +224,7 @@
       loadingScreen?.classList.add("is-complete");
       void initializeAssistantInBackground();
     } catch (error) {
+      loadingTiming.finish("ошибка");
       console.error("[Knowcraft game] Startup failed:", error);
       const message = String(error?.message || "Не удалось запустить игру.");
       if (loadingScreen) {

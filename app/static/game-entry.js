@@ -132,24 +132,61 @@
     }
   }
 
+  const loadingScreen = document.getElementById("game-loading-screen");
+  const loadingLabel = document.getElementById("game-loading-label");
+  const loadingProgress = document.getElementById("game-loading-progress");
+  const loadingBar = document.getElementById("game-loading-bar");
+
+  function setLoadingState(progress, label) {
+    const value = Math.max(0, Math.min(100, Number(progress) || 0));
+    if (loadingLabel) loadingLabel.textContent = String(label || "Подготовка мира");
+    if (loadingProgress) loadingProgress.textContent = Math.round(value) + "%";
+    if (loadingBar) loadingBar.style.width = value + "%";
+  }
+
+  window.addEventListener("knowcraft:world-loading-progress", event => {
+    const detail = event.detail || {};
+    setLoadingState(detail.progress, detail.label);
+  });
+
   async function start() {
     try {
+      setLoadingState(4, "Загрузка игровых модулей");
       await loadScriptsInOrder(versionedScripts);
+      setLoadingState(22, "Подготовка ресурсов");
       await window.KnowcraftTileWorld?.RobotAttributes?.ready;
       for (const src of trailingScripts) {
         await loadScript(src);
       }
 
+      if (!window.KnowcraftWorldReady || typeof window.KnowcraftWorldReady.then !== "function") {
+        throw new Error("Игровой мир не сообщил о готовности к запуску.");
+      }
+      await window.KnowcraftWorldReady;
+
+      setLoadingState(100, "Мир готов");
       document.documentElement.dataset.gameReady = "true";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
+      loadingScreen?.classList.add("is-complete");
       void initializeAssistantInBackground();
     } catch (error) {
       console.error("[Knowcraft game] Startup failed:", error);
-      const notice = document.createElement("div");
-      notice.id = "game-load-error";
-      notice.setAttribute("role", "alert");
-      notice.textContent = error.message || "Не удалось запустить игру.";
-      document.body.append(notice);
+      const message = String(error?.message || "Не удалось запустить игру.");
+      if (loadingScreen) {
+        loadingScreen.classList.add("has-error");
+        if (loadingLabel) loadingLabel.textContent = "Не удалось загрузить мир";
+        if (loadingProgress) loadingProgress.textContent = "!";
+        const description = document.getElementById("game-loading-description");
+        if (description) description.textContent = message;
+        const retry = document.getElementById("game-loading-retry");
+        if (retry) retry.hidden = false;
+      } else {
+        const notice = document.createElement("div");
+        notice.id = "game-load-error";
+        notice.setAttribute("role", "alert");
+        notice.textContent = message;
+        document.body.append(notice);
+      }
     }
   }
 

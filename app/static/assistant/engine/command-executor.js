@@ -209,6 +209,30 @@
         sequenceLength: context.sequenceLength ?? null,
         goalPlanId: context.goalPlanId || null
       };
+      const monitorMiningTask = (task, started, alreadyActive = false) => {
+        void (async () => {
+          try {
+            const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
+            if (!outcome.accepted) return;
+            const completed = { ...outcome, started, alreadyActive, command };
+            await sendActionResponse(context, completed);
+            await finishCompletedGoalPlan(context, task, completed);
+          } catch (error) {
+            traceGameAction("background-mining-error", {
+              requestId: currentRequest ?? null, taskId: task?.taskId || null,
+              name: error?.name || "Error", message: error?.message || String(error)
+            });
+            if (isCurrent(currentRequest)) {
+              if (context.goalPlanId && root.conversationMemory?.getGoalPlan?.()?.id === context.goalPlanId) {
+                root.conversationMemory.finishGoalPlan("failed", {
+                  task_id: task?.taskId || null, action: "mine", error: String(error?.message || error)
+                }).catch(planError => console.warn("[Knowcraft goal plan] Could not fail mining plan:", planError));
+              }
+              respond("Не удалось завершить добычу: " + String(error?.message || error));
+            }
+          }
+        })();
+      };
       try {
         if (command.action === "save_location") {
           if (typeof gameAgent.saveLocation !== "function") return { accepted: false, reason: "save-location-unavailable" };
@@ -264,12 +288,10 @@
             }
             if (!existingTaskId) throw new Error("Не удалось определить идентификатор уже выполняемой добычи.");
             const existingTask = { taskId: existingTaskId, action: "mine" };
-            const completed = await waitForTaskOutcome(gameAgent, existingTask, currentRequest, isCurrent);
-            if (!completed.accepted) return completed;
-            const outcome = { ...completed, alreadyActive: true, command };
-            await sendActionResponse(context, outcome);
-            await finishCompletedGoalPlan(context, existingTask, outcome);
-            return outcome;
+            const acknowledgement = { accepted: true, completed: false, started: true, alreadyActive: true, task: existingTask, command };
+            await sendActionResponse(context, acknowledgement);
+            monitorMiningTask(existingTask, true, true);
+            return { ...acknowledgement, pending: true };
           }
           await cancel(gameAgent);
           if (!isCurrent(currentRequest)) return { accepted: false, reason: "stale-request" };
@@ -280,12 +302,10 @@
           const activeTask = latestRuntimeStatus?.activeTask || null;
           const started = Boolean(activeTask && task?.taskId
             && (activeTask.taskId === task.taskId || activeTask.id === task.taskId));
-          const outcome = await waitForTaskOutcome(gameAgent, task, currentRequest, isCurrent);
-          if (!outcome.accepted) return outcome;
-          const completed = { ...outcome, started, command };
-          await sendActionResponse(context, completed);
-          await finishCompletedGoalPlan(context, task, completed);
-          return completed;
+          const acknowledgement = { accepted: true, completed: false, started, task, command, result: { started: true } };
+          await sendActionResponse(context, acknowledgement);
+          monitorMiningTask(task, started);
+          return { ...acknowledgement, pending: true };
         }
         return { accepted: false, reason: "unsupported-game-action" };
       } catch (error) {

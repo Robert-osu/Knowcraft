@@ -779,7 +779,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
       "Краткая трассировка ответа: " + communicativeTraceText,
-      "Подробная трассировка игровых действий (последние 100 событий):\n" + gameActionTraceText,
+      "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),

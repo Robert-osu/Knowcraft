@@ -900,7 +900,10 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Краткая трассировка ответа: " + communicativeTraceText,
       "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
-      ...(latest.ttsTrace?.length ? ["Трассировка TTS: " + latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ")] : []),
+      ...(latest.ttsTrace?.length ? ["Трассировка TTS: " + latest.ttsTrace.map((item, index, items) => item.event
+        + (index ? " +" + Math.max(0, Date.parse(item.occurredAt) - Date.parse(items[index - 1].occurredAt)) + "мс" : "")
+        + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "")
+        + (item.error ? ": " + item.error : "")).join(" → ")] : []),
       ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : []),
       ...(latest.eventId ? ["Идентификатор события: " + latest.eventId] : []),
       "Ошибки: " + errorSummary,

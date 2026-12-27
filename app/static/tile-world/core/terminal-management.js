@@ -51,7 +51,7 @@
 
     const style = document.createElement("style");
     style.textContent = `
-      .knowcraft-terminal { position: absolute; inset: 0; z-index: 120; display: grid; place-items: center; padding: 22px; background: rgba(0, 8, 20, .82); }
+      .knowcraft-terminal { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 22px; background: rgba(0, 8, 20, .82); }
       .knowcraft-terminal[hidden] { display: none; }
       .knowcraft-terminal-panel { position: relative; width: min(760px, 100%); max-height: min(680px, 100%); overflow: auto; padding: 30px; color: #e8faff; background: linear-gradient(145deg, #071a2b, #020b18 72%); border: 1px solid rgba(89,229,255,.58); clip-path: polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%); box-shadow: 0 0 32px rgba(0,234,255,.12); }
       .knowcraft-terminal-eyebrow { margin: 0 0 8px; color: #59e5ff; font: 700 11px/1.4 system-ui,sans-serif; letter-spacing: .18em; text-transform: uppercase; }

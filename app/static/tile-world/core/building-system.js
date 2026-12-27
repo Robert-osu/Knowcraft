@@ -159,10 +159,11 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     ].join(":");
     const cached = buildingShadowBitmaps.get(cacheKey);
     if (cached?.canvas?.width > 0 && cached.canvas.height > 0) {
-      cached.lastUsed = performance.now();
+      cached.lastUsed = typeof performance !== "undefined" ? performance.now() : Date.now();
       if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
       return cached;
     }
+    const buildStartedAt = profiler?.enabled ? performance.now() : 0;
 
     // Bake the directional transform and blur once per sprite frame/light direction.
     // The live render path then performs only one drawImage per building shadow.
@@ -204,10 +205,11 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }
     buildingShadowBitmaps.set(cacheKey, entry);
     if (profiler?.enabled) {
-      profiler.record("render.building-shadow-cache-build", 0, {
-        buildingId: building.definition.id,
-        pixels: pixelWidth * pixelHeight
-      });
+      profiler.record("render.building-shadow-cache-build",
+        performance.now() - buildStartedAt, {
+          buildingId: building.definition.id,
+          pixels: pixelWidth * pixelHeight
+        });
       profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
     }
     return entry;

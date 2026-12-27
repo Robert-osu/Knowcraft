@@ -96,3 +96,38 @@
 - Отдельно помечать подтверждённые дефекты, пробелы покрытия и случаи, где данных недостаточно.
 - Не смешивать результаты ручной диагностики с результатами аудита кода или проверок после исправлений.
 - Не добавлять тестовые файлы в рамках диагностического этапа.
+
+## Аудит генерации коммуникативных ответов и трассировка (2026-12-27)
+
+### Наблюдение из runtime-отчёта
+
+Для исправленного текста «что ты умеешь?» получено:
+
+- `speechAct: Question`;
+- intent action: `generate_communicative_response`;
+- predicate: `describe` (`dialogue-act`);
+- lexical unknown/ambiguous: 0;
+- итог: `communicative-generation-gap`, `unsupported-communicative-construction`.
+
+Это указывает на разрыв после распознавания коммуникативного намерения, а не на неизвестные слова или отсутствие загруженных модулей.
+
+### Статический маршрут
+
+1. `assistant-conversation-turn-runtime.js` направляет `generate_communicative_response` в `assistant-discourse-handler.js`.
+2. `assistant-discourse-handler.js` вызывает `communicativeContentPlanner.planResponse()`.
+3. `communicative-content-planner.js` строит социально-коммуникативный план. Для неречевых приветствий он ожидает подходящий social response act либо типизированное подтверждение вклада в диалог.
+4. Если план отсутствует, `planResponse()` создаёт отказной response contract (`no-dialogue-content`), а `utterancePlanner.realizeResponseContract()` не вызывается.
+5. Для `Question` затем вызывается `generateKnowledgeGap()`. Это отдельная ветка анализа пробела знаний, а не универсальный ответчик на вопросы о возможностях самого Комплекса.
+
+Предварительная гипотеза: вопрос о собственных возможностях попадает в общий discourse route, но не получает подходящего содержательного плана. Точную причину конкретного отказа должен подтвердить новый runtime trace; этот статический вывод не является подтверждением фактического выполнения ветвей в браузере.
+
+### Добавленная диагностика
+
+- `communicative-content-planner.js`: trace шагов `start`, `social-inference`, `social-situation`, `content-candidates` и итог с машинно-читаемой причиной отказа/успеха.
+- `assistant-discourse-handler.js`: trace контекста, семантического маршрута, результата планирования, response contract, валидации, запуска/результата реализации, knowledge-gap fallback и итогового решения.
+- `assistant-session-coordinator.js`: накопление `communicativeDebugTrace` без перезаписи предыдущих этапов и строка `Краткая трассировка ответа` в копируемом диагностическом отчёте.
+- `assistant-module-registry.js`: обновлены cache-busting версии planner, discourse handler и session coordinator.
+
+### Ограничения проверки
+
+Изменения проверены статически по исходникам и Git diff. Браузерный runtime не запускался; тесты, CI и workflow не запускались. Для runtime-подтверждения нужно обновить страницу с жёсткой перезагрузкой и повторить «что ты умеешь?», затем прислать краткий диагностический отчёт и, если понадобится, сообщения консоли с префиксом `[Knowcraft communicative-trace]`.

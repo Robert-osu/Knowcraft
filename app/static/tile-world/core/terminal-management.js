@@ -222,5 +222,7 @@
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};
-  window.KnowcraftTileWorld.TerminalManagement = Object.freeze({ create });
+  const api = Object.freeze({ create });
+  window.KnowcraftTileWorld.TerminalManagement = api;
+  api.create();
 })();

@@ -297,6 +297,12 @@
           }
           if (route.path.length <= 1) {
             if (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y) {
+              trace("movement-destination-reached", {
+                destination: { x: args.x, y: args.y },
+                stoppingAt: stoppingTile,
+                steps: completed,
+                segments
+              });
               return {
                 reached: true,
                 destination: { x: args.x, y: args.y },
@@ -330,6 +336,14 @@
           segments += 1;
         }
         throw new Error("Destination is too far; navigation reached its safety limit");
+      } catch (error) {
+        trace("movement-error", {
+          name: error?.name || "Error",
+          message: error?.message || String(error),
+          completedSteps: completed,
+          segments
+        });
+        throw error;
       } finally {
         safeStopMovement();
       }

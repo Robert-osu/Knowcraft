@@ -45,10 +45,10 @@
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-2",
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-profiler-1",
     "/static/tile-world/core/agent-movement.js?v=agent-movement-4",
-    "/static/tile-world/core/agent-mining.js?v=active-timeout-1",
+    "/static/tile-world/core/agent-mining.js?v=active-timeout-trace-2",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-13-action-trace",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"
@@ -88,7 +88,7 @@
         "/static/assistant/presentation/assistant-presentation-controller.js?v=assistant-presentation-controller-3"
       ]);
       window.dispatchEvent(new Event("knowcraft:assistant-presentation-ready"));
-      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-109");
+      await loadScript("/static/assistant/assistant-module-registry.js?v=assistant-module-registry-110-action-trace");
       const moduleRegistry = window.KnowcraftAssistantModuleRegistry;
       if (!moduleRegistry?.getLoadPlan) {
         throw new Error("Не загружен реестр модулей Комплекса.");

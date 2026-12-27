@@ -5,7 +5,7 @@
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
-  const VERSION = 53;
+  const VERSION = 54;
 
   const semanticDialogueIntents = root.SemanticDialogueIntents;
   if (!semanticDialogueIntents || typeof semanticDialogueIntents.resolve !== "function") {
@@ -94,35 +94,45 @@
     if (!root.conversationMemory || !root.conversationMemory.ready) {
       throw new Error("SemanticCore requires initialized conversationMemory.");
     }
-    await Promise.all([root.gfRglAdapterReady, root.conversationMemory.ready]);
+    const stageTimingsMs = {};
+    const measure = async (name, operation) => {
+      const startedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+      try { return await operation(); }
+      finally {
+        const endedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+        stageTimingsMs[name] = Math.round((endedAt - startedAt) * 100) / 100;
+      }
+    };
+    await measure("dependencyReadiness", () => Promise.all([root.gfRglAdapterReady, root.conversationMemory.ready]));
     if (!root.morphologyEngine || !root.russianGrammar || !root.gfRglAdapter
       || typeof root.syntaxParser?.parse !== "function" || !root.conversationMemory) {
       throw new Error("SemanticCore requires morphologyEngine, russianGrammar, gfRglAdapter, syntaxParser and conversationMemory.");
     }
 
-    await root.morphologyEngine.loadLexicon();
+    await measure("morphologyLexiconLoad", () => root.morphologyEngine.loadLexicon());
     await yieldForRender();
-    const lexicalAnalysis = await root.morphologyEngine.analyzeSentence(text, { parse: true });
+    const lexicalAnalysis = await measure("morphologyAnalysis", () => root.morphologyEngine.analyzeSentence(text, { parse: true }));
     await yieldForRender();
-    const tokens = await buildTokens(lexicalAnalysis);
+    const tokens = await measure("tokenConstruction", () => buildTokens(lexicalAnalysis));
     await yieldForRender();
-    const dialogueContext = options.isolatedKnowledgeAnalysis
-      ? {} : await (root.conversationMemory?.getContextAsync?.(text)
-        || Promise.resolve(root.conversationMemory?.getContext?.() || {}));
-    const semanticSyntax = await semanticSyntaxIntegration.resolve(
+    const dialogueContext = await measure("dialogueContextRetrieval", () => options.isolatedKnowledgeAnalysis
+      ? Promise.resolve({})
+      : (root.conversationMemory?.getContextAsync?.(text)
+        || Promise.resolve(root.conversationMemory?.getContext?.() || {})));
+    const semanticSyntax = await measure("syntaxIntegration", () => semanticSyntaxIntegration.resolve(
       lexicalAnalysis, tokens, text, dialogueContext
-    );
+    ));
     await yieldForRender();
     const {
       parsedSyntax, parses, bestParses, contextualParseResolution, syntaxRoles,
       normalizedSemanticRoles, resolution, semanticAmbiguities, parsedStructure
     } = semanticSyntax;
-    const causalClaim = await detectExplicitCausalClaim(tokens, text);
+    const causalClaim = await measure("causalClaimDetection", () => detectExplicitCausalClaim(tokens, text));
     await yieldForRender();
-    const discourseAnalysis = await semanticDiscourseAnalysis.analyze({
+    const discourseAnalysis = await measure("discourseAnalysis", () => semanticDiscourseAnalysis.analyze({
       tokens, text, bestParses, parsedStructure, causalClaim, dialogueContext,
       isolatedKnowledgeAnalysis: options.isolatedKnowledgeAnalysis === true
-    });
+    }));
     await yieldForRender();
     const {
       imperativeSyntax, standaloneSpeechAct, markerAct, discourse, context,
@@ -139,17 +149,18 @@
           missingArguments: []
         }
       : intent;
-    const dialogueResolution = await semanticDialogueResolution.resolve({
+    const dialogueResolution = await measure("dialogueResolution", () => semanticDialogueResolution.resolve({
       text, intent: intentForDialogue,
       context: options.isolatedKnowledgeAnalysis ? {} : context,
       pendingPromptResponse: options.isolatedKnowledgeAnalysis ? null : pendingPromptResponse,
       pendingPrompt: options.isolatedKnowledgeAnalysis ? null : pendingPrompt,
       tokens, discourse, options
-    });
+    }));
     await yieldForRender();
     const {
       contextualIntent, reference, unresolvedReferences, pendingTask, taskResolution
     } = dialogueResolution;
+    const messageBuildStartedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
     const semanticMessageBuild = semanticMessageBuilder.build({
       causalClaim, imperativeSyntax, parsedStructure, parsedSyntax, bestParses, syntaxRoles,
       normalizedSemanticRoles, parses, contextualParseResolution, discourse, contextualIntent,
@@ -157,6 +168,8 @@
       pendingPrompt, pendingPromptResponse, pendingTask, taskResolution, topicReturn, markerAct,
       standaloneSpeechAct, options, text
     });
+    const messageBuildEndedAt = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    stageTimingsMs.messageConstruction = Math.round((messageBuildEndedAt - messageBuildStartedAt) * 100) / 100;
     const { relatedTurns, syntaxResult, semanticMessage } = semanticMessageBuild;
     if (!options.isolatedKnowledgeAnalysis) {
       semanticDialogueResolution.commitPromptResponse({
@@ -167,6 +180,7 @@
     const result = {
       schema: "knowcraft.semantic-analysis",
       version: VERSION,
+      stageTimingsMs,
       source: { text, origin: "corrected-message" },
       message: semanticMessage,
       grammar: {
@@ -229,6 +243,7 @@
         detail: {
           requestId: detail.requestId ?? null,
           receivedAt: detail.receivedAt ?? null,
+          semanticCoreTimingsMs: stageTimingsMs,
           compoundPart: Boolean(detail.compoundPart),
           corrections: Array.isArray(detail.corrections) ? detail.corrections : [],
           analysis

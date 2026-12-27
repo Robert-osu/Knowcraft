@@ -18,7 +18,7 @@
     "/static/tile-world/core/ground-chunk-cache.js?v=ground-idle-prefetch-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-draw-profiler-2",
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
-    "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-geometry-cache-2",
+    "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-state-clip-3",
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
@@ -49,7 +49,7 @@
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-12",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
-    "/static/tile-world/core/tile-renderer.js?v=obstacle-stage-breakdown-1"
+    "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"
   ];
 
   const trailingScripts = [

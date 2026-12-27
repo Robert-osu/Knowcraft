@@ -37,7 +37,13 @@
         }
         const cleanArgs = { ...args };
         delete cleanArgs.__controlRevision;
-        return executeMoveTo(cleanArgs, { ...context, controlRevision: args.__controlRevision });
+        const traceContext = cleanArgs.__traceContext;
+        delete cleanArgs.__traceContext;
+        return executeMoveTo(cleanArgs, {
+          ...context,
+          controlRevision: args.__controlRevision,
+          ...(traceContext && typeof traceContext === "object" ? { traceContext } : {})
+        });
       });
     }
 
@@ -51,7 +57,13 @@
         }
         const cleanArgs = { ...args };
         delete cleanArgs.__controlRevision;
-        return executeMine(cleanArgs, { ...context, controlRevision: args.__controlRevision });
+        const traceContext = cleanArgs.__traceContext;
+        delete cleanArgs.__traceContext;
+        return executeMine(cleanArgs, {
+          ...context,
+          controlRevision: args.__controlRevision,
+          ...(traceContext && typeof traceContext === "object" ? { traceContext } : {})
+        });
       });
     }
 

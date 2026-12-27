@@ -678,7 +678,11 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     ].filter(Boolean).join(" · ") || "—";
     const debugTrace = latest.actionDebugTrace || {};
     const actionResponsePlanTrace = root.__lastActionResponsePlanTrace || null;
+    const propositionRealizationDiagnostic = root.__lastPropositionRealizationDiagnostic || null;
     const debugTraceParts = [
+      propositionRealizationDiagnostic
+        ? "GF/RGL: " + JSON.stringify(propositionRealizationDiagnostic).slice(0, 1100)
+        : null,
       actionResponsePlanTrace
         ? "выбор ответа: " + JSON.stringify(actionResponsePlanTrace).slice(0, 900)
         : null,

@@ -500,6 +500,7 @@
       const types = [...new Set(execution.command?.args?.types || intent.execution?.args?.types || [])]
         .filter(type => type === "crystal" || type === "rock");
       const alreadyActive = execution.alreadyActive === true;
+      const started = execution.started === true && !alreadyActive;
       const target = types.length === 1 ? types[0] : "nearest-compatible-resource";
       // The runtime action is shared by mineable resources, but its physical
       // realization depends on the selected target concept. Keep the operation,
@@ -519,13 +520,10 @@
         },
         rock: {
           targetConcept: "stone-cliff",
-          physicalAction: "копать",
+          physicalAction: "разрушать",
           object: {
-            name: "скальная порода",
-            grammar: {
-              lemma: "порода",
-              modifiers: [{ lemma: "скальный", partOfSpeech: "adjective" }]
-            },
+            name: "скала",
+            grammar: { lemma: "скала" },
             agreement: { person: 3, number: "singular", gender: "feminine" }
           },
           objectConcept: "rock",
@@ -582,7 +580,8 @@
           source: "resourceSemantics[target].objectCardinality",
           policy: "realize-the-selected-world-entity-in-singular; use-plural-only-for-an-explicit-multiple-target"
         },
-        alreadyActive
+        alreadyActive,
+        started
       };
       root.__lastActionResponsePlanTrace = actionResponseTrace;
       console.info("[Knowcraft action-response-trace] content-selection", actionResponseTrace);
@@ -599,15 +598,25 @@
         },
         content: {
           kind: "action-state", action,
-          state: alreadyActive ? "already-active" : "accepted",
+          state: alreadyActive ? "already-active" : started ? "started" : "accepted",
           target, resourceTypes: types, taskId,
           proposition: {
             kind: "verbal-proposition",
-            predicate: alreadyActive ? "currently-performing" : "accepted-for-execution",
+            predicate: alreadyActive ? "currently-performing" : started ? "action-started" : "accepted-for-execution",
             subject: { name: "я", agreement: { person: 1, number: "singular", gender: "feminine" } },
-            verb: { lemma: selectedSemantics.physicalAction, aspect: "imperfective" },
-            object,
-            features: { tense: alreadyActive ? "present" : "future", mood: "indicative", polarity: "positive" },
+            verb: { lemma: started ? "начинать" : selectedSemantics.physicalAction, aspect: "imperfective" },
+            ...(started ? {
+              complements: [{
+                role: "verb-complement",
+                category: "VP",
+                proposition: {
+                  verb: { lemma: selectedSemantics.physicalAction, aspect: "imperfective" },
+                  object,
+                  features: { tense: "present", mood: "infinitive", polarity: "positive" }
+                }
+              }]
+            } : { object }),
+            features: { tense: alreadyActive || started ? "present" : "future", mood: "indicative", polarity: "positive" },
             semanticRoles: { agent: "assistant", action, physicalAction: selectedSemantics.physicalAction, patient: selectedSemantics.objectConcept, outcome: selectedSemantics.resultConcept }
           }
         },

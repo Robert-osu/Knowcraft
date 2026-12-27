@@ -850,7 +850,10 @@
         if (!question) return;
         setAssistantThinking(true);
         window.dispatchEvent(new CustomEvent("knowcraft:assistant-query", {
-          detail: { text: question }
+          detail: {
+            text: question,
+            submittedAt: typeof performance !== "undefined" && performance.now ? performance.now() : Date.now()
+          }
         }));
         assistantInput.value = "";
       });

@@ -679,9 +679,12 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       debugTrace.executor ? "executor: " + String(debugTrace.executor.action || "—") + (debugTrace.executor.result ? " → " + String(debugTrace.executor.result) : "") : null,
       debugTrace.plan ? "план: " + String(debugTrace.plan.decision || debugTrace.plan.act || "—")
         + (debugTrace.plan.verb ? " [" + debugTrace.plan.verb + (debugTrace.plan.object ? " → " + debugTrace.plan.object : "") + "]" : "") : null,
-      debugTrace.realization ? "реализация: " + String(debugTrace.realization.text || "текст не получен").slice(0, 140)
+      debugTrace.realization ? "реализация: " + String(debugTrace.realization.text || "текст не получен").slice(0, 100)
         + (debugTrace.realization.method ? " {" + debugTrace.realization.method + "}" : "")
-        + (debugTrace.realization.complementCount != null ? " [complements:" + debugTrace.realization.complementCount + "]" : "") : null
+        + (debugTrace.realization.complementCount != null ? " [complements:" + debugTrace.realization.complementCount + "]" : "")
+        + (debugTrace.realization.typedSyntax ? " [VP:" + JSON.stringify(debugTrace.realization.typedSyntax).slice(0, 700) + "]" : "")
+        + (debugTrace.realization.valencyFrames ? " [frames:" + JSON.stringify(debugTrace.realization.valencyFrames).slice(0, 300) + "]" : "")
+        + (debugTrace.realization.suppliedComplements ? " [objects:" + JSON.stringify(debugTrace.realization.suppliedComplements).slice(0, 250) + "]" : "") : null
     ].filter(Boolean);
     const debugTraceText = debugTraceParts.length ? debugTraceParts.join(" → ") : "—";
     return [

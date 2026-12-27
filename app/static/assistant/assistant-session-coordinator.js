@@ -553,9 +553,11 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
   }
 
   const systemDialogueDiagnosticEvents = [];
-  function beginSystemDialogueDiagnostic(detail, diagnosticKind) {
-    const message = String(detail.text || "").trim();
-    if (!message) return;
+  function beginDialogueEventDiagnostic(detail) {
+    const message = String(detail.reaction?.text || "").trim();
+    const diagnosticKind = detail.diagnosticKind
+      || (message ? "system-dialogue" : "user-action");
+    if (!message && !detail.action?.action) return;
     diagnosticStartedAt = monotonicNow();
     diagnosticCompletedAt = 0;
     for (const key of Object.keys(diagnosticTimings)) delete diagnosticTimings[key];
@@ -564,31 +566,36 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     systemDialogueDiagnosticEvents.length = 0;
     latestDiagnostic = {
       diagnosticKind,
-      trigger: detail.trigger || (diagnosticKind === "initial-greeting" ? "first-user-interaction" : "assistant-dialogue-open"),
+      eventId: detail.eventId || null,
+      trigger: detail.trigger || (diagnosticKind === "initial-greeting" ? "first-user-interaction" : "assistant-ui"),
       delayMs: Number(detail.delayMs) || 0,
       assistantReady: detail.assistantReady === true,
       dialogueTurnId: detail.dialogueTurnId || null,
-      userAction: detail.userAction || null,
-      greeting: message, answer: message, originalText: null, correctedText: null,
+      userAction: detail.action || null,
+      greeting: message, answer: message || "—", originalText: null, correctedText: null,
       semanticApplicability: "not-applicable", searchApplicability: "not-applicable",
       receivedAt: new Date().toISOString(),
-      stage: diagnosticKind === "initial-greeting" ? "initial-greeting-scheduled" : "system-dialogue-started",
+      stage: diagnosticKind === "initial-greeting" ? "initial-greeting-scheduled"
+        : message ? "system-dialogue-started" : "user-action-recorded",
       stageTrace: []
     };
-    recordDiagnosticTurn("assistant", message);
-    updateDiagnostic({ stage: diagnosticKind === "initial-greeting" ? "initial-greeting-dispatched" : "system-dialogue-dispatched" });
+    if (detail.action?.text) recordDiagnosticTurn("user", detail.action.text);
+    if (message) recordDiagnosticTurn("assistant", message);
+    updateDiagnostic({
+      stage: diagnosticKind === "initial-greeting" ? "initial-greeting-dispatched"
+        : message ? "system-dialogue-dispatched" : "user-action-recorded"
+    });
   }
 
-  window.addEventListener("knowcraft:assistant-initial-greeting", event => {
-    beginSystemDialogueDiagnostic(event.detail || {}, "initial-greeting");
-  });
-  window.addEventListener("knowcraft:assistant-system-dialogue", event => {
-    beginSystemDialogueDiagnostic(event.detail || {}, "system-dialogue");
+  window.addEventListener("knowcraft:assistant-dialogue-event", event => {
+    beginDialogueEventDiagnostic(event.detail || {});
   });
 
   function recordSystemDialogueTts(event, name) {
     const kind = latestDiagnostic.diagnosticKind;
     if (!["initial-greeting", "system-dialogue"].includes(kind) || event.detail?.purpose !== kind) return;
+    if (latestDiagnostic.eventId && event.detail?.dialogueEventId
+      && latestDiagnostic.eventId !== event.detail.dialogueEventId) return;
     const detail = event.detail || {};
     const error = detail.error ? String(detail.error).slice(0, 500) : null;
     systemDialogueDiagnosticEvents.push({
@@ -626,6 +633,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     const latest = latestDiagnostic || {};
     const isInitialGreeting = latest.diagnosticKind === "initial-greeting";
     const isSystemDialogue = isInitialGreeting || latest.diagnosticKind === "system-dialogue";
+    const isUserAction = latest.diagnosticKind === "user-action";
     const analysis = latest.semanticAnalysis || null;
     const lexical = analysis?.lexical || {};
     const tokens = Array.isArray(lexical.tokens) ? lexical.tokens : [];
@@ -855,6 +863,7 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
     return [
       "Knowcraft / Комплекс — краткий диагностический отчёт",
       "Запрос: " + String(latest.originalText || latest.question || "—"),
+      ...(isUserAction ? ["Тип события: действие пользователя (без речевого запроса)"] : []),
       ...(latest.userAction ? [
         "Действие пользователя: " + String(latest.userAction.text || latest.userAction.action || "—")
           + " [" + String(latest.userAction.action || "ui-action") + "]; запись диалога: "
@@ -871,14 +880,15 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
       "Исправленный текст: " + String(latest.correctedText || conciseAnalysis?.correctedText || "—"),
       "Цепочка: " + (trace || String(latest.stage || "—")),
       "Отсутствующие модули: " + (missingModules.length ? missingModules.join(", ") : "нет"),
-      "Семантика: " + (isSystemDialogue ? "не применимо — системная реплика задана интерфейсом" : semanticSummary),
-      "Поиск и ответ: " + (isSystemDialogue ? "не применимо — текст реплики задан интерфейсом" : responseTrace),
+      "Семантика: " + (isSystemDialogue || isUserAction ? "не применимо — событие интерфейса" : semanticSummary),
+      "Поиск и ответ: " + (isSystemDialogue || isUserAction ? "не применимо — обработка Semantic Core не запускалась" : responseTrace),
       "Основания: " + answerBasis,
       "Краткая трассировка действия: " + debugTraceText,
       "Краткая трассировка ответа: " + communicativeTraceText,
       "Подробная трассировка игровых действий — " + gameActionTraceHeader + "\n" + gameActionTraceText,
       "Ответ Комплекса: " + String(typeof latest.answer === "string" && latest.answer.trim() ? latest.answer : "—"),
       ...(isSystemDialogue ? ["Трассировка TTS: " + (latest.ttsTrace?.length ? latest.ttsTrace.map(item => item.event + (item.audioBytes ? " (" + item.audioBytes + " байт)" : "") + (item.error ? ": " + item.error : "")).join(" → ") : "ожидание событий TTS"), ...(latest.ttsError ? ["Ошибка TTS: " + latest.ttsError] : [])] : []),
+      ...(latest.eventId ? ["Идентификатор события: " + latest.eventId] : []),
       "Ошибки: " + errorSummary,
       "Предупреждения: " + (warningSummary.length ? warningSummary.join(" | ") : "нет"),
       timings ? "Замеры: " + timings : null,

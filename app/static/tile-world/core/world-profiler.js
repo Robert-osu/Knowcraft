@@ -134,8 +134,46 @@
 
     function format(value) { return Number(value || 0).toFixed(1); }
 
+    function buildCompactReport(snapshot = getSnapshot()) {
+      const lines = [
+        "Knowcraft — отчёт производительности",
+        `Окно: последние ${Math.round(snapshot.windowMs / 1000)} с · медленный вызов: ≥${format(snapshot.slowThresholdMs)} ms`,
+        "",
+        "КАДРЫ",
+        `FPS: ${format(snapshot.fps)} · средний кадр: ${format(snapshot.averageFrameMs)} ms · максимум: ${format(snapshot.maxFrameMs)} ms`,
+        `Кадры ≥33 ms: ${snapshot.slowFrames} из ${snapshot.frameSamples} · Long tasks: ${snapshot.longTasks}`
+      ];
+
+      if (snapshot.memory) {
+        lines.push(`Память JS: ${format(snapshot.memory.usedMB)} / ${format(snapshot.memory.limitMB)} MB`);
+      }
+
+      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 6);
+      lines.push("", "САМЫЕ ЗАТРАТНЫЕ ЭТАПЫ");
+      if (!rows.length) {
+        lines.push("Пока нет измерений.");
+      } else {
+        for (const row of rows) {
+          lines.push(
+            `• ${row.name}: Σ ${format(row.totalMs)} ms · avg ${format(row.avgMs)} · max ${format(row.maxMs)} · ${row.calls} выз. · медленных ${row.slowCalls}`
+          );
+        }
+      }
+
+      const signals = [
+        ...snapshot.gauges.map(item => ({ name: item.name, value: format(item.value) })),
+        ...snapshot.counters.map(item => ({ name: item.name, value: String(item.value) }))
+      ].slice(0, 6);
+      if (signals.length) {
+        lines.push("", "СОСТОЯНИЕ");
+        for (const item of signals) lines.push(`• ${item.name}: ${item.value}`);
+      }
+
+      return lines.join("\\n");
+    }
+
     async function copyReport() {
-      const report = JSON.stringify(getSnapshot(), null, 2);
+      const report = buildCompactReport();
       try {
         const clipboard = root.navigator?.clipboard;
         if (clipboard?.writeText) {

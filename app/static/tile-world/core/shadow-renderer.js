@@ -395,7 +395,7 @@
           if (includeStep) {
             target.globalAlpha = 0.025 + (9 - step) * 0.012;
             target.fill(entry.path);
-            stats.fillCalls += 1;
+            stats.drawCalls += 1;
           }
           if (step > 1) target.translate(-direction.x * 0.17, -direction.y * 0.17);
         }
@@ -437,7 +437,7 @@
             worldScreenX + direction.x * (entry.elevation * zoom * 0.72 + step * tileWidth * 0.17),
             worldScreenY + direction.y * (entry.elevation * zoom * 0.42 + step * tileHeight * 0.17),
             entry.cellWidth * tileWidth, tileHeight);
-          stats.fillCalls += 1;
+          stats.drawCalls += 1;
         };
 
         const hasSplitLayer = splitDepth !== null && frontContext && frontContext !== context;
@@ -518,21 +518,21 @@
           profiler?.record("render.rock-shadow-path-sort", clock() - sortStartedAt, {
             visiblePathEntries: scratch.length
           });
-          const drawStats = { fillCalls: 0, targetPasses: 0 };
+          const drawStats = { drawCalls: 0, targetPasses: 0 };
           const compositeStartedAt = clock();
           for (const entry of scratch) {
             drawShadowPath(context, frontContext, shadowMaskContext, entry,
               tileWidth, tileHeight, zoom, worldX, worldY, offsetX, offsetY, splitDepth, drawStats);
           }
           profiler?.record("render.rock-shadow-path-composite", clock() - compositeStartedAt, {
-            visiblePathEntries: scratch.length, fillCalls: drawStats.fillCalls,
+            visiblePathEntries: scratch.length, drawCalls: drawStats.drawCalls,
             targetPasses: drawStats.targetPasses
           });
           profiler?.record("render.rock-shadow-path-draw", clock() - pathDrawStartedAt,
             { visiblePathEntries: scratch.length, pathChunks: pathChunks.size,
-              fillCalls: drawStats.fillCalls, targetPasses: drawStats.targetPasses });
+              drawCalls: drawStats.drawCalls, targetPasses: drawStats.targetPasses });
           profiler?.gauge("render.visible-shadow-path-entries", scratch.length);
-          profiler?.gauge("render.shadow-path-fill-calls", drawStats.fillCalls);
+          profiler?.gauge("render.shadow-path-fill-calls", drawStats.drawCalls);
           profiler?.gauge("render.shadow-path-target-passes", drawStats.targetPasses);
           profiler?.gauge("render.shadow-path-chunks", pathChunks.size);
           return;

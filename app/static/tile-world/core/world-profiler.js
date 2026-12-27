@@ -20,6 +20,7 @@
     let enabled = false;
     const metrics = new Map();
     const counters = new Map();
+    const gauges = new Map();
     let panel = null;
     let refreshTimer = 0;
     let observer = null;
@@ -64,6 +65,11 @@
       entry.value += Number(amount) || 0;
       if (details !== undefined) entry.details = details;
       counters.set(name, entry);
+    }
+
+    function gauge(name, value, details) {
+      if (!enabled) return;
+      gauges.set(name, { value: Number(value) || 0, details: details ?? null });
     }
 
     function measure(name, callback, details) {
@@ -114,6 +120,8 @@
         rows: rows.slice(0, MAX_ROWS),
         counters: Array.from(counters, ([name, entry]) => ({ name, value: entry.value, details: entry.details }))
           .sort((a, b) => b.value - a.value),
+        gauges: Array.from(gauges, ([name, entry]) => ({ name, value: entry.value, details: entry.details }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
         memory: root.performance?.memory ? {
           usedMB: root.performance.memory.usedJSHeapSize / 1048576,
           totalMB: root.performance.memory.totalJSHeapSize / 1048576,
@@ -132,9 +140,10 @@
         '</td><td>' + format(row.avgMs) + '</td><td>' + format(row.maxMs) +
         '</td><td>' + row.calls + '</td><td>' + row.slowCalls + '</td></tr>'
       ).join("");
-      const countersHtml = snapshot.counters.map(item =>
-        '<span>' + escapeHtml(item.name) + ': <b>' + item.value + '</b></span>'
-      ).join("");
+      const countersHtml = [
+        ...snapshot.gauges.map(item => '<span>' + escapeHtml(item.name) + ': <b>' + format(item.value) + '</b></span>'),
+        ...snapshot.counters.map(item => '<span>' + escapeHtml(item.name) + ': <b>' + item.value + '</b></span>')
+      ].join("");
       const memory = snapshot.memory
         ? ' · JS heap ' + format(snapshot.memory.usedMB) + '/' + format(snapshot.memory.limitMB) + ' MB'
         : "";
@@ -207,6 +216,7 @@
     function reset() {
       metrics.clear();
       counters.clear();
+      gauges.clear();
       frameIntervals = [];
       longTasks = [];
       lastFrameAt = 0;
@@ -225,7 +235,7 @@
       });
     }
 
-    return Object.freeze({ enable, disable, toggle, reset, record, count, measure, frame, getSnapshot, getReport,
+    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport,
       get enabled() { return enabled; } });
   }
 

@@ -48,7 +48,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         [false, false],
         [false, false]
       ],
-      // Keep the upper half behind the robot and the lower half in front.
+      // Draw the upper half in front of the robot; the lower half stays behind.
       occlusionGrid: [
         [true, true],
         [false, false]

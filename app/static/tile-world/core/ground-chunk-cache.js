@@ -21,6 +21,9 @@
       throw new TypeError("Ground chunk cache requires canvas and render callbacks");
     }
     const cache = new Map();
+    const prefetchQueue = [];
+    const prefetchQueued = new Set();
+    let prefetchHandle = null;
     let cachedPixels = 0;
 
     function release(canvas) {
@@ -37,8 +40,9 @@
       release(entry.canvas);
     }
 
-    function get(chunkX, chunkY, scale) {
+    function get(chunkX, chunkY, scale, request = {}) {
       const key = chunkX + "," + chunkY + ":" + scale.toFixed(3);
+      prefetchQueued.delete(key);
       const cached = cache.get(key);
       if (cached) {
         globalThis.KnowcraftWorldProfiler?.count("cache.ground-hit");
@@ -47,10 +51,11 @@
         return cached.canvas;
       }
 
-      globalThis.KnowcraftWorldProfiler?.count("cache.ground-miss");
+      const profiler = globalThis.KnowcraftWorldProfiler;
+      if (request.prefetch) profiler?.count("cache.ground-prefetch-miss");
+      else profiler?.count("cache.ground-miss");
       const clock = () => globalThis.performance?.now?.() ?? Date.now();
       const renderStartedAt = clock();
-      const profiler = globalThis.KnowcraftWorldProfiler;
       const worldLeft = chunkX * chunkSize;
       const worldTop = chunkY * chunkSize;
       const canvasStartedAt = clock();
@@ -96,6 +101,37 @@
       return canvas;
     }
 
+ 
+    function schedulePrefetch() {
+      if (prefetchHandle !== null || !prefetchQueue.length) return;
+      const run = deadline => {
+        prefetchHandle = null;
+        const item = prefetchQueue.shift();
+        if (item) {
+          const key = item.chunkX + "," + item.chunkY + ":" + item.scale.toFixed(3);
+          prefetchQueued.delete(key);
+          if (!cache.has(key)) get(item.chunkX, item.chunkY, item.scale, { prefetch: true });
+        }
+        if (prefetchQueue.length) schedulePrefetch();
+      };
+      if (typeof globalThis.requestIdleCallback === "function") {
+        prefetchHandle = globalThis.requestIdleCallback(run, { timeout: 1200 });
+      } else {
+        prefetchHandle = globalThis.setTimeout(() => run(null), 120);
+      }
+    }
+
+    function prefetch(chunkX, chunkY, scale) {
+      const key = chunkX + "," + chunkY + ":" + scale.toFixed(3);
+      if (cache.has(key) || prefetchQueued.has(key)) return false;
+      // Keep only a bounded horizon around the active viewport.
+      if (prefetchQueue.length >= 64) return false;
+      prefetchQueue.push({ chunkX, chunkY, scale });
+      prefetchQueued.add(key);
+      schedulePrefetch();
+      return true;
+    }
+
     function invalidateTile(tileX, tileY) {
       const chunkX = Math.floor(tileX / chunkTiles);
       const chunkY = Math.floor(tileY / chunkTiles);
@@ -107,10 +143,21 @@
 
     function clear() {
       for (const key of cache.keys()) remove(key);
+      prefetchQueue.length = 0;
+      prefetchQueued.clear();
+      if (prefetchHandle !== null) {
+        if (typeof globalThis.cancelIdleCallback === "function") {
+          globalThis.cancelIdleCallback(prefetchHandle);
+        } else {
+          globalThis.clearTimeout(prefetchHandle);
+        }
+        prefetchHandle = null;
+      }
     }
 
     return Object.freeze({
       get,
+      prefetch,
       invalidateTile,
       clear,
       get chunkSize() { return chunkSize; },

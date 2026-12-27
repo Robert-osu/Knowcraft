@@ -39,7 +39,7 @@
       const timestamp = now();
       let metric = metrics.get(name);
       if (!metric) {
-        metric = { samples: [], total: 0, max: 0, slow: 0, last: 0, calls: 0, details: null };
+        metric = { samples: [], detailSamples: [], total: 0, max: 0, slow: 0, last: 0, calls: 0 };
         metrics.set(name, metric);
       }
       metric.samples.push({ at: timestamp, duration: value });
@@ -48,14 +48,56 @@
       metric.max = Math.max(metric.max, value);
       metric.last = value;
       metric.slow += value >= SLOW_MS ? 1 : 0;
-      if (details !== undefined) metric.details = details;
+      if (details !== undefined) metric.detailSamples.push({ at: timestamp, value: details });
       prune(timestamp);
+    }
+
+    // Numeric diagnostic fields are averaged across every call in the active
+    // window. Categorical fields use their most frequent value (latest wins
+    // ties), so a transient empty frame cannot erase the dominant scene state.
+    function aggregateDetailValues(values) {
+      const present = values.filter(value => value !== undefined && value !== null);
+      if (!present.length) return null;
+      if (present.every(value => typeof value === "number" && Number.isFinite(value))) {
+        return present.reduce((sum, value) => sum + value, 0) / present.length;
+      }
+      if (present.every(value => typeof value === "object" && !Array.isArray(value))) {
+        const keys = new Set(present.flatMap(value => Object.keys(value)));
+        const result = {};
+        for (const key of keys) {
+          const nested = present.filter(value => Object.prototype.hasOwnProperty.call(value, key))
+            .map(value => value[key]);
+          result[key] = aggregateDetailValues(nested);
+        }
+        return result;
+      }
+      const frequencies = new Map();
+      for (const value of present) {
+        const key = typeof value + ":" + String(value);
+        const entry = frequencies.get(key) || { value, count: 0, lastIndex: -1 };
+        entry.count += 1;
+        entry.lastIndex = present.indexOf(value);
+        frequencies.set(key, entry);
+      }
+      return Array.from(frequencies.values()).sort((a, b) =>
+        b.count - a.count || b.lastIndex - a.lastIndex
+      )[0].value;
+    }
+
+    function aggregateDetails(samples) {
+      if (!samples.length) return null;
+      const latest = samples[samples.length - 1].value;
+      if (!latest || typeof latest !== "object" || Array.isArray(latest)) {
+        return aggregateDetailValues(samples.map(sample => sample.value));
+      }
+      return aggregateDetailValues(samples.map(sample => sample.value));
     }
 
     function prune(timestamp = now()) {
       const cutoff = timestamp - WINDOW_MS;
       for (const [name, metric] of metrics) {
         while (metric.samples.length && metric.samples[0].at < cutoff) metric.samples.shift();
+        while (metric.detailSamples.length && metric.detailSamples[0].at < cutoff) metric.detailSamples.shift();
         if (!metric.samples.length) metrics.delete(name);
       }
       frameIntervals = frameIntervals.filter(item => item.at >= cutoff);
@@ -116,7 +158,9 @@
           maxMs: values.length ? Math.max(...values) : 0,
           p95Ms: sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] : 0,
           slowCalls: values.filter(value => value >= SLOW_MS).length,
-          lastMs: metric.last, details: metric.details
+          lastMs: values.length ? values[values.length - 1] : 0,
+          details: aggregateDetails(metric.detailSamples),
+          detailSamples: metric.detailSamples.length
         });
       }
       rows.sort((a, b) => b.totalMs - a.totalMs);

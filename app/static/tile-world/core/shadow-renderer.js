@@ -13,7 +13,8 @@
     const lighting = root?.KnowcraftTileWorld?.Lighting;
     if (!lighting) throw new Error("Lighting config must load before shadow renderer");
     if (!bitmapCache) throw new Error("Shadow renderer requires the shared bitmap cache");
-    // One reusable viewport surface per renderer, shared across cached scenes.
+    // Reusable viewport surfaces for the normal and compatibility routes.
+    let shadowOutputViewportCanvas = null;
     let shadowCompositeBatchCanvas = null;
 
       function drawRockClusterShadow(context, cluster, tileWidth, tileHeight,
@@ -662,14 +663,30 @@
         stats.chunkCandidates = chunkCandidates;
         stats.outputEntryReferences = outputEntryReferences;
         const chunkDrawStartedAt = clock();
+        // Rasterize each visible output chunk once into a viewport surface.
+        // The completed pixels are then copied identically to the world and
+        // character-shadow mask, avoiding a separate chunk blit for each target.
+        const pixelWidth = Math.max(1, Math.ceil(width));
+        const pixelHeight = Math.max(1, Math.ceil(height));
+        let viewportCanvas = shadowOutputViewportCanvas;
+        if (!viewportCanvas) {
+          try { viewportCanvas = createShadowCanvas(pixelWidth, pixelHeight); } catch (_) { viewportCanvas = null; }
+          shadowOutputViewportCanvas = viewportCanvas;
+        }
+        if (!viewportCanvas) return false;
+        if (viewportCanvas.width !== pixelWidth) viewportCanvas.width = pixelWidth;
+        if (viewportCanvas.height !== pixelHeight) viewportCanvas.height = pixelHeight;
+        const viewportContext = viewportCanvas.getContext("2d");
+        if (!viewportContext) return false;
+        viewportContext.setTransform(1, 0, 0, 1, 0, 0);
+        viewportContext.globalAlpha = 1;
+        viewportContext.globalCompositeOperation = "source-over";
+        viewportContext.clearRect(0, 0, pixelWidth, pixelHeight);
         for (const bitmap of visible) {
           const screenX = (bitmap.x * chunkSize * baseTileWidth - worldX) * zoom + offsetX;
           const screenY = (bitmap.y * chunkSize * baseTileHeight - worldY) * zoom + offsetY;
           const drawWidth = chunkSize * tileWidth;
           const drawHeight = chunkSize * tileHeight;
-          // Output chunks are larger than the viewport. Crop the source bitmap
-          // to the visible intersection instead of compositing transparent,
-          // off-screen pixels into both the world and character-shadow mask.
           const visibleLeft = Math.max(0, screenX);
           const visibleTop = Math.max(0, screenY);
           const visibleRight = Math.min(width, screenX + drawWidth);
@@ -681,24 +698,25 @@
           const sourceY = (visibleTop - screenY) * bitmap.canvas.height / drawHeight;
           const sourceWidth = visibleWidth * bitmap.canvas.width / drawWidth;
           const sourceHeight = visibleHeight * bitmap.canvas.height / drawHeight;
-          const worldDrawStartedAt = clock();
-          context.save();
-          context.globalAlpha = 1;
-          context.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
+          viewportContext.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
             visibleLeft, visibleTop, visibleWidth, visibleHeight);
-          context.restore();
-          stats.chunkWorldDrawMs = (stats.chunkWorldDrawMs || 0) + clock() - worldDrawStartedAt;
-          const maskDrawStartedAt = clock();
-          maskContext.save();
-          maskContext.globalAlpha = 1;
-          maskContext.drawImage(bitmap.canvas, sourceX, sourceY, sourceWidth, sourceHeight,
-            visibleLeft, visibleTop, visibleWidth, visibleHeight);
-          maskContext.restore();
-          stats.chunkMaskDrawMs = (stats.chunkMaskDrawMs || 0) + clock() - maskDrawStartedAt;
-          stats.drawCalls += 2;
-          stats.targetPasses += 2;
           stats.outputChunksDrawn = (stats.outputChunksDrawn || 0) + 1;
         }
+        stats.chunkViewportBuildMs = clock() - chunkDrawStartedAt;
+        const worldDrawStartedAt = clock();
+        context.save();
+        context.globalAlpha = 1;
+        context.drawImage(viewportCanvas, 0, 0, width, height);
+        context.restore();
+        stats.chunkWorldDrawMs = (stats.chunkWorldDrawMs || 0) + clock() - worldDrawStartedAt;
+        const maskDrawStartedAt = clock();
+        maskContext.save();
+        maskContext.globalAlpha = 1;
+        maskContext.drawImage(viewportCanvas, 0, 0, width, height);
+        maskContext.restore();
+        stats.chunkMaskDrawMs = (stats.chunkMaskDrawMs || 0) + clock() - maskDrawStartedAt;
+        stats.drawCalls += visible.length + 2;
+        stats.targetPasses += visible.length + 2;
         stats.chunkDrawMs = (stats.chunkDrawMs || 0) + clock() - chunkDrawStartedAt;
         // All visible chunks have now been drawn. Retain them only afterwards,
         // so LRU eviction cannot invalidate a canvas still needed this frame.
@@ -959,7 +977,7 @@
           profiler?.gauge("render.shadow-path-chunks", pathChunks.size);
           return {
             mode: "Path2D",
-            visiblePathEntries: scratch.length,
+            visiblePathEntries,
             pathChunks: pathChunks.size,
             drawCalls: drawStats.drawCalls,
             targetPasses: drawStats.targetPasses,

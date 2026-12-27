@@ -218,7 +218,7 @@
     
       async function buildTypedVerbPhrase(spec, path = "root") {
         if (!spec?.verb?.lemma) return { ok: false, stage: "verb-lookup", reason: "nested-verb-spec-missing", path };
-        const verb = await grammar.getVerb(spec.verb.lemma);
+        const verb = await russianGrammar.getVerb(spec.verb.lemma);
         if (!verb) return { ok: false, stage: "verb-lookup", reason: "verb-not-found-in-grammar", path, lemma: spec.verb.lemma };
         const frames = Array.isArray(verb.complements) ? verb.complements : [];
         const supplied = Array.isArray(spec.complements) ? spec.complements
@@ -256,7 +256,7 @@
           root.__lastTypedComplementRealizations.push({ path, category: "NP", input: value, grammaticalCase, realization: trace });
         }
         const features = spec.features || {};
-        const vp = grammar.mkVP(verb, realizedComplements, {
+        const vp = russianGrammar.mkVP(verb, realizedComplements, {
           tense: features.tense || "present",
           mood: features.mood || "indicative",
           polarity: features.polarity || "positive",
@@ -538,12 +538,7 @@
         if (!subject) return fail("subject-realization", "subject-concept-not-realized", { subject: proposition.subject });
         const complements = builtPhrase.vp.complements || [];
         const features = proposition.features || {};
-        const vp = grammar.mkVP(verb, complements, {
-          tense: features.tense || "present",
-          mood: features.mood || "indicative",
-          polarity: features.polarity || "positive",
-          adverbials: proposition.adverbials || []
-        });
+        const vp = builtPhrase.vp;
         const clause = vp && grammar.mkCl(subject, vp, {
           punctuation: proposition.punctuation || "."
         });

@@ -163,7 +163,7 @@
       for (const [name, metric] of metrics) {
         while (metric.samples.length && metric.samples[0].at < cutoff) metric.samples.shift();
         while (metric.detailSamples.length && metric.detailSamples[0].at < cutoff) metric.detailSamples.shift();
-        if (!metric.samples.length) metrics.delete(name);
+        // Keep lifetime aggregates even when a metric has no samples in the current window.
       }
       frameIntervals = frameIntervals.filter(item => item.at >= cutoff);
       renderIntervals = renderIntervals.filter(item => item.at >= cutoff);

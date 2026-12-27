@@ -48,22 +48,38 @@
       }
 
       globalThis.KnowcraftWorldProfiler?.count("cache.ground-miss");
-      const renderStartedAt = globalThis.performance?.now?.() ?? Date.now();
+      const clock = () => globalThis.performance?.now?.() ?? Date.now();
+      const renderStartedAt = clock();
+      const profiler = globalThis.KnowcraftWorldProfiler;
       const worldLeft = chunkX * chunkSize;
       const worldTop = chunkY * chunkSize;
+      const canvasStartedAt = clock();
       const canvas = createCanvas();
       canvas.width = Math.max(1, Math.ceil(chunkSize * scale));
       canvas.height = Math.max(1, Math.ceil(chunkSize * scale));
       const context = canvas.getContext("2d", { alpha: false });
       if (!context) return null;
-
       context.setTransform(scale, 0, 0, scale, 0, 0);
-      context.fillStyle = config.groundColor || "#5b3b28";
-      context.fillRect(0, 0, chunkSize, chunkSize);
-      renderChunk(context, worldLeft, worldTop, chunkSize);
-      globalThis.KnowcraftWorldProfiler?.record("cache.ground-rebuild", (globalThis.performance?.now?.() ?? Date.now()) - renderStartedAt, {
+      profiler?.record("cache.ground-chunk-canvas-setup", clock() - canvasStartedAt, {
         chunkX, chunkY, pixelWidth: canvas.width, pixelHeight: canvas.height
       });
+
+      const fillStartedAt = clock();
+      context.fillStyle = config.groundColor || "#5b3b28";
+      context.fillRect(0, 0, chunkSize, chunkSize);
+      profiler?.record("cache.ground-chunk-base-fill", clock() - fillStartedAt, {
+        chunkX, chunkY, pixelWidth: canvas.width, pixelHeight: canvas.height
+      });
+
+      const terrainStartedAt = clock();
+      renderChunk(context, worldLeft, worldTop, chunkSize);
+      profiler?.record("cache.ground-chunk-terrain-render", clock() - terrainStartedAt, {
+        chunkX, chunkY, worldLeft, worldTop, chunkSize
+      });
+      profiler?.record("cache.ground-rebuild", clock() - renderStartedAt, {
+        chunkX, chunkY, pixelWidth: canvas.width, pixelHeight: canvas.height
+      });
+      profiler?.count("cache.ground-chunks-created");
 
       const pixels = canvas.width * canvas.height;
       globalThis.KnowcraftWorldProfiler?.count("cache.ground-allocated-pixels", pixels);

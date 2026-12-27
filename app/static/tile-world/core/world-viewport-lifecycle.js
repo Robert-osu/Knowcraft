@@ -97,7 +97,7 @@
       if (!assistantInteractionReady || assistantGreetingStarted) return;
       assistantGreetingStarted = true;
       const greeting = "Привет! Я Комплекс. Мир уже готов, и я тоже. Можешь задать вопрос или попросить меня помочь с действием в игре.";
-      setAssistantDialogVisible(true);
+      // Do not reveal the dialogue until the TTS client confirms actual playback.
       try {
         window.KnowcraftAssistant?.conversationMemory?.addTurn(
           "assistant",

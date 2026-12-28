@@ -92,8 +92,7 @@
       return { x: Math.floor(Number(bot.x) / tileSize), y: Math.floor(Number(bot.y) / tileSize) };
     }
 
-    function findResourceRoutes(bot, resource) {
-      const map = buildKnowledgeSnapshot();
+    function findResourceRoutes(bot, resource, map = buildKnowledgeSnapshot()) {
       const start = botTile(bot);
       const terminal = getReturnPosition();
       const target = resource?.collisionTile;
@@ -287,8 +286,7 @@
     }
 
 
-    function nextUnscannedArea(bot) {
-      const map = buildKnowledgeSnapshot();
+    function nextUnscannedArea(bot, map = buildKnowledgeSnapshot()) {
       const start = botTile(bot);
       const origin = getSurveyOrigin();
       const terminal = getReturnPosition();
@@ -310,22 +308,27 @@
             return ny < 0 || nx < 0 || ny >= map.height || nx >= map.width || map.cells[ny][nx] === 5;
           });
           if (!frontierCell) continue;
-          const route = findKnownRoute(map, start, point);
-          const returnRoute = findKnownRoute(map, terminal, point);
-          if (!route || route.path.length < 2 || !returnRoute) continue;
           candidates.push({
             sectorId,
             scanCell: point,
-            route: route.path.map(cell => ({ x: cell.x, y: cell.y })),
-            returnRoute: returnRoute.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
-            expansion: Math.hypot(point.x - origin.x, point.y - origin.y),
-            cost: route.cost + returnRoute.cost
+            expansion: Math.hypot(point.x - origin.x, point.y - origin.y)
           });
         }
       }
-      candidates.sort((a, b) => b.expansion - a.expansion || a.cost - b.cost ||
+      candidates.sort((a, b) => b.expansion - a.expansion ||
         a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
-      return candidates[0] || null;
+      for (const candidate of candidates) {
+        const route = findKnownRoute(map, start, candidate.scanCell);
+        const returnRoute = findKnownRoute(map, terminal, candidate.scanCell);
+        if (!route || route.path.length < 2 || !returnRoute) continue;
+        return {
+          ...candidate,
+          route: route.path.map(cell => ({ x: cell.x, y: cell.y })),
+          returnRoute: returnRoute.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
+          cost: route.cost + returnRoute.cost
+        };
+      }
+      return null;
     }
 
     function assignInitialScout(bot) {
@@ -349,8 +352,8 @@
       }
     }
 
-    function assignScout(bot) {
-      const area = nextUnscannedArea(bot);
+    function assignScout(bot, map) {
+      const area = nextUnscannedArea(bot, map);
       if (!area) return false;
       const behavior = behaviorLibrary.get("area_reconnaissance");
       try {
@@ -377,9 +380,9 @@
       }
     }
 
-    function assignResource(bot, resource) {
+    function assignResource(bot, resource, map) {
       const behavior = behaviorLibrary.get("resource_gathering");
-      const routes = findResourceRoutes(bot, resource);
+      const routes = findResourceRoutes(bot, resource, map);
       if (!routes) {
         resource.retryAfter = Date.now() + 5000;
         return false;
@@ -449,6 +452,9 @@
         return;
       }
 
+      const routeKnowledge = buildKnowledgeSnapshot();
+      if (!routeKnowledge) return;
+
       const resources = [...knownResources.values()]
         .filter(resource => !reservedResources.has(resource.key) &&
           !unavailableResources.has(resource.key) && (resource.retryAfter || 0) <= now)
@@ -462,13 +468,13 @@
       for (const resource of resources) {
         if (!remainingBots.length) break;
         const bot = remainingBots.shift();
-        if (!assignResource(bot, resource)) remainingBots.unshift(bot);
+        if (!assignResource(bot, resource, routeKnowledge)) remainingBots.unshift(bot);
       }
 
       const surveyOrigin = getSurveyOrigin();
       for (const bot of remainingBots) {
         if (!surveyOrigin) break;
-        if (!assignScout(bot)) break;
+        if (!assignScout(bot, routeKnowledge)) break;
       }
     }
 

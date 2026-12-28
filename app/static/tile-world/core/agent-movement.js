@@ -29,6 +29,7 @@
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
     const setMovementTarget = typeof options.setMovementTarget === "function" ? options.setMovementTarget : () => {};
     const isWalkable = typeof options.isWalkable === "function" ? options.isWalkable : () => false;
+    const blindNavigation = options.blindNavigation === true;
     let currentTraceContext = {};
 
     function trace(stage, details = {}) {
@@ -196,6 +197,12 @@
           suppliedRoute.path.some(point => !Number.isInteger(point?.x) || !Number.isInteger(point?.y)))) {
         throw new TypeError("Transferred route must contain at least two integer tile coordinates");
       }
+      if (suppliedRoute !== null) {
+        const endpoint = suppliedRoute.path[suppliedRoute.path.length - 1];
+        if (endpoint.x !== args.x || endpoint.y !== args.y) {
+          throw new Error("Transferred route endpoint does not match the assigned destination");
+        }
+      }
       const maxSegments = 512;
       const tileSize = Number(getTileSize()) || 32;
       const safeStopMovement = () => {
@@ -207,7 +214,8 @@
         for (let y = 0; y < map.height; y += 1) {
           for (let x = 0; x < map.width; x += 1) {
             if (x !== 0 && y !== 0 && x !== map.width - 1 && y !== map.height - 1) continue;
-            if (map.cells[y]?.[x] !== 0) continue;
+            const code = map.cells[y]?.[x];
+            if (map.encoding === "display" ? (code !== 0 && code !== 1) : code !== 0) continue;
             const point = { x: map.origin.x + x, y: map.origin.y + y };
             const distance = Math.abs(goal.x - point.x) + Math.abs(goal.y - point.y);
             const currentDistance = Math.abs(goal.x - start.x) + Math.abs(goal.y - start.y);
@@ -251,7 +259,7 @@
           if (Math.abs(dx) + Math.abs(dy) !== 1) {
             throw new Error("Path contains a non-adjacent step");
           }
-          if (!isWalkable(step.x, step.y)) {
+          if (!blindNavigation && !isWalkable(step.x, step.y)) {
             const error = new Error("The next tile became blocked; route needs recalculation");
             error.code = "ROUTE_BLOCKED";
             error.blockedTile = { x: step.x, y: step.y };
@@ -263,8 +271,16 @@
           setMovementTarget(targetX, targetY);
           setDirection(dx, dy);
           startMovementLoop();
-          try { await waitForTileCenter(step.x, step.y, signal, expectedRevision); }
-          finally { setMovementTarget(null); }
+          try {
+            await waitForTileCenter(step.x, step.y, signal, expectedRevision);
+          } catch (error) {
+            if (blindNavigation && error?.name !== "AbortError") {
+              error.code = "ROUTE_BLOCKED";
+              error.blockedTile = { x: step.x, y: step.y };
+              error.routeStepIndex = index;
+            }
+            throw error;
+          } finally { setMovementTarget(null); }
           safeStopMovement();
           completed += 1;
           trace("movement-step-complete", { position: step, stepIndex: completed });
@@ -311,6 +327,9 @@
             suppliedRoute = null;
             trace("transferred-route-accepted", { steps: route.path.length - 1, endpoint: route.path[route.path.length - 1] });
           } else {
+            if (!map) {
+              throw new Error("Bot has no territory scan snapshot; headquarters must provide a route or assign a scan");
+            }
             route = findPath(map, start, { x: args.x, y: args.y });
           }
           if (!route.found && route.reason === "goal-blocked") {
@@ -325,7 +344,8 @@
               const localX = candidate.x - map.origin.x;
               const localY = candidate.y - map.origin.y;
               if (localX < 0 || localY < 0 || localX >= map.width || localY >= map.height) continue;
-              if (map.cells[localY]?.[localX] !== 0) continue;
+              const goalCode = map.cells[localY]?.[localX];
+              if (map.encoding === "display" ? (goalCode !== 0 && goalCode !== 1) : goalCode !== 0) continue;
               const candidateRoute = findPath(map, start, candidate);
               if (candidateRoute.found) reachable.push({ point: candidate, route: candidateRoute });
             }
@@ -335,7 +355,7 @@
               route = reachable[0].route;
             }
           }
-          if (!route.found && route.reason === "outside-map-window") {
+          if (!blindNavigation && !route.found && route.reason === "outside-map-window") {
             const candidates = getBoundaryCandidates(map, { x: args.x, y: args.y }, start);
             for (const candidate of candidates) {
               const candidateRoute = findPath(map, start, candidate.point);

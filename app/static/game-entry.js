@@ -58,8 +58,8 @@
     "/static/tile-world/core/agent-movement.js?v=visibility-aware-watchdog-1",
     "/static/tile-world/core/agent-mining.js?v=break-event-completion-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
-    "/static/tile-world/core/agent-runtime.js?v=agent-runtime-2",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-14-action-trace",
+    "/static/tile-world/core/agent-runtime.js?v=agent-runtime-domain-events-1",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-domain-events-1",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"

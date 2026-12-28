@@ -68,6 +68,7 @@
     // This is the only bot API allowed to inspect the live map, and the worker
     // calls it only while executing an explicit territory/cell scan.
     function getScanObservation() {
+      if (actor.territoryScanActive !== true) return { ready: false };
       const tileWorld = getTileWorld();
       const x = Number(actor.x);
       const y = Number(actor.y);

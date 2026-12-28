@@ -52,15 +52,6 @@
           queuedTasks: Number(status.queuedTasks) || 0,
           input: {}
         });
-        // Compatibility for integrations not yet migrated to GameEvents.
-        window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
-          detail: {
-            reason,
-            source: "assistant-command",
-            task_id: task?.taskId || task?.id || trackedTaskId || null,
-            queued_tasks: Number(status.queuedTasks) || 0
-          }
-        }));
       }
       return await shutdown;
     }

@@ -14,8 +14,12 @@
     "agent.task.completed": data => isAgentTask(data),
     "agent.task.failed": data => isAgentTask(data) && isNonEmptyString(data.message),
     "agent.task.cancelled": data => isAgentTask(data) && isNonEmptyString(data.reason),
+    "agent.status.changed": data => isRecord(data) && isNonEmptyString(data.worldId) &&
+      isRecord(data.status) && isNonEmptyString(data.status.state) &&
+      Number.isInteger(data.status.queuedTasks) && data.status.queuedTasks >= 0,
     "agent.task.interrupted": data => isRecord(data) && isNonEmptyString(data.worldId) &&
-      Number.isInteger(data.queuedTasks) && data.queuedTasks >= 0 && isRecord(data.input)
+      isNonEmptyString(data.reason) && Number.isInteger(data.queuedTasks) &&
+      data.queuedTasks >= 0 && isRecord(data.input)
   });
   function isRecord(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);

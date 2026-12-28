@@ -61,7 +61,13 @@
     const timer = window.setTimeout(async () => {
       if (!isVisible()) { schedule(task, { ...options, delayMs: 1000 }); return; }
       backgroundTasks += 1;
-      try { await yieldControl(); await task(); }
+      try {
+        await yieldControl();
+        const profiler = window.KnowcraftWorldProfiler;
+        await (profiler?.trackAsync
+          ? profiler.trackAsync("assistant.scheduler-task", task, { task: String(options.name || "unnamed").slice(0, 100) })
+          : task());
+      }
       catch (error) { if (error?.name !== "AbortError") console.warn("[Knowcraft scheduler] Background task failed:", error); }
       finally { backgroundTasks = Math.max(0, backgroundTasks - 1); }
     }, delay);

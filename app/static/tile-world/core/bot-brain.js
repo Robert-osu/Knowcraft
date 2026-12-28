@@ -126,10 +126,13 @@
         id, { x: snapshot.actor.tileX, y: snapshot.actor.tileY }, elapsedMs
       );
 
+      const queueStatus = communicationCenter.getCommunicationStatus?.(id);
+      if (state === "reporting" && Number(queueStatus?.queued || 0) === 0) {
+        setState("idle", { reportDelivered: true });
+      }
       // Bots periodically report what they have actually observed. They do not
       // inspect the world outside their local observation snapshot.
       if (activeTask || state === "reporting" || Date.now() < nextAutomaticReportAt) return;
-      const queueStatus = communicationCenter.getCommunicationStatus?.(id);
       if (!communicationStatus.connected || Number(queueStatus?.queued || 0) > 0) return;
       try {
         requestReport();

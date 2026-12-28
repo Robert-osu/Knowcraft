@@ -181,7 +181,6 @@
       let segments = 0;
       let lastPositionKey = "";
       let stoppingTile = null;
-      let blockedReplans = 0;
       let suppliedRoute = context.route || null;
       // Decode headquarters routes before using the shared movement executor.
       if (suppliedRoute && suppliedRoute.codec) {
@@ -255,6 +254,8 @@
           if (!isWalkable(step.x, step.y)) {
             const error = new Error("The next tile became blocked; route needs recalculation");
             error.code = "ROUTE_BLOCKED";
+            error.blockedTile = { x: step.x, y: step.y };
+            error.routeStepIndex = index;
             throw error;
           }
           const targetX = step.x * tileSize + tileSize / 2;
@@ -370,19 +371,17 @@
           try {
             await followRoute(route, start);
           } catch (error) {
-            if (error?.code !== "ROUTE_BLOCKED" || ++blockedReplans > 3) throw error;
             safeStopMovement();
-            // Refresh the map and route from the current position on the next pass.
-            // A blocked first step may leave the player on the same tile.
-            trace("route-replanned", {
-              reason: error?.message || String(error),
-              position: ((getState()?.actor || getState()?.player) ? { x: (getState().actor || getState().player).tileX, y: (getState().actor || getState().player).tileY } : null),
-              replan: blockedReplans
-            });
-            lastPositionKey = "";
-            stoppingTile = null;
-            segments += 1;
-            continue;
+            if (error?.code === "ROUTE_BLOCKED") {
+              const stateAfterBlock = getState();
+              const actorAfterBlock = stateAfterBlock?.actor || stateAfterBlock?.player || null;
+              trace("route-blocked", {
+                blockedTile: error.blockedTile || null,
+                position: actorAfterBlock ? { x: actorAfterBlock.tileX, y: actorAfterBlock.tileY } : null,
+                routeStepIndex: error.routeStepIndex ?? null
+              });
+            }
+            throw error;
           }
           safeStopMovement();
           segments += 1;

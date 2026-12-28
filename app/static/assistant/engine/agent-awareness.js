@@ -633,6 +633,17 @@
     });
   }
 
+  function handleScanCompleted(event) {
+    const observation = event?.data || {};
+    if (!observation.target) return;
+    // A completed scan is a world observation, not a player command. Store it
+    // through the same bounded observation pipeline as mining discoveries.
+    queueGameObservation("scan.completed", {
+      amount: 1,
+      data: observation
+    });
+  }
+
   window.addEventListener("knowcraft:game-agent-ready", () => {
     latestSnapshot = getRuntimeSnapshot();
     const status = window.KnowcraftGameAgent?.getStatus?.();
@@ -646,6 +657,7 @@
   });
   const gameEvents = window.KnowcraftTileWorld?.GameEvents || null;
   gameEvents?.on?.("mining.hit.observed", handleMiningObservation);
+  gameEvents?.on?.("scan.completed", handleScanCompleted);
   function handleAgentStatus(event) {
     const status = event?.data?.status || event?.detail || {};
     const key = [status.state, status.activeTask?.taskId || status.activeTask?.id, status.activeTask?.action, status.queuedTasks, status.lastResult?.taskId, status.lastError?.taskId].join(":");

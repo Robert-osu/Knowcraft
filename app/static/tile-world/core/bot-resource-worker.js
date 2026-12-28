@@ -7,8 +7,7 @@
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
     const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
-    const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
-    const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
+remove worker map query    const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
     const behaviorLibrary = namespace.BotBehaviorLibrary;
@@ -17,22 +16,32 @@
     if (!territoryScanApi) throw new Error("Shared territory scan executor must load before the bot resource worker");
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
     if (!manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
-        typeof manager.getActor !== "function" || typeof manager.getObservation !== "function") {
+        typeof manager.getActor !== "function" || typeof manager.getObservation !== "function" ||
+        typeof manager.getScanObservation !== "function") {
       throw new Error("Bot resource worker requires bot, movement, behavior, mining and headquarters services");
     }
     const territoryScanner = territoryScanApi.create({ subscribeFrame, startMovementLoop });
 
     function requireObservation(botId) {
       const observation = manager.getObservation(botId);
-      if (!observation?.ready || !observation.actor || !observation.worldMap) {
-        throw new Error("Bot world observation is unavailable");
+      if (!observation?.ready || !observation.actor) {
+        throw new Error("Bot position observation is unavailable");
       }
       return observation;
     }
 
-    async function move(botId, destination, taskId, purpose) {
+    function requireScanObservation(botId) {
+      const observation = manager.getScanObservation(botId);
+      if (!observation?.ready || !observation.actor || !observation.worldMap) {
+        throw new Error("Explicit territory scan could not obtain a world snapshot");
+      }
+      return observation;
+    }
+
+    async function move(botId, destination, taskId, purpose, route = null) {
       const result = await manager.moveTo(botId, destination.x, destination.y, {
         baseId: communicationCenter.baseId,
+        ...(route ? { route } : {}),
         deferNavigationReport: true,
         traceContext: { source: "headquarters-bot-behavior", taskId, purpose }
       });
@@ -51,7 +60,7 @@
       if (!actor) throw new Error("Bot actor is unavailable for territory scan");
       const result = await territoryScanner.scan({
         actor,
-        getObservation: () => requireObservation(botId),
+        getObservation: () => requireScanObservation(botId),
         scanCell: area.scanCell || area.center,
         radius: area.radius,
         behaviorId: area.behaviorId || "area_reconnaissance",
@@ -64,13 +73,11 @@
       return result;
     }
 
-    async function travelToResource(botId, resource, taskId) {
-      const expectedTileId = resource.type === "crystal" ? "crystal-cluster" : "stone-cliff";
-      if (!manager.getActor(botId) || getResourceAtAnchor(resource.tile)?.tileId !== expectedTileId) {
-        throw new Error("The reported resource is no longer present");
-      }
+    async function travelToResource(botId, resource, taskId, route = null) {
+      if (!manager.getActor(botId)) throw new Error("Bot actor is unavailable");
       const movement = await manager.moveTo(botId, resource.collisionTile.x, resource.collisionTile.y, {
         baseId: communicationCenter.baseId,
+        ...(route ? { route } : {}),
         deferNavigationReport: true,
         traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "travel-to-resource" }
       });
@@ -82,9 +89,6 @@
       const dy = resource.collisionTile.y - arrived.actor.tileY;
       if (Math.abs(dx) + Math.abs(dy) !== 1) {
         throw new Error("Bot did not reach a valid adjacent mining position");
-      }
-      if (getResourceAtAnchor(resource.tile)?.tileId !== expectedTileId) {
-        throw new Error("The reported resource changed before mining");
       }
       const actor = manager.getActor(botId);
       actor.facingAngle = Math.atan2(-dx, dy);
@@ -222,7 +226,8 @@
                 area.radius !== scanRadius) throw new TypeError("Reconnaissance task contains an invalid scan cell");
             area.scanCell = { x: scanCell.x, y: scanCell.y };
             area.behaviorId = "area_reconnaissance";
-            await move(botId, area.scanCell, task.id, "travel-to-scan-cell");
+            await move(botId, area.scanCell, task.id, "travel-to-scan-cell",
+              area.route || task.payload?.route || null);
           } else if (step === "scan_area") {
             const result = await scanAtCell(botId, area, task.id);
             scanSnapshot = result.scanSnapshot;
@@ -234,7 +239,8 @@
                 !Number.isInteger(resource.collisionTile?.x) || !Number.isInteger(resource.collisionTile?.y)) {
               throw new TypeError("Resource task contains invalid target coordinates");
             }
-            resourceActor = await travelToResource(botId, resource, task.id);
+            resourceActor = await travelToResource(botId, resource, task.id,
+              resource.route || task.payload?.route || null);
           } else if (step === "mine_resource") {
             miningResult = await mineResource(resourceActor, resource);
             outcome.mined = miningResult.mined === true;

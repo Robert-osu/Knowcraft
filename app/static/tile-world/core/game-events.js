@@ -51,7 +51,6 @@
       try { handler(event); }
       catch (error) { console.error("[Knowcraft game events]", error); }
     }
-    window.dispatchEvent(new CustomEvent("knowcraft:game-event", { detail: event }));
   }
   // Legacy API retained for existing consumers during gradual migration.
   function emit(eventName, amount = 1, data = {}) {

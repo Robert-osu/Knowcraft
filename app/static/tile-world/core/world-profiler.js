@@ -469,12 +469,16 @@
             const target = a.target ? JSON.stringify(a.target) : "—";
             const route = Array.isArray(a.route) ? a.route.length : 0;
             const returnRoute = Array.isArray(a.returnRoute) ? a.returnRoute.length : 0;
+            const routeText = Array.isArray(a.route) ? a.route.map(point => point.x + "," + point.y).join(" → ") : "не задан";
+            const returnRouteText = Array.isArray(a.returnRoute) ? a.returnRoute.map(point => point.x + "," + point.y).join(" → ") : "не задан";
             const result = a.error || (a.result?.message || a.result?.status || "—");
             return '<div style="padding:6px;border-bottom:1px solid #28505a">' +
               escapeHtml(a.botId + " · " + a.taskId + " · база " + a.baseId) + '<br>' +
               escapeHtml("Задание: " + a.action + " · тип: " + a.kind + " · статус: " + (assignmentStatusLabels[a.status] || a.status)) + '<br>' +
               escapeHtml("Цель: " + target) + '<br>' +
-              escapeHtml("Маршрут: " + route + " точек · обратный: " + returnRoute + " точек · результат: " + result) +
+              escapeHtml("Маршрут (" + route + "): " + routeText) + '<br>' +
+              escapeHtml("Обратный маршрут (" + returnRoute + "): " + returnRouteText) + '<br>' +
+              escapeHtml("Результат: " + result) +
               '</div>';
           }).join("") : '<div>Назначений пока нет.</div>') +
           '<div class="kw-prof-summary">История изменений назначений</div>' +

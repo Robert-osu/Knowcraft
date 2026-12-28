@@ -46,7 +46,7 @@
     "/static/tile-world/core/world-input.js?v=world-input-12-restored-baseline",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
-    "/static/tile-world/core/game-events.js?v=agent-status-domain-event-2",
+    "/static/tile-world/core/game-events.js?v=agent-domain-event-bus-3",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
     "/static/tile-world/core/world-mining-service.js?v=world-mining-domain-events-1",

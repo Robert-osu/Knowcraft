@@ -175,6 +175,7 @@
   const baseRegistry = baseRegistryApi.create();
   const baseCoordinationCenters = new Map();
   const sourceConnections = new Map();
+  const executorConnections = new Map();
 
   function getBaseCoordinationCenter(baseId) {
     const id = String(baseId || "").trim();
@@ -195,8 +196,13 @@
 
   function disconnectBaseInformationSource(baseId, sourceId) {
     const key = String(baseId) + ":" + String(sourceId || "");
+    const executorDisconnect = executorConnections.get(key);
+    if (executorDisconnect) {
+      executorConnections.delete(key);
+      executorDisconnect();
+    }
     const connection = sourceConnections.get(key);
-    if (!connection) return false;
+    if (!connection) return Boolean(executorDisconnect);
     sourceConnections.delete(key);
     return connection.disconnect();
   }
@@ -280,6 +286,9 @@
     for (const key of [...sourceConnections.keys()]) {
       if (key.startsWith(groupId + ":")) sourceConnections.delete(key);
     }
+    for (const key of [...executorConnections.keys()]) {
+      if (key.startsWith(groupId + ":")) executorConnections.delete(key);
+    }
     baseRegistry.unregister(groupId);
     basesWithSpawnedBots.delete(groupId);
   });
@@ -295,6 +304,28 @@
         name: detail.bot.name
       });
       source.report({ kind: "bot.lifecycle", state: "created", bot: detail.bot });
+      const key = detail.baseId + ":" + detail.sourceId;
+      if (!executorConnections.has(key)) {
+        const manager = baseBotSystem.getManager(detail.baseId);
+        const disconnect = center.registerExecutor({
+          id: detail.sourceId,
+          execute: task => {
+            if (task.action !== "move_to") {
+              throw new Error("Unsupported bot command: " + task.action);
+            }
+            const x = task.payload?.x;
+            const y = task.payload?.y;
+            if (!Number.isInteger(x) || !Number.isInteger(y)) {
+              throw new TypeError("Bot move_to command requires integer tile coordinates");
+            }
+            if (!manager) throw new Error("Bot manager is no longer available");
+            const accepted = manager.moveTo(detail.sourceId, x, y, { baseId: detail.baseId });
+            if (accepted === false) throw new Error("Bot rejected the movement command");
+            return { accepted: true, action: "move_to", target: { x, y } };
+          }
+        });
+        executorConnections.set(key, disconnect);
+      }
     } else if (detail.type === "removed") {
       disconnectBaseInformationSource(detail.baseId, detail.sourceId);
     }

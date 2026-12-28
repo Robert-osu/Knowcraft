@@ -636,7 +636,7 @@
           lines.push("• " + row.name + "=" + format(row.maxMs) + "ms max/" + row.calls + "x" + details);
         }
       }
-      return lines.join("\\n");
+      return lines.join("\n");
     }
 
     async function copyReport() {

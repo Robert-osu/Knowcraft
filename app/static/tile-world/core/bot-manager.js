@@ -68,7 +68,7 @@
         x: entry.character.x,
         y: entry.character.y,
         role: characterRecord?.role || "bot",
-        status: characterRecord?.status || entry.brain?.getStatus?.().state || "initializing",
+        status: entry.brain?.getStatus?.().state || characterRecord?.status || "initializing",
         alive: characterRecord?.alive !== false,
         moving: Boolean(entry.movementController?.isMoving()),
         processorActive: processor.isActive(entry.id)

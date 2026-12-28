@@ -11,7 +11,7 @@
     const heartbeatMs = Math.max(2000, Number(options.heartbeatMs) || 5000);
     if (!id || !baseId) throw new TypeError("BotBrain requires bot and base identifiers");
 
-    let elapsedMs = heartbeatMs;
+    let lastReportAt = 0;
     let lastMapRevision = null;
     let destroyed = false;
 
@@ -67,23 +67,23 @@
 
     function update(timing = {}) {
       if (destroyed) return;
-      const deltaMs = Math.max(0, Number(timing.deltaMs) || 0);
-      elapsedMs += deltaMs;
+      const now = performance.now();
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.worldMap) return;
       const revision = snapshot.worldMap.revision ?? null;
       const revisionChanged = revision !== null && revision !== lastMapRevision;
-      if (!revisionChanged && elapsedMs < heartbeatMs) return;
+      const heartbeatDue = !lastReportAt || now - lastReportAt >= heartbeatMs;
+      if ((!revisionChanged && !heartbeatDue) || (lastReportAt && now - lastReportAt < 2000)) return;
       const report = createReport(snapshot);
       lastMapRevision = revision;
-      elapsedMs = 0;
+      lastReportAt = now;
       onReport(report);
     }
 
     return Object.freeze({
       update,
       destroy() { destroyed = true; },
-      getStatus: () => ({ id, baseId, lastMapRevision, elapsedMs, destroyed })
+      getStatus: () => ({ id, baseId, lastMapRevision, lastReportAt, destroyed })
     });
   }
 

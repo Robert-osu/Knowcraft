@@ -27,12 +27,18 @@
       throw new TypeError("A game event name and handler are required");
     }
     const handlers = listeners.get(eventName) || new Set();
-    handlers.add(handler);
+    const monitor = window.KnowcraftRuntimeActivityMonitor;
+    const source = monitor?.source?.() || "GameEvents";
+    const measuredHandler = monitor
+      ? event => monitor.measure("game-event", "event:" + eventName + (handler.name ? ":" + handler.name : ""),
+          source, handler, null, [event], { eventName })
+      : handler;
+    handlers.add(measuredHandler);
     listeners.set(eventName, handlers);
     if (options?.replay === true && REPLAYABLE_EVENTS.has(eventName)) {
       const history = pruneHistory(eventName);
       for (const item of history) {
-        try { handler(item.event); }
+        try { measuredHandler(item.event); }
         catch (error) { console.error("[Knowcraft game events] Replay handler failed:", error); }
       }
     }
@@ -40,7 +46,7 @@
     return () => {
       if (!subscribed) return;
       subscribed = false;
-      handlers.delete(handler);
+      handlers.delete(measuredHandler);
       if (!handlers.size) listeners.delete(eventName);
     };
   }

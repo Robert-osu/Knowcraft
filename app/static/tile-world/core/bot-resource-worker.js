@@ -94,18 +94,9 @@
 
     async function travelToResource(botId, resource, taskId, route = null) {
       if (!manager.getActor(botId)) throw new Error("Bot actor is unavailable");
-      const approachTile = resource.approachTile;
-      if (!Number.isInteger(approachTile?.x) || !Number.isInteger(approachTile?.y)) {
-        throw new TypeError("Resource task has no valid adjacent approach tile");
-      }
-      const distanceToResource = Math.abs(resource.collisionTile.x - approachTile.x) +
-        Math.abs(resource.collisionTile.y - approachTile.y);
-      if (distanceToResource !== 1) {
-        throw new RangeError("Assigned mining approach tile must be adjacent to the resource");
-      }
       let movement;
       try {
-        movement = await manager.moveTo(botId, approachTile.x, approachTile.y, {
+        movement = await manager.moveTo(botId, resource.collisionTile.x, resource.collisionTile.y, {
           baseId: communicationCenter.baseId,
           ...(route ? { route } : {}),
           deferNavigationReport: true,
@@ -122,9 +113,6 @@
         throw error;
       }
       const arrived = requireObservation(botId);
-      if (arrived.actor.tileX !== approachTile.x || arrived.actor.tileY !== approachTile.y) {
-        throw new Error("Bot did not reach its assigned mining approach tile");
-      }
       const dx = resource.collisionTile.x - arrived.actor.tileX;
       const dy = resource.collisionTile.y - arrived.actor.tileY;
       if (Math.abs(dx) + Math.abs(dy) !== 1) {
@@ -365,8 +353,7 @@
             resource = task.payload?.resource;
             if (!resource || !["rock", "crystal"].includes(resource.type) ||
                 !Number.isInteger(resource.tile?.x) || !Number.isInteger(resource.tile?.y) ||
-                !Number.isInteger(resource.collisionTile?.x) || !Number.isInteger(resource.collisionTile?.y) ||
-                !Number.isInteger(resource.approachTile?.x) || !Number.isInteger(resource.approachTile?.y)) {
+                !Number.isInteger(resource.collisionTile?.x) || !Number.isInteger(resource.collisionTile?.y)) {
               throw new TypeError("Resource task contains invalid target coordinates");
             }
             resourceActor = await travelToResource(botId, resource, task.id,
@@ -408,8 +395,7 @@
         ...(resource ? { resource: {
           type: resource.type,
           tile: { ...resource.tile },
-          collisionTile: { ...resource.collisionTile },
-          approachTile: { ...resource.approachTile }
+          collisionTile: { ...resource.collisionTile }
         } } : {}),
         ...(area ? { area: { sectorId: area.sectorId || null, scanCell: { ...(area.scanCell || area.center) }, radius: area.radius } } : {}),
         miningResult,

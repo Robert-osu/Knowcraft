@@ -605,21 +605,19 @@
     if (trailParticles.length > 12) trailParticles.shift();
   }
 
-  function findAvailableBuildingSpawnPoint(buildingId = "headquarters") {
-    if (!buildingSystem || !tileWorld) return null;
-    return buildingSystem.getRandomAvailableSpawnPoint(buildingId, point => {
-      if (!tileWorld.navigation.isTileWalkable(point.x, point.y)) return true;
-      return characterRegistry.list().some(record =>
-        Math.floor(Number(record.character.x) / TILE_SIZE) === point.x &&
-        Math.floor(Number(record.character.y) / TILE_SIZE) === point.y
-      );
-    });
-  }
+  const spawnServiceApi = window.KnowcraftTileWorld?.WorldSpawnService;
+  if (!spawnServiceApi) throw new Error("World spawn service module must load before the game renderer");
+  const spawnService = spawnServiceApi.create({
+    getBuildingSystem: () => buildingSystem,
+    getTileWorld: () => tileWorld,
+    characterRegistry,
+    tileSize: TILE_SIZE
+  });
 
-  // Shared spawn lookup for every character type. The caller should register
-  // the character immediately so the next allocation sees its occupied tile.
+  // Shared lookup for players, bots and future character types. Register a
+  // character immediately after allocation so the next lookup sees occupancy.
   window.KnowcraftSpawnService = Object.freeze({
-    findAvailableSpawnPoint: findAvailableBuildingSpawnPoint
+    findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint
   });
 
   async function initializeTileWorld() {
@@ -750,7 +748,7 @@
 
     // All character types share the headquarters spawn allocator. Select
     // randomly among walkable, currently unoccupied spawn tiles.
-    const initialSpawn = findAvailableBuildingSpawnPoint("headquarters");
+    const initialSpawn = spawnService.findAvailableSpawnPoint("headquarters");
     if (!initialSpawn) {
       throw new Error("Headquarters has no available walkable robot spawn point");
     }

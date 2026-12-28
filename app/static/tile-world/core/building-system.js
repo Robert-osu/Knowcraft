@@ -445,6 +445,20 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       })));
   }
 
+  // Select an available spawn tile without coupling allocation to a specific
+  // character type. Callers register the character before requesting another.
+  function getRandomAvailableSpawnPoint(buildingId, isOccupied = () => false, random = Math.random) {
+    if (typeof isOccupied !== "function") throw new TypeError("Spawn occupancy check must be a function");
+    if (typeof random !== "function") throw new TypeError("Spawn random source must be a function");
+    const available = getSpawnPoints(buildingId).filter(point => !isOccupied({ ...point }));
+    if (!available.length) return null;
+    const value = Number(random());
+    if (!Number.isFinite(value) || value < 0 || value >= 1) {
+      throw new RangeError("Spawn random source must return a number in [0, 1)");
+    }
+    return { ...available[Math.floor(value * available.length)] };
+  }
+
   function getRenderCommands(options = {}) {
     const { worldX = 0, worldY = 0, width = Infinity, height = Infinity } = options;
     const commands = [];
@@ -608,6 +622,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     getInteractionAt,
     isWithinClearance,
     getSpawnPoints,
+    getRandomAvailableSpawnPoint,
     getGroup: groupId => {
       const group = groupInstances.find(item => item.id === groupId);
       if (!group) return null;

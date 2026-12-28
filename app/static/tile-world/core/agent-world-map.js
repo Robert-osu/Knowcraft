@@ -64,11 +64,24 @@
         });
       });
 
+      const displayCells = cells.map((row, rowIndex) => row.map((code, columnIndex) => {
+        const x = origin.x + columnIndex;
+        const y = origin.y + rowIndex;
+        if (tileWorld.buildings?.at?.(x, y)) return 2; // building
+        if (code === 1) return 3; // rock
+        if (code === 2) return 4; // crystal
+        const groundTile = map.getTile(x, y, "ground");
+        const tileId = groundTile?.tileId || getTileId(x, y);
+        if (!tileId || tileId === "empty" || tileId === "void") return 0;
+        return 1; // earth
+      }));
+
       return {
         origin,
         width,
         height,
         cells,
+        displayCells,
         resourceAnchors,
         revision: Number.isInteger(map.revision) ? map.revision : null
       };

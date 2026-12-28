@@ -20,7 +20,9 @@
       .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
       .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
       .knowcraft-terminal-map-frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:calc(100% - 48px); height:min(56vh,560px); min-height:180px; display:grid; place-items:center; overflow:hidden; background:#000; border:1px solid #24485c; }
-      .knowcraft-terminal-map { display:block; max-width:100%; max-height:100%; width:auto; height:auto; image-rendering:pixelated; }
+      .knowcraft-terminal-map { display:block; max-width:100%; max-height:100%; width:auto; height:auto; image-rendering:pixelated; cursor:grab; user-select:none; -webkit-user-drag:none; }
+      .knowcraft-terminal-map-frame { cursor:grab; touch-action:none; }
+      .knowcraft-terminal-map-frame.is-dragging, .knowcraft-terminal-map-frame.is-dragging .knowcraft-terminal-map { cursor:grabbing; }
             .knowcraft-terminal-legend { position:absolute; left:24px; right:24px; bottom:58px; display:flex; flex-wrap:wrap; gap:10px 18px; margin:0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }
       .knowcraft-terminal-legend-item { display:inline-flex; align-items:center; gap:7px; }
       .knowcraft-terminal-swatch { width:12px; height:12px; display:inline-block; border:1px solid rgba(255,255,255,.25); }
@@ -85,6 +87,50 @@
     let activeBaseId = null;
     const CELL_SIZE = 12;
     const COLORS = ["#000000", "#80502e", "#ffffff", "#f0cf32", "#f05bbd"];
+    let mapOffsetX = 0;
+    let mapOffsetY = 0;
+    let dragState = null;
+
+    function applyMapOffset() {
+      canvas.style.transform = "translate3d(" + mapOffsetX + "px," + mapOffsetY + "px,0)";
+    }
+
+    frame.addEventListener("pointerdown", event => {
+      if (event.button !== 0 || canvas.hidden || dragState) return;
+      event.preventDefault();
+      dragState = {
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        offsetX: mapOffsetX,
+        offsetY: mapOffsetY
+      };
+      frame.classList.add("is-dragging");
+      frame.setPointerCapture(event.pointerId);
+    });
+
+    frame.addEventListener("pointermove", event => {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+      mapOffsetX = dragState.offsetX + event.clientX - dragState.startX;
+      mapOffsetY = dragState.offsetY + event.clientY - dragState.startY;
+      applyMapOffset();
+    });
+
+    function finishMapDrag(event) {
+      if (!dragState || event.pointerId !== dragState.pointerId) return;
+      dragState = null;
+      frame.classList.remove("is-dragging");
+      if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
+    }
+
+    frame.addEventListener("pointerup", finishMapDrag);
+    frame.addEventListener("pointercancel", finishMapDrag);
+    frame.addEventListener("lostpointercapture", event => {
+      if (dragState && event.pointerId === dragState.pointerId) {
+        dragState = null;
+        frame.classList.remove("is-dragging");
+      }
+    });
 
     function renderMap() {
       const status = window.KnowcraftHeadquartersMap?.getStatus(activeBaseId);
@@ -158,6 +204,9 @@
 
     function openDialog(baseId) {
       activeBaseId = String(baseId || "starting_base");
+      mapOffsetX = 0;
+      mapOffsetY = 0;
+      applyMapOffset();
       renderMap();
       if (window.AppModalManager) window.AppModalManager.open(dialog);
       else {

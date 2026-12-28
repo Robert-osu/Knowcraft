@@ -81,7 +81,7 @@
     }
     renderSurfaces.set(targetCanvas, surface);
     renderSurfaceSet.add(surface);
-    bindProfilerUiCanvas(nextUiCanvas);
+    profilerUi.bindCanvas(nextUiCanvas);
     return surface;
   }
 
@@ -247,93 +247,16 @@
   const worldHudApi = window.KnowcraftTileWorld?.WorldHud;
   if (!worldHudApi) throw new Error("World HUD module must load before the game renderer");
   const worldHudRenderer = worldHudApi.create();
-  const profilerUiCanvases = new Set();
-  let profilerCopyHovered = false;
-  let profilerCopyPressed = false;
-
-  function getProfilerCopyPointerHit(target, event) {
-    const profiler = window.KnowcraftWorldProfiler;
-    if (!profiler?.enabled) return false;
-    const rect = target.getBoundingClientRect();
-    if (!rect.width || !rect.height) return false;
-    return worldHudRenderer.hitTestProfilerCopy(
-      target.getContext("2d"), rect.width, rect.height,
-      { player, tileSize: TILE_SIZE, profilerEnabled: true },
-      event.clientX - rect.left, event.clientY - rect.top
-    );
-  }
-
-  function syncProfilerUiCanvasInput() {
-    const enabled = Boolean(window.KnowcraftWorldProfiler?.enabled);
-    for (const target of profilerUiCanvases) {
-      // Viewport UI canvases are registered before they are attached to the
-      // game frame. Keep them registered and apply input state immediately;
-      // deleting detached canvases here permanently disables their hit area.
-      if (target) target.style.pointerEvents = enabled ? "auto" : "none";
-    }
-  }
-
-  function bindProfilerUiCanvas(target) {
-    if (!target || profilerUiCanvases.has(target)) return;
-    profilerUiCanvases.add(target);
-    target.addEventListener("pointermove", event => {
-      const hovered = getProfilerCopyPointerHit(target, event);
-      if (hovered !== profilerCopyHovered) {
-        profilerCopyHovered = hovered;
-        target.style.cursor = hovered ? "pointer" : "";
-        renderActiveUI();
-      }
-    });
-    target.addEventListener("pointerleave", () => {
-      if (profilerCopyHovered || profilerCopyPressed) {
-        profilerCopyHovered = false;
-        profilerCopyPressed = false;
-        target.style.cursor = "";
-        renderActiveUI();
-      }
-    });
-    target.addEventListener("pointerdown", event => {
-      if (!getProfilerCopyPointerHit(target, event)) return;
-      profilerCopyPressed = true;
-      renderActiveUI();
-    });
-    target.addEventListener("pointerup", () => {
-      if (!profilerCopyPressed) return;
-      profilerCopyPressed = false;
-      renderActiveUI();
-    });
-    target.addEventListener("click", event => {
-      const profiler = window.KnowcraftWorldProfiler;
-      if (!profiler?.enabled) return;
-      const rect = target.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const x = event.clientX - rect.left;
-      const y = event.clientY - rect.top;
-      const hit = worldHudRenderer.hitTestProfilerCopy(
-        target.getContext("2d"), rect.width, rect.height,
-        { player, tileSize: TILE_SIZE, profilerEnabled: true }, x, y
-      );
-      if (!hit) return;
-      event.preventDefault();
-      event.stopPropagation();
-      Promise.resolve(profiler.copyReport?.()).then(copied => {
-        if (!copied) {
-          console.warn("[WorldProfiler] Не удалось скопировать отчёт в буфер обмена.");
-        } else {
-          console.info("[WorldProfiler] Отчёт скопирован в буфер обмена.");
-        }
-      }).catch(error => {
-        console.warn("[WorldProfiler] Ошибка копирования отчёта:", error);
-      });
-    });
-    syncProfilerUiCanvasInput();
-  }
-
-  bindProfilerUiCanvas(uiCanvas);
-  window.addEventListener("knowcraft:world-profiler-state-change", () => {
-    syncProfilerUiCanvasInput();
-    resizeUI();
+  const profilerUiApi = window.KnowcraftTileWorld?.WorldProfilerUI;
+  if (!profilerUiApi) throw new Error("World profiler UI module must load before the game renderer");
+  const profilerUi = profilerUiApi.create({
+    hud: worldHudRenderer,
+    getPlayer: () => player,
+    tileSize: TILE_SIZE,
+    renderUI: () => renderActiveUI(),
+    resizeUI: () => resizeUI()
   });
+  profilerUi.bindCanvas(uiCanvas);
 
   const performanceMonitorApi = window.KnowcraftTileWorld?.WorldPerformanceMonitor;
   if (!performanceMonitorApi) throw new Error("World performance monitor module must load before the game renderer");

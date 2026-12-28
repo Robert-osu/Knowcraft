@@ -89,11 +89,53 @@
       return true;
     }
 
-    function moveTo(id, x, y, context = {}) {
+    async function moveTo(id, x, y, context = {}) {
       const entry = bots.get(String(id || ""));
       if (!entry) throw new Error("Unknown bot: " + id);
       if (!entry.movementController) throw new Error("Bot movement controller is not initialized");
-      return entry.movementController.moveTo({ x, y }, context);
+      try {
+        return await entry.movementController.moveTo({ x, y }, context);
+      } catch (error) {
+        if (error?.code !== "ROUTE_BLOCKED") throw error;
+        const headquarters = communicationCenter.getHeadquartersPosition?.();
+        if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
+          throw new Error("Route blocked and headquarters return position is unavailable");
+        }
+        const observation = entry.movementController.getObservation?.();
+        const blockedAt = observation?.actor
+          ? { x: observation.actor.tileX, y: observation.actor.tileY }
+          : null;
+        const returnMovement = await entry.movementController.moveTo(
+          { x: headquarters.x, y: headquarters.y },
+          {
+            ...context,
+            route: null,
+            traceContext: {
+              ...(context.traceContext && typeof context.traceContext === "object" ? context.traceContext : {}),
+              purpose: "return-to-headquarters",
+              cause: "route-blocked"
+            }
+          }
+        );
+        const report = entry.brain.requestReport({
+          kind: "route-blocked",
+          observedAt: new Date().toISOString(),
+          destination: { x, y },
+          blockedTile: error.blockedTile || null,
+          botPositionAtBlock: blockedAt,
+          routeStepIndex: Number.isInteger(error.routeStepIndex) ? error.routeStepIndex : null,
+          message: String(error.message || "Assigned route is blocked").slice(0, 256)
+        });
+        return {
+          reached: false,
+          blocked: true,
+          returnedToHeadquarters: true,
+          reportQueued: Boolean(report?.accepted),
+          report,
+          blockedTile: error.blockedTile || null,
+          returnMovement
+        };
+      }
     }
 
     function sendReport(id) {

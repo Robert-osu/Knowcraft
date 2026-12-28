@@ -36,6 +36,7 @@
     "/static/tile-world/core/world-hud.js?v=world-hud-7-profile-hidden",
     "/static/tile-world/core/world-profiler-ui.js?v=world-profiler-ui-1",
     "/static/tile-world/core/world-render-surface-manager.js?v=world-render-surface-manager-1",
+    "/static/tile-world/core/world-effects-runtime.js?v=world-effects-runtime-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-3-restored-baseline",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-5",
     "/static/tile-world/core/world-input.js?v=world-input-12-restored-baseline",
@@ -60,7 +61,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=world-render-surfaces-1",
+    "/static/new-world.js?v=world-render-surfaces-effects-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

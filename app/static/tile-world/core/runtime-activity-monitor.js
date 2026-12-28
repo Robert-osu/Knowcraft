@@ -8,7 +8,6 @@
   let enabled = true;
   let sequence = 0;
   const wrappedListeners = new WeakMap();
-  const wrappedTimers = new Map();
   const native = {
     addEventListener: EventTarget.prototype.addEventListener,
     removeEventListener: EventTarget.prototype.removeEventListener,
@@ -117,19 +116,40 @@
       const source = callerSource();
       const wrapped = wrapScheduled(kind, callback, source, Number(delay) || 0, args);
       const id = original.call(root, wrapped, delay, ...args);
-      if (typeof callback === "function") wrappedTimers.set(id, { callback, wrapped, clearName });
       return id;
     };
     root["__knowcraftActivity" + name] = true;
     const clear = root[clearName];
     if (typeof clear === "function" && !root["__knowcraftActivity" + clearName]) {
-      root[clearName] = function (id) { wrappedTimers.delete(id); return clear.call(root, id); };
+      root[clearName] = function (id) { return clear.call(root, id); };
       root["__knowcraftActivity" + clearName] = true;
     }
   }
 
   patchTimer("setTimeout", "clearTimeout", "timer");
   patchTimer("setInterval", "clearInterval", "interval");
+
+  function patchMessageHandler(proto, property, kind) {
+    if (!proto) return;
+    const descriptor = Object.getOwnPropertyDescriptor(proto, property);
+    if (!descriptor?.configurable || typeof descriptor.set !== "function" || typeof descriptor.get !== "function") return;
+    Object.defineProperty(proto, property, {
+      configurable: descriptor.configurable,
+      enumerable: descriptor.enumerable,
+      get() { return descriptor.get.call(this); },
+      set(callback) {
+        if (typeof callback !== "function") return descriptor.set.call(this, callback);
+        const source = callerSource();
+        const wrapped = function (...args) {
+          return measure(kind, property, source, callback, this, args);
+        };
+        descriptor.set.call(this, wrapped);
+      }
+    });
+  }
+
+  if (typeof root.Worker === "function") patchMessageHandler(root.Worker.prototype, "onmessage", "worker-message");
+  if (typeof root.MessagePort === "function") patchMessageHandler(root.MessagePort.prototype, "onmessage", "worker-message");
 
   if (native.requestAnimationFrame && !root.__knowcraftActivityRafPatched) {
     const original = native.requestAnimationFrame;

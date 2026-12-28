@@ -28,6 +28,7 @@
         kind: String(metadata.kind || "character"),
         actorType: String(metadata.actorType || metadata.role || "npc"),
         role: String(metadata.role || "npc"),
+        name: String(metadata.name || id).trim().slice(0, 80),
         baseId: normalizeOptionalId(metadata.baseId),
         ownerId: normalizeOptionalId(metadata.ownerId),
         controllerId: normalizeOptionalId(metadata.controllerId),
@@ -100,13 +101,14 @@
       if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
         throw new TypeError("Character metadata update must be an object");
       }
-      const allowed = ["kind", "actorType", "role", "baseId", "ownerId", "controllerId", "status", "alive"];
+      const allowed = ["kind", "actorType", "role", "name", "baseId", "ownerId", "controllerId", "status", "alive"];
       for (const key of Object.keys(patch)) {
         if (!allowed.includes(key)) throw new TypeError("Unsupported character metadata field: " + key);
       }
       if (patch.kind !== undefined) record.kind = String(patch.kind);
       if (patch.actorType !== undefined) record.actorType = String(patch.actorType);
       if (patch.role !== undefined) record.role = String(patch.role);
+      if (patch.name !== undefined) record.name = String(patch.name).trim().slice(0, 80);
       if (patch.baseId !== undefined) record.baseId = normalizeOptionalId(patch.baseId);
       if (patch.ownerId !== undefined) record.ownerId = normalizeOptionalId(patch.ownerId);
       if (patch.controllerId !== undefined) record.controllerId = normalizeOptionalId(patch.controllerId);
@@ -123,6 +125,7 @@
         kind: record.kind,
         actorType: record.actorType,
         role: record.role,
+        name: record.name,
         baseId: record.baseId,
         ownerId: record.ownerId,
         controllerId: record.controllerId,

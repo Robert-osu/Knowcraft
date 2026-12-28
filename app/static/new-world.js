@@ -1203,7 +1203,6 @@
     const movement = playerController.advance({
       ...frameMovement, delta
     });
-    const profiler = window.KnowcraftWorldProfiler;
     const botMovementStartedAt = performance.now();
     const botsMoved = baseBotSystem.updateMovement(delta);
     if (profiler?.enabled) {

@@ -7,7 +7,6 @@
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
     const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
-    const findPath = typeof options.findPath === "function" ? options.findPath : () => ({ found: false });
     const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
@@ -98,34 +97,20 @@
       };
     }
 
-    function findApproach(observation, collisionTile) {
-      const start = { x: observation.actor.tileX, y: observation.actor.tileY };
-      const directions = [
-        { x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }
-      ];
-      const candidates = [];
-      for (const direction of directions) {
-        const goal = { x: collisionTile.x + direction.x, y: collisionTile.y + direction.y };
-        const localX = goal.x - observation.worldMap.origin.x;
-        const localY = goal.y - observation.worldMap.origin.y;
-        if (localX < 0 || localY < 0 || localX >= observation.worldMap.width ||
-            localY >= observation.worldMap.height || observation.worldMap.cells[localY]?.[localX] !== 0) continue;
-        const route = findPath(observation.worldMap, start, goal);
-        if (route.found) candidates.push({ goal, route });
-      }
-      candidates.sort((a, b) => a.route.cost - b.route.cost);
-      return candidates[0] || null;
-    }
-
     async function travelToResource(botId, resource, taskId) {
       const expectedTileId = resource.type === "crystal" ? "crystal-cluster" : "stone-cliff";
       if (!manager.getActor(botId) || getResourceAtAnchor(resource.tile)?.tileId !== expectedTileId) {
         throw new Error("The reported resource is no longer present");
       }
-      const observation = requireObservation(botId);
-      const approach = findApproach(observation, resource.collisionTile);
-      if (!approach) throw new Error("Bot cannot find a reachable mining position near the reported resource");
-      const arrived = await move(botId, approach.goal, taskId, "travel-to-resource");
+      const movement = await manager.moveTo(botId, resource.collisionTile.x, resource.collisionTile.y, {
+        baseId: communicationCenter.baseId,
+        deferNavigationReport: true,
+        traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "travel-to-resource" }
+      });
+      if (movement?.blocked || movement?.reached === false) {
+        throw new Error("Bot could not reach a mining position near the reported resource");
+      }
+      const arrived = requireObservation(botId);
       const dx = resource.collisionTile.x - arrived.actor.tileX;
       const dy = resource.collisionTile.y - arrived.actor.tileY;
       if (Math.abs(dx) + Math.abs(dy) !== 1) {

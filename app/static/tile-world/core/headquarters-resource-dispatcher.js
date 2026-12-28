@@ -341,7 +341,9 @@
       else if (detail.type === "task-failed") {
         const task = detail.task;
         const assignment = taskAssignments.get(task?.id);
-        if (assignment?.kind === "resource") {
+        if (assignment?.kind === "initial") {
+          taskAssignments.delete(task.id);
+        } else if (assignment?.kind === "resource") {
           reservedResources.delete(assignment.key);
           const resource = knownResources.get(assignment.key);
           if (resource) resource.retryAfter = Date.now() + 15000;

@@ -308,7 +308,7 @@
       return canReport;
     }
 
-    async function execute(task) {
+    async function executeTask(task) {
       const behavior = behaviorLibrary.get(task?.payload?.behaviorId);
       if (!task || task.baseId !== communicationCenter.baseId || !behavior ||
           behavior.action !== task.action || Number(task.payload?.behaviorVersion) !== behavior.version) {
@@ -408,6 +408,18 @@
       if (!report?.accepted) throw new Error("Headquarters did not accept the bot behavior result report");
       if (outcome.status === "error") throw new Error(outcome.message || "Bot behavior failed");
       return { ...taskResult, reportQueued: true };
+    }
+
+    async function execute(task) {
+      const profiler = window.KnowcraftWorldProfiler;
+      const details = {
+        botId: String(task?.targetId || ""),
+        taskId: String(task?.id || ""),
+        action: String(task?.action || "")
+      };
+      return profiler?.trackAsync
+        ? profiler.trackAsync("bot.task-execution", () => executeTask(task), details)
+        : executeTask(task);
     }
 
     return Object.freeze({ execute });

@@ -1,44 +1,6 @@
 (() => {
   "use strict";
 
-  const STORAGE_KEY = "knowcraft:base-development-plan:v1";
-  const PROJECTS = [
-    {
-      id: "warehouse",
-      name: "Склад",
-      category: "Логистика",
-      description: "Хранение добытых ресурсов и материалов базы.",
-      icon: "▤"
-    },
-    {
-      id: "workshop",
-      name: "Мастерская",
-      category: "Производство",
-      description: "Обслуживание роботов и изготовление оборудования.",
-      icon: "⚙"
-    },
-    {
-      id: "power_station",
-      name: "Энергоблок",
-      category: "Энергетика",
-      description: "Обеспечение базы энергией для новых сооружений.",
-      icon: "ϟ"
-    }
-  ];
-
-  function readPlan() {
-    try {
-      const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-      return {
-        firstProjectId: PROJECTS.some(project => project.id === value.firstProjectId)
-          ? value.firstProjectId : null,
-        updatedAt: typeof value.updatedAt === "string" ? value.updatedAt : null
-      };
-    } catch (_) {
-      return { firstProjectId: null, updatedAt: null };
-    }
-  }
-
   function create() {
     const dialog = document.createElement("section");
     dialog.className = "knowcraft-terminal";
@@ -46,124 +8,147 @@
     dialog.dataset.appModal = "";
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
-    dialog.setAttribute("aria-label", "Центр управления базой");
+    dialog.setAttribute("aria-label", "Карта разведки Штаба");
     dialog.tabIndex = -1;
 
     const style = document.createElement("style");
     style.textContent = `
-      .knowcraft-terminal { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: 22px; background: rgba(0, 8, 20, .82); }
-      .knowcraft-terminal[hidden] { display: none; }
-      .knowcraft-terminal-panel { position: relative; isolation: isolate; width: min(760px, 100%); max-height: min(680px, 100%); overflow: auto; padding: 30px; color: #e8faff; background: transparent; border: 0; clip-path: polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%); box-shadow: 0 0 36px rgba(0,234,255,.2); }\n      .knowcraft-terminal-panel::before,.knowcraft-terminal-panel::after { content: \"\"; position: absolute; pointer-events: none; }\n      .knowcraft-terminal-panel::before { z-index: 0; inset: 0; background: #59e5ff; clip-path: polygon(0 18px,18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%); }\n      .knowcraft-terminal-panel::after { z-index: 0; inset: 3px; background: linear-gradient(145deg, #071a2b, #020b18 72%); clip-path: polygon(0 16.24px,16.24px 0,100% 0,100% calc(100% - 16.24px),calc(100% - 16.24px) 100%,0 100%); }\n      .knowcraft-terminal-panel > * { position: relative; z-index: 1; }
-      .knowcraft-terminal-eyebrow { margin: 0 0 8px; color: #59e5ff; font: 700 11px/1.4 system-ui,sans-serif; letter-spacing: .18em; text-transform: uppercase; }
-      .knowcraft-terminal-title { margin: 0; color: #f1fcff; font: 700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
-      .knowcraft-terminal-subtitle { margin: 9px 0 25px; color: #9ab7c5; font: 14px/1.55 system-ui,sans-serif; }
-      .knowcraft-terminal-section-title { margin: 0 0 12px; color: #c9f7ff; font: 650 15px/1.4 system-ui,sans-serif; }
-      .knowcraft-terminal-projects { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
-      .knowcraft-terminal-project { min-width: 0; padding: 17px 14px; text-align: left; color: #dff8ff; background: rgba(5,25,42,.88); border: 1px solid #24485c; border-radius: 3px; cursor: pointer; transition: border-color .15s,background .15s; }
-      .knowcraft-terminal-project:hover,.knowcraft-terminal-project[aria-pressed="true"] { border-color: #59e5ff; background: rgba(0,83,105,.24); }
-      .knowcraft-terminal-project[aria-pressed="true"] { box-shadow: inset 0 0 0 1px rgba(89,229,255,.24); }
-      .knowcraft-terminal-project-icon { display: block; margin-bottom: 13px; color: #59e5ff; font-size: 25px; }
-      .knowcraft-terminal-project-name { display: block; margin-bottom: 5px; font: 700 15px/1.3 system-ui,sans-serif; }
-      .knowcraft-terminal-project-category { display: block; margin-bottom: 9px; color: #59cfe2; font: 700 10px/1.4 system-ui,sans-serif; letter-spacing: .1em; text-transform: uppercase; }
-      .knowcraft-terminal-project-description { display: block; color: #9ab7c5; font: 12px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-plan { margin-top: 22px; padding: 16px 18px; border-left: 2px solid #59e5ff; background: rgba(0,234,255,.055); }
-      .knowcraft-terminal-plan-label { display: block; margin-bottom: 5px; color: #80b9c8; font: 700 10px/1.4 system-ui,sans-serif; letter-spacing: .12em; text-transform: uppercase; }
-      .knowcraft-terminal-plan-value { color: #e8faff; font: 650 15px/1.4 system-ui,sans-serif; }
-      .knowcraft-terminal-note { margin: 14px 0 0; color: #7897a6; font: 12px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
-      .knowcraft-terminal-button { min-height: 40px; padding: 0 18px; color: #b9d9e3; background: transparent; border: 1px solid #315267; border-radius: 3px; font: 650 12px/1 system-ui,sans-serif; cursor: pointer; }
-      .knowcraft-terminal-button-primary { color: #00131d; background: #59e5ff; border-color: #59e5ff; }
-      .knowcraft-terminal-button:disabled { opacity: .4; cursor: not-allowed; }
-      .knowcraft-terminal-status { min-height: 18px; margin: 10px 0 0; color: #75e5c4; font: 12px/1.5 system-ui,sans-serif; }
-      @media(max-width:600px) { .knowcraft-terminal { padding: 10px; } .knowcraft-terminal-panel { padding: 22px 16px; } .knowcraft-terminal-projects { grid-template-columns: 1fr; } .knowcraft-terminal-project { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; } .knowcraft-terminal-project-icon { grid-row: span 3; margin: 0; } }
+      .knowcraft-terminal { position:fixed; inset:0; z-index:2147483000; display:grid; place-items:center; padding:18px; background:rgba(0,8,20,.86); }
+      .knowcraft-terminal[hidden] { display:none; }
+      .knowcraft-terminal-panel { box-sizing:border-box; width:min(1120px,100%); max-height:min(860px,100%); overflow:hidden; display:flex; flex-direction:column; padding:24px; color:#e8faff; background:linear-gradient(145deg,#071a2b,#020b18 72%); border:1px solid #59e5ff; box-shadow:0 0 36px rgba(0,234,255,.2); }
+      .knowcraft-terminal-eyebrow { margin:0 0 6px; color:#59e5ff; font:700 10px/1.4 system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
+      .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
+      .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
+      .knowcraft-terminal-map-frame { min-height:180px; flex:1; overflow:auto; background:#000; border:1px solid #24485c; }
+      .knowcraft-terminal-map { display:block; image-rendering:pixelated; }
+      .knowcraft-terminal-empty { min-height:180px; display:grid; place-items:center; padding:20px; color:#7897a6; text-align:center; font:13px/1.5 system-ui,sans-serif; }
+      .knowcraft-terminal-legend { display:flex; flex-wrap:wrap; gap:10px 18px; margin:14px 0 0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }
+      .knowcraft-terminal-legend-item { display:inline-flex; align-items:center; gap:7px; }
+      .knowcraft-terminal-swatch { width:12px; height:12px; display:inline-block; border:1px solid rgba(255,255,255,.25); }
+      .knowcraft-terminal-meta { margin:10px 0 0; color:#7897a6; font:11px/1.4 system-ui,sans-serif; }
+      .knowcraft-terminal-actions { display:flex; justify-content:flex-end; margin-top:18px; }
+      .knowcraft-terminal-button { min-height:38px; padding:0 18px; color:#b9d9e3; background:transparent; border:1px solid #315267; font:650 12px/1 system-ui,sans-serif; cursor:pointer; }
+      .knowcraft-terminal-button:hover { border-color:#59e5ff; color:#e8faff; }
+      @media(max-width:600px) { .knowcraft-terminal { padding:8px; } .knowcraft-terminal-panel { padding:16px; } .knowcraft-terminal-legend { gap:8px 12px; } }
     `;
 
     const panel = document.createElement("div");
     panel.className = "knowcraft-terminal-panel";
     const eyebrow = document.createElement("p");
     eyebrow.className = "knowcraft-terminal-eyebrow";
-    eyebrow.textContent = "Knowcraft · Base operations";
+    eyebrow.textContent = "Knowcraft · Headquarters intelligence";
     const title = document.createElement("h2");
     title.className = "knowcraft-terminal-title";
-    title.textContent = "Центр управления базой";
+    title.textContent = "Карта разведки";
     const subtitle = document.createElement("p");
     subtitle.className = "knowcraft-terminal-subtitle";
-    subtitle.textContent = "Планируйте развитие базы и определяйте порядок строительства новых объектов.";
+    subtitle.textContent = "Только сведения, полученные Штабом от разведывательных ботов. Центр карты — Штаб.";
+    const frame = document.createElement("div");
+    frame.className = "knowcraft-terminal-map-frame";
+    const empty = document.createElement("div");
+    empty.className = "knowcraft-terminal-empty";
+    empty.textContent = "Штаб ещё не получил отчётов о разведке этой зоны.";
+    const canvas = document.createElement("canvas");
+    canvas.className = "knowcraft-terminal-map";
+    canvas.hidden = true;
+    frame.append(empty, canvas);
 
-    const sectionTitle = document.createElement("h3");
-    sectionTitle.className = "knowcraft-terminal-section-title";
-    sectionTitle.textContent = "Какое здание построить первым?";
-    const projects = document.createElement("div");
-    projects.className = "knowcraft-terminal-projects";
-
-    const plan = document.createElement("div");
-    plan.className = "knowcraft-terminal-plan";
-    const planLabel = document.createElement("span");
-    planLabel.className = "knowcraft-terminal-plan-label";
-    planLabel.textContent = "Первый приоритет строительства";
-    const planValue = document.createElement("span");
-    planValue.className = "knowcraft-terminal-plan-value";
-    planValue.textContent = "Не выбран";
-    plan.append(planLabel, planValue);
-
-    const note = document.createElement("p");
-    note.className = "knowcraft-terminal-note";
-    note.textContent = "Выбор сохранится в плане развития базы. Фактическое размещение и строительство подключим следующим этапом.";
+    const legend = document.createElement("div");
+    legend.className = "knowcraft-terminal-legend";
+    const legendItems = [
+      ["#000000", "Пустота"],
+      ["#80502e", "Земля"],
+      ["#ffffff", "Здания"],
+      ["#f0cf32", "Скалы"],
+      ["#f05bbd", "Кристаллы"]
+    ];
+    for (const [color, label] of legendItems) {
+      const item = document.createElement("span");
+      item.className = "knowcraft-terminal-legend-item";
+      const swatch = document.createElement("span");
+      swatch.className = "knowcraft-terminal-swatch";
+      swatch.style.background = color;
+      const text = document.createElement("span");
+      text.textContent = label;
+      item.append(swatch, text);
+      legend.append(item);
+    }
+    const meta = document.createElement("p");
+    meta.className = "knowcraft-terminal-meta";
     const actions = document.createElement("div");
     actions.className = "knowcraft-terminal-actions";
     const close = document.createElement("button");
     close.type = "button";
     close.className = "knowcraft-terminal-button";
     close.textContent = "Закрыть";
-    const save = document.createElement("button");
-    save.type = "button";
-    save.className = "knowcraft-terminal-button knowcraft-terminal-button-primary";
-    save.textContent = "Сохранить приоритет";
-    save.disabled = true;
-    const status = document.createElement("p");
-    status.className = "knowcraft-terminal-status";
-    status.setAttribute("aria-live", "polite");
-    actions.append(close, save);
-    panel.append(eyebrow, title, subtitle, sectionTitle, projects, plan, note, actions, status);
+    actions.append(close);
+    panel.append(eyebrow, title, subtitle, frame, legend, meta, actions);
     dialog.append(style, panel);
     document.body.append(dialog);
 
-    let selectedProjectId = null;
-    const projectButtons = new Map();
+    let activeBaseId = null;
+    const CELL_SIZE = 12;
+    const COLORS = ["#000000", "#80502e", "#ffffff", "#f0cf32", "#f05bbd"];
 
-    function renderPlan() {
-      const project = PROJECTS.find(item => item.id === selectedProjectId);
-      planValue.textContent = project ? project.name : "Не выбран";
-      save.disabled = !project;
-      projectButtons.forEach((button, id) => button.setAttribute("aria-pressed", String(id === selectedProjectId)));
-    }
+    function renderMap() {
+      const status = window.KnowcraftHeadquartersMap?.getStatus(activeBaseId);
+      const areas = (status?.scannedAreas || []).filter(area =>
+        area.mapSnapshot && Array.isArray(area.mapSnapshot.cells));
+      if (!areas.length) {
+        canvas.hidden = true;
+        empty.hidden = false;
+        meta.textContent = "Разведанных квадратов: 0";
+        return;
+      }
 
-    for (const project of PROJECTS) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "knowcraft-terminal-project";
-      button.setAttribute("aria-pressed", "false");
-      const icon = document.createElement("span");
-      icon.className = "knowcraft-terminal-project-icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = project.icon;
-      const name = document.createElement("span");
-      name.className = "knowcraft-terminal-project-name";
-      name.textContent = project.name;
-      const category = document.createElement("span");
-      category.className = "knowcraft-terminal-project-category";
-      category.textContent = project.category;
-      const description = document.createElement("span");
-      description.className = "knowcraft-terminal-project-description";
-      description.textContent = project.description;
-      button.append(icon, name, category, description);
-      button.addEventListener("click", () => {
-        selectedProjectId = project.id;
-        status.textContent = "";
-        renderPlan();
-      });
-      projects.append(button);
-      projectButtons.set(project.id, button);
+      let left = Math.min(...areas.map(area => area.mapSnapshot.origin.x));
+      let top = Math.min(...areas.map(area => area.mapSnapshot.origin.y));
+      let right = Math.max(...areas.map(area => area.mapSnapshot.origin.x + area.mapSnapshot.width - 1));
+      let bottom = Math.max(...areas.map(area => area.mapSnapshot.origin.y + area.mapSnapshot.height - 1));
+      const center = status.headquarters || areas[0].center;
+      const maxSpan = 513;
+      if (right - left + 1 > maxSpan || bottom - top + 1 > maxSpan) {
+        left = center.x - Math.floor(maxSpan / 2);
+        top = center.y - Math.floor(maxSpan / 2);
+        right = left + maxSpan - 1;
+        bottom = top + maxSpan - 1;
+      }
+
+      const width = right - left + 1;
+      const height = bottom - top + 1;
+      canvas.width = width * CELL_SIZE;
+      canvas.height = height * CELL_SIZE;
+      canvas.style.width = canvas.width + "px";
+      canvas.style.height = canvas.height + "px";
+      const context = canvas.getContext("2d");
+      context.fillStyle = COLORS[0];
+      context.fillRect(0, 0, canvas.width, canvas.height);
+
+      for (const area of areas) {
+        const map = area.mapSnapshot;
+        for (let row = 0; row < map.height; row += 1) {
+          const cells = map.cells[row] || [];
+          for (let column = 0; column < map.width; column += 1) {
+            const worldX = map.origin.x + column;
+            const worldY = map.origin.y + row;
+            if (worldX < left || worldX > right || worldY < top || worldY > bottom) continue;
+            const code = Number(cells[column]) || 0;
+            context.fillStyle = COLORS[code] || COLORS[0];
+            context.fillRect((worldX - left) * CELL_SIZE, (worldY - top) * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+          }
+        }
+      }
+
+      if (center.x >= left && center.x <= right && center.y >= top && center.y <= bottom) {
+        context.strokeStyle = "#00eaff";
+        context.lineWidth = 2;
+        context.strokeRect((center.x - left) * CELL_SIZE + 1, (center.y - top) * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+      }
+      canvas.hidden = false;
+      empty.hidden = true;
+      meta.textContent = "Разведанных квадратов: " + areas.length +
+        " · Размер карты: " + width + " × " + height + " клеток" +
+        (status.headquarters ? " · Центр: Штаб" : "");
     }
 
     function closeDialog() {
@@ -172,13 +157,12 @@
         dialog.hidden = true;
         dialog.classList.remove("is-open");
       }
+      activeBaseId = null;
     }
 
-    function openDialog() {
-      const saved = readPlan();
-      selectedProjectId = saved.firstProjectId;
-      status.textContent = "";
-      renderPlan();
+    function openDialog(baseId) {
+      activeBaseId = String(baseId || "starting_base");
+      renderMap();
       if (window.AppModalManager) window.AppModalManager.open(dialog);
       else {
         dialog.hidden = false;
@@ -188,21 +172,6 @@
     }
 
     close.addEventListener("click", closeDialog);
-    save.addEventListener("click", () => {
-      const project = PROJECTS.find(item => item.id === selectedProjectId);
-      if (!project) return;
-      const payload = { firstProjectId: project.id, updatedAt: new Date().toISOString() };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-        status.textContent = "Приоритет строительства сохранён.";
-        window.dispatchEvent(new CustomEvent("knowcraft:base-development-plan-updated", {
-          detail: { ...payload, firstProject: project }
-        }));
-      } catch (_) {
-        status.textContent = "Не удалось сохранить план на этом устройстве.";
-      }
-    });
-
     dialog.addEventListener("pointerdown", event => {
       if (event.target === dialog) closeDialog();
     });
@@ -213,12 +182,17 @@
         closeDialog();
       }
     });
-
+    const refreshForBase = event => {
+      if (!activeBaseId || event.detail?.baseId !== activeBaseId) return;
+      Promise.resolve().then(renderMap);
+    };
+    window.addEventListener("knowcraft:base-coordination-changed", refreshForBase);
+    window.addEventListener("knowcraft:headquarters-work-changed", refreshForBase);
     window.addEventListener("knowcraft:building-interact", event => {
-      if (event.detail?.buildingId === "terminal") openDialog();
+      if (event.detail?.buildingId === "terminal") openDialog(event.detail.groupId);
     });
 
-    return Object.freeze({ open: openDialog, close: closeDialog, getPlan: readPlan });
+    return Object.freeze({ open: openDialog, close: closeDialog, refresh: renderMap });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

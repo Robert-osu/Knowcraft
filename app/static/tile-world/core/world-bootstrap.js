@@ -16,6 +16,8 @@
     const getPlayerSpriteImage = typeof options.getPlayerSpriteImage === "function" ? options.getPlayerSpriteImage : () => null;
     const getTileIdAt = typeof options.getTileIdAt === "function" ? options.getTileIdAt : () => "earth";
     const findAvailableSpawnPoint = typeof options.findAvailableSpawnPoint === "function" ? options.findAvailableSpawnPoint : () => null;
+    const reserveAvailableSpawnPoint = typeof options.reserveAvailableSpawnPoint === "function" ? options.reserveAvailableSpawnPoint : () => null;
+    const releaseSpawnPoint = typeof options.releaseSpawnPoint === "function" ? options.releaseSpawnPoint : () => false;
     const onHeadquartersDiscovered = typeof options.onHeadquartersDiscovered === "function" ? options.onHeadquartersDiscovered : () => {};
     const spawnBaseBot = typeof options.spawnBaseBot === "function" ? options.spawnBaseBot : () => null;
     const resetPlayerFacing = typeof options.resetPlayerFacing === "function" ? options.resetPlayerFacing : () => {};
@@ -164,12 +166,16 @@
       }
       headquartersGroups.forEach(group => onHeadquartersDiscovered(group, { spawnBot: false }));
       const playerBase = headquartersGroups.find(group => group.id === "starting_base") || headquartersGroups[0];
-      const initialSpawn = findAvailableSpawnPoint("headquarters", playerBase.id);
-      if (!initialSpawn) {
+      const initialReservation = reserveAvailableSpawnPoint("headquarters", playerBase.id);
+      if (!initialReservation) {
         throw new Error("Headquarters has no available walkable robot spawn point");
       }
-      player.x = (initialSpawn.x + 0.5) * tileSize;
-      player.y = (initialSpawn.y + 0.5) * tileSize;
+      try {
+        player.x = (initialReservation.point.x + 0.5) * tileSize;
+        player.y = (initialReservation.point.y + 0.5) * tileSize;
+      } finally {
+        releaseSpawnPoint(initialReservation.token);
+      }
   
       // Every headquarters gets its own bot manager and local spawn allocation.
       headquartersGroups.forEach(group => {

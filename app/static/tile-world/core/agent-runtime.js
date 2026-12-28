@@ -39,7 +39,12 @@
       status = {
         ...status,
         ...patch,
-        activeTask: activeTask ? { id: activeTask.id, action: activeTask.action, ...(activeTask.baseId ? { baseId: activeTask.baseId } : {}) } : null,
+        activeTask: activeTask ? {
+          id: activeTask.id,
+          action: activeTask.action,
+          ...(typeof activeTask.args.actorId === "string" ? { actorId: activeTask.args.actorId } : {}),
+          ...(activeTask.baseId ? { baseId: activeTask.baseId } : {})
+        } : null,
         queuedTasks: queue.length
       };
       onStatusChange(getStatus());
@@ -128,10 +133,16 @@
       if (!args || typeof args !== "object" || Array.isArray(args)) {
         throw new TypeError("Agent task arguments must be an object");
       }
+      const actorId = typeof args.actorId === "string" ? args.actorId.trim() : "";
+      const baseId = typeof args.baseId === "string" ? args.baseId.trim() : "";
+      if ((args.actorId !== undefined && !actorId) || (args.baseId !== undefined && !baseId) ||
+          Boolean(actorId) !== Boolean(baseId)) {
+        throw new TypeError("Agent bot tasks require matching non-empty actorId and baseId");
+      }
       const task = {
         id: nextTaskId++,
         action: name,
-        baseId: typeof args.baseId === "string" ? args.baseId.trim() : null,
+        baseId: baseId || null,
         args: { ...args },
         abortController: new AbortController()
       };

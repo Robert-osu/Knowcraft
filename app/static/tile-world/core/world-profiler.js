@@ -40,7 +40,10 @@
       "assistant-speech.playback-start",
       "assistant-speech.playback-end",
       "bot.report-received",
-      "bot.assignment-changed"
+      "bot.assignment-changed",
+      "bot.processor-tick",
+      "bot.processor-update",
+      "world-loop.slow-listener"
     ]);
     const lifecycleListeners = [];
     let heartbeatTimer = 0;

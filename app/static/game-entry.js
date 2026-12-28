@@ -44,12 +44,12 @@
     "/static/tile-world/core/bot-behavior-library.js?v=bot-behavior-library-2",
     "/static/tile-world/core/headquarters-knowledge-map.js?v=headquarters-knowledge-map-1",
     "/static/tile-world/core/headquarters-resource-dispatcher.js?v=blind-routes-from-headquarters-3",
-    "/static/tile-world/core/world-territory-scan.js?v=world-territory-scan-2",
+    "/static/tile-world/core/world-territory-scan.js?v=world-territory-scan-cancel-1",
     "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-traversed-return-1",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
-    "/static/tile-world/core/world-hud.js?v=world-hud-7-profile-hidden",
+    "/static/tile-world/core/world-hud.js?v=world-hud-territory-progress-1",
     "/static/tile-world/core/world-profiler-ui.js?v=world-profiler-ui-1",
     "/static/tile-world/core/world-render-surface-manager.js?v=world-render-surface-manager-1",
     "/static/tile-world/core/world-effects-runtime.js?v=world-effects-runtime-1",
@@ -59,7 +59,7 @@
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-4-actor-state",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-5",
-    "/static/tile-world/core/world-input.js?v=player-territory-scan-t-2",
+    "/static/tile-world/core/world-input.js?v=player-territory-hold-1",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
@@ -83,7 +83,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=player-territory-scan-loop-1",
+    "/static/new-world.js?v=player-territory-hold-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

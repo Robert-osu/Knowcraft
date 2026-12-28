@@ -281,9 +281,11 @@
     const manager = baseBotSystem.createForBase(baseId);
     if (!headquartersDispatchers.has(baseId)) {
       const dispatcherApi = window.KnowcraftTileWorld?.HeadquartersResourceDispatcher;
-      if (!dispatcherApi) throw new Error("Headquarters resource dispatcher must load before the game renderer");
+      const knowledgeMapApi = window.KnowcraftTileWorld?.HeadquartersKnowledgeMap;
+      if (!dispatcherApi || !knowledgeMapApi) throw new Error("Headquarters knowledge modules must load before the game renderer");
       headquartersDispatchers.set(baseId, dispatcherApi.create({
         baseId,
+        worldSessionId: WORLD_SESSION_ID,
         getCenter: () => center,
         getBots: () => manager.listBots(),
         getSurveyOrigin: () => headquartersReturnPoints.get(baseId) || null,

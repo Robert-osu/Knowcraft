@@ -96,10 +96,11 @@
       profiler?.frame(timestamp);
 
       const onFrameStartedAt = performance.now();
-      const runWorldFrame = () => onFrame(delta, timestamp, effectDelta);
-      if (activityMonitor) activityMonitor.measure("world-update", "WorldLoop.onFrame", onFrameSource, runWorldFrame, null, []);
-      if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
-      else if (!activityMonitor) onFrame(delta, timestamp, effectDelta);
+      const runWorldFrame = () => activityMonitor
+        ? activityMonitor.measure("world-update", "WorldLoop.onFrame", onFrameSource, onFrame, null, [delta, timestamp, effectDelta])
+        : onFrame(delta, timestamp, effectDelta);
+      if (profiler?.enabled) profiler.measure("simulation.frame", runWorldFrame);
+      else runWorldFrame();
       const onFrameDurationMs = performance.now() - onFrameStartedAt;
       profiler?.markReturnFrame?.(onFrameDurationMs);
 

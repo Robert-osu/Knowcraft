@@ -16,7 +16,8 @@
     const getPlayerSpriteImage = typeof options.getPlayerSpriteImage === "function" ? options.getPlayerSpriteImage : () => null;
     const getTileIdAt = typeof options.getTileIdAt === "function" ? options.getTileIdAt : () => "earth";
     const findAvailableSpawnPoint = typeof options.findAvailableSpawnPoint === "function" ? options.findAvailableSpawnPoint : () => null;
-    const createBot = typeof options.createBot === "function" ? options.createBot : () => null;
+    const onHeadquartersDiscovered = typeof options.onHeadquartersDiscovered === "function" ? options.onHeadquartersDiscovered : () => {};
+    const spawnBaseBot = typeof options.spawnBaseBot === "function" ? options.spawnBaseBot : () => null;
     const resetPlayerFacing = typeof options.resetPlayerFacing === "function" ? options.resetPlayerFacing : () => {};
     const triggerSpawnEffect = typeof options.triggerSpawnEffect === "function" ? options.triggerSpawnEffect : () => {};
     const onBuildingsReady = typeof options.onBuildingsReady === "function" ? options.onBuildingsReady : () => {};
@@ -155,24 +156,28 @@
   
       // All character types share the headquarters spawn allocator. Select
       // randomly among walkable, currently unoccupied spawn tiles.
-      const initialSpawn = findAvailableSpawnPoint("headquarters");
+      const headquartersGroups = nextBuildingSystem.listGroups().filter(group =>
+        group.members.some(member => member.buildingId === "headquarters")
+      );
+      if (!headquartersGroups.length) {
+        throw new Error("World has no registered headquarters building groups");
+      }
+      headquartersGroups.forEach(group => onHeadquartersDiscovered(group));
+      const playerBase = headquartersGroups.find(group => group.id === "starting_base") || headquartersGroups[0];
+      const initialSpawn = findAvailableSpawnPoint("headquarters", playerBase.id);
       if (!initialSpawn) {
         throw new Error("Headquarters has no available walkable robot spawn point");
       }
       player.x = (initialSpawn.x + 0.5) * tileSize;
       player.y = (initialSpawn.y + 0.5) * tileSize;
   
-      // The first base bot uses the same allocator, so it takes the other free
-      // headquarters spawn tile instead of appearing beside the player.
-      const initialBotSpawn = findAvailableSpawnPoint("headquarters");
-      if (initialBotSpawn) {
-        createBot({
-          x: (initialBotSpawn.x + 0.5) * tileSize,
-          y: (initialBotSpawn.y + 0.5) * tileSize
-        });
-      } else {
-        console.warn("[2D world] No free headquarters spawn tile for the initial bot.");
-      }
+      // Every headquarters gets its own bot manager and local spawn allocation.
+      headquartersGroups.forEach(group => {
+        const spawned = spawnBaseBot({ baseId: group.id, headquartersGroupId: group.id });
+        if (!spawned) {
+          console.warn("[2D world] No free headquarters spawn tile for base: " + group.id);
+        }
+      });
       // Face the camera (the atlas' front/down view) whenever the robot spawns.
       resetPlayerFacing();
   

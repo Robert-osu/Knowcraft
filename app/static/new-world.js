@@ -183,6 +183,7 @@
   const executorConnections = new Map();
   const headquartersDispatchers = new Map();
   const botResourceWorkers = new Map();
+  const headquartersReturnPoints = new Map();
 
   function getBaseCoordinationCenter(baseId) {
     const id = String(baseId || "").trim();
@@ -221,6 +222,7 @@
       getPlayer: () => player,
       tileSize: TILE_SIZE,
       communicationCenter: getBaseCoordinationCenter(managerBaseId),
+      getHeadquartersReturnPosition: () => headquartersReturnPoints.get(managerBaseId) || null,
       onChange: () => {
         if (tileWorld) resize();
       }
@@ -304,6 +306,7 @@
       botResourceWorkers.set(baseId, workerApi.create({
         manager,
         communicationCenter: center,
+        getReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
         tileSize: TILE_SIZE,
         findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
@@ -327,6 +330,7 @@
         x: (reservation.point.x + 0.5) * TILE_SIZE,
         y: (reservation.point.y + 0.5) * TILE_SIZE
       });
+      headquartersReturnPoints.set(baseId, { x: reservation.point.x, y: reservation.point.y });
       basesWithSpawnedBots.add(baseId);
       return bot;
     } finally {
@@ -346,6 +350,7 @@
     headquartersDispatchers.get(groupId)?.destroy();
     headquartersDispatchers.delete(groupId);
     botResourceWorkers.delete(groupId);
+    headquartersReturnPoints.delete(groupId);
     baseCoordinationCenters.delete(groupId);
     for (const key of [...sourceConnections.keys()]) {
       if (key.startsWith(groupId + ":")) sourceConnections.delete(key);

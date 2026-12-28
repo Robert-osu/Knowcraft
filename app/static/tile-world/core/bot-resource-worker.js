@@ -61,19 +61,24 @@
     async function scanAtCell(botId, area, taskId) {
       const actor = manager.getActor(botId);
       if (!actor) throw new Error("Bot actor is unavailable for territory scan");
-      const result = await territoryScanner.scan({
-        actor,
-        getObservation: () => requireScanObservation(botId),
-        scanCell: area.scanCell || area.center,
-        radius: area.radius,
-        behaviorId: area.behaviorId || "area_reconnaissance",
-        sectorId: area.sectorId,
-        onProgress: progress => {
-          actor.territoryScanProgress = progress;
-        }
-      });
-      actor.territoryScanProgress = 1;
-      return result;
+      actor.territoryScanActive = true;
+      try {
+        const result = await territoryScanner.scan({
+          actor,
+          getObservation: () => requireScanObservation(botId),
+          scanCell: area.scanCell || area.center,
+          radius: area.radius,
+          behaviorId: area.behaviorId || "area_reconnaissance",
+          sectorId: area.sectorId,
+          onProgress: progress => {
+            actor.territoryScanProgress = progress;
+          }
+        });
+        actor.territoryScanProgress = 1;
+        return result;
+      } finally {
+        actor.territoryScanActive = false;
+      }
     }
 
     async function travelToResource(botId, resource, taskId, route = null) {

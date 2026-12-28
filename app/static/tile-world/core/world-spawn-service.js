@@ -15,7 +15,7 @@
       throw new Error("World spawn service requires a character registry");
     }
 
-    function findAvailableSpawnPoint(buildingId = "headquarters") {
+    function findAvailableSpawnPoint(buildingId = "headquarters", groupId = null) {
       const buildings = getBuildingSystem();
       const world = getTileWorld();
       if (!buildings || !world?.navigation?.isTileWalkable) return null;
@@ -28,7 +28,7 @@
           Math.floor(Number(record.character.x) / tileSize) === point.x &&
           Math.floor(Number(record.character.y) / tileSize) === point.y
         );
-      });
+      }, Math.random, groupId);
     }
 
     return Object.freeze({ findAvailableSpawnPoint });

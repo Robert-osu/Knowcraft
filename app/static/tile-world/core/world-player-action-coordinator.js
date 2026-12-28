@@ -8,6 +8,7 @@
     const playerController = options.playerController;
     const miningController = options.miningController;
     const scanController = options.scanController;
+    const gameEvents = options.gameEvents || namespace.GameEvents;
     const startMovementLoop = typeof options.startMovementLoop === "function"
       ? options.startMovementLoop : () => {};
     const resize = typeof options.resize === "function" ? options.resize : () => {};
@@ -23,6 +24,11 @@
       pendingCenteredAction = null;
       scanRequested = false;
     }
+
+    // Domain input events are dispatched synchronously by GameEvents. This
+    // keeps pending centered actions from running after the player's intent.
+    const unsubscribePlayerInput = gameEvents?.on?.("player.input.received", cancelPendingActions)
+      || (() => {});
 
     function runAfterCentering(action) {
       if (typeof action !== "function") return;
@@ -77,7 +83,8 @@
       requestScanStart,
       requestScanEnd,
       runPendingAfterMovement,
-      cancelPendingActions
+      cancelPendingActions,
+      destroy: unsubscribePlayerInput
     });
   }
 

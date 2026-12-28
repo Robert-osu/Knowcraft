@@ -800,6 +800,12 @@
     emitTrail: (dx, dy) => emitTrail(dx, dy)
   });
   if (!playerController) throw new Error("Player controller module must load before the game renderer");
+  const movementIntentApi = window.KnowcraftTileWorld?.WorldMovementIntent;
+  if (!movementIntentApi) throw new Error("World movement intent module must load before the game renderer");
+  const movementIntent = movementIntentApi.create({
+    state: playerControllerState,
+    isScanHeld: () => scanState.held
+  });
 
   let pendingCenteredAction = null;
   let scanRequested = false;
@@ -848,58 +854,11 @@
     const profiler = window.KnowcraftWorldProfiler;
     if (profiler?.enabled) profiler.measure("simulation.mining-controller", () => miningController.update(Date.now()));
     else miningController.update(Date.now());
-    let dx = 0;
-    let dy = 0;
-    if (pressedKeys.has("a")) dx -= 1;
-    if (pressedKeys.has("d")) dx += 1;
-    if (pressedKeys.has("w")) dy -= 1;
-    if (pressedKeys.has("s")) dy += 1;
-
-    let settleDistance = 0;
-    const collisionReturning = Boolean(collisionReturn);
-    const hasMovementInput = Boolean(dx || dy);
-    if (collisionReturning) {
-      dx = collisionReturn.x - player.x;
-      dy = collisionReturn.y - player.y;
-      settleDistance = Math.hypot(dx, dy);
-    } else if (dx || dy) {
-      const inputLength = Math.hypot(dx, dy);
-      const inputX = dx / inputLength;
-      const inputY = dy / inputLength;
-      if (collisionBlockedDirection &&
-          inputX * collisionBlockedDirection.x + inputY * collisionBlockedDirection.y > 0.98) {
-        dx = 0;
-        dy = 0;
-      } else {
-        collisionBlockedDirection = null;
-      }
-    } else {
-      collisionBlockedDirection = null;
-    }
-
-    if (!collisionReturning && (dx || dy)) {
-      settling = false;
-      const inputLength = Math.hypot(dx, dy);
-      lastMoveDx = dx / inputLength;
-      lastMoveDy = dy / inputLength;
-    } else if (!collisionReturning && !scanState.held && settling) {
-      // Keep the snap target fixed: move forward into the next tile,
-      // while correcting only the sideways offset toward its center.
-      dx = settleTargetX - player.x;
-      dy = settleTargetY - player.y;
-      settleDistance = Math.hypot(dx, dy);
-      if (settleDistance <= 0.75) {
-        player.x = settleTargetX;
-        player.y = settleTargetY;
-        settling = false;
-        dx = 0;
-        dy = 0;
-      }
-    }
+    const frameMovement = movementIntent.resolve();
 
     const expiredEffects = worldEffectsRuntime.update(delta, effectDelta);
     const movement = playerController.advance({
-      dx, dy, delta, collisionReturning, hasMovementInput, settleDistance
+      ...frameMovement, delta
     });
     if (pendingCenteredAction && !settling && !collisionReturn) {
       const action = pendingCenteredAction;

@@ -31,14 +31,14 @@
     "/static/tile-world/core/world-game-action-buttons.js?v=world-game-action-buttons-1",
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-145-action-buttons-module",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
-    "/static/tile-world/core/character-registry.js?v=character-registry-1",
+    "/static/tile-world/core/character-registry.js?v=character-registry-domain-2",
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-base-scope-1",
     "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-2",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
-    "/static/tile-world/core/bot-brain.js?v=bot-brain-radio-skill-1",
-    "/static/tile-world/core/bot-manager.js?v=bot-manager-radio-channel-1",
+    "/static/tile-world/core/bot-brain.js?v=bot-brain-autonomy-2",
+    "/static/tile-world/core/bot-manager.js?v=bot-manager-task-brain-2",
     "/static/tile-world/core/base-coordination-center.js?v=base-coordination-center-radio-1",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
@@ -77,7 +77,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=base-coordination-center-1",
+    "/static/new-world.js?v=bot-autonomy-runtime-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

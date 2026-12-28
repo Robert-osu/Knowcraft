@@ -49,11 +49,20 @@
       return Object.freeze({ token, point: { ...point } });
     }
 
+    function reserveSpecificSpawnPoint(point) {
+      if (!point || !Number.isInteger(point.x) || !Number.isInteger(point.y) ||
+          typeof point.buildingId !== "string" || typeof point.groupId !== "string" ||
+          isOccupied(point)) return null;
+      const token = "spawn-reservation-" + nextReservationId++;
+      reservations.set(token, { point: { ...point } });
+      return Object.freeze({ token, point: { ...point } });
+    }
+
     function releaseSpawnPoint(token) {
       return reservations.delete(String(token || ""));
     }
 
-    return Object.freeze({ findAvailableSpawnPoint, reserveAvailableSpawnPoint, releaseSpawnPoint });
+    return Object.freeze({ findAvailableSpawnPoint, reserveAvailableSpawnPoint, reserveSpecificSpawnPoint, releaseSpawnPoint });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

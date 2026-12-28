@@ -1089,14 +1089,14 @@
     isPaused: () => modalPaused,
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
-      miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
+      territoryScanState.active || miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
       miningEffects.length > 0 || Boolean(spawnEffect) || baseBotSystem.hasMovingMovement() ||
       Boolean(buildingSystem.hasAnimation?.()),
     // Static world animation is refreshed at its own cadence instead of
     // forcing the expensive full scene renderer to run at display refresh rate.
     getFrameIntervalMs: () => {
       const hasDynamicWork = pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
-        miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
+        territoryScanState.active || miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
         miningEffects.length > 0 || Boolean(spawnEffect) || baseBotSystem.hasMovingMovement();
       return hasDynamicWork ? 0 : 1050;
     },

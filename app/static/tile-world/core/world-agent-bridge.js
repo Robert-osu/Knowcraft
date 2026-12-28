@@ -227,12 +227,6 @@
         queuedTasks,
         input: detail && typeof detail === "object" && !Array.isArray(detail) ? detail : {}
       });
-      window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
-        detail: {
-          reason: "player_input", input: detail, task_id: taskId,
-          queued_tasks: queuedTasks, controlRevision
-        }
-      }));
       return shutdown;
     }
 

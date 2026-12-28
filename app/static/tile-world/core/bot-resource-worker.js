@@ -6,18 +6,96 @@
   function create(options = {}) {
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
-    const getReturnPosition = typeof options.getReturnPosition === "function"
-      ? options.getReturnPosition
-      : () => null;
+    const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
     const findPath = typeof options.findPath === "function" ? options.findPath : () => ({ found: false });
     const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
+    const behaviorLibrary = namespace.BotBehaviorLibrary;
     const miningControllerApi = namespace.WorldMiningController;
-    if (!manager || !communicationCenter || !subscribeFrame || !miningControllerApi ||
+    const scanDurationMs = Math.max(250, Number(options.scanDurationMs) || 2000);
+    const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
+    if (!manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
         typeof manager.getActor !== "function" || typeof manager.getObservation !== "function") {
-      throw new Error("Bot resource worker requires bot, movement, mining and headquarters services");
+      throw new Error("Bot resource worker requires bot, movement, behavior, mining and headquarters services");
+    }
+
+    function requireObservation(botId) {
+      const observation = manager.getObservation(botId);
+      if (!observation?.ready || !observation.actor || !observation.worldMap) {
+        throw new Error("Bot world observation is unavailable");
+      }
+      return observation;
+    }
+
+    async function move(botId, destination, taskId, purpose) {
+      const result = await manager.moveTo(botId, destination.x, destination.y, {
+        baseId: communicationCenter.baseId,
+        deferNavigationReport: true,
+        traceContext: { source: "headquarters-bot-behavior", taskId, purpose }
+      });
+      if (result?.blocked || result?.reached === false) {
+        throw new Error("Bot could not complete movement step: " + purpose);
+      }
+      const observation = requireObservation(botId);
+      if (observation.actor.tileX !== destination.x || observation.actor.tileY !== destination.y) {
+        throw new Error("Bot movement ended outside the assigned destination: " + purpose);
+      }
+      return observation;
+    }
+
+    async function scanAtCenter(botId, area, taskId) {
+      const center = area.center;
+      const observationAtCenter = requireObservation(botId);
+      if (observationAtCenter.actor.tileX !== center.x || observationAtCenter.actor.tileY !== center.y) {
+        throw new Error("Bot must stand at the center of the assigned scan square");
+      }
+
+      let elapsedMs = 0;
+      let unsubscribe = null;
+      let timeoutId = 0;
+      let resolveScan;
+      let rejectScan;
+      const scanPromise = new Promise((resolve, reject) => {
+        resolveScan = resolve;
+        rejectScan = reject;
+      });
+      unsubscribe = subscribeFrame((_timestamp, deltaSeconds) => {
+        elapsedMs += Math.max(0, Number(deltaSeconds) || 0) * 1000;
+        if (elapsedMs >= scanDurationMs) resolveScan();
+      });
+      timeoutId = window.setTimeout(() => rejectScan(new Error("Area scan timed out")), 30000);
+      startMovementLoop();
+      try {
+        await scanPromise;
+      } finally {
+        window.clearTimeout(timeoutId);
+        unsubscribe?.();
+      }
+
+      const scanSnapshot = requireObservation(botId);
+      if (scanSnapshot.actor.tileX !== center.x || scanSnapshot.actor.tileY !== center.y) {
+        throw new Error("Bot left the scan center before the scan completed");
+      }
+      const map = scanSnapshot.worldMap;
+      const expectedWidth = area.radius * 2 + 1;
+      if (map.width !== expectedWidth || map.height !== expectedWidth ||
+          map.origin?.x !== center.x - area.radius || map.origin?.y !== center.y - area.radius) {
+        throw new Error("Bot scan did not produce the requested square map");
+      }
+      return {
+        scanSnapshot,
+        scanResult: {
+          behaviorId: "reconnaissance",
+          status: "success",
+          sectorId: area.sectorId,
+          center: { ...center },
+          radius: area.radius,
+          observedAt: new Date().toISOString(),
+          mapRevision: map.revision ?? null
+        }
+      };
     }
 
     function findApproach(observation, collisionTile) {
@@ -39,46 +117,34 @@
       return candidates[0] || null;
     }
 
-    async function mineResource(botId, resource, taskId) {
-      const actor = manager.getActor(botId);
-      const before = getResourceAtAnchor(resource.tile);
+    async function travelToResource(botId, resource, taskId) {
       const expectedTileId = resource.type === "crystal" ? "crystal-cluster" : "stone-cliff";
-      if (!actor || before?.tileId !== expectedTileId) {
+      if (!manager.getActor(botId) || getResourceAtAnchor(resource.tile)?.tileId !== expectedTileId) {
         throw new Error("The reported resource is no longer present");
       }
-
-      let observation = manager.getObservation(botId);
-      if (!observation?.ready || !observation.worldMap) throw new Error("Bot world observation is unavailable");
+      const observation = requireObservation(botId);
       const approach = findApproach(observation, resource.collisionTile);
       if (!approach) throw new Error("Bot cannot find a reachable mining position near the reported resource");
-
-      const movement = await manager.moveTo(botId, approach.goal.x, approach.goal.y, {
-        baseId: communicationCenter.baseId,
-        deferNavigationReport: true,
-        traceContext: { source: "headquarters-bot-task", taskId, purpose: "gather-resource" }
-      });
-      if (movement?.blocked) throw new Error("The route to the resource was blocked");
-
-      observation = manager.getObservation(botId);
-      if (!observation?.ready) throw new Error("Bot observation was lost after movement");
-      const dx = resource.collisionTile.x - observation.actor.tileX;
-      const dy = resource.collisionTile.y - observation.actor.tileY;
+      const arrived = await move(botId, approach.goal, taskId, "travel-to-resource");
+      const dx = resource.collisionTile.x - arrived.actor.tileX;
+      const dy = resource.collisionTile.y - arrived.actor.tileY;
       if (Math.abs(dx) + Math.abs(dy) !== 1) {
         throw new Error("Bot did not reach a valid adjacent mining position");
       }
-      const current = getResourceAtAnchor(resource.tile);
-      if (current?.tileId !== expectedTileId) throw new Error("The reported resource changed before mining");
-
+      if (getResourceAtAnchor(resource.tile)?.tileId !== expectedTileId) {
+        throw new Error("The reported resource changed before mining");
+      }
+      const actor = manager.getActor(botId);
       actor.facingAngle = Math.atan2(-dx, dy);
-      const state = {
-        mode: "off",
-        transitionEndsAt: 0,
-        transitionDuration: 3,
-        nextMiningAt: 0
-      };
+      return actor;
+    }
+
+    async function mineResource(actor, resource) {
+      const expectedTileId = resource.type === "crystal" ? "crystal-cluster" : "stone-cliff";
+      const state = { mode: "off", transitionEndsAt: 0, transitionDuration: 3, nextMiningAt: 0 };
       let settled = false;
-      let unsubscribe = null;
       let timeoutId = 0;
+      let unsubscribe = null;
       let resolveMining;
       let rejectMining;
       const miningPromise = new Promise((resolve, reject) => {
@@ -101,23 +167,17 @@
         }),
         startMovementLoop
       });
-
       const fail = error => {
         if (settled) return;
         settled = true;
-        window.clearTimeout(timeoutId);
         Promise.resolve(controller.stopAndWait()).finally(() => rejectMining(error));
       };
       unsubscribe = subscribeFrame(() => controller.update(Date.now()));
       timeoutId = window.setTimeout(() => fail(new Error("Resource mining timed out")), 660000);
       controller.setMode("preparing");
       startMovementLoop();
-
       try {
-        const result = await miningPromise;
-        return result;
-      } catch (error) {
-        throw error;
+        return await miningPromise;
       } finally {
         window.clearTimeout(timeoutId);
         unsubscribe?.();
@@ -127,77 +187,115 @@
       }
     }
 
-    async function execute(task) {
-      if (!task || task.action !== "gather_resource" || task.baseId !== communicationCenter.baseId) {
-        throw new Error("Unsupported headquarters resource task");
+    async function returnToHeadquarters(botId, taskId, outcome) {
+      const headquarters = getReturnPosition();
+      if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
+        outcome.status = "error";
+        outcome.message = [outcome.message, "Headquarters return position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
+        return false;
       }
-      const botId = String(task.targetId || "");
-      const resource = task.payload?.resource;
-      if (!resource || !["rock", "crystal"].includes(resource.type) ||
-          !Number.isInteger(resource.tile?.x) || !Number.isInteger(resource.tile?.y) ||
-          !Number.isInteger(resource.collisionTile?.x) || !Number.isInteger(resource.collisionTile?.y)) {
-        throw new TypeError("Resource task contains invalid target coordinates");
-      }
-
-      let outcome = { status: "success", message: null, mined: false };
-      let miningResult = null;
       try {
-        miningResult = await mineResource(botId, resource, task.id);
-        outcome.mined = true;
+        const result = await manager.moveTo(botId, headquarters.x, headquarters.y, {
+          baseId: communicationCenter.baseId,
+          deferNavigationReport: true,
+          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-headquarters" }
+        });
+        if (result?.blocked || result?.reached === false) {
+          throw new Error("Bot could not return to headquarters");
+        }
       } catch (error) {
         outcome.status = "error";
-        outcome.message = String(error?.message || error || "Resource gathering failed").slice(0, 512);
+        outcome.message = [outcome.message, String(error?.message || error)].filter(Boolean).join("; ").slice(0, 512);
       }
-
-      const headquarters = getReturnPosition();
-      let returnedToHeadquarters = false;
-      if (!headquarters || !Number.isFinite(headquarters.x) || !Number.isFinite(headquarters.y)) {
-        outcome.status = "error";
-        outcome.message = outcome.message || "Headquarters return position is unavailable";
-      } else {
-        try {
-          const returnMovement = await manager.moveTo(botId, Math.floor(headquarters.x), Math.floor(headquarters.y), {
-            baseId: communicationCenter.baseId,
-            deferNavigationReport: true,
-            traceContext: { source: "headquarters-bot-task", taskId: task.id, purpose: "return-to-headquarters" }
-          });
-          if (returnMovement?.blocked) {
-            outcome.status = "error";
-            outcome.message = [outcome.message, "The assigned return route was blocked"].filter(Boolean).join("; ").slice(0, 512);
-          }
-        } catch (error) {
-          outcome.status = "error";
-          outcome.message = [outcome.message, String(error?.message || error)].filter(Boolean).join("; ").slice(0, 512);
-        }
-      }
-
       const observation = manager.getObservation(botId);
-      returnedToHeadquarters = Boolean(observation?.ready && headquarters &&
-        observation.actor.tileX === Math.floor(headquarters.x) &&
-        observation.actor.tileY === Math.floor(headquarters.y));
-      if (!returnedToHeadquarters || !communicationCenter.canCommunicate({
+      const returned = Boolean(observation?.ready &&
+        observation.actor.tileX === headquarters.x && observation.actor.tileY === headquarters.y);
+      if (!returned) {
+        outcome.status = "error";
+        outcome.message = [outcome.message, "Bot did not reach the headquarters return tile"].filter(Boolean).join("; ").slice(0, 512);
+      }
+      return returned && communicationCenter.canCommunicate({
         x: observation.actor.tileX, y: observation.actor.tileY
-      })) {
-        throw new Error("Bot could not return to headquarters; result report was not delivered");
+      });
+    }
+
+    async function execute(task) {
+      const behavior = behaviorLibrary.get(task?.payload?.behaviorId);
+      if (!task || task.baseId !== communicationCenter.baseId || !behavior ||
+          behavior.action !== task.action || Number(task.payload?.behaviorVersion) !== behavior.version) {
+        throw new Error("Unsupported bot behavior or behavior version");
+      }
+      const botId = String(task.targetId || "");
+      const outcome = { status: "success", message: null, mined: false };
+      let resource = null;
+      let miningResult = null;
+      let scanSnapshot = null;
+      let scanResult = null;
+      let area = null;
+
+      try {
+        for (const step of behavior.steps) {
+          if (step === "travel_to_area_center") {
+            area = task.payload?.area;
+            if (!area || !/^-?\d+,-?\d+$/.test(String(area.sectorId || "")) ||
+                !Number.isInteger(area.center?.x) || !Number.isInteger(area.center?.y) ||
+                area.radius !== scanRadius) throw new TypeError("Reconnaissance task contains an invalid scan square");
+            await move(botId, area.center, task.id, "travel-to-area-center");
+          } else if (step === "scan_area") {
+            const result = await scanAtCenter(botId, area, task.id);
+            scanSnapshot = result.scanSnapshot;
+            scanResult = result.scanResult;
+          } else if (step === "travel_to_resource") {
+            resource = task.payload?.resource;
+            if (!resource || !["rock", "crystal"].includes(resource.type) ||
+                !Number.isInteger(resource.tile?.x) || !Number.isInteger(resource.tile?.y) ||
+                !Number.isInteger(resource.collisionTile?.x) || !Number.isInteger(resource.collisionTile?.y)) {
+              throw new TypeError("Resource task contains invalid target coordinates");
+            }
+            task._behaviorActor = await travelToResource(botId, resource, task.id);
+          } else if (step === "mine_resource") {
+            miningResult = await mineResource(task._behaviorActor, resource);
+            outcome.mined = true;
+          } else if (step === "return_to_headquarters" || step === "report_result") {
+            // Finalization runs below even when an earlier behavior step fails.
+            continue;
+          } else {
+            throw new Error("Unknown step in bot behavior: " + step);
+          }
+        }
+      } catch (error) {
+        outcome.status = "error";
+        outcome.message = String(error?.message || error || "Bot behavior failed").slice(0, 512);
+      }
+
+      const returnedToHeadquarters = await returnToHeadquarters(botId, task.id, outcome);
+      if (!returnedToHeadquarters) {
+        throw new Error(outcome.message || "Bot could not return to headquarters; result report was not delivered");
       }
 
       const taskResult = {
         taskId: task.id,
+        behaviorId: behavior.id,
+        behaviorVersion: behavior.version,
         status: outcome.status,
         message: outcome.message,
         mined: outcome.mined,
-        returnedToHeadquarters,
-        resource: {
+        returnedToHeadquarters: true,
+        ...(resource ? { resource: {
           type: resource.type,
           tile: { ...resource.tile },
           collisionTile: { ...resource.collisionTile }
-        },
+        } } : {}),
+        ...(area ? { area: { sectorId: area.sectorId, center: { ...area.center }, radius: area.radius } } : {}),
         miningResult,
         completedAt: new Date().toISOString()
       };
-      const report = manager.sendReport(botId, { taskResult });
-      if (!report?.accepted) throw new Error("Headquarters did not accept the bot's result report");
-      if (outcome.status === "error") throw new Error(outcome.message || "Resource gathering failed");
+      const report = manager.sendReport(botId, {
+        taskResult,
+        ...(scanResult ? { scanResult, scanSnapshot } : {})
+      });
+      if (!report?.accepted) throw new Error("Headquarters did not accept the bot behavior result report");
+      if (outcome.status === "error") throw new Error(outcome.message || "Bot behavior failed");
       return { ...taskResult, reportQueued: true };
     }
 

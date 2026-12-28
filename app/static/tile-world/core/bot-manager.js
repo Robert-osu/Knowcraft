@@ -206,6 +206,7 @@
         kind: "robot",
         actorType: "bot",
         role: "bot",
+        name,
         baseId,
         controllerId: "bot-manager:" + baseId,
         status: "active",
@@ -226,7 +227,11 @@
         id,
         baseId,
         getObservation: () => entry.movementController?.getObservation?.() || { ready: false },
-        communicationCenter
+        communicationCenter,
+        onStateChange: state => {
+          registry.updateMetadata?.(id, { status: state.state });
+          publish("state", entry);
+        }
       });
       processor.register(id, timing => entry.brain?.update(timing));
       processor.activate(id);

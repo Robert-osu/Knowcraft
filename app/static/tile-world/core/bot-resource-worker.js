@@ -7,7 +7,8 @@
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
     const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
-remove worker map query    const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
+remove worker map query    const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
+    const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
     const behaviorLibrary = namespace.BotBehaviorLibrary;
@@ -159,7 +160,7 @@ remove worker map query    const startMining = typeof options.startMining === "f
       }
     }
 
-    async function returnToTerminal(botId, taskId, outcome) {
+    async function returnToTerminal(botId, taskId, outcome, route = null) {
       const terminal = getReturnPosition();
       if (!terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) {
         outcome.status = "error";
@@ -169,6 +170,7 @@ remove worker map query    const startMining = typeof options.startMining === "f
       try {
         const result = await manager.moveTo(botId, terminal.x, terminal.y, {
           baseId: communicationCenter.baseId,
+          ...(route ? { route } : {}),
           deferNavigationReport: true,
           traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
         });
@@ -256,7 +258,7 @@ remove worker map query    const startMining = typeof options.startMining === "f
         outcome.message = String(error?.message || error || "Bot behavior failed").slice(0, 512);
       }
 
-      const returnedToTerminal = await returnToTerminal(botId, task.id, outcome);
+      const returnedToTerminal = await returnToTerminal(botId, task.id, outcome, task.payload?.returnRoute || null);
       if (!returnedToTerminal) {
         throw new Error(outcome.message || "Bot could not reach the terminal; result report was not delivered");
       }

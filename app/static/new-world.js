@@ -208,7 +208,6 @@
   }
   const baseBotSystem = baseBotSystemApi.create({
     baseRegistry,
-    controllerId: "complex",
     createManager: ({ baseId: managerBaseId }) => botManagerApi.create({
       registry: characterRegistry,
       baseId: managerBaseId,
@@ -231,8 +230,12 @@
     if (!baseRegistry.get(baseId)) {
       const isPlayerBase = baseId === "starting_base";
       const ownerId = group.ownerId || (isPlayerBase ? "player" : null);
-      const controllerId = group.controllerId || (isPlayerBase ? "complex" : null);
-      const controlMode = group.controlMode || (isPlayerBase ? "delegated" : "independent");
+      const controllerId = group.controllerId && group.controllerId !== "complex"
+        ? group.controllerId
+        : null;
+      const controlMode = controllerId && group.controlMode === "delegated"
+        ? "delegated"
+        : "independent";
       baseRegistry.register({
         id: baseId,
         headquartersId: "headquarters",

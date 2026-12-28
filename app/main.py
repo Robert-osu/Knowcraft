@@ -23,7 +23,7 @@ from .knowledge_graph import router as knowledge_graph_router
 from .knowledge_graph_curation import router as knowledge_graph_curation_router
 from .assistant_library import router as assistant_library_router
 from .assistant_activity import router as assistant_activity_router
-from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
+from .models import DailyLearningReport, DailyReportScheduleState, FlashcardReview, GameAchievementCounter, GameAchievementReward, GameAchievementUnlock, GameActorSkillProgress, GameCharacterProgress, SkillProgress, Topic, TopicProgressEvent
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
@@ -479,8 +479,7 @@ def process_game_achievement_event(
     }
 
 
-@app.get("/api/game/attributes")
-def get_game_robot_attributes(db: Session = Depends(get_db)):
+def _robot_attribute_values(skill_level_for) -> dict:
     attributes_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "shared" / "attributes.json"
     try:
         definitions = json.loads(attributes_path.read_text(encoding="utf-8"))
@@ -496,14 +495,71 @@ def get_game_robot_attributes(db: Session = Depends(get_db)):
         targets = definition.get("attribute_bonus_targets") or []
         if not targets:
             continue
-        skill = db.get(SkillProgress, skill_id)
-        bonus_percent = _skill_bonus_percent(skill.level if skill else 1)
+        bonus_percent = _skill_bonus_percent(skill_level_for(skill_id))
         for attribute_id in targets:
             base_value = values.get(attribute_id)
             if base_value is None:
                 continue
             values[attribute_id] = float(base_value) * (1 + bonus_percent / 100)
+    return values
+
+
+def _validate_bot_actor_id(base_id: str, actor_id: str) -> None:
+    prefix = "bot-" + base_id + "-"
+    suffix = actor_id[len(prefix):] if actor_id.startswith(prefix) else ""
+    if not base_id or not actor_id or not suffix.isdigit():
+        raise HTTPException(status_code=400, detail="Некорректный идентификатор бота для этой базы")
+
+
+@app.get("/api/game/attributes")
+def get_game_robot_attributes(db: Session = Depends(get_db)):
+    values = _robot_attribute_values(
+        lambda skill_id: (db.get(SkillProgress, skill_id).level
+                          if db.get(SkillProgress, skill_id) else 1)
+    )
     return {"attributes": values}
+
+
+@app.get("/api/game/bases/{base_id}/actors/{actor_id}/attributes")
+def get_game_actor_robot_attributes(base_id: str, actor_id: str, db: Session = Depends(get_db)):
+    _validate_bot_actor_id(base_id, actor_id)
+
+    def get_level(skill_id: str) -> int:
+        progress = db.get(GameActorSkillProgress, (base_id, actor_id, skill_id))
+        return progress.level if progress else 1
+
+    return {"attributes": _robot_attribute_values(get_level)}
+
+
+@app.get("/api/game/bases/{base_id}/actors/{actor_id}/skills/{skill_id}")
+def get_game_actor_skill_progress(base_id: str, actor_id: str, skill_id: str, db: Session = Depends(get_db)):
+    _validate_bot_actor_id(base_id, actor_id)
+    _require_skill_definition(skill_id)
+    skill = db.get(GameActorSkillProgress, (base_id, actor_id, skill_id))
+    if skill is None:
+        return _skill_progress_response(skill_id, 1, 0)
+    return _skill_progress_response(skill_id, skill.level, skill.current_xp)
+
+
+@app.post("/api/game/bases/{base_id}/actors/{actor_id}/skills/{skill_id}/award")
+def award_game_actor_skill_experience(base_id: str, actor_id: str, skill_id: str, db: Session = Depends(get_db)):
+    _validate_bot_actor_id(base_id, actor_id)
+    _rule, amount = _skill_award_rule(skill_id)
+    key = (base_id, actor_id, skill_id)
+    skill = db.get(GameActorSkillProgress, key)
+    if skill is None:
+        skill = GameActorSkillProgress(
+            base_id=base_id, actor_id=actor_id, skill_id=skill_id, level=1, current_xp=amount
+        )
+        db.add(skill)
+    else:
+        skill.current_xp += amount
+    while skill.current_xp >= _skill_experience_required(skill.level):
+        skill.current_xp -= _skill_experience_required(skill.level)
+        skill.level += 1
+    db.commit()
+    db.refresh(skill)
+    return _skill_progress_response(skill.skill_id, skill.level, skill.current_xp)
 
 
 @app.get("/api/game/skills/{skill_id}")

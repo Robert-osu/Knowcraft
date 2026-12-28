@@ -620,165 +620,40 @@
     findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint
   });
 
+  const worldBootstrapApi = window.KnowcraftTileWorld?.WorldBootstrap;
+  if (!worldBootstrapApi) throw new Error("World bootstrap module must load before the game renderer");
+  const worldBootstrap = worldBootstrapApi.create({
+    tileSize: TILE_SIZE,
+    groundColor: GROUND_COLOR,
+    groundTextureSources: GROUND_TEXTURE_SOURCES,
+    defaultPlayerSprite: DEFAULT_PLAYER_SPRITE,
+    getLoadingTiming: () => window.KnowcraftWorldLoadingTiming,
+    reportProgress: reportWorldLoading,
+    setBuildingSystem: value => { buildingSystem = value; },
+    setGroundVariationProvider: value => { groundVariationProvider = value; },
+    setTileWorld: value => { tileWorld = value; },
+    getTileWorld: () => tileWorld,
+    getPlayer: () => player,
+    setPlayerSprite,
+    getPlayerSpriteImage: () => explorerImage,
+    getTileIdAt: tileIdFor,
+    findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint,
+    createBot: config => botManager.createBot(config),
+    resetPlayerFacing: () => {
+      player.facingAngle = 0;
+      savedFacingAngle = 0;
+      lastMoveDx = 0;
+      lastMoveDy = 1;
+      try {
+        localStorage.setItem(DIRECTION_STORAGE_KEY, "0");
+      } catch (_) { /* Storage may be unavailable. */ }
+    },
+    triggerSpawnEffect,
+    onBuildingsReady: () => resize()
+  });
+
   async function initializeTileWorld() {
-    const loadingTiming = window.KnowcraftWorldLoadingTiming;
-    const completeWorldPhase = loadingTiming?.begin("Полная инициализация мира");
-    const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
-    reportWorldLoading(28, "Загрузка описаний мира");
-    const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
-    const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-spawn-allocation-1");
-    buildingSystem = createBuildingSystem({
-      tileSize: TILE_SIZE,
-      groupPlacements: [
-        // The headquarters is the anchor; terminal remains three tiles west and two south.
-        { id: "starting_base", x: 10, y: 10 }
-      ],
-      onReady: () => { if (tileWorld) resize(); }
-    });
-    loadingTiming?.end(importsPhase);
-    reportWorldLoading(34, "Загрузка текстур и спрайтов");
-    const api = window.KnowcraftTileWorld;
-    if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
-      throw new Error("Tile World Core modules are not available");
-    }
-    const loader = api.TextureLoader.createTextureLoader();
-    const entityDefinitions = entityRegistry.list();
-    const textureSources = [...new Set([
-      ...entityDefinitions.flatMap(entity => [
-        entity.texture?.src,
-        ...(entity.rockSurfaceTextures?.top || []),
-        ...(entity.rockSurfaceTextures?.side || [])
-      ]).filter(Boolean),
-      ...GROUND_TEXTURE_SOURCES
-    ])];
-    const texturesPhase = loadingTiming?.begin("Текстуры мира и штаба");
-    const [textureEntries] = await Promise.all([
-      Promise.all(textureSources.map(async src => [
-        src,
-        await loader.load(src + "?v=entity-textures-2")
-      ])),
-      buildingSystem.ready
-    ]);
-    const loadedTextures = new Map(textureEntries);
-    loadingTiming?.end(texturesPhase);
-
-    const playerSpritePhase = loadingTiming?.begin("Спрайт робота");
-    setPlayerSprite(DEFAULT_PLAYER_SPRITE, TILE_SIZE);
-    await new Promise((resolve, reject) => {
-      if (explorerImage.complete) {
-        if (explorerImage.naturalWidth > 0) resolve();
-        else reject(new Error("Не удалось загрузить спрайт робота: " + DEFAULT_PLAYER_SPRITE));
-        return;
-      }
-      explorerImage.addEventListener("load", resolve, { once: true });
-      explorerImage.addEventListener("error", () => reject(
-        new Error("Не удалось загрузить спрайт робота: " + DEFAULT_PLAYER_SPRITE)
-      ), { once: true });
-    });
-    loadingTiming?.end(playerSpritePhase);
-    reportWorldLoading(58, "Создание игрового мира");
-    const worldBuildPhase = loadingTiming?.begin("Карта, навигация, здания и стартовая позиция");
-    const registry = api.TileRegistry.createRegistry();
-    entityDefinitions.forEach(entity => {
-      const source = entity.texture;
-      if (!source) return;
-      const texture = loadedTextures.get(source.src);
-      registry.register(api.TileDefinition.create({
-        id: entity.id,
-        texture,
-        sourceX: source.sourceX || 0,
-        sourceY: source.sourceY || 0,
-        width: source.width,
-        height: source.height,
-        repeat: source.repeat,
-        appearance: entity.appearance,
-        rockSurfaceTextures: entity.rockSurfaceTextures
-          ? {
-              top: entity.rockSurfaceTextures.top.map(src => loadedTextures.get(src)).filter(Boolean),
-              side: entity.rockSurfaceTextures.side.map(src => loadedTextures.get(src)).filter(Boolean)
-            }
-          : null
-      }));
-    });
-    groundVariationProvider = api.TileVariationGenerator.create({ seed: 20261216 });
-    const map = api.TileMap.create({ tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
-    // Keep the explorer on the original earth tile, away from scattered rock.
-    map.setTile(0, 0, "earth", "ground");
-    const navigation = api.TileNavigation.createNavigation({
-      map,
-      entityRegistry,
-      defaultTileIdAt: tileIdFor
-    });
-    const baseNavigation = navigation;
-    const isTileWalkable = (x, y) =>
-      !buildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y);
-    // Use the robot's solid body footprint rather than the full transparent
-    // sprite canvas. This leaves a small, realistic side clearance in a
-    // one-tile corridor without changing or expanding obstacle geometry.
-    const playerHalfSize = TILE_SIZE / 2 - 2;
-    const collisionEpsilon = 0.001;
-    const isPositionWalkable = (worldX, worldY) => {
-      if (!Number.isFinite(worldX) || !Number.isFinite(worldY)) return false;
-      const left = Math.floor((worldX - playerHalfSize + collisionEpsilon) / TILE_SIZE);
-      const right = Math.floor((worldX + playerHalfSize - collisionEpsilon) / TILE_SIZE);
-      // Allow the robot to approach obstacles 10 px closer from below.
-      // Only the north-facing footprint changes; other sides stay unchanged.
-      const top = Math.floor((worldY - playerHalfSize + 10 + collisionEpsilon) / TILE_SIZE);
-      const bottom = Math.floor((worldY + playerHalfSize - collisionEpsilon) / TILE_SIZE);
-      for (let tileY = top; tileY <= bottom; tileY += 1) {
-        for (let tileX = left; tileX <= right; tileX += 1) {
-          if (!isTileWalkable(tileX, tileY)) return false;
-        }
-      }
-      return true;
-    };
-    tileWorld = {
-      map,
-      registry,
-      variationProvider: groundVariationProvider,
-      renderer: api.TileRenderer.createRenderer({
-        background: GROUND_COLOR,
-        groundTextures: GROUND_TEXTURE_SOURCES.map(src => loadedTextures.get(src)).filter(Boolean)
-      }),
-      entityRegistry,
-      buildings: buildingSystem,
-      navigation: Object.freeze({ isTileWalkable, isPositionWalkable })
-    };
-
-    // All character types share the headquarters spawn allocator. Select
-    // randomly among walkable, currently unoccupied spawn tiles.
-    const initialSpawn = spawnService.findAvailableSpawnPoint("headquarters");
-    if (!initialSpawn) {
-      throw new Error("Headquarters has no available walkable robot spawn point");
-    }
-    player.x = (initialSpawn.x + 0.5) * TILE_SIZE;
-    player.y = (initialSpawn.y + 0.5) * TILE_SIZE;
-
-    // The first base bot uses the same allocator, so it takes the other free
-    // headquarters spawn tile instead of appearing beside the player.
-    const initialBotSpawn = spawnService.findAvailableSpawnPoint("headquarters");
-    if (initialBotSpawn) {
-      botManager.createBot({
-        x: (initialBotSpawn.x + 0.5) * TILE_SIZE,
-        y: (initialBotSpawn.y + 0.5) * TILE_SIZE
-      });
-    } else {
-      console.warn("[2D world] No free headquarters spawn tile for the initial bot.");
-    }
-    // Face the camera (the atlas' front/down view) whenever the robot spawns.
-    player.facingAngle = 0;
-    savedFacingAngle = 0;
-    lastMoveDx = 0;
-    lastMoveDy = 1;
-    try {
-      localStorage.setItem(DIRECTION_STORAGE_KEY, "0");
-    } catch (_) { /* Storage may be unavailable. */ }
-
-    triggerSpawnEffect();
-    loadingTiming?.end(worldBuildPhase);
-    reportWorldLoading(72, "Подготовка стартовой области");
-    loadingTiming?.end(completeWorldPhase);
+    return worldBootstrap.initialize();
   }
 
   function drawUI(width, height) {

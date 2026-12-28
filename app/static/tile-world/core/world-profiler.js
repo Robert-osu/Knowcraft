@@ -23,6 +23,10 @@
     const gauges = new Map();
     let panel = null;
     let activeTab = "performance";
+    const eventHistory = [];
+    const lifecycleListeners = [];
+    let heartbeatTimer = 0;
+    let heartbeatAt = 0;
     let assignmentSource = () => [];
     const botHistory = [];
     const assignmentStatusLabels = {
@@ -117,6 +121,42 @@
     };
 
     function now() { return root.performance?.now?.() ?? Date.now(); }
+
+    function event(type, details = {}) {
+      if (!enabled) return;
+      eventHistory.push({ at: new Date().toISOString(), elapsedMs: Math.round(now()), type, details });
+      if (eventHistory.length > 160) eventHistory.shift();
+    }
+
+    function startLifecycleDiagnostics() {
+      const listen = (target, name, handler) => {
+        target?.addEventListener?.(name, handler);
+        lifecycleListeners.push(() => target?.removeEventListener?.(name, handler));
+      };
+      const pageState = () => ({ hidden: Boolean(root.document?.hidden), visibility: root.document?.visibilityState || "unknown", focused: root.document?.hasFocus?.() ?? null });
+      listen(root.document, "visibilitychange", () => event("visibilitychange", pageState()));
+      listen(root, "focus", () => event("window.focus", pageState()));
+      listen(root, "blur", () => event("window.blur", pageState()));
+      listen(root, "pageshow", e => event("window.pageshow", { ...pageState(), persisted: Boolean(e.persisted) }));
+      listen(root, "pagehide", e => event("window.pagehide", { ...pageState(), persisted: Boolean(e.persisted) }));
+      listen(root.document, "freeze", () => event("document.freeze", pageState()));
+      listen(root.document, "resume", () => event("document.resume", pageState()));
+      heartbeatAt = now();
+      heartbeatTimer = root.setInterval(() => {
+        const current = now();
+        const driftMs = current - heartbeatAt - 250;
+        heartbeatAt = current;
+        if (root.document?.hidden) return;
+        if (driftMs >= 100) event("main-thread.stall", { driftMs: Math.round(driftMs), ...pageState() });
+      }, 250);
+    }
+
+    function stopLifecycleDiagnostics() {
+      if (heartbeatTimer) root.clearInterval(heartbeatTimer);
+      heartbeatTimer = 0;
+      heartbeatAt = 0;
+      while (lifecycleListeners.length) lifecycleListeners.pop()();
+    }
 
     function createDetailAccumulator() {
       return { numericSum: 0, numericCount: 0, categories: new Map(), children: new Map(), kind: null, lastCategory: null };
@@ -466,8 +506,29 @@
       return lines.join("\n");
     }
 
+    function buildStabilityReport() {
+      const lines = [
+        "Knowcraft — диагностика возврата во вкладку и зависаний",
+        "Записано событий: " + eventHistory.length + " · лимит истории: 160",
+        "Порог фиксации задержки главного потока: 100 ms",
+        "",
+        "ХРОНОЛОГИЯ СОБЫТИЙ (новые внизу)"
+      ];
+      if (!eventHistory.length) lines.push("Событий пока нет. Оставь диагностику включённой и воспроизведи задержку.");
+      for (const item of eventHistory) lines.push(JSON.stringify(item));
+      const snapshot = getSnapshot();
+      lines.push("", "СВОДКА",
+        "Текущая видимость: " + (root.document?.visibilityState || "unknown") +
+        " · фокус окна: " + String(root.document?.hasFocus?.() ?? "unknown"),
+        "Long tasks за окно: " + snapshot.longTasks,
+        "Последние измерения: " + snapshot.rows.filter(row => row.calls).slice(0, 8)
+          .map(row => row.name + "=" + format(row.maxMs) + "ms max/" + row.calls + "x").join(" · "));
+      return lines.join("\\n");
+    }
+
     async function copyReport() {
-      const report = activeTab === "bots" ? buildBotReport() : buildCompactReport();
+      const report = activeTab === "bots" ? buildBotReport()
+        : activeTab === "stability" ? buildStabilityReport() : buildCompactReport();
       try {
         const clipboard = root.navigator?.clipboard;
         if (clipboard?.writeText) {
@@ -502,6 +563,15 @@
       if (!enabled) return;
       // Observe progress even while the panel is hidden; never drive bot behavior.
       if (!panel || !panelVisible) { botSnapshot(); return; }
+      if (activeTab === "stability") {
+        const eventsHtml = eventHistory.slice().reverse().map(item =>
+          '<div style="padding:5px 2px;border-bottom:1px solid #28505a"><b>' + escapeHtml(item.type) + '</b> <small>' + escapeHtml(item.at) + '</small><br><span>' + escapeHtml(JSON.stringify(item.details)) + '</span></div>'
+        ).join("");
+        panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
+          tabBar() + '<div class="kw-prof-summary">Событий: ' + eventHistory.length + ' / 160 · задержка главного потока фиксируется от 100 ms · скрытая вкладка исключается из heartbeat</div>' +
+          (eventsHtml || '<div>Событий пока нет. Оставь F3 включённой и воспроизведи задержку.</div>') + actions();
+        bindPanel(); return;
+      }
       if (activeTab === "bots") {
         const data = botSnapshot();
         const active = data.assignments.filter(a => ["assigned", "executing", "awaiting_report"].includes(a.status));
@@ -556,7 +626,8 @@
     }
     function tabBar() {
       return '<div class="kw-prof-actions"><button type="button" data-tab="performance">Производительность</button>' +
-        '<button type="button" data-tab="bots">Боты</button></div>';
+        '<button type="button" data-tab="bots">Боты</button>' +
+        '<button type="button" data-tab="stability">События</button></div>';
     }
     function actions() {
       return '<div class="kw-prof-actions"><button type="button" data-prof-copy>Скопировать отчёт</button>' +
@@ -597,6 +668,7 @@
       lastRenderAt = 0;
       ensurePanel();
       notifyStateChange();
+      startLifecycleDiagnostics();
       if (typeof root.PerformanceObserver === "function") {
         const supportedEntryTypes = root.PerformanceObserver.supportedEntryTypes;
         const supportsLongTask = Array.isArray(supportedEntryTypes) &&
@@ -606,6 +678,7 @@
             observer = new root.PerformanceObserver(list => {
               for (const entry of list.getEntries()) {
                 longTasks.push({ at: now(), duration: entry.duration });
+                if (entry.duration >= 50) event("browser.longtask", { durationMs: Math.round(entry.duration), startTime: Math.round(entry.startTime) });
                 lifetime.longTasks.count += 1;
                 lifetime.longTasks.total += entry.duration;
                 lifetime.longTasks.max = Math.max(lifetime.longTasks.max, entry.duration);
@@ -628,6 +701,7 @@
       refreshTimer = 0;
       observer?.disconnect();
       observer = null;
+      stopLifecycleDiagnostics();
       if (panel) panel.remove();
       panel = null;
       lastFrameAt = 0;
@@ -649,6 +723,7 @@
 
     function reset() {
       botHistory.length = 0;
+      eventHistory.length = 0;
       metrics.clear();
       counters.clear();
       gauges.clear();
@@ -676,7 +751,7 @@
       });
     }
 
-    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport, copyReport, renderFrame,
+    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, event, getSnapshot, getReport, copyReport, renderFrame,
       setAssignmentSource: source => { assignmentSource = typeof source === "function" ? source : () => []; },
       get enabled() { return enabled; } });
   }

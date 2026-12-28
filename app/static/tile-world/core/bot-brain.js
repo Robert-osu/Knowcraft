@@ -94,8 +94,8 @@
       if (destroyed) throw new Error("BotBrain has been destroyed");
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.actor) throw new Error("Bot position observation is not available");
-      if (!communicationCenter.canCommunicate?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
-        throw new Error("Headquarters is outside the bot communication radius");
+      if (!communicationCenter.canSubmitReport?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
+        throw new Error("Bot must be at the terminal interaction tile to submit a report");
       }
       const transfer = communicationCenter.beginReportTransfer(id, createReport(snapshot, details));
       if (transfer?.accepted) {
@@ -110,6 +110,8 @@
       const allowed = new Set([
         "returning_to_headquarters",
         "returned_to_headquarters",
+        "returning_to_terminal",
+        "returned_to_terminal",
         "return_failed"
       ]);
       if (!allowed.has(String(phase))) throw new RangeError("Unknown bot task phase: " + phase);
@@ -140,6 +142,7 @@
           behaviorId: result.behaviorId || null,
           status: result.status || "completed",
           returnedToHeadquarters: result.returnedToHeadquarters === true,
+          returnedToTerminal: result.returnedToTerminal === true,
           returnPosition: result.returnPosition && Number.isInteger(result.returnPosition.x) &&
             Number.isInteger(result.returnPosition.y) ? { ...result.returnPosition } : null,
           finalPosition: result.finalPosition && Number.isInteger(result.finalPosition.x) &&
@@ -186,6 +189,7 @@
       // Bots periodically report what they have actually observed. They do not
       // inspect the world outside their local observation snapshot.
       if (activeTask || state === "reporting" || Date.now() < nextAutomaticReportAt) return;
+      if (!communicationCenter.canSubmitReport?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) return;
       if (!communicationStatus.connected || Number(queueStatus?.queued || 0) > 0) return;
       try {
         requestReport();

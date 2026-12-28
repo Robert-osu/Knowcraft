@@ -4,7 +4,7 @@
   const listeners = new Map();
   const EVENT_VERSION = 1;
   const contracts = Object.freeze({
-    "mining.strike.started": data => isRecord(data),
+    "mining.strike.requested": data => isRecord(data),
     "mining.strike.resolved": data => isRecord(data) && isRecord(data.diagnostic),
     "mining.hit.observed": data => isRecord(data) && isNonEmptyString(data.eventId) &&
       isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt),

@@ -30,7 +30,7 @@
       reportProgress(28, "Загрузка описаний мира");
       const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
       const entityRegistry = entityModule.createWorldEntityRegistry();
-      const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-spawn-allocation-1");
+      const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-spawn-allocation-base-scope-2");
       const nextBuildingSystem = createBuildingSystem({
         tileSize: tileSize,
         groupPlacements: [
@@ -162,7 +162,7 @@
       if (!headquartersGroups.length) {
         throw new Error("World has no registered headquarters building groups");
       }
-      headquartersGroups.forEach(group => onHeadquartersDiscovered(group));
+      headquartersGroups.forEach(group => onHeadquartersDiscovered(group, { spawnBot: false }));
       const playerBase = headquartersGroups.find(group => group.id === "starting_base") || headquartersGroups[0];
       const initialSpawn = findAvailableSpawnPoint("headquarters", playerBase.id);
       if (!initialSpawn) {

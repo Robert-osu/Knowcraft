@@ -52,6 +52,8 @@ app = FastAPI(
     description="Персональный backend roadmap с практикой на Mine3d",
     lifespan=lifespan,
 )
+
+
 class GameAssetsStaticFiles(StaticFiles):
     """Serve game assets while keeping standalone website pages disabled."""
 

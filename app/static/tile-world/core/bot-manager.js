@@ -241,6 +241,7 @@
       setProcessorUtilization,
       getProcessorStatus: processor.getStatus,
       processor,
+      get baseId() { return baseId; },
       destroy,
       get size() { return bots.size; }
     });

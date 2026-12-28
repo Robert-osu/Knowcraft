@@ -6,6 +6,11 @@
     const characters = new Map();
     let primaryId = null;
 
+    function normalizeOptionalId(value) {
+      const text = String(value ?? "").trim();
+      return text || null;
+    }
+
     function register(character, metadata = {}) {
       if (!character || typeof character !== "object") {
         throw new TypeError("A character object is required");
@@ -17,11 +22,19 @@
         throw new TypeError("Character coordinates must be finite numbers");
       }
 
+      const now = Date.now();
       const record = {
         id,
         kind: String(metadata.kind || "character"),
         actorType: String(metadata.actorType || metadata.role || "npc"),
         role: String(metadata.role || "npc"),
+        baseId: normalizeOptionalId(metadata.baseId),
+        ownerId: normalizeOptionalId(metadata.ownerId),
+        controllerId: normalizeOptionalId(metadata.controllerId),
+        status: String(metadata.status || "active"),
+        alive: metadata.alive !== false,
+        createdAt: now,
+        updatedAt: now,
         character,
         visual: metadata.visual && typeof metadata.visual === "object" ? metadata.visual : {},
         depthOffset: Number.isFinite(Number(metadata.depthOffset)) ? Number(metadata.depthOffset) : 0,
@@ -35,7 +48,7 @@
     function update(id, patch = {}) {
       const record = characters.get(String(id));
       if (!record) return null;
-      if (!patch || typeof patch !== "object") {
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
         throw new TypeError("Character update must be an object");
       }
       if (patch.character && patch.character !== record.character) {
@@ -61,13 +74,64 @@
       delete characterPatch.depthOffset;
       delete characterPatch.renderOrder;
       delete characterPatch.character;
+      delete characterPatch.baseId;
+      delete characterPatch.ownerId;
+      delete characterPatch.controllerId;
+      delete characterPatch.status;
+      delete characterPatch.alive;
       Object.assign(record.character, characterPatch);
       record.depthOffset = nextDepthOffset;
       record.renderOrder = nextRenderOrder;
       if (patch.visual && typeof patch.visual === "object") {
         Object.assign(record.visual, patch.visual);
       }
+      if (patch.baseId !== undefined) record.baseId = normalizeOptionalId(patch.baseId);
+      if (patch.ownerId !== undefined) record.ownerId = normalizeOptionalId(patch.ownerId);
+      if (patch.controllerId !== undefined) record.controllerId = normalizeOptionalId(patch.controllerId);
+      if (patch.status !== undefined) record.status = String(patch.status || "unknown");
+      if (patch.alive !== undefined) record.alive = Boolean(patch.alive);
+      record.updatedAt = Date.now();
       return record;
+    }
+
+    function updateMetadata(id, patch = {}) {
+      const record = characters.get(String(id));
+      if (!record) return null;
+      if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+        throw new TypeError("Character metadata update must be an object");
+      }
+      const allowed = ["kind", "actorType", "role", "baseId", "ownerId", "controllerId", "status", "alive"];
+      for (const key of Object.keys(patch)) {
+        if (!allowed.includes(key)) throw new TypeError("Unsupported character metadata field: " + key);
+      }
+      if (patch.kind !== undefined) record.kind = String(patch.kind);
+      if (patch.actorType !== undefined) record.actorType = String(patch.actorType);
+      if (patch.role !== undefined) record.role = String(patch.role);
+      if (patch.baseId !== undefined) record.baseId = normalizeOptionalId(patch.baseId);
+      if (patch.ownerId !== undefined) record.ownerId = normalizeOptionalId(patch.ownerId);
+      if (patch.controllerId !== undefined) record.controllerId = normalizeOptionalId(patch.controllerId);
+      if (patch.status !== undefined) record.status = String(patch.status || "unknown");
+      if (patch.alive !== undefined) record.alive = Boolean(patch.alive);
+      record.updatedAt = Date.now();
+      return record;
+    }
+
+    function snapshot(record) {
+      if (!record) return null;
+      return Object.freeze({
+        id: record.id,
+        kind: record.kind,
+        actorType: record.actorType,
+        role: record.role,
+        baseId: record.baseId,
+        ownerId: record.ownerId,
+        controllerId: record.controllerId,
+        status: record.status,
+        alive: record.alive,
+        position: Object.freeze({ x: Number(record.character.x), y: Number(record.character.y) }),
+        createdAt: record.createdAt,
+        updatedAt: record.updatedAt
+      });
     }
 
     function remove(id) {
@@ -81,6 +145,10 @@
 
     function get(id) {
       return characters.get(String(id)) || null;
+    }
+
+    function getSnapshot(id) {
+      return snapshot(get(id));
     }
 
     function getPrimary() {
@@ -98,6 +166,23 @@
       return [...characters.values()];
     }
 
+    function listSnapshots(filter = {}) {
+      const baseId = filter.baseId == null ? null : String(filter.baseId);
+      const actorType = filter.actorType == null ? null : String(filter.actorType);
+      const role = filter.role == null ? null : String(filter.role);
+      const alive = filter.alive == null ? null : Boolean(filter.alive);
+      return list().filter(record =>
+        (baseId === null || record.baseId === baseId) &&
+        (actorType === null || record.actorType === actorType) &&
+        (role === null || record.role === role) &&
+        (alive === null || record.alive === alive)
+      ).map(snapshot);
+    }
+
+    function listByBase(baseId) {
+      return list().filter(record => record.baseId === String(baseId || ""));
+    }
+
     function getRenderList() {
       const records = list();
       return depthResolver?.sort ? depthResolver.sort(records) : records.sort((a, b) => {
@@ -108,8 +193,9 @@
     }
 
     return Object.freeze({
-      register, update, remove, get, getPrimary, setPrimary,
-      list, getRenderList, get size() { return characters.size; }
+      register, update, updateMetadata, remove, get, getSnapshot,
+      getPrimary, setPrimary, list, listSnapshots, listByBase, getRenderList,
+      get size() { return characters.size; }
     });
   }
 

@@ -682,6 +682,23 @@
     if (trailParticles.length > 12) trailParticles.shift();
   }
 
+  function findAvailableBuildingSpawnPoint(buildingId = "headquarters") {
+    if (!buildingSystem || !tileWorld) return null;
+    return buildingSystem.getRandomAvailableSpawnPoint(buildingId, point => {
+      if (!tileWorld.navigation.isTileWalkable(point.x, point.y)) return true;
+      return characterRegistry.list().some(record =>
+        Math.floor(Number(record.character.x) / TILE_SIZE) === point.x &&
+        Math.floor(Number(record.character.y) / TILE_SIZE) === point.y
+      );
+    });
+  }
+
+  // Shared spawn lookup for every character type. The caller should register
+  // the character immediately so the next allocation sees its occupied tile.
+  window.KnowcraftSpawnService = Object.freeze({
+    findAvailableSpawnPoint: findAvailableBuildingSpawnPoint
+  });
+
   async function initializeTileWorld() {
     const loadingTiming = window.KnowcraftWorldLoadingTiming;
     const completeWorldPhase = loadingTiming?.begin("Полная инициализация мира");
@@ -689,7 +706,7 @@
     reportWorldLoading(28, "Загрузка описаний мира");
     const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
     const entityRegistry = entityModule.createWorldEntityRegistry();
-    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-groups-1");
+    const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-spawn-allocation-1");
     buildingSystem = createBuildingSystem({
       tileSize: TILE_SIZE,
       groupPlacements: [
@@ -808,16 +825,26 @@
       navigation: Object.freeze({ isTileWalkable, isPositionWalkable })
     };
 
-    // The headquarters is the single source of truth for the initial robot spawn.
-    const headquartersSpawnPoints = buildingSystem.getSpawnPoints("headquarters");
-    const initialSpawn = headquartersSpawnPoints.find(point =>
-      tileWorld.navigation.isTileWalkable(point.x, point.y)
-    );
+    // All character types share the headquarters spawn allocator. Select
+    // randomly among walkable, currently unoccupied spawn tiles.
+    const initialSpawn = findAvailableBuildingSpawnPoint("headquarters");
     if (!initialSpawn) {
       throw new Error("Headquarters has no available walkable robot spawn point");
     }
     player.x = (initialSpawn.x + 0.5) * TILE_SIZE;
     player.y = (initialSpawn.y + 0.5) * TILE_SIZE;
+
+    // The first base bot uses the same allocator, so it takes the other free
+    // headquarters spawn tile instead of appearing beside the player.
+    const initialBotSpawn = findAvailableBuildingSpawnPoint("headquarters");
+    if (initialBotSpawn) {
+      botManager.createBot({
+        x: (initialBotSpawn.x + 0.5) * TILE_SIZE,
+        y: (initialBotSpawn.y + 0.5) * TILE_SIZE
+      });
+    } else {
+      console.warn("[2D world] No free headquarters spawn tile for the initial bot.");
+    }
     // Face the camera (the atlas' front/down view) whenever the robot spawns.
     player.facingAngle = 0;
     savedFacingAngle = 0;

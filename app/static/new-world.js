@@ -716,7 +716,7 @@
     getFrameIntervalMs: () => {
       const hasDynamicWork = pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
         miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
-        miningEffects.length > 0 || Boolean(spawnEffect) || botManager.hasMovingMovement();
+        miningEffects.length > 0 || Boolean(spawnEffect) || baseBotSystem.hasMovingMovement();
       return hasDynamicWork ? 0 : 1050;
     },
     onFrame: (delta, _timestamp, effectDelta) => updateWorldFrame(delta, effectDelta),

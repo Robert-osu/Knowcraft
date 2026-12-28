@@ -91,8 +91,8 @@
       if (event.code === "KeyT") {
         event.preventDefault();
         if (!event.repeat && !isTerritoryScanning()) {
-          publishPlayerInput({ type: "scan_territory", code: event.code });
-          onTerritoryScanStart();
+          const interruption = publishPlayerInput({ type: "scan_territory", code: event.code });
+          onTerritoryScanStart(interruption);
         }
         return;
       }

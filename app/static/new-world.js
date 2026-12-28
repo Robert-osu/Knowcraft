@@ -605,8 +605,12 @@
   const TRAIL_LIFETIME = 0.48;
   const scanRipples = [];
   const miningEffects = [];
-  const MINING_INTERVAL = 3;
-  const MINING_TRANSITION_DURATION = 3;
+  const MINING_INTERVAL = window.KnowcraftTileWorld?.WorldSkills?.getOperationDurationSeconds("mining_interval");
+  const MINING_TRANSITION_DURATION = window.KnowcraftTileWorld?.WorldSkills?.getOperationDurationSeconds("mining_preparation");
+  if (!Number.isFinite(MINING_INTERVAL) || MINING_INTERVAL <= 0 ||
+      !Number.isFinite(MINING_TRANSITION_DURATION) || MINING_TRANSITION_DURATION <= 0) {
+    throw new Error("Shared mining skill timings must load before the game renderer");
+  }
   const miningState = { mode: "off", transitionEndsAt: 0, transitionDuration: MINING_TRANSITION_DURATION, nextMiningAt: 0 };
   const durabilityState = window.KnowcraftTileWorld?.WorldDurability?.create({
     chunkTiles: 32

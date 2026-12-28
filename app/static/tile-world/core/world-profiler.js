@@ -14,7 +14,7 @@
 
   const WINDOW_MS = 10000;
   const SLOW_MS = 8;
-  const MAX_ROWS = 20;
+  const MAX_ROWS = 10;
 
   function create(options = {}) {
     let enabled = false;
@@ -396,7 +396,7 @@
         lines.push(`Память JS: ${format(snapshot.memory.usedMB)} / ${format(snapshot.memory.limitMB)} MB`);
       }
 
-      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 18);
+      const rows = snapshot.rows.filter(row => row.calls > 0).slice(0, 10);
       lines.push("", "САМЫЕ ЗАТРАТНЫЕ ЭТАПЫ");
       if (!rows.length) {
         lines.push("Пока нет измерений.");
@@ -404,7 +404,6 @@
         for (const row of rows) {
           lines.push(
             `• ${row.name}: Σ ${format(row.totalMs)} ms · avg ${format(row.avgMs)} · max ${format(row.maxMs)} · ${row.calls} выз. · медленных ${row.slowCalls}`,
-            `  накопительно: Σ ${format(row.allTime.totalMs)} ms · avg ${format(row.allTime.avgMs)} · min ${format(row.allTime.minMs)} · max ${format(row.allTime.maxMs)} · ${row.allTime.calls} выз. · медленных ${row.allTime.slowCalls}`
           );
         }
       }
@@ -430,12 +429,13 @@
       }
 
       const signals = [
-        ...snapshot.gauges.map(item => ({ name: item.name, value: format(item.value) })),
+        ...snapshot.gauges.map(item => ({ name: item.name, value: format(item.value),
+          details: item.details ? JSON.stringify(item.details) : "" })),
         ...snapshot.counters.map(item => ({ name: item.name, value: String(item.value) }))
-      ].slice(0, 20);
+      ].slice(0, 8);
       if (signals.length) {
         lines.push("", "СОСТОЯНИЕ");
-        for (const item of signals) lines.push(`• ${item.name}: ${item.value}`);
+        for (const item of signals) lines.push(`• ${item.name}: ${item.value}${item.details ? " · " + item.details.slice(0, 360) : ""}`);
       }
 
       const botData = botSnapshot();
@@ -537,7 +537,7 @@
         '</td><td>' + row.calls + '</td><td>' + row.slowCalls + '</td></tr>'
       ).join("");
       const countersHtml = [
-        ...snapshot.gauges.map(item => '<span>' + escapeHtml(item.name) + ': <b>' + format(item.value) + '</b></span>'),
+        ...snapshot.gauges.map(item => '<span>' + escapeHtml(item.name) + ': <b>' + format(item.value) + '</b>' + (item.details ? ' <small>' + escapeHtml(JSON.stringify(item.details).slice(0, 360)) + '</small>' : '') + '</span>'),
         ...snapshot.counters.map(item => '<span>' + escapeHtml(item.name) + ': <b>' + item.value + '</b></span>')
       ].join("");
       const memory = snapshot.memory

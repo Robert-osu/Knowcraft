@@ -43,7 +43,7 @@
     "/static/tile-world/core/base-coordination-center.js?v=dual-route-payload-1",
     "/static/tile-world/core/bot-behavior-library.js?v=bot-behavior-library-2",
     "/static/tile-world/core/headquarters-knowledge-map.js?v=headquarters-knowledge-map-1",
-    "/static/tile-world/core/headquarters-resource-dispatcher.js?v=blind-routes-from-headquarters-1",
+    "/static/tile-world/core/headquarters-resource-dispatcher.js?v=blind-routes-from-headquarters-2",
     "/static/tile-world/core/world-territory-scan.js?v=world-territory-scan-2",
     "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-blind-routes-3",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",

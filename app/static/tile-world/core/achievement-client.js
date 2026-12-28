@@ -49,10 +49,11 @@
   gameEvents.on("rock_hit", detail => {
     queue = queue.then(() => send({ event: detail.event, amount: detail.amount }))
       .catch(error => console.error("[Knowcraft achievements]", error));
-    if (detail.data?.eventId && detail.data?.worldSessionId) {
-      observationQueue = observationQueue.then(() => sendObservation(detail.data))
-        .catch(error => console.error("[Knowcraft game observations]", error));
-    }
+  });
+
+  gameEvents.on("mining.hit.observed", detail => {
+    observationQueue = observationQueue.then(() => sendObservation(detail.data))
+      .catch(error => console.error("[Knowcraft game observations]", error));
   });
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

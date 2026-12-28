@@ -29,7 +29,9 @@
 
       const isWalkable = point => {
         const row = map.cells[point.y];
-        return Array.isArray(row) && row[point.x] === 0;
+        if (!Array.isArray(row)) return false;
+        const code = row[point.x];
+        return map.encoding === "display" ? code === 0 || code === 1 : code === 0;
       };
       if (!isWalkable(startIndex)) {
         return { found: false, path: [], cost: null, reason: "start-blocked" };

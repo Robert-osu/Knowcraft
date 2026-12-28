@@ -233,13 +233,19 @@
       const action = String(config.action || "").trim();
       if (!action || action.length > 96) throw new TypeError("Task action must be a non-empty string");
       let input = config.payload === undefined ? {} : config.payload;
-      if (input && input.route != null) {
+      if (input && (input.route != null || input.returnRoute != null)) {
         const codec = namespace.PathCodec;
         if (!codec) throw new Error("Path codec is not loaded");
-        const route = input.route;
-        const path = Array.isArray(route) ? route :
-          Array.isArray(route.path) ? route.path : codec.decodePath(route);
-        input = { ...input, route: codec.encodePath(path) };
+        const encodeRoute = route => {
+          const path = Array.isArray(route) ? route :
+            Array.isArray(route.path) ? route.path : codec.decodePath(route);
+          return codec.encodePath(path);
+        };
+        input = {
+          ...input,
+          ...(input.route != null ? { route: encodeRoute(input.route) } : {}),
+          ...(input.returnRoute != null ? { returnRoute: encodeRoute(input.returnRoute) } : {})
+        };
       }
       const payload = cloneRecord(input, "Task payload");
       const priority = Number.isFinite(Number(config.priority))

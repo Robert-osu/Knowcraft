@@ -328,7 +328,11 @@
     if (basesWithSpawnedBots.has(baseId)) return null;
     const manager = baseBotSystem.getManager(baseId);
     if (!manager) return null;
-    const reservation = spawnService.reserveAvailableSpawnPoint("headquarters", headquartersGroupId);
+    const spawnPoints = buildingSystem?.getSpawnPoints?.("headquarters", headquartersGroupId) || [];
+    const preferredSpawnPoint = spawnPoints.slice().sort((a, b) => a.x - b.x)[0];
+    const reservation = baseId === "starting_base" && preferredSpawnPoint
+      ? spawnService.reserveSpecificSpawnPoint(preferredSpawnPoint)
+      : spawnService.reserveAvailableSpawnPoint("headquarters", headquartersGroupId);
     if (!reservation) return null;
     try {
       const bot = manager.createBot({

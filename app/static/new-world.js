@@ -286,6 +286,8 @@
         baseId,
         getCenter: () => center,
         getBots: () => manager.listBots(),
+        getSurveyOrigin: () => headquartersReturnPoints.get(baseId) || null,
+        scanRadius: 16,
         assignTask: config => {
           const bot = manager.getBot(config.targetId);
           if (!bot) throw new Error("Unknown bot for headquarters task: " + config.targetId);
@@ -307,6 +309,8 @@
         manager,
         communicationCenter: center,
         getReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
+        scanRadius: 16,
+        scanDurationMs: 2000,
         tileSize: TILE_SIZE,
         findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
@@ -381,9 +385,9 @@
           execute: task => {
             if (!manager) throw new Error("Bot manager is no longer available");
             return manager.executeTask(detail.sourceId, task, async acceptedTask => {
-              if (acceptedTask.action === "gather_resource") {
+              if (acceptedTask.action === "scout_area" || acceptedTask.action === "gather_resource") {
                 const worker = botResourceWorkers.get(detail.baseId);
-                if (!worker) throw new Error("Headquarters resource worker is unavailable");
+                if (!worker) throw new Error("Headquarters bot behavior executor is unavailable");
                 return worker.execute(acceptedTask);
               }
               if (acceptedTask.action !== "move_to") {

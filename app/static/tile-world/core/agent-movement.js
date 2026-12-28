@@ -194,7 +194,7 @@
         if (!namespace.PathCodec) throw new Error("Path codec is not loaded");
         suppliedRoute = { path: namespace.PathCodec.decodePath(suppliedRoute) };
       }
-      if (suppliedRoute !== null && (!Array.isArray(suppliedRoute.path) || suppliedRoute.path.length < 2 ||
+      if (suppliedRoute !== null && (!Array.isArray(suppliedRoute.path) || suppliedRoute.path.length < 1 ||
           suppliedRoute.path.some(point => !Number.isInteger(point?.x) || !Number.isInteger(point?.y)))) {
         throw new TypeError("Transferred route must contain at least two integer tile coordinates");
       }

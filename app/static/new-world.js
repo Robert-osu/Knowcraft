@@ -235,9 +235,18 @@
   });
   window.KnowcraftBaseRegistry = baseRegistry;
   window.KnowcraftBaseBotSystem = baseBotSystem;
+  const getPrimaryBotManager = () => baseBotSystem.getManager("starting_base");
   window.KnowcraftBots = Object.freeze({
     get: baseId => baseBotSystem.getManager(baseId),
-    list: () => baseBotSystem.listSystems()
+    list: () => baseBotSystem.listSystems(),
+    createBot: config => getPrimaryBotManager()?.createBot(config) || null,
+    removeBot: actorId => {
+      const found = baseBotSystem.findBot(actorId);
+      if (!found || !baseRegistry.canControl(found.baseId, "complex")) return false;
+      return found.manager.removeBot(actorId);
+    },
+    getBot: actorId => baseBotSystem.findBot(actorId)?.bot || null,
+    listBots: () => baseBotSystem.getBots({ controlledOnly: true })
   });
   window.KnowcraftTileWorld.Bots = window.KnowcraftBots;
 

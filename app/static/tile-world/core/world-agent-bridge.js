@@ -27,6 +27,7 @@
           taskId: event.taskId,
           action: event.action,
           worldId,
+          ...(event.actorId ? { actorId: event.actorId } : {}),
           ...(event.reason ? { reason: event.reason } : {}),
           ...(event.message ? { message: event.message } : {})
         });
@@ -74,6 +75,29 @@
           ...context,
           controlRevision: args.__controlRevision,
           ...(traceContext && typeof traceContext === "object" ? { traceContext } : {})
+        });
+      });
+    }
+
+    const executeBotMove = typeof options.executeBotMove === "function" ? options.executeBotMove : null;
+    if (executeBotMove) {
+      runtime.registerAction("assign_bot_move", (args, context) => {
+        if (context.signal?.aborted || args.__controlRevision !== controlRevision) {
+          const error = new Error("Bot movement request is stale");
+          error.name = "AbortError";
+          throw error;
+        }
+        const actorId = String(args.actorId || "").trim();
+        if (!/^bot-[1-9][0-9]*$/.test(actorId)) {
+          throw new TypeError("assign_bot_move requires a valid bot actorId");
+        }
+        if (!Number.isInteger(args.x) || !Number.isInteger(args.y)) {
+          throw new TypeError("assign_bot_move requires integer tile coordinates x and y");
+        }
+        return executeBotMove(actorId, { x: args.x, y: args.y }, {
+          ...context,
+          actorId,
+          controlRevision: args.__controlRevision
         });
       });
     }

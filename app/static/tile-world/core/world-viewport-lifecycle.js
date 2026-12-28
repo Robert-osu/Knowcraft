@@ -1284,9 +1284,9 @@
         if (!response.ok) throw new Error(data.detail || "Не удалось сохранить навык");
         setSkillProgress(card, data);
         if (card.id === "rock_destruction" && Number.isFinite(Number(data.power))) {
-          window.dispatchEvent(new CustomEvent("knowcraft:robot-attributes-updated", {
-            detail: { attributes: { power: Number(data.power) } }
-          }));
+          namespace.GameEvents.publish("robot.attributes.updated", {
+            attributes: { power: Number(data.power) }
+          });
         }
         card.status.textContent = "Прогресс сохранён";
         card.editor.hidden = true;

@@ -16,10 +16,10 @@
     }),
     area_reconnaissance: Object.freeze({
       id: "area_reconnaissance",
-      version: 1,
+      version: 2,
       action: "scout_area",
       steps: Object.freeze([
-        "travel_to_area_center",
+        "travel_to_scan_cell",
         "scan_area",
         "return_to_terminal",
         "report_result"

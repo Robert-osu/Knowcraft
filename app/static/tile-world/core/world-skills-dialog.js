@@ -116,55 +116,20 @@
       const body = document.createElement("div");
       body.className = "island-skills-dialog-body";
 
-      const definitions = [
-        {
-          id: "rock_destruction",
-          name: "Разрушение породы",
-          description: "Повышает мощность робота — силу воздействия на объекты и окружающий мир.",
-          icon: "skill-dig.png"
-        },
-        {
-          id: "movement",
-          name: "Передвижение",
-          description: "Повышает скорость перемещения робота по игровому миру.",
-          icon: "skill-speed.png"
-        },
-        {
-          id: "cargo",
-          name: "Грузоподъёмность",
-          description: "Увеличивает количество ресурсов, которое робот может переносить.",
-          icon: "skill-cargo.png"
-        },
-        {
-          id: "defence",
-          name: "Защита",
-          description: "Повышает устойчивость робота к получаемому урону.",
-          icon: "skill-defence.png"
-        },
-        {
-          id: "repair",
-          name: "Ремонт",
-          description: "Улучшает восстановление прочности и обслуживание робота.",
-          icon: "skill-repair.png"
-        },
-        {
-          id: "environmental_resistance",
-          name: "Защита от окружающей среды",
-          description: "Повышает устойчивость робота к неблагоприятным условиям мира.",
-          icon: "skill-defence-env.png"
-        }
-      ];
+      const definitions = namespace.WorldSkills.getSkills();
 
       for (const definition of definitions) {
         const cardElement = document.createElement("article");
         cardElement.className = "island-skill-card";
         cardElement.setAttribute("aria-label", `Навык: ${definition.name}`);
 
-        const icon = document.createElement("img");
-        icon.className = "island-skill-card-icon";
-        icon.src = `/static/worlds/2d/ui/skill-icons/${definition.icon}`;
-        icon.alt = "";
-        icon.draggable = false;
+        const icon = definition.icon ? document.createElement("img") : null;
+        if (icon) {
+          icon.className = "island-skill-card-icon";
+          icon.src = `/static/worlds/2d/ui/skill-icons/${definition.icon}`;
+          icon.alt = "";
+          icon.draggable = false;
+        }
 
         const details = document.createElement("div");
         details.className = "island-skill-card-details";
@@ -265,7 +230,8 @@
         });
 
         details.append(title, description, progressHeader, progress, xp, editButton, editor);
-        cardElement.append(icon, details);
+        if (icon) cardElement.append(icon);
+        cardElement.append(details);
         body.append(cardElement);
       }
 

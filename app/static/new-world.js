@@ -914,6 +914,7 @@
   window.KnowcraftSpawnService = Object.freeze({
     findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint,
     reserveAvailableSpawnPoint: spawnService.reserveAvailableSpawnPoint,
+    reserveSpecificSpawnPoint: spawnService.reserveSpecificSpawnPoint,
     releaseSpawnPoint: spawnService.releaseSpawnPoint
   });
 
@@ -961,6 +962,7 @@
     getTileIdAt: tileIdFor,
     findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint,
     reserveAvailableSpawnPoint: spawnService.reserveAvailableSpawnPoint,
+    reserveSpecificSpawnPoint: spawnService.reserveSpecificSpawnPoint,
     releaseSpawnPoint: spawnService.releaseSpawnPoint,
     onHeadquartersDiscovered: registerHeadquarters,
     spawnBaseBot,

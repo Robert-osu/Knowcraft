@@ -295,33 +295,23 @@
     catch (_) { return true; }
   }
 
-  const tileDistribution = window.KnowcraftTileWorld?.TileDistribution;
-  if (!tileDistribution) {
-    throw new Error("Tile distribution module must load before the game renderer");
-  }
   let buildingSystem = null;
   let groundVariationProvider = null;
-  const BUILDING_CLEARANCE_RADIUS = 3;
-  const isBuildingClearance = (x, y) => Boolean(
-    buildingSystem?.at(x, y) ||
-    buildingSystem?.isWithinClearance(x, y, BUILDING_CLEARANCE_RADIUS)
-  );
-  const groundVariantAt = (x, y) => groundVariationProvider?.getGroundVariant(x, y) ?? 0;
-  const crystalIdFor = (x, y) => {
-    // Keep the complete 2x2 artwork clear of buildings.
-    for (let offsetY = 0; offsetY < 2; offsetY += 1) {
-      for (let offsetX = 0; offsetX < 2; offsetX += 1) {
-        if (isBuildingClearance(x + offsetX, y + offsetY)) return null;
-      }
-    }
-    return tileDistribution.getCrystalId(x, y, groundVariantAt(x, y), groundVariantAt);
-  };
-  const isCrystalBaseCell = (x, y) =>
-    crystalIdFor(x, y - 1) === "crystal-cluster" ||
-    crystalIdFor(x - 1, y - 1) === "crystal-cluster";
-  const tileIdFor = (x, y) => isBuildingClearance(x, y) || isCrystalBaseCell(x, y)
-    ? "earth"
-    : tileDistribution.getTileId(x, y, groundVariantAt(x, y), groundVariantAt);
+  const tileResolverApi = window.KnowcraftTileWorld?.WorldTileResolver;
+  if (!tileResolverApi) throw new Error("World tile resolver module must load before the game renderer");
+  const tileResolver = tileResolverApi.create({
+    distribution: window.KnowcraftTileWorld?.TileDistribution,
+    getBuildingSystem: () => buildingSystem,
+    getGroundVariationProvider: () => groundVariationProvider,
+    buildingClearanceRadius: 3
+  });
+  const {
+    isBuildingClearance,
+    groundVariantAt,
+    crystalIdFor,
+    isCrystalBaseCell,
+    tileIdFor
+  } = tileResolver;
 
   function releaseCanvas(canvas) {
     if (!canvas) return;

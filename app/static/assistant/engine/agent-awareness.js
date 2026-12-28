@@ -656,8 +656,10 @@
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "game-agent-ready" } }));
   });
   const gameEvents = window.KnowcraftTileWorld?.GameEvents || null;
-  gameEvents?.on?.("mining.hit.observed", handleMiningObservation);
-  gameEvents?.on?.("scan.completed", handleScanCompleted);
+  // The assistant loads after the world. Replay recent observations so events
+  // emitted during assistant startup are not silently lost.
+  gameEvents?.on?.("mining.hit.observed", handleMiningObservation, { replay: true });
+  gameEvents?.on?.("scan.completed", handleScanCompleted, { replay: true });
   function handleAgentStatus(event) {
     const status = event?.data?.status || event?.detail || {};
     const key = [status.state, status.activeTask?.taskId || status.activeTask?.id, status.activeTask?.action, status.queuedTasks, status.lastResult?.taskId, status.lastError?.taskId].join(":");

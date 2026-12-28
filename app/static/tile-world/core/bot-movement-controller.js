@@ -1,0 +1,149 @@
+(() => {
+  "use strict";
+
+  const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
+
+  function create(options = {}) {
+    const actor = options.actor;
+    const getTileWorld = typeof options.getTileWorld === "function" ? options.getTileWorld : () => null;
+    const tileSize = Math.max(1, Number(options.tileSize) || 32);
+    const getMoveSpeed = typeof options.getMoveSpeed === "function" ? options.getMoveSpeed : () => 150;
+    const findPath = typeof options.findPath === "function" ? options.findPath : () => ({ found: false });
+    const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
+    const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
+    const getTileId = typeof options.getTileId === "function" ? options.getTileId : () => "earth";
+    const mapRadius = Number.isInteger(Number(options.mapRadius)) ? Math.max(0, Math.min(64, Number(options.mapRadius))) : 16;
+    const playerControllerApi = namespace.PlayerController;
+    const agentMovementApi = namespace.AgentMovement;
+    const worldMapApi = namespace.AgentWorldMap;
+    if (!actor || !Number.isFinite(Number(actor.x)) || !Number.isFinite(Number(actor.y))) {
+      throw new TypeError("Bot movement requires a mutable actor with finite coordinates");
+    }
+    if (!playerControllerApi || !agentMovementApi || !worldMapApi || !subscribeFrame) {
+      throw new Error("Bot movement requires PlayerController, AgentMovement, AgentWorldMap and WorldLoop");
+    }
+
+    const state = {
+      actor,
+      tileWorld: null,
+      pressedKeys: new Set(),
+      settling: false,
+      settleTargetX: null,
+      settleTargetY: null,
+      lastMoveDx: 0,
+      lastMoveDy: 0,
+      collisionBlockedDirection: null,
+      agentMovementTarget: null,
+      movementPhase: 0,
+      trailClock: 0
+    };
+    let directionX = 0;
+    let directionY = 0;
+    let controlRevision = 0;
+    let activeMove = null;
+    let destroyed = false;
+
+    const worldMap = worldMapApi.create({
+      getTileWorld,
+      getTileId,
+      radius: mapRadius
+    });
+
+    function getState() {
+      const tileWorld = getTileWorld();
+      const x = Number(actor.x);
+      const y = Number(actor.y);
+      if (!tileWorld?.map || !Number.isFinite(x) || !Number.isFinite(y)) return { ready: false };
+      const tileX = Math.floor(x / tileSize);
+      const tileY = Math.floor(y / tileSize);
+      return {
+        ready: true,
+        actor: { x, y, tileX, tileY },
+        worldMap: worldMap.getSnapshot(tileX, tileY)
+      };
+    }
+
+    const playerController = playerControllerApi.create({
+      state,
+      tileSize,
+      getMoveSpeed
+    });
+
+    const agentMovement = agentMovementApi.create({
+      getState,
+      getControlRevision: () => controlRevision,
+      getActor: () => actor,
+      getTileSize: () => tileSize,
+      findPath,
+      setDirection: (dx, dy) => {
+        directionX = dx;
+        directionY = dy;
+        actor.facingAngle = Math.atan2(-dx, dy);
+      },
+      stopMovement: () => {
+        directionX = 0;
+        directionY = 0;
+        state.agentMovementTarget = null;
+      },
+      startMovementLoop,
+      subscribeFrame,
+      setMovementTarget: (x, y) => {
+        state.agentMovementTarget = x == null || y == null ? null : { x: Number(x), y: Number(y) };
+      },
+      isWalkable: (x, y) => Boolean(getTileWorld()?.navigation?.isTileWalkable(x, y))
+    });
+
+    function moveTo(args, context = {}) {
+      if (destroyed) return Promise.reject(new Error("Bot movement controller has been destroyed"));
+      if (activeMove) return Promise.reject(new Error("Bot already has an active movement task"));
+      const revision = controlRevision;
+      const task = agentMovement.moveTo(args, { ...context, controlRevision: revision });
+      activeMove = task;
+      return task.finally(() => {
+        if (activeMove === task) activeMove = null;
+      });
+    }
+
+    function update(delta) {
+      if (destroyed || (!directionX && !directionY)) return false;
+      const result = playerController.advance({
+        dx: directionX,
+        dy: directionY,
+        delta: Math.max(0, Number(delta) || 0),
+        hasMovementInput: true,
+        settleDistance: 0
+      });
+      return Boolean(result.moved || result.facingChanged);
+    }
+
+    function cancel(reason = "cancelled") {
+      controlRevision += 1;
+      directionX = 0;
+      directionY = 0;
+      state.agentMovementTarget = null;
+      state.pressedKeys.clear();
+      return reason;
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      cancel("destroyed");
+    }
+
+    return Object.freeze({
+      moveTo,
+      update,
+      cancel,
+      destroy,
+      isMoving: () => Boolean(directionX || directionY),
+      getStatus: () => ({
+        moving: Boolean(directionX || directionY),
+        taskActive: Boolean(activeMove),
+        position: { x: actor.x, y: actor.y }
+      })
+    });
+  }
+
+  namespace.BotMovementController = Object.freeze({ create });
+})();

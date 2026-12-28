@@ -233,6 +233,13 @@
     if (detail.buildingId !== "headquarters" || !detail.group) return;
     registerHeadquarters(detail.group);
   });
+  window.addEventListener("knowcraft:building-removed", event => {
+    const groupId = String(event.detail?.groupId || "").trim();
+    if (!groupId || !baseRegistry.get(groupId)) return;
+    baseBotSystem.unregister(groupId);
+    baseRegistry.unregister(groupId);
+    basesWithSpawnedBots.delete(groupId);
+  });
   window.KnowcraftBaseRegistry = baseRegistry;
   window.KnowcraftBaseBotSystem = baseBotSystem;
   const getPrimaryBotManager = () => baseBotSystem.getManager("starting_base");

@@ -312,7 +312,6 @@
         scanRadius: 16,
         scanDurationMs: 2000,
         tileSize: TILE_SIZE,
-        findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
         startMining: (onComplete, actor, onDiagnostic) => miningService.startMining(onComplete, actor, onDiagnostic),
         subscribeFrame: listener => worldLoop.subscribeFrame(listener),

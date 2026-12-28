@@ -195,8 +195,13 @@ remove auto-return dependency    if (!registry || typeof registry.register !== "
 
       const id = "bot-" + baseId + "-" + nextId++;
       const name = String(config.name || ("Бот " + (bots.size + 1))).trim().slice(0, 48) || ("Бот " + id);
+      const headquartersPosition = communicationCenter.getHeadquartersPosition?.() || null;
       const character = {
         x, y,
+        headquartersPosition: headquartersPosition &&
+          Number.isFinite(Number(headquartersPosition.x)) && Number.isFinite(Number(headquartersPosition.y))
+          ? { x: Number(headquartersPosition.x), y: Number(headquartersPosition.y) }
+          : null,
         facingAngle: Number.isFinite(Number(config.facingAngle)) ? Number(config.facingAngle) : 0,
         attributes: { power: 1.02, movement_speed: 153 }
       };

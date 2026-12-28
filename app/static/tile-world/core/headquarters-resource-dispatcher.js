@@ -84,7 +84,15 @@
         sourceId: report.sourceId,
         observedAt,
         receivedAt: Number(report.receivedAt) || Date.now(),
-        mapRevision: data.map.revision ?? null
+        mapRevision: data.map.revision ?? null,
+        mapSnapshot: data.scanSnapshot?.worldMap && Array.isArray(data.scanSnapshot.worldMap.displayCells)
+          ? {
+              origin: { ...data.scanSnapshot.worldMap.origin },
+              width: data.scanSnapshot.worldMap.width,
+              height: data.scanSnapshot.worldMap.height,
+              cells: data.scanSnapshot.worldMap.displayCells.map(row => row.slice())
+            }
+          : null
       });
       failedAreas.delete(expectedSectorId);
 
@@ -323,7 +331,16 @@
     function getStatus() {
       return {
         baseId,
-        scannedAreas: [...knownAreas.values()].map(area => ({ ...area, center: { ...area.center }, bounds: { ...area.bounds } })),
+        scannedAreas: [...knownAreas.values()].map(area => ({
+          ...area,
+          center: { ...area.center },
+          bounds: { ...area.bounds },
+          mapSnapshot: area.mapSnapshot ? {
+            ...area.mapSnapshot,
+            origin: { ...area.mapSnapshot.origin },
+            cells: area.mapSnapshot.cells.map(row => row.slice())
+          } : null
+        })),
         knownResources: [...knownResources.values()].map(resource => ({ ...resource,
           tile: { ...resource.tile }, collisionTile: { ...resource.collisionTile } })),
         reservedAreas: [...reservedAreas.entries()].map(([sectorId, taskId]) => ({ sectorId, taskId })),

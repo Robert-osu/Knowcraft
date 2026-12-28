@@ -22,6 +22,39 @@
     const counters = new Map();
     const gauges = new Map();
     let panel = null;
+    let activeTab = "performance";
+    let botSource = () => [];
+    const botHistory = [];
+    const botProgress = new Map();
+    function rememberBotEvent(type, d = {}) {
+      botHistory.push({ at: new Date().toISOString(), type, baseId: d.baseId || null,
+        botId: d.bot?.id || d.sourceId || d.id || null,
+        message: String(d.message || d.bot?.status || type).slice(0, 240) });
+      if (botHistory.length > 100) botHistory.shift();
+    }
+    function botSnapshot() {
+      const timestamp = now();
+      const bots = botSource().map(bot => {
+        const key = bot.baseId + ":" + bot.id;
+        const signature = [bot.x, bot.y, bot.status, bot.moving].join("|");
+        let p = botProgress.get(key);
+        if (!p || p.signature !== signature) {
+          p = { signature, changedAt: timestamp }; botProgress.set(key, p);
+        }
+        const unchangedMs = timestamp - p.changedAt;
+        return { ...bot, unchangedMs, suspect: (bot.moving || bot.status === "working") && unchangedMs >= 10000 };
+      });
+      const present = new Set(bots.map(b => b.baseId + ":" + b.id));
+      for (const key of botProgress.keys()) if (!present.has(key)) botProgress.delete(key);
+      return { bots, history: botHistory.slice() };
+    }
+    if (root.addEventListener) {
+      root.addEventListener("knowcraft:bots-changed", event => {
+        const d = event.detail || {};
+        if (["created", "removed", "state", "destroyed"].includes(d.type)) rememberBotEvent(d.type, d);
+      });
+      root.addEventListener("knowcraft:bot-error", event => rememberBotEvent("error", event.detail || {}));
+    }
     let panelVisible = false;
     let refreshTimer = 0;
     let observer = null;
@@ -358,6 +391,10 @@
         for (const item of signals) lines.push(`• ${item.name}: ${item.value}`);
       }
 
+      const botData = botSnapshot();
+      lines.push("", "ДИАГНОСТИКА БОТОВ");
+      for (const bot of botData.bots) lines.push(JSON.stringify(bot));
+      for (const event of botData.history) lines.push(JSON.stringify(event));
       const loadingReport = root.KnowcraftWorldLoadingTiming?.getReportText?.();
       if (loadingReport) lines.push("", "ОТДЕЛЬНЫЙ ОТЧЁТ ЗАГРУЗКИ", loadingReport);
 
@@ -398,6 +435,20 @@
 
     function renderPanel() {
       if (!panel || !enabled || !panelVisible) return;
+      if (activeTab === "bots") {
+        const data = botSnapshot();
+        panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
+          tabBar() + '<div class="kw-prof-summary">Ботов: ' + data.bots.length + ' · возможных зависаний: ' + data.bots.filter(b => b.suspect).length + '</div>' +
+          data.bots.map(b => '<div style="padding:6px;border-bottom:1px solid #28505a">' +
+            escapeHtml(b.name + " · " + b.id + " · база " + b.baseId) + '<br>' +
+            escapeHtml("Состояние: " + b.status + " · позиция: " + Math.round(b.x) + "," + Math.round(b.y) +
+              " · движение: " + (b.moving ? "да" : "нет") + " · без изменений: " + (b.unchangedMs / 1000).toFixed(1) + " с") +
+            (b.suspect ? ' <b style="color:#ffb454">Возможное зависание</b>' : '') + '</div>').join("") +
+          '<div class="kw-prof-summary">Последние события</div>' +
+          data.history.slice().reverse().map(e => '<div>' + escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + e.message) + '</div>').join("") +
+          actions();
+        bindPanel(); return;
+      }
       const snapshot = getSnapshot();
       const rows = snapshot.rows.map(row =>
         '<tr><td>' + escapeHtml(row.name) + '</td><td>' + format(row.totalMs) +
@@ -413,14 +464,28 @@
         : "";
       panel.innerHTML =
         '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
-        '<div class="kw-prof-summary">tick ' + format(snapshot.fps) + '/s' +
+        tabBar() + '<div class="kw-prof-summary">tick ' + format(snapshot.fps) + '/s' +
         ' · цикл ' + format(snapshot.averageFrameMs) + ' ms · render ' + format(snapshot.renderFps) + ' FPS (' + format(snapshot.averageRenderFrameMs) + ' ms) · Long tasks ' + snapshot.longTasks +
         memory + '</div>' +
         '<table><thead><tr><th>Этап</th><th>Σ ms</th><th>avg</th><th>max</th><th>n</th><th>≥8 ms</th></tr></thead>' +
         '<tbody>' + (rows || '<tr><td colspan="6">Пока нет измерений</td></tr>') + '</tbody></table>' +
         '<div class="kw-prof-counters">' + countersHtml + '</div>' +
-        '<div class="kw-prof-actions"><button type="button" data-prof-copy>Скопировать отчёт</button>' +
+        actions();
+      bindPanel();
+    }
+    function tabBar() {
+      return '<div class="kw-prof-actions"><button type="button" data-tab="performance">Производительность</button>' +
+        '<button type="button" data-tab="bots">Боты</button></div>';
+    }
+    function actions() {
+      return '<div class="kw-prof-actions"><button type="button" data-prof-copy>Скопировать отчёт</button>' +
         '<button type="button" data-prof-reset>Сбросить</button></div>';
+    }
+    function bindPanel() {
+      for (const button of panel.querySelectorAll("[data-tab]")) {
+        button.style.borderColor = button.dataset.tab === activeTab ? "#00eaff" : "#168aa0";
+        button.addEventListener("click", () => { activeTab = button.dataset.tab; renderPanel(); });
+      }
       panel.querySelector("[data-prof-copy]")?.addEventListener("click", copyReport, { once: true });
       panel.querySelector("[data-prof-reset]")?.addEventListener("click", reset, { once: true });
     }
@@ -502,6 +567,8 @@
     }
 
     function reset() {
+      botHistory.length = 0;
+      botProgress.clear();
       metrics.clear();
       counters.clear();
       gauges.clear();
@@ -530,6 +597,7 @@
     }
 
     return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport, copyReport, renderFrame,
+      setBotSource: source => { botSource = typeof source === "function" ? source : () => []; },
       get enabled() { return enabled; } });
   }
 

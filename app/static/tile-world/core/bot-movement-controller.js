@@ -47,10 +47,27 @@
     const worldMap = worldMapApi.create({
       getTileWorld,
       getTileId,
-      radius: mapRadius
+      radius: mapRadius,
+      encoding: "display"
     });
 
     function getState() {
+      const tileWorld = getTileWorld();
+      const x = Number(actor.x);
+      const y = Number(actor.y);
+      if (!tileWorld || !Number.isFinite(x) || !Number.isFinite(y)) return { ready: false };
+      const tileX = Math.floor(x / tileSize);
+      const tileY = Math.floor(y / tileSize);
+      return {
+        ready: true,
+        actor: { x, y, tileX, tileY },
+        worldMap: actor.territorySnapshot?.worldMap || null
+      };
+    }
+
+    // This is the only bot API allowed to inspect the live map, and the worker
+    // calls it only while executing an explicit territory/cell scan.
+    function getScanObservation() {
       const tileWorld = getTileWorld();
       const x = Number(actor.x);
       const y = Number(actor.y);
@@ -76,6 +93,7 @@
       getActor: () => actor,
       getTileSize: () => tileSize,
       findPath,
+      blindNavigation: true,
       setDirection: (dx, dy) => {
         directionX = dx;
         directionY = dy;
@@ -178,7 +196,8 @@
             target: state.agentMovementTarget ? { ...state.agentMovementTarget } : null
           }
         };
-      }
+      },
+      getScanObservation
     });
   }
 

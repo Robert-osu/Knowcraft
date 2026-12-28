@@ -37,6 +37,7 @@
       movementPhase: 0,
       trailClock: 0
     };
+    let traversedPath = [];
     let directionX = 0;
     let directionY = 0;
     let controlRevision = 0;
@@ -131,8 +132,24 @@
       if (externalSignal?.aborted) abortController.abort();
       else externalSignal?.addEventListener("abort", abortFromExternal, { once: true });
       activeAbortController = abortController;
+      if (context.keepTraversedPath !== true) traversedPath = [];
+      const recordRouteHistory = context.route?.reverse !== true;
       const task = agentMovement.moveTo(args, {
         ...context,
+        onRouteStart: point => {
+          if (recordRouteHistory) {
+            const last = traversedPath[traversedPath.length - 1];
+            if (!last || last.x !== point.x || last.y !== point.y) traversedPath.push({ x: point.x, y: point.y });
+          }
+          context.onRouteStart?.(point);
+        },
+        onRouteStep: point => {
+          if (recordRouteHistory) {
+            const last = traversedPath[traversedPath.length - 1];
+            if (!last || last.x !== point.x || last.y !== point.y) traversedPath.push({ x: point.x, y: point.y });
+          }
+          context.onRouteStep?.(point);
+        },
         signal: abortController.signal,
         controlRevision: revision
       });
@@ -201,7 +218,10 @@
           }
         };
       },
-      getScanObservation
+      getScanObservation,
+      getReturnRoute: () => traversedPath.length
+        ? { path: traversedPath, reverse: true }
+        : null
     });
   }
 

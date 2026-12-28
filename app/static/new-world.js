@@ -1007,7 +1007,6 @@
     getControlRevision: () => worldAgent.getControlRevision(),
     getBots: () => botManager.listBots(),
     assignBotMove: (actorId, x, y) => worldAgent.submitTask("assign_bot_move", { actorId, x, y }),
-    cancelBotMovement: (actorId, reason) => botManager.cancelMovement(actorId, reason),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     saveLocation: name => worldAgent.saveLocation(name),
     moveTo: (x, y) => worldAgent.submitTask("move_to", { x, y }),

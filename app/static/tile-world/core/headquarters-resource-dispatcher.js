@@ -68,6 +68,12 @@
         reportedAt: null
       };
       taskAssignments.set(task.id, assignment);
+      while (taskAssignments.size > 512) {
+        const removableId = [...taskAssignments.entries()]
+          .find(([, item]) => item.status === "completed" || item.status === "error")?.[0];
+        if (!removableId) break;
+        taskAssignments.delete(removableId);
+      }
       onChange({ type: "assignment-created", baseId, assignment: cloneAssignment(assignment) });
       return assignment;
     }
@@ -567,6 +573,10 @@
       return true;
     }
 
+    function getAssignments() {
+      return [...taskAssignments.values()].map(cloneAssignment);
+    }
+
     function getStatus() {
       return {
         baseId,
@@ -597,6 +607,7 @@
       handle,
       dispatch: scheduleDispatch,
       getStatus,
+      getAssignments,
       destroy() {
         destroyed = true;
         knowledgeMap.clear();

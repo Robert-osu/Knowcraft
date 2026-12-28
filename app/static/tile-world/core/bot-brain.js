@@ -35,7 +35,7 @@
 
     function createReport(snapshot, details = {}) {
       const actor = snapshot.actor || {};
-      const map = snapshot.worldMap || {};
+      const map = details.scanSnapshot?.worldMap || snapshot.worldMap || {};
       const resources = [];
       const resourceKeys = new Set();
       const obstacles = [];
@@ -66,6 +66,7 @@
         map: { origin: map.origin || null, width: map.width || 0, height: map.height || 0, revision: map.revision ?? null },
         resources, obstacles,
         ...(navigationFailure ? { navigationFailure } : {}),
+        ...(details.scanResult ? { scanResult: details.scanResult } : {}),
         ...(details.taskResult ? { taskResult: details.taskResult } : {}) };
     }
 

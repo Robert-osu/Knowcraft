@@ -4,7 +4,7 @@
 
   function create(options = {}) {
     const baseRegistry = options.baseRegistry;
-    const controllerId = String(options.controllerId || "complex").trim();
+    const controllerId = String(options.controllerId || "").trim();
     if (!baseRegistry || typeof baseRegistry.canControl !== "function") {
       throw new Error("Base bot system requires BaseRegistry");
     }

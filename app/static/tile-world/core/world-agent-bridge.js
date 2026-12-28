@@ -14,11 +14,22 @@
     const stopWorldActions = typeof options.stopWorldActions === "function" ? options.stopWorldActions : () => {};
 
     let controlRevision = 0;
+    const gameEvents = namespace.GameEvents;
+    const worldId = String(options.worldId || "tile-world:20261216");
 
     const runtime = runtimeApi.create({
       maxQueueSize: 8,
       onStatusChange: status => {
         window.dispatchEvent(new CustomEvent("knowcraft:agent-status", { detail: status }));
+      },
+      onTaskEvent: event => {
+        gameEvents?.publish?.("agent.task." + event.type, {
+          taskId: event.taskId,
+          action: event.action,
+          worldId,
+          ...(event.reason ? { reason: event.reason } : {}),
+          ...(event.message ? { message: event.message } : {})
+        });
       }
     });
 
@@ -80,7 +91,6 @@
     });
 
 
-    const worldId = String(options.worldId || "tile-world:20261216");
     const locationsStorageKey = "knowcraft-agent-locations:" + encodeURIComponent(worldId);
 
     if (executeMoveTo) {
@@ -181,9 +191,9 @@
       });
     }
 
-    function cancel() {
+    function cancel(reason = "cancelled") {
       controlRevision += 1;
-      runtime.cancel();
+      runtime.cancel(reason);
       const revision = controlRevision;
       let shutdown;
       try {
@@ -205,11 +215,20 @@
       // agent tasks. A physical key must cancel autonomous work, but must not
       // invoke stopWorldActions when there is nothing autonomous to interrupt.
       if (!hadTask) return Promise.resolve(controlRevision);
-      const shutdown = cancel();
+      const queuedTasks = Number(status?.queuedTasks) || 0;
+      const action = status?.activeTask?.action || null;
+      const shutdown = cancel("player_input");
+      gameEvents?.publish?.("agent.task.interrupted", {
+        worldId,
+        taskId: Number.isInteger(taskId) ? taskId : null,
+        action,
+        queuedTasks,
+        input: detail && typeof detail === "object" && !Array.isArray(detail) ? detail : {}
+      });
       window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
         detail: {
           reason: "player_input", input: detail, task_id: taskId,
-          queued_tasks: Number(status?.queuedTasks) || 0, controlRevision
+          queued_tasks: queuedTasks, controlRevision
         }
       }));
       return shutdown;

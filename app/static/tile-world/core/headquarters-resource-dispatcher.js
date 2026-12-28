@@ -85,12 +85,12 @@
         observedAt,
         receivedAt: Number(report.receivedAt) || Date.now(),
         mapRevision: data.map.revision ?? null,
-        mapSnapshot: data.scanSnapshot?.worldMap && Array.isArray(data.scanSnapshot.worldMap.displayCells)
+        mapSnapshot: Array.isArray(data.map.displayCells)
           ? {
-              origin: { ...data.scanSnapshot.worldMap.origin },
-              width: data.scanSnapshot.worldMap.width,
-              height: data.scanSnapshot.worldMap.height,
-              cells: data.scanSnapshot.worldMap.displayCells.map(row => row.slice())
+              origin: { ...data.map.origin },
+              width: data.map.width,
+              height: data.map.height,
+              cells: data.map.displayCells.map(row => row.slice())
             }
           : null
       });

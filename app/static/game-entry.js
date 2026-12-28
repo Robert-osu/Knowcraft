@@ -32,10 +32,12 @@
     "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-145-action-buttons-module",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
+    "/static/tile-world/core/base-registry.js?v=base-registry-1",
+    "/static/tile-world/core/base-bot-system.js?v=base-bot-system-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-1",
     "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-2",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
-    "/static/tile-world/core/bot-manager.js?v=bot-manager-1",
+    "/static/tile-world/core/bot-manager.js?v=bot-manager-base-scope-1",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
@@ -65,14 +67,14 @@
     "/static/tile-world/core/agent-mining.js?v=break-event-completion-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-actor-events-1",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-bot-assignment-1",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-base-authorization-1",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=bot-assigned-task-3",
+    "/static/new-world.js?v=base-bot-system-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

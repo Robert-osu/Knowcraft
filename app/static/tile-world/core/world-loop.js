@@ -66,12 +66,19 @@
       const effectDelta = previousFrameTime
         ? Math.max(0, (timestamp - previousFrameTime) / 1000)
         : 0;
+      const profiler = window.KnowcraftWorldProfiler;
+      if (!document.hidden && effectDelta >= 0.15) profiler?.event?.("world-loop.frame-gap", {
+        gapMs: Math.round(effectDelta * 1000), expectedIntervalMs: Math.round(Number(getFrameIntervalMs()) || 0),
+        hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive())
+      });
       const delta = Math.min(effectDelta, 0.05);
       previousFrameTime = timestamp;
-      const profiler = window.KnowcraftWorldProfiler;
       profiler?.frame(timestamp);
+      const frameStartedAt = performance.now();
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
       else onFrame(delta, timestamp, effectDelta);
+      const frameDurationMs = performance.now() - frameStartedAt;
+      if (frameDurationMs >= 33) profiler?.event?.("world-loop.slow-frame", { durationMs: Math.round(frameDurationMs), deltaMs: Math.round(delta * 1000), effectDeltaMs: Math.round(effectDelta * 1000) });
       for (const listener of frameListeners) {
         try { listener(timestamp, delta, effectDelta); } catch (error) { console.error("[WorldLoop] Frame listener failed:", error); }
       }
@@ -89,11 +96,13 @@
       if (document.hidden) {
         hiddenAt = timestamp;
         profiler?.count("visibility.hidden");
+        profiler?.event?.("world-loop.visibility-hidden", { at: Math.round(timestamp), hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive()) });
       } else {
         const awayMs = hiddenAt ? timestamp - hiddenAt : 0;
         profiler?.count("visibility.returned");
         profiler?.record("visibility.away-duration", awayMs, { awayMs: Math.round(awayMs) });
         profiler?.gauge("visibility.last-away-ms", awayMs);
+        profiler?.event?.("world-loop.visibility-returned", { awayMs: Math.round(awayMs), hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive()), nextFrameIntervalMs: Math.round(Number(getFrameIntervalMs()) || 0) });
         hiddenAt = 0;
       }
       cancelScheduledTick();

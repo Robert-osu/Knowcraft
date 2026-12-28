@@ -10,6 +10,7 @@
     const assignTask = typeof options.assignTask === "function" ? options.assignTask : () => null;
     const getSurveyOrigin = typeof options.getSurveyOrigin === "function" ? options.getSurveyOrigin : () => null;
     const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function" ? options.getHeadquartersReturnPosition : () => null;
+    const getDispatchOrigin = typeof options.getDispatchOrigin === "function" ? options.getDispatchOrigin : getHeadquartersReturnPosition;
     const tileSize = Math.max(1, Number(options.tileSize) || 32);
     const pathfinder = namespace.AgentPathfinder;
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
@@ -136,9 +137,11 @@
 
     function findResourceRoutes(resource, map = buildKnowledgeSnapshot()) {
       const headquarters = getHeadquartersReturnPosition();
-      const start = headquarters;
+      const start = getDispatchOrigin();
       const target = resource?.collisionTile;
-      if (!map || !start || !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y) ||
+      if (!map || !start || !headquarters ||
+          !Number.isInteger(start.x) || !Number.isInteger(start.y) ||
+          !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y) ||
           !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
       const adjacent = [
         { x: target.x, y: target.y - 1 },
@@ -153,6 +156,7 @@
         const headquartersToResource = findKnownRoute(map, headquarters, point);
         if (!headquartersToResource) continue;
         candidates.push({
+          approachTile: { x: point.x, y: point.y },
           route: outbound.path.map(cell => ({ x: cell.x, y: cell.y })),
           returnRoute: headquartersToResource.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
           cost: outbound.cost + headquartersToResource.cost
@@ -350,10 +354,12 @@
 
     function nextUnscannedArea(map = buildKnowledgeSnapshot()) {
       const headquarters = getHeadquartersReturnPosition();
-      const start = headquarters;
+      const start = getDispatchOrigin();
       const origin = getSurveyOrigin();
-      if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y) ||
-          !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) return null;
+      if (!map || !start || !headquarters || !origin ||
+          !Number.isInteger(start.x) || !Number.isInteger(start.y) ||
+          !Number.isInteger(origin.x) || !Number.isInteger(origin.y) ||
+          !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) return null;
       const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
       const directions = [[0,-1],[1,0],[0,1],[-1,0]];
       const candidates = [];
@@ -473,6 +479,7 @@
               type: resource.type,
               tile: { ...resource.tile },
               collisionTile: { ...resource.collisionTile },
+              approachTile: { ...routes.approachTile },
               sourceId: resource.sourceId,
               observedAt: new Date(resource.observedAt).toISOString()
             }
@@ -486,6 +493,7 @@
             type: resource.type,
             tile: { ...resource.tile },
             collisionTile: { ...resource.collisionTile },
+            approachTile: { ...routes.approachTile },
             sourceId: resource.sourceId
           },
           route: routes.route,

@@ -373,6 +373,11 @@
           execute: task => {
             if (!manager) throw new Error("Bot manager is no longer available");
             return manager.executeTask(detail.sourceId, task, async acceptedTask => {
+              if (acceptedTask.action === "gather_resource") {
+                const worker = botResourceWorkers.get(detail.baseId);
+                if (!worker) throw new Error("Headquarters resource worker is unavailable");
+                return worker.execute(acceptedTask);
+              }
               if (acceptedTask.action !== "move_to") {
                 throw new Error("Unsupported bot command: " + acceptedTask.action);
               }

@@ -231,7 +231,6 @@
     }
   }
 
-  window.KnowcraftRegisterHeadquarters = registerHeadquarters;
   window.addEventListener("knowcraft:building-placed", event => {
     const detail = event.detail || {};
     if (detail.buildingId !== "headquarters" || !detail.group) return;
@@ -244,20 +243,61 @@
     baseRegistry.unregister(groupId);
     basesWithSpawnedBots.delete(groupId);
   });
-  window.KnowcraftBaseRegistry = baseRegistry;
-  window.KnowcraftBaseBotSystem = baseBotSystem;
-  const getPrimaryBotManager = () => baseBotSystem.getManager("starting_base");
+
+  // Keep manager and registry mutation APIs private to the world runtime.
+  // Public consumers receive snapshots and operations scoped to bases controlled
+  // by Комплекс; player-specific permissions will be supplied by a later access
+  // control layer rather than inferred from a shared "player" identity.
+  const canComplexControlBase = baseId => baseRegistry.canControl(baseId, "complex");
+  const getControlledSystem = baseId =>
+    canComplexControlBase(baseId) ? baseBotSystem.getSystem(baseId) : null;
+  const listControlledSystems = () =>
+    baseBotSystem.listSystems().filter(system => canComplexControlBase(system.base.id));
+  const listControlledBots = () => baseBotSystem.getBots({ controlledOnly: true });
+
+  function createBotForBase(baseId, config = {}) {
+    if (!canComplexControlBase(baseId)) return null;
+    const manager = baseBotSystem.getManager(baseId);
+    return manager ? manager.createBot(config) : null;
+  }
+
+  function getControlledBot(actorId) {
+    const found = baseBotSystem.findBot(actorId);
+    return found && canComplexControlBase(found.baseId) ? found.bot : null;
+  }
+
+  function moveControlledBot(actorId, x, y, context = {}) {
+    const found = baseBotSystem.findBot(actorId);
+    if (!found || !canComplexControlBase(found.baseId)) return false;
+    return baseBotSystem.moveTo(actorId, x, y, context);
+  }
+
+  function removeControlledBot(actorId) {
+    const found = baseBotSystem.findBot(actorId);
+    if (!found || !canComplexControlBase(found.baseId)) return false;
+    return found.manager.removeBot(actorId);
+  }
+
+  window.KnowcraftBaseRegistry = Object.freeze({
+    get: baseId => canComplexControlBase(baseId) ? baseRegistry.get(baseId) : null,
+    list: () => baseRegistry.list().filter(base => canComplexControlBase(base.id)),
+    canControl: baseId => canComplexControlBase(baseId)
+  });
+  window.KnowcraftBaseBotSystem = Object.freeze({
+    getSystem: getControlledSystem,
+    listSystems: listControlledSystems,
+    getBots: listControlledBots,
+    moveTo: moveControlledBot
+  });
   window.KnowcraftBots = Object.freeze({
-    get: baseId => baseBotSystem.getManager(baseId),
-    list: () => baseBotSystem.listSystems(),
-    createBot: config => getPrimaryBotManager()?.createBot(config) || null,
-    removeBot: actorId => {
-      const found = baseBotSystem.findBot(actorId);
-      if (!found || !baseRegistry.canControl(found.baseId, "complex")) return false;
-      return found.manager.removeBot(actorId);
-    },
-    getBot: actorId => baseBotSystem.findBot(actorId)?.bot || null,
-    listBots: () => baseBotSystem.getBots({ controlledOnly: true })
+    get: getControlledSystem,
+    list: listControlledSystems,
+    createBot: config => createBotForBase("starting_base", config),
+    createBotForBase,
+    moveTo: moveControlledBot,
+    removeBot: removeControlledBot,
+    getBot: getControlledBot,
+    listBots: listControlledBots
   });
   window.KnowcraftTileWorld.Bots = window.KnowcraftBots;
 
@@ -1119,7 +1159,7 @@
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
     getBots: () => baseBotSystem.getBots({ controlledOnly: true }),
-    getBaseSystems: () => baseBotSystem.listSystems(),
+    getBaseSystems: listControlledSystems,
     assignBotMove: (actorId, x, y) => worldAgent.submitTask("assign_bot_move", { actorId, x, y }),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     saveLocation: name => worldAgent.saveLocation(name),

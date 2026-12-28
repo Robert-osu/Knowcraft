@@ -124,6 +124,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       anchor: group.anchor,
       x: groupPlacement.x,
       y: groupPlacement.y,
+      ownerId: groupPlacement.ownerId ?? group.ownerId ?? null,
+      controllerId: groupPlacement.controllerId ?? group.controllerId ?? null,
+      controlMode: groupPlacement.controlMode ?? group.controlMode ?? "independent",
       members: Object.freeze(members)
     });
     groupInstances.push(groupInstance);
@@ -636,6 +639,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         anchor: group.anchor,
         x: group.x,
         y: group.y,
+        ownerId: group.ownerId,
+        controllerId: group.controllerId,
+        controlMode: group.controlMode,
         members: group.members.map(member => {
           const building = instances.find(item => item.groupId === group.id && item.definition.id === member.buildingId);
           return {
@@ -653,6 +659,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       anchor: group.anchor,
       x: group.x,
       y: group.y,
+      ownerId: group.ownerId,
+      controllerId: group.controllerId,
+      controlMode: group.controlMode,
       members: group.members.map(member => ({
         buildingId: member.buildingId,
         x: group.x + member.offset.x,

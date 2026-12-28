@@ -12,6 +12,7 @@
     const getMiningMode = typeof options.getMiningMode === "function" ? options.getMiningMode : () => "off";
     const isScanning = typeof options.isScanning === "function" ? options.isScanning : () => false;
     const stopWorldActions = typeof options.stopWorldActions === "function" ? options.stopWorldActions : () => {};
+    const resolveBotBaseId = typeof options.resolveBotBaseId === "function" ? options.resolveBotBaseId : () => null;
 
     let controlRevision = 0;
     const gameEvents = namespace.GameEvents;
@@ -28,6 +29,7 @@
           action: event.action,
           worldId,
           ...(event.actorId ? { actorId: event.actorId } : {}),
+          ...(event.baseId ? { baseId: event.baseId } : {}),
           ...(event.reason ? { reason: event.reason } : {}),
           ...(event.message ? { message: event.message } : {})
         });
@@ -91,12 +93,17 @@
         if (!/^bot-[a-z0-9][a-z0-9_-]{1,63}-[1-9][0-9]*$/.test(actorId)) {
           throw new TypeError("assign_bot_move requires a valid bot actorId");
         }
+        const resolvedBaseId = resolveBotBaseId(actorId);
+        if (!resolvedBaseId || context.baseId !== resolvedBaseId || args.baseId !== resolvedBaseId) {
+          throw new Error("Bot task baseId does not match the registered actor");
+        }
         if (!Number.isInteger(args.x) || !Number.isInteger(args.y)) {
           throw new TypeError("assign_bot_move requires integer tile coordinates x and y");
         }
         return executeBotMove(actorId, { x: args.x, y: args.y }, {
           ...context,
           actorId,
+          baseId: resolvedBaseId,
           controlRevision: args.__controlRevision
         });
       });
@@ -197,8 +204,20 @@
       };
     }
 
-    function submitTask(action, args) {
-      return runtime.submit(action, { ...args, __controlRevision: controlRevision });
+    function submitTask(action, args = {}) {
+      const taskArgs = { ...args };
+      if (action === "assign_bot_move") {
+        const actorId = String(taskArgs.actorId || "").trim();
+        const baseId = resolveBotBaseId(actorId);
+        if (!baseId) throw new Error("Cannot assign a task to an unknown or uncontrolled bot");
+        if (taskArgs.baseId !== undefined && taskArgs.baseId !== baseId) {
+          throw new Error("Requested baseId does not match the registered bot");
+        }
+        taskArgs.baseId = baseId;
+      } else if (taskArgs.baseId !== undefined) {
+        throw new Error("baseId can only be assigned from a registered bot actor");
+      }
+      return runtime.submit(action, { ...taskArgs, __controlRevision: controlRevision });
     }
 
     function saveLocation(name) {
@@ -248,6 +267,7 @@
         source: "player-input",
         taskId: Number.isInteger(taskId) ? taskId : null,
         action,
+        ...(status?.activeTask?.baseId ? { baseId: status.activeTask.baseId } : {}),
         queuedTasks,
         input: detail && typeof detail === "object" && !Array.isArray(detail) ? detail : {}
       });

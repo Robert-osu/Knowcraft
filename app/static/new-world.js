@@ -190,6 +190,12 @@
     return baseCoordinationCenters.get(id) || null;
   }
 
+  function getTerminalReportPosition(baseId) {
+    const point = buildingSystem?.getInteractionPoints?.("terminal", String(baseId || "").trim())?.[0];
+    return point && Number.isInteger(point.x) && Number.isInteger(point.y)
+      ? { x: point.x, y: point.y } : null;
+  }
+
   function connectBaseInformationSource(baseId, config = {}) {
     const center = getBaseCoordinationCenter(baseId);
     if (!center) throw new Error("No coordination center is registered for base: " + baseId);
@@ -273,6 +279,7 @@
           };
         })(),
         communicationRadiusTiles: group.communicationRadiusTiles,
+        reportPosition: getTerminalReportPosition(baseId),
         onChange: detail => {
           const eventDetail = { baseId, ...detail };
           window.dispatchEvent(new CustomEvent("knowcraft:base-coordination-changed", { detail: eventDetail }));
@@ -316,6 +323,7 @@
         manager,
         communicationCenter: center,
         getHeadquartersReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
+        getTerminalReportPosition: () => getTerminalReportPosition(baseId),
         scanRadius: 16,
         tileSize: TILE_SIZE,
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),

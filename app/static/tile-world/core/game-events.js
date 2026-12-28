@@ -10,6 +10,14 @@
       isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt),
     "mining.resource.depleted": data => isRecord(data) && isNonEmptyString(data.eventId) &&
       isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt),
+    "player.input.received": data => isRecord(data) && isNonEmptyString(data.worldSessionId) &&
+      ["movement", "mining", "scan", "interaction"].includes(data.type) && isNonEmptyString(data.code),
+    "scan.started": data => isRecord(data) && isNonEmptyString(data.worldSessionId) &&
+      Number.isInteger(data.tileX) && Number.isInteger(data.tileY),
+    "scan.stopped": data => isRecord(data) && isNonEmptyString(data.worldSessionId) &&
+      isNonEmptyString(data.reason),
+    "scan.completed": data => isRecord(data) && isNonEmptyString(data.worldSessionId) &&
+      isRecord(data.target) && Number.isInteger(data.target.tileX) && Number.isInteger(data.target.tileY),
     "agent.task.started": data => isAgentTask(data),
     "agent.task.completed": data => isAgentTask(data),
     "agent.task.failed": data => isAgentTask(data) && isNonEmptyString(data.message),

@@ -35,6 +35,25 @@
       context.restore();
     }
 
+    function drawTerritoryScan(context, width, height, state) {
+      if (!state.territoryScanActive) return;
+      const x = width / 2, y = Math.max(42, height * 0.16);
+      context.save();
+      context.fillStyle = "rgba(15, 20, 24, 0.88)";
+      context.beginPath();
+      context.arc(x, y, 25, 0, Math.PI * 2);
+      context.fill();
+      drawMiningProgressRing(context, x, y, state.territoryScanProgress);
+      context.fillStyle = "#59e5ff";
+      context.font = "600 17px Roboto, Arial, sans-serif";
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.fillText("T", x, y);
+      context.font = "600 9px Roboto, Arial, sans-serif";
+      context.fillText("СКАНИРОВАНИЕ ТЕРРИТОРИИ", x, y + 37);
+      context.restore();
+    }
+
     function drawInteractionPrompt(context, width, height, state) {
       if (!state.interactionPrompt) return;
       const text = state.interactionPrompt.prompt;
@@ -212,6 +231,7 @@
       drawProfilerCopy(context, width, height, state);
       drawInteractionPrompt(context, width, height, state);
       drawMiningStatus(context, width, height, state);
+      drawTerritoryScan(context, width, height, state);
     }
 
     return Object.freeze({ render, hitTestProfilerCopy });

@@ -1246,20 +1246,27 @@
       if (miningState.mode !== "off" || scanState.held || pressedKeys.size > 0 || settling || collisionReturn) {
         throw new Error("Player is not stationary and available for territory scanning");
       }
+      const scanCell = {
+        x: Math.floor(player.x / TILE_SIZE),
+        y: Math.floor(player.y / TILE_SIZE)
+      };
       const result = await territoryScanner.scan({
         actor: player,
+        scanCell,
         radius: 16,
         behaviorId: "player_territory_reconnaissance",
-        sectorId: "player:" + Math.floor(player.x / TILE_SIZE) + "," + Math.floor(player.y / TILE_SIZE),
-        getObservation: () => {
-          const tileX = Math.floor(player.x / TILE_SIZE);
-          const tileY = Math.floor(player.y / TILE_SIZE);
-          return {
-            ready: Boolean(tileWorld?.map),
-            actor: { tileX, tileY },
-            worldMap: territoryWorldMap.getSnapshot(tileX, tileY)
-          };
-        },
+        sectorId: "player:" + scanCell.x + "," + scanCell.y,
+        getObservation: () => ({
+          ready: Boolean(tileWorld?.map),
+          actor: {
+            tileX: Math.floor(player.x / TILE_SIZE),
+            tileY: Math.floor(player.y / TILE_SIZE)
+          },
+          worldMap: territoryWorldMap.getSnapshot(
+            Math.floor(player.x / TILE_SIZE),
+            Math.floor(player.y / TILE_SIZE)
+          )
+        }),
         onProgress: progress => {
           territoryScanState.progress = progress;
         }

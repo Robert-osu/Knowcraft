@@ -194,10 +194,27 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   const imageReadyPromises = [];
   const lighting = globalThis?.KnowcraftTileWorld?.Lighting || null;
   const profiler = globalThis?.KnowcraftWorldProfiler || null;
+  const assetDiagnostics = {
+    preparations: 0, prepareMs: 0, prepareMaxMs: 0,
+    frameMetricsBuilds: 0, frameMetricsBuildMs: 0, frameMetricsHits: 0, frameMetricsMisses: 0,
+    shadowMaskBuilds: 0, shadowMaskBuildMs: 0, shadowMaskHits: 0, shadowMaskMisses: 0,
+    shadowBitmapBuilds: 0, shadowBitmapBuildMs: 0, shadowBitmapHits: 0, shadowBitmapMisses: 0
+  };
+  function getAssetDiagnostics() {
+    return { ...assetDiagnostics, shadowMasks: shadowMasks.size,
+      shadowBitmaps: buildingShadowBitmaps.size, frameMetrics: spriteFrameMetrics.size };
+  }
+  function publishAssetDiagnostics() {
+    if (profiler?.enabled) profiler.gauge(
+      "render.building-assets", assetDiagnostics.prepareMs, getAssetDiagnostics()
+    );
+  }
 
   function getShadowMask(id, image, frame) {
     const frameKey = id + ":" + frame.sy;
-    if (shadowMasks.has(frameKey)) return shadowMasks.get(frameKey);
+    if (shadowMasks.has(frameKey)) { assetDiagnostics.shadowMaskHits += 1; return shadowMasks.get(frameKey); }
+    assetDiagnostics.shadowMaskMisses += 1;
+    const buildStartedAt = performance.now();
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.ceil(frame.sw));
     canvas.height = Math.max(1, Math.ceil(frame.sh));
@@ -218,6 +235,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       maskContext.clearRect(0, canvas.height * (1 - cropBottom), canvas.width, canvas.height * cropBottom);
     }
     shadowMasks.set(frameKey, canvas);
+    assetDiagnostics.shadowMaskBuilds += 1;
+    assetDiagnostics.shadowMaskBuildMs += performance.now() - buildStartedAt;
     return canvas;
   }
 
@@ -237,12 +256,14 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     ].join(":");
     const cached = buildingShadowBitmaps.get(cacheKey);
     if (cached?.canvas?.width > 0 && cached.canvas.height > 0) {
+      assetDiagnostics.shadowBitmapHits += 1;
       cached.lastUsed = typeof performance !== "undefined" ? performance.now() : Date.now();
       if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
       return cached;
     }
+    assetDiagnostics.shadowBitmapMisses += 1;
     if (!allowBuild) return null;
-    const buildStartedAt = profiler?.enabled ? performance.now() : 0;
+    const buildStartedAt = performance.now();
 
     // Bake the directional transform and blur once per sprite frame/light direction.
     // The live render path then performs only one drawImage per building shadow.
@@ -283,14 +304,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       }
     }
     buildingShadowBitmaps.set(cacheKey, entry);
-    if (profiler?.enabled) {
-      profiler.record("render.building-shadow-cache-build",
-        performance.now() - buildStartedAt, {
-          buildingId: building.definition.id,
-          pixels: pixelWidth * pixelHeight
-        });
-      profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
-    }
+    assetDiagnostics.shadowBitmapBuilds += 1;
+    assetDiagnostics.shadowBitmapBuildMs += performance.now() - buildStartedAt;
+    if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
     return entry;
   }
 
@@ -324,7 +340,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   function prepareSpriteFrameMetrics(building, image, frameIndex, frameHeight) {
     const key = building.definition.id + ":" + frameIndex;
-    if (spriteFrameMetrics.has(key)) return spriteFrameMetrics.get(key);
+    if (spriteFrameMetrics.has(key)) { assetDiagnostics.frameMetricsHits += 1; return spriteFrameMetrics.get(key); }
+    assetDiagnostics.frameMetricsMisses += 1;
+    const buildStartedAt = performance.now();
     const canvas = document.createElement("canvas");
     canvas.width = image.naturalWidth;
     canvas.height = Math.ceil(frameHeight);
@@ -349,6 +367,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       metrics = { bottomRatio: bottom < 0 ? 1 : (bottom + 1) / canvas.height };
     }
     spriteFrameMetrics.set(key, metrics);
+    assetDiagnostics.frameMetricsBuilds += 1;
+    assetDiagnostics.frameMetricsBuildMs += performance.now() - buildStartedAt;
     return metrics;
   }
 
@@ -373,6 +393,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   function prepareBuildingAssets(definition, image) {
+    const prepareStartedAt = performance.now();
     const building = instances.find(item => item.definition.id === definition.id);
     const frameCount = Math.max(1, Math.floor(Number(definition.animation?.frames) || 1));
     const frameHeight = image.naturalHeight / frameCount;
@@ -397,6 +418,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         getBuildingShadowBitmap(building, mask, width, height, frame, direction);
       }
     }
+    const prepareDuration = performance.now() - prepareStartedAt;
+    assetDiagnostics.preparations += 1;
+    assetDiagnostics.prepareMs += prepareDuration;
+    assetDiagnostics.prepareMaxMs = Math.max(assetDiagnostics.prepareMaxMs, prepareDuration);
   }
   function drawBuildingSprite(context, image, building, x, y, w, h, frame) {
     const currentFrame = frame || getSpriteFrame(building, image);
@@ -686,6 +711,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   function getRenderCommands(options = {}) {
+    publishAssetDiagnostics();
     const { worldX = 0, worldY = 0, width = Infinity, height = Infinity } = options;
     const commands = [];
     for (const b of instances) {
@@ -776,6 +802,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   function draw(context, options) {
+    publishAssetDiagnostics();
     const { worldX, worldY, width, height, front } = options;
     for (const b of instances) {
       const d = b.definition, image = images.get(d.id);
@@ -840,6 +867,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   return Object.freeze({
     ready: Promise.all(imageReadyPromises),
+    getDiagnostics: getAssetDiagnostics,
     hasAnimation: () => instances.some(({ definition }) =>
       Math.max(1, Math.floor(Number(definition.animation?.frames) || 1)) > 1
     ),

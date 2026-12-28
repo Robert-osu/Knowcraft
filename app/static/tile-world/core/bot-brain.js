@@ -13,6 +13,7 @@
         typeof communicationCenter.advanceCommunication !== "function") throw new Error("BotBrain requires a headquarters communication channel");
 
     let destroyed = false;
+    let lastCommunicationUpdateAt = performance.now();
     let communicationStatus = { active: false, connected: false, progress: 0 };
 
     function createReport(snapshot) {
@@ -52,8 +53,11 @@
       if (destroyed) return;
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.actor) return;
+      const now = performance.now();
+      const elapsedMs = Math.max(0, now - lastCommunicationUpdateAt);
+      lastCommunicationUpdateAt = now;
       communicationStatus = communicationCenter.advanceCommunication(
-        id, { x: snapshot.actor.tileX, y: snapshot.actor.tileY }, timing.deltaMs
+        id, { x: snapshot.actor.tileX, y: snapshot.actor.tileY }, elapsedMs
       );
     }
 

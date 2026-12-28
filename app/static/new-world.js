@@ -1026,7 +1026,8 @@
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
-    getBots: () => baseBotSystem.getBots({ controlledOnly: true }),\n    getBaseSystems: () => baseBotSystem.listSystems(),
+    getBots: () => baseBotSystem.getBots({ controlledOnly: true }),
+    getBaseSystems: () => baseBotSystem.listSystems(),
     assignBotMove: (actorId, x, y) => worldAgent.submitTask("assign_bot_move", { actorId, x, y }),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     saveLocation: name => worldAgent.saveLocation(name),

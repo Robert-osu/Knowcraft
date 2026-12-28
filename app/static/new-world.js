@@ -165,21 +165,13 @@
   });
   window.KnowcraftGameCharacters = characterRegistry;
 
-  const baseId = "starting_base";
   const baseRegistryApi = window.KnowcraftTileWorld?.BaseRegistry;
   const baseBotSystemApi = window.KnowcraftTileWorld?.BaseBotSystem;
-  if (!baseRegistryApi || !baseBotSystemApi) throw new Error("Base management modules must load before the game renderer");
-  const baseRegistry = baseRegistryApi.create();
-  baseRegistry.register({
-    id: baseId,
-    headquartersId: "headquarters",
-    ownerId: "player",
-    controllerId: "complex",
-    controlMode: "delegated"
-  });
-
   const botManagerApi = window.KnowcraftTileWorld?.BotManager;
-  if (!botManagerApi) throw new Error("Bot manager module must load before the game renderer");
+  if (!baseRegistryApi || !baseBotSystemApi || !botManagerApi) {
+    throw new Error("Base management modules must load before the game renderer");
+  }
+  const baseRegistry = baseRegistryApi.create();
   const baseBotSystem = baseBotSystemApi.create({
     baseRegistry,
     controllerId: "complex",
@@ -193,11 +185,46 @@
       }
     })
   });
-  const botManager = baseBotSystem.createForBase(baseId);
+
+  function registerHeadquarters(group) {
+    const baseId = String(group?.id || "").trim();
+    if (!baseId || !Array.isArray(group?.members) ||
+      !group.members.some(member => member.buildingId === "headquarters")) {
+      throw new TypeError("A base requires a building group containing a headquarters");
+    }
+    if (!baseRegistry.get(baseId)) {
+      const isPlayerBase = baseId === "starting_base";
+      baseRegistry.register({
+        id: baseId,
+        headquartersId: "headquarters",
+        ownerId: isPlayerBase ? "player" : null,
+        controllerId: isPlayerBase ? "complex" : null,
+        controlMode: isPlayerBase ? "delegated" : "independent",
+        metadata: { groupId: baseId, headquartersX: group.x, headquartersY: group.y }
+      });
+    }
+    return baseBotSystem.createForBase(baseId);
+  }
+
+  function spawnBaseBot({ baseId, headquartersGroupId }) {
+    const manager = baseBotSystem.getManager(baseId);
+    if (!manager) return null;
+    const point = spawnService.findAvailableSpawnPoint("headquarters", headquartersGroupId);
+    if (!point) return null;
+    return manager.createBot({
+      x: (point.x + 0.5) * TILE_SIZE,
+      y: (point.y + 0.5) * TILE_SIZE
+    });
+  }
+
+  window.KnowcraftRegisterHeadquarters = registerHeadquarters;
   window.KnowcraftBaseRegistry = baseRegistry;
   window.KnowcraftBaseBotSystem = baseBotSystem;
-  window.KnowcraftBots = botManager;
-  window.KnowcraftTileWorld.Bots = botManager;
+  window.KnowcraftBots = Object.freeze({
+    get: baseId => baseBotSystem.getManager(baseId),
+    list: () => baseBotSystem.listSystems()
+  });
+  window.KnowcraftTileWorld.Bots = window.KnowcraftBots;
 
   function setPlayerSprite(spritePath, spriteSize = TILE_SIZE) {
     if (typeof spritePath !== "string" || !spritePath.startsWith("/static/worlds/2d/characters/")) {
@@ -601,7 +628,8 @@
     getPlayerSpriteImage: () => explorerImage,
     getTileIdAt: tileIdFor,
     findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint,
-    createBot: config => botManager.createBot(config),
+    onHeadquartersDiscovered: registerHeadquarters,
+    spawnBaseBot,
     resetPlayerFacing: () => {
       player.facingAngle = 0;
       savedFacingAngle = 0;

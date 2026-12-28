@@ -134,7 +134,10 @@
         lifecycleListeners.push(() => target?.removeEventListener?.(name, handler));
       };
       const pageState = () => ({ hidden: Boolean(root.document?.hidden), visibility: root.document?.visibilityState || "unknown", focused: root.document?.hasFocus?.() ?? null });
-      listen(root.document, "visibilitychange", () => event("visibilitychange", pageState()));
+      listen(root.document, "visibilitychange", () => {
+        heartbeatAt = now();
+        event("visibilitychange", pageState());
+      });
       listen(root, "focus", () => event("window.focus", pageState()));
       listen(root, "blur", () => event("window.blur", pageState()));
       listen(root, "pageshow", e => event("window.pageshow", { ...pageState(), persisted: Boolean(e.persisted) }));
@@ -523,7 +526,7 @@
         "Long tasks за окно: " + snapshot.longTasks,
         "Последние измерения: " + snapshot.rows.filter(row => row.calls).slice(0, 8)
           .map(row => row.name + "=" + format(row.maxMs) + "ms max/" + row.calls + "x").join(" · "));
-      return lines.join("\\n");
+      return lines.join("\n");
     }
 
     async function copyReport() {

@@ -259,6 +259,7 @@
       registerExecutor,
       assignTask,
       beginReportTransfer,
+      canCommunicate: isInRange,
       advanceCommunication,
       getCommunicationStatus,
       getReports,

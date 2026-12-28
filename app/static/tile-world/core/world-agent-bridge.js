@@ -21,7 +21,6 @@
       maxQueueSize: 8,
       onStatusChange: status => {
         gameEvents?.publish?.("agent.status.changed", { worldId, status });
-        window.dispatchEvent(new CustomEvent("knowcraft:agent-status", { detail: status }));
       },
       onTaskEvent: event => {
         gameEvents?.publish?.("agent.task." + event.type, {

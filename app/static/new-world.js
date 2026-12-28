@@ -757,7 +757,7 @@
 
     // The first base bot uses the same allocator, so it takes the other free
     // headquarters spawn tile instead of appearing beside the player.
-    const initialBotSpawn = findAvailableBuildingSpawnPoint("headquarters");
+    const initialBotSpawn = spawnService.findAvailableSpawnPoint("headquarters");
     if (initialBotSpawn) {
       botManager.createBot({
         x: (initialBotSpawn.x + 0.5) * TILE_SIZE,

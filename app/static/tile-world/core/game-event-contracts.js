@@ -13,7 +13,8 @@
 
   function isAgentTask(data) {
     return isRecord(data) && Number.isInteger(data.taskId) && data.taskId > 0 &&
-      isNonEmptyString(data.action) && isNonEmptyString(data.worldId);
+      isNonEmptyString(data.action) && isNonEmptyString(data.worldId) &&
+      (data.actorId === undefined || isNonEmptyString(data.actorId));
   }
 
   // Domain payload contracts live separately from event transport. Consumers

@@ -109,7 +109,7 @@
     ["response-argumentation-analysis", "engine/response-argumentation-analysis.js?v=response-argumentation-analysis-1", "response"],
     ["response-planner", "engine/response-planner.js?v=response-planner-18-no-evidence-admission", "response"],
     ["dialogue-knowledge", "engine/dialogue-knowledge.js?v=dialogue-knowledge-6-append-only-semantic-revisions", "dialogue"],
-    ["command-executor", "engine/command-executor.js?v=command-executor-domain-events-2", "execution"],
+    ["command-executor", "engine/command-executor.js?v=command-executor-domain-events-3", "execution"],
     ["tts-client", "engine/tts-client.js?v=server-tts-dialogue-event-correlation-12-monotonic-timing", "speech"],
     ["assistant-action-bindings", "assistant-action-bindings.js?v=player-interruption-ack-1", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],

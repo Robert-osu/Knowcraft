@@ -182,6 +182,11 @@
       let lastPositionKey = "";
       let stoppingTile = null;
       let blockedReplans = 0;
+      let suppliedRoute = context.route || null;
+      if (suppliedRoute !== null && (!Array.isArray(suppliedRoute.path) || suppliedRoute.path.length < 2 ||
+          suppliedRoute.path.some(point => !Number.isInteger(point?.x) || !Number.isInteger(point?.y)))) {
+        throw new TypeError("Transferred route must contain at least two integer tile coordinates");
+      }
       const maxSegments = 512;
       const tileSize = Number(getTileSize()) || 32;
       const safeStopMovement = () => {
@@ -286,7 +291,17 @@
           lastPositionKey = positionKey;
 
           const map = state.worldMap;
-          let route = findPath(map, start, { x: args.x, y: args.y });
+          let route;
+          if (segments === 0 && suppliedRoute) {
+            if (suppliedRoute.path[0].x !== start.x || suppliedRoute.path[0].y !== start.y) {
+              throw new Error("Transferred route does not start at the bot current tile");
+            }
+            route = { found: true, path: suppliedRoute.path.map(point => ({ x: point.x, y: point.y })), cost: suppliedRoute.cost ?? null };
+            suppliedRoute = null;
+            trace("transferred-route-accepted", { steps: route.path.length - 1, endpoint: route.path[route.path.length - 1] });
+          } else {
+            route = findPath(map, start, { x: args.x, y: args.y });
+          }
           if (!route.found && route.reason === "goal-blocked") {
             const adjacentGoals = [
               { x: args.x, y: args.y - 1 },

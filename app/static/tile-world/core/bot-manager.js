@@ -124,7 +124,7 @@
             }
           }
         );
-        const report = entry.brain.requestReport({
+        const report = context.deferNavigationReport ? null : entry.brain.requestReport({
           kind: "route-blocked",
           observedAt: new Date().toISOString(),
           destination: { x, y },

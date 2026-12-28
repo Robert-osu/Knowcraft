@@ -18,7 +18,9 @@
     const getState = typeof options.getState === "function" ? options.getState : () => null;
     const getControlRevision = typeof options.getControlRevision === "function"
       ? options.getControlRevision : () => 0;
-    const getPlayer = typeof options.getPlayer === "function" ? options.getPlayer : () => null;
+    const getActor = typeof options.getActor === "function"
+      ? options.getActor
+      : (typeof options.getPlayer === "function" ? options.getPlayer : () => null);
     const getTileSize = typeof options.getTileSize === "function" ? options.getTileSize : () => 32;
     const findPath = typeof options.findPath === "function" ? options.findPath : () => ({ found: false });
     const setDirection = typeof options.setDirection === "function" ? options.setDirection : () => {};
@@ -84,7 +86,7 @@
             if (settled || document.hidden) return;
             trace("movement-simulation-timeout", {
               target: { x: targetX, y: targetY },
-              position: (() => { const p = getPlayer(); return p ? { x: p.x, y: p.y } : null; })(),
+              position: (() => { const p = getActor(); return p ? { x: p.x, y: p.y } : null; })(),
               elapsedMs: Math.round(performance.now() - startedAt),
               documentHidden: document.hidden
             });
@@ -108,15 +110,15 @@
           if (settled || document.hidden) return;
           try { assertActive(signal, expectedRevision); }
           catch (error) { finish(error); return; }
-          const player = getPlayer();
-          if (!player || !Number.isFinite(player.x) || !Number.isFinite(player.y)) {
-            finish(new Error("Player state became unavailable during agent movement"));
+          const actor = getActor();
+          if (!actor || !Number.isFinite(actor.x) || !Number.isFinite(actor.y)) {
+            finish(new Error("Actor state became unavailable during agent movement"));
             return;
           }
-          const distance = Math.hypot(player.x - targetX, player.y - targetY);
+          const distance = Math.hypot(actor.x - targetX, actor.y - targetY);
           if (distance <= 0.75) {
-            player.x = targetX;
-            player.y = targetY;
+            actor.x = targetX;
+            actor.y = targetY;
             finish();
             return;
           }
@@ -125,7 +127,7 @@
           if (timestamp - startedAt >= 15000) {
             trace("movement-step-timeout", {
               target: { x: targetX, y: targetY },
-              position: { x: player.x, y: player.y },
+              position: { x: actor.x, y: actor.y },
               distance: Number(distance.toFixed(2)),
               noProgressMs: Math.round(timestamp - lastProgressAt),
               elapsedMs: Math.round(timestamp - startedAt),
@@ -204,24 +206,24 @@
       }
 
       async function followRoute(route, start) {
-        let currentPlayer = getPlayer();
+        let currentActor = getActor();
         const initialCenterX = start.x * tileSize + tileSize / 2;
         const initialCenterY = start.y * tileSize + tileSize / 2;
 
-        if (Math.abs(currentPlayer.x - initialCenterX) > 1.25) {
-          setMovementTarget(initialCenterX, currentPlayer.y);
-          setDirection(Math.sign(initialCenterX - currentPlayer.x), 0);
+        if (Math.abs(currentActor.x - initialCenterX) > 1.25) {
+          setMovementTarget(initialCenterX, currentActor.y);
+          setDirection(Math.sign(initialCenterX - currentActor.x), 0);
           startMovementLoop();
-          try { await waitForPosition(initialCenterX, currentPlayer.y, signal, expectedRevision); }
+          try { await waitForPosition(initialCenterX, currentActor.y, signal, expectedRevision); }
           finally { setMovementTarget(null); }
           safeStopMovement();
         }
-        currentPlayer = getPlayer();
-        if (Math.abs(currentPlayer.y - initialCenterY) > 1.25) {
-          setMovementTarget(currentPlayer.x, initialCenterY);
-          setDirection(0, Math.sign(initialCenterY - currentPlayer.y));
+        currentActor = getActor();
+        if (Math.abs(currentActor.y - initialCenterY) > 1.25) {
+          setMovementTarget(currentActor.x, initialCenterY);
+          setDirection(0, Math.sign(initialCenterY - currentActor.y));
           startMovementLoop();
-          try { await waitForPosition(currentPlayer.x, initialCenterY, signal, expectedRevision); }
+          try { await waitForPosition(currentActor.x, initialCenterY, signal, expectedRevision); }
           finally { setMovementTarget(null); }
           safeStopMovement();
         }
@@ -258,7 +260,7 @@
           assertActive(signal, expectedRevision);
           const state = getState();
           if (!state?.ready) throw new Error("World state is not ready");
-          const start = { x: state.player.tileX, y: state.player.tileY };
+          const start = { x: (state.actor || state.player).tileX, y: (state.actor || state.player).tileY };
           if ((start.x === args.x && start.y === args.y)
             || (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y)) {
             trace("movement-destination-reached", {
@@ -349,7 +351,7 @@
             // A blocked first step may leave the player on the same tile.
             trace("route-replanned", {
               reason: error?.message || String(error),
-              position: getState()?.player ? { x: getState().player.tileX, y: getState().player.tileY } : null,
+              position: ((getState()?.actor || getState()?.player) ? { x: (getState().actor || getState().player).tileX, y: (getState().actor || getState().player).tileY } : null),
               replan: blockedReplans
             });
             lastPositionKey = "";

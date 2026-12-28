@@ -646,6 +646,7 @@
   const SCAN_DURATION = window.KnowcraftTileWorld?.WorldSkills?.getOperationDurationSeconds("scan_cell");
   if (!Number.isFinite(SCAN_DURATION) || SCAN_DURATION <= 0) throw new Error("World scan skill timing must load before the game renderer");
   const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };
+  const territoryScanState = { active: false, progress: 0, lastResult: null, error: null };
 
   function isActive() {
     if (IS_STANDALONE_GAME) return true;
@@ -1215,6 +1216,63 @@
     }
   }
 
+  const territoryWorldMapApi = window.KnowcraftTileWorld?.AgentWorldMap;
+  const territoryScanApi = window.KnowcraftTileWorld?.WorldTerritoryScan;
+  if (!territoryWorldMapApi || !territoryScanApi) {
+    throw new Error("Territory scan dependencies must load before the game renderer");
+  }
+  const territoryWorldMap = territoryWorldMapApi.create({
+    getTileWorld: () => tileWorld,
+    getTileId: tileIdFor,
+    radius: 16
+  });
+  const territoryScanner = territoryScanApi.create({
+    subscribeFrame: listener => worldLoop.subscribeFrame(listener),
+    startMovementLoop: () => startMovementLoop()
+  });
+
+  async function scanPlayerTerritory() {
+    if (territoryScanState.active || miningState.mode !== "off" || pressedKeys.size > 0 ||
+        settling || collisionReturn || !tileWorld?.map) return false;
+    territoryScanState.active = true;
+    territoryScanState.progress = 0;
+    territoryScanState.error = null;
+    pressedKeys.clear();
+    settling = false;
+    collisionReturn = null;
+    collisionBlockedDirection = null;
+    try {
+      const result = await territoryScanner.scan({
+        actor: player,
+        radius: 16,
+        behaviorId: "player_territory_reconnaissance",
+        sectorId: "player",
+        getObservation: () => {
+          const tileX = Math.floor(player.x / TILE_SIZE);
+          const tileY = Math.floor(player.y / TILE_SIZE);
+          return {
+            ready: Boolean(tileWorld?.map),
+            actor: { tileX, tileY },
+            worldMap: territoryWorldMap.getSnapshot(tileX, tileY)
+          };
+        },
+        onProgress: progress => {
+          territoryScanState.progress = progress;
+        }
+      });
+      territoryScanState.lastResult = result.scanResult;
+      return true;
+    } catch (error) {
+      territoryScanState.error = String(error?.message || error);
+      console.warn("[2D world] Player territory scan failed:", error);
+      return false;
+    } finally {
+      territoryScanState.active = false;
+      territoryScanState.progress = 0;
+      resize();
+    }
+  }
+
   const worldInput = window.KnowcraftTileWorld?.WorldInput?.create({
     playerController,
     worldSessionId: WORLD_SESSION_ID,
@@ -1233,6 +1291,8 @@
     toggleMiningMode: () => playerActionCoordinator.requestMiningToggle(),
     onScanStart: () => playerActionCoordinator.requestScanStart(),
     onScanEnd: () => playerActionCoordinator.requestScanEnd(),
+    onTerritoryScanStart: () => { void scanPlayerTerritory(); },
+    isTerritoryScanning: () => territoryScanState.active,
     getInteraction: () => {
       const tileX = Math.floor(player.x / TILE_SIZE);
       const tileY = Math.floor(player.y / TILE_SIZE);

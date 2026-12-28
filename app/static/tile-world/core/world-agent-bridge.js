@@ -267,6 +267,7 @@
         source: "player-input",
         taskId: Number.isInteger(taskId) ? taskId : null,
         action,
+        ...(status?.activeTask?.actorId ? { actorId: status.activeTask.actorId } : {}),
         ...(status?.activeTask?.baseId ? { baseId: status.activeTask.baseId } : {}),
         queuedTasks,
         input: detail && typeof detail === "object" && !Array.isArray(detail) ? detail : {}

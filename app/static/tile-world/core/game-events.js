@@ -3,6 +3,12 @@
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
   const listeners = new Map();
   const EVENT_VERSION = 1;
+  // Only durable world observations are replayable. Commands and transient
+  // control events must never be delivered after their original moment.
+  const REPLAYABLE_EVENTS = new Set(["mining.hit.observed", "scan.completed"]);
+  const REPLAY_LIMIT_PER_EVENT = 64;
+  const REPLAY_TTL_MS = 10 * 60 * 1000;
+  const eventHistory = new Map();
   const contracts = Object.freeze({
     "mining.strike.requested": data => isRecord(data),
     "mining.strike.resolved": data => isRecord(data) && isRecord(data.diagnostic),
@@ -39,13 +45,28 @@
   function isNonEmptyString(value) {
     return typeof value === "string" && value.trim().length > 0;
   }
-  function on(eventName, handler) {
+  function pruneHistory(eventName, now = Date.now()) {
+    const history = eventHistory.get(eventName);
+    if (!history) return [];
+    const cutoff = now - REPLAY_TTL_MS;
+    while (history.length && history[0].storedAt < cutoff) history.shift();
+    if (!history.length) eventHistory.delete(eventName);
+    return history;
+  }
+  function on(eventName, handler, options = {}) {
     if (typeof eventName !== "string" || !eventName || typeof handler !== "function") {
       throw new TypeError("A game event name and handler are required");
     }
     const handlers = listeners.get(eventName) || new Set();
     handlers.add(handler);
     listeners.set(eventName, handlers);
+    if (options?.replay === true && REPLAYABLE_EVENTS.has(eventName)) {
+      const history = pruneHistory(eventName);
+      for (const item of history) {
+        try { handler(item.event); }
+        catch (error) { console.error("[Knowcraft game events] Replay handler failed:", error); }
+      }
+    }
     let subscribed = true;
     return () => {
       if (!subscribed) return;
@@ -63,15 +84,25 @@
   // Legacy API retained for existing consumers during gradual migration.
   function emit(eventName, amount = 1, data = {}) {
     if (typeof eventName !== "string" || !eventName) return false;
-    dispatch(Object.freeze({
+    const occurredAt = new Date().toISOString();
+    const event = Object.freeze({
       event: eventName,
       eventVersion: EVENT_VERSION,
       eventId: globalThis.crypto?.randomUUID?.()
         || ("event-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
-      occurredAt: new Date().toISOString(),
+      occurredAt,
       amount: Math.max(1, Math.floor(Number(amount) || 1)),
       data: isRecord(data) ? data : {}
-    }));
+    });
+    if (REPLAYABLE_EVENTS.has(eventName)) {
+      const history = pruneHistory(eventName);
+      history.push({ storedAt: Date.now(), event });
+      if (history.length > REPLAY_LIMIT_PER_EVENT) {
+        history.splice(0, history.length - REPLAY_LIMIT_PER_EVENT);
+      }
+      eventHistory.set(eventName, history);
+    }
+    dispatch(event);
     return true;
   }
   function publish(eventName, data = {}) {

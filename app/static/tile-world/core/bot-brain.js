@@ -63,7 +63,15 @@
           tileX: actor.tileX, tileY: actor.tileY, facingAngle: Number.isFinite(actor.facingAngle) ? actor.facingAngle : 0 },
         movement: snapshot.movement || { moving: false, taskActive: false, target: null },
         botState: state,
-        map: { origin: map.origin || null, width: map.width || 0, height: map.height || 0, revision: map.revision ?? null },
+        map: {
+          origin: map.origin || null,
+          width: map.width || 0,
+          height: map.height || 0,
+          revision: map.revision ?? null,
+          displayCells: Array.isArray(map.displayCells)
+            ? map.displayCells.map(row => row.slice())
+            : null
+        },
         resources, obstacles,
         ...(navigationFailure ? { navigationFailure } : {}),
         ...(details.scanResult ? { scanResult: details.scanResult } : {}),

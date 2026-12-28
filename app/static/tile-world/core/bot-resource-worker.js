@@ -7,7 +7,7 @@
     const skills = namespace.WorldSkills;
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
-    const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
+    const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function" ? options.getHeadquartersReturnPosition : () => null;
     // Read the target only as part of the explicit mining action, never as movement preflight.
     const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
@@ -185,21 +185,21 @@
       }
     }
 
-    async function returnToTerminal(botId, taskId, outcome, route = null) {
-      const terminal = getReturnPosition();
-      if (!terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) {
+    async function returnToHeadquarters(botId, taskId, outcome, route = null) {
+      const headquarters = getHeadquartersReturnPosition();
+      if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
         outcome.status = "error";
-        outcome.message = [outcome.message, "Terminal interaction position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
+        outcome.message = [outcome.message, "Headquarters return position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
         return false;
       }
       try {
         const traversedRoute = manager.getReturnRoute?.(botId);
         const returnRoute = traversedRoute || route || null;
-        const result = await manager.moveTo(botId, terminal.x, terminal.y, {
+        const result = await manager.moveTo(botId, headquarters.x, headquarters.y, {
           baseId: communicationCenter.baseId,
           ...(returnRoute ? { route: returnRoute, keepTraversedPath: true } : {}),
           deferNavigationReport: true,
-          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
+          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-headquarters" }
         });
         if (result?.blocked || result?.reached === false) {
           const error = new Error("Bot could not complete the assigned return route");
@@ -213,14 +213,23 @@
       }
       const observation = manager.getObservation(botId);
       const returned = Boolean(observation?.ready &&
-        observation.actor.tileX === terminal.x && observation.actor.tileY === terminal.y);
+        observation.actor.tileX === headquarters.x && observation.actor.tileY === headquarters.y);
       if (!returned) {
         outcome.status = "error";
-        outcome.message = [outcome.message, "Bot did not reach the terminal interaction tile"].filter(Boolean).join("; ").slice(0, 512);
+        outcome.message = [outcome.message, "Bot did not reach the headquarters interaction tile"].filter(Boolean).join("; ").slice(0, 512);
       }
-      return returned && communicationCenter.canCommunicate({
+      const canReport = returned && communicationCenter.canCommunicate({
         x: observation.actor.tileX, y: observation.actor.tileY
       });
+      if (returned && !canReport) {
+        outcome.message = [outcome.message, "Bot reached headquarters but cannot communicate with it from the return tile"]
+          .filter(Boolean).join("; ").slice(0, 512);
+      }
+      outcome.returnPosition = { x: headquarters.x, y: headquarters.y };
+      outcome.finalPosition = observation?.ready
+        ? { x: observation.actor.tileX, y: observation.actor.tileY }
+        : null;
+      return canReport;
     }
 
     async function execute(task) {
@@ -276,7 +285,7 @@
           } else if (step === "mine_resource") {
             miningResult = await mineResource(botId, resourceActor, resource);
             outcome.mined = miningResult.mined === true;
-          } else if (step === "return_to_terminal" || step === "report_result") {
+          } else if (step === "return_to_headquarters" || step === "report_result") {
             // Finalization runs below even when an earlier behavior step fails.
             continue;
           } else {
@@ -290,9 +299,9 @@
         // traversed path. It must not inspect the world or replan locally.
       }
 
-      const returnedToTerminal = await returnToTerminal(botId, task.id, outcome, task.payload?.returnRoute || null);
-      if (!returnedToTerminal) {
-        throw new Error(outcome.message || "Bot could not reach the terminal; result report was not delivered");
+      const returnedToHeadquarters = await returnToHeadquarters(botId, task.id, outcome, task.payload?.returnRoute || null);
+      if (!returnedToHeadquarters) {
+        throw new Error(outcome.message || "Bot could not reach the headquarters; result report was not delivered");
       }
 
       const taskResult = {
@@ -303,7 +312,9 @@
         message: outcome.message,
         mined: outcome.mined,
         targetDepleted: miningResult?.targetDepleted === true,
-        returnedToTerminal: true,
+        returnedToHeadquarters: true,
+        returnPosition: outcome.returnPosition,
+        finalPosition: outcome.finalPosition,
         ...(resource ? { resource: {
           type: resource.type,
           tile: { ...resource.tile },

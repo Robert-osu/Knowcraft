@@ -195,12 +195,6 @@
         heartbeatAt = now();
         event("visibilitychange", pageState());
       });
-      listen(root, "focus", () => event("window.focus", pageState()));
-      listen(root, "blur", () => event("window.blur", pageState()));
-      listen(root, "pageshow", e => event("window.pageshow", { ...pageState(), persisted: Boolean(e.persisted) }));
-      listen(root, "pagehide", e => event("window.pagehide", { ...pageState(), persisted: Boolean(e.persisted) }));
-      listen(root.document, "freeze", () => event("document.freeze", pageState()));
-      listen(root.document, "resume", () => event("document.resume", pageState()));
       const speechEvents = [
         ["knowcraft:assistant-speech-synthesis-requested", "assistant-speech.synthesis-requested"],
         ["knowcraft:assistant-speech-synthesis-completed", "assistant-speech.synthesis-completed"],
@@ -229,10 +223,10 @@
         const assignment = d.assignment || {};
         const task = d.task || {};
         event(type, {
-          botId: d.bot?.id || d.botId || assignment.botId || null,
-          taskId: assignment.taskId || task.id || d.taskId || null,
-          action: assignment.action || task.action || d.action || null,
-          status: assignment.status || task.state || null
+          botId: d.bot?.id || d.botId || d.report?.sourceId || d.sourceId || assignment.botId || task.targetId || null,
+          taskId: assignment.taskId || task.id || d.taskId || d.report?.rawData?.taskResult?.taskId || null,
+          action: assignment.action || task.action || d.action || d.report?.rawData?.taskResult?.action || null,
+          status: assignment.status || task.state || d.report?.rawData?.taskResult?.status || null
         });
       });
       listen(root, "knowcraft:headquarters-work-changed", e => {

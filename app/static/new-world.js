@@ -971,9 +971,6 @@
   agentMiner = agentMiningApi.create({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
-    getBots: () => botManager.listBots(),
-    moveBotTo: (actorId, x, y, context = {}) => botManager.moveTo(actorId, x, y, context),
-    cancelBotMovement: (actorId, reason) => botManager.cancelMovement(actorId, reason),
     findNearestResource: (map, start, types) =>
       agentTargetFinder.findNearestResource(map, start, { types }),
     moveTo: (args, context) => agentMovement.moveTo(args, context),
@@ -1006,6 +1003,9 @@
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
+    getBots: () => botManager.listBots(),
+    moveBotTo: (actorId, x, y, context = {}) => botManager.moveTo(actorId, x, y, context),
+    cancelBotMovement: (actorId, reason) => botManager.cancelMovement(actorId, reason),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     saveLocation: name => worldAgent.saveLocation(name),
     moveTo: (x, y) => worldAgent.submitTask("move_to", { x, y }),

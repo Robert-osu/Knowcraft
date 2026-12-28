@@ -84,10 +84,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       ]
     }
   };
-  const groupDefinitions = Object.freeze({
+  const groupDefinitions = {
     ...defaultGroupDefinitions,
     ...(suppliedGroupDefinitions || {})
-  });
+  };
   const resolvedGroupPlacements = [];
   const groupInstances = [];
   for (const groupPlacement of suppliedGroupPlacements || []) {
@@ -144,7 +144,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   const standalonePlacements = suppliedPlacements ||
     (suppliedGroupPlacements ? [] : [{ id: "headquarters", x: -3, y: -6 }]);
   const allPlacements = [...standalonePlacements, ...resolvedGroupPlacements];
-  const instances = allPlacements.map(placement => {
+  function createBuildingInstance(placement) {
     const definition = definitions[placement.id];
     if (!definition) throw new Error("Unknown building definition: " + placement.id);
     const width = Number(definition.width), height = Number(definition.height);
@@ -178,8 +178,15 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     )) {
       throw new TypeError("Building interactionPoints must reference walkable tiles inside the building footprint: " + placement.id);
     }
-    return Object.freeze({ definition, x: placement.x, y: placement.y, groupId: placement.groupId || null, groupAnchor: placement.groupAnchor || null, offset: placement.offset || null });
-  });
+    return Object.freeze({
+      definition, x: placement.x, y: placement.y,
+      groupId: placement.groupId || null,
+      groupAnchor: placement.groupAnchor || null,
+      offset: placement.offset ? Object.freeze({ ...placement.offset }) : null
+    });
+  }
+
+  const instances = allPlacements.map(createBuildingInstance);
 
   const images = new Map();
   const shadowMasks = new Map();
@@ -379,19 +386,162 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       x, alignedY, w, h
     );
   }
-  for (const { definition } of instances) {
-    if (images.has(definition.id)) continue;
+  function ensureBuildingImage(definition) {
+    if (images.has(definition.id)) {
+      const existing = images.get(definition.id);
+      if (existing.complete && existing.naturalWidth > 0) return Promise.resolve(existing);
+      return new Promise((resolve, reject) => {
+        existing.addEventListener("load", () => resolve(existing), { once: true });
+        existing.addEventListener("error", () =>
+          reject(new Error("Не удалось загрузить текстуру здания: " + definition.src)), { once: true });
+      });
+    }
     const image = new Image();
     const imageReady = new Promise((resolve, reject) => {
       image.onload = () => {
         onReady?.();
-        resolve();
+        resolve(image);
       };
-      image.onerror = () => reject(new Error("Не удалось загрузить текстуру здания: " + definition.src));
+      image.onerror = () => {
+        images.delete(definition.id);
+        reject(new Error("Не удалось загрузить текстуру здания: " + definition.src));
+      };
     });
-    image.src = definition.src;
     images.set(definition.id, image);
+    image.src = definition.src;
+    return imageReady;
+  }
+
+  for (const { definition } of instances) {
+    if (images.has(definition.id)) continue;
+    const imageReady = ensureBuildingImage(definition);
     imageReadyPromises.push(imageReady);
+  }
+
+  function validateGroupDefinition(group) {
+    if (!group || typeof group !== "object") throw new TypeError("A building group definition is required");
+    const groupId = String(group.id || "").trim();
+    if (!groupId) throw new TypeError("Building group id is required");
+    if (!Array.isArray(group.members) || group.members.length === 0) {
+      throw new TypeError("Building group must contain at least one member: " + groupId);
+    }
+    const memberIds = new Set();
+    const members = group.members.map(member => {
+      const buildingId = String(member?.buildingId || "");
+      const offset = member?.offset;
+      if (!definitions[buildingId]) throw new Error("Unknown building in group " + groupId + ": " + buildingId);
+      if (memberIds.has(buildingId)) throw new TypeError("Duplicate building in group " + groupId + ": " + buildingId);
+      memberIds.add(buildingId);
+      if (!Number.isInteger(offset?.x) || !Number.isInteger(offset?.y)) {
+        throw new TypeError("Building group offsets must be integer tile coordinates: " + groupId + "/" + buildingId);
+      }
+      return Object.freeze({ buildingId, offset: Object.freeze({ x: offset.x, y: offset.y }) });
+    });
+    if (!memberIds.has(group.anchor)) throw new TypeError("Building group anchor must be one of its members: " + groupId);
+    const anchorMember = members.find(member => member.buildingId === group.anchor);
+    if (anchorMember.offset.x !== 0 || anchorMember.offset.y !== 0) {
+      throw new TypeError("Building group anchor must have a zero offset: " + groupId);
+    }
+    return Object.freeze({
+      id: groupId,
+      name: group.name || groupId,
+      anchor: group.anchor,
+      ownerId: group.ownerId ?? null,
+      controllerId: group.controllerId ?? null,
+      controlMode: group.controlMode ?? "independent",
+      members: Object.freeze(members)
+    });
+  }
+
+  function overlapsExisting(candidate, ignoredGroupId = null) {
+    return instances.some(existing => {
+      if (ignoredGroupId && existing.groupId === ignoredGroupId) return false;
+      const aRight = candidate.x + candidate.definition.width;
+      const aBottom = candidate.y + candidate.definition.height;
+      const bRight = existing.x + existing.definition.width;
+      const bBottom = existing.y + existing.definition.height;
+      return candidate.x < bRight && aRight > existing.x &&
+        candidate.y < bBottom && aBottom > existing.y;
+    });
+  }
+
+  async function placeGroup(groupPlacement, suppliedGroupDefinition = null) {
+    if (!groupPlacement || typeof groupPlacement !== "object") {
+      throw new TypeError("A building group placement is required");
+    }
+    const groupId = String(groupPlacement.id || "").trim();
+    if (!groupId) throw new TypeError("Building group placement id is required");
+    if (groupInstances.some(group => group.id === groupId)) {
+      throw new Error("Building group is already placed: " + groupId);
+    }
+    if (!Number.isInteger(groupPlacement.x) || !Number.isInteger(groupPlacement.y)) {
+      throw new TypeError("Building group anchor coordinates must be integer tile coordinates: " + groupId);
+    }
+    const sourceGroup = suppliedGroupDefinition || groupDefinitions[groupId];
+    if (!sourceGroup) throw new Error("Unknown building group: " + groupId);
+    const group = validateGroupDefinition({ ...sourceGroup, id: groupId });
+    const groupInstance = Object.freeze({
+      ...group,
+      x: groupPlacement.x,
+      y: groupPlacement.y,
+      ownerId: groupPlacement.ownerId ?? group.ownerId,
+      controllerId: groupPlacement.controllerId ?? group.controllerId,
+      controlMode: groupPlacement.controlMode ?? group.controlMode
+    });
+    const additions = group.members.map(member => createBuildingInstance({
+      id: member.buildingId,
+      x: groupPlacement.x + member.offset.x,
+      y: groupPlacement.y + member.offset.y,
+      groupId,
+      groupAnchor: group.anchor,
+      offset: member.offset
+    }));
+    const proposed = [];
+    for (const candidate of additions) {
+      if (overlapsExisting(candidate) || proposed.some(other => {
+        const right = candidate.x + candidate.definition.width;
+        const bottom = candidate.y + candidate.definition.height;
+        return candidate.x < other.x + other.definition.width &&
+          right > other.x && candidate.y < other.y + other.definition.height &&
+          bottom > other.y;
+      })) {
+        throw new Error("Building group overlaps an existing building: " + groupId);
+      }
+      proposed.push(candidate);
+    }
+
+    await Promise.all(additions.map(item => ensureBuildingImage(item.definition)));
+    // Commit only after validation and all textures are ready; a failed placement
+    // never leaves a partially registered base or a half-visible building group.
+    if (groupInstances.some(item => item.id === groupId) || additions.some(overlapsExisting)) {
+      throw new Error("Building placement changed while textures were loading: " + groupId);
+    }
+    groupDefinitions[groupId] = group;
+    groupInstances.push(groupInstance);
+    instances.push(...additions);
+    onReady?.();
+    return getGroup(groupId);
+  }
+
+  function removeGroup(groupId) {
+    const key = String(groupId || "").trim();
+    const index = groupInstances.findIndex(group => group.id === key);
+    if (index < 0) return null;
+    const [removed] = groupInstances.splice(index, 1);
+    for (let i = instances.length - 1; i >= 0; i -= 1) {
+      if (instances[i].groupId === key) instances.splice(i, 1);
+    }
+    onReady?.();
+    return {
+      id: removed.id,
+      name: removed.name,
+      anchor: removed.anchor,
+      x: removed.x,
+      y: removed.y,
+      ownerId: removed.ownerId,
+      controllerId: removed.controllerId,
+      controlMode: removed.controlMode
+    };
   }
 
   function at(x, y) {
@@ -464,6 +614,30 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       throw new RangeError("Spawn random source must return a number in [0, 1)");
     }
     return { ...available[Math.floor(value * available.length)] };
+  }
+
+  function getGroup(groupId) {
+    const group = groupInstances.find(item => item.id === groupId);
+    if (!group) return null;
+    return {
+      id: group.id,
+      name: group.name,
+      anchor: group.anchor,
+      x: group.x,
+      y: group.y,
+      ownerId: group.ownerId,
+      controllerId: group.controllerId,
+      controlMode: group.controlMode,
+      members: group.members.map(member => {
+        const building = instances.find(item => item.groupId === group.id && item.definition.id === member.buildingId);
+        return {
+          buildingId: member.buildingId,
+          x: building?.x ?? group.x + member.offset.x,
+          y: building?.y ?? group.y + member.offset.y,
+          offset: { ...member.offset }
+        };
+      })
+    };
   }
 
   function getRenderCommands(options = {}) {
@@ -630,29 +804,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     isWithinClearance,
     getSpawnPoints,
     getRandomAvailableSpawnPoint,
-    getGroup: groupId => {
-      const group = groupInstances.find(item => item.id === groupId);
-      if (!group) return null;
-      return {
-        id: group.id,
-        name: group.name,
-        anchor: group.anchor,
-        x: group.x,
-        y: group.y,
-        ownerId: group.ownerId,
-        controllerId: group.controllerId,
-        controlMode: group.controlMode,
-        members: group.members.map(member => {
-          const building = instances.find(item => item.groupId === group.id && item.definition.id === member.buildingId);
-          return {
-            buildingId: member.buildingId,
-            x: building?.x ?? group.x + member.offset.x,
-            y: building?.y ?? group.y + member.offset.y,
-            offset: { ...member.offset }
-          };
-        })
-      };
-    },
+    placeGroup,
+    removeGroup,
+    getGroup,
     listGroups: () => groupInstances.map(group => ({
       id: group.id,
       name: group.name,

@@ -14,15 +14,10 @@
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
-    const tileSize = Math.max(1, Number(options.tileSize) || 32);
     const miningControllerApi = namespace.WorldMiningController;
     if (!manager || !communicationCenter || !subscribeFrame || !miningControllerApi ||
         typeof manager.getActor !== "function" || typeof manager.getObservation !== "function") {
       throw new Error("Bot resource worker requires bot, movement, mining and headquarters services");
-    }
-
-    function resourceKey(resource) {
-      return resource.type + ":" + resource.tile.x + "," + resource.tile.y;
     }
 
     function findApproach(observation, collisionTile) {

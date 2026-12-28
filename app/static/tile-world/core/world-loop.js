@@ -13,6 +13,7 @@
       ? options.getFrameIntervalMs
       : () => 0;
     let frameId = 0;
+    const slowListenerLogAt = new Map();
     let timerId = 0;
     let previousFrameTime = 0;
     const frameListeners = new Map();
@@ -110,7 +111,20 @@
           });
         }
         const durationMs = performance.now() - listenerStartedAt;
-        if (durationMs >= 8) slowListeners.push({ listener: entry.label, durationMs: Math.round(durationMs * 10) / 10 });
+        if (durationMs >= 8) {
+          const roundedDurationMs = Math.round(durationMs * 10) / 10;
+          slowListeners.push({ listener: entry.label, durationMs: roundedDurationMs });
+          const current = performance.now();
+          const lastLoggedAt = slowListenerLogAt.get(entry.label) || 0;
+          if (current - lastLoggedAt >= 1000) {
+            slowListenerLogAt.set(entry.label, current);
+            profiler?.event?.("world-loop.slow-listener", {
+              listener: entry.label, durationMs: roundedDurationMs,
+              tickDurationMs: Math.round((current - tickStartedAt) * 10) / 10,
+              hidden: Boolean(document.hidden)
+            });
+          }
+        }
       }
 
       const totalTickDurationMs = performance.now() - tickStartedAt;

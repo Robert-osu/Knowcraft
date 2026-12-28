@@ -25,8 +25,8 @@
     }
 
     const maxReports = Number.isInteger(options.maxReports)
-      ? Math.max(1, Math.min(2048, options.maxReports))
-      : 256;
+      ? Math.max(1, Math.min(8192, options.maxReports))
+      : 1024;
     const headquartersPosition = { x: Number(options.headquartersPosition?.x), y: Number(options.headquartersPosition?.y) };
     if (!Number.isFinite(headquartersPosition.x) || !Number.isFinite(headquartersPosition.y)) throw new TypeError("Headquarters tile position is required");
     const communicationRadiusTiles = Number.isFinite(Number(options.communicationRadiusTiles)) ? Math.max(1, Math.min(256, Number(options.communicationRadiusTiles))) : 16;
@@ -67,6 +67,7 @@
         data: cloneRecord(data, "Report data")
       };
       reports.push(report);
+      // Retain a bounded raw archive; quality checks never remove or rewrite entries.
       if (reports.length > maxReports) reports.splice(0, reports.length - maxReports);
       latestReports.set(source.id, report);
       onChange({ type: "report-received", report: snapshotReport(report) });

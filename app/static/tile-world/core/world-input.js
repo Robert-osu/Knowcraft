@@ -102,6 +102,7 @@
       if (isTerritoryScanning()) return;
       const key = playerController.movementKey(event);
       if (!key) return;
+      window.KnowcraftWorldProfiler?.event?.("player.movement-keydown", { code: event.code, repeat: Boolean(event.repeat), miningMode: getMiningMode(), visibility: document.visibilityState });
       event.preventDefault();
       manualKeys.add(key);
       if (!event.repeat) {
@@ -140,7 +141,10 @@
       // Mining freezes movement and clears pressed keys. Ignore late keyup events
       // from keys held before mining started, otherwise they can start tile snapping.
       const key = playerController.movementKey(event);
-      if (key) manualKeys.delete(key);
+      if (key) {
+        window.KnowcraftWorldProfiler?.event?.("player.movement-keyup", { code: event.code, miningMode: getMiningMode(), visibility: document.visibilityState });
+        manualKeys.delete(key);
+      }
       if (getMiningMode() !== "off") return;
       playerController.handleKeyUp(event);
     }

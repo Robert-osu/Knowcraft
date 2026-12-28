@@ -876,6 +876,8 @@
     mapRadius: 16,
     executeMoveTo: (args, context) => agentMovement.moveTo(args, context),
     executeMine: (args, context) => agentMiner.mineNearest(args, context),
+    executeBotMove: (actorId, destination, context) =>
+      botManager.moveTo(actorId, destination.x, destination.y, context),
     stopWorldActions: () => {
       pressedKeys.clear();
       settling = false;
@@ -1005,6 +1007,7 @@
     getControlRevision: () => worldAgent.getControlRevision(),
     getBots: () => botManager.listBots(),
     moveBotTo: (actorId, x, y, context = {}) => botManager.moveTo(actorId, x, y, context),
+    assignBotMove: (actorId, x, y) => worldAgent.submitTask("assign_bot_move", { actorId, x, y }),
     cancelBotMovement: (actorId, reason) => botManager.cancelMovement(actorId, reason),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     saveLocation: name => worldAgent.saveLocation(name),

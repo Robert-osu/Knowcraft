@@ -156,7 +156,7 @@
             if (Math.max(Math.abs(gx), Math.abs(gy)) !== ring) continue;
             const sectorId = gx + "," + gy;
             const knownArea = knownAreas.get(sectorId);
-            if ((knownArea && Date.now() - knownArea.receivedAt <= maxKnowledgeAgeMs) ||
+            if ((knownArea && Date.now() - knownArea.observedAt <= maxKnowledgeAgeMs) ||
                 reservedAreas.has(sectorId)) continue;
             const center = {
               x: origin.x + gx * sectorWidth,
@@ -249,7 +249,7 @@
       const overview = center.getOverview();
       const now = Date.now();
       for (const [key, resource] of knownResources) {
-        if (now - resource.receivedAt > maxKnowledgeAgeMs) knownResources.delete(key);
+        if (now - resource.observedAt > maxKnowledgeAgeMs) knownResources.delete(key);
       }
 
       const activeTargets = new Set((overview.tasks || [])

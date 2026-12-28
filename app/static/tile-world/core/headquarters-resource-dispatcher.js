@@ -251,7 +251,7 @@
       const completedAt = Date.parse(result.completedAt) || Date.now();
       if (assignment) {
         updateAssignment(result.taskId, {
-          status: result.status === "success" && result.returnedToHeadquarters === true ? "completed" : "error",
+          status: result.status === "success" && result.returnedToTerminal === true ? "completed" : "error",
           finishedAt: completedAt,
           result: JSON.parse(JSON.stringify(result)),
           reportId: report.reportId || null,

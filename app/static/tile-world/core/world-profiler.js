@@ -29,12 +29,9 @@
       "main-thread.stall",
       "browser.longtask",
       "world-loop.frame-gap",
-      "world-loop.delta-anomaly",
       "world-loop.wake",
-      "world-loop.slow-frame",
       "world-loop.listener-error",
       "world-loop.tick-breakdown",
-      "world-loop.visibility-hidden",
       "world-loop.visibility-returned",
       "world-loop.wake-request",
       "ground-prefetch-start",
@@ -139,7 +136,7 @@
     function now() { return root.performance?.now?.() ?? Date.now(); }
 
     function event(type, details = {}) {
-      if (!enabled) return;
+      if (!enabled || !stabilityEventTypes.has(type)) return;
       eventHistory.push({ at: new Date().toISOString(), elapsedMs: Math.round(now()), type, details });
       if (eventHistory.length > 240) eventHistory.shift();
     }

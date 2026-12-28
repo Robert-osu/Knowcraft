@@ -196,7 +196,7 @@
       }
       if (suppliedRoute !== null && (!Array.isArray(suppliedRoute.path) || suppliedRoute.path.length < 1 ||
           suppliedRoute.path.some(point => !Number.isInteger(point?.x) || !Number.isInteger(point?.y)))) {
-        throw new TypeError("Transferred route must contain at least two integer tile coordinates");
+        throw new TypeError("Transferred route must contain at least one integer tile coordinate");
       }
       if (suppliedRoute !== null) {
         const endpoint = suppliedRoute.path[suppliedRoute.path.length - 1];

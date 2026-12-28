@@ -42,14 +42,23 @@
     }
 
     async function move(botId, destination, taskId, purpose, route = null) {
-      const result = await manager.moveTo(botId, destination.x, destination.y, {
-        baseId: communicationCenter.baseId,
-        ...(route ? { route } : {}),
-        deferNavigationReport: true,
-        traceContext: { source: "headquarters-bot-behavior", taskId, purpose }
-      });
+      let result;
+      try {
+        result = await manager.moveTo(botId, destination.x, destination.y, {
+          baseId: communicationCenter.baseId,
+          ...(route ? { route } : {}),
+          deferNavigationReport: true,
+          traceContext: { source: "headquarters-bot-behavior", taskId, purpose }
+        });
+      } catch (error) {
+        error.code = error.code || "ROUTE_EXECUTION_FAILED";
+        throw error;
+      }
       if (result?.blocked || result?.reached === false) {
-        throw new Error("Bot could not complete movement step: " + purpose);
+        const error = new Error("Bot could not complete assigned route: " + purpose);
+        error.code = "ROUTE_BLOCKED";
+        error.blockedTile = result.blockedTile || null;
+        throw error;
       }
       const observation = requireObservation(botId);
       if (observation.actor.tileX !== destination.x || observation.actor.tileY !== destination.y) {
@@ -83,14 +92,23 @@
 
     async function travelToResource(botId, resource, taskId, route = null) {
       if (!manager.getActor(botId)) throw new Error("Bot actor is unavailable");
-      const movement = await manager.moveTo(botId, resource.collisionTile.x, resource.collisionTile.y, {
-        baseId: communicationCenter.baseId,
-        ...(route ? { route } : {}),
-        deferNavigationReport: true,
-        traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "travel-to-resource" }
-      });
+      let movement;
+      try {
+        movement = await manager.moveTo(botId, resource.collisionTile.x, resource.collisionTile.y, {
+          baseId: communicationCenter.baseId,
+          ...(route ? { route } : {}),
+          deferNavigationReport: true,
+          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "travel-to-resource" }
+        });
+      } catch (error) {
+        error.code = error.code || "ROUTE_EXECUTION_FAILED";
+        throw error;
+      }
       if (movement?.blocked || movement?.reached === false) {
-        throw new Error("Bot could not reach a mining position near the reported resource");
+        const error = new Error("Bot could not complete the assigned route to the resource");
+        error.code = "ROUTE_BLOCKED";
+        error.blockedTile = movement.blockedTile || null;
+        throw error;
       }
       const arrived = requireObservation(botId);
       const dx = resource.collisionTile.x - arrived.actor.tileX;
@@ -182,7 +200,10 @@
           traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
         });
         if (result?.blocked || result?.reached === false) {
-          throw new Error("Bot could not reach the terminal");
+          const error = new Error("Bot could not complete the assigned return route");
+          error.code = "ROUTE_BLOCKED";
+          error.blockedTile = result.blockedTile || null;
+          throw error;
         }
       } catch (error) {
         outcome.status = "error";
@@ -261,6 +282,11 @@
           }
         }
       } catch (error) {
+        if (error?.code === "ROUTE_BLOCKED" || error?.code === "ROUTE_EXECUTION_FAILED") {
+          // An assigned route is executed once. A movement error ends the task;
+          // the bot must not inspect the world, replan, or attempt an improvised return.
+          throw error;
+        }
         outcome.status = "error";
         outcome.message = String(error?.message || error || "Bot behavior failed").slice(0, 512);
       }

@@ -435,11 +435,15 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     });
   }
 
-  function getSpawnPoints(buildingId = null) {
+  function getSpawnPoints(buildingId = null, groupId = null) {
     return instances
-      .filter(building => !buildingId || building.definition.id === buildingId)
+      .filter(building =>
+        (!buildingId || building.definition.id === buildingId) &&
+        (!groupId || building.groupId === groupId)
+      )
       .flatMap(building => (building.definition.spawnPoints || []).map(point => ({
         buildingId: building.definition.id,
+        groupId: building.groupId,
         x: building.x + point.x,
         y: building.y + point.y
       })));
@@ -447,10 +451,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
 
   // Select an available spawn tile without coupling allocation to a specific
   // character type. Callers register the character before requesting another.
-  function getRandomAvailableSpawnPoint(buildingId, isOccupied = () => false, random = Math.random) {
+  function getRandomAvailableSpawnPoint(buildingId, isOccupied = () => false, random = Math.random, groupId = null) {
     if (typeof isOccupied !== "function") throw new TypeError("Spawn occupancy check must be a function");
     if (typeof random !== "function") throw new TypeError("Spawn random source must be a function");
-    const available = getSpawnPoints(buildingId).filter(point => !isOccupied({ ...point }));
+    const available = getSpawnPoints(buildingId, groupId).filter(point => !isOccupied({ ...point }));
     if (!available.length) return null;
     const value = Number(random());
     if (!Number.isFinite(value) || value < 0 || value >= 1) {

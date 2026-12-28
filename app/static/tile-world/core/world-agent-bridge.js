@@ -150,6 +150,7 @@
           { x: location.tileX, y: location.tileY },
           {
             ...context,
+            ...(location.route ? { route: location.route } : {}),
             controlRevision: args.__controlRevision,
             ...(traceContext && typeof traceContext === "object" ? { traceContext } : {})
           }
@@ -188,6 +189,17 @@
         worldId,
         savedAt: new Date().toISOString()
       };
+      if (args.route !== undefined && args.route !== null) {
+        const codec = namespace.PathCodec;
+        if (!codec) throw new Error("Кодек маршрутов не загружен.");
+        const path = Array.isArray(args.route) ? args.route : codec.decodePath(args.route);
+        const encoded = codec.encodePath(path);
+        const end = path[path.length - 1];
+        if (end.x !== position.tileX || end.y !== position.tileY) {
+          throw new Error("Маршрут должен заканчиваться в сохраняемой точке.");
+        }
+        location.route = encoded;
+      }
       locations[key] = location;
       try {
         localStorage.setItem(locationsStorageKey, JSON.stringify(locations));
@@ -220,11 +232,12 @@
       return runtime.submit(action, { ...taskArgs, __controlRevision: controlRevision });
     }
 
-    function saveLocation(name) {
+    function saveLocation(name, route) {
       const snapshot = playerContext.getSnapshot();
       if (!snapshot.ready) throw new Error("Игровой мир ещё не готов, координаты пока недоступны.");
       return submitTask("save_location", {
         name,
+        ...(route != null ? { route } : {}),
         position: {
           x: snapshot.player.x,
           y: snapshot.player.y,

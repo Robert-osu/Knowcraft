@@ -43,7 +43,10 @@
       "bot.assignment-changed",
       "bot.processor-tick",
       "bot.processor-update",
-      "world-loop.slow-listener"
+      "world-loop.slow-listener",
+      "activity.start",
+      "activity.end",
+      "activity.error"
     ]);
     const lifecycleListeners = [];
     let heartbeatTimer = 0;
@@ -53,6 +56,7 @@
     let returnFirstTickRecorded = false;
     let returnFirstRenderRecorded = false;
     let assignmentSource = () => [];
+    let activitySequence = 0;
     const botHistory = [];
     const assignmentStatusLabels = {
       assigned: "назначено",
@@ -413,6 +417,29 @@
         return callback();
       } finally {
         record(name, now() - startedAt, details);
+      }
+    }
+
+    async function trackAsync(name, callback, details = {}) {
+      if (typeof callback !== "function") return undefined;
+      if (!enabled) return callback();
+      const activityId = ++activitySequence;
+      const label = String(name || "unnamed").slice(0, 120);
+      const metadata = details && typeof details === "object" ? details : {};
+      const startedAt = now();
+      event("activity.start", { activityId, name: label, ...metadata });
+      try {
+        const result = await callback();
+        const durationMs = Math.max(0, now() - startedAt);
+        record("activity." + label, durationMs, metadata);
+        event("activity.end", { activityId, name: label, durationMs: Math.round(durationMs * 10) / 10, ...metadata });
+        return result;
+      } catch (error) {
+        const durationMs = Math.max(0, now() - startedAt);
+        record("activity." + label, durationMs, { ...metadata, failed: true });
+        event("activity.error", { activityId, name: label, durationMs: Math.round(durationMs * 10) / 10,
+          error: String(error?.message || error).slice(0, 180), ...metadata });
+        throw error;
       }
     }
 
@@ -866,7 +893,7 @@
       });
     }
 
-    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, event, markReturnFrame, markReturnRender, getSnapshot, getReport, copyReport, renderFrame,
+    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, trackAsync, frame, event, markReturnFrame, markReturnRender, getSnapshot, getReport, copyReport, renderFrame,
       setAssignmentSource: source => { assignmentSource = typeof source === "function" ? source : () => []; },
       get enabled() { return enabled; } });
   }

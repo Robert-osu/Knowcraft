@@ -1298,9 +1298,11 @@
     getControlRevision: () => worldAgent.getControlRevision(),
     getBots: () => baseBotSystem.getBots({ controlledOnly: true }),
     getBaseSystems: listControlledSystems,
-    assignBotMove: (actorId, x, y) => worldAgent.submitTask("assign_bot_move", { actorId, x, y }),
+    assignBotMove: (actorId, x, y, route) => worldAgent.submitTask("assign_bot_move", {
+      actorId, x, y, ...(route != null ? { route } : {})
+    }),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
-    saveLocation: name => worldAgent.saveLocation(name),
+    saveLocation: (name, route) => worldAgent.saveLocation(name, route),
     moveTo: (x, y) => worldAgent.submitTask("move_to", { x, y }),
     mineNearest: (types = ["crystal", "rock"]) => worldAgent.submitTask("mine", { types }),
     cancel: () => worldAgent.cancel(),

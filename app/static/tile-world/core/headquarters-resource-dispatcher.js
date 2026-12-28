@@ -9,10 +9,12 @@
     const getBots = typeof options.getBots === "function" ? options.getBots : () => [];
     const assignTask = typeof options.assignTask === "function" ? options.assignTask : () => null;
     const getSurveyOrigin = typeof options.getSurveyOrigin === "function" ? options.getSurveyOrigin : () => null;
+    const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
+    const tileSize = Math.max(1, Number(options.tileSize) || 32);
+    const pathfinder = namespace.AgentPathfinder;
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const behaviorLibrary = namespace.BotBehaviorLibrary;
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
-    const sectorWidth = scanRadius * 2 + 1;
     const maxKnowledgeAgeMs = Math.max(60000, Number(options.maxKnowledgeAgeMs) || 10 * 60 * 1000);
     if (!baseId || !getCenter || !getBots || !assignTask || !getSurveyOrigin || !behaviorLibrary) {
       throw new TypeError("Headquarters dispatcher requires base, behavior library and coordination callbacks");
@@ -49,6 +51,74 @@
         right: map.origin.x + map.width - 1,
         bottom: map.origin.y + map.height - 1
       };
+    }
+
+
+    function buildKnowledgeSnapshot() {
+      const areas = [...knownAreas.values()]
+        .filter(area => area.mapSnapshot && Date.now() - area.observedAt <= maxKnowledgeAgeMs)
+        .sort((a, b) => a.observedAt - b.observedAt);
+      if (!areas.length) return null;
+      const left = Math.min(...areas.map(area => area.mapSnapshot.origin.x));
+      const top = Math.min(...areas.map(area => area.mapSnapshot.origin.y));
+      const right = Math.max(...areas.map(area => area.mapSnapshot.origin.x + area.mapSnapshot.width - 1));
+      const bottom = Math.max(...areas.map(area => area.mapSnapshot.origin.y + area.mapSnapshot.height - 1));
+      const width = right - left + 1;
+      const height = bottom - top + 1;
+      if (width < 1 || height < 1 || width * height > 262144) return null;
+      const cells = Array.from({ length: height }, () => Array(width).fill(5));
+      for (const area of areas) {
+        const map = area.mapSnapshot;
+        for (let y = 0; y < map.height; y += 1) {
+          const row = map.cells[y] || [];
+          for (let x = 0; x < map.width; x += 1) {
+            const code = row[x];
+            if (!Number.isInteger(code)) continue;
+            cells[map.origin.y + y - top][map.origin.x + x - left] = code;
+          }
+        }
+      }
+      return { origin: { x: left, y: top }, width, height, cells, encoding: "display" };
+    }
+
+    function findKnownRoute(map, start, goal) {
+      if (!map || !pathfinder?.findPath) return null;
+      const result = pathfinder.findPath(map, start, goal);
+      return result?.found && Array.isArray(result.path) && result.path.length ? result : null;
+    }
+
+    function botTile(bot) {
+      if (!bot || !Number.isFinite(Number(bot.x)) || !Number.isFinite(Number(bot.y))) return null;
+      return { x: Math.floor(Number(bot.x) / tileSize), y: Math.floor(Number(bot.y) / tileSize) };
+    }
+
+    function findResourceRoutes(bot, resource) {
+      const map = buildKnowledgeSnapshot();
+      const start = botTile(bot);
+      const terminal = getReturnPosition();
+      const target = resource?.collisionTile;
+      if (!map || !start || !terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y) ||
+          !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
+      const adjacent = [
+        { x: target.x, y: target.y - 1 },
+        { x: target.x + 1, y: target.y },
+        { x: target.x, y: target.y + 1 },
+        { x: target.x - 1, y: target.y }
+      ];
+      const candidates = [];
+      for (const point of adjacent) {
+        const outbound = findKnownRoute(map, start, point);
+        if (!outbound) continue;
+        const terminalToResource = findKnownRoute(map, terminal, point);
+        if (!terminalToResource) continue;
+        candidates.push({
+          route: outbound.path.map(cell => ({ x: cell.x, y: cell.y })),
+          returnRoute: terminalToResource.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
+          cost: outbound.cost + terminalToResource.cost
+        });
+      }
+      candidates.sort((a, b) => a.cost - b.cost);
+      return candidates[0] || null;
     }
 
     function ingestScanReport(report, data) {
@@ -216,41 +286,42 @@
       ingestTaskResult(report, data);
     }
 
-    function nextUnscannedArea() {
+
+    function nextUnscannedArea(bot) {
+      const map = buildKnowledgeSnapshot();
+      const start = botTile(bot);
       const origin = getSurveyOrigin();
-      if (!origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y)) return null;
-      const maxRing = 64;
-      for (let ring = 0; ring <= maxRing; ring += 1) {
-        const candidates = [];
-        for (let gy = -ring; gy <= ring; gy += 1) {
-          for (let gx = -ring; gx <= ring; gx += 1) {
-            if (Math.max(Math.abs(gx), Math.abs(gy)) !== ring) continue;
-            // The HQ does not possess a map of its own sector by default.
-            // Initial reconnaissance starts in an adjacent sector; only a bot report
-            // may add an area to the HQ knowledge map.
-            if (gx === 0 && gy === 0) continue;
-            const sectorId = gx + "," + gy;
-            const knownArea = knownAreas.get(sectorId);
-            if ((knownArea && Date.now() - knownArea.observedAt <= maxKnowledgeAgeMs) ||
-                reservedAreas.has(sectorId)) continue;
-            const scanCell = {
-              x: origin.x + gx * sectorWidth,
-              y: origin.y + gy * sectorWidth
-            };
-            candidates.push({
-              sectorId, scanCell,
-              distance: Math.hypot(scanCell.x - origin.x, scanCell.y - origin.y)
-            });
-          }
-        }
-        if (candidates.length) {
-          candidates.sort((a, b) => a.distance - b.distance ||
-            a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
-          const candidate = candidates.find(item => (failedAreas.get(item.sectorId) || 0) <= Date.now());
-          if (candidate) return candidate;
+      if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y)) return null;
+      const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
+      const directions = [[0,-1],[1,0],[0,1],[-1,0]];
+      const candidates = [];
+      for (let y = 0; y < map.height; y += 1) {
+        for (let x = 0; x < map.width; x += 1) {
+          if (map.cells[y][x] !== 0 && map.cells[y][x] !== 1) continue;
+          const point = { x: map.origin.x + x, y: map.origin.y + y };
+          const key = point.x + "," + point.y;
+          const sectorId = "frontier:" + key;
+          if (knownCenters.has(key) || reservedAreas.has(sectorId) ||
+              (failedAreas.get(sectorId) || 0) > Date.now()) continue;
+          const frontierCell = directions.some(([dx,dy]) => {
+            const nx = x + dx, ny = y + dy;
+            return ny < 0 || nx < 0 || ny >= map.height || nx >= map.width || map.cells[ny][nx] === 5;
+          });
+          if (!frontierCell) continue;
+          const route = findKnownRoute(map, start, point);
+          if (!route || route.path.length < 2) continue;
+          candidates.push({
+            sectorId,
+            scanCell: point,
+            route: route.path.map(cell => ({ x: cell.x, y: cell.y })),
+            expansion: Math.hypot(point.x - origin.x, point.y - origin.y),
+            cost: route.cost
+          });
         }
       }
-      return null;
+      candidates.sort((a, b) => b.expansion - a.expansion || a.cost - b.cost ||
+        a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
+      return candidates[0] || null;
     }
 
     function assignInitialScout(bot) {
@@ -274,8 +345,8 @@
       }
     }
 
-    function assignScout(bot, originPosition) {
-      const area = nextUnscannedArea();
+    function assignScout(bot) {
+      const area = nextUnscannedArea(bot);
       if (!area) return false;
       const behavior = behaviorLibrary.get("area_reconnaissance");
       try {
@@ -286,7 +357,8 @@
           payload: {
             behaviorId: behavior.id,
             behaviorVersion: behavior.version,
-            area: { sectorId: area.sectorId, scanCell: area.scanCell, radius: scanRadius }
+            area: { sectorId: area.sectorId, scanCell: area.scanCell, radius: scanRadius },
+            route: area.route
           }
         });
         reservedAreas.set(area.sectorId, task.id);
@@ -302,6 +374,11 @@
 
     function assignResource(bot, resource) {
       const behavior = behaviorLibrary.get("resource_gathering");
+      const routes = findResourceRoutes(bot, resource);
+      if (!routes) {
+        resource.retryAfter = Date.now() + 5000;
+        return false;
+      }
       try {
         const task = assignTask({
           targetId: bot.id,
@@ -310,6 +387,8 @@
           payload: {
             behaviorId: behavior.id,
             behaviorVersion: behavior.version,
+            route: routes.route,
+            returnRoute: routes.returnRoute,
             resource: {
               type: resource.type,
               tile: { ...resource.tile },
@@ -384,7 +463,7 @@
       const surveyOrigin = getSurveyOrigin();
       for (const bot of remainingBots) {
         if (!surveyOrigin) break;
-        if (!assignScout(bot, surveyOrigin)) break;
+        if (!assignScout(bot)) break;
       }
     }
 

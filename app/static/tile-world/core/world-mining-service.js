@@ -24,7 +24,6 @@
     }
 
     function startMining(onComplete) {
-      const traceContext = getTraceContext() || {};
       const hitMineable = miningAction.strike({
         player: getPlayer(),
         tileWorld: getTileWorld(),
@@ -36,6 +35,7 @@
         damagePerHit: getDamagePerHit(),
         onComplete,
         onDiagnostic: diagnostic => {
+          const traceContext = getTraceContext() || {};
           recordActionTrace({
             source: "mining-action",
             ...traceContext,

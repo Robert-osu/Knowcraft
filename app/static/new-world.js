@@ -196,12 +196,15 @@
     }
     if (!baseRegistry.get(baseId)) {
       const isPlayerBase = baseId === "starting_base";
+      const ownerId = group.ownerId || (isPlayerBase ? "player" : null);
+      const controllerId = group.controllerId || (isPlayerBase ? "complex" : null);
+      const controlMode = group.controlMode || (isPlayerBase ? "delegated" : "independent");
       baseRegistry.register({
         id: baseId,
         headquartersId: "headquarters",
-        ownerId: isPlayerBase ? "player" : null,
-        controllerId: isPlayerBase ? "complex" : null,
-        controlMode: isPlayerBase ? "delegated" : "independent",
+        ownerId,
+        controllerId,
+        controlMode,
         metadata: { groupId: baseId, headquartersX: group.x, headquartersY: group.y }
       });
     }

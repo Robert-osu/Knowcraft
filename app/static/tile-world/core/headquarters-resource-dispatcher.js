@@ -62,22 +62,26 @@
       const observedAt = Date.parse(scan.observedAt || data.observedAt) ||
         Number(report.receivedAt) || Date.now();
       const previousArea = knownAreas.get(expectedSectorId);
-      if (!previousArea || observedAt >= previousArea.observedAt) {
-        knownAreas.set(expectedSectorId, {
-          sectorId: expectedSectorId,
-          center: { ...scan.center },
-          radius: scanRadius,
-          bounds,
-          resourceCount: Array.isArray(data.resources) ? data.resources.length : 0,
-          sourceId: report.sourceId,
-          observedAt,
-          receivedAt: Number(report.receivedAt) || Date.now(),
-          mapRevision: data.map.revision ?? null
-        });
-      }
+      const reportTaskId = data.taskResult?.taskId;
       const completedAreaTaskId = reservedAreas.get(expectedSectorId);
-      reservedAreas.delete(expectedSectorId);
-      if (completedAreaTaskId) taskAssignments.delete(completedAreaTaskId);
+      if (completedAreaTaskId && (!reportTaskId || completedAreaTaskId === reportTaskId)) {
+        reservedAreas.delete(expectedSectorId);
+      }
+      if (reportTaskId) taskAssignments.delete(reportTaskId);
+      if (previousArea && observedAt < previousArea.observedAt) return;
+      if (Date.now() - observedAt > maxKnowledgeAgeMs) return;
+
+      knownAreas.set(expectedSectorId, {
+        sectorId: expectedSectorId,
+        center: { ...scan.center },
+        radius: scanRadius,
+        bounds,
+        resourceCount: Array.isArray(data.resources) ? data.resources.length : 0,
+        sourceId: report.sourceId,
+        observedAt,
+        receivedAt: Number(report.receivedAt) || Date.now(),
+        mapRevision: data.map.revision ?? null
+      });
       failedAreas.delete(expectedSectorId);
 
       const observedKeys = new Set();

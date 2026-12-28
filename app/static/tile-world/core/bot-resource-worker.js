@@ -86,7 +86,7 @@
       return {
         scanSnapshot,
         scanResult: {
-          behaviorId: "reconnaissance",
+          behaviorId: area.behaviorId || "area_reconnaissance",
           status: "success",
           sectorId: area.sectorId,
           center: { ...center },
@@ -182,21 +182,21 @@
       }
     }
 
-    async function returnToHeadquarters(botId, taskId, outcome) {
-      const headquarters = getReturnPosition();
-      if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
+    async function returnToTerminal(botId, taskId, outcome) {
+      const terminal = getReturnPosition();
+      if (!terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) {
         outcome.status = "error";
-        outcome.message = [outcome.message, "Headquarters return position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
+        outcome.message = [outcome.message, "Terminal interaction position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
         return false;
       }
       try {
-        const result = await manager.moveTo(botId, headquarters.x, headquarters.y, {
+        const result = await manager.moveTo(botId, terminal.x, terminal.y, {
           baseId: communicationCenter.baseId,
           deferNavigationReport: true,
-          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-headquarters" }
+          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
         });
         if (result?.blocked || result?.reached === false) {
-          throw new Error("Bot could not return to headquarters");
+          throw new Error("Bot could not reach the terminal");
         }
       } catch (error) {
         outcome.status = "error";
@@ -204,10 +204,10 @@
       }
       const observation = manager.getObservation(botId);
       const returned = Boolean(observation?.ready &&
-        observation.actor.tileX === headquarters.x && observation.actor.tileY === headquarters.y);
+        observation.actor.tileX === terminal.x && observation.actor.tileY === terminal.y);
       if (!returned) {
         outcome.status = "error";
-        outcome.message = [outcome.message, "Bot did not reach the headquarters return tile"].filter(Boolean).join("; ").slice(0, 512);
+        outcome.message = [outcome.message, "Bot did not reach the terminal interaction tile"].filter(Boolean).join("; ").slice(0, 512);
       }
       return returned && communicationCenter.canCommunicate({
         x: observation.actor.tileX, y: observation.actor.tileY
@@ -231,11 +231,23 @@
 
       try {
         for (const step of behavior.steps) {
-          if (step === "travel_to_area_center") {
+          if (step === "scan_at_current_position") {
+            const observation = requireObservation(botId);
+            area = {
+              behaviorId: "reconnaissance",
+              sectorId: "0,0",
+              center: { x: observation.actor.tileX, y: observation.actor.tileY },
+              radius: scanRadius
+            };
+            const result = await scanAtCenter(botId, area, task.id);
+            scanSnapshot = result.scanSnapshot;
+            scanResult = result.scanResult;
+          } else if (step === "travel_to_area_center") {
             area = task.payload?.area;
             if (!area || !/^-?\d+,-?\d+$/.test(String(area.sectorId || "")) ||
                 !Number.isInteger(area.center?.x) || !Number.isInteger(area.center?.y) ||
                 area.radius !== scanRadius) throw new TypeError("Reconnaissance task contains an invalid scan square");
+            area.behaviorId = "area_reconnaissance";
             await move(botId, area.center, task.id, "travel-to-area-center");
           } else if (step === "scan_area") {
             const result = await scanAtCenter(botId, area, task.id);
@@ -252,7 +264,7 @@
           } else if (step === "mine_resource") {
             miningResult = await mineResource(resourceActor, resource);
             outcome.mined = miningResult.mined === true;
-          } else if (step === "return_to_headquarters" || step === "report_result") {
+          } else if (step === "return_to_terminal" || step === "report_result") {
             // Finalization runs below even when an earlier behavior step fails.
             continue;
           } else {
@@ -264,9 +276,9 @@
         outcome.message = String(error?.message || error || "Bot behavior failed").slice(0, 512);
       }
 
-      const returnedToHeadquarters = await returnToHeadquarters(botId, task.id, outcome);
-      if (!returnedToHeadquarters) {
-        throw new Error(outcome.message || "Bot could not return to headquarters; result report was not delivered");
+      const returnedToTerminal = await returnToTerminal(botId, task.id, outcome);
+      if (!returnedToTerminal) {
+        throw new Error(outcome.message || "Bot could not reach the terminal; result report was not delivered");
       }
 
       const taskResult = {
@@ -277,7 +289,7 @@
         message: outcome.message,
         mined: outcome.mined,
         targetDepleted: miningResult?.targetDepleted === true,
-        returnedToHeadquarters: true,
+        returnedToTerminal: true,
         ...(resource ? { resource: {
           type: resource.type,
           tile: { ...resource.tile },

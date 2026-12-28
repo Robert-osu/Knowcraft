@@ -328,8 +328,8 @@
         tileSize: TILE_SIZE,
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
         startMining: (onComplete, actor, onDiagnostic, actorContext) => miningService.startMining(onComplete, actor, onDiagnostic, actorContext),
-        subscribeFrame: listener => worldLoop.subscribeFrame(listener),
-        startMovementLoop: () => startMovementLoop()
+        subscribeFrame: listener => worldLoop.subscribeFrame(listener, "bot-resource-worker"),
+        startMovementLoop: () => startMovementLoop("bot-resource-worker")
       }));
     }
     if (options.spawnBot !== false) spawnBaseBot({ baseId, headquartersGroupId: baseId });
@@ -1120,8 +1120,8 @@
     worldLoop.stop();
   }
 
-  function startMovementLoop() {
-    worldLoop.start();
+  function startMovementLoop(reason = "unspecified") {
+    worldLoop.start(reason);
   }
 
   const playerControllerState = {
@@ -1157,7 +1157,7 @@
     tileSize: TILE_SIZE,
     getMoveSpeed: () => robotAttributes.get("movement_speed"),
     directionStorageKey: DIRECTION_STORAGE_KEY,
-    onMovementLoop: () => startMovementLoop(),
+    onMovementLoop: reason => startMovementLoop(reason),
     onResize: () => resize(),
     emitTrail: (dx, dy) => emitTrail(dx, dy)
   });
@@ -1244,8 +1244,8 @@
     radius: 16
   });
   const territoryScanner = territoryScanApi.create({
-    subscribeFrame: listener => worldLoop.subscribeFrame(listener),
-    startMovementLoop: () => startMovementLoop()
+    subscribeFrame: listener => worldLoop.subscribeFrame(listener, "territory-scan"),
+    startMovementLoop: () => startMovementLoop("territory-scan")
   });
 
   async function scanPlayerTerritory(interruption) {
@@ -1435,8 +1435,8 @@
       stopMovementLoop();
       resize();
     },
-    startMovementLoop: () => startMovementLoop(),
-    subscribeFrame: listener => worldLoop.subscribeFrame(listener),
+    startMovementLoop: () => startMovementLoop("agent-movement"),
+    subscribeFrame: listener => worldLoop.subscribeFrame(listener, "agent-movement"),
     setMovementTarget: (x, y) => {
       agentMovementTarget = x == null || y == null ? null : { x: Number(x), y: Number(y) };
     },
@@ -1451,8 +1451,8 @@
     tileSize: TILE_SIZE,
     getMoveSpeed: () => Number(actor?.attributes?.movement_speed) || robotAttributes.get("movement_speed"),
     findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
-    subscribeFrame: listener => worldLoop.subscribeFrame(listener),
-    startMovementLoop: () => startMovementLoop(),
+    subscribeFrame: listener => worldLoop.subscribeFrame(listener, "bot-movement"),
+    startMovementLoop: () => startMovementLoop("bot-movement"),
     getTileId: tileIdFor,
     mapRadius: 16
   }));

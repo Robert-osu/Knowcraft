@@ -8,6 +8,7 @@
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
     const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function" ? options.getHeadquartersReturnPosition : () => null;
+    const getTerminalReportPosition = typeof options.getTerminalReportPosition === "function" ? options.getTerminalReportPosition : () => null;
     // Read the target only as part of the explicit mining action, never as movement preflight.
     const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
@@ -187,12 +188,20 @@
 
     async function returnToHeadquarters(botId, taskId, outcome, route = null) {
       const headquarters = getHeadquartersReturnPosition();
+      const terminal = getTerminalReportPosition();
       if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
         manager.setTaskPhase?.(botId, "return_failed", { reason: "headquarters-position-unavailable" });
         outcome.status = "error";
         outcome.message = [outcome.message, "Headquarters return position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
         return false;
       }
+      if (!terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) {
+        manager.setTaskPhase?.(botId, "return_failed", { reason: "terminal-report-position-unavailable" });
+        outcome.status = "error";
+        outcome.message = [outcome.message, "Terminal report position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
+        return false;
+      }
+
       manager.setTaskPhase?.(botId, "returning_to_headquarters", {
         target: { x: headquarters.x, y: headquarters.y }
       });
@@ -215,7 +224,8 @@
         outcome.status = "error";
         outcome.message = [outcome.message, String(error?.message || error)].filter(Boolean).join("; ").slice(0, 512);
       }
-      const observation = manager.getObservation(botId);
+
+      let observation = manager.getObservation(botId);
       const returned = Boolean(observation?.ready &&
         observation.actor.tileX === headquarters.x && observation.actor.tileY === headquarters.y);
       if (!returned) {
@@ -224,25 +234,64 @@
           position: observation?.ready ? { x: observation.actor.tileX, y: observation.actor.tileY } : null
         });
         outcome.status = "error";
-        outcome.message = [outcome.message, "Bot did not reach the headquarters interaction tile"].filter(Boolean).join("; ").slice(0, 512);
+        outcome.message = [outcome.message, "Bot did not reach the headquarters return tile"].filter(Boolean).join("; ").slice(0, 512);
+        return false;
       }
-      if (returned) {
-        manager.setTaskPhase?.(botId, "returned_to_headquarters", {
-          position: { x: observation.actor.tileX, y: observation.actor.tileY }
-        });
-      }
-      const canReport = returned && communicationCenter.canCommunicate({
-        x: observation.actor.tileX, y: observation.actor.tileY
+
+      manager.setTaskPhase?.(botId, "returned_to_headquarters", {
+        position: { x: observation.actor.tileX, y: observation.actor.tileY }
       });
-      if (returned && !canReport) {
+      manager.setTaskPhase?.(botId, "returning_to_terminal", {
+        target: { x: terminal.x, y: terminal.y }
+      });
+      try {
+        const result = await manager.moveTo(botId, terminal.x, terminal.y, {
+          baseId: communicationCenter.baseId,
+          deferNavigationReport: true,
+          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
+        });
+        if (result?.blocked || result?.reached === false) {
+          const error = new Error("Bot could not reach the terminal interaction tile");
+          error.code = "ROUTE_BLOCKED";
+          error.blockedTile = result.blockedTile || null;
+          throw error;
+        }
+      } catch (error) {
+        outcome.status = "error";
+        outcome.message = [outcome.message, String(error?.message || error)].filter(Boolean).join("; ").slice(0, 512);
+      }
+
+      observation = manager.getObservation(botId);
+      const returnedToTerminal = Boolean(observation?.ready &&
+        observation.actor.tileX === terminal.x && observation.actor.tileY === terminal.y);
+      if (!returnedToTerminal) {
         manager.setTaskPhase?.(botId, "return_failed", {
-          reason: "headquarters-out-of-communication-range",
+          target: { x: terminal.x, y: terminal.y },
+          position: observation?.ready ? { x: observation.actor.tileX, y: observation.actor.tileY } : null,
+          reason: "terminal-interaction-tile-not-reached"
+        });
+        outcome.status = "error";
+        outcome.message = [outcome.message, "Bot did not reach the terminal interaction tile; report was not delivered"]
+          .filter(Boolean).join("; ").slice(0, 512);
+        return false;
+      }
+
+      manager.setTaskPhase?.(botId, "returned_to_terminal", {
+        position: { x: terminal.x, y: terminal.y }
+      });
+      const canReport = communicationCenter.canSubmitReport?.({
+        x: observation.actor.tileX, y: observation.actor.tileY
+      }) === true;
+      if (!canReport) {
+        manager.setTaskPhase?.(botId, "return_failed", {
+          reason: "terminal-report-position-not-accepted",
           position: { x: observation.actor.tileX, y: observation.actor.tileY }
         });
-        outcome.message = [outcome.message, "Bot reached headquarters but cannot communicate with it from the return tile"]
+        outcome.status = "error";
+        outcome.message = [outcome.message, "Terminal did not accept the bot report position"]
           .filter(Boolean).join("; ").slice(0, 512);
       }
-      outcome.returnPosition = { x: headquarters.x, y: headquarters.y };
+      outcome.returnPosition = { x: terminal.x, y: terminal.y };
       outcome.finalPosition = observation?.ready
         ? { x: observation.actor.tileX, y: observation.actor.tileY }
         : null;
@@ -330,6 +379,7 @@
         mined: outcome.mined,
         targetDepleted: miningResult?.targetDepleted === true,
         returnedToHeadquarters: true,
+        returnedToTerminal: true,
         returnPosition: outcome.returnPosition,
         finalPosition: outcome.finalPosition,
         ...(resource ? { resource: {

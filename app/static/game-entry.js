@@ -46,7 +46,7 @@
     "/static/tile-world/core/world-input.js?v=world-input-12-restored-baseline",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
-    "/static/tile-world/core/game-events.js?v=domain-event-contracts-1",
+    "/static/tile-world/core/game-events.js?v=agent-status-domain-event-2",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-domain-events-1",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
     "/static/tile-world/core/world-mining-service.js?v=world-mining-domain-events-1",
@@ -59,7 +59,7 @@
     "/static/tile-world/core/agent-mining.js?v=break-event-completion-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-domain-events-1",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-domain-events-1",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-status-events-2",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"

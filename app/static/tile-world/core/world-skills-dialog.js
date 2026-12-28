@@ -77,10 +77,13 @@
         const data = await response.json();
         if (!response.ok) throw new Error(data.detail || "Не удалось сохранить навык");
         setSkillProgress(card, data);
-        if (card.id === "rock_destruction" && Number.isFinite(Number(data.power))) {
-          gameEvents.publish("robot.attributes.updated", {
-            attributes: { power: Number(data.power) }
-          });
+        try {
+          const attributesResponse = await fetch("/api/game/attributes");
+          if (!attributesResponse.ok) throw new Error("Не удалось обновить характеристики робота");
+          const attributes = await attributesResponse.json();
+          gameEvents.publish("robot.attributes.updated", { attributes: attributes.attributes || {} });
+        } catch (attributeError) {
+          console.warn("[2D world] Skill attributes refresh failed:", attributeError);
         }
         card.status.textContent = "Прогресс сохранён";
         card.editor.hidden = true;

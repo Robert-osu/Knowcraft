@@ -971,6 +971,9 @@
   agentMiner = agentMiningApi.create({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
+    getBots: () => botManager.listBots(),
+    moveBotTo: (actorId, x, y, context = {}) => botManager.moveTo(actorId, x, y, context),
+    cancelBotMovement: (actorId, reason) => botManager.cancelMovement(actorId, reason),
     findNearestResource: (map, start, types) =>
       agentTargetFinder.findNearestResource(map, start, { types }),
     moveTo: (args, context) => agentMovement.moveTo(args, context),

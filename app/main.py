@@ -52,7 +52,17 @@ app = FastAPI(
     description="Персональный backend roadmap с практикой на Mine3d",
     lifespan=lifespan,
 )
-app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+class GameAssetsStaticFiles(StaticFiles):
+    """Serve game assets while keeping standalone website pages disabled."""
+
+    async def get_response(self, path: str, scope):
+        # The game is served by the root route; no other HTML page is a public entry point.
+        if path.lower().endswith((".html", ".htm")) and path.lower() != "game.html":
+            raise HTTPException(status_code=404, detail="Page not found")
+        return await super().get_response(path, scope)
+
+
+app.mount("/static", GameAssetsStaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
 app.include_router(knowledge_graph_router)
@@ -115,11 +125,6 @@ class SubjectCreate(BaseModel):
     @classmethod
     def clean_description(cls, value: str) -> str:
         return value.strip()
-
-
-@app.get("/knowledge-memory", include_in_schema=False)
-def knowledge_memory_page():
-    return FileResponse(BASE_DIR / "static" / "knowledge-memory.html")
 
 
 @app.get("/game", include_in_schema=False)

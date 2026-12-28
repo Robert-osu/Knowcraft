@@ -63,7 +63,9 @@
       amount: Math.max(1, Math.floor(Number(amount) || 1)),
       data: isRecord(data) ? data : {}
     });
-    if (REPLAYABLE_EVENTS.has(eventName)) {
+    // The legacy emit() API remains permissive, but only valid domain
+    // observations may enter the replay buffer.
+    if (REPLAYABLE_EVENTS.has(eventName) && contracts[eventName]?.(event.data)) {
       const history = pruneHistory(eventName);
       history.push({ storedAt: Date.now(), event });
       if (history.length > REPLAY_LIMIT_PER_EVENT) {

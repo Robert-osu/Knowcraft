@@ -49,7 +49,7 @@
     "/static/tile-world/core/game-events.js?v=agent-domain-event-bus-3",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
-    "/static/tile-world/core/world-mining-service.js?v=world-mining-domain-events-1",
+    "/static/tile-world/core/world-mining-service.js?v=world-mining-domain-events-2",
     "/static/tile-world/core/world-scan-controller.js?v=scanned-cell-coordinates-3",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-profiler-1",

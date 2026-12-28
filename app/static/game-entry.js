@@ -26,7 +26,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
-    "/static/tile-world/core/world-skills-dialog.js?v=world-skills-dialog-1",
+    "/static/tile-world/core/world-skills-dialog.js?v=world-skills-dialog-catalog-2",
     "/static/tile-world/core/world-achievements-dialog.js?v=world-achievements-dialog-1",
     "/static/tile-world/core/world-assistant-widget.js?v=world-assistant-widget-1",
     "/static/tile-world/core/world-game-action-buttons.js?v=world-game-action-buttons-1",
@@ -44,7 +44,7 @@
     "/static/tile-world/core/bot-behavior-library.js?v=bot-behavior-library-1",
     "/static/tile-world/core/headquarters-knowledge-map.js?v=headquarters-knowledge-map-1",
     "/static/tile-world/core/headquarters-resource-dispatcher.js?v=headquarters-survey-gate-5",
-    "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-behavior-chains-3",
+    "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-shared-skills-4",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
@@ -63,8 +63,8 @@
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
-    "/static/tile-world/core/world-mining-service.js?v=world-mining-bot-actor-2",
-    "/static/tile-world/core/world-scan-controller.js?v=scan-domain-events-1",
+    "/static/tile-world/core/world-mining-service.js?v=world-mining-shared-actor-damage-3",
+    "/static/tile-world/core/world-scan-controller.js?v=scan-domain-events-2",
     "/static/tile-world/core/agent-task-planner.js?v=agent-task-planner-1",
     "/static/tile-world/core/agent-world-map.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/agent-pathfinder.js?v=agent-pathfinder-profiler-2",
@@ -82,7 +82,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=headquarters-reconnaissance-3",
+    "/static/new-world.js?v=headquarters-reconnaissance-skills-4",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

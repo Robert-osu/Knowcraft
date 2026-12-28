@@ -167,7 +167,7 @@
             resource: { type: resource.type, tile: { ...resource.tile } },
             hitPointsRemaining: diagnostic.remainingHitPoints
           })).catch(rejectMining);
-        }),
+        }, { baseId: communicationCenter.baseId, actorId: botId }),
         startMovementLoop
       });
       const fail = error => {

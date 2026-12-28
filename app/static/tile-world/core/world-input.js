@@ -14,6 +14,8 @@
     const toggleMiningMode = typeof options.toggleMiningMode === "function" ? options.toggleMiningMode : () => {};
     const onScanStart = typeof options.onScanStart === "function" ? options.onScanStart : () => {};
     const onScanEnd = typeof options.onScanEnd === "function" ? options.onScanEnd : () => {};
+    const onTerritoryScanStart = typeof options.onTerritoryScanStart === "function" ? options.onTerritoryScanStart : () => {};
+    const isTerritoryScanning = typeof options.isTerritoryScanning === "function" ? options.isTerritoryScanning : () => false;
     const getInteraction = typeof options.getInteraction === "function" ? options.getInteraction : () => null;
     const onInteract = typeof options.onInteract === "function" ? options.onInteract : () => {};
     const onReset = typeof options.onReset === "function" ? options.onReset : () => {};
@@ -82,6 +84,16 @@
         return;
       }
 
+      if (event.code === "KeyT") {
+        event.preventDefault();
+        if (!event.repeat && !isTerritoryScanning()) {
+          publishPlayerInput({ type: "scan_territory", code: event.code });
+          onTerritoryScanStart();
+        }
+        return;
+      }
+
+      if (isTerritoryScanning()) return;
       const key = playerController.movementKey(event);
       if (!key) return;
       event.preventDefault();

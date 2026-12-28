@@ -639,7 +639,7 @@
   }
 
   const SCAN_LIFETIME = 0.62;
-  const SCAN_DURATION = window.KnowcraftTileWorld?.WorldScanSkill?.getDurationSeconds("cell");
+  const SCAN_DURATION = window.KnowcraftTileWorld?.WorldSkills?.getOperationDurationSeconds("scan_cell");
   if (!Number.isFinite(SCAN_DURATION) || SCAN_DURATION <= 0) throw new Error("World scan skill timing must load before the game renderer");
   const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };
 

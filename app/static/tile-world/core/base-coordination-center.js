@@ -134,6 +134,7 @@
         const task = tasks.get(transfer.payload.taskId), execute = executors.get(id);
         if (task && execute) {
           task.state = "running"; task.startedAt = Date.now();
+          onChange({ type: "task-started", task: snapshotTask(task) });
           Promise.resolve().then(() => execute({ id: task.id, baseId, targetId: id, action: task.action,
             priority: task.priority, payload: cloneRecord(task.payload, "Task payload") }))
             .then(result => {

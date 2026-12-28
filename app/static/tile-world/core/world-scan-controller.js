@@ -12,7 +12,7 @@
     const tileSize = Number(config.tileSize) || 32;
     const tileIdFor = typeof config.tileIdFor === "function" ? config.tileIdFor : () => null;
     const durabilityState = config.durabilityState;
-    const scanDuration = window.KnowcraftTileWorld?.WorldScanSkill?.getDurationSeconds("cell");
+    const scanDuration = window.KnowcraftTileWorld?.WorldSkills?.getOperationDurationSeconds("scan_cell");
     if (!Number.isFinite(scanDuration) || scanDuration <= 0) throw new Error("World scan skill timing must load before the scan controller");
     const scanInterval = (Number(config.scanLifetime) || 0.62) / 5;
     const scanRipples = config.scanRipples || [];

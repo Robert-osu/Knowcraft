@@ -436,15 +436,9 @@
         disconnectSource: sourceId => disconnectBaseInformationSource(baseId, sourceId),
         registerExecutor: center.registerExecutor,
         assignTask: config => {
-          const manager = baseBotSystem.getManager(baseId);
-          const bot = manager?.getBot(config?.targetId);
-          if (!bot) throw new Error("Unknown bot for this headquarters: " + config?.targetId);
           return center.assignTask({
             ...config,
-            targetPosition: {
-              x: Math.floor(bot.x / TILE_SIZE),
-              y: Math.floor(bot.y / TILE_SIZE)
-            }
+            targetPosition: center.getHeadquartersPosition()
           });
         },
         getOverview: center.getOverview,

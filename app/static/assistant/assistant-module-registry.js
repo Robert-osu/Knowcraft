@@ -4,7 +4,7 @@
   // Единственный источник порядка загрузки модулей Комплекса.
   // Порядок регистрации скриптов не подменяет runtime-контракты между ними.
   const modules = [
-    ["work-scheduler", "engine/work-scheduler.js?v=work-scheduler-1", "runtime"],
+    ["work-scheduler", "engine/work-scheduler.js?v=work-scheduler-activity-tracing-1", "runtime"],
     ["compound-query", "engine/compound-query.js?v=compound-query-6", "language"],
     ["morphology-lexicon", "engine/morphology-lexicon.js?v=morphology-lexicon-11-mining-phase-verbs", "language"],
     ["morphology-nominal", "engine/morphology-nominal.js?v=morphology-nominal-1", "language"],
@@ -114,7 +114,7 @@
     ["assistant-action-bindings", "assistant-action-bindings.js?v=player-interruption-ack-1", "integration"],
     ["assistant-knowledge-response-handler", "assistant-knowledge-response-handler.js?v=knowledge-response-handler-31-search-residual-timing", "integration"],
     ["assistant-discourse-handler", "assistant-discourse-handler.js?v=discourse-handler-8-communicative-trace", "integration"],
-    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-19-stop-speech-on-user-turn", "runtime"],
+    ["assistant-conversation-turn-runtime", "assistant-conversation-turn-runtime.js?v=dialogue-routing-20-activity-tracing", "runtime"],
     ["assistant-session-coordinator", "assistant-session-coordinator.js?v=assistant-session-coordinator-40-greeting-time-scope", "runtime"],
     ["assistant-bootstrap", "assistant.js?v=assistant-session-coordinator-2", "bootstrap"]
   ].map(([id, path, layer], order) => ({

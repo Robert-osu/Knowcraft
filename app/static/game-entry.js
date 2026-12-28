@@ -1,9 +1,26 @@
 (() => {
   "use strict";
 
-  const assistantDisabled = new URLSearchParams(window.location.search).get("assistant") === "off";
+  function isAssistantDisabledByUrl() {
+    const hasSwitch = search => {
+      const params = new URLSearchParams(search || "");
+      return params.get("assistant") === "off" || params.get("complex") === "off";
+    };
+    if (hasSwitch(window.location.search)) return true;
+    // The game can run inside an embedded viewport whose query string is on
+    // the top-level page rather than on the iframe document itself.
+    try {
+      if (window.top && window.top !== window && hasSwitch(window.top.location.search)) return true;
+    } catch (_) {
+      // Cross-origin embedding: rely on this document's own URL.
+    }
+    return false;
+  }
+  const assistantDisabled = isAssistantDisabledByUrl();
   window.KnowcraftAssistantDisabled = assistantDisabled;
   if (assistantDisabled) document.documentElement.dataset.assistantDisabled = "true";
+  console.info("[Knowcraft game] Assistant diagnostic switch:", assistantDisabled ? "OFF" : "ON",
+    { pageSearch: window.location.search });
 
   const versionedScripts = [
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",

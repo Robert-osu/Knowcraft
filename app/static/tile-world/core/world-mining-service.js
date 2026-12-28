@@ -23,7 +23,7 @@
       throw new TypeError("World mining service requires mining action and durability state");
     }
 
-    function startMining(onComplete, actor = null, onDiagnostic = null) {
+    function startMining(onComplete, actor = null, onDiagnostic = null, actorContext = null) {
       const miningActor = actor || getPlayer();
       const traceContext = getTraceContext() || {};
       gameEvents?.publish?.("mining.strike.requested", {
@@ -76,14 +76,33 @@
         // Release the controller callback instead of leaving the mining cycle pending.
         onComplete();
       }
-      if (hitMineable && miningActor === getPlayer()) {
-        fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
-          .then(response => {
-            if (!response.ok) throw new Error("Не удалось начислить опыт навыка");
-            return response.json();
-          })
-          .then(data => setPower(data.power))
-          .catch(error => console.error("[2D world] Skill XP award failed:", error));
+      if (hitMineable) {
+        const isPlayer = miningActor === getPlayer();
+        const baseId = String(actorContext?.baseId || "");
+        const actorId = String(actorContext?.actorId || "");
+        const awardUrl = isPlayer
+          ? "/api/game/skills/rock_destruction/award"
+          : (baseId && actorId
+            ? `/api/game/bases/${encodeURIComponent(baseId)}/actors/${encodeURIComponent(actorId)}/skills/rock_destruction/award`
+            : null);
+        if (awardUrl) {
+          fetch(awardUrl, { method: "POST" })
+            .then(response => {
+              if (!response.ok) throw new Error("Не удалось начислить опыт навыка");
+              return response.json();
+            })
+            .then(data => {
+              if (isPlayer) {
+                setPower(data.power);
+              } else if (Number.isFinite(Number(data.power))) {
+                miningActor.attributes = {
+                  ...(miningActor.attributes || {}),
+                  power: Number(data.power)
+                };
+              }
+            })
+            .catch(error => console.error("[2D world] Skill XP award failed:", error));
+        }
       }
     }
 

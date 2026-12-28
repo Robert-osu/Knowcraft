@@ -401,7 +401,7 @@
   const scanControllerApi = window.KnowcraftTileWorld?.WorldScanController;
   if (!scanControllerApi) throw new Error("World scan controller module must load before the game renderer");
   const scanController = scanControllerApi.create({
-    state: scanState, player, getTileWorld: () => tileWorld,
+    state: scanState, player, worldSessionId: WORLD_SESSION_ID, getTileWorld: () => tileWorld,
     canScan: () => miningState.mode === "off" && pressedKeys.size === 0 && !settling && !collisionReturn,
     tileSize: TILE_SIZE, tileIdFor, durabilityState,
     scanDuration: SCAN_DURATION, scanLifetime: SCAN_LIFETIME,

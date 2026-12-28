@@ -23,8 +23,15 @@
     const gauges = new Map();
     let panel = null;
     let activeTab = "performance";
-    let botSource = () => [];
+    let assignmentSource = () => [];
     const botHistory = [];
+    const assignmentStatusLabels = {
+      assigned: "назначено",
+      executing: "выполняется",
+      awaiting_report: "отчёт ожидается",
+      completed: "завершено",
+      error: "ошибка"
+    };
     const botStatusLabels = {
       returning_to_headquarters: "возвращается в Штаб",
       returned_to_headquarters: "прибыл в Штаб",
@@ -48,25 +55,24 @@
       if (botHistory.length > 100) botHistory.shift();
     }
     function botSnapshot() {
-      const timestamp = now();
-      const bots = botSource().map(bot => {
-        const key = bot.baseId + ":" + bot.id;
-        const signature = [bot.x, bot.y, bot.status, bot.moving, bot.activeTask?.id].join("|");
-        let p = botProgress.get(key);
-        if (!p || p.signature !== signature) {
-          p = { signature, changedAt: timestamp }; botProgress.set(key, p);
-        }
-        const unchangedMs = timestamp - p.changedAt;
-        return { ...bot, unchangedMs, suspect: (bot.moving || bot.status === "working" || bot.status === "returning_to_headquarters") && unchangedMs >= 10000 };
-      });
-      const present = new Set(bots.map(b => b.baseId + ":" + b.id));
-      for (const key of botProgress.keys()) if (!present.has(key)) botProgress.delete(key);
-      return { bots, history: botHistory.slice() };
+      const assignments = assignmentSource().slice().sort((a, b) =>
+        Number(b.assignedAt || 0) - Number(a.assignedAt || 0));
+      return { assignments, history: botHistory.slice() };
     }
     if (root.addEventListener) {
-      root.addEventListener("knowcraft:bots-changed", event => {
+      root.addEventListener("knowcraft:headquarters-work-changed", event => {
         const d = event.detail || {};
-        if (["created", "removed", "state", "destroyed"].includes(d.type)) rememberBotEvent(d.type, { ...d, message: d.bot?.lastTaskResult?.error || d.bot?.status });
+        if (String(d.type || "").startsWith("assignment-") || [
+          "spawn-scan-assigned", "area-scan-assigned", "resource-gathering-assigned",
+          "spawn-scan-assignment-failed", "area-scan-assignment-failed", "resource-gathering-assignment-failed"
+        ].includes(d.type)) {
+          const assignment = d.assignment || d;
+          rememberBotEvent(d.type, {
+            ...d,
+            id: assignment.botId || d.botId,
+            message: assignment.error || assignment.status || d.type
+          });
+        }
       });
       root.addEventListener("knowcraft:bot-error", event => rememberBotEvent("error", event.detail || {}));
     }
@@ -407,8 +413,8 @@
       }
 
       const botData = botSnapshot();
-      lines.push("", "ДИАГНОСТИКА БОТОВ");
-      for (const bot of botData.bots) lines.push(JSON.stringify(bot));
+      lines.push("", "НАЗНАЧЕНИЯ ШТАБА");
+      for (const assignment of botData.assignments) lines.push(JSON.stringify(assignment));
       for (const event of botData.history) lines.push(JSON.stringify(event));
       const loadingReport = root.KnowcraftWorldLoadingTiming?.getReportText?.();
       if (loadingReport) lines.push("", "ОТДЕЛЬНЫЙ ОТЧЁТ ЗАГРУЗКИ", loadingReport);
@@ -418,15 +424,16 @@
 
     function buildBotReport() {
       const data = botSnapshot();
+      const active = data.assignments.filter(item => ["assigned", "executing", "awaiting_report"].includes(item.status));
       const lines = [
-        "Knowcraft — отчёт диагностики ботов",
+        "Knowcraft — отчёт назначений Штаба",
         "Время: " + new Date().toISOString(),
-        "Ботов: " + data.bots.length + " · возможных зависаний: " + data.bots.filter(bot => bot.suspect).length,
+        "Назначений: " + data.assignments.length + " · активных: " + active.length,
         "",
-        "СОСТОЯНИЕ БОТОВ"
+        "РЕЕСТР НАЗНАЧЕНИЙ"
       ];
-      if (!data.bots.length) lines.push("Боты не зарегистрированы.");
-      for (const bot of data.bots) lines.push(JSON.stringify(bot));
+      if (!data.assignments.length) lines.push("Назначений пока нет.");
+      for (const assignment of data.assignments) lines.push(JSON.stringify(assignment));
       lines.push("", "ИСТОРИЯ СОБЫТИЙ");
       if (!data.history.length) lines.push("Событий пока нет.");
       for (const event of data.history) lines.push(JSON.stringify(event));
@@ -471,19 +478,25 @@
       if (!panel || !panelVisible) { botSnapshot(); return; }
       if (activeTab === "bots") {
         const data = botSnapshot();
+        const active = data.assignments.filter(a => ["assigned", "executing", "awaiting_report"].includes(a.status));
         panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
-          tabBar() + '<div class="kw-prof-summary">Ботов: ' + data.bots.length + ' · возможных зависаний: ' + data.bots.filter(b => b.suspect).length + '</div>' +
-          data.bots.map(b => '<div style="padding:6px;border-bottom:1px solid #28505a">' +
-            escapeHtml(b.name + " · " + b.id + " · база " + b.baseId) + '<br>' +
-            escapeHtml("Состояние: " + botStatusLabel(b.status) + " · позиция: " + Math.round(b.x) + "," + Math.round(b.y) +
-              " · движение: " + (b.moving ? "да" : "нет") + " · без изменений: " + (b.unchangedMs / 1000).toFixed(1) + " с") +
-            '<br>' + escapeHtml("Задача: " + (b.activeTask?.action || "—") +
-              " · связь: " + (b.communication?.connected ? "есть" : "нет") +
-              " · последний результат: " + (b.lastTaskResult?.status || "—") + botReturnSummary(b) +
-              (b.lastTaskResult?.error ? " · " + b.lastTaskResult.error : "")) +
-            (b.suspect ? ' <b style="color:#ffb454">Возможное зависание</b>' : '') + '</div>').join("") +
-          '<div class="kw-prof-summary">Последние события</div>' +
-          data.history.slice().reverse().map(e => '<div>' + escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + (e.type === "state" ? botStatusLabel(e.message) : e.message)) + '</div>').join("") +
+          tabBar() + '<div class="kw-prof-summary">Назначений: ' + data.assignments.length + ' · активных: ' + active.length + '</div>' +
+          (data.assignments.length ? data.assignments.map(a => {
+            const target = a.target ? JSON.stringify(a.target) : "—";
+            const route = Array.isArray(a.route) ? a.route.length : 0;
+            const returnRoute = Array.isArray(a.returnRoute) ? a.returnRoute.length : 0;
+            const result = a.error || (a.result?.message || a.result?.status || "—");
+            return '<div style="padding:6px;border-bottom:1px solid #28505a">' +
+              escapeHtml(a.botId + " · " + a.taskId + " · база " + a.baseId) + '<br>' +
+              escapeHtml("Задание: " + a.action + " · тип: " + a.kind + " · статус: " + (assignmentStatusLabels[a.status] || a.status)) + '<br>' +
+              escapeHtml("Цель: " + target) + '<br>' +
+              escapeHtml("Маршрут: " + route + " точек · обратный: " + returnRoute + " точек · результат: " + result) +
+              '</div>';
+          }).join("") : '<div>Назначений пока нет.</div>') +
+          '<div class="kw-prof-summary">История изменений назначений</div>' +
+          (data.history.length ? data.history.slice().reverse().map(e => '<div>' +
+            escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + e.message) +
+            '</div>').join("") : '<div>Событий пока нет.</div>') +
           actions();
         bindPanel(); return;
       }
@@ -635,7 +648,7 @@
     }
 
     return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, getSnapshot, getReport, copyReport, renderFrame,
-      setBotSource: source => { botSource = typeof source === "function" ? source : () => []; },
+      setAssignmentSource: source => { assignmentSource = typeof source === "function" ? source : () => []; },
       get enabled() { return enabled; } });
   }
 

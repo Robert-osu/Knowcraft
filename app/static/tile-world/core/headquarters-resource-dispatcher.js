@@ -79,7 +79,7 @@
     function scheduleDispatch() {
       if (dispatchQueued || destroyed) return;
       dispatchQueued = true;
-      queueMicrotask(() => {
+      Promise.resolve().then(() => {
         dispatchQueued = false;
         if (!destroyed) dispatch();
       });

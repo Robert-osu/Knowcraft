@@ -324,7 +324,7 @@
         const manager = baseBotSystem.getManager(detail.baseId);
         const disconnect = center.registerExecutor({
           id: detail.sourceId,
-          execute: task => {
+          execute: async task => {
             if (task.action !== "move_to") {
               throw new Error("Unsupported bot command: " + task.action);
             }
@@ -334,9 +334,10 @@
               throw new TypeError("Bot move_to command requires integer tile coordinates");
             }
             if (!manager) throw new Error("Bot manager is no longer available");
-            const accepted = manager.moveTo(detail.sourceId, x, y, { baseId: detail.baseId, route: task.payload?.route || null });
-            if (accepted === false) throw new Error("Bot rejected the movement command");
-            return { accepted: true, action: "move_to", target: { x, y } };
+            const movement = await manager.moveTo(detail.sourceId, x, y, {
+              baseId: detail.baseId, route: task.payload?.route || null
+            });
+            return { accepted: true, action: "move_to", target: { x, y }, movement };
           }
         });
         executorConnections.set(key, disconnect);

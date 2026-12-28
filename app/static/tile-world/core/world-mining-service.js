@@ -16,7 +16,6 @@
     const getTraceContext = typeof options.getTraceContext === "function" ? options.getTraceContext : () => ({});
     const getAgentMiner = typeof options.getAgentMiner === "function" ? options.getAgentMiner : () => null;
     const recordActionTrace = typeof options.recordActionTrace === "function" ? options.recordActionTrace : () => {};
-    const emitObservation = typeof options.emitObservation === "function" ? options.emitObservation : () => {};
     const setPower = typeof options.setPower === "function" ? options.setPower : () => {};
     const gameEvents = namespace.GameEvents;
 

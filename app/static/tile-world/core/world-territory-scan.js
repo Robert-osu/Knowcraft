@@ -68,7 +68,7 @@
       const map = snapshot.worldMap;
       const expectedWidth = radius * 2 + 1;
       if (map.width !== expectedWidth || map.height !== expectedWidth ||
-          map.origin?.x !== center.x - radius || map.origin?.y !== center.y - radius) {
+          map.origin?.x !== scanCell.x - radius || map.origin?.y !== scanCell.y - radius) {
         throw new Error("Territory scan did not produce the requested square map");
       }
 

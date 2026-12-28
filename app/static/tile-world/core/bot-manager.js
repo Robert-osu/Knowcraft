@@ -13,7 +13,7 @@
     const processorApi = namespace.BotProcessor;
     const brainApi = namespace.BotBrain;
     const communicationCenter = options.communicationCenter;
-remove auto-return dependency    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
+    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
       throw new Error("Bot manager requires CharacterRegistry, BotProcessor, BotBrain and a headquarters communication channel");
     }
 

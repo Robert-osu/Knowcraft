@@ -14,6 +14,8 @@
     const interval = Number(config.interval) || 3;
     const freezeMovement = typeof config.freezeMovement === "function" ? config.freezeMovement : () => {};
     const startMining = typeof config.startMining === "function" ? config.startMining : () => {};
+    const canStrike = typeof config.canStrike === "function" ? config.canStrike : () => true;
+    const onTargetUnavailable = typeof config.onTargetUnavailable === "function" ? config.onTargetUnavailable : () => {};
     const startMovementLoop = typeof config.startMovementLoop === "function" ? config.startMovementLoop : () => {};
     const resize = typeof config.resize === "function" ? config.resize : () => {};
     if (!state) throw new TypeError("Mining state is required");
@@ -24,6 +26,14 @@
     let cooldownUntil = 0;
 
     function strike(now) {
+      // Check the target immediately before every scheduled hit. A resource may
+      // have been depleted by the player or another bot since the previous hit.
+      if (!canStrike()) {
+        setMode("disabling");
+        onTargetUnavailable();
+        return;
+      }
+
       let completed = false;
       const finish = () => {
         if (completed || finishCurrentStrike !== finish) return;

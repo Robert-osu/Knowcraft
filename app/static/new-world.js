@@ -168,10 +168,38 @@
   const baseRegistryApi = window.KnowcraftTileWorld?.BaseRegistry;
   const baseBotSystemApi = window.KnowcraftTileWorld?.BaseBotSystem;
   const botManagerApi = window.KnowcraftTileWorld?.BotManager;
-  if (!baseRegistryApi || !baseBotSystemApi || !botManagerApi) {
-    throw new Error("Base management modules must load before the game renderer");
+  const baseCoordinationCenterApi = window.KnowcraftTileWorld?.BaseCoordinationCenter;
+  if (!baseRegistryApi || !baseBotSystemApi || !botManagerApi || !baseCoordinationCenterApi) {
+    throw new Error("Base management and coordination modules must load before the game renderer");
   }
   const baseRegistry = baseRegistryApi.create();
+  const baseCoordinationCenters = new Map();
+  const sourceConnections = new Map();
+
+  function getBaseCoordinationCenter(baseId) {
+    const id = String(baseId || "").trim();
+    return baseCoordinationCenters.get(id) || null;
+  }
+
+  function connectBaseInformationSource(baseId, config = {}) {
+    const center = getBaseCoordinationCenter(baseId);
+    if (!center) throw new Error("No coordination center is registered for base: " + baseId);
+    const sourceId = String(config.id || "").trim();
+    const key = String(baseId) + ":" + sourceId;
+    const existing = sourceConnections.get(key);
+    if (existing) return existing;
+    const connection = center.registerSource(config);
+    sourceConnections.set(key, connection);
+    return connection;
+  }
+
+  function disconnectBaseInformationSource(baseId, sourceId) {
+    const key = String(baseId) + ":" + String(sourceId || "");
+    const connection = sourceConnections.get(key);
+    if (!connection) return false;
+    sourceConnections.delete(key);
+    return connection.disconnect();
+  }
   const baseBotSystem = baseBotSystemApi.create({
     baseRegistry,
     controllerId: "complex",
@@ -208,6 +236,14 @@
         metadata: { groupId: baseId, headquartersX: group.x, headquartersY: group.y }
       });
     }
+    if (!baseCoordinationCenters.has(baseId)) {
+      baseCoordinationCenters.set(baseId, baseCoordinationCenterApi.create({
+        baseId,
+        onChange: detail => window.dispatchEvent(new CustomEvent("knowcraft:base-coordination-changed", {
+          detail: { baseId, ...detail }
+        }))
+      }));
+    }
     const manager = baseBotSystem.createForBase(baseId);
     if (options.spawnBot !== false) spawnBaseBot({ baseId, headquartersGroupId: baseId });
     return manager;
@@ -240,8 +276,46 @@
     const groupId = String(event.detail?.groupId || "").trim();
     if (!groupId || !baseRegistry.get(groupId)) return;
     baseBotSystem.unregister(groupId);
+    baseCoordinationCenters.delete(groupId);
+    for (const key of [...sourceConnections.keys()]) {
+      if (key.startsWith(groupId + ":")) sourceConnections.delete(key);
+    }
     baseRegistry.unregister(groupId);
     basesWithSpawnedBots.delete(groupId);
+  });
+
+  window.addEventListener("knowcraft:bots-changed", event => {
+    const detail = event.detail || {};
+    const center = getBaseCoordinationCenter(detail.baseId);
+    if (!center || !detail.sourceId) return;
+    if (detail.type === "created" && detail.bot) {
+      const source = connectBaseInformationSource(detail.baseId, {
+        id: detail.sourceId,
+        type: "bot",
+        name: detail.bot.name
+      });
+      source.report({ kind: "bot.lifecycle", state: "created", bot: detail.bot });
+    } else if (detail.type === "removed") {
+      disconnectBaseInformationSource(detail.baseId, detail.sourceId);
+    }
+  });
+
+  window.KnowcraftBaseCoordination = Object.freeze({
+    get: baseId => {
+      const center = getBaseCoordinationCenter(baseId);
+      if (!center) return null;
+      return Object.freeze({
+        baseId: center.baseId,
+        connectSource: config => connectBaseInformationSource(baseId, config),
+        disconnectSource: sourceId => disconnectBaseInformationSource(baseId, sourceId),
+        registerExecutor: center.registerExecutor,
+        assignTask: center.assignTask,
+        getOverview: center.getOverview,
+        getReports: center.getReports,
+        getTask: center.getTask
+      });
+    },
+    listBaseIds: () => [...baseCoordinationCenters.keys()]
   });
 
   // Keep manager and registry mutation APIs private to the world runtime.

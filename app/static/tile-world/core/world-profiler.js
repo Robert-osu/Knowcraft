@@ -34,12 +34,28 @@
       "world-loop.tick-breakdown",
       "world-loop.visibility-returned",
       "world-loop.wake-request",
+      "world-loop.return-first-tick",
+      "world-loop.return-first-render",
       "ground-prefetch-start",
-      "ground-prefetch-complete"
+      "ground-prefetch-complete",
+      "assistant-speech.synthesis-requested",
+      "assistant-speech.synthesis-completed",
+      "assistant-speech.playback-start",
+      "assistant-speech.playback-end",
+      "bot.task-assigned",
+      "bot.task-started",
+      "bot.task-completed",
+      "bot.task-failed",
+      "bot.report-received",
+      "bot.assignment-changed"
     ]);
     const lifecycleListeners = [];
     let heartbeatTimer = 0;
     let heartbeatAt = 0;
+    let visibilityReturnAt = 0;
+    let visibilityReturnId = 0;
+    let returnFirstTickRecorded = false;
+    let returnFirstRenderRecorded = false;
     let assignmentSource = () => [];
     const botHistory = [];
     const assignmentStatusLabels = {
@@ -137,8 +153,42 @@
 
     function event(type, details = {}) {
       if (!enabled || !stabilityEventTypes.has(type)) return;
-      eventHistory.push({ at: new Date().toISOString(), elapsedMs: Math.round(now()), type, details });
+      if (type === "visibilitychange" && details.hidden === false) {
+        visibilityReturnAt = now();
+        visibilityReturnId += 1;
+        returnFirstTickRecorded = false;
+        returnFirstRenderRecorded = false;
+      }
+      const current = now();
+      const eventDetails = { ...details };
+      if (visibilityReturnAt && current - visibilityReturnAt <= 15000) {
+        eventDetails.returnId = visibilityReturnId;
+        eventDetails.sinceReturnMs = Math.round(current - visibilityReturnAt);
+      }
+      eventHistory.push({ at: new Date().toISOString(), elapsedMs: Math.round(current), type, details: eventDetails });
       if (eventHistory.length > 240) eventHistory.shift();
+    }
+
+    function markReturnFrame(durationMs) {
+      if (!enabled || !visibilityReturnAt || returnFirstTickRecorded) return;
+      const elapsed = now() - visibilityReturnAt;
+      if (elapsed > 15000) return;
+      returnFirstTickRecorded = true;
+      event("world-loop.return-first-tick", {
+        returnDelayMs: Math.round(elapsed),
+        tickDurationMs: Math.round(Number(durationMs) || 0)
+      });
+    }
+
+    function markReturnRender(durationMs) {
+      if (!enabled || !visibilityReturnAt || returnFirstRenderRecorded) return;
+      const elapsed = now() - visibilityReturnAt;
+      if (elapsed > 15000) return;
+      returnFirstRenderRecorded = true;
+      event("world-loop.return-first-render", {
+        returnDelayMs: Math.round(elapsed),
+        renderDurationMs: Math.round(Number(durationMs) || 0)
+      });
     }
 
     function startLifecycleDiagnostics() {
@@ -157,6 +207,57 @@
       listen(root, "pagehide", e => event("window.pagehide", { ...pageState(), persisted: Boolean(e.persisted) }));
       listen(root.document, "freeze", () => event("document.freeze", pageState()));
       listen(root.document, "resume", () => event("document.resume", pageState()));
+      const speechEvents = [
+        ["knowcraft:assistant-speech-synthesis-requested", "assistant-speech.synthesis-requested"],
+        ["knowcraft:assistant-speech-synthesis-completed", "assistant-speech.synthesis-completed"],
+        ["knowcraft:assistant-speech-start", "assistant-speech.playback-start"],
+        ["knowcraft:assistant-speech-end", "assistant-speech.playback-end"]
+      ];
+      for (const [name, type] of speechEvents) {
+        listen(root, name, e => {
+          const d = e.detail || {};
+          event(type, {
+            purpose: d.purpose || null,
+            requestId: d.requestId ?? null,
+            dialogueEventId: d.dialogueEventId || null,
+            textLength: Number.isFinite(d.textLength) ? d.textLength : null,
+            audioBytes: Number.isFinite(d.audioBytes) ? d.audioBytes : null,
+            cancelled: d.cancelled === true,
+            error: d.error ? String(d.error).slice(0, 180) : null
+          });
+        });
+      }
+      listen(root, "knowcraft:base-coordination-changed", e => {
+        const d = e.detail || {};
+        const types = {
+          "task-assigned": "bot.task-assigned",
+          "task-started": "bot.task-started",
+          "task-completed": "bot.task-completed",
+          "task-failed": "bot.task-failed",
+          "report-received": "bot.report-received"
+        };
+        const type = types[d.type];
+        if (!type) return;
+        const assignment = d.assignment || {};
+        const task = d.task || {};
+        event(type, {
+          botId: d.bot?.id || d.botId || assignment.botId || null,
+          taskId: assignment.taskId || task.id || d.taskId || null,
+          action: assignment.action || task.action || d.action || null,
+          status: assignment.status || task.state || null
+        });
+      });
+      listen(root, "knowcraft:headquarters-work-changed", e => {
+        const d = e.detail || {};
+        if (!String(d.type || "").startsWith("assignment-")) return;
+        const a = d.assignment || d;
+        event("bot.assignment-changed", {
+          botId: a.botId || d.botId || null,
+          taskId: a.taskId || d.taskId || null,
+          action: a.action || null,
+          status: a.status || null
+        });
+      });
       heartbeatAt = now();
       heartbeatTimer = root.setInterval(() => {
         const current = now();
@@ -771,7 +872,7 @@
       });
     }
 
-    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, event, getSnapshot, getReport, copyReport, renderFrame,
+    return Object.freeze({ enable, disable, toggle, reset, record, count, gauge, measure, frame, event, markReturnFrame, markReturnRender, getSnapshot, getReport, copyReport, renderFrame,
       setAssignmentSource: source => { assignmentSource = typeof source === "function" ? source : () => []; },
       get enabled() { return enabled; } });
   }

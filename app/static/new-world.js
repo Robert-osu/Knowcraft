@@ -310,7 +310,7 @@
       botResourceWorkers.set(baseId, workerApi.create({
         manager,
         communicationCenter: center,
-        getReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
+        getReturnPosition: () => buildingSystem?.getInteractionPoints?.("terminal", baseId)?.[0] || null,
         scanRadius: 16,
         scanDurationMs: 2000,
         tileSize: TILE_SIZE,

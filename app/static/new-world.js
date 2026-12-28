@@ -343,6 +343,9 @@
     const groupId = String(event.detail?.groupId || "").trim();
     if (!groupId || !baseRegistry.get(groupId)) return;
     baseBotSystem.unregister(groupId);
+    headquartersDispatchers.get(groupId)?.destroy();
+    headquartersDispatchers.delete(groupId);
+    botResourceWorkers.delete(groupId);
     baseCoordinationCenters.delete(groupId);
     for (const key of [...sourceConnections.keys()]) {
       if (key.startsWith(groupId + ":")) sourceConnections.delete(key);

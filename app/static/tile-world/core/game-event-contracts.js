@@ -14,7 +14,8 @@
   function isAgentTask(data) {
     return isRecord(data) && Number.isInteger(data.taskId) && data.taskId > 0 &&
       isNonEmptyString(data.action) && isNonEmptyString(data.worldId) &&
-      (data.actorId === undefined || isNonEmptyString(data.actorId));
+      (data.actorId === undefined || (isNonEmptyString(data.actorId) && isNonEmptyString(data.baseId))) &&
+      (data.baseId === undefined || isNonEmptyString(data.baseId));
   }
 
   // Domain payload contracts live separately from event transport. Consumers
@@ -43,7 +44,8 @@
       Number.isInteger(data.status.queuedTasks) && data.status.queuedTasks >= 0,
     "agent.task.interrupted": data => isRecord(data) && isNonEmptyString(data.worldId) &&
       isNonEmptyString(data.reason) && Number.isInteger(data.queuedTasks) &&
-      data.queuedTasks >= 0 && isRecord(data.input),
+      data.queuedTasks >= 0 && isRecord(data.input) &&
+      (data.actorId === undefined || (isNonEmptyString(data.actorId) && isNonEmptyString(data.baseId))),
     "robot.attributes.updated": data => isRecord(data) && isRecord(data.attributes) &&
       Object.keys(data.attributes).length > 0 &&
       Object.entries(data.attributes).every(([attributeId, value]) =>

@@ -50,18 +50,17 @@
 
     function ingestScanReport(report, data) {
       const scan = data.scanResult;
+      const scanCell = scan?.scanCell || scan?.center;
       if (!scan || !["reconnaissance", "area_reconnaissance"].includes(scan.behaviorId) || scan.status !== "success" ||
-          !scan.center || !Number.isInteger(scan.center.x) || !Number.isInteger(scan.center.y) ||
+          !scanCell || !Number.isInteger(scanCell.x) || !Number.isInteger(scanCell.y) ||
           !Number.isInteger(scan.radius) || scan.radius !== scanRadius) return;
 
-      const expectedSectorId = String(scan.sectorId || "");
-      const sector = expectedSectorId.match(/^(-?\d+),(-?\d+)$/);
-      if (!sector) return;
+      const expectedSectorId = String(scan.sectorId || (scanCell.x + "," + scanCell.y));
       const bounds = areaBounds(data.map);
-      if (!bounds || bounds.left !== scan.center.x - scanRadius ||
-          bounds.top !== scan.center.y - scanRadius ||
-          bounds.right !== scan.center.x + scanRadius ||
-          bounds.bottom !== scan.center.y + scanRadius) return;
+      if (!bounds || bounds.left !== scanCell.x - scanRadius ||
+          bounds.top !== scanCell.y - scanRadius ||
+          bounds.right !== scanCell.x + scanRadius ||
+          bounds.bottom !== scanCell.y + scanRadius) return;
 
       const observedAt = Date.parse(scan.observedAt || data.observedAt) ||
         Number(report.receivedAt) || Date.now();
@@ -77,7 +76,7 @@
 
       knownAreas.set(expectedSectorId, {
         sectorId: expectedSectorId,
-        center: { ...scan.center },
+        scanCell: { ...scanCell },
         radius: scanRadius,
         bounds,
         resourceCount: Array.isArray(data.resources) ? data.resources.length : 0,
@@ -92,7 +91,8 @@
               height: data.map.height,
               cells: data.map.displayCells.map(row => row.slice())
             }
-          : null
+          : null,
+        reportData: JSON.parse(JSON.stringify(data))
       });
       failedAreas.delete(expectedSectorId);
 
@@ -180,19 +180,19 @@
             const knownArea = knownAreas.get(sectorId);
             if ((knownArea && Date.now() - knownArea.observedAt <= maxKnowledgeAgeMs) ||
                 reservedAreas.has(sectorId)) continue;
-            const center = {
+            const scanCell = {
               x: origin.x + gx * sectorWidth,
               y: origin.y + gy * sectorWidth
             };
             candidates.push({
-              sectorId, center,
-              distance: Math.hypot(center.x - origin.x, center.y - origin.y)
+              sectorId, scanCell,
+              distance: Math.hypot(scanCell.x - origin.x, scanCell.y - origin.y)
             });
           }
         }
         if (candidates.length) {
           candidates.sort((a, b) => a.distance - b.distance ||
-            a.center.y - b.center.y || a.center.x - b.center.x);
+            a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
           const candidate = candidates.find(item => (failedAreas.get(item.sectorId) || 0) <= Date.now());
           if (candidate) return candidate;
         }
@@ -233,7 +233,7 @@
           payload: {
             behaviorId: behavior.id,
             behaviorVersion: behavior.version,
-            area: { sectorId: area.sectorId, center: area.center, radius: scanRadius }
+            area: { sectorId: area.sectorId, scanCell: area.scanCell, radius: scanRadius }
           }
         });
         reservedAreas.set(area.sectorId, task.id);
@@ -362,13 +362,14 @@
         baseId,
         scannedAreas: [...knownAreas.values()].map(area => ({
           ...area,
-          center: { ...area.center },
+          scanCell: { ...area.scanCell },
           bounds: { ...area.bounds },
           mapSnapshot: area.mapSnapshot ? {
             ...area.mapSnapshot,
             origin: { ...area.mapSnapshot.origin },
             cells: area.mapSnapshot.cells.map(row => row.slice())
-          } : null
+          } : null,
+          reportData: area.reportData ? JSON.parse(JSON.stringify(area.reportData)) : null
         })),
         knownResources: [...knownResources.values()].map(resource => ({ ...resource,
           tile: { ...resource.tile }, collisionTile: { ...resource.collisionTile } })),

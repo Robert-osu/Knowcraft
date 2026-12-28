@@ -305,7 +305,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     buildingShadowBitmaps.set(cacheKey, entry);
     assetDiagnostics.shadowBitmapBuilds += 1;
     assetDiagnostics.shadowBitmapBuildMs += performance.now() - buildStartedAt;
-    if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
+
     return entry;
   }
 

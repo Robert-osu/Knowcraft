@@ -143,6 +143,10 @@ remove auto-return dependency    if (!registry || typeof registry.register !== "
       return bots.get(String(id || ""))?.movementController?.getScanObservation?.() || { ready: false };
     }
 
+    function getReturnRoute(id) {
+      return bots.get(String(id || ""))?.movementController?.getReturnRoute?.() || null;
+    }
+
     function executeTask(id, task, handler) {
       const entry = bots.get(String(id || ""));
       if (!entry?.brain) throw new Error("Unknown bot: " + id);
@@ -324,6 +328,7 @@ remove auto-return dependency    if (!registry || typeof registry.register !== "
       getActor,
       getObservation,
       getScanObservation,
+      getReturnRoute,
       executeTask,
       updateMovement,
       hasMovingMovement,

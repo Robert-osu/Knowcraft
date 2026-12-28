@@ -15,7 +15,8 @@
     let frameId = 0;
     let timerId = 0;
     let previousFrameTime = 0;
-    const frameListeners = new Set();
+    const frameListeners = new Map();
+    let nextListenerId = 0;
     const backgroundTickIntervalMs = 100;
 
     function cancelScheduledTick() {
@@ -25,27 +26,30 @@
       timerId = 0;
     }
 
-    function scheduleTick(delay = 0) {
+    function scheduleTick(delay = 0, reason = "frame-continuation", requestedAt = 0) {
       if (frameId || timerId || isPaused() || !isActive() || !hasWork()) return;
+      const scheduledAt = performance.now();
+      const scheduleMeta = { reason, requestedAt: requestedAt || scheduledAt, scheduledAt, delayMs: Math.max(0, Number(delay) || 0) };
       if (document.hidden) {
         const interval = Math.max(backgroundTickIntervalMs, delay || 0);
+        scheduleMeta.delayMs = interval;
         timerId = window.setTimeout(() => {
           timerId = 0;
-          tick(performance.now());
+          tick(performance.now(), scheduleMeta);
         }, interval);
       } else if (delay > 0) {
         timerId = window.setTimeout(() => {
           timerId = 0;
           if (!frameId && !isPaused() && isActive() && hasWork()) {
-            frameId = requestAnimationFrame(tick);
+            frameId = requestAnimationFrame(timestamp => tick(timestamp, scheduleMeta));
           }
         }, delay);
       } else {
-        frameId = requestAnimationFrame(tick);
+        frameId = requestAnimationFrame(timestamp => tick(timestamp, scheduleMeta));
       }
     }
 
-    function tick(timestamp) {
+    function tick(timestamp, scheduleMeta = {}) {
       frameId = 0;
       timerId = 0;
       if (isPaused()) {
@@ -61,29 +65,75 @@
         previousFrameTime = 0;
         return;
       }
-      // Background tabs receive low-frequency logic ticks only. The renderer
-      // is suppressed by the world update path while document.hidden is true.
+      const tickStartedAt = performance.now();
       const effectDelta = previousFrameTime
         ? Math.max(0, (timestamp - previousFrameTime) / 1000)
         : 0;
       const profiler = window.KnowcraftWorldProfiler;
       const expectedIntervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
       const frameGapMs = effectDelta * 1000;
+      const wakeReason = scheduleMeta.reason || "unspecified";
       if (!document.hidden && frameGapMs - expectedIntervalMs >= 100) profiler?.event?.("world-loop.frame-gap", {
         gapMs: Math.round(frameGapMs), expectedIntervalMs: Math.round(expectedIntervalMs),
         extraDelayMs: Math.round(frameGapMs - expectedIntervalMs),
-        hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive())
+        wakeReason, hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive())
       });
+      if (!document.hidden && effectDelta >= 0.1 &&
+          (wakeReason !== "frame-continuation" || Math.abs(frameGapMs - expectedIntervalMs) >= 100)) {
+        profiler?.event?.("world-loop.delta-anomaly", {
+          effectDeltaMs: Math.round(frameGapMs), simulationDeltaMs: Math.round(Math.min(effectDelta, 0.05) * 1000),
+          expectedIntervalMs: Math.round(expectedIntervalMs), wakeReason,
+          requestToFrameMs: Math.round(Math.max(0, timestamp - (scheduleMeta.requestedAt || timestamp))),
+          hasWork: Boolean(hasWork()), listenerCount: frameListeners.size
+        });
+      }
+      if (scheduleMeta.reason && scheduleMeta.reason !== "frame-continuation") {
+        profiler?.event?.("world-loop.wake", {
+          reason: wakeReason,
+          requestToFrameMs: Math.round(Math.max(0, timestamp - (scheduleMeta.requestedAt || timestamp))),
+          scheduledDelayMs: Math.round(scheduleMeta.delayMs || 0),
+          timerWake: Boolean(document.hidden || scheduleMeta.delayMs > 0),
+          effectDeltaMs: Math.round(frameGapMs),
+          hasWork: Boolean(hasWork()), listenerCount: frameListeners.size
+        });
+      }
       const delta = Math.min(effectDelta, 0.05);
       previousFrameTime = timestamp;
       profiler?.frame(timestamp);
-      const frameStartedAt = performance.now();
+
+      const onFrameStartedAt = performance.now();
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
       else onFrame(delta, timestamp, effectDelta);
-      const frameDurationMs = performance.now() - frameStartedAt;
-      if (frameDurationMs >= 33) profiler?.event?.("world-loop.slow-frame", { durationMs: Math.round(frameDurationMs), deltaMs: Math.round(delta * 1000), effectDeltaMs: Math.round(effectDelta * 1000) });
-      for (const listener of frameListeners) {
-        try { listener(timestamp, delta, effectDelta); } catch (error) { console.error("[WorldLoop] Frame listener failed:", error); }
+      const onFrameDurationMs = performance.now() - onFrameStartedAt;
+      if (onFrameDurationMs >= 33) profiler?.event?.("world-loop.slow-frame", {
+        durationMs: Math.round(onFrameDurationMs), deltaMs: Math.round(delta * 1000), effectDeltaMs: Math.round(effectDelta * 1000)
+      });
+
+      const slowListeners = [];
+      for (const entry of frameListeners.values()) {
+        const listenerStartedAt = performance.now();
+        try {
+          entry.listener(timestamp, delta, effectDelta);
+        } catch (error) {
+          console.error("[WorldLoop] Frame listener failed:", error);
+          profiler?.event?.("world-loop.listener-error", {
+            listener: entry.label, message: String(error?.message || error).slice(0, 240)
+          });
+        }
+        const durationMs = performance.now() - listenerStartedAt;
+        if (durationMs >= 8) slowListeners.push({ listener: entry.label, durationMs: Math.round(durationMs * 10) / 10 });
+      }
+
+      const totalTickDurationMs = performance.now() - tickStartedAt;
+      if (totalTickDurationMs >= 33 || onFrameDurationMs >= 16 || slowListeners.length) {
+        profiler?.event?.("world-loop.tick-breakdown", {
+          totalMs: Math.round(totalTickDurationMs * 10) / 10,
+          updateWorldMs: Math.round(onFrameDurationMs * 10) / 10,
+          listenersMs: Math.round(Math.max(0, totalTickDurationMs - onFrameDurationMs) * 10) / 10,
+          slowListeners, listenerCount: frameListeners.size,
+          deltaMs: Math.round(delta * 1000), effectDeltaMs: Math.round(effectDelta * 1000),
+          wakeReason, hidden: Boolean(document.hidden)
+        });
       }
 
       const intervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
@@ -110,18 +160,23 @@
       }
       cancelScheduledTick();
       previousFrameTime = 0;
-      scheduleTick();
+      scheduleTick(0, document.hidden ? "visibility-hidden" : "visibility-returned", timestamp);
     }
 
-    function start() {
-      // A new input must not wait for the low-frequency idle refresh timer.
-      // Cancel that pending delay and wake the simulation on the next frame
-      // (or on the bounded background timer when the tab is hidden).
+    function start(reason = "unspecified") {
+      const requestedAt = performance.now();
+      const hadTimer = Boolean(timerId);
+      const hadFrame = Boolean(frameId);
+      window.KnowcraftWorldProfiler?.event?.("world-loop.wake-request", {
+        reason: String(reason || "unspecified"), cancelledIdleTimer: hadTimer,
+        frameAlreadyPending: hadFrame, hasWork: Boolean(hasWork()),
+        hidden: Boolean(document.hidden), paused: Boolean(isPaused()), active: Boolean(isActive())
+      });
       if (timerId) {
         window.clearTimeout(timerId);
         timerId = 0;
       }
-      scheduleTick();
+      scheduleTick(0, String(reason || "unspecified"), requestedAt);
     }
 
     function stop() {
@@ -139,10 +194,14 @@
       start,
       stop,
       resetClock,
-      subscribeFrame(listener) {
+      subscribeFrame(listener, label = "") {
         if (typeof listener !== "function") throw new TypeError("A frame listener is required");
-        frameListeners.add(listener);
-        return () => frameListeners.delete(listener);
+        const id = ++nextListenerId;
+        frameListeners.set(id, {
+          listener,
+          label: String(label || listener.name || ("listener-" + id))
+        });
+        return () => frameListeners.delete(id);
       },
       destroy() {
         frameListeners.clear();

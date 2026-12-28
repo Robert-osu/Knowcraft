@@ -18,6 +18,7 @@
     const image = new Image();
     const spritePath = "/static/worlds/2d/characters/robot/robots.png";
     let nextId = 1;
+    let movementFactory = null;
     let destroyed = false;
     image.decoding = "async";
     image.onload = () => publish("sprite-ready", null);
@@ -55,12 +56,59 @@
         x: entry.character.x,
         y: entry.character.y,
         role: "bot",
+        moving: Boolean(entry.movementController?.isMoving()),
         processorActive: processor.isActive(entry.id)
       };
     }
 
     function listBots() {
       return [...bots.keys()].map(getBot);
+    }
+
+    function attachMovement(entry) {
+      if (!movementFactory || entry.movementController) return false;
+      entry.movementController = movementFactory({
+        id: entry.id,
+        actor: entry.character
+      });
+      return Boolean(entry.movementController);
+    }
+
+    function setMovementFactory(factory) {
+      if (typeof factory !== "function") throw new TypeError("Bot movement factory must be a function");
+      movementFactory = factory;
+      for (const entry of bots.values()) attachMovement(entry);
+      publish("movement-ready", null);
+      return true;
+    }
+
+    function moveTo(id, x, y, context = {}) {
+      const entry = bots.get(String(id || ""));
+      if (!entry) throw new Error("Unknown bot: " + id);
+      if (!entry.movementController) throw new Error("Bot movement controller is not initialized");
+      return entry.movementController.moveTo({ x, y }, context);
+    }
+
+    function updateMovement(delta) {
+      let moved = false;
+      for (const entry of bots.values()) {
+        if (entry.movementController?.update(delta)) moved = true;
+      }
+      return moved;
+    }
+
+    function hasMovingMovement() {
+      for (const entry of bots.values()) {
+        if (entry.movementController?.isMoving()) return true;
+      }
+      return false;
+    }
+
+    function cancelMovement(id, reason = "cancelled") {
+      const entry = bots.get(String(id || ""));
+      if (!entry?.movementController) return false;
+      entry.movementController.cancel(reason);
+      return true;
     }
 
     function createBot(config = {}) {
@@ -106,8 +154,9 @@
           castShadow: true
         }
       });
-      const entry = { id, name, character, record };
+      const entry = { id, name, character, record, movementController: null };
       bots.set(id, entry);
+      attachMovement(entry);
       publish("created", entry);
       return getBot(id);
     }
@@ -117,6 +166,7 @@
       const entry = bots.get(key);
       if (!entry) return false;
       processor.unregister(key);
+      entry.movementController?.destroy();
       registry.remove(key);
       bots.delete(key);
       publish("removed", entry);
@@ -160,7 +210,9 @@
 
     function destroy() {
       if (destroyed) return;
-      for (const id of [...bots.keys()]) {
+      for (const [id, entry] of bots) {
+        processor.unregister(id);
+        entry.movementController?.destroy();
         registry.remove(id);
         bots.delete(id);
       }
@@ -172,6 +224,11 @@
     return Object.freeze({
       createBot,
       removeBot,
+      setMovementFactory,
+      moveTo,
+      cancelMovement,
+      updateMovement,
+      hasMovingMovement,
       getBot,
       listBots,
       configure,

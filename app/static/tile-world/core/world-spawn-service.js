@@ -10,9 +10,25 @@
       : () => null;
     const registry = options.characterRegistry;
     const tileSize = Math.max(1, Number(options.tileSize) || 32);
+    const reservations = new Map();
+    let nextReservationId = 1;
 
     if (!registry || typeof registry.list !== "function") {
       throw new Error("World spawn service requires a character registry");
+    }
+
+    function isOccupied(point) {
+      const world = getTileWorld();
+      if (!world?.navigation?.isTileWalkable(point.x, point.y)) return true;
+      const occupiedByCharacter = registry.list().some(record =>
+        Math.floor(Number(record.character.x) / tileSize) === point.x &&
+        Math.floor(Number(record.character.y) / tileSize) === point.y
+      );
+      if (occupiedByCharacter) return true;
+      return [...reservations.values()].some(reservation =>
+        reservation.point.x === point.x && reservation.point.y === point.y &&
+        reservation.point.groupId === point.groupId
+      );
     }
 
     function findAvailableSpawnPoint(buildingId = "headquarters", groupId = null) {
@@ -22,16 +38,22 @@
       if (typeof buildings.getRandomAvailableSpawnPoint !== "function") {
         throw new Error("Building system does not provide random spawn allocation");
       }
-      return buildings.getRandomAvailableSpawnPoint(buildingId, point => {
-        if (!world.navigation.isTileWalkable(point.x, point.y)) return true;
-        return registry.list().some(record =>
-          Math.floor(Number(record.character.x) / tileSize) === point.x &&
-          Math.floor(Number(record.character.y) / tileSize) === point.y
-        );
-      }, Math.random, groupId);
+      return buildings.getRandomAvailableSpawnPoint(buildingId, isOccupied, Math.random, groupId);
     }
 
-    return Object.freeze({ findAvailableSpawnPoint });
+    function reserveAvailableSpawnPoint(buildingId = "headquarters", groupId = null) {
+      const point = findAvailableSpawnPoint(buildingId, groupId);
+      if (!point) return null;
+      const token = "spawn-reservation-" + nextReservationId++;
+      reservations.set(token, { point: { ...point } });
+      return Object.freeze({ token, point: { ...point } });
+    }
+
+    function releaseSpawnPoint(token) {
+      return reservations.delete(String(token || ""));
+    }
+
+    return Object.freeze({ findAvailableSpawnPoint, reserveAvailableSpawnPoint, releaseSpawnPoint });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

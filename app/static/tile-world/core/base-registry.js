@@ -32,13 +32,14 @@
       return [...bases.keys()].map(get);
     }
 
-    function setController(id, controllerId, options = {}) {
+    function setController(id, controllerId, actorId) {
       const base = bases.get(String(id || ""));
       if (!base) throw new Error("Unknown base: " + id);
-      const nextController = String(controllerId || "").trim() || null;
-      if (nextController && options.authorized !== true) {
-        throw new Error("Changing base control requires explicit authorization");
+      const actor = String(actorId || "").trim();
+      if (!actor || (actor !== base.ownerId && actor !== base.controllerId)) {
+        throw new Error("Only the base owner or current controller may delegate control");
       }
+      const nextController = String(controllerId || "").trim() || null;
       base.controllerId = nextController;
       base.controlMode = nextController ? "delegated" : "independent";
       return get(base.id);

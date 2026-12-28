@@ -214,7 +214,7 @@
       const character = {
         x, y,
         facingAngle: Number.isFinite(Number(config.facingAngle)) ? Number(config.facingAngle) : 0,
-        attributes: { power: 1.02 }
+        attributes: { power: 1.02, movement_speed: 153 }
       };
       fetch(`/api/game/bases/${encodeURIComponent(baseId)}/actors/${encodeURIComponent(id)}/attributes`)
         .then(response => {

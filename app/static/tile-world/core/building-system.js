@@ -195,7 +195,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   const lighting = globalThis?.KnowcraftTileWorld?.Lighting || null;
   const profiler = globalThis?.KnowcraftWorldProfiler || null;
   const assetDiagnostics = {
-    preparations: 0, prepareMs: 0, prepareMaxMs: 0,
+    preparations: 0, prepareMs: 0, prepareMaxMs: 0, frameMetricsReads: 0, frameMetricsReadMisses: 0,
     frameMetricsBuilds: 0, frameMetricsBuildMs: 0, frameMetricsHits: 0, frameMetricsMisses: 0,
     shadowMaskBuilds: 0, shadowMaskBuildMs: 0, shadowMaskHits: 0, shadowMaskMisses: 0,
     shadowBitmapBuilds: 0, shadowBitmapBuildMs: 0, shadowBitmapHits: 0, shadowBitmapMisses: 0
@@ -258,8 +258,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (cached?.canvas?.width > 0 && cached.canvas.height > 0) {
       assetDiagnostics.shadowBitmapHits += 1;
       cached.lastUsed = typeof performance !== "undefined" ? performance.now() : Date.now();
-      if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
-      return cached;
+        return cached;
     }
     assetDiagnostics.shadowBitmapMisses += 1;
     if (!allowBuild) return null;
@@ -383,6 +382,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     const metrics = frames > 1
       ? spriteFrameMetrics.get(building.definition.id + ":" + frameIndex)
       : null;
+    if (frames > 1) {
+      assetDiagnostics.frameMetricsReads += 1;
+      if (!metrics) assetDiagnostics.frameMetricsReadMisses += 1;
+    }
     return {
       sx: 0,
       sy: frameIndex * frameHeight,

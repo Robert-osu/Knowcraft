@@ -13,6 +13,9 @@
     const processorApi = namespace.BotProcessor;
     const brainApi = namespace.BotBrain;
     const communicationCenter = options.communicationCenter;
+    const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function"
+      ? options.getHeadquartersReturnPosition
+      : () => communicationCenter?.getHeadquartersPosition?.() || null;
     if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
       throw new Error("Bot manager requires CharacterRegistry, BotProcessor, BotBrain and a headquarters communication channel");
     }
@@ -101,7 +104,7 @@
         return await entry.movementController.moveTo({ x, y }, context);
       } catch (error) {
         if (error?.code !== "ROUTE_BLOCKED") throw error;
-        const headquarters = communicationCenter.getHeadquartersPosition?.();
+        const headquarters = getHeadquartersReturnPosition();
         if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
           throw new Error("Route blocked and headquarters return position is unavailable");
         }

@@ -418,6 +418,23 @@
     scanRipples, startMovementLoop: () => startMovementLoop(), resize: () => resize()
   });
 
+  const worldEffectsRuntimeApi = window.KnowcraftTileWorld?.WorldEffectsRuntime;
+  if (!worldEffectsRuntimeApi) {
+    throw new Error("World effects runtime module must load before the game renderer");
+  }
+  const worldEffectsRuntime = worldEffectsRuntimeApi.create({
+    trailParticles,
+    scanRipples,
+    miningEffects,
+    trailLifetime: TRAIL_LIFETIME,
+    spawnEffectLifetime: SPAWN_EFFECT_LIFETIME,
+    scanLifetime: SCAN_LIFETIME,
+    miningEffectLifetime: MINING_EFFECT_LIFETIME,
+    getSpawnEffect: () => spawnEffect,
+    setSpawnEffect: value => { spawnEffect = value; },
+    updateScan: delta => scanController.update(delta)
+  });
+
   const sceneFrameState = {
     tileWorld: null,
     groundColor: GROUND_COLOR,
@@ -880,43 +897,7 @@
       }
     }
 
-    let expiredEffects = false;
-    for (let i = trailParticles.length - 1; i >= 0; i -= 1) {
-      trailParticles[i].age += effectDelta;
-      if (trailParticles[i].age >= TRAIL_LIFETIME) {
-        trailParticles.splice(i, 1);
-        expiredEffects = true;
-      }
-    }
-    if (spawnEffect) {
-      spawnEffect.age += effectDelta;
-      if (spawnEffect.age >= SPAWN_EFFECT_LIFETIME) {
-        spawnEffect = null;
-        expiredEffects = true;
-      }
-    }
-    scanController.update(delta);
-    for (let i = scanRipples.length - 1; i >= 0; i -= 1) {
-      scanRipples[i].age += effectDelta;
-      if (scanRipples[i].age >= SCAN_LIFETIME) {
-        scanRipples.splice(i, 1);
-        expiredEffects = true;
-      }
-    }
-    for (let i = miningEffects.length - 1; i >= 0; i -= 1) {
-      const effect = miningEffects[i];
-      effect.age += effectDelta;
-      expiredEffects = true;
-      // The tile is removed as soon as its final hit point is consumed.
-      // Keep the lightning and debris animation purely visual.
-      if (effect.age >= MINING_EFFECT_LIFETIME) {
-        const onComplete = effect.onComplete;
-        effect.onComplete = null;
-        miningEffects.splice(i, 1);
-        onComplete?.();
-        expiredEffects = true;
-      }
-    }
+    const expiredEffects = worldEffectsRuntime.update(delta, effectDelta);
     const movement = playerController.advance({
       dx, dy, delta, collisionReturning, hasMovementInput, settleDistance
     });

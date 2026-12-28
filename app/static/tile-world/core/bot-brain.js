@@ -105,6 +105,18 @@
       return transfer;
     }
 
+    function setTaskPhase(phase, details = {}) {
+      if (!activeTask) return false;
+      const allowed = new Set([
+        "returning_to_headquarters",
+        "returned_to_headquarters",
+        "return_failed"
+      ]);
+      if (!allowed.has(String(phase))) throw new RangeError("Unknown bot task phase: " + phase);
+      setState(String(phase), { taskId: activeTask.id, ...details });
+      return true;
+    }
+
     async function executeTask(task, handler) {
       if (destroyed) throw new Error("BotBrain has been destroyed");
       if (typeof handler !== "function") throw new TypeError("Bot task handler is required");

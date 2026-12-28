@@ -9,10 +9,20 @@
     "mining.hit.observed": data => isRecord(data) && isNonEmptyString(data.eventId) &&
       isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt),
     "mining.resource.depleted": data => isRecord(data) && isNonEmptyString(data.eventId) &&
-      isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt)
+      isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt),
+    "agent.task.started": data => isAgentTask(data),
+    "agent.task.completed": data => isAgentTask(data),
+    "agent.task.failed": data => isAgentTask(data) && isNonEmptyString(data.message),
+    "agent.task.cancelled": data => isAgentTask(data) && isNonEmptyString(data.reason),
+    "agent.task.interrupted": data => isRecord(data) && isNonEmptyString(data.worldId) &&
+      Number.isInteger(data.queuedTasks) && data.queuedTasks >= 0 && isRecord(data.input)
   });
   function isRecord(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  function isAgentTask(data) {
+    return isRecord(data) && Number.isInteger(data.taskId) && data.taskId > 0 &&
+      isNonEmptyString(data.action) && isNonEmptyString(data.worldId);
   }
   function isNonEmptyString(value) {
     return typeof value === "string" && value.trim().length > 0;

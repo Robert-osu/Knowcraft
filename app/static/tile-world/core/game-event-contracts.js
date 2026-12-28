@@ -42,7 +42,12 @@
       Number.isInteger(data.status.queuedTasks) && data.status.queuedTasks >= 0,
     "agent.task.interrupted": data => isRecord(data) && isNonEmptyString(data.worldId) &&
       isNonEmptyString(data.reason) && Number.isInteger(data.queuedTasks) &&
-      data.queuedTasks >= 0 && isRecord(data.input)
+      data.queuedTasks >= 0 && isRecord(data.input),
+    "robot.attributes.updated": data => isRecord(data) && isRecord(data.attributes) &&
+      Object.keys(data.attributes).length > 0 &&
+      Object.entries(data.attributes).every(([attributeId, value]) =>
+        isNonEmptyString(attributeId) &&
+        (value === null || (typeof value === "number" && Number.isFinite(value))))
   });
 
   namespace.GameEventContracts = Object.freeze({ contracts });

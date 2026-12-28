@@ -343,6 +343,11 @@
               const movement = await manager.moveTo(detail.sourceId, x, y, {
                 baseId: detail.baseId, route: acceptedTask.payload?.route || null
               });
+              if (movement?.blocked) {
+                const error = new Error("Assigned route was blocked; bot returned to headquarters and queued a report");
+                error.code = "ROUTE_BLOCKED";
+                throw error;
+              }
               return { accepted: true, action: "move_to", target: { x, y }, movement };
             });
           }

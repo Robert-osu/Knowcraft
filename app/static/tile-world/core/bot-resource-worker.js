@@ -228,6 +228,7 @@
       const botId = String(task.targetId || "");
       const outcome = { status: "success", message: null, mined: false };
       let resource = null;
+      let resourceActor = null;
       let miningResult = null;
       let scanSnapshot = null;
       let scanResult = null;
@@ -252,9 +253,9 @@
                 !Number.isInteger(resource.collisionTile?.x) || !Number.isInteger(resource.collisionTile?.y)) {
               throw new TypeError("Resource task contains invalid target coordinates");
             }
-            task._behaviorActor = await travelToResource(botId, resource, task.id);
+            resourceActor = await travelToResource(botId, resource, task.id);
           } else if (step === "mine_resource") {
-            miningResult = await mineResource(task._behaviorActor, resource);
+            miningResult = await mineResource(resourceActor, resource);
             outcome.mined = true;
           } else if (step === "return_to_headquarters" || step === "report_result") {
             // Finalization runs below even when an earlier behavior step fails.

@@ -643,7 +643,32 @@
     defaultPlayerSprite: DEFAULT_PLAYER_SPRITE,
     getLoadingTiming: () => window.KnowcraftWorldLoadingTiming,
     reportProgress: reportWorldLoading,
-    setBuildingSystem: value => { buildingSystem = value; },
+    setBuildingSystem: value => {
+      buildingSystem = value;
+      window.KnowcraftBuildings = Object.freeze({
+        placeGroup: async (placement, definition = null) => {
+          if (!buildingSystem?.placeGroup) throw new Error("Building placement is not ready");
+          const group = await buildingSystem.placeGroup(placement, definition);
+          const hasHeadquarters = group.members.some(member => member.buildingId === "headquarters");
+          window.dispatchEvent(new CustomEvent("knowcraft:building-placed", {
+            detail: { buildingId: hasHeadquarters ? "headquarters" : group.anchor, group }
+          }));
+          return group;
+        },
+        removeGroup: groupId => {
+          if (!buildingSystem?.removeGroup) throw new Error("Building removal is not ready");
+          const group = buildingSystem.removeGroup(groupId);
+          if (group) {
+            window.dispatchEvent(new CustomEvent("knowcraft:building-removed", {
+              detail: { groupId: group.id, group }
+            }));
+          }
+          return group;
+        },
+        getGroup: groupId => buildingSystem?.getGroup(groupId) || null,
+        listGroups: () => buildingSystem?.listGroups() || []
+      });
+    },
     setGroundVariationProvider: value => { groundVariationProvider = value; },
     setTileWorld: value => { tileWorld = value; },
     getTileWorld: () => tileWorld,

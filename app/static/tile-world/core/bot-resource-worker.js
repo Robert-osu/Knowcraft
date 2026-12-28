@@ -13,7 +13,8 @@
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
     const behaviorLibrary = namespace.BotBehaviorLibrary;
     const miningControllerApi = namespace.WorldMiningController;
-    const scanDurationSeconds = namespace.WorldScanSkill?.getDurationSeconds("territory");
+    const skills = namespace.WorldSkills;
+    const scanDurationSeconds = skills?.getOperationDurationSeconds("scan_territory");
     if (!Number.isFinite(scanDurationSeconds) || scanDurationSeconds <= 0) throw new Error("World scan skill timing must load before the bot resource worker");
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
     if (!manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
@@ -127,7 +128,11 @@
 
     async function mineResource(actor, resource) {
       const expectedTileId = resource.type === "crystal" ? "crystal-cluster" : "stone-cliff";
-      const state = { mode: "off", transitionEndsAt: 0, transitionDuration: 3, nextMiningAt: 0 };
+      const state = {
+        mode: "off", transitionEndsAt: 0,
+        transitionDuration: skills.getOperationDurationSeconds("mining_preparation"),
+        nextMiningAt: 0
+      };
       let settled = false;
       let timeoutId = 0;
       let unsubscribe = null;
@@ -139,6 +144,8 @@
       });
       const controller = miningControllerApi.create({
         state,
+        transitionDuration: skills.getOperationDurationSeconds("mining_preparation"),
+        interval: skills.getOperationDurationSeconds("mining_interval"),
         canStrike: () => getResourceAtAnchor(resource.tile)?.tileId === expectedTileId,
         onTargetUnavailable: () => {
           if (settled) return;

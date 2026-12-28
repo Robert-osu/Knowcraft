@@ -16,7 +16,7 @@
     let lastCommunicationUpdateAt = performance.now();
     let communicationStatus = { active: false, connected: false, progress: 0 };
 
-    function createReport(snapshot) {
+    function createReport(snapshot, navigationFailure = null) {
       const actor = snapshot.actor || {};
       const map = snapshot.worldMap || {};
       const resources = [];
@@ -39,17 +39,17 @@
           tileX: actor.tileX, tileY: actor.tileY, facingAngle: Number.isFinite(actor.facingAngle) ? actor.facingAngle : 0 },
         movement: snapshot.movement || { moving: false, taskActive: false, target: null },
         map: { origin: map.origin || null, width: map.width || 0, height: map.height || 0, revision: map.revision ?? null },
-        resources, obstacles };
+        resources, obstacles, ...(navigationFailure ? { navigationFailure } : {}) };
     }
 
-    function requestReport() {
+    function requestReport(navigationFailure = null) {
       if (destroyed) throw new Error("BotBrain has been destroyed");
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.worldMap) throw new Error("Bot observation is not available");
       if (!communicationCenter.canCommunicate?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
         throw new Error("Headquarters is outside the bot communication radius");
       }
-      return communicationCenter.beginReportTransfer(id, createReport(snapshot));
+      return communicationCenter.beginReportTransfer(id, createReport(snapshot, navigationFailure));
     }
 
     function update(timing = {}) {

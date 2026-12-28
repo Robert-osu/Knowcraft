@@ -46,7 +46,7 @@
       return observation;
     }
 
-    async function scanAtCenter(botId, area, taskId) {
+    async function scanAtCell(botId, area, taskId) {
       const actor = manager.getActor(botId);
       if (!actor) throw new Error("Bot actor is unavailable for territory scan");
       const result = await territoryScanner.scan({
@@ -212,7 +212,7 @@
               center: { x: observation.actor.tileX, y: observation.actor.tileY },
               radius: scanRadius
             };
-            const result = await scanAtCenter(botId, area, task.id);
+            const result = await scanAtCell(botId, area, task.id);
             scanSnapshot = result.scanSnapshot;
             scanResult = result.scanResult;
           } else if (step === "travel_to_scan_cell") {
@@ -224,7 +224,7 @@
             area.behaviorId = "area_reconnaissance";
             await move(botId, area.scanCell, task.id, "travel-to-scan-cell");
           } else if (step === "scan_area") {
-            const result = await scanAtCenter(botId, area, task.id);
+            const result = await scanAtCell(botId, area, task.id);
             scanSnapshot = result.scanSnapshot;
             scanResult = result.scanResult;
           } else if (step === "travel_to_resource") {

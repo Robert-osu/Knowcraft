@@ -8,6 +8,8 @@
     const isActive = typeof options.isActive === "function" ? options.isActive : () => true;
     const hasWork = typeof options.hasWork === "function" ? options.hasWork : () => false;
     const onFrame = typeof options.onFrame === "function" ? options.onFrame : () => {};
+    const activityMonitor = window.KnowcraftRuntimeActivityMonitor;
+    const onFrameSource = activityMonitor?.source?.() || "WorldLoop.create";
     const onInactive = typeof options.onInactive === "function" ? options.onInactive : () => {};
     const getFrameIntervalMs = typeof options.getFrameIntervalMs === "function"
       ? options.getFrameIntervalMs
@@ -94,8 +96,10 @@
       profiler?.frame(timestamp);
 
       const onFrameStartedAt = performance.now();
+      const runWorldFrame = () => onFrame(delta, timestamp, effectDelta);
+      if (activityMonitor) activityMonitor.measure("world-update", "WorldLoop.onFrame", onFrameSource, runWorldFrame, null, []);
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
-      else onFrame(delta, timestamp, effectDelta);
+      else if (!activityMonitor) onFrame(delta, timestamp, effectDelta);
       const onFrameDurationMs = performance.now() - onFrameStartedAt;
       profiler?.markReturnFrame?.(onFrameDurationMs);
 
@@ -103,7 +107,12 @@
       for (const entry of frameListeners.values()) {
         const listenerStartedAt = performance.now();
         try {
-          entry.listener(timestamp, delta, effectDelta);
+          if (activityMonitor) {
+            activityMonitor.measure("frame-listener", entry.label, entry.source, entry.listener, null,
+              [timestamp, delta, effectDelta], { listener: entry.label });
+          } else {
+            entry.listener(timestamp, delta, effectDelta);
+          }
         } catch (error) {
           console.error("[WorldLoop] Frame listener failed:", error);
           profiler?.event?.("world-loop.listener-error", {
@@ -202,6 +211,7 @@
         const id = ++nextListenerId;
         frameListeners.set(id, {
           listener,
+          source: activityMonitor?.source?.() || "WorldLoop.subscribeFrame",
           label: String(label || listener.name || ("listener-" + id))
         });
         return () => frameListeners.delete(id);

@@ -158,6 +158,7 @@
   characterRegistry.register(player, {
     id: "player",
     kind: "robot",
+    actorType: "player",
     role: "player",
     primary: true,
     depthOffset: TILE_SIZE / 2

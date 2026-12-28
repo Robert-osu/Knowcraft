@@ -6,12 +6,22 @@
   const behaviors = Object.freeze({
     reconnaissance: Object.freeze({
       id: "reconnaissance",
+      version: 2,
+      action: "scout_area",
+      steps: Object.freeze([
+        "scan_at_current_position",
+        "return_to_terminal",
+        "report_result"
+      ])
+    }),
+    area_reconnaissance: Object.freeze({
+      id: "area_reconnaissance",
       version: 1,
       action: "scout_area",
       steps: Object.freeze([
         "travel_to_area_center",
         "scan_area",
-        "return_to_headquarters",
+        "return_to_terminal",
         "report_result"
       ])
     }),
@@ -22,7 +32,7 @@
       steps: Object.freeze([
         "travel_to_resource",
         "mine_resource",
-        "return_to_headquarters",
+        "return_to_terminal",
         "report_result"
       ])
     })

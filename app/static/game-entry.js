@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/game-event-contracts.js?v=robot-attributes-domain-event-1",
+    "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=event-contract-catalog-3",
     "/static/tile-world/core/world-profiler.js?v=world-profiler-default-off-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
@@ -64,8 +64,8 @@
     "/static/tile-world/core/bot-movement-controller.js?v=bot-movement-controller-2",
     "/static/tile-world/core/agent-mining.js?v=break-event-completion-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
-    "/static/tile-world/core/agent-runtime.js?v=agent-runtime-domain-events-1",
-    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-domain-events-3",
+    "/static/tile-world/core/agent-runtime.js?v=agent-runtime-actor-events-1",
+    "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-bot-assignment-1",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"

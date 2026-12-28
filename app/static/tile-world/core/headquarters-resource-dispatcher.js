@@ -18,8 +18,12 @@
       throw new TypeError("Headquarters dispatcher requires base, behavior library and coordination callbacks");
     }
 
-    const knownAreas = new Map();
-    const knownResources = new Map();
+    const knowledgeMapApi = namespace.HeadquartersKnowledgeMap;
+    if (!knowledgeMapApi) throw new Error("Headquarters knowledge map must load before the dispatcher");
+    const knowledgeMap = knowledgeMapApi.create({ sessionId: options.worldSessionId });
+    const knownAreas = knowledgeMap.areas;
+    const knownResources = knowledgeMap.resources;
+
     const reservedAreas = new Map();
     const reservedResources = new Map();
     const failedAreas = new Map();
@@ -266,6 +270,13 @@
       });
       if (!availableBots.length) return;
 
+      const remainingBots = [...availableBots];
+      if (!knowledgeMap.hasFreshSurvey(now, maxKnowledgeAgeMs)) {
+        // Initial reconnaissance is required before this HQ can dispatch mining.
+        if (remainingBots.length) assignScout(remainingBots[0], getSurveyOrigin());
+        return;
+      }
+
       const resources = [...knownResources.values()]
         .filter(resource => !reservedResources.has(resource.key) &&
           !unavailableResources.has(resource.key) && (resource.retryAfter || 0) <= now)
@@ -276,7 +287,6 @@
           return distanceA - distanceB || a.key.localeCompare(b.key);
         });
 
-      const remainingBots = [...availableBots];
       for (const resource of resources) {
         if (!remainingBots.length) break;
         const bot = remainingBots.shift();
@@ -328,8 +338,7 @@
       getStatus,
       destroy() {
         destroyed = true;
-        knownAreas.clear();
-        knownResources.clear();
+        knowledgeMap.clear();
         reservedAreas.clear();
         reservedResources.clear();
         failedAreas.clear();

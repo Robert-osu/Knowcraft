@@ -5,6 +5,16 @@
 
   function create(options = {}) {
     const holder = options.holder;
+    if (window.KnowcraftAssistantDisabled === true) {
+      return {
+        moveTo() {},
+        syncAnimation() {},
+        setWorldActive() {},
+        setAnimationEnabled() {},
+        setMessage() {},
+        destroy() {}
+      };
+    }
     const isActive = typeof options.isActive === "function" ? options.isActive : () => true;
     if (!holder) throw new TypeError("World assistant widget requires holder");
 

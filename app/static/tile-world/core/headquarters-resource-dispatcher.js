@@ -9,7 +9,7 @@
     const getBots = typeof options.getBots === "function" ? options.getBots : () => [];
     const assignTask = typeof options.assignTask === "function" ? options.assignTask : () => null;
     const getSurveyOrigin = typeof options.getSurveyOrigin === "function" ? options.getSurveyOrigin : () => null;
-    const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
+    const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function" ? options.getHeadquartersReturnPosition : () => null;
     const tileSize = Math.max(1, Number(options.tileSize) || 32);
     const pathfinder = namespace.AgentPathfinder;
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
@@ -94,9 +94,9 @@
 
     function findResourceRoutes(bot, resource, map = buildKnowledgeSnapshot()) {
       const start = botTile(bot);
-      const terminal = getReturnPosition();
+      const headquarters = getHeadquartersReturnPosition();
       const target = resource?.collisionTile;
-      if (!map || !start || !terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y) ||
+      if (!map || !start || !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y) ||
           !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
       const adjacent = [
         { x: target.x, y: target.y - 1 },
@@ -108,7 +108,7 @@
       for (const point of adjacent) {
         const outbound = findKnownRoute(map, start, point);
         if (!outbound) continue;
-        const terminalToResource = findKnownRoute(map, terminal, point);
+        const terminalToResource = findKnownRoute(map, headquarters, point);
         if (!terminalToResource) continue;
         candidates.push({
           route: outbound.path.map(cell => ({ x: cell.x, y: cell.y })),
@@ -289,9 +289,9 @@
     function nextUnscannedArea(bot, map = buildKnowledgeSnapshot()) {
       const start = botTile(bot);
       const origin = getSurveyOrigin();
-      const terminal = getReturnPosition();
+      const headquarters = getHeadquartersReturnPosition();
       if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y) ||
-          !terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) return null;
+          !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) return null;
       const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
       const directions = [[0,-1],[1,0],[0,1],[-1,0]];
       const candidates = [];
@@ -319,7 +319,7 @@
         a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
       for (const candidate of candidates) {
         const route = findKnownRoute(map, start, candidate.scanCell);
-        const returnRoute = findKnownRoute(map, terminal, candidate.scanCell);
+        const returnRoute = findKnownRoute(map, headquarters, candidate.scanCell);
         if (!route || route.path.length < 2 || !returnRoute) continue;
         return {
           ...candidate,

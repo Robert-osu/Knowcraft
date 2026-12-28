@@ -567,6 +567,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       return {
         buildingId: building.definition.id,
         buildingName: building.definition.name,
+        groupId: building.groupId,
         x: building.x + point.x,
         y: building.y + point.y,
         prompt: point.prompt

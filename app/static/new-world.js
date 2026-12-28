@@ -181,6 +181,8 @@
   const baseCoordinationCenters = new Map();
   const sourceConnections = new Map();
   const executorConnections = new Map();
+  const headquartersDispatchers = new Map();
+  const botResourceWorkers = new Map();
 
   function getBaseCoordinationCenter(baseId) {
     const id = String(baseId || "").trim();
@@ -252,7 +254,7 @@
       });
     }
     if (!baseCoordinationCenters.has(baseId)) {
-      baseCoordinationCenters.set(baseId, baseCoordinationCenterApi.create({
+      const center = baseCoordinationCenterApi.create({
         baseId,
         headquartersPosition: (() => {
           const headquarters = buildingSystem?.list?.().find(building =>
@@ -265,12 +267,51 @@
           };
         })(),
         communicationRadiusTiles: group.communicationRadiusTiles,
-        onChange: detail => window.dispatchEvent(new CustomEvent("knowcraft:base-coordination-changed", {
-          detail: { baseId, ...detail }
-        }))
+        onChange: detail => {
+          const eventDetail = { baseId, ...detail };
+          window.dispatchEvent(new CustomEvent("knowcraft:base-coordination-changed", { detail: eventDetail }));
+          headquartersDispatchers.get(baseId)?.handle(eventDetail);
+        }
+      });
+      baseCoordinationCenters.set(baseId, center);
+    }
+    const center = getBaseCoordinationCenter(baseId);
+    const manager = baseBotSystem.createForBase(baseId);
+    if (!headquartersDispatchers.has(baseId)) {
+      const dispatcherApi = window.KnowcraftTileWorld?.HeadquartersResourceDispatcher;
+      if (!dispatcherApi) throw new Error("Headquarters resource dispatcher must load before the game renderer");
+      headquartersDispatchers.set(baseId, dispatcherApi.create({
+        baseId,
+        getCenter: () => center,
+        getBots: () => manager.listBots(),
+        assignTask: config => {
+          const bot = manager.getBot(config.targetId);
+          if (!bot) throw new Error("Unknown bot for headquarters task: " + config.targetId);
+          return center.assignTask({
+            ...config,
+            targetPosition: { x: Math.floor(bot.x / TILE_SIZE), y: Math.floor(bot.y / TILE_SIZE) }
+          });
+        },
+        onError: (error, detail) => {
+          if (error) console.warn("[Headquarters] Resource task dispatch failed:", detail, error);
+          else window.dispatchEvent(new CustomEvent("knowcraft:headquarters-work-changed", { detail }));
+        }
       }));
     }
-    const manager = baseBotSystem.createForBase(baseId);
+    if (!botResourceWorkers.has(baseId)) {
+      const workerApi = window.KnowcraftTileWorld?.BotResourceWorker;
+      if (!workerApi) throw new Error("Bot resource worker must load before the game renderer");
+      botResourceWorkers.set(baseId, workerApi.create({
+        manager,
+        communicationCenter: center,
+        tileSize: TILE_SIZE,
+        findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
+        getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
+        startMining: (onComplete, actor, onDiagnostic) => miningService.startMining(onComplete, actor, onDiagnostic),
+        subscribeFrame: listener => worldLoop.subscribeFrame(listener),
+        startMovementLoop: () => startMovementLoop()
+      }));
+    }
     if (options.spawnBot !== false) spawnBaseBot({ baseId, headquartersGroupId: baseId });
     return manager;
   }

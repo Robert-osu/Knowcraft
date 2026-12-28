@@ -576,6 +576,20 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     return null;
   }
 
+  function getInteractionPoints(buildingId = null, groupId = null) {
+    return instances
+      .filter(building =>
+        (!buildingId || building.definition.id === buildingId) &&
+        (!groupId || building.groupId === groupId)
+      )
+      .flatMap(building => (building.definition.interactionPoints || []).map(point => ({
+        buildingId: building.definition.id,
+        groupId: building.groupId,
+        x: building.x + point.x,
+        y: building.y + point.y
+      })));
+  }
+
   // Clearance is measured from the nearest tile of the building footprint.
   // A circular radius keeps procedural rocks/crystals away from the structure.
   function isWithinClearance(x, y, radius = 3) {
@@ -802,6 +816,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     at,
     isBlocked,
     getInteractionAt,
+    getInteractionPoints,
     isWithinClearance,
     getSpawnPoints,
     getRandomAvailableSpawnPoint,

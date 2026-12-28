@@ -42,6 +42,8 @@
       : 1024 * 1024;
     const headquartersPosition = { x: Number(options.headquartersPosition?.x), y: Number(options.headquartersPosition?.y) };
     if (!Number.isFinite(headquartersPosition.x) || !Number.isFinite(headquartersPosition.y)) throw new TypeError("Headquarters tile position is required");
+    const reportPosition = Number.isInteger(options.reportPosition?.x) && Number.isInteger(options.reportPosition?.y)
+      ? { x: options.reportPosition.x, y: options.reportPosition.y } : null;
     const communicationRadiusTiles = Number.isFinite(Number(options.communicationRadiusTiles)) ? Math.max(1, Math.min(256, Number(options.communicationRadiusTiles))) : 16;
     const minimumTransferMs = Math.max(250, Number(options.minimumTransferMs) || 1500);
     const transferMsPerKiB = Math.max(1, Number(options.transferMsPerKiB) || 120);
@@ -110,6 +112,11 @@
         Math.hypot(x - headquartersPosition.x, y - headquartersPosition.y) <= communicationRadiusTiles;
     }
 
+    function isAtReportPosition(position) {
+      return Boolean(reportPosition && Number.isInteger(Number(position?.x)) && Number.isInteger(Number(position?.y)) &&
+        Number(position.x) === reportPosition.x && Number(position.y) === reportPosition.y);
+    }
+
     function beginReportTransfer(sourceId, data) {
       const id = String(sourceId || "");
       if (!sources.has(id)) throw new Error("Information source is not connected to this headquarters");
@@ -120,9 +127,12 @@
     function advanceCommunication(sourceId, position, deltaMs) {
       const id = String(sourceId || ""), queue = transferQueues.get(id);
       if (!queue?.length) return { active: false, connected: isInRange(position), progress: 0 };
-      if (!isInRange(position)) return { active: true, connected: false, direction: queue[0].direction,
-        kind: queue[0].kind, progress: queue[0].elapsedMs / queue[0].durationMs };
       const transfer = queue[0];
+      const source = sources.get(id);
+      const connected = transfer.kind === "report" && source?.type === "bot"
+        ? isAtReportPosition(position) : isInRange(position);
+      if (!connected) return { active: true, connected: false, direction: transfer.direction,
+        kind: transfer.kind, progress: transfer.elapsedMs / transfer.durationMs };
       transfer.elapsedMs = Math.min(transfer.durationMs, transfer.elapsedMs + Math.max(0, Number(deltaMs) || 0));
       const progress = transfer.elapsedMs / transfer.durationMs;
       if (progress < 1) return { active: true, connected: true, direction: transfer.direction, kind: transfer.kind, progress };
@@ -301,6 +311,7 @@
       assignTask,
       beginReportTransfer,
       canCommunicate: isInRange,
+      canSubmitReport: isAtReportPosition,
       advanceCommunication,
       getCommunicationStatus,
       getReports,

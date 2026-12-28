@@ -8,6 +8,7 @@
     const getTileId = typeof options.getTileId === "function" ? options.getTileId : () => "earth";
     const radiusValue = Number(options.radius);
     const radius = Number.isInteger(radiusValue) ? Math.max(0, Math.min(64, radiusValue)) : 16;
+    const displayEncoding = options.encoding === "display";
 
     function encodeTile(tileId) {
       if (tileId === "stone-cliff") return 1;
@@ -23,7 +24,12 @@
       const tileWorld = getTileWorld();
       const map = tileWorld?.map;
       if (!map || typeof map.getTile !== "function") {
-        return { origin: { x: centerX - radius, y: centerY - radius }, width: 0, height: 0, cells: [], revision: null };
+        return {
+          origin: { x: centerX - radius, y: centerY - radius },
+          width: 0, height: 0, cells: [],
+          ...(displayEncoding ? { encoding: "display" } : {}),
+          revision: null
+        };
       }
 
       const width = radius * 2 + 1;
@@ -34,7 +40,7 @@
         const y = origin.y + row;
         return Array.from({ length: width }, (_, column) => {
           const x = origin.x + column;
-          if (tileWorld.buildings?.isBlocked(x, y)) return 3;
+          if (tileWorld.buildings?.isBlocked(x, y)) return displayEncoding ? 2 : 3;
           // Resource coordinates are artwork anchors, not collision cells.
           // Resolve the actual collision grid relative to the configured offset.
           for (let offsetY = 0; offsetY < 2; offsetY += 1) {
@@ -48,23 +54,26 @@
               const grid = appearance?.collisionGrid;
               if (grid?.[offsetY - (Number(offset.y) || 0)]?.[offsetX - (Number(offset.x) || 0)] === true) {
                 resourceAnchors[x + "," + y] = { x: anchorX, y: anchorY };
-                return 2;
+                return displayEncoding ? 4 : 2;
               }
             }
           }
           const groundTile = map.getTile(x, y, "ground");
           const tileId = groundTile ? groundTile.tileId : getTileId(x, y);
           const code = encodeTile(tileId);
-          if (code !== 0) return code;
+          if (code !== 0) return displayEncoding ? (code === 1 ? 3 : 4) : code;
           // Navigation is authoritative for all other obstacles, including
           // collision footprints not represented by the resource encoding.
           if (typeof tileWorld.navigation?.isTileWalkable === "function"
-            && !tileWorld.navigation.isTileWalkable(x, y)) return 3;
+            && !tileWorld.navigation.isTileWalkable(x, y)) return displayEncoding ? 2 : 3;
+          if (displayEncoding) {
+            return !tileId || tileId === "empty" || tileId === "void" ? 0 : 1;
+          }
           return 0;
         });
       });
 
-      const displayCells = cells.map((row, rowIndex) => row.map((code, columnIndex) => {
+      const displayCells = displayEncoding ? null : cells.map((row, rowIndex) => row.map((code, columnIndex) => {
         const x = origin.x + columnIndex;
         const y = origin.y + rowIndex;
         if (tileWorld.buildings?.at?.(x, y)) return 2; // building
@@ -81,7 +90,7 @@
         width,
         height,
         cells,
-        displayCells,
+        ...(displayEncoding ? { encoding: "display" } : { displayCells }),
         resourceAnchors,
         revision: Number.isInteger(map.revision) ? map.revision : null
       };

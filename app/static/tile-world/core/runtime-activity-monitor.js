@@ -26,7 +26,8 @@
 
   function sourceFromStack(stack) {
     const lines = String(stack || "").split("\n").slice(2);
-    const line = lines.find(value => /\/static\//.test(value) && !/runtime-activity-monitor\.js/.test(value));
+    const infrastructure = /(?:runtime-activity-monitor|world-loop|game-events|bot-processor|world-profiler)\.js/;
+    const line = lines.find(value => /\/static\//.test(value) && !infrastructure.test(value));
     if (!line) return "unknown";
     const match = line.match(/(?:https?:\/\/[^/]+)?(\/static\/[^:)]+)(?::(\d+))?/);
     return match ? match[1] + (match[2] ? ":" + match[2] : "") : line.trim().slice(0, 180);
@@ -131,16 +132,16 @@
   patchTimer("setInterval", "clearInterval", "interval");
 
   if (native.requestAnimationFrame && !root.__knowcraftActivityRafPatched) {
-    const original = root.requestAnimationFrame.bind(root);
-    root.requestAnimationFrame = callback => original(timestamp => {
+    const original = native.requestAnimationFrame;
+    root.requestAnimationFrame = callback => {
       const source = callerSource();
-      return measure("animation-frame", callback?.name || "requestAnimationFrame", source, callback, root, [timestamp]);
-    });
+      return original(timestamp => measure("animation-frame", callback?.name || "requestAnimationFrame", source, callback, root, [timestamp]));
+    };
     root.__knowcraftActivityRafPatched = true;
   }
 
   if (native.requestIdleCallback && !root.__knowcraftActivityIdlePatched) {
-    const original = root.requestIdleCallback.bind(root);
+    const original = native.requestIdleCallback;
     root.requestIdleCallback = (callback, options) => {
       const source = callerSource();
       return original(deadline => measure("idle", callback?.name || "requestIdleCallback", source, callback, root, [deadline]), options);
@@ -158,6 +159,7 @@
   root.KnowcraftRuntimeActivityMonitor = Object.freeze({
     record,
     measure,
+    source: callerSource,
     snapshot,
     reset,
     setEnabled,

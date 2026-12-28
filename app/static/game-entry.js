@@ -40,7 +40,7 @@
     "/static/tile-world/core/bot-brain.js?v=bot-brain-autonomy-4",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-hq-return-tile-1",
     "/static/tile-world/core/base-coordination-center.js?v=base-coordination-center-radio-1",
-    "/static/tile-world/core/headquarters-resource-dispatcher.js?v=headquarters-resource-dispatcher-1",
+    "/static/tile-world/core/headquarters-resource-dispatcher.js?v=headquarters-resource-dispatcher-2",
     "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-hq-return-1",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",

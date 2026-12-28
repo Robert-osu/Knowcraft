@@ -54,13 +54,16 @@
   function measure(kind, label, source, callback, thisArg, args, details = {}) {
     if (!enabled || typeof callback !== "function") return Reflect.apply(callback, thisArg, args);
     const startedAt = now();
+    let failure = null;
     try {
       return Reflect.apply(callback, thisArg, args);
     } catch (error) {
-      record(kind, label, source, now() - startedAt, { ...details, failed: true, error: String(error?.message || error).slice(0, 180) });
+      failure = error;
       throw error;
     } finally {
-      record(kind, label, source, now() - startedAt, details);
+      record(kind, label, source, now() - startedAt, failure
+        ? { ...details, failed: true, error: String(failure?.message || failure).slice(0, 180) }
+        : details);
     }
   }
 
@@ -99,11 +102,11 @@
   function wrapScheduled(kind, callback, source, delay, args) {
     if (typeof callback !== "function") return callback;
     const label = kind + (typeof callback.name === "string" && callback.name ? ":" + callback.name : "");
+    const scheduledAt = now();
     return function (...callbackArgs) {
       const lateness = Number.isFinite(delay) && delay > 0 ? Math.max(0, now() - scheduledAt - delay) : 0;
       return measure(kind, label, source, callback, this, callbackArgs, { scheduledDelayMs: Number.isFinite(delay) ? delay : null, latenessMs: Math.round(lateness * 10) / 10 });
     };
-    var scheduledAt = now();
   }
 
   function patchTimer(name, clearName, kind) {

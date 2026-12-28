@@ -114,6 +114,16 @@ class SkillProgress(Base):
     current_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 
 
+class GameActorSkillProgress(Base):
+    __tablename__ = "game_actor_skill_progress"
+
+    base_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    skill_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    level: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    current_xp: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
 class GameAchievementCounter(Base):
     __tablename__ = "game_achievement_counters"
 

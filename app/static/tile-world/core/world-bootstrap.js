@@ -17,6 +17,7 @@
     const getTileIdAt = typeof options.getTileIdAt === "function" ? options.getTileIdAt : () => "earth";
     const findAvailableSpawnPoint = typeof options.findAvailableSpawnPoint === "function" ? options.findAvailableSpawnPoint : () => null;
     const reserveAvailableSpawnPoint = typeof options.reserveAvailableSpawnPoint === "function" ? options.reserveAvailableSpawnPoint : () => null;
+    const reserveSpecificSpawnPoint = typeof options.reserveSpecificSpawnPoint === "function" ? options.reserveSpecificSpawnPoint : () => null;
     const releaseSpawnPoint = typeof options.releaseSpawnPoint === "function" ? options.releaseSpawnPoint : () => false;
     const onHeadquartersDiscovered = typeof options.onHeadquartersDiscovered === "function" ? options.onHeadquartersDiscovered : () => {};
     const spawnBaseBot = typeof options.spawnBaseBot === "function" ? options.spawnBaseBot : () => null;
@@ -166,7 +167,11 @@
       }
       headquartersGroups.forEach(group => onHeadquartersDiscovered(group, { spawnBot: false }));
       const playerBase = headquartersGroups.find(group => group.id === "starting_base") || headquartersGroups[0];
-      const initialReservation = reserveAvailableSpawnPoint("headquarters", playerBase.id);
+      const playerSpawnPoints = nextBuildingSystem.getSpawnPoints("headquarters", playerBase.id);
+      const playerSpawnPoint = playerSpawnPoints.slice().sort((a, b) => b.x - a.x)[0];
+      const initialReservation = playerSpawnPoint
+        ? reserveSpecificSpawnPoint(playerSpawnPoint)
+        : null;
       if (!initialReservation) {
         throw new Error("Headquarters has no available walkable robot spawn point");
       }

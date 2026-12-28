@@ -56,6 +56,7 @@
     let reportSequence = 0;
     let taskSequence = 0;
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
+    const profiler = window.KnowcraftWorldProfiler;
 
     function snapshotReport(report) {
       return {
@@ -68,8 +69,12 @@
         receivedAtPosition: report.receivedAtPosition ? { ...report.receivedAtPosition } : null,
         kind: report.kind,
         reportId: baseId + "-report-" + report.sequence,
-        rawData: cloneReportValue(report.rawData, "Raw report", maxReportBytes),
-        data: cloneReportValue(report.rawData, "Report data", maxReportBytes)
+        rawData: profiler?.measure
+          ? profiler.measure("report.snapshot-raw-clone", () => cloneReportValue(report.rawData, "Raw report", maxReportBytes))
+          : cloneReportValue(report.rawData, "Raw report", maxReportBytes),
+        data: profiler?.measure
+          ? profiler.measure("report.snapshot-data-clone", () => cloneReportValue(report.rawData, "Report data", maxReportBytes))
+          : cloneReportValue(report.rawData, "Report data", maxReportBytes)
       };
     }
 
@@ -86,7 +91,9 @@
         receivedAtPosition: Number.isInteger(receivedAtPosition?.x) && Number.isInteger(receivedAtPosition?.y)
           ? { x: receivedAtPosition.x, y: receivedAtPosition.y } : null,
         kind: typeof data?.kind === "string" && data.kind.trim() ? data.kind.trim() : "unknown",
-        rawData: cloneReportValue(data, "Raw report", maxReportBytes)
+        rawData: profiler?.measure
+          ? profiler.measure("report.archive-clone", () => cloneReportValue(data, "Raw report", maxReportBytes))
+          : cloneReportValue(data, "Raw report", maxReportBytes)
       };
       reports.push(report);
       // Retain a bounded raw archive; quality checks never remove or rewrite entries.

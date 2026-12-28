@@ -572,6 +572,9 @@
         ).join("");
         panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
           tabBar() + '<div class="kw-prof-summary">Событий: ' + eventHistory.length + ' / 240 · stall ≥100 ms · медленный тик/подписчик ≥8 ms</div>' +
+          '<div class="kw-prof-summary">Подготовка земли: queued ' + eventHistory.filter(item => item.type === "ground-prefetch-queued").length +
+          ' · start ' + eventHistory.filter(item => item.type === "ground-prefetch-start").length +
+          ' · complete ' + eventHistory.filter(item => item.type === "ground-prefetch-complete").length + '</div>' +
           (eventsHtml || '<div>Событий пока нет. Оставь F3 включённой и воспроизведи задержку.</div>') + actions();
         bindPanel(); return;
       }

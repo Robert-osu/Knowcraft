@@ -193,9 +193,11 @@
         return false;
       }
       try {
+        const traversedRoute = manager.getReturnRoute?.(botId);
+        const returnRoute = traversedRoute || route || null;
         const result = await manager.moveTo(botId, terminal.x, terminal.y, {
           baseId: communicationCenter.baseId,
-          ...(route ? { route } : {}),
+          ...(returnRoute ? { route: returnRoute, keepTraversedPath: true } : {}),
           deferNavigationReport: true,
           traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
         });

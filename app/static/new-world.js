@@ -758,7 +758,7 @@
     state: scanState, player, worldSessionId: WORLD_SESSION_ID, getTileWorld: () => tileWorld,
     canScan: () => miningState.mode === "off" && pressedKeys.size === 0 && !settling && !collisionReturn,
     tileSize: TILE_SIZE, tileIdFor, durabilityState,
-    scanDuration: SCAN_DURATION, scanLifetime: SCAN_LIFETIME,
+    scanLifetime: SCAN_LIFETIME,
     scanRipples, startMovementLoop: () => startMovementLoop(), resize: () => resize()
   });
 

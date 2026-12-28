@@ -15,18 +15,17 @@
     style.textContent = `
       .knowcraft-terminal { position:fixed; inset:0; z-index:2147483000; display:grid; place-items:center; padding:18px; background:rgba(0,8,20,.86); }
       .knowcraft-terminal[hidden] { display:none; }
-      .knowcraft-terminal-panel { box-sizing:border-box; width:min(1120px,100%); max-height:min(860px,100%); overflow:hidden; display:flex; flex-direction:column; padding:24px; color:#e8faff; background:linear-gradient(145deg,#071a2b,#020b18 72%); border:1px solid #59e5ff; box-shadow:0 0 36px rgba(0,234,255,.2); }
+      .knowcraft-terminal-panel { position:relative; box-sizing:border-box; width:min(1120px,100%); height:min(860px,calc(100vh - 36px)); overflow:hidden; display:flex; flex-direction:column; padding:24px; color:#e8faff; background:linear-gradient(145deg,#071a2b,#020b18 72%); border:1px solid #59e5ff; box-shadow:0 0 36px rgba(0,234,255,.2); }
       .knowcraft-terminal-eyebrow { margin:0 0 6px; color:#59e5ff; font:700 10px/1.4 system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
       .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
       .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-map-frame { box-sizing:border-box; width:100%; height:min(56vh,560px); min-height:180px; flex:0 1 560px; display:grid; place-items:center; overflow:hidden; background:#000; border:1px solid #24485c; }
+      .knowcraft-terminal-map-frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:calc(100% - 48px); height:min(56vh,560px); min-height:180px; display:grid; place-items:center; overflow:hidden; background:#000; border:1px solid #24485c; }
       .knowcraft-terminal-map { display:block; max-width:100%; max-height:100%; width:auto; height:auto; image-rendering:pixelated; }
-      .knowcraft-terminal-empty { min-height:180px; display:grid; place-items:center; padding:20px; color:#7897a6; text-align:center; font:13px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-legend { display:flex; flex-wrap:wrap; gap:10px 18px; margin:14px 0 0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }
+            .knowcraft-terminal-legend { position:absolute; left:24px; right:24px; bottom:58px; display:flex; flex-wrap:wrap; gap:10px 18px; margin:0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }
       .knowcraft-terminal-legend-item { display:inline-flex; align-items:center; gap:7px; }
       .knowcraft-terminal-swatch { width:12px; height:12px; display:inline-block; border:1px solid rgba(255,255,255,.25); }
-      .knowcraft-terminal-meta { margin:10px 0 0; color:#7897a6; font:11px/1.4 system-ui,sans-serif; }
-      .knowcraft-terminal-actions { display:flex; justify-content:flex-end; margin-top:18px; }
+      .knowcraft-terminal-meta { position:absolute; left:24px; right:24px; bottom:36px; margin:0; color:#7897a6; font:11px/1.4 system-ui,sans-serif; }
+      .knowcraft-terminal-actions { position:absolute; right:24px; bottom:12px; display:flex; justify-content:flex-end; margin:0; }
       .knowcraft-terminal-button { min-height:38px; padding:0 18px; color:#b9d9e3; background:transparent; border:1px solid #315267; font:650 12px/1 system-ui,sans-serif; cursor:pointer; }
       .knowcraft-terminal-button:hover { border-color:#59e5ff; color:#e8faff; }
       @media(max-width:600px) { .knowcraft-terminal { padding:8px; } .knowcraft-terminal-panel { padding:16px; } .knowcraft-terminal-legend { gap:8px 12px; } }
@@ -45,13 +44,10 @@
     subtitle.textContent = "Только сведения, полученные Штабом от разведывательных ботов. Центр карты — первая разведанная зона.";
     const frame = document.createElement("div");
     frame.className = "knowcraft-terminal-map-frame";
-    const empty = document.createElement("div");
-    empty.className = "knowcraft-terminal-empty";
-    empty.textContent = "Штаб ещё не получил отчётов о разведке этой зоны.";
     const canvas = document.createElement("canvas");
     canvas.className = "knowcraft-terminal-map";
     canvas.hidden = true;
-    frame.append(empty, canvas);
+    frame.append(canvas);
 
     const legend = document.createElement("div");
     legend.className = "knowcraft-terminal-legend";
@@ -96,7 +92,6 @@
         area.mapSnapshot && Array.isArray(area.mapSnapshot.cells));
       if (!areas.length) {
         canvas.hidden = true;
-        empty.hidden = false;
         meta.textContent = "Разведанных квадратов: 0";
         return;
       }
@@ -147,7 +142,6 @@
         context.strokeRect((center.x - left) * CELL_SIZE + 1, (center.y - top) * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
       }
       canvas.hidden = false;
-      empty.hidden = true;
       meta.textContent = "Разведанных квадратов: " + areas.length +
         " · Размер карты: " + width + " × " + height + " клеток" +
         " · Центр: первая разведка";

@@ -23,10 +23,10 @@
       if (!initial?.ready || !initial.actor || !initial.worldMap) {
         throw new Error("Territory scan observation is unavailable");
       }
-      const center = config.center || { x: initial.actor.tileX, y: initial.actor.tileY };
-      if (!Number.isInteger(center.x) || !Number.isInteger(center.y) ||
-          initial.actor.tileX !== center.x || initial.actor.tileY !== center.y) {
-        throw new Error("Actor must stand at the center of the assigned scan area");
+      const scanCell = config.scanCell || config.center || { x: initial.actor.tileX, y: initial.actor.tileY };
+      if (!Number.isInteger(scanCell.x) || !Number.isInteger(scanCell.y) ||
+          initial.actor.tileX !== scanCell.x || initial.actor.tileY !== scanCell.y) {
+        throw new Error("Actor must stand on the assigned scan cell");
       }
 
       let elapsedSeconds = 0;
@@ -62,8 +62,8 @@
 
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.actor || !snapshot.worldMap ||
-          snapshot.actor.tileX !== center.x || snapshot.actor.tileY !== center.y) {
-        throw new Error("Actor left the scan center or its observation became unavailable");
+          snapshot.actor.tileX !== scanCell.x || snapshot.actor.tileY !== scanCell.y) {
+        throw new Error("Actor left the assigned scan cell or its observation became unavailable");
       }
       const map = snapshot.worldMap;
       const expectedWidth = radius * 2 + 1;
@@ -75,8 +75,8 @@
       const scanResult = {
         behaviorId: String(config.behaviorId || "area_reconnaissance"),
         status: "success",
-        sectorId: String(config.sectorId || (center.x + "," + center.y)),
-        center: { x: center.x, y: center.y },
+        sectorId: String(config.sectorId || (scanCell.x + "," + scanCell.y)),
+        scanCell: { x: scanCell.x, y: scanCell.y },
         radius,
         observedAt: new Date().toISOString(),
         mapRevision: map.revision ?? null

@@ -94,6 +94,7 @@
       const record = registry.register(character, {
         id,
         kind: "robot",
+        actorType: "bot",
         role: "bot",
         depthOffset: tileSize / 2,
         renderOrder: Number.isFinite(Number(config.renderOrder)) ? Number(config.renderOrder) : 0,

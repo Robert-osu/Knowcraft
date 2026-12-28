@@ -160,6 +160,7 @@
     kind: "robot",
     actorType: "player",
     role: "player",
+    name: "Игрок",
     baseId: "starting_base",
     ownerId: "player",
     controllerId: "player-input",

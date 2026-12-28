@@ -124,10 +124,21 @@
       setState("working", { taskId: taskRecord.id, action: taskRecord.action });
       try {
         const result = await handler(task);
+        const resultSummary = result && typeof result === "object" ? {
+          behaviorId: result.behaviorId || null,
+          status: result.status || "completed",
+          returnedToHeadquarters: result.returnedToHeadquarters === true,
+          returnPosition: result.returnPosition && Number.isInteger(result.returnPosition.x) &&
+            Number.isInteger(result.returnPosition.y) ? { ...result.returnPosition } : null,
+          finalPosition: result.finalPosition && Number.isInteger(result.finalPosition.x) &&
+            Number.isInteger(result.finalPosition.y) ? { ...result.finalPosition } : null,
+          message: result.message || null
+        } : null;
         lastTaskResult = {
           taskId: taskRecord.id,
           status: "completed",
-          finishedAt: Date.now()
+          finishedAt: Date.now(),
+          ...(resultSummary ? { result: resultSummary } : {})
         };
         setState("idle", { taskId: taskRecord.id, outcome: "completed" });
         return result;

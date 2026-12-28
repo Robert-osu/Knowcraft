@@ -12,10 +12,10 @@
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const processorApi = namespace.BotProcessor;
     const brainApi = namespace.BotBrain;
-    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi) {
+    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
       throw new Error("Bot manager requires CharacterRegistry, BotProcessor and BotBrain");
     }
-    const onBotReport = typeof options.onBotReport === "function" ? options.onBotReport : () => {};
+    const communicationCenter = options.communicationCenter;
 
     const settings = { Bots: { max_bots: 128 } };
     const bots = new Map();
@@ -96,6 +96,12 @@
       return entry.movementController.moveTo({ x, y }, context);
     }
 
+    function sendReport(id) {
+      const entry = bots.get(String(id || ""));
+      if (!entry?.brain) throw new Error("Unknown bot: " + id);
+      return entry.brain.requestReport();
+    }
+
     function updateMovement(delta) {
       let moved = false;
       for (const entry of bots.values()) {
@@ -169,7 +175,7 @@
         id,
         baseId,
         getObservation: () => entry.movementController?.getObservation?.() || { ready: false },
-        onReport: report => onBotReport(report)
+        communicationCenter
       });
       processor.register(id, timing => entry.brain?.update(timing));
       processor.activate(id);
@@ -245,6 +251,7 @@
       setMovementFactory,
       moveTo,
       cancelMovement,
+      sendReport,
       updateMovement,
       hasMovingMovement,
       getBot,

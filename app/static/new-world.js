@@ -1029,6 +1029,7 @@
     mapRadius: 16,
     executeMoveTo: (args, context) => agentMovement.moveTo(args, context),
     executeMine: (args, context) => agentMiner.mineNearest(args, context),
+    resolveBotBaseId: actorId => baseBotSystem.getBotBaseId(actorId),
     executeBotMove: (actorId, destination, context) =>
       baseBotSystem.moveTo(actorId, destination.x, destination.y, context),
     stopWorldActions: () => {

@@ -85,7 +85,11 @@
     }
     function reset(options) {
       const resetOptions = options || {};
+      const wasHeld = state.held;
       state.held = false; state.clock = 0; state.progress = 0; state.target = null;
+      if (wasHeld) publishScanEvent("scan.stopped", {
+        reason: String(resetOptions.reason || "reset")
+      });
       if (resetOptions.clearInspected) state.inspectedEntity = null;
     }
     function update(delta) {

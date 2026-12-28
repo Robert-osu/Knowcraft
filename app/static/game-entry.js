@@ -2,6 +2,8 @@
   "use strict";
 
   const versionedScripts = [
+    "/static/tile-world/core/game-event-contracts.js?v=robot-attributes-domain-event-1",
+    "/static/tile-world/core/game-events.js?v=event-contract-catalog-3",
     "/static/tile-world/core/world-profiler.js?v=world-profiler-default-off-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
@@ -10,7 +12,7 @@
     "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-profiler-1",
     "/static/tile-world/core/tile-distribution.js?v=expanded-obstacle-profiler-1",
-    "/static/tile-world/core/robot-attributes.js?v=robot-attributes-3",
+    "/static/tile-world/core/robot-attributes.js?v=robot-attributes-domain-event-1",
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/mining-action.js?v=mining-strike-break-event-2",
@@ -23,7 +25,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-140-greeting-time-scope",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-141-robot-attributes-event",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-1",
@@ -46,8 +48,6 @@
     "/static/tile-world/core/world-input.js?v=player-input-domain-events-1",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
-    "/static/tile-world/core/game-event-contracts.js?v=game-event-contracts-1",
-    "/static/tile-world/core/game-events.js?v=event-contract-catalog-2",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
     "/static/tile-world/core/world-mining-service.js?v=world-mining-domain-events-2",

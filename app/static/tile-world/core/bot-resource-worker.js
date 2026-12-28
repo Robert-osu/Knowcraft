@@ -138,6 +138,16 @@
       });
       const controller = miningControllerApi.create({
         state,
+        canStrike: () => getResourceAtAnchor(resource.tile)?.tileId === expectedTileId,
+        onTargetUnavailable: () => {
+          if (settled) return;
+          settled = true;
+          resolveMining({
+            mined: false,
+            targetDepleted: true,
+            resource: { type: resource.type, tile: { ...resource.tile } }
+          });
+        },
         startMining: onComplete => startMining(onComplete, actor, diagnostic => {
           if (settled || diagnostic?.stage !== "strike-resolved") return;
           if (diagnostic.resolvedAnchor?.x !== resource.tile.x ||
@@ -241,7 +251,7 @@
             resourceActor = await travelToResource(botId, resource, task.id);
           } else if (step === "mine_resource") {
             miningResult = await mineResource(resourceActor, resource);
-            outcome.mined = true;
+            outcome.mined = miningResult.mined === true;
           } else if (step === "return_to_headquarters" || step === "report_result") {
             // Finalization runs below even when an earlier behavior step fails.
             continue;
@@ -266,6 +276,7 @@
         status: outcome.status,
         message: outcome.message,
         mined: outcome.mined,
+        targetDepleted: miningResult?.targetDepleted === true,
         returnedToHeadquarters: true,
         ...(resource ? { resource: {
           type: resource.type,

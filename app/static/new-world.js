@@ -213,6 +213,14 @@
       baseId: managerBaseId,
       getPlayer: () => player,
       tileSize: TILE_SIZE,
+      onBotReport: report => {
+        const source = connectBaseInformationSource(managerBaseId, {
+          id: report.botId,
+          type: "bot",
+          name: report.botId
+        });
+        source.report(report);
+      },
       onChange: () => {
         if (tileWorld) resize();
       }

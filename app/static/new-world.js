@@ -229,6 +229,8 @@
     })
   });
 
+  // Diagnostic observation only; includes independent bases without granting control.
+  window.KnowcraftWorldProfiler?.setBotSource?.(() => baseBotSystem.getBots());
   const basesWithSpawnedBots = new Set();
 
   function registerHeadquarters(group, options = {}) {

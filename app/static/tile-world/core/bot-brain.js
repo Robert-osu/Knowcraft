@@ -83,8 +83,8 @@
           height: map.height || 0,
           revision: map.revision ?? null,
           displayCells: map.encoding === "display"
-            ? map.cells.map(row => row.slice())
-            : Array.isArray(map.displayCells) ? map.displayCells.map(row => row.slice()) : null
+            ? map.cells
+            : Array.isArray(map.displayCells) ? map.displayCells : null
         };
       }
       return report;

@@ -807,47 +807,28 @@
     isScanHeld: () => scanState.held
   });
 
-  let pendingCenteredAction = null;
-  let scanRequested = false;
   let agentMovementTarget = null;
-
-  function runAfterCentering(action) {
-    pressedKeys.clear();
-    collisionReturn = null;
-    collisionBlockedDirection = null;
-    settling = false;
-    const needsAlignment = playerController.prepareActionAlignment();
-    if (!needsAlignment) {
-      pendingCenteredAction = null;
-      action();
-      resize();
-      return;
-    }
-    pendingCenteredAction = action;
-    startMovementLoop();
+  const playerActionCoordinatorApi = window.KnowcraftTileWorld?.WorldPlayerActionCoordinator;
+  if (!playerActionCoordinatorApi) {
+    throw new Error("World player action coordinator module must load before the game renderer");
   }
-
-  function requestMiningToggle() {
-    if (miningState.mode !== "off") {
-      miningController.toggleMode();
-      return;
-    }
-    runAfterCentering(() => {
-      if (miningState.mode === "off") miningController.toggleMode();
-    });
-  }
-
-  function requestScanStart() {
-    scanRequested = true;
-    runAfterCentering(() => {
-      if (scanRequested && miningState.mode === "off") scanController.start();
-    });
-  }
-
-  function requestScanEnd() {
-    scanRequested = false;
-    scanController.stop();
-  }
+  const playerActionCoordinator = playerActionCoordinatorApi.create({
+    state: {
+      pressedKeys,
+      get collisionReturn() { return collisionReturn; },
+      set collisionReturn(value) { collisionReturn = value; },
+      get collisionBlockedDirection() { return collisionBlockedDirection; },
+      set collisionBlockedDirection(value) { collisionBlockedDirection = value; },
+      get settling() { return settling; },
+      set settling(value) { settling = value; },
+      get miningMode() { return miningState.mode; }
+    },
+    playerController,
+    miningController,
+    scanController,
+    startMovementLoop: () => startMovementLoop(),
+    resize: () => resize()
+  });
 
   function updateWorldFrame(delta, effectDelta) {
     performanceMonitor.recordWorldFrame();
@@ -860,11 +841,7 @@
     const movement = playerController.advance({
       ...frameMovement, delta
     });
-    if (pendingCenteredAction && !settling && !collisionReturn) {
-      const action = pendingCenteredAction;
-      pendingCenteredAction = null;
-      action();
-    }
+    playerActionCoordinator.runPendingAfterMovement();
     if (document.hidden) {
       // Keep simulation and agent actions alive in background, but do not
       // repaint canvases or schedule UI animation frames for an unseen world.
@@ -899,9 +876,9 @@
       else startMovementLoop();
     },
     getMiningMode: () => miningState.mode,
-    toggleMiningMode: requestMiningToggle,
-    onScanStart: requestScanStart,
-    onScanEnd: requestScanEnd,
+    toggleMiningMode: () => playerActionCoordinator.requestMiningToggle(),
+    onScanStart: () => playerActionCoordinator.requestScanStart(),
+    onScanEnd: () => playerActionCoordinator.requestScanEnd(),
     getInteraction: () => {
       const tileX = Math.floor(player.x / TILE_SIZE);
       const tileY = Math.floor(player.y / TILE_SIZE);
@@ -914,14 +891,12 @@
       // Every new manual action supersedes pending centered actions and scans,
       // not only movement. The selected action is scheduled immediately after
       // this callback returns.
-      pendingCenteredAction = null;
-      scanRequested = false;
+      playerActionCoordinator.cancelPendingActions();
       return worldAgent.interruptForPlayerInput(detail);
     },
     onReset: detail => {
       pressedKeys.clear();
-      pendingCenteredAction = null;
-      scanRequested = false;
+      playerActionCoordinator.cancelPendingActions();
       settling = false;
       collisionReturn = null;
       if (!detail?.preserveMining) miningController.stopImmediately();

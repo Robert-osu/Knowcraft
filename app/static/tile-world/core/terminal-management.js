@@ -19,8 +19,8 @@
       .knowcraft-terminal-eyebrow { margin:0 0 6px; color:#59e5ff; font:700 10px/1.4 system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
       .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
       .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-map-frame { min-height:180px; flex:1; overflow:auto; background:#000; border:1px solid #24485c; }
-      .knowcraft-terminal-map { display:block; image-rendering:pixelated; }
+      .knowcraft-terminal-map-frame { min-height:180px; flex:1; display:grid; place-items:center; overflow:hidden; background:#000; border:1px solid #24485c; }
+      .knowcraft-terminal-map { display:block; max-width:100%; max-height:100%; width:auto; height:auto; image-rendering:pixelated; }
       .knowcraft-terminal-empty { min-height:180px; display:grid; place-items:center; padding:20px; color:#7897a6; text-align:center; font:13px/1.5 system-ui,sans-serif; }
       .knowcraft-terminal-legend { display:flex; flex-wrap:wrap; gap:10px 18px; margin:14px 0 0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }
       .knowcraft-terminal-legend-item { display:inline-flex; align-items:center; gap:7px; }
@@ -42,7 +42,7 @@
     title.textContent = "Карта разведки";
     const subtitle = document.createElement("p");
     subtitle.className = "knowcraft-terminal-subtitle";
-    subtitle.textContent = "Только сведения, полученные Штабом от разведывательных ботов. Центр карты — Штаб.";
+    subtitle.textContent = "Только сведения, полученные Штабом от разведывательных ботов. Центр карты — первая разведанная зона.";
     const frame = document.createElement("div");
     frame.className = "knowcraft-terminal-map-frame";
     const empty = document.createElement("div");
@@ -101,18 +101,22 @@
         return;
       }
 
-      let left = Math.min(...areas.map(area => area.mapSnapshot.origin.x));
-      let top = Math.min(...areas.map(area => area.mapSnapshot.origin.y));
-      let right = Math.max(...areas.map(area => area.mapSnapshot.origin.x + area.mapSnapshot.width - 1));
-      let bottom = Math.max(...areas.map(area => area.mapSnapshot.origin.y + area.mapSnapshot.height - 1));
-      const center = status.headquarters || areas[0].center;
+      const firstMap = areas[0].mapSnapshot;
+      const center = areas[0].center || {
+        x: firstMap.origin.x + Math.floor(firstMap.width / 2),
+        y: firstMap.origin.y + Math.floor(firstMap.height / 2)
+      };
+      const minX = Math.min(...areas.map(area => area.mapSnapshot.origin.x));
+      const minY = Math.min(...areas.map(area => area.mapSnapshot.origin.y));
+      const maxX = Math.max(...areas.map(area => area.mapSnapshot.origin.x + area.mapSnapshot.width - 1));
+      const maxY = Math.max(...areas.map(area => area.mapSnapshot.origin.y + area.mapSnapshot.height - 1));
       const maxSpan = 513;
-      if (right - left + 1 > maxSpan || bottom - top + 1 > maxSpan) {
-        left = center.x - Math.floor(maxSpan / 2);
-        top = center.y - Math.floor(maxSpan / 2);
-        right = left + maxSpan - 1;
-        bottom = top + maxSpan - 1;
-      }
+      const spanX = Math.min(maxSpan, Math.max(1, 2 * Math.max(center.x - minX, maxX - center.x) + 1));
+      const spanY = Math.min(maxSpan, Math.max(1, 2 * Math.max(center.y - minY, maxY - center.y) + 1));
+      const left = center.x - Math.floor(spanX / 2);
+      const top = center.y - Math.floor(spanY / 2);
+      const right = left + spanX - 1;
+      const bottom = top + spanY - 1;
 
       const width = right - left + 1;
       const height = bottom - top + 1;
@@ -148,7 +152,7 @@
       empty.hidden = true;
       meta.textContent = "Разведанных квадратов: " + areas.length +
         " · Размер карты: " + width + " × " + height + " клеток" +
-        (status.headquarters ? " · Центр: Штаб" : "");
+        " · Центр: первая разведка";
     }
 
     function closeDialog() {

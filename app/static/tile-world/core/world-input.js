@@ -15,6 +15,7 @@
     const onScanStart = typeof options.onScanStart === "function" ? options.onScanStart : () => {};
     const onScanEnd = typeof options.onScanEnd === "function" ? options.onScanEnd : () => {};
     const onTerritoryScanStart = typeof options.onTerritoryScanStart === "function" ? options.onTerritoryScanStart : () => {};
+    const onTerritoryScanEnd = typeof options.onTerritoryScanEnd === "function" ? options.onTerritoryScanEnd : () => {};
     const isTerritoryScanning = typeof options.isTerritoryScanning === "function" ? options.isTerritoryScanning : () => false;
     const getInteraction = typeof options.getInteraction === "function" ? options.getInteraction : () => null;
     const onInteract = typeof options.onInteract === "function" ? options.onInteract : () => {};
@@ -48,6 +49,7 @@
     function handleKeyDown(event) {
       if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) {
         manualKeys.clear();
+        onTerritoryScanEnd();
         onTypingStart();
         return;
       }
@@ -124,6 +126,10 @@
     }
 
     function handleKeyUp(event) {
+      if (event.code === "KeyT") {
+        onTerritoryScanEnd();
+        return;
+      }
       if (isTypingTarget(event.target) || isTypingTarget(document.activeElement)) return;
       if (!isZoomed()) return;
       if (event.code === "KeyZ") return;
@@ -141,6 +147,7 @@
 
     function reset(detail = {}) {
       manualKeys.clear();
+      onTerritoryScanEnd();
       onReset(detail);
     }
 

@@ -24,6 +24,22 @@
     let panel = null;
     let activeTab = "performance";
     const eventHistory = [];
+    const stabilityEventTypes = new Set([
+      "visibilitychange",
+      "main-thread.stall",
+      "browser.longtask",
+      "world-loop.frame-gap",
+      "world-loop.delta-anomaly",
+      "world-loop.wake",
+      "world-loop.slow-frame",
+      "world-loop.listener-error",
+      "world-loop.tick-breakdown",
+      "world-loop.visibility-hidden",
+      "world-loop.visibility-returned",
+      "world-loop.wake-request",
+      "ground-prefetch-start",
+      "ground-prefetch-complete"
+    ]);
     const lifecycleListeners = [];
     let heartbeatTimer = 0;
     let heartbeatAt = 0;
@@ -518,7 +534,9 @@
         "ХРОНОЛОГИЯ СОБЫТИЙ (новые внизу)"
       ];
       if (!eventHistory.length) lines.push("Событий пока нет. Оставь диагностику включённой и воспроизведи задержку.");
-      for (const item of eventHistory) lines.push(JSON.stringify(item));
+      for (const item of eventHistory) {
+        if (stabilityEventTypes.has(item.type)) lines.push(JSON.stringify(item));
+      }
       const snapshot = getSnapshot();
       lines.push("", "СВОДКА",
         "Текущая видимость: " + (root.document?.visibilityState || "unknown") +
@@ -567,13 +585,12 @@
       // Observe progress even while the panel is hidden; never drive bot behavior.
       if (!panel || !panelVisible) { botSnapshot(); return; }
       if (activeTab === "stability") {
-        const eventsHtml = eventHistory.slice().reverse().map(item =>
+        const eventsHtml = eventHistory.filter(item => stabilityEventTypes.has(item.type)).slice().reverse().map(item =>
           '<div style="padding:5px 2px;border-bottom:1px solid #28505a"><b>' + escapeHtml(item.type) + '</b> <small>' + escapeHtml(item.at) + '</small><br><span>' + escapeHtml(JSON.stringify(item.details)) + '</span></div>'
         ).join("");
         panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
           tabBar() + '<div class="kw-prof-summary">Событий: ' + eventHistory.length + ' / 240 · stall ≥100 ms · медленный тик/подписчик ≥8 ms</div>' +
-          '<div class="kw-prof-summary">Подготовка земли: queued ' + eventHistory.filter(item => item.type === "ground-prefetch-queued").length +
-          ' · start ' + eventHistory.filter(item => item.type === "ground-prefetch-start").length +
+          '<div class="kw-prof-summary">Подготовка земли: start ' + eventHistory.filter(item => item.type === "ground-prefetch-start").length +
           ' · complete ' + eventHistory.filter(item => item.type === "ground-prefetch-complete").length + '</div>' +
           (eventsHtml || '<div>Событий пока нет. Оставь F3 включённой и воспроизведи задержку.</div>') + actions();
         bindPanel(); return;

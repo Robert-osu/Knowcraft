@@ -1203,7 +1203,16 @@
     const movement = playerController.advance({
       ...frameMovement, delta
     });
+    const profiler = window.KnowcraftWorldProfiler;
+    const botMovementStartedAt = performance.now();
     const botsMoved = baseBotSystem.updateMovement(delta);
+    if (profiler?.enabled) {
+      profiler.record("simulation.bot-movement-update", performance.now() - botMovementStartedAt, {
+        botsMoved: Boolean(botsMoved)
+      });
+      const botStatus = baseBotSystem.getBots?.({ controlledOnly: true }) || [];
+      profiler.gauge("simulation.controlled-bots", botStatus.length);
+    }
     playerActionCoordinator.runPendingAfterMovement();
     if (document.hidden) {
       // Keep simulation and agent actions alive in background, but do not

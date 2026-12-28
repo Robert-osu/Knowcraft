@@ -35,54 +35,65 @@
 
     function createReport(snapshot, details = {}) {
       const actor = snapshot.actor || {};
-      const map = details.scanSnapshot?.worldMap || snapshot.worldMap || {};
+      const map = details.scanSnapshot?.worldMap || null;
       const resources = [];
       const resourceKeys = new Set();
       const obstacles = [];
-      for (let row = 0; row < (map.cells || []).length; row += 1) {
-        const cells = map.cells[row] || [];
-        for (let column = 0; column < cells.length; column += 1) {
-          const code = cells[column];
-          if (code !== 1 && code !== 2 && code !== 3) continue;
-          const point = { x: map.origin.x + column, y: map.origin.y + row };
-          if (code === 1 || code === 2) {
-            const anchor = map.resourceAnchors?.[point.x + "," + point.y];
-            const tile = anchor ? { x: anchor.x, y: anchor.y } : point;
-            const type = code === 1 ? "rock" : "crystal";
-            const key = type + ":" + tile.x + "," + tile.y;
-            if (!resourceKeys.has(key)) {
-              resourceKeys.add(key);
-              resources.push({ type, tile, collisionTile: point });
+      if (map && Array.isArray(map.cells) && map.origin) {
+        const displayEncoding = map.encoding === "display";
+        for (let row = 0; row < map.cells.length; row += 1) {
+          const cells = map.cells[row] || [];
+          for (let column = 0; column < cells.length; column += 1) {
+            const code = cells[column];
+            const isRock = displayEncoding ? code === 3 : code === 1;
+            const isCrystal = displayEncoding ? code === 4 : code === 2;
+            const isObstacle = displayEncoding ? code === 2 : code === 3;
+            const point = { x: map.origin.x + column, y: map.origin.y + row };
+            if (isRock || isCrystal) {
+              const anchor = map.resourceAnchors?.[point.x + "," + point.y];
+              const tile = anchor ? { x: anchor.x, y: anchor.y } : point;
+              const type = isRock ? "rock" : "crystal";
+              const key = type + ":" + tile.x + "," + tile.y;
+              if (!resourceKeys.has(key)) {
+                resourceKeys.add(key);
+                resources.push({ type, tile, collisionTile: point });
+              }
+            } else if (isObstacle) {
+              obstacles.push(point);
             }
-          } else obstacles.push(point);
+          }
         }
       }
       const navigationFailure = details.navigationFailure || (details.kind ? details : null);
-      return { kind: "bot.observation", botId: id, baseId, observedAt: new Date().toISOString(),
+      const report = {
+        kind: "bot.observation", botId: id, baseId, observedAt: new Date().toISOString(),
         position: { x: Math.round(actor.x * 100) / 100, y: Math.round(actor.y * 100) / 100,
           tileX: actor.tileX, tileY: actor.tileY, facingAngle: Number.isFinite(actor.facingAngle) ? actor.facingAngle : 0 },
         movement: snapshot.movement || { moving: false, taskActive: false, target: null },
         botState: state,
-        map: {
-          origin: map.origin || null,
-          width: map.width || 0,
-          height: map.height || 0,
-          revision: map.revision ?? null,
-          displayCells: Array.isArray(map.displayCells)
-            ? map.displayCells.map(row => row.slice())
-            : null
-        },
         resources, obstacles,
         ...(navigationFailure ? { navigationFailure } : {}),
         ...(details.scanResult ? { scanResult: details.scanResult } : {}),
-        ...(details.scanSnapshot ? { scanSnapshot: details.scanSnapshot } : {}),
-        ...(details.taskResult ? { taskResult: details.taskResult } : {}) };
+        ...(details.taskResult ? { taskResult: details.taskResult } : {})
+      };
+      if (map && Array.isArray(map.cells)) {
+        report.map = {
+          origin: map.origin ? { ...map.origin } : null,
+          width: map.width || 0,
+          height: map.height || 0,
+          revision: map.revision ?? null,
+          displayCells: map.encoding === "display"
+            ? map.cells.map(row => row.slice())
+            : Array.isArray(map.displayCells) ? map.displayCells.map(row => row.slice()) : null
+        };
+      }
+      return report;
     }
 
     function requestReport(details = {}) {
       if (destroyed) throw new Error("BotBrain has been destroyed");
       const snapshot = getObservation();
-      if (!snapshot?.ready || !snapshot.worldMap) throw new Error("Bot observation is not available");
+      if (!snapshot?.ready || !snapshot.actor) throw new Error("Bot position observation is not available");
       if (!communicationCenter.canCommunicate?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
         throw new Error("Headquarters is outside the bot communication radius");
       }

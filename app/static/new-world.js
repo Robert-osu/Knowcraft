@@ -648,7 +648,7 @@
   const SCAN_DURATION = window.KnowcraftTileWorld?.WorldSkills?.getOperationDurationSeconds("scan_cell");
   if (!Number.isFinite(SCAN_DURATION) || SCAN_DURATION <= 0) throw new Error("World scan skill timing must load before the game renderer");
   const scanState = { held: false, clock: 0, progress: 0, target: null, inspectedEntity: null };
-  const territoryScanState = { active: false, progress: 0, lastResult: null, error: null };
+  const territoryScanState = { active: false, progress: 0, lastResult: null, error: null, controller: null };
 
   function isActive() {
     if (IS_STANDALONE_GAME) return true;
@@ -1003,6 +1003,8 @@
       lastObstacleRenderStats,
       player,
       tileSize: TILE_SIZE,
+      territoryScanActive: territoryScanState.active,
+      territoryScanProgress: territoryScanState.progress,
       miningMode: miningState.mode,
       miningTransitionEndsAt: miningState.transitionEndsAt,
       miningTransitionDuration: miningState.transitionDuration,
@@ -1236,6 +1238,8 @@
   async function scanPlayerTerritory(interruption) {
     if (territoryScanState.active || miningState.mode !== "off" || pressedKeys.size > 0 ||
         scanState.held || settling || collisionReturn || !tileWorld?.map) return false;
+    const controller = new AbortController();
+    territoryScanState.controller = controller;
     territoryScanState.active = true;
     territoryScanState.progress = 0;
     territoryScanState.error = null;
@@ -1245,6 +1249,7 @@
     collisionBlockedDirection = null;
     try {
       if (interruption && typeof interruption.then === "function") await interruption;
+      if (controller.signal.aborted) return false;
       if (miningState.mode !== "off" || scanState.held || pressedKeys.size > 0 || settling || collisionReturn) {
         throw new Error("Player is not stationary and available for territory scanning");
       }
@@ -1254,6 +1259,7 @@
       };
       const result = await territoryScanner.scan({
         actor: player,
+        signal: controller.signal,
         scanCell,
         radius: 16,
         behaviorId: "player_territory_reconnaissance",
@@ -1271,17 +1277,21 @@
         }),
         onProgress: progress => {
           territoryScanState.progress = progress;
+          resizeUI();
         }
       });
       territoryScanState.lastResult = result.scanResult;
       return true;
     } catch (error) {
-      territoryScanState.error = String(error?.message || error);
-      console.warn("[2D world] Player territory scan failed:", error);
+      if (error?.name !== "AbortError") {
+        territoryScanState.error = String(error?.message || error);
+        console.warn("[2D world] Player territory scan failed:", error);
+      }
       return false;
     } finally {
       territoryScanState.active = false;
       territoryScanState.progress = 0;
+      territoryScanState.controller = null;
       resize();
     }
   }
@@ -1305,6 +1315,7 @@
     onScanStart: () => playerActionCoordinator.requestScanStart(),
     onScanEnd: () => playerActionCoordinator.requestScanEnd(),
     onTerritoryScanStart: interruption => { void scanPlayerTerritory(interruption); },
+    onTerritoryScanEnd: () => territoryScanState.controller?.abort(),
     isTerritoryScanning: () => territoryScanState.active,
     getInteraction: () => {
       const tileX = Math.floor(player.x / TILE_SIZE);

@@ -1,9 +1,6 @@
 (() => {
   "use strict";
 
-  const assistantDisabled = new URLSearchParams(window.location.search).get("assistant") === "off";
-  window.KnowcraftAssistantDisabled = assistantDisabled;
-  if (assistantDisabled) document.documentElement.dataset.assistantDisabled = "true";
 
   const versionedScripts = [
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",

@@ -99,10 +99,11 @@
       const activeTargets = new Set((overview.tasks || [])
         .filter(task => task.state === "queued" || task.state === "running")
         .map(task => task.targetId));
-      const availableBots = getBots().filter(bot =>
-        bot?.alive !== false && bot.status === "idle" && !activeTargets.has(bot.id) &&
-        overview.sources?.some(source => source.id === bot.id && source.executorConnected)
-      );
+      const availableBots = getBots().filter(bot => {
+        if (bot?.alive === false || bot.status !== "idle" || activeTargets.has(bot.id)) return false;
+        const source = overview.sources?.find(item => item.id === bot.id);
+        return Boolean(source?.executorConnected && Number(source.communication?.queued || 0) === 0);
+      });
       if (!availableBots.length || !knownResources.size) return;
 
       const candidates = [...knownResources.values()]

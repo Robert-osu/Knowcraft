@@ -56,14 +56,17 @@
     function getBot(id) {
       const entry = bots.get(String(id));
       if (!entry) return null;
+      const characterRecord = registry.get(entry.id);
       return {
         id: entry.id,
-        baseId,
-        name: entry.name,
+        baseId: characterRecord?.baseId || baseId,
+        name: characterRecord?.name || entry.name,
+        controllerId: characterRecord?.controllerId || ("bot-manager:" + baseId),
         x: entry.character.x,
         y: entry.character.y,
-        role: "bot",
-        status: entry.brain?.getStatus?.().state || "initializing",
+        role: characterRecord?.role || "bot",
+        status: characterRecord?.status || entry.brain?.getStatus?.().state || "initializing",
+        alive: characterRecord?.alive !== false,
         moving: Boolean(entry.movementController?.isMoving()),
         processorActive: processor.isActive(entry.id)
       };

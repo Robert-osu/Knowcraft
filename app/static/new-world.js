@@ -165,6 +165,19 @@
   });
   window.KnowcraftGameCharacters = characterRegistry;
 
+  const baseId = "starting_base";
+  const baseRegistryApi = window.KnowcraftTileWorld?.BaseRegistry;
+  const baseBotSystemApi = window.KnowcraftTileWorld?.BaseBotSystem;
+  if (!baseRegistryApi || !baseBotSystemApi) throw new Error("Base management modules must load before the game renderer");
+  const baseRegistry = baseRegistryApi.create();
+  baseRegistry.register({
+    id: baseId,
+    headquartersId: "headquarters",
+    ownerId: "player",
+    controllerId: "complex",
+    controlMode: "delegated"
+  });
+
   const botManagerApi = window.KnowcraftTileWorld?.BotManager;
   if (!botManagerApi) throw new Error("Bot manager module must load before the game renderer");
   const botManager = botManagerApi.create({
@@ -877,7 +890,7 @@
     executeMoveTo: (args, context) => agentMovement.moveTo(args, context),
     executeMine: (args, context) => agentMiner.mineNearest(args, context),
     executeBotMove: (actorId, destination, context) =>
-      botManager.moveTo(actorId, destination.x, destination.y, context),
+      baseBotSystem.moveTo(actorId, destination.x, destination.y, context),
     stopWorldActions: () => {
       pressedKeys.clear();
       settling = false;
@@ -1005,7 +1018,7 @@
   window.KnowcraftGameAgent = Object.freeze({
     getState: () => worldAgent.getState(),
     getControlRevision: () => worldAgent.getControlRevision(),
-    getBots: () => botManager.listBots(),
+    getBots: () => baseBotSystem.getBots({ controlledOnly: true }),\n    getBaseSystems: () => baseBotSystem.listSystems(),
     assignBotMove: (actorId, x, y) => worldAgent.submitTask("assign_bot_move", { actorId, x, y }),
     submitTask: (action, args = {}) => worldAgent.submitTask(action, args),
     saveLocation: name => worldAgent.saveLocation(name),

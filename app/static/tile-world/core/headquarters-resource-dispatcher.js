@@ -29,6 +29,9 @@
     const failedAreas = new Map();
     const unavailableResources = new Set();
     const taskAssignments = new Map();
+    const reportAssessments = new Map();
+    const maxReportAssessments = Number.isInteger(options.maxReportAssessments)
+      ? Math.max(32, Math.min(4096, options.maxReportAssessments)) : 512;
     let dispatchQueued = false;
     let destroyed = false;
 
@@ -156,10 +159,60 @@
       }
     }
 
+    function assessReport(report) {
+      const data = report?.rawData ?? report?.data;
+      const assessment = {
+        reportId: report?.reportId || (baseId + "-report-" + String(report?.sequence || "unknown")),
+        sequence: report?.sequence ?? null,
+        sourceId: report?.sourceId ?? null,
+        receivedAt: Number(report?.receivedAt) || Date.now(),
+        status: "not_applicable",
+        issues: []
+      };
+      if (!data || typeof data !== "object" || Array.isArray(data)) {
+        assessment.status = "unusable";
+        assessment.issues.push("report_payload_is_not_an_object");
+        return assessment;
+      }
+      if (data.baseId !== baseId) {
+        assessment.status = "unusable";
+        assessment.issues.push("base_id_mismatch");
+        return assessment;
+      }
+      if (data.kind !== "bot.observation") return assessment;
+      if (!data.scanResult) {
+        assessment.status = data.taskResult ? "usable" : "not_applicable";
+        if (!data.taskResult) assessment.issues.push("observation_has_no_scan_or_task_result");
+        return assessment;
+      }
+      const scan = data.scanResult;
+      const cell = scan.scanCell || scan.center;
+      if (!["reconnaissance", "area_reconnaissance"].includes(scan.behaviorId)) assessment.issues.push("unknown_scan_behavior");
+      if (scan.status !== "success") assessment.issues.push("scan_not_successful");
+      if (!cell || !Number.isInteger(cell.x) || !Number.isInteger(cell.y)) assessment.issues.push("scan_cell_missing_or_invalid");
+      if (!Number.isInteger(scan.radius) || scan.radius !== scanRadius) assessment.issues.push("scan_radius_mismatch");
+      const bounds = areaBounds(data.map);
+      if (!bounds) assessment.issues.push("map_dimensions_or_origin_missing");
+      else if (cell && Number.isInteger(cell.x) && Number.isInteger(cell.y) &&
+          (bounds.left !== cell.x - scanRadius || bounds.top !== cell.y - scanRadius ||
+           bounds.right !== cell.x + scanRadius || bounds.bottom !== cell.y + scanRadius)) {
+        assessment.issues.push("map_bounds_do_not_match_scan_cell");
+      }
+      assessment.status = assessment.issues.length ? "partial" : "usable";
+      return assessment;
+    }
+
     function ingestReport(report) {
-      const data = report?.data;
+      if (!report || typeof report !== "object") return;
+      const assessment = assessReport(report);
+      reportAssessments.set(assessment.reportId, assessment);
+      while (reportAssessments.size > maxReportAssessments) reportAssessments.delete(reportAssessments.keys().next().value);
+      onChange({ type: "report-quality-assessed", baseId, assessment });
+      const data = report.rawData ?? report.data;
+      // Raw reports have already been archived by BaseCoordinationCenter.
+      // This gate only controls normalized knowledge and task planning.
       if (!data || data.baseId !== baseId || data.kind !== "bot.observation") return;
-      if (data.scanResult) ingestScanReport(report, data);
+      if (data.scanResult && assessment.status === "usable") ingestScanReport(report, data);
       ingestTaskResult(report, data);
     }
 
@@ -375,7 +428,10 @@
           tile: { ...resource.tile }, collisionTile: { ...resource.collisionTile } })),
         reservedAreas: [...reservedAreas.entries()].map(([sectorId, taskId]) => ({ sectorId, taskId })),
         reservedResources: [...reservedResources.entries()].map(([key, taskId]) => ({ key, taskId })),
-        unavailableResources: unavailableResources.size
+        unavailableResources: unavailableResources.size,
+        reportAssessments: [...reportAssessments.values()].map(item => ({
+          ...item, issues: item.issues.slice()
+        }))
       };
     }
 
@@ -391,6 +447,7 @@
         failedAreas.clear();
         unavailableResources.clear();
         taskAssignments.clear();
+        reportAssessments.clear();
       }
     });
   }

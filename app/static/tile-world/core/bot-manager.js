@@ -57,6 +57,7 @@
       const entry = bots.get(String(id));
       if (!entry) return null;
       const characterRecord = registry.get(entry.id);
+      const brainStatus = entry.brain?.getStatus?.();
       return {
         id: entry.id,
         baseId: characterRecord?.baseId || baseId,
@@ -65,7 +66,11 @@
         x: entry.character.x,
         y: entry.character.y,
         role: characterRecord?.role || "bot",
-        status: entry.brain?.getStatus?.().state || characterRecord?.status || "initializing",
+        status: brainStatus?.state || characterRecord?.status || "initializing",
+        activeTask: brainStatus?.activeTask || null,
+        lastTaskResult: brainStatus?.lastTaskResult || null,
+        communication: brainStatus?.communication || null,
+        movement: entry.movementController?.getObservation?.()?.movement || null,
         alive: characterRecord?.alive !== false,
         moving: Boolean(entry.movementController?.isMoving()),
         processorActive: processor.isActive(entry.id)

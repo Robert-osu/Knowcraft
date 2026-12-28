@@ -696,13 +696,14 @@
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
-      miningEffects.length > 0 || Boolean(spawnEffect) || Boolean(buildingSystem.hasAnimation?.()),
+      miningEffects.length > 0 || Boolean(spawnEffect) || botManager.hasMovingMovement() ||
+      Boolean(buildingSystem.hasAnimation?.()),
     // Static world animation is refreshed at its own cadence instead of
     // forcing the expensive full scene renderer to run at display refresh rate.
     getFrameIntervalMs: () => {
       const hasDynamicWork = pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
         miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
-        miningEffects.length > 0 || Boolean(spawnEffect);
+        miningEffects.length > 0 || Boolean(spawnEffect) || botManager.hasMovingMovement();
       return hasDynamicWork ? 0 : 1050;
     },
     onFrame: (delta, _timestamp, effectDelta) => updateWorldFrame(delta, effectDelta),
@@ -801,13 +802,14 @@
     const movement = playerController.advance({
       ...frameMovement, delta
     });
+    const botsMoved = botManager.updateMovement(delta);
     playerActionCoordinator.runPendingAfterMovement();
     if (document.hidden) {
       // Keep simulation and agent actions alive in background, but do not
       // repaint canvases or schedule UI animation frames for an unseen world.
       return;
     }
-    if (movement.moved || movement.facingChanged) {
+    if (movement.moved || movement.facingChanged || botsMoved) {
       resize();
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || spawnEffect || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.
@@ -949,6 +951,20 @@
     },
     isWalkable: (x, y) => Boolean(tileWorld.navigation?.isTileWalkable(x, y))
   });
+
+  const botMovementControllerApi = window.KnowcraftTileWorld?.BotMovementController;
+  if (!botMovementControllerApi) throw new Error("Bot movement controller must load before the game renderer");
+  botManager.setMovementFactory(({ actor }) => botMovementControllerApi.create({
+    actor,
+    getTileWorld: () => tileWorld,
+    tileSize: TILE_SIZE,
+    getMoveSpeed: () => robotAttributes.get("movement_speed"),
+    findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
+    subscribeFrame: listener => worldLoop.subscribeFrame(listener),
+    startMovementLoop: () => startMovementLoop(),
+    getTileId: tileIdFor,
+    mapRadius: 16
+  }));
 
   const agentMiningApi = window.KnowcraftTileWorld?.AgentMining;
   if (!agentMiningApi) throw new Error("Agent mining must load before the game renderer");

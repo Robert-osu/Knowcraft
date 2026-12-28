@@ -33,10 +33,11 @@
       });
     }
 
-    function createReport(snapshot, navigationFailure = null) {
+    function createReport(snapshot, details = {}) {
       const actor = snapshot.actor || {};
       const map = snapshot.worldMap || {};
       const resources = [];
+      const resourceKeys = new Set();
       const obstacles = [];
       for (let row = 0; row < (map.cells || []).length; row += 1) {
         const cells = map.cells[row] || [];
@@ -46,8 +47,13 @@
           const point = { x: map.origin.x + column, y: map.origin.y + row };
           if (code === 1 || code === 2) {
             const anchor = map.resourceAnchors?.[point.x + "," + point.y];
-            resources.push({ type: code === 1 ? "rock" : "crystal",
-              tile: anchor ? { x: anchor.x, y: anchor.y } : point, collisionTile: point });
+            const tile = anchor ? { x: anchor.x, y: anchor.y } : point;
+            const type = code === 1 ? "rock" : "crystal";
+            const key = type + ":" + tile.x + "," + tile.y;
+            if (!resourceKeys.has(key)) {
+              resourceKeys.add(key);
+              resources.push({ type, tile, collisionTile: point });
+            }
           } else obstacles.push(point);
         }
       }
@@ -57,17 +63,19 @@
         movement: snapshot.movement || { moving: false, taskActive: false, target: null },
         botState: state,
         map: { origin: map.origin || null, width: map.width || 0, height: map.height || 0, revision: map.revision ?? null },
-        resources, obstacles, ...(navigationFailure ? { navigationFailure } : {}) };
+        resources, obstacles,
+        ...(details.navigationFailure ? { navigationFailure: details.navigationFailure } : {}),
+        ...(details.taskResult ? { taskResult: details.taskResult } : {}) };
     }
 
-    function requestReport(navigationFailure = null) {
+    function requestReport(details = {}) {
       if (destroyed) throw new Error("BotBrain has been destroyed");
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.worldMap) throw new Error("Bot observation is not available");
       if (!communicationCenter.canCommunicate?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
         throw new Error("Headquarters is outside the bot communication radius");
       }
-      const transfer = communicationCenter.beginReportTransfer(id, createReport(snapshot, navigationFailure));
+      const transfer = communicationCenter.beginReportTransfer(id, createReport(snapshot, details));
       if (transfer?.accepted) {
         nextAutomaticReportAt = Date.now() + autoReportIntervalMs;
         setState("reporting", { reportQueued: true });

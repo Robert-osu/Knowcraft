@@ -160,6 +160,10 @@
     kind: "robot",
     actorType: "player",
     role: "player",
+    baseId: "starting_base",
+    ownerId: "player",
+    controllerId: "player-input",
+    status: "active",
     primary: true,
     depthOffset: TILE_SIZE / 2
   });
@@ -324,20 +328,22 @@
         const manager = baseBotSystem.getManager(detail.baseId);
         const disconnect = center.registerExecutor({
           id: detail.sourceId,
-          execute: async task => {
-            if (task.action !== "move_to") {
-              throw new Error("Unsupported bot command: " + task.action);
-            }
-            const x = task.payload?.x;
-            const y = task.payload?.y;
-            if (!Number.isInteger(x) || !Number.isInteger(y)) {
-              throw new TypeError("Bot move_to command requires integer tile coordinates");
-            }
+          execute: task => {
             if (!manager) throw new Error("Bot manager is no longer available");
-            const movement = await manager.moveTo(detail.sourceId, x, y, {
-              baseId: detail.baseId, route: task.payload?.route || null
+            return manager.executeTask(detail.sourceId, task, async acceptedTask => {
+              if (acceptedTask.action !== "move_to") {
+                throw new Error("Unsupported bot command: " + acceptedTask.action);
+              }
+              const x = acceptedTask.payload?.x;
+              const y = acceptedTask.payload?.y;
+              if (!Number.isInteger(x) || !Number.isInteger(y)) {
+                throw new TypeError("Bot move_to command requires integer tile coordinates");
+              }
+              const movement = await manager.moveTo(detail.sourceId, x, y, {
+                baseId: detail.baseId, route: acceptedTask.payload?.route || null
+              });
+              return { accepted: true, action: "move_to", target: { x, y }, movement };
             });
-            return { accepted: true, action: "move_to", target: { x, y }, movement };
           }
         });
         executorConnections.set(key, disconnect);

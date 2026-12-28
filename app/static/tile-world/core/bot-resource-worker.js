@@ -6,6 +6,9 @@
   function create(options = {}) {
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
+    const getReturnPosition = typeof options.getReturnPosition === "function"
+      ? options.getReturnPosition
+      : () => null;
     const findPath = typeof options.findPath === "function" ? options.findPath : () => ({ found: false });
     const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
@@ -150,7 +153,7 @@
         outcome.message = String(error?.message || error || "Resource gathering failed").slice(0, 512);
       }
 
-      const headquarters = communicationCenter.getHeadquartersPosition?.();
+      const headquarters = getReturnPosition();
       let returnedToHeadquarters = false;
       if (!headquarters || !Number.isFinite(headquarters.x) || !Number.isFinite(headquarters.y)) {
         outcome.status = "error";

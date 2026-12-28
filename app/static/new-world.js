@@ -869,7 +869,9 @@
     worldSessionId: WORLD_SESSION_ID,
     onObstacleChanged: () => { obstacleSceneRevision += 1; },
     invalidateGroundChunk,
-    getDamagePerHit: () => robotAttributes.get("power") ?? 1,
+    getDamagePerHit: actor => actor === player
+      ? (robotAttributes.get("power") ?? 1)
+      : (Number(actor?.attributes?.power) || 1),
     getTraceContext: () => miningTraceContext,
     getAgentMiner: () => agentMiner,
     recordActionTrace: event => window.KnowcraftGameActionTrace?.record(event),

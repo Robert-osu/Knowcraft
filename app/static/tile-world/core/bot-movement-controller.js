@@ -41,6 +41,7 @@
     let directionY = 0;
     let controlRevision = 0;
     let activeMove = null;
+    let activeAbortController = null;
     let destroyed = false;
 
     const worldMap = worldMapApi.create({
@@ -97,15 +98,28 @@
       if (destroyed) return Promise.reject(new Error("Bot movement controller has been destroyed"));
       if (activeMove) return Promise.reject(new Error("Bot already has an active movement task"));
       const revision = controlRevision;
-      const task = agentMovement.moveTo(args, { ...context, controlRevision: revision });
+      const abortController = new AbortController();
+      const externalSignal = context.signal;
+      const abortFromExternal = () => abortController.abort();
+      if (externalSignal?.aborted) abortController.abort();
+      else externalSignal?.addEventListener("abort", abortFromExternal, { once: true });
+      activeAbortController = abortController;
+      const task = agentMovement.moveTo(args, {
+        ...context,
+        signal: abortController.signal,
+        controlRevision: revision
+      });
       activeMove = task;
       return task.finally(() => {
+        externalSignal?.removeEventListener("abort", abortFromExternal);
         if (activeMove === task) activeMove = null;
+        if (activeAbortController === abortController) activeAbortController = null;
       });
     }
 
     function update(delta) {
       if (destroyed || (!directionX && !directionY)) return false;
+      state.tileWorld = getTileWorld();
       const result = playerController.advance({
         dx: directionX,
         dy: directionY,
@@ -118,6 +132,7 @@
 
     function cancel(reason = "cancelled") {
       controlRevision += 1;
+      activeAbortController?.abort();
       directionX = 0;
       directionY = 0;
       state.agentMovementTarget = null;

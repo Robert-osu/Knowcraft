@@ -7,6 +7,8 @@
     const registry = options.registry;
     const getPlayer = typeof options.getPlayer === "function" ? options.getPlayer : () => null;
     const tileSize = Math.max(1, Number(options.tileSize) || 32);
+    const baseId = String(options.baseId || "unassigned").trim();
+    if (!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(baseId)) throw new TypeError("Bot manager requires a valid baseId");
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const processorApi = namespace.BotProcessor;
     if (!registry || typeof registry.register !== "function" || !processorApi) {
@@ -52,6 +54,7 @@
       if (!entry) return null;
       return {
         id: entry.id,
+        baseId,
         name: entry.name,
         x: entry.character.x,
         y: entry.character.y,
@@ -133,7 +136,7 @@
         throw new TypeError("Bot coordinates must be finite world-pixel values");
       }
 
-      const id = "bot-" + nextId++;
+      const id = "bot-" + baseId + "-" + nextId++;
       const name = String(config.name || ("Бот " + (bots.size + 1))).trim().slice(0, 48) || ("Бот " + id);
       const character = {
         x, y,
@@ -144,6 +147,7 @@
         kind: "robot",
         actorType: "bot",
         role: "bot",
+        baseId,
         depthOffset: tileSize / 2,
         renderOrder: Number.isFinite(Number(config.renderOrder)) ? Number(config.renderOrder) : 0,
         visual: {

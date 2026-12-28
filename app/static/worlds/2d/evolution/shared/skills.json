@@ -1,18 +1,47 @@
 {
+  "schema_version": 1,
   "status": "draft",
+  "operations": {
+    "scan_cell": {
+      "name": "Осмотр клетки",
+      "duration_seconds": 2,
+      "skill_id": "scanning"
+    },
+    "scan_territory": {
+      "name": "Разведка территории",
+      "duration_seconds": 10,
+      "skill_id": "scanning"
+    },
+    "mining_preparation": {
+      "name": "Подготовка добычи",
+      "duration_seconds": 3,
+      "skill_id": "rock_destruction"
+    },
+    "mining_interval": {
+      "name": "Интервал добычи",
+      "duration_seconds": 3,
+      "skill_id": "rock_destruction"
+    }
+  },
   "skills": [
     {
       "id": "scanning",
       "name": "Сканирование",
+      "description": "Осмотр клеток и разведка участков мира.",
+      "icon": "skill-scan.png",
       "status": "draft",
       "actions": [
-        "scan"
+        "scan_cell",
+        "scan_territory"
       ],
+      "attribute_bonus_targets": [],
       "experience_rule_ref": null
     },
     {
       "id": "rock_destruction",
       "name": "Разрушение породы",
+      "description": "Повышает мощность робота — силу воздействия на объекты и окружающий мир.",
+      "icon": "skill-dig.png",
       "status": "draft",
       "actions": [
         "destroy_rock"
@@ -20,11 +49,13 @@
       "attribute_bonus_targets": [
         "power"
       ],
-      "experience_rule_ref": null
+      "experience_rule_ref": "successful_hit_on_mineable_rock"
     },
     {
       "id": "movement",
       "name": "Передвижение",
+      "description": "Повышает скорость перемещения робота по игровому миру.",
+      "icon": "skill-speed.png",
       "status": "draft",
       "actions": [
         "move"
@@ -37,9 +68,11 @@
     {
       "id": "cargo",
       "name": "Грузоподъёмность",
+      "description": "Увеличивает количество ресурсов, которое робот может переносить.",
+      "icon": "skill-cargo.png",
       "status": "draft",
       "actions": [
-        "destroy_rock"
+        "carry_resource"
       ],
       "attribute_bonus_targets": [
         "cargo_capacity"
@@ -49,9 +82,11 @@
     {
       "id": "defence",
       "name": "Защита",
+      "description": "Повышает устойчивость робота к получаемому урону.",
+      "icon": "skill-defence.png",
       "status": "draft",
       "actions": [
-        "destroy_rock"
+        "absorb_damage"
       ],
       "attribute_bonus_targets": [
         "durability"
@@ -61,9 +96,11 @@
     {
       "id": "repair",
       "name": "Ремонт",
+      "description": "Улучшает восстановление прочности и обслуживание робота.",
+      "icon": "skill-repair.png",
       "status": "draft",
       "actions": [
-        "destroy_rock"
+        "repair_robot"
       ],
       "attribute_bonus_targets": [
         "repair_efficiency"
@@ -73,9 +110,11 @@
     {
       "id": "environmental_resistance",
       "name": "Защита от окружающей среды",
+      "description": "Повышает устойчивость робота к неблагоприятным условиям мира.",
+      "icon": "skill-defence-env.png",
       "status": "draft",
       "actions": [
-        "destroy_rock"
+        "resist_environmental_effect"
       ],
       "attribute_bonus_targets": [
         "environmental_resistance"
@@ -83,19 +122,5 @@
       "experience_rule_ref": null
     }
   ],
-  "notes": "Каждый навык развивается отдельно и независимо от остальных. Пока для всех навыков используется одно условие начисления опыта: успешный удар по добываемой породе или кристаллу (destroy_rock), как у навыка «Разрушение породы». Позже условия можно будет изменить и привязать к отдельным действиям. Навыки и их влияние на характеристики остаются черновыми.",
-  "active_profession": {
-    "id": "rock_destroyer",
-    "name": "Разрушитель пород",
-    "skill_id": "rock_destruction",
-    "description": "Профессиональная работа робота: воздействовать на скалы, камни, кристаллы и другие твёрдые природные объекты, постепенно разрушать их и получать ресурсы. Это основное производственное занятие робота.",
-    "action": "mine",
-    "args": {
-      "types": [
-        "crystal",
-        "rock"
-      ]
-    },
-    "status": "active"
-  }
+  "notes": "Каталог является единым источником определений навыков и длительностей операций. Длительности задаются только в секундах. Навыки и их влияние на характеристики остаются черновыми; опыт начисляется только по явно заданному правилу. Условия развития остальных навыков должны быть определены до подключения начисления XP."
 }

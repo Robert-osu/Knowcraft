@@ -68,6 +68,7 @@
       const limits = getLimits();
       const startedAt = performance.now();
       const budgetEnd = startedAt + limits.budgetMs;
+      const profiler = window.KnowcraftWorldProfiler;
       const ids = [...active];
       let processed = 0;
       if (cursor >= ids.length) cursor = 0;
@@ -92,8 +93,13 @@
             active.delete(id);
             onError({ id, error });
           }
-          totalUpdateMs += Math.max(0, performance.now() - updateStartedAt);
+          const updateDurationMs = Math.max(0, performance.now() - updateStartedAt);
+          totalUpdateMs += updateDurationMs;
           updates += 1;
+          if (updateDurationMs >= 8) profiler?.event?.("bot.processor-update", {
+            botId: id, durationMs: Math.round(updateDurationMs * 10) / 10,
+            profile: profileName, budgetMs: limits.budgetMs
+          });
         }
         processed += 1;
       }
@@ -101,6 +107,11 @@
       cursor = ids.length ? (cursor + Math.max(1, processed)) % ids.length : 0;
       ticks += 1;
       lastTickMs = Math.max(0, performance.now() - startedAt);
+      if (lastTickMs >= 8) profiler?.event?.("bot.processor-tick", {
+        durationMs: Math.round(lastTickMs * 10) / 10, processed,
+        activeBots: active.size, profile: profileName, budgetMs: limits.budgetMs,
+        deadlineTimedOut: Boolean(deadline?.didTimeout)
+      });
       if (active.size) {
         const remaining = Math.max(0, limits.tickIntervalMs - lastTickMs);
         timerId = setTimeout(() => {

@@ -5,6 +5,8 @@
 
   function create(options = {}) {
     const playerController = options.playerController;
+    const gameEvents = namespace.GameEvents;
+    const worldSessionId = String(options.worldSessionId || "tile-world:unknown");
     const isEnabled = typeof options.isEnabled === "function" ? options.isEnabled : () => false;
     const isZoomed = typeof options.isZoomed === "function" ? options.isZoomed : isEnabled;
     const isTypingTarget = typeof options.isTypingTarget === "function" ? options.isTypingTarget : () => false;
@@ -17,6 +19,16 @@
     const onReset = typeof options.onReset === "function" ? options.onReset : () => {};
     const onTypingStart = typeof options.onTypingStart === "function" ? options.onTypingStart : () => {};
     const onPlayerInput = typeof options.onPlayerInput === "function" ? options.onPlayerInput : () => {};
+
+    function publishPlayerInput(detail) {
+      gameEvents?.publish?.("player.input.received", {
+        worldSessionId,
+        type: detail.type,
+        code: detail.code,
+        ...(detail.buildingId ? { buildingId: String(detail.buildingId) } : {})
+      });
+      return onPlayerInput(detail);
+    }
 
     if (!playerController) throw new TypeError("World input requires a player controller");
 
@@ -43,7 +55,7 @@
         const interaction = getInteraction();
         if (!interaction || event.repeat) return;
         event.preventDefault();
-        onPlayerInput({ type: "interaction", code: event.code, buildingId: interaction.buildingId });
+        publishPlayerInput({ type: "interaction", code: event.code, buildingId: interaction.buildingId });
         onInteract(interaction);
         return;
       }
@@ -54,7 +66,7 @@
           const wasMining = getMiningMode() !== "off";
           // Always give player input priority over an autonomous task. The
           // interruption is synchronous up to the actual world-state shutdown.
-          onPlayerInput({ type: "mining", code: event.code });
+          publishPlayerInput({ type: "mining", code: event.code });
           // If an agent task was mining, interruption already forced mining
           // off; do not accidentally start a new manual mining cycle. Manual
           // mining without an agent task keeps its graceful toggle.
@@ -65,7 +77,7 @@
 
       if (event.code === "KeyE") {
         event.preventDefault();
-        if (!event.repeat) onPlayerInput({ type: "scan", code: event.code });
+        if (!event.repeat) publishPlayerInput({ type: "scan", code: event.code });
         if (!event.repeat) onScanStart();
         return;
       }
@@ -75,7 +87,7 @@
       event.preventDefault();
       manualKeys.add(key);
       if (!event.repeat) {
-        const interruption = onPlayerInput({ type: "movement", code: event.code });
+        const interruption = publishPlayerInput({ type: "movement", code: event.code });
         // If the assistant was mining, cancellation must finish the normal
         // mining shutdown/cooldown before player movement is restored. Keep the
         // physical key pending; keyup removes it before this promise resolves.

@@ -57,6 +57,7 @@
           } else obstacles.push(point);
         }
       }
+      const navigationFailure = details.navigationFailure || (details.kind ? details : null);
       return { kind: "bot.observation", botId: id, baseId, observedAt: new Date().toISOString(),
         position: { x: Math.round(actor.x * 100) / 100, y: Math.round(actor.y * 100) / 100,
           tileX: actor.tileX, tileY: actor.tileY, facingAngle: Number.isFinite(actor.facingAngle) ? actor.facingAngle : 0 },
@@ -64,7 +65,7 @@
         botState: state,
         map: { origin: map.origin || null, width: map.width || 0, height: map.height || 0, revision: map.revision ?? null },
         resources, obstacles,
-        ...(details.navigationFailure ? { navigationFailure: details.navigationFailure } : {}),
+        ...(navigationFailure ? { navigationFailure } : {}),
         ...(details.taskResult ? { taskResult: details.taskResult } : {}) };
     }
 

@@ -125,7 +125,7 @@
     function event(type, details = {}) {
       if (!enabled) return;
       eventHistory.push({ at: new Date().toISOString(), elapsedMs: Math.round(now()), type, details });
-      if (eventHistory.length > 160) eventHistory.shift();
+      if (eventHistory.length > 240) eventHistory.shift();
     }
 
     function startLifecycleDiagnostics() {
@@ -512,7 +512,7 @@
     function buildStabilityReport() {
       const lines = [
         "Knowcraft — диагностика возврата во вкладку и зависаний",
-        "Записано событий: " + eventHistory.length + " · лимит истории: 160",
+        "Записано событий: " + eventHistory.length + " · лимит истории: 240",
         "Порог фиксации задержки главного потока: 100 ms",
         "",
         "ХРОНОЛОГИЯ СОБЫТИЙ (новые внизу)"
@@ -571,7 +571,7 @@
           '<div style="padding:5px 2px;border-bottom:1px solid #28505a"><b>' + escapeHtml(item.type) + '</b> <small>' + escapeHtml(item.at) + '</small><br><span>' + escapeHtml(JSON.stringify(item.details)) + '</span></div>'
         ).join("");
         panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
-          tabBar() + '<div class="kw-prof-summary">Событий: ' + eventHistory.length + ' / 160 · задержка главного потока фиксируется от 100 ms · скрытая вкладка исключается из heartbeat</div>' +
+          tabBar() + '<div class="kw-prof-summary">Событий: ' + eventHistory.length + ' / 240 · stall ≥100 ms · медленный тик/подписчик ≥8 ms</div>' +
           (eventsHtml || '<div>Событий пока нет. Оставь F3 включённой и воспроизведи задержку.</div>') + actions();
         bindPanel(); return;
       }

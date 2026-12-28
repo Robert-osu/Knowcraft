@@ -38,7 +38,7 @@
       const botId = d.bot?.id || d.sourceId || d.id || assignment.botId || task.targetId || null;
       const taskId = assignment.taskId || task.id || d.taskId || null;
       let message = d.message || d.error || assignment.error || null;
-      if (!message && type === "hq-task-assigned") message = "Штаб выдал задание боту";
+      if (!message && type === "hq-task-assigned") message = "Штаб выдал задание боту: " + String(task.action || "действие не указано");
       if (!message && type === "task-started") message = "Бот начал выполнение задания";
       if (!message && type === "task-completed") message = "Исполнение задания завершено";
       if (!message && type === "task-failed") message = task.error || "Ошибка выполнения задания";

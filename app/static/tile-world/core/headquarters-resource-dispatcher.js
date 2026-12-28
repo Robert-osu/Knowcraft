@@ -108,12 +108,12 @@
       for (const point of adjacent) {
         const outbound = findKnownRoute(map, start, point);
         if (!outbound) continue;
-        const terminalToResource = findKnownRoute(map, headquarters, point);
-        if (!terminalToResource) continue;
+        const headquartersToResource = findKnownRoute(map, headquarters, point);
+        if (!headquartersToResource) continue;
         candidates.push({
           route: outbound.path.map(cell => ({ x: cell.x, y: cell.y })),
-          returnRoute: terminalToResource.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
-          cost: outbound.cost + terminalToResource.cost
+          returnRoute: headquartersToResource.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
+          cost: outbound.cost + headquartersToResource.cost
         });
       }
       candidates.sort((a, b) => a.cost - b.cost);

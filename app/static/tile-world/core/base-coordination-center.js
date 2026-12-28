@@ -206,6 +206,7 @@
       const targetId = String(config.targetId || "").trim();
       const execute = executors.get(targetId);
       if (!execute) throw new Error("No connected executor for target: " + targetId);
+      if (!isInRange(config.targetPosition)) throw new Error("Bot is outside the headquarters communication radius");
       const action = String(config.action || "").trim();
       if (!action || action.length > 96) throw new TypeError("Task action must be a non-empty string");
       const payload = config.payload === undefined ? {} : cloneRecord(config.payload, "Task payload");

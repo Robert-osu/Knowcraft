@@ -8,13 +8,30 @@
     const baseId = String(options.baseId || "").trim();
     const getObservation = typeof options.getObservation === "function" ? options.getObservation : () => null;
     const communicationCenter = options.communicationCenter;
+    const autoReportIntervalMs = Math.max(5000, Number(options.autoReportIntervalMs) || 30000);
+    const onStateChange = typeof options.onStateChange === "function" ? options.onStateChange : () => {};
     if (!id || !baseId) throw new TypeError("BotBrain requires bot and base identifiers");
     if (!communicationCenter || typeof communicationCenter.beginReportTransfer !== "function" ||
         typeof communicationCenter.advanceCommunication !== "function") throw new Error("BotBrain requires a headquarters communication channel");
 
     let destroyed = false;
     let lastCommunicationUpdateAt = performance.now();
+    let nextAutomaticReportAt = 0;
+    let state = "idle";
+    let activeTask = null;
+    let lastTaskResult = null;
     let communicationStatus = { active: false, connected: false, progress: 0 };
+
+    function setState(nextState, details = {}) {
+      state = nextState;
+      onStateChange({
+        id,
+        baseId,
+        state,
+        activeTask: activeTask ? { id: activeTask.id, action: activeTask.action } : null,
+        ...details
+      });
+    }
 
     function createReport(snapshot, navigationFailure = null) {
       const actor = snapshot.actor || {};
@@ -38,6 +55,7 @@
         position: { x: Math.round(actor.x * 100) / 100, y: Math.round(actor.y * 100) / 100,
           tileX: actor.tileX, tileY: actor.tileY, facingAngle: Number.isFinite(actor.facingAngle) ? actor.facingAngle : 0 },
         movement: snapshot.movement || { moving: false, taskActive: false, target: null },
+        botState: state,
         map: { origin: map.origin || null, width: map.width || 0, height: map.height || 0, revision: map.revision ?? null },
         resources, obstacles, ...(navigationFailure ? { navigationFailure } : {}) };
     }
@@ -49,10 +67,55 @@
       if (!communicationCenter.canCommunicate?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
         throw new Error("Headquarters is outside the bot communication radius");
       }
-      return communicationCenter.beginReportTransfer(id, createReport(snapshot, navigationFailure));
+      const transfer = communicationCenter.beginReportTransfer(id, createReport(snapshot, navigationFailure));
+      if (transfer?.accepted) {
+        nextAutomaticReportAt = Date.now() + autoReportIntervalMs;
+        setState("reporting", { reportQueued: true });
+      }
+      return transfer;
     }
 
-    function update(timing = {}) {
+    async function executeTask(task, handler) {
+      if (destroyed) throw new Error("BotBrain has been destroyed");
+      if (typeof handler !== "function") throw new TypeError("Bot task handler is required");
+      if (!task || typeof task !== "object" || task.baseId !== baseId || task.targetId !== id) {
+        throw new Error("Bot task identity does not match this bot and base");
+      }
+      if (activeTask) throw new Error("Bot is already executing a task: " + activeTask.id);
+      const taskRecord = {
+        id: String(task.id || ""),
+        action: String(task.action || ""),
+        priority: Number.isFinite(Number(task.priority)) ? Number(task.priority) : 50,
+        acceptedAt: Date.now()
+      };
+      if (!taskRecord.id || !taskRecord.action) throw new TypeError("Bot task requires an id and action");
+      activeTask = taskRecord;
+      lastTaskResult = null;
+      setState("working", { taskId: taskRecord.id, action: taskRecord.action });
+      try {
+        const result = await handler(task);
+        lastTaskResult = {
+          taskId: taskRecord.id,
+          status: "completed",
+          finishedAt: Date.now()
+        };
+        setState("idle", { taskId: taskRecord.id, outcome: "completed" });
+        return result;
+      } catch (error) {
+        lastTaskResult = {
+          taskId: taskRecord.id,
+          status: "failed",
+          finishedAt: Date.now(),
+          error: String(error?.message || error || "Bot task failed").slice(0, 512)
+        };
+        setState("idle", { taskId: taskRecord.id, outcome: "failed", error: lastTaskResult.error });
+        throw error;
+      } finally {
+        activeTask = null;
+      }
+    }
+
+    function update() {
       if (destroyed) return;
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.actor) return;
@@ -62,13 +125,38 @@
       communicationStatus = communicationCenter.advanceCommunication(
         id, { x: snapshot.actor.tileX, y: snapshot.actor.tileY }, elapsedMs
       );
+
+      // Bots periodically report what they have actually observed. They do not
+      // inspect the world outside their local observation snapshot.
+      if (activeTask || state === "reporting" || Date.now() < nextAutomaticReportAt) return;
+      const queueStatus = communicationCenter.getCommunicationStatus?.(id);
+      if (!communicationStatus.connected || Number(queueStatus?.queued || 0) > 0) return;
+      try {
+        requestReport();
+      } catch (_) {
+        // A temporarily unavailable radio link or observation must not stop
+        // the bot's processor; the next update will retry when conditions allow.
+      }
     }
 
     return Object.freeze({
       update,
       requestReport,
-      destroy() { destroyed = true; },
-      getStatus: () => ({ id, baseId, communication: { ...communicationStatus }, destroyed })
+      executeTask,
+      destroy() {
+        destroyed = true;
+        activeTask = null;
+        setState("destroyed");
+      },
+      getStatus: () => ({
+        id,
+        baseId,
+        state,
+        activeTask: activeTask ? { ...activeTask } : null,
+        lastTaskResult: lastTaskResult ? { ...lastTaskResult } : null,
+        communication: { ...communicationStatus },
+        destroyed
+      })
     });
   }
 

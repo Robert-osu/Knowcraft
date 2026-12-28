@@ -18,12 +18,18 @@
     const recordActionTrace = typeof options.recordActionTrace === "function" ? options.recordActionTrace : () => {};
     const emitObservation = typeof options.emitObservation === "function" ? options.emitObservation : () => {};
     const setPower = typeof options.setPower === "function" ? options.setPower : () => {};
+    const gameEvents = namespace.GameEvents;
 
     if (!miningAction || typeof miningAction.strike !== "function" || !durabilityState) {
       throw new TypeError("World mining service requires mining action and durability state");
     }
 
     function startMining(onComplete) {
+      const traceContext = getTraceContext() || {};
+      gameEvents?.publish?.("mining.strike.started", {
+        worldSessionId: options.worldSessionId || window.KnowcraftWorldSessionId || null,
+        traceContext
+      });
       const hitMineable = miningAction.strike({
         player: getPlayer(),
         tileWorld: getTileWorld(),
@@ -43,17 +49,23 @@
             timestamp: new Date().toISOString()
           });
           if (diagnostic.stage === "strike-resolved") {
+            gameEvents?.publish?.("mining.strike.resolved", { diagnostic, traceContext });
             getAgentMiner()?.notifyStrikeResolved(diagnostic, traceContext);
           }
         },
         onObservation: observation => {
-          emitObservation({
+          const enrichedObservation = {
             ...observation,
             worldSessionId: options.worldSessionId || window.KnowcraftWorldSessionId || null,
             eventId: globalThis.crypto?.randomUUID?.()
               || ("event-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
             observedAt: new Date().toISOString()
-          });
+          };
+          gameEvents?.publish?.("mining.hit.observed", enrichedObservation);
+          if (enrichedObservation.depleted) {
+            gameEvents?.publish?.("mining.resource.depleted", enrichedObservation);
+          }
+          emitObservation(enrichedObservation);
         }
       });
       if (typeof onComplete === "function" &&

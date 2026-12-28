@@ -36,7 +36,7 @@
       const timestamp = now();
       const bots = botSource().map(bot => {
         const key = bot.baseId + ":" + bot.id;
-        const signature = [bot.x, bot.y, bot.status, bot.moving].join("|");
+        const signature = [bot.x, bot.y, bot.status, bot.moving, bot.activeTask?.id].join("|");
         let p = botProgress.get(key);
         if (!p || p.signature !== signature) {
           p = { signature, changedAt: timestamp }; botProgress.set(key, p);
@@ -51,7 +51,7 @@
     if (root.addEventListener) {
       root.addEventListener("knowcraft:bots-changed", event => {
         const d = event.detail || {};
-        if (["created", "removed", "state", "destroyed"].includes(d.type)) rememberBotEvent(d.type, d);
+        if (["created", "removed", "state", "destroyed"].includes(d.type)) rememberBotEvent(d.type, { ...d, message: d.bot?.lastTaskResult?.error || d.bot?.status });
       });
       root.addEventListener("knowcraft:bot-error", event => rememberBotEvent("error", event.detail || {}));
     }
@@ -434,7 +434,9 @@
     }
 
     function renderPanel() {
-      if (!panel || !enabled || !panelVisible) return;
+      if (!enabled) return;
+      // Observe progress even while the panel is hidden; never drive bot behavior.
+      if (!panel || !panelVisible) { botSnapshot(); return; }
       if (activeTab === "bots") {
         const data = botSnapshot();
         panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · диагностика</b><span>F3 — скрыть</span></div>' +
@@ -443,6 +445,10 @@
             escapeHtml(b.name + " · " + b.id + " · база " + b.baseId) + '<br>' +
             escapeHtml("Состояние: " + b.status + " · позиция: " + Math.round(b.x) + "," + Math.round(b.y) +
               " · движение: " + (b.moving ? "да" : "нет") + " · без изменений: " + (b.unchangedMs / 1000).toFixed(1) + " с") +
+            '<br>' + escapeHtml("Задача: " + (b.activeTask?.action || "—") +
+              " · связь: " + (b.communication?.connected ? "есть" : "нет") +
+              " · последний результат: " + (b.lastTaskResult?.status || "—") +
+              (b.lastTaskResult?.error ? " · " + b.lastTaskResult.error : "")) +
             (b.suspect ? ' <b style="color:#ffb454">Возможное зависание</b>' : '') + '</div>').join("") +
           '<div class="kw-prof-summary">Последние события</div>' +
           data.history.slice().reverse().map(e => '<div>' + escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + e.message) + '</div>').join("") +

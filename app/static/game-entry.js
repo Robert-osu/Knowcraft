@@ -149,7 +149,10 @@
     }
     const phase = loadingTiming.begin(name);
     try {
-      return await work();
+      const profiler = window.KnowcraftWorldProfiler;
+      return await (profiler?.trackAsync
+        ? profiler.trackAsync("assistant.optional-preparation", work, { task: String(name).slice(0, 120) })
+        : work());
     } catch (error) {
       console.warn("[Knowcraft assistant] Optional preparation failed: " + name, error);
     } finally {

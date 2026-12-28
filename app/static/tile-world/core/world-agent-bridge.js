@@ -104,7 +104,8 @@
           ...context,
           actorId,
           baseId: resolvedBaseId,
-          controlRevision: args.__controlRevision
+          controlRevision: args.__controlRevision,
+          ...(args.route ? { route: args.route } : {})
         });
       });
     }

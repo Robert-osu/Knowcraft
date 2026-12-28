@@ -6,6 +6,8 @@
   "use strict";
   function create(options) {
     const config = options || {}, state = config.state, player = config.player;
+    const gameEvents = (typeof window !== "undefined" ? window.KnowcraftTileWorld?.GameEvents : null);
+    const worldSessionId = String(config.worldSessionId || "tile-world:unknown");
     const getTileWorld = typeof config.getTileWorld === "function" ? config.getTileWorld : () => null;
     const tileSize = Number(config.tileSize) || 32;
     const tileIdFor = typeof config.tileIdFor === "function" ? config.tileIdFor : () => null;
@@ -18,6 +20,9 @@
     const canScan = typeof config.canScan === "function" ? config.canScan : () => true;
     let inspectTimeout = 0;
     if (!state || !player || !durabilityState) throw new TypeError("Scan controller requires state, player and durability state");
+    function publishScanEvent(name, data) {
+      gameEvents?.publish?.(name, { worldSessionId, ...data });
+    }
     function emitScan() {
       const dx = -Math.sin(player.facingAngle), dy = Math.cos(player.facingAngle);
       scanRipples.push({ startX: player.x, startY: player.y, directionX: dx, directionY: dy, age: 0, radius: 3.5 });
@@ -60,14 +65,22 @@
       return { ...entity, tileX, tileY, anchorX, anchorY, maxHitPoints, currentHitPoints };
     }
     function start() {
-      if (!canScan()) { stop(); return; }
+      if (!canScan()) { stop("unavailable"); return; }
+      const wasHeld = state.held;
       state.held = true; state.clock = 0; state.progress = 0;
       state.inspectedEntity = null; state.target = inspectCurrentTile();
       if (inspectTimeout) { window.clearTimeout(inspectTimeout); inspectTimeout = 0; }
-      emitScan(); startMovementLoop();
+      emitScan();
+      if (!wasHeld) publishScanEvent("scan.started", {
+        tileX: state.target?.tileX ?? Math.floor(player.x / tileSize),
+        tileY: state.target?.tileY ?? Math.floor(player.y / tileSize)
+      });
+      startMovementLoop();
     }
-    function stop() {
+    function stop(reason = "released") {
+      const wasHeld = state.held;
       state.held = false; state.clock = 0; state.progress = 0; state.target = null;
+      if (wasHeld) publishScanEvent("scan.stopped", { reason: String(reason || "stopped") });
       startMovementLoop();
     }
     function reset(options) {
@@ -77,10 +90,19 @@
     }
     function update(delta) {
       if (!state.held) return;
-      if (!canScan()) { stop(); return; }
+      if (!canScan()) { stop("unavailable"); return; }
       state.progress = Math.min(scanDuration, state.progress + delta);
       if (state.progress >= scanDuration && state.target) {
-        state.inspectedEntity = state.target; state.target = null;
+        state.inspectedEntity = state.target;
+        publishScanEvent("scan.completed", { target: {
+          tileX: state.target.tileX,
+          tileY: state.target.tileY,
+          anchorX: state.target.anchorX,
+          anchorY: state.target.anchorY,
+          entityId: String(state.target.id || state.target.tileId || "unknown"),
+          entityName: String(state.target.name || "unknown")
+        } });
+        state.target = null;
         if (inspectTimeout) window.clearTimeout(inspectTimeout);
         inspectTimeout = window.setTimeout(() => {
           state.inspectedEntity = null; inspectTimeout = 0; resize();

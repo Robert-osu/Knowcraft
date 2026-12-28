@@ -25,6 +25,7 @@
       throw new Error("Bot resource worker requires bot, movement, behavior, mining and headquarters services");
     }
     const territoryScanner = territoryScanApi.create({ subscribeFrame, startMovementLoop });
+    const terminalRoutes = new Map();
 
     function requireObservation(botId) {
       const observation = manager.getObservation(botId);
@@ -245,8 +246,10 @@
         target: { x: terminal.x, y: terminal.y }
       });
       try {
+        const terminalRoute = terminalRoutes.get(botId) || null;
         const result = await manager.moveTo(botId, terminal.x, terminal.y, {
           baseId: communicationCenter.baseId,
+          ...(terminalRoute ? { route: terminalRoute } : {}),
           deferNavigationReport: true,
           traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-terminal" }
         });
@@ -279,6 +282,13 @@
       manager.setTaskPhase?.(botId, "returned_to_terminal", {
         position: { x: terminal.x, y: terminal.y }
       });
+      const traversedTerminalRoute = manager.getReturnRoute?.(botId);
+      if (Array.isArray(traversedTerminalRoute?.path) && traversedTerminalRoute.path.length > 0) {
+        terminalRoutes.set(botId, {
+          path: traversedTerminalRoute.path.map(point => ({ x: point.x, y: point.y })),
+          reverse: false
+        });
+      }
       const canReport = communicationCenter.canSubmitReport?.({
         x: observation.actor.tileX, y: observation.actor.tileY
       }) === true;

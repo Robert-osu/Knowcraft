@@ -2,7 +2,7 @@
   "use strict";
 
   const versionedScripts = [
-    "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-2-global-callbacks",
+    "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-3-worker-callbacks",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=runtime-measured-subscribers-1",
     "/static/tile-world/core/world-skills.js?v=world-skills-catalog-1",

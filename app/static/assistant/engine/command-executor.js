@@ -21,7 +21,7 @@
     const respond = typeof options.respond === "function" ? options.respond : () => {};
     const updateDiagnostic = typeof options.updateDiagnostic === "function" ? options.updateDiagnostic : () => {};
     const onInterrupted = typeof options.onInterrupted === "function" ? options.onInterrupted : () => {};
-    const gameEvents = browserWindow.KnowcraftTileWorld?.GameEvents || null;
+    const gameEvents = window.KnowcraftTileWorld?.GameEvents || null;
     let activeTaskId = null, activeTaskAction = null, activeTaskTypes = null;
     let activeTaskRequest = null, activeTaskIsCurrentRequest = null, activeTaskAwaitingResult = false;
     let activeTaskGoalPlanId = null;

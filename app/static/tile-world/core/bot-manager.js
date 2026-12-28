@@ -13,10 +13,7 @@
     const processorApi = namespace.BotProcessor;
     const brainApi = namespace.BotBrain;
     const communicationCenter = options.communicationCenter;
-    const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function"
-      ? options.getHeadquartersReturnPosition
-      : () => communicationCenter?.getHeadquartersPosition?.() || null;
-    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
+remove auto-return dependency    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
       throw new Error("Bot manager requires CharacterRegistry, BotProcessor, BotBrain and a headquarters communication channel");
     }
 
@@ -104,26 +101,10 @@
         return await entry.movementController.moveTo({ x, y }, context);
       } catch (error) {
         if (error?.code !== "ROUTE_BLOCKED") throw error;
-        const headquarters = getHeadquartersReturnPosition();
-        if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
-          throw new Error("Route blocked and headquarters return position is unavailable");
-        }
         const observation = entry.movementController.getObservation?.();
         const blockedAt = observation?.actor
           ? { x: observation.actor.tileX, y: observation.actor.tileY }
           : null;
-        const returnMovement = await entry.movementController.moveTo(
-          { x: headquarters.x, y: headquarters.y },
-          {
-            ...context,
-            route: null,
-            traceContext: {
-              ...(context.traceContext && typeof context.traceContext === "object" ? context.traceContext : {}),
-              purpose: "return-to-headquarters",
-              cause: "route-blocked"
-            }
-          }
-        );
         const report = context.deferNavigationReport ? null : entry.brain.requestReport({
           kind: "route-blocked",
           observedAt: new Date().toISOString(),
@@ -136,11 +117,10 @@
         return {
           reached: false,
           blocked: true,
-          returnedToHeadquarters: true,
+          returnedToHeadquarters: false,
           reportQueued: Boolean(report?.accepted),
           report,
-          blockedTile: error.blockedTile || null,
-          returnMovement
+          blockedTile: error.blockedTile || null
         };
       }
     }
@@ -157,6 +137,10 @@
 
     function getObservation(id) {
       return bots.get(String(id || ""))?.movementController?.getObservation?.() || { ready: false };
+    }
+
+    function getScanObservation(id) {
+      return bots.get(String(id || ""))?.movementController?.getScanObservation?.() || { ready: false };
     }
 
     function executeTask(id, task, handler) {
@@ -334,6 +318,7 @@
       sendReport,
       getActor,
       getObservation,
+      getScanObservation,
       executeTask,
       updateMovement,
       hasMovingMovement,

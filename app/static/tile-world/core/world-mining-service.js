@@ -23,14 +23,15 @@
       throw new TypeError("World mining service requires mining action and durability state");
     }
 
-    function startMining(onComplete) {
+    function startMining(onComplete, actor = null, onDiagnostic = null) {
+      const miningActor = actor || getPlayer();
       const traceContext = getTraceContext() || {};
       gameEvents?.publish?.("mining.strike.requested", {
         worldSessionId: options.worldSessionId || window.KnowcraftWorldSessionId || null,
         traceContext
       });
       const hitMineable = miningAction.strike({
-        player: getPlayer(),
+        player: miningActor,
         tileWorld: getTileWorld(),
         tileIdFor,
         durabilityState,
@@ -49,8 +50,9 @@
           });
           if (diagnostic.stage === "strike-resolved") {
             gameEvents?.publish?.("mining.strike.resolved", { diagnostic, traceContext });
-            getAgentMiner()?.notifyStrikeResolved(diagnostic, traceContext);
+            if (miningActor === getPlayer()) getAgentMiner()?.notifyStrikeResolved(diagnostic, traceContext);
           }
+          onDiagnostic?.(diagnostic);
         },
         onObservation: observation => {
           const enrichedObservation = {
@@ -72,7 +74,7 @@
         // Release the controller callback instead of leaving the mining cycle pending.
         onComplete();
       }
-      if (hitMineable) {
+      if (hitMineable && miningActor === getPlayer()) {
         fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
           .then(response => {
             if (!response.ok) throw new Error("Не удалось начислить опыт навыка");

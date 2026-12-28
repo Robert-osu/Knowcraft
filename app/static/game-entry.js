@@ -47,7 +47,7 @@
     "/static/tile-world/core/world-player-action-coordinator.js?v=player-input-event-consumer-1",
     "/static/tile-world/core/world-resource-query.js?v=world-resource-query-1",
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
-    "/static/tile-world/core/player-controller.js?v=player-controller-3-restored-baseline",
+    "/static/tile-world/core/player-controller.js?v=player-controller-4-actor-state",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-5",
     "/static/tile-world/core/world-input.js?v=player-input-domain-events-1",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",

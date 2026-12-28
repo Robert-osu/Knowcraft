@@ -70,9 +70,18 @@
       return null;
     }
 
+    function getBotBaseId(actorId) {
+      const found = findBot(actorId);
+      if (!found || !baseRegistry.canControl(found.baseId, controllerId)) return null;
+      return found.baseId;
+    }
+
     function moveTo(actorId, x, y, context = {}) {
       const found = findBot(actorId);
       if (!found) throw new Error("Unknown bot actor: " + actorId);
+      if (context.baseId !== found.baseId) {
+        throw new Error("Bot task baseId does not match the registered actor");
+      }
       if (!baseRegistry.canControl(found.baseId, controllerId)) {
         throw new Error("Controller is not authorized to command base: " + found.baseId);
       }
@@ -109,7 +118,7 @@
       return result;
     }
 
-    return Object.freeze({ createForBase, register, unregister, getManager, getSystem, listSystems, findBot, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
+    return Object.freeze({ createForBase, register, unregister, getManager, getSystem, listSystems, findBot, getBotBaseId, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
   }
 
   namespace.BaseBotSystem = Object.freeze({ create });

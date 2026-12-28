@@ -401,8 +401,25 @@
       return lines.join("\n");
     }
 
+    function buildBotReport() {
+      const data = botSnapshot();
+      const lines = [
+        "Knowcraft — отчёт диагностики ботов",
+        "Время: " + new Date().toISOString(),
+        "Ботов: " + data.bots.length + " · возможных зависаний: " + data.bots.filter(bot => bot.suspect).length,
+        "",
+        "СОСТОЯНИЕ БОТОВ"
+      ];
+      if (!data.bots.length) lines.push("Боты не зарегистрированы.");
+      for (const bot of data.bots) lines.push(JSON.stringify(bot));
+      lines.push("", "ИСТОРИЯ СОБЫТИЙ");
+      if (!data.history.length) lines.push("Событий пока нет.");
+      for (const event of data.history) lines.push(JSON.stringify(event));
+      return lines.join("\n");
+    }
+
     async function copyReport() {
-      const report = buildCompactReport();
+      const report = activeTab === "bots" ? buildBotReport() : buildCompactReport();
       try {
         const clipboard = root.navigator?.clipboard;
         if (clipboard?.writeText) {

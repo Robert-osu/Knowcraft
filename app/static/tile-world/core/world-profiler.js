@@ -644,7 +644,6 @@
 
     function reset() {
       botHistory.length = 0;
-      botProgress.clear();
       metrics.clear();
       counters.clear();
       gauges.clear();

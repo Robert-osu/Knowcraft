@@ -74,7 +74,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=base-headquarters-discovery-1",
+    "/static/new-world.js?v=base-headquarters-discovery-ownership-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

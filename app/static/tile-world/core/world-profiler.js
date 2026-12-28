@@ -33,19 +33,12 @@
       "world-loop.listener-error",
       "world-loop.tick-breakdown",
       "world-loop.visibility-returned",
-      "world-loop.wake-request",
       "world-loop.return-first-tick",
       "world-loop.return-first-render",
-      "ground-prefetch-start",
-      "ground-prefetch-complete",
       "assistant-speech.synthesis-requested",
       "assistant-speech.synthesis-completed",
       "assistant-speech.playback-start",
       "assistant-speech.playback-end",
-      "bot.task-assigned",
-      "bot.task-started",
-      "bot.task-completed",
-      "bot.task-failed",
       "bot.report-received",
       "bot.assignment-changed"
     ]);
@@ -158,6 +151,7 @@
         visibilityReturnId += 1;
         returnFirstTickRecorded = false;
         returnFirstRenderRecorded = false;
+        return;
       }
       const current = now();
       const eventDetails = { ...details };
@@ -229,13 +223,7 @@
       }
       listen(root, "knowcraft:base-coordination-changed", e => {
         const d = e.detail || {};
-        const types = {
-          "task-assigned": "bot.task-assigned",
-          "task-started": "bot.task-started",
-          "task-completed": "bot.task-completed",
-          "task-failed": "bot.task-failed",
-          "report-received": "bot.report-received"
-        };
+        const types = { "report-received": "bot.report-received" };
         const type = types[d.type];
         if (!type) return;
         const assignment = d.assignment || {};

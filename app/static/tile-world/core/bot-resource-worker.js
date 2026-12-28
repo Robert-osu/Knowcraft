@@ -188,10 +188,14 @@
     async function returnToHeadquarters(botId, taskId, outcome, route = null) {
       const headquarters = getHeadquartersReturnPosition();
       if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
+        manager.setTaskPhase?.(botId, "return_failed", { reason: "headquarters-position-unavailable" });
         outcome.status = "error";
         outcome.message = [outcome.message, "Headquarters return position is unavailable"].filter(Boolean).join("; ").slice(0, 512);
         return false;
       }
+      manager.setTaskPhase?.(botId, "returning_to_headquarters", {
+        target: { x: headquarters.x, y: headquarters.y }
+      });
       try {
         const traversedRoute = manager.getReturnRoute?.(botId);
         const returnRoute = traversedRoute || route || null;
@@ -215,13 +219,26 @@
       const returned = Boolean(observation?.ready &&
         observation.actor.tileX === headquarters.x && observation.actor.tileY === headquarters.y);
       if (!returned) {
+        manager.setTaskPhase?.(botId, "return_failed", {
+          target: { x: headquarters.x, y: headquarters.y },
+          position: observation?.ready ? { x: observation.actor.tileX, y: observation.actor.tileY } : null
+        });
         outcome.status = "error";
         outcome.message = [outcome.message, "Bot did not reach the headquarters interaction tile"].filter(Boolean).join("; ").slice(0, 512);
+      }
+      if (returned) {
+        manager.setTaskPhase?.(botId, "returned_to_headquarters", {
+          position: { x: observation.actor.tileX, y: observation.actor.tileY }
+        });
       }
       const canReport = returned && communicationCenter.canCommunicate({
         x: observation.actor.tileX, y: observation.actor.tileY
       });
       if (returned && !canReport) {
+        manager.setTaskPhase?.(botId, "return_failed", {
+          reason: "headquarters-out-of-communication-range",
+          position: { x: observation.actor.tileX, y: observation.actor.tileY }
+        });
         outcome.message = [outcome.message, "Bot reached headquarters but cannot communicate with it from the return tile"]
           .filter(Boolean).join("; ").slice(0, 512);
       }

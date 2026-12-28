@@ -67,8 +67,11 @@
         ? Math.max(0, (timestamp - previousFrameTime) / 1000)
         : 0;
       const profiler = window.KnowcraftWorldProfiler;
-      if (!document.hidden && effectDelta >= 0.15) profiler?.event?.("world-loop.frame-gap", {
-        gapMs: Math.round(effectDelta * 1000), expectedIntervalMs: Math.round(Number(getFrameIntervalMs()) || 0),
+      const expectedIntervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
+      const frameGapMs = effectDelta * 1000;
+      if (!document.hidden && frameGapMs - expectedIntervalMs >= 100) profiler?.event?.("world-loop.frame-gap", {
+        gapMs: Math.round(frameGapMs), expectedIntervalMs: Math.round(expectedIntervalMs),
+        extraDelayMs: Math.round(frameGapMs - expectedIntervalMs),
         hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive())
       });
       const delta = Math.min(effectDelta, 0.05);

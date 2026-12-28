@@ -213,8 +213,18 @@
       const name = String(config.name || ("Бот " + (bots.size + 1))).trim().slice(0, 48) || ("Бот " + id);
       const character = {
         x, y,
-        facingAngle: Number.isFinite(Number(config.facingAngle)) ? Number(config.facingAngle) : 0
+        facingAngle: Number.isFinite(Number(config.facingAngle)) ? Number(config.facingAngle) : 0,
+        attributes: { power: 1.02 }
       };
+      fetch(`/api/game/bases/${encodeURIComponent(baseId)}/actors/${encodeURIComponent(id)}/attributes`)
+        .then(response => {
+          if (!response.ok) throw new Error("Не удалось загрузить характеристики бота");
+          return response.json();
+        })
+        .then(data => {
+          character.attributes = { ...character.attributes, ...(data.attributes || {}) };
+        })
+        .catch(error => console.warn("[2D world] Bot attributes load failed:", id, error));
       const record = registry.register(character, {
         id,
         kind: "robot",

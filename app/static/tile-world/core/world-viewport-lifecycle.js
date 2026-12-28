@@ -68,6 +68,10 @@
       zoomCanvas.setAttribute("aria-label", "Новый мир, увеличенный вид сверху");
       zoomViewport = createViewport(zoomCanvas);
       onZoomViewportCreated(zoomCanvas, zoomViewport);
+      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas);
+      assistantModule?.moveTo(gameFrame);
+      skillsModule = namespace.WorldSkillsDialog.create({ gameFrame, gameEvents: namespace.GameEvents });
+      achievementsModule = namespace.WorldAchievementsDialog.create({ gameFrame });
 
       overlay.dataset.appModal = "";
       overlay.setAttribute("role", "dialog");

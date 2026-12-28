@@ -1,26 +1,9 @@
 (() => {
   "use strict";
 
-  function isAssistantDisabledByUrl() {
-    const hasSwitch = search => {
-      const params = new URLSearchParams(search || "");
-      return params.get("assistant") === "off" || params.get("complex") === "off";
-    };
-    if (hasSwitch(window.location.search)) return true;
-    // The game can run inside an embedded viewport whose query string is on
-    // the top-level page rather than on the iframe document itself.
-    try {
-      if (window.top && window.top !== window && hasSwitch(window.top.location.search)) return true;
-    } catch (_) {
-      // Cross-origin embedding: rely on this document's own URL.
-    }
-    return false;
-  }
-  const assistantDisabled = isAssistantDisabledByUrl();
+  const assistantDisabled = new URLSearchParams(window.location.search).get("assistant") === "off";
   window.KnowcraftAssistantDisabled = assistantDisabled;
   if (assistantDisabled) document.documentElement.dataset.assistantDisabled = "true";
-  console.info("[Knowcraft game] Assistant diagnostic switch:", assistantDisabled ? "OFF" : "ON",
-    { pageSearch: window.location.search });
 
   const versionedScripts = [
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
@@ -435,14 +418,6 @@
       setLoadingState(100, "Мир готов");
       loadingTiming.finish("мир готов; Комплекс продолжает подготовку");
       loadingScreen?.classList.add("is-complete");
-
-      // Temporary diagnostic switch: ?assistant=off keeps every assistant module,
-      // presentation asset, background task and TTS integration out of this session.
-      if (assistantDisabled) {
-        document.documentElement.dataset.assistantUnavailable = "true";
-        console.info("[Knowcraft game] Assistant disabled by URL switch (?assistant=off).");
-        return;
-      }
 
       // Keep one initialization in flight. Its own error boundary reports a
       // failure; a slow/hung assistant must never keep the world behind loader.

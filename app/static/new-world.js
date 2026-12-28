@@ -847,13 +847,7 @@
     onInteract: interaction => {
       window.dispatchEvent(new CustomEvent("knowcraft:building-interact", { detail: interaction }));
     },
-    onPlayerInput: detail => {
-      // Every new manual action supersedes pending centered actions and scans,
-      // not only movement. The selected action is scheduled immediately after
-      // this callback returns.
-      playerActionCoordinator.cancelPendingActions();
-      return worldAgent.interruptForPlayerInput(detail);
-    },
+    onPlayerInput: detail => worldAgent.interruptForPlayerInput(detail),
     onReset: detail => {
       pressedKeys.clear();
       playerActionCoordinator.cancelPendingActions();

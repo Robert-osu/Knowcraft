@@ -158,6 +158,14 @@
       return entry.brain.executeTask(task, handler);
     }
 
+    function setTaskPhase(id, phase, details = {}) {
+      const entry = bots.get(String(id || ""));
+      if (!entry?.brain) return false;
+      const changed = entry.brain.setTaskPhase(phase, details);
+      if (changed) publish("state", entry);
+      return changed;
+    }
+
     function updateMovement(delta) {
       let moved = false;
       for (const entry of bots.values()) {
@@ -335,6 +343,7 @@
       getScanObservation,
       getReturnRoute,
       executeTask,
+      setTaskPhase,
       updateMovement,
       hasMovingMovement,
       getBot,

@@ -60,7 +60,11 @@
       const tileY = Math.floor(y / tileSize);
       return {
         ready: true,
-        actor: { x, y, tileX, tileY },
+        actor: {
+          x, y, tileX, tileY,
+          headquartersPosition: actor.headquartersPosition
+            ? { ...actor.headquartersPosition } : null
+        },
         worldMap: actor.territorySnapshot?.worldMap || null
       };
     }

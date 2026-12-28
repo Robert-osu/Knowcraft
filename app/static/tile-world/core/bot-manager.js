@@ -63,6 +63,7 @@
         x: entry.character.x,
         y: entry.character.y,
         role: "bot",
+        status: entry.brain?.getStatus?.().state || "initializing",
         moving: Boolean(entry.movementController?.isMoving()),
         processorActive: processor.isActive(entry.id)
       };
@@ -144,6 +145,12 @@
       return entry.brain.requestReport();
     }
 
+    function executeTask(id, task, handler) {
+      const entry = bots.get(String(id || ""));
+      if (!entry?.brain) throw new Error("Unknown bot: " + id);
+      return entry.brain.executeTask(task, handler);
+    }
+
     function updateMovement(delta) {
       let moved = false;
       for (const entry of bots.values()) {
@@ -200,6 +207,8 @@
         actorType: "bot",
         role: "bot",
         baseId,
+        controllerId: "bot-manager:" + baseId,
+        status: "active",
         depthOffset: tileSize / 2,
         renderOrder: Number.isFinite(Number(config.renderOrder)) ? Number(config.renderOrder) : 0,
         visual: {
@@ -294,6 +303,7 @@
       moveTo,
       cancelMovement,
       sendReport,
+      executeTask,
       updateMovement,
       hasMovingMovement,
       getBot,

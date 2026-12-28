@@ -52,6 +52,10 @@
         return;
       }
       if (!isEnabled()) return;
+      if (isTerritoryScanning()) {
+        event.preventDefault();
+        return;
+      }
 
       if (event.code === "KeyY") {
         const interaction = getInteraction();

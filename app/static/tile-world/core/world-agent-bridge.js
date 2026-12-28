@@ -88,7 +88,7 @@
           throw error;
         }
         const actorId = String(args.actorId || "").trim();
-        if (!/^bot-[1-9][0-9]*$/.test(actorId)) {
+        if (!/^bot-[a-z0-9][a-z0-9_-]{1,63}-[1-9][0-9]*$/.test(actorId)) {
           throw new TypeError("assign_bot_move requires a valid bot actorId");
         }
         if (!Number.isInteger(args.x) || !Number.isInteger(args.y)) {

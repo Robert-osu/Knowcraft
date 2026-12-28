@@ -1,6 +1,10 @@
 (() => {
   "use strict";
 
+  const assistantDisabled = new URLSearchParams(window.location.search).get("assistant") === "off";
+  window.KnowcraftAssistantDisabled = assistantDisabled;
+  if (assistantDisabled) document.documentElement.dataset.assistantDisabled = "true";
+
   const versionedScripts = [
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
@@ -414,6 +418,14 @@
       setLoadingState(100, "Мир готов");
       loadingTiming.finish("мир готов; Комплекс продолжает подготовку");
       loadingScreen?.classList.add("is-complete");
+
+      // Temporary diagnostic switch: ?assistant=off keeps every assistant module,
+      // presentation asset, background task and TTS integration out of this session.
+      if (assistantDisabled) {
+        document.documentElement.dataset.assistantUnavailable = "true";
+        console.info("[Knowcraft game] Assistant disabled by URL switch (?assistant=off).");
+        return;
+      }
 
       // Keep one initialization in flight. Its own error boundary reports a
       // failure; a slow/hung assistant must never keep the world behind loader.

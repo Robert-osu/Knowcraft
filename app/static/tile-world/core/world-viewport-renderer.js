@@ -80,6 +80,7 @@
         profiler?.renderFrame?.(startedAt);
         if (profiler?.enabled) profiler.measure("render.world", () => drawWorld(width, height));
         else drawWorld(width, height);
+        profiler?.markReturnRender?.(performance.now() - startedAt);
         const canvasLayers = 1 + Number(Boolean(canvasB)) + Number(Boolean(canvasC)) + Number(Boolean(canvasD));
         profiler?.count("render.canvas-pixels", pixelWidth * pixelHeight * canvasLayers);
         profiler?.gauge("render.viewport-backing-MB", pixelWidth * pixelHeight * canvasLayers * 4 / 1048576);

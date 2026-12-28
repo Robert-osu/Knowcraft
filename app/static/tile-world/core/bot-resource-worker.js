@@ -282,13 +282,10 @@
           }
         }
       } catch (error) {
-        if (error?.code === "ROUTE_BLOCKED" || error?.code === "ROUTE_EXECUTION_FAILED") {
-          // An assigned route is executed once. A movement error ends the task;
-          // the bot must not inspect the world, replan, or attempt an improvised return.
-          throw error;
-        }
         outcome.status = "error";
         outcome.message = String(error?.message || error || "Bot behavior failed").slice(0, 512);
+        // On a route failure the bot may return only along its confirmed
+        // traversed path. It must not inspect the world or replan locally.
       }
 
       const returnedToTerminal = await returnToTerminal(botId, task.id, outcome, task.payload?.returnRoute || null);

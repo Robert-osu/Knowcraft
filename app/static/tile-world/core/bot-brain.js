@@ -199,6 +199,7 @@
       update,
       requestReport,
       executeTask,
+      setTaskPhase,
       destroy() {
         destroyed = true;
         activeTask = null;

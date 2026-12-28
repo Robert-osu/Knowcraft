@@ -16,6 +16,21 @@
 
     const onStatusChange = typeof options.onStatusChange === "function"
       ? options.onStatusChange : () => {};
+    const onTaskEvent = typeof options.onTaskEvent === "function"
+      ? options.onTaskEvent : () => {};
+
+    function notifyTaskEvent(type, task, detail = {}) {
+      try {
+        onTaskEvent({
+          type,
+          taskId: task.id,
+          action: task.action,
+          ...detail
+        });
+      } catch (error) {
+        console.error("[Knowcraft agent runtime] Task event callback failed:", error);
+      }
+    }
 
     function publish(patch = {}) {
       status = {
@@ -63,6 +78,7 @@
           const task = queue.shift();
           activeTask = task;
           publish({ state: "running", lastError: null });
+          notifyTaskEvent("started", task);
           try {
             const result = await handlers.get(task.action)(task.args, {
               signal: task.abortController.signal,
@@ -71,12 +87,14 @@
             if (task.abortController.signal.aborted) {
               publish({ state: "idle", lastResult: null });
             } else {
+              notifyTaskEvent("completed", task);
               publish({ state: "idle", lastResult: { taskId: task.id, action: task.action, result }, lastError: null });
             }
           } catch (error) {
             if (task.abortController.signal.aborted) {
               publish({ state: "idle", lastResult: null });
             } else {
+              notifyTaskEvent("failed", task, { message: error?.message || String(error) });
               publish({
                 state: "error",
                 lastError: { taskId: task.id, action: task.action, message: error?.message || String(error) }
@@ -117,14 +135,20 @@
       return { taskId: task.id, action: name };
     }
 
-    function cancel() {
-      if (activeTask) activeTask.abortController.abort();
-      queue.splice(0).forEach(task => task.abortController.abort());
+    function cancel(reason = "cancelled") {
+      if (activeTask) {
+        notifyTaskEvent("cancelled", activeTask, { reason });
+        activeTask.abortController.abort();
+      }
+      queue.splice(0).forEach(task => {
+        notifyTaskEvent("cancelled", task, { reason });
+        task.abortController.abort();
+      });
       publish({ state: "idle", lastResult: null });
     }
 
     function destroy() {
-      cancel();
+      cancel("destroyed");
       destroyed = true;
       handlers.clear();
     }

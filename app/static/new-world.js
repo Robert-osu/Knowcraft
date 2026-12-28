@@ -180,14 +180,22 @@
 
   const botManagerApi = window.KnowcraftTileWorld?.BotManager;
   if (!botManagerApi) throw new Error("Bot manager module must load before the game renderer");
-  const botManager = botManagerApi.create({
-    registry: characterRegistry,
-    getPlayer: () => player,
-    tileSize: TILE_SIZE,
-    onChange: () => {
-      if (tileWorld) resize();
-    }
+  const baseBotSystem = baseBotSystemApi.create({
+    baseRegistry,
+    controllerId: "complex",
+    createManager: ({ baseId: managerBaseId }) => botManagerApi.create({
+      registry: characterRegistry,
+      baseId: managerBaseId,
+      getPlayer: () => player,
+      tileSize: TILE_SIZE,
+      onChange: () => {
+        if (tileWorld) resize();
+      }
+    })
   });
+  const botManager = baseBotSystem.createForBase(baseId);
+  window.KnowcraftBaseRegistry = baseRegistry;
+  window.KnowcraftBaseBotSystem = baseBotSystem;
   window.KnowcraftBots = botManager;
   window.KnowcraftTileWorld.Bots = botManager;
 

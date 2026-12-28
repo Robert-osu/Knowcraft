@@ -231,7 +231,7 @@
 
   // F3 reads only assignment records maintained by each headquarters.
   window.KnowcraftWorldProfiler?.setAssignmentSource?.(() =>
-    [...headquartersDispatchers.values()].flatMap(dispatcher => dispatcher.getStatus().assignments || [])
+    [...headquartersDispatchers.values()].flatMap(dispatcher => dispatcher.getAssignments?.() || [])
   );
   const basesWithSpawnedBots = new Set();
 

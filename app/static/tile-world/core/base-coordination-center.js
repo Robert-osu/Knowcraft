@@ -65,6 +65,7 @@
         sourceType: report.sourceType,
         sourceName: report.sourceName,
         receivedAt: report.receivedAt,
+        receivedAtPosition: report.receivedAtPosition ? { ...report.receivedAtPosition } : null,
         kind: report.kind,
         reportId: baseId + "-report-" + report.sequence,
         rawData: cloneReportValue(report.rawData, "Raw report", maxReportBytes),
@@ -72,7 +73,7 @@
       };
     }
 
-    function recordReport(source, data) {
+    function recordReport(source, data, receivedAtPosition = null) {
       if (!sources.has(source.id) || sources.get(source.id) !== source) {
         throw new Error("Information source is not connected to this headquarters");
       }
@@ -82,6 +83,8 @@
         sourceType: source.type,
         sourceName: source.name,
         receivedAt: Date.now(),
+        receivedAtPosition: Number.isInteger(receivedAtPosition?.x) && Number.isInteger(receivedAtPosition?.y)
+          ? { x: receivedAtPosition.x, y: receivedAtPosition.y } : null,
         kind: typeof data?.kind === "string" && data.kind.trim() ? data.kind.trim() : "unknown",
         rawData: cloneReportValue(data, "Raw report", maxReportBytes)
       };
@@ -139,7 +142,7 @@
       queue.shift(); if (!queue.length) transferQueues.delete(id);
       if (transfer.kind === "report") {
         const source = sources.get(id);
-        if (source) recordReport(source, transfer.payload);
+        if (source) recordReport(source, transfer.payload, position);
       } else if (transfer.kind === "task") {
         const task = tasks.get(transfer.payload.taskId), execute = executors.get(id);
         if (task && execute) {

@@ -823,6 +823,7 @@
 
   const worldInput = window.KnowcraftTileWorld?.WorldInput?.create({
     playerController,
+    worldSessionId: WORLD_SESSION_ID,
     isEnabled: () => zoomed && isActive(),
     isZoomed: () => zoomed,
     isTypingTarget,
@@ -859,7 +860,7 @@
       settling = false;
       collisionReturn = null;
       if (!detail?.preserveMining) miningController.stopImmediately();
-      scanController.reset();
+      scanController.reset({ reason: detail?.reason || "input-reset" });
       if (miningState.mode !== "off") startMovementLoop();
       else stopMovementLoop();
     }
@@ -1079,7 +1080,7 @@
       settling = false;
       collisionReturn = null;
       miningController.stopImmediately();
-      scanController.reset({ clearInspected: true });
+      scanController.reset({ clearInspected: true, reason: "viewport-close" });
       stopMovementLoop();
     }
   });

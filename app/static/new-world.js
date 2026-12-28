@@ -512,6 +512,7 @@
     tileIdFor,
     durabilityState,
     effects: miningEffects,
+    worldSessionId: WORLD_SESSION_ID,
     onObstacleChanged: () => { obstacleSceneRevision += 1; },
     invalidateGroundChunk,
     getDamagePerHit: () => robotAttributes.get("power") ?? 1,

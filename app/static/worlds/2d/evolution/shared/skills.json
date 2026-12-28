@@ -28,7 +28,6 @@
       "id": "scanning",
       "name": "Сканирование",
       "description": "Осмотр клеток и разведка участков мира.",
-      "icon": "skill-scan.png",
       "status": "draft",
       "actions": [
         "scan_cell",

@@ -52,7 +52,7 @@
       const result = await territoryScanner.scan({
         actor,
         getObservation: () => requireObservation(botId),
-        center: area.center,
+        scanCell: area.scanCell || area.center,
         radius: area.radius,
         behaviorId: area.behaviorId || "area_reconnaissance",
         sectorId: area.sectorId,
@@ -215,13 +215,13 @@
             const result = await scanAtCenter(botId, area, task.id);
             scanSnapshot = result.scanSnapshot;
             scanResult = result.scanResult;
-          } else if (step === "travel_to_area_center") {
+          } else if (step === "travel_to_scan_cell") {
             area = task.payload?.area;
             if (!area || !/^-?\d+,-?\d+$/.test(String(area.sectorId || "")) ||
                 !Number.isInteger(area.center?.x) || !Number.isInteger(area.center?.y) ||
                 area.radius !== scanRadius) throw new TypeError("Reconnaissance task contains an invalid scan square");
             area.behaviorId = "area_reconnaissance";
-            await move(botId, area.center, task.id, "travel-to-area-center");
+            await move(botId, area.scanCell, task.id, "travel-to-scan-cell");
           } else if (step === "scan_area") {
             const result = await scanAtCenter(botId, area, task.id);
             scanSnapshot = result.scanSnapshot;
@@ -268,7 +268,7 @@
           tile: { ...resource.tile },
           collisionTile: { ...resource.collisionTile }
         } } : {}),
-        ...(area ? { area: { sectorId: area.sectorId, center: { ...area.center }, radius: area.radius } } : {}),
+        ...(area ? { area: { sectorId: area.sectorId || null, scanCell: { ...(area.scanCell || area.center) }, radius: area.radius } } : {}),
         miningResult,
         completedAt: new Date().toISOString()
       };

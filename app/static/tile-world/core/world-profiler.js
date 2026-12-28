@@ -57,7 +57,7 @@
           p = { signature, changedAt: timestamp }; botProgress.set(key, p);
         }
         const unchangedMs = timestamp - p.changedAt;
-        return { ...bot, unchangedMs, suspect: (bot.moving || bot.status === "working") && unchangedMs >= 10000 };
+        return { ...bot, unchangedMs, suspect: (bot.moving || bot.status === "working" || bot.status === "returning_to_headquarters") && unchangedMs >= 10000 };
       });
       const present = new Set(bots.map(b => b.baseId + ":" + b.id));
       for (const key of botProgress.keys()) if (!present.has(key)) botProgress.delete(key);

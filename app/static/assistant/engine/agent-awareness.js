@@ -623,14 +623,14 @@
     };
   }
 
-  function handleGameEvent(event) {
-    const detail = event?.detail || {};
-    const eventName = clean(detail.event, 80);
-    // Movement and generic world-change notifications are transient renderer
-    // signals, not durable memories. Mining telemetry is retained as batches.
-    if (eventName === "rock_hit" || eventName === "crystal_mined") {
-      queueGameObservation(eventName, detail);
-    }
+  function handleMiningObservation(event) {
+    const observation = event?.data || {};
+    // Keep the assistant's aggregated learning episode, but consume the
+    // typed mining event directly instead of the generic DOM event channel.
+    queueGameObservation("mining.hit.observed", {
+      amount: event?.amount,
+      data: observation
+    });
   }
 
   window.addEventListener("knowcraft:game-agent-ready", () => {
@@ -644,8 +644,8 @@
     scheduleReflection("game-agent-ready");
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "game-agent-ready" } }));
   });
-  window.addEventListener("knowcraft:game-event", handleGameEvent);
   const gameEvents = window.KnowcraftTileWorld?.GameEvents || null;
+  gameEvents?.on?.("mining.hit.observed", handleMiningObservation);
   function handleAgentStatus(event) {
     const status = event?.data?.status || event?.detail || {};
     const key = [status.state, status.activeTask?.taskId || status.activeTask?.id, status.activeTask?.action, status.queuedTasks, status.lastResult?.taskId, status.lastError?.taskId].join(":");

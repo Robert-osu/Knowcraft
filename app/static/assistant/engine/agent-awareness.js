@@ -645,21 +645,22 @@
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "game-agent-ready" } }));
   });
   window.addEventListener("knowcraft:game-event", handleGameEvent);
-  window.addEventListener("knowcraft:agent-status", event => {
-    const status = event.detail || {};
+  const gameEvents = window.KnowcraftTileWorld?.GameEvents || null;
+  function handleAgentStatus(event) {
+    const status = event?.data?.status || event?.detail || {};
     const key = [status.state, status.activeTask?.taskId || status.activeTask?.id, status.activeTask?.action, status.queuedTasks, status.lastResult?.taskId, status.lastError?.taskId].join(":");
     if (key === lastAgentStatus) return;
     lastAgentStatus = key;
     queueGameLifecycle(() => trackGameAgentStatus(status)).catch(error => console.warn("[Knowcraft activity memory] Task tracking failed:", error));
     scheduleReflection("agent-status");
     window.dispatchEvent(new CustomEvent("knowcraft:assistant-knowledge-updated", { detail: { reason: "agent-status" } }));
-  });
-  window.addEventListener("knowcraft:agent-interrupted", event => {
+  }
+  function handleAgentInterrupted(event) {
     proposals.clear();
     queueGameLifecycle(async () => {
-      const detail = safeObject(event.detail || {});
+      const detail = safeObject(event?.data || event?.detail || {});
       const reason = clean(detail.reason || "unknown", 80);
-      const eventTaskId = clean(detail.task_id, 120);
+      const eventTaskId = clean(detail.taskId ?? detail.task_id, 120);
       const matchesActiveTask = !eventTaskId || eventTaskId === String(activeGameTaskKey || "");
       const pending = activeGameActivityPromise;
       const activityId = matchesActiveTask
@@ -676,7 +677,7 @@
           }
         });
       }
-      if (!detail.task_id || String(detail.task_id) === String(activeGameTaskKey)) {
+      if (!detail.taskId && !detail.task_id || String(detail.taskId ?? detail.task_id) === String(activeGameTaskKey)) {
         activeGameActivityId = null;
         activeGameTaskKey = null;
         activeGameActivityPromise = null;
@@ -697,10 +698,10 @@
         predicate,
         value: {
           reason,
-          taskId: clean(detail.task_id, 120) || null,
+          taskId: clean(detail.taskId ?? detail.task_id, 120) || null,
           inputType: clean(detail.input?.type, 80) || null,
           source: clean(detail.source, 80) || null,
-          queuedTasks: Number(detail.queued_tasks) || 0
+          queuedTasks: Number(detail.queuedTasks ?? detail.queued_tasks) || 0
         },
         activityId,
         description: playerInput
@@ -708,7 +709,9 @@
           : "Текущая задача агента была остановлена или заменена командой Комплекса."
       }).catch(error => console.warn("[Knowcraft awareness] Interruption persistence failed:", error));
     }).catch(error => console.warn("[Knowcraft activity memory] Interruption tracking failed:", error));
-  });
+  }
+  gameEvents?.on?.("agent.status.changed", handleAgentStatus);
+  gameEvents?.on?.("agent.task.interrupted", handleAgentInterrupted);
   window.addEventListener("knowcraft:assistant-corrected-message", () => {
     scheduleReflection("player-message-received");
   });

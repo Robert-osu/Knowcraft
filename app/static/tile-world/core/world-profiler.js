@@ -33,10 +33,35 @@
       error: "ошибка"
     };
     function rememberBotEvent(type, d = {}) {
-      botHistory.push({ at: new Date().toISOString(), type, baseId: d.baseId || null,
-        botId: d.bot?.id || d.sourceId || d.id || null,
-        message: String(d.message || d.bot?.status || type).slice(0, 240) });
-      if (botHistory.length > 100) botHistory.shift();
+      const assignment = d.assignment || {};
+      const task = d.task || {};
+      const botId = d.bot?.id || d.sourceId || d.id || assignment.botId || task.targetId || null;
+      const taskId = assignment.taskId || task.id || d.taskId || null;
+      let message = d.message || d.error || assignment.error || null;
+      if (!message && type === "hq-task-assigned") message = "Штаб выдал задание боту";
+      if (!message && type === "task-started") message = "Бот начал выполнение задания";
+      if (!message && type === "task-completed") message = "Исполнение задания завершено";
+      if (!message && type === "task-failed") message = task.error || "Ошибка выполнения задания";
+      if (!message && type === "report-received") message = "Штаб получил отчёт от бота";
+      if (!message && type === "report-quality-assessed") {
+        message = "Проверка отчёта: " + String(d.assessment?.status || "не определено");
+      }
+      if (!message) message = assignment.status || task.state || d.bot?.status || type;
+      botHistory.push({
+        at: new Date().toISOString(),
+        type,
+        baseId: d.baseId || null,
+        botId,
+        taskId,
+        action: assignment.action || task.action || null,
+        status: assignment.status || task.state || null,
+        target: assignment.target || null,
+        routeLength: Array.isArray(assignment.route) ? assignment.route.length : null,
+        returnRouteLength: Array.isArray(assignment.returnRoute) ? assignment.returnRoute.length : null,
+        reportId: d.report?.reportId || assignment.reportId || null,
+        message: String(message).slice(0, 240)
+      });
+      if (botHistory.length > 200) botHistory.shift();
     }
     function botSnapshot() {
       const assignments = assignmentSource().slice().sort((a, b) =>
@@ -59,6 +84,18 @@
         }
       });
       root.addEventListener("knowcraft:bot-error", event => rememberBotEvent("error", event.detail || {}));
+      root.addEventListener("knowcraft:base-coordination-changed", event => {
+        const detail = event.detail || {};
+        if (detail.type === "task-assigned") {
+          rememberBotEvent("hq-task-assigned", detail);
+        } else if (["task-started", "task-completed", "task-failed", "report-received"].includes(detail.type)) {
+          rememberBotEvent(detail.type, detail);
+        }
+      });
+      root.addEventListener("knowcraft:headquarters-work-changed", event => {
+        const detail = event.detail || {};
+        if (detail.type === "report-quality-assessed") rememberBotEvent(detail.type, detail);
+      });
     }
     let panelVisible = false;
     let refreshTimer = 0;

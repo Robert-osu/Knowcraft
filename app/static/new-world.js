@@ -1216,7 +1216,9 @@
       const botStatus = baseBotSystem.getBots?.({ controlledOnly: true }) || [];
       profiler.gauge("simulation.controlled-bots", botStatus.length);
     }
-    playerActionCoordinator.runPendingAfterMovement();
+    if (profiler?.enabled) {
+      profiler.measure("simulation.pending-after-movement", () => playerActionCoordinator.runPendingAfterMovement());
+    } else playerActionCoordinator.runPendingAfterMovement();
     if (document.hidden) {
       // Keep simulation and agent actions alive in background, but do not
       // repaint canvases or schedule UI animation frames for an unseen world.

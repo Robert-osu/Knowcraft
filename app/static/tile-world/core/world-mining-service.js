@@ -38,7 +38,7 @@
         effects,
         onObstacleChanged,
         invalidateGroundChunk,
-        damagePerHit: getDamagePerHit(),
+        damagePerHit: getDamagePerHit(miningActor),
         onComplete,
         onDiagnostic: diagnostic => {
           const traceContext = getTraceContext() || {};

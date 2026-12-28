@@ -142,10 +142,18 @@
       }
     }
 
-    function sendReport(id) {
+    function sendReport(id, details = {}) {
       const entry = bots.get(String(id || ""));
       if (!entry?.brain) throw new Error("Unknown bot: " + id);
-      return entry.brain.requestReport();
+      return entry.brain.requestReport(details);
+    }
+
+    function getActor(id) {
+      return bots.get(String(id || ""))?.character || null;
+    }
+
+    function getObservation(id) {
+      return bots.get(String(id || ""))?.movementController?.getObservation?.() || { ready: false };
     }
 
     function executeTask(id, task, handler) {
@@ -164,7 +172,7 @@
 
     function hasMovingMovement() {
       for (const entry of bots.values()) {
-        if (entry.movementController?.isMoving()) return true;
+        if (entry.movementController?.isMoving() || entry.brain?.getStatus?.().state === "working") return true;
       }
       return false;
     }
@@ -311,6 +319,8 @@
       moveTo,
       cancelMovement,
       sendReport,
+      getActor,
+      getObservation,
       executeTask,
       updateMovement,
       hasMovingMovement,

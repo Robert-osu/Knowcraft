@@ -314,7 +314,7 @@
       botResourceWorkers.set(baseId, workerApi.create({
         manager,
         communicationCenter: center,
-        getReturnPosition: () => buildingSystem?.getInteractionPoints?.("terminal", baseId)?.[0] || null,
+        getHeadquartersReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
         scanRadius: 16,
         tileSize: TILE_SIZE,
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),

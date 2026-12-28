@@ -79,11 +79,7 @@
       if (!message && type === "report-quality-assessed") {
         message = "Проверка отчёта: " + String(d.assessment?.status || "не определено");
       }
-      if (!message && type === "dispatch-diagnostic") {
-         message = "Планирование Штаба: " + String(d.diagnostic?.stage || "событие") +
-           " · " + JSON.stringify(d.diagnostic || {}).slice(0, 160);
-       }
-       if (!message) message = assignment.status || task.state || d.bot?.status || type;
+      if (!message) message = assignment.status || task.state || d.bot?.status || type;
       botHistory.push({
         at: new Date().toISOString(),
         type,
@@ -97,9 +93,7 @@
         returnRouteLength: Array.isArray(assignment.returnRoute) ? assignment.returnRoute.length : null,
         reportId: report.reportId || assignment.reportId || null,
         reportPosition: report.receivedAtPosition || reportTask.finalPosition || null,
-        message: String(message).slice(0, 240),
-        diagnostic: d.diagnostic && typeof d.diagnostic === "object"
-          ? JSON.parse(JSON.stringify(d.diagnostic)) : null
+        message: String(message).slice(0, 240)
       });
       if (botHistory.length > 200) botHistory.shift();
     }
@@ -113,8 +107,7 @@
         const d = event.detail || {};
         if (String(d.type || "").startsWith("assignment-") || [
           "spawn-scan-assigned", "area-scan-assigned", "resource-gathering-assigned",
-          "spawn-scan-assignment-failed", "area-scan-assignment-failed", "resource-gathering-assignment-failed",
-          "dispatch-diagnostic"
+          "spawn-scan-assignment-failed", "area-scan-assignment-failed", "resource-gathering-assignment-failed"
         ].includes(d.type)) {
           const assignment = d.assignment || d;
           rememberBotEvent(d.type, {

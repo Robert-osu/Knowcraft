@@ -155,7 +155,9 @@
           for (let gx = -ring; gx <= ring; gx += 1) {
             if (Math.max(Math.abs(gx), Math.abs(gy)) !== ring) continue;
             const sectorId = gx + "," + gy;
-            if (knownAreas.has(sectorId) || reservedAreas.has(sectorId)) continue;
+            const knownArea = knownAreas.get(sectorId);
+            if ((knownArea && Date.now() - knownArea.receivedAt <= maxKnowledgeAgeMs) ||
+                reservedAreas.has(sectorId)) continue;
             const center = {
               x: origin.x + gx * sectorWidth,
               y: origin.y + gy * sectorWidth

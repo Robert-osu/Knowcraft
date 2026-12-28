@@ -46,6 +46,10 @@
         else resolveScan();
       };
 
+      const signal = config.signal;
+      const abort = () => finish(new DOMException("Territory scan cancelled", "AbortError"));
+      if (signal?.aborted) abort();
+      else signal?.addEventListener("abort", abort, { once: true });
       unsubscribe = subscribeFrame((_timestamp, deltaSeconds) => {
         elapsedSeconds += Math.max(0, Number(deltaSeconds) || 0);
         config.onProgress?.(Math.min(1, elapsedSeconds / durationSeconds));
@@ -57,6 +61,7 @@
         await scanPromise;
       } finally {
         window.clearTimeout(timeoutId);
+        signal?.removeEventListener("abort", abort);
         unsubscribe?.();
       }
 

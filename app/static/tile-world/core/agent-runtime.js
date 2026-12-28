@@ -25,6 +25,8 @@
           type,
           taskId: task.id,
           action: task.action,
+          ...(typeof task.args?.actorId === "string" && task.args.actorId.trim()
+            ? { actorId: task.args.actorId.trim() } : {}),
           ...detail
         });
       } catch (error) {

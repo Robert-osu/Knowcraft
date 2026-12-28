@@ -75,7 +75,9 @@
           mapRevision: data.map.revision ?? null
         });
       }
+      const completedAreaTaskId = reservedAreas.get(expectedSectorId);
       reservedAreas.delete(expectedSectorId);
+      if (completedAreaTaskId) taskAssignments.delete(completedAreaTaskId);
       failedAreas.delete(expectedSectorId);
 
       const observedKeys = new Set();

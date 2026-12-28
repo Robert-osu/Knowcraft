@@ -151,6 +151,7 @@
       }
 
       const headquarters = communicationCenter.getHeadquartersPosition?.();
+      let returnedToHeadquarters = false;
       if (!headquarters || !Number.isFinite(headquarters.x) || !Number.isFinite(headquarters.y)) {
         outcome.status = "error";
         outcome.message = outcome.message || "Headquarters return position is unavailable";
@@ -160,7 +161,10 @@
             baseId: communicationCenter.baseId,
             traceContext: { source: "headquarters-bot-task", taskId: task.id, purpose: "return-to-headquarters" }
           });
-          if (returnMovement?.blocked) throw new Error("The return route to headquarters was blocked");
+          if (returnMovement?.blocked) {
+            outcome.status = "error";
+            outcome.message = [outcome.message, "The assigned return route was blocked"].filter(Boolean).join("; ").slice(0, 512);
+          }
         } catch (error) {
           outcome.status = "error";
           outcome.message = [outcome.message, String(error?.message || error)].filter(Boolean).join("; ").slice(0, 512);
@@ -168,10 +172,13 @@
       }
 
       const observation = manager.getObservation(botId);
-      if (!observation?.ready || !communicationCenter.canCommunicate({
+      returnedToHeadquarters = Boolean(observation?.ready && headquarters &&
+        observation.actor.tileX === Math.floor(headquarters.x) &&
+        observation.actor.tileY === Math.floor(headquarters.y));
+      if (!returnedToHeadquarters || !communicationCenter.canCommunicate({
         x: observation.actor.tileX, y: observation.actor.tileY
       })) {
-        throw new Error("Bot could not return within headquarters communication range; result report was not delivered");
+        throw new Error("Bot could not return to headquarters; result report was not delivered");
       }
 
       const taskResult = {
@@ -179,7 +186,7 @@
         status: outcome.status,
         message: outcome.message,
         mined: outcome.mined,
-        returnedToHeadquarters: true,
+        returnedToHeadquarters,
         resource: {
           type: resource.type,
           tile: { ...resource.tile },

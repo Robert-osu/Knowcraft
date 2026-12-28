@@ -99,7 +99,9 @@
       // Retain a bounded raw archive; quality checks never remove or rewrite entries.
       if (reports.length > maxReports) reports.splice(0, reports.length - maxReports);
       latestReports.set(source.id, report);
-      onChange({ type: "report-received", report: snapshotReport(report) });
+      const notify = () => onChange({ type: "report-received", report: snapshotReport(report) });
+      if (profiler?.measure) profiler.measure("report.change-notification", notify, { baseId, sourceId: source.id });
+      else notify();
       return snapshotReport(report);
     }
 

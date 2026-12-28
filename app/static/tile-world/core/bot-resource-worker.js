@@ -4,6 +4,7 @@
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
 
   function create(options = {}) {
+    const skills = namespace.WorldSkills;
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
     const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
@@ -17,7 +18,7 @@
     const territoryScanApi = namespace.WorldTerritoryScan;
     if (!territoryScanApi) throw new Error("Shared territory scan executor must load before the bot resource worker");
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
-    if (!manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
+    if (!skills || !manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
         typeof manager.getActor !== "function" || typeof manager.getObservation !== "function" ||
         typeof manager.getScanObservation !== "function") {
       throw new Error("Bot resource worker requires bot, movement, behavior, mining and headquarters services");
@@ -97,7 +98,7 @@
       return actor;
     }
 
-    async function mineResource(actor, resource) {
+    async function mineResource(botId, actor, resource) {
       const expectedTileId = resource.type === "crystal" ? "crystal-cluster" : "stone-cliff";
       const state = {
         mode: "off", transitionEndsAt: 0,
@@ -245,7 +246,7 @@
             resourceActor = await travelToResource(botId, resource, task.id,
               resource.route || task.payload?.route || null);
           } else if (step === "mine_resource") {
-            miningResult = await mineResource(resourceActor, resource);
+            miningResult = await mineResource(botId, resourceActor, resource);
             outcome.mined = miningResult.mined === true;
           } else if (step === "return_to_terminal" || step === "report_result") {
             // Finalization runs below even when an earlier behavior step fails.

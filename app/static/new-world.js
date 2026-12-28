@@ -1348,7 +1348,7 @@
     actor,
     getTileWorld: () => tileWorld,
     tileSize: TILE_SIZE,
-    getMoveSpeed: () => robotAttributes.get("movement_speed"),
+    getMoveSpeed: () => Number(actor?.attributes?.movement_speed) || robotAttributes.get("movement_speed"),
     findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
     subscribeFrame: listener => worldLoop.subscribeFrame(listener),
     startMovementLoop: () => startMovementLoop(),

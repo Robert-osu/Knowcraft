@@ -38,6 +38,7 @@
     let skillsModule = null;
 
     let assistantModule = null;
+    let actionButtonsModule = null;
 
     function setZoomed(value) {
       zoomed = Boolean(value);
@@ -80,42 +81,14 @@
       // The standalone game has no website exit control.
       close.hidden = isStandalone;
 
-      const actionButtons = document.createElement("div");
-      actionButtons.className = "island-game-action-buttons";
-      const skillsButton = document.createElement("button");
-      skillsButton.className = "island-skills-button";
-      skillsButton.type = "button";
-      skillsButton.setAttribute("aria-label", "Развитие навыков");
-      const skillsIcon = document.createElement("img");
-      skillsIcon.src = "/static/worlds/2d/ui/skills.png";
-      skillsIcon.alt = "";
-      skillsIcon.draggable = false;
-      skillsButton.append(skillsIcon);
-
-      const achievementsButton = document.createElement("button");
-      achievementsButton.className = "island-achievements-button";
-      achievementsButton.type = "button";
-      achievementsButton.setAttribute("aria-label", "Достижения");
-      const emptyButtonImage = document.createElement("img");
-      emptyButtonImage.src = "/static/worlds/2d/ui/button-empty.png";
-      emptyButtonImage.alt = "";
-      emptyButtonImage.draggable = false;
-      const achievementIcon = document.createElement("span");
-      achievementIcon.className = "island-achievements-button-icon";
-      achievementIcon.setAttribute("aria-hidden", "true");
-      achievementIcon.textContent = "★";
-      achievementsButton.append(emptyButtonImage, achievementIcon);
-
-      actionButtons.append(achievementsButton, skillsButton);
-      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas, actionButtons);
-      assistantModule?.moveTo(gameFrame);
-      skillsModule = namespace.WorldSkillsDialog.create({ gameFrame, gameEvents: namespace.GameEvents });
-      achievementsModule = namespace.WorldAchievementsDialog.create({ gameFrame });
+      actionButtonsModule = namespace.WorldGameActionButtons.create({
+        gameFrame,
+        skillsModule,
+        achievementsModule
+      });
       overlay.append(close, gameFrame);
       document.body.append(overlay);
 
-      skillsButton.addEventListener("click", skillsModule.open);
-      achievementsButton.addEventListener("click", achievementsModule.open);
       close.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
@@ -312,6 +285,8 @@
         document.removeEventListener("keydown", handleEscape);
         assistantModule?.destroy();
         assistantModule = null;
+        actionButtonsModule?.destroy();
+        actionButtonsModule = null;
         skillsModule?.destroy();
         skillsModule = null;
         achievementsModule?.destroy();

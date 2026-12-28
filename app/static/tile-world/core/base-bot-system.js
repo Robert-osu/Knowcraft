@@ -9,7 +9,18 @@
       throw new Error("Base bot system requires BaseRegistry");
     }
     const systems = new Map();
+    const createManager = typeof options.createManager === "function" ? options.createManager : null;
     let movementFactory = null;
+
+    function createForBase(baseId) {
+      const id = String(baseId || "").trim();
+      if (!baseRegistry.get(id)) throw new Error("Cannot create a bot system for an unknown base: " + id);
+      if (systems.has(id)) return systems.get(id);
+      if (!createManager) throw new Error("No BotManager factory is configured");
+      const manager = createManager({ baseId: id });
+      register(id, manager);
+      return manager;
+    }
 
     function register(baseId, manager) {
       const id = String(baseId || "").trim();
@@ -30,6 +41,10 @@
       systems.delete(id);
       if (options.destroy !== false) manager.destroy();
       return true;
+    }
+
+    function getManager(baseId) {
+      return systems.get(String(baseId || "")) || null;
     }
 
     function getSystem(baseId) {
@@ -94,7 +109,7 @@
       return result;
     }
 
-    return Object.freeze({ register, unregister, getSystem, listSystems, findBot, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
+    return Object.freeze({ createForBase, register, unregister, getManager, getSystem, listSystems, findBot, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
   }
 
   namespace.BaseBotSystem = Object.freeze({ create });

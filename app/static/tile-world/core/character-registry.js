@@ -20,6 +20,7 @@
       const record = {
         id,
         kind: String(metadata.kind || "character"),
+        actorType: String(metadata.actorType || metadata.role || "npc"),
         role: String(metadata.role || "npc"),
         character,
         visual: metadata.visual && typeof metadata.visual === "object" ? metadata.visual : {},

@@ -209,7 +209,16 @@
       if (!isInRange(config.targetPosition)) throw new Error("Bot is outside the headquarters communication radius");
       const action = String(config.action || "").trim();
       if (!action || action.length > 96) throw new TypeError("Task action must be a non-empty string");
-      const payload = config.payload === undefined ? {} : cloneRecord(config.payload, "Task payload");
+      let input = config.payload === undefined ? {} : config.payload;
+      if (input && input.route != null) {
+        const codec = namespace.PathCodec;
+        if (!codec) throw new Error("Path codec is not loaded");
+        const route = input.route;
+        const path = Array.isArray(route) ? route :
+          Array.isArray(route.path) ? route.path : codec.decodePath(route);
+        input = { ...input, route: codec.encodePath(path) };
+      }
+      const payload = cloneRecord(input, "Task payload");
       const priority = Number.isFinite(Number(config.priority))
         ? Math.max(0, Math.min(100, Number(config.priority))) : 50;
       const id = String(config.id || (baseId + "-task-" + (++taskSequence))).trim();

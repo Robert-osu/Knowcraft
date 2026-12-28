@@ -294,6 +294,7 @@
           const state = getState();
           if (!state?.ready) throw new Error("World state is not ready");
           const start = { x: (state.actor || state.player).tileX, y: (state.actor || state.player).tileY };
+          let routeAlignmentStart = start;
           if (blindNavigation && suppliedRouteEnd &&
               start.x === suppliedRouteEnd.x && start.y === suppliedRouteEnd.y) {
             trace("transferred-route-completed", {
@@ -340,7 +341,17 @@
           if (segments === 0 && suppliedRoute) {
             const routeStart = suppliedRoute.path[suppliedRoute.reverse === true ? suppliedRoute.path.length - 1 : 0];
             if (routeStart.x !== start.x || routeStart.y !== start.y) {
-              throw new Error("Transferred route does not start at the bot current tile");
+              const gap = Math.abs(routeStart.x - start.x) + Math.abs(routeStart.y - start.y);
+              if (suppliedRoute.reverse !== true || gap !== 1) {
+                throw new Error("Transferred route does not start at the bot current tile");
+              }
+              // The bot may have entered the next tile before a movement
+              // timeout. Re-center on the last confirmed waypoint before reversing.
+              routeAlignmentStart = { x: routeStart.x, y: routeStart.y };
+              trace("return-route-recovering-partial-step", {
+                actualTile: start,
+                lastConfirmedWaypoint: routeAlignmentStart
+              });
             }
             route = { found: true, path: suppliedRoute.path, reverse: suppliedRoute.reverse === true, cost: suppliedRoute.cost ?? null };
             suppliedRoute = null;
@@ -389,6 +400,12 @@
             throw new Error("Cannot continue toward destination: " + (route.reason || "no-route"));
           }
           if (route.path.length <= 1) {
+            if (route.reverse === true &&
+                (routeAlignmentStart.x !== start.x || routeAlignmentStart.y !== start.y)) {
+              await followRoute(route, routeAlignmentStart);
+              segments += 1;
+              continue;
+            }
             if (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y) {
               trace("movement-destination-reached", {
                 destination: { x: args.x, y: args.y },
@@ -412,7 +429,7 @@
             context.onRouteStart({ x: start.x, y: start.y });
           }
           try {
-            await followRoute(route, start);
+            await followRoute(route, routeAlignmentStart);
           } catch (error) {
             safeStopMovement();
             if (error?.code === "ROUTE_BLOCKED") {

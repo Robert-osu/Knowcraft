@@ -160,8 +160,25 @@
       getStatus: () => ({
         moving: Boolean(directionX || directionY),
         taskActive: Boolean(activeMove),
-        position: { x: actor.x, y: actor.y }
-      })
+        position: { x: actor.x, y: actor.y },
+        target: state.agentMovementTarget ? { ...state.agentMovementTarget } : null
+      }),
+      getObservation: () => {
+        const snapshot = getState();
+        if (!snapshot.ready) return { ready: false };
+        return {
+          ...snapshot,
+          actor: {
+            ...snapshot.actor,
+            facingAngle: Number.isFinite(Number(actor.facingAngle)) ? Number(actor.facingAngle) : 0
+          },
+          movement: {
+            moving: Boolean(directionX || directionY),
+            taskActive: Boolean(activeMove),
+            target: state.agentMovementTarget ? { ...state.agentMovementTarget } : null
+          }
+        };
+      }
     });
   }
 

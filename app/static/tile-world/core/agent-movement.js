@@ -271,9 +271,16 @@
           setMovementTarget(targetX, targetY);
           setDirection(dx, dy);
           startMovementLoop();
+          const stepStartedAt = performance.now();
           try {
             await waitForTileCenter(step.x, step.y, signal, expectedRevision);
+            window.KnowcraftWorldProfiler?.record("bot.movement-step-wait", performance.now() - stepStartedAt, {
+              stepIndex: completed + 1, targetX: step.x, targetY: step.y, result: "reached"
+            });
           } catch (error) {
+            window.KnowcraftWorldProfiler?.record("bot.movement-step-wait", performance.now() - stepStartedAt, {
+              stepIndex: completed + 1, targetX: step.x, targetY: step.y, result: error?.name || "error"
+            });
             if (blindNavigation && error?.name !== "AbortError") {
               error.code = "ROUTE_BLOCKED";
               error.blockedTile = { x: step.x, y: step.y };
@@ -361,7 +368,12 @@
             if (!map) {
               throw new Error("Bot has no territory scan snapshot; headquarters must provide a route or assign a scan");
             }
-            route = findPath(map, start, { x: args.x, y: args.y });
+            const profiler = window.KnowcraftWorldProfiler;
+          const routeStartedAt = performance.now();
+          route = findPath(map, start, { x: args.x, y: args.y });
+          profiler?.record("bot.route-calculation", performance.now() - routeStartedAt, {
+            found: Boolean(route?.found), pathLength: Array.isArray(route?.path) ? route.path.length : 0
+          });
           }
           if (!route.found && route.reason === "goal-blocked") {
             const adjacentGoals = [

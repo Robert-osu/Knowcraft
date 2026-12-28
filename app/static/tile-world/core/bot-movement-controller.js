@@ -110,7 +110,6 @@
       setMovementTarget: (x, y) => {
         state.agentMovementTarget = x == null || y == null ? null : { x: Number(x), y: Number(y) };
       },
-      isWalkable: (x, y) => Boolean(getTileWorld()?.navigation?.isTileWalkable(x, y))
     });
 
     function moveTo(args, context = {}) {

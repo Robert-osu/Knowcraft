@@ -18,6 +18,16 @@
     return JSON.parse(serialized);
   }
 
+  function cloneReportValue(value, label, maxBytes) {
+    let serialized;
+    try { serialized = JSON.stringify(value); }
+    catch (_) { throw new TypeError(label + " must contain JSON-safe data"); }
+    if (serialized === undefined || serialized.length > maxBytes) {
+      throw new RangeError(label + " must be JSON data no larger than " + maxBytes + " bytes");
+    }
+    return JSON.parse(serialized);
+  }
+
   function create(options = {}) {
     const baseId = String(options.baseId || "").trim();
     if (!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(baseId)) {
@@ -27,6 +37,9 @@
     const maxReports = Number.isInteger(options.maxReports)
       ? Math.max(1, Math.min(8192, options.maxReports))
       : 1024;
+    const maxReportBytes = Number.isInteger(options.maxReportBytes)
+      ? Math.max(65536, Math.min(4 * 1024 * 1024, options.maxReportBytes))
+      : 1024 * 1024;
     const headquartersPosition = { x: Number(options.headquartersPosition?.x), y: Number(options.headquartersPosition?.y) };
     if (!Number.isFinite(headquartersPosition.x) || !Number.isFinite(headquartersPosition.y)) throw new TypeError("Headquarters tile position is required");
     const communicationRadiusTiles = Number.isFinite(Number(options.communicationRadiusTiles)) ? Math.max(1, Math.min(256, Number(options.communicationRadiusTiles))) : 16;
@@ -50,7 +63,10 @@
         sourceType: report.sourceType,
         sourceName: report.sourceName,
         receivedAt: report.receivedAt,
-        data: cloneRecord(report.data, "Report data")
+        kind: report.kind,
+        reportId: baseId + "-report-" + report.sequence,
+        rawData: cloneReportValue(report.rawData, "Raw report", maxReportBytes),
+        data: cloneReportValue(report.rawData, "Report data", maxReportBytes)
       };
     }
 
@@ -64,7 +80,8 @@
         sourceType: source.type,
         sourceName: source.name,
         receivedAt: Date.now(),
-        data: cloneRecord(data, "Report data")
+        kind: typeof data?.kind === "string" && data.kind.trim() ? data.kind.trim() : "unknown",
+        rawData: cloneReportValue(data, "Raw report", maxReportBytes)
       };
       reports.push(report);
       // Retain a bounded raw archive; quality checks never remove or rewrite entries.
@@ -76,7 +93,11 @@
 
     function enqueueTransfer(sourceId, transfer) {
       const queue = transferQueues.get(sourceId) || [];
-      const sizeKiB = Math.max(1, Math.ceil(JSON.stringify(transfer.payload).length / 1024));
+      const serializedSize = JSON.stringify(transfer.payload);
+      if (serializedSize === undefined || serializedSize.length > maxReportBytes + 4096) {
+        throw new RangeError("Communication payload exceeds the configured transfer limit");
+      }
+      const sizeKiB = Math.max(1, Math.ceil(serializedSize.length / 1024));
       queue.push({ ...transfer, durationMs: minimumTransferMs + sizeKiB * transferMsPerKiB, elapsedMs: 0 });
       transferQueues.set(sourceId, queue);
       onChange({ type: "communication-queued", baseId, sourceId, direction: transfer.direction, kind: transfer.kind });
@@ -92,7 +113,8 @@
     function beginReportTransfer(sourceId, data) {
       const id = String(sourceId || "");
       if (!sources.has(id)) throw new Error("Information source is not connected to this headquarters");
-      return enqueueTransfer(id, { direction: "to-headquarters", kind: "report", payload: cloneRecord(data, "Report data") });
+      return enqueueTransfer(id, { direction: "to-headquarters", kind: "report",
+        payload: cloneReportValue(data, "Raw report", maxReportBytes) });
     }
 
     function advanceCommunication(sourceId, position, deltaMs) {

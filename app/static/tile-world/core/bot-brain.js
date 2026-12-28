@@ -8,7 +8,6 @@
     const baseId = String(options.baseId || "").trim();
     const getObservation = typeof options.getObservation === "function" ? options.getObservation : () => null;
     const communicationCenter = options.communicationCenter;
-    const heartbeatMs = Math.max(2000, Number(options.heartbeatMs) || 5000);
     if (!id || !baseId) throw new TypeError("BotBrain requires bot and base identifiers");
     if (!communicationCenter || typeof communicationCenter.beginReportTransfer !== "function" ||
         typeof communicationCenter.advanceCommunication !== "function") throw new Error("BotBrain requires a headquarters communication channel");

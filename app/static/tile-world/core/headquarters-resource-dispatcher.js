@@ -8,32 +8,84 @@
     const getCenter = typeof options.getCenter === "function" ? options.getCenter : () => null;
     const getBots = typeof options.getBots === "function" ? options.getBots : () => [];
     const assignTask = typeof options.assignTask === "function" ? options.assignTask : () => null;
-    const onError = typeof options.onError === "function" ? options.onError : () => {};
-    if (!baseId || !getCenter || !getBots || !assignTask) {
-      throw new TypeError("Headquarters resource dispatcher requires a base and coordination callbacks");
+    const getSurveyOrigin = typeof options.getSurveyOrigin === "function" ? options.getSurveyOrigin : () => null;
+    const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
+    const behaviorLibrary = namespace.BotBehaviorLibrary;
+    const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
+    const sectorWidth = scanRadius * 2 + 1;
+    const maxKnowledgeAgeMs = Math.max(60000, Number(options.maxKnowledgeAgeMs) || 10 * 60 * 1000);
+    if (!baseId || !getCenter || !getBots || !assignTask || !getSurveyOrigin || !behaviorLibrary) {
+      throw new TypeError("Headquarters dispatcher requires base, behavior library and coordination callbacks");
     }
 
+    const knownAreas = new Map();
     const knownResources = new Map();
+    const reservedAreas = new Map();
     const reservedResources = new Map();
+    const failedAreas = new Map();
     const unavailableResources = new Set();
+    const taskAssignments = new Map();
     let dispatchQueued = false;
     let destroyed = false;
-    const maxKnowledgeAgeMs = Math.max(60000, Number(options.maxKnowledgeAgeMs) || 10 * 60 * 1000);
 
     function resourceKey(resource) {
       return String(resource?.type || "") + ":" +
         String(resource?.tile?.x ?? "") + "," + String(resource?.tile?.y ?? "");
     }
 
-    function ingestReport(report) {
-      const data = report?.data;
-      if (!data || data.baseId !== baseId || data.kind !== "bot.observation") return;
-      const observedAt = Date.parse(data.observedAt) || Number(report.receivedAt) || Date.now();
+    function areaBounds(map) {
+      if (!map?.origin || !Number.isInteger(map.width) || !Number.isInteger(map.height) ||
+          map.width < 1 || map.height < 1) return null;
+      return {
+        left: map.origin.x,
+        top: map.origin.y,
+        right: map.origin.x + map.width - 1,
+        bottom: map.origin.y + map.height - 1
+      };
+    }
+
+    function ingestScanReport(report, data) {
+      const scan = data.scanResult;
+      if (!scan || scan.behaviorId !== "reconnaissance" || scan.status !== "success" ||
+          !scan.center || !Number.isInteger(scan.center.x) || !Number.isInteger(scan.center.y) ||
+          !Number.isInteger(scan.radius) || scan.radius !== scanRadius) return;
+
+      const expectedSectorId = String(scan.sectorId || "");
+      const sector = expectedSectorId.match(/^(-?\d+),(-?\d+)$/);
+      if (!sector) return;
+      const bounds = areaBounds(data.map);
+      if (!bounds || bounds.left !== scan.center.x - scanRadius ||
+          bounds.top !== scan.center.y - scanRadius ||
+          bounds.right !== scan.center.x + scanRadius ||
+          bounds.bottom !== scan.center.y + scanRadius) return;
+
+      const observedAt = Date.parse(scan.observedAt || data.observedAt) ||
+        Number(report.receivedAt) || Date.now();
+      const previousArea = knownAreas.get(expectedSectorId);
+      if (!previousArea || observedAt >= previousArea.observedAt) {
+        knownAreas.set(expectedSectorId, {
+          sectorId: expectedSectorId,
+          center: { ...scan.center },
+          radius: scanRadius,
+          bounds,
+          resourceCount: Array.isArray(data.resources) ? data.resources.length : 0,
+          sourceId: report.sourceId,
+          observedAt,
+          receivedAt: Number(report.receivedAt) || Date.now(),
+          mapRevision: data.map.revision ?? null
+        });
+      }
+      reservedAreas.delete(expectedSectorId);
+      failedAreas.delete(expectedSectorId);
+
       const observedKeys = new Set();
       for (const resource of Array.isArray(data.resources) ? data.resources : []) {
         if (!["rock", "crystal"].includes(resource?.type) ||
             !Number.isInteger(resource?.tile?.x) || !Number.isInteger(resource?.tile?.y) ||
             !Number.isInteger(resource?.collisionTile?.x) || !Number.isInteger(resource?.collisionTile?.y)) continue;
+        const point = resource.collisionTile;
+        if (point.x < bounds.left || point.x > bounds.right ||
+            point.y < bounds.top || point.y > bounds.bottom) continue;
         const key = resourceKey(resource);
         observedKeys.add(key);
         if (unavailableResources.has(key) || reservedResources.has(key)) continue;
@@ -46,33 +98,135 @@
             collisionTile: { ...resource.collisionTile },
             sourceId: report.sourceId,
             observedAt,
-            receivedAt: Number(report.receivedAt) || Date.now()
+            receivedAt: Number(report.receivedAt) || Date.now(),
+            retryAfter: 0
           });
         }
       }
 
-      const map = data.map;
-      if (map?.origin && Number.isInteger(map.width) && Number.isInteger(map.height)) {
-        const left = map.origin.x;
-        const top = map.origin.y;
-        const right = left + map.width - 1;
-        const bottom = top + map.height - 1;
-        for (const [key, resource] of knownResources) {
-          const point = resource.collisionTile;
-          const insideObservedArea = point.x >= left && point.x <= right &&
-            point.y >= top && point.y <= bottom;
-          if (insideObservedArea && !observedKeys.has(key) && !reservedResources.has(key)) {
-            knownResources.delete(key);
-          }
-        }
+      for (const [key, resource] of knownResources) {
+        const point = resource.collisionTile;
+        const insideArea = point.x >= bounds.left && point.x <= bounds.right &&
+          point.y >= bounds.top && point.y <= bounds.bottom;
+        if (insideArea && !observedKeys.has(key) && !reservedResources.has(key) &&
+            observedAt >= resource.observedAt) knownResources.delete(key);
+      }
+    }
+
+    function ingestTaskResult(report, data) {
+      const result = data.taskResult;
+      if (!result || !result.taskId) return;
+      const assignment = taskAssignments.get(result.taskId);
+      if (assignment?.kind === "resource") {
+        reservedResources.delete(assignment.key);
+        taskAssignments.delete(result.taskId);
+      } else if (assignment?.kind === "area") {
+        reservedAreas.delete(assignment.sectorId);
+        taskAssignments.delete(result.taskId);
       }
 
-      const outcome = data.taskResult;
-      if (outcome && outcome.resource && ["success", "error"].includes(outcome.status)) {
-        const key = resourceKey(outcome.resource);
-        reservedResources.delete(key);
+      if (!result.resource || !["success", "error"].includes(result.status)) return;
+      const key = resourceKey(result.resource);
+      if (result.status === "success" && result.mined === true) {
         unavailableResources.add(key);
         knownResources.delete(key);
+      } else {
+        const known = knownResources.get(key);
+        if (known) known.retryAfter = Date.now() + 15000;
+      }
+    }
+
+    function ingestReport(report) {
+      const data = report?.data;
+      if (!data || data.baseId !== baseId || data.kind !== "bot.observation") return;
+      if (data.scanResult) ingestScanReport(report, data);
+      ingestTaskResult(report, data);
+    }
+
+    function nextUnscannedArea() {
+      const origin = getSurveyOrigin();
+      if (!origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y)) return null;
+      const maxRing = 64;
+      for (let ring = 0; ring <= maxRing; ring += 1) {
+        const candidates = [];
+        for (let gy = -ring; gy <= ring; gy += 1) {
+          for (let gx = -ring; gx <= ring; gx += 1) {
+            if (Math.max(Math.abs(gx), Math.abs(gy)) !== ring) continue;
+            const sectorId = gx + "," + gy;
+            if (knownAreas.has(sectorId) || reservedAreas.has(sectorId)) continue;
+            const center = {
+              x: origin.x + gx * sectorWidth,
+              y: origin.y + gy * sectorWidth
+            };
+            candidates.push({
+              sectorId, center,
+              distance: Math.hypot(center.x - origin.x, center.y - origin.y)
+            });
+          }
+        }
+        if (candidates.length) {
+          candidates.sort((a, b) => a.distance - b.distance ||
+            a.center.y - b.center.y || a.center.x - b.center.x);
+          const candidate = candidates.find(item => (failedAreas.get(item.sectorId) || 0) <= Date.now());
+          if (candidate) return candidate;
+        }
+      }
+      return null;
+    }
+
+    function assignScout(bot, originPosition) {
+      const area = nextUnscannedArea();
+      if (!area) return false;
+      const behavior = behaviorLibrary.get("reconnaissance");
+      try {
+        const task = assignTask({
+          targetId: bot.id,
+          action: behavior.action,
+          priority: 60,
+          payload: {
+            behaviorId: behavior.id,
+            behaviorVersion: behavior.version,
+            area: { sectorId: area.sectorId, center: area.center, radius: scanRadius }
+          }
+        });
+        reservedAreas.set(area.sectorId, task.id);
+        taskAssignments.set(task.id, { kind: "area", sectorId: area.sectorId });
+        onChange({ type: "area-scan-assigned", baseId, botId: bot.id, area, task });
+        return true;
+      } catch (error) {
+        onChange({ type: "area-scan-assignment-failed", baseId, botId: bot.id, area, error });
+        failedAreas.set(area.sectorId, Date.now() + 15000);
+        return false;
+      }
+    }
+
+    function assignResource(bot, resource) {
+      const behavior = behaviorLibrary.get("resource_gathering");
+      try {
+        const task = assignTask({
+          targetId: bot.id,
+          action: behavior.action,
+          priority: 50,
+          payload: {
+            behaviorId: behavior.id,
+            behaviorVersion: behavior.version,
+            resource: {
+              type: resource.type,
+              tile: { ...resource.tile },
+              collisionTile: { ...resource.collisionTile },
+              sourceId: resource.sourceId,
+              observedAt: new Date(resource.observedAt).toISOString()
+            }
+          }
+        });
+        reservedResources.set(resource.key, task.id);
+        taskAssignments.set(task.id, { kind: "resource", key: resource.key });
+        onChange({ type: "resource-gathering-assigned", baseId, botId: bot.id, resource, task });
+        return true;
+      } catch (error) {
+        onChange({ type: "resource-gathering-assignment-failed", baseId, botId: bot.id, resource, error });
+        resource.retryAfter = Date.now() + 15000;
+        return false;
       }
     }
 
@@ -89,8 +243,6 @@
       const center = getCenter();
       if (!center) return;
       const overview = center.getOverview();
-      const headquarters = overview?.communication?.headquartersPosition;
-      if (!headquarters) return;
       const now = Date.now();
       for (const [key, resource] of knownResources) {
         if (now - resource.receivedAt > maxKnowledgeAgeMs) knownResources.delete(key);
@@ -104,45 +256,48 @@
         const source = overview.sources?.find(item => item.id === bot.id);
         return Boolean(source?.executorConnected && Number(source.communication?.queued || 0) === 0);
       });
-      if (!availableBots.length || !knownResources.size) return;
+      if (!availableBots.length) return;
 
-      const candidates = [...knownResources.values()]
-        .filter(resource => !reservedResources.has(resource.key) && !unavailableResources.has(resource.key))
+      const resources = [...knownResources.values()]
+        .filter(resource => !reservedResources.has(resource.key) &&
+          !unavailableResources.has(resource.key) && (resource.retryAfter || 0) <= now)
         .sort((a, b) => {
+          const headquarters = overview.communication?.headquartersPosition || { x: 0, y: 0 };
           const distanceA = Math.hypot(a.tile.x - headquarters.x, a.tile.y - headquarters.y);
           const distanceB = Math.hypot(b.tile.x - headquarters.x, b.tile.y - headquarters.y);
           return distanceA - distanceB || a.key.localeCompare(b.key);
         });
 
-      for (const bot of availableBots) {
-        const resource = candidates.find(item => !reservedResources.has(item.key));
-        if (!resource) break;
-        try {
-          const task = assignTask({
-            targetId: bot.id,
-            action: "gather_resource",
-            priority: 50,
-            payload: {
-              resource: {
-                type: resource.type,
-                tile: { ...resource.tile },
-                collisionTile: { ...resource.collisionTile },
-                sourceId: resource.sourceId,
-                observedAt: new Date(resource.observedAt).toISOString()
-              }
-            }
-          });
-          reservedResources.set(resource.key, task.id);
-          onError(null, { type: "task-assigned", baseId, botId: bot.id, resource, task });
-        } catch (error) {
-          onError(error, { type: "task-assignment-failed", baseId, botId: bot.id, resource });
-        }
+      const remainingBots = [...availableBots];
+      for (const resource of resources) {
+        if (!remainingBots.length) break;
+        const bot = remainingBots.shift();
+        if (!assignResource(bot, resource)) remainingBots.unshift(bot);
+      }
+
+      const surveyOrigin = getSurveyOrigin();
+      for (const bot of remainingBots) {
+        if (!surveyOrigin) break;
+        if (!assignScout(bot, surveyOrigin)) break;
       }
     }
 
     function handle(detail = {}) {
-      if (destroyed || detail.baseId !== baseId || detail.type !== "report-received") return false;
-      ingestReport(detail.report);
+      if (destroyed || detail.baseId !== baseId) return false;
+      if (detail.type === "report-received") ingestReport(detail.report);
+      else if (detail.type === "task-failed") {
+        const task = detail.task;
+        const assignment = taskAssignments.get(task?.id);
+        if (assignment?.kind === "resource") {
+          reservedResources.delete(assignment.key);
+          const resource = knownResources.get(assignment.key);
+          if (resource) resource.retryAfter = Date.now() + 15000;
+        } else if (assignment?.kind === "area") {
+          reservedAreas.delete(assignment.sectorId);
+          failedAreas.set(assignment.sectorId, Date.now() + 15000);
+        }
+        if (task?.id) taskAssignments.delete(task.id);
+      }
       scheduleDispatch();
       return true;
     }
@@ -150,7 +305,10 @@
     function getStatus() {
       return {
         baseId,
-        knownResources: knownResources.size,
+        scannedAreas: [...knownAreas.values()].map(area => ({ ...area, center: { ...area.center }, bounds: { ...area.bounds } })),
+        knownResources: [...knownResources.values()].map(resource => ({ ...resource,
+          tile: { ...resource.tile }, collisionTile: { ...resource.collisionTile } })),
+        reservedAreas: [...reservedAreas.entries()].map(([sectorId, taskId]) => ({ sectorId, taskId })),
         reservedResources: [...reservedResources.entries()].map(([key, taskId]) => ({ key, taskId })),
         unavailableResources: unavailableResources.size
       };
@@ -162,9 +320,13 @@
       getStatus,
       destroy() {
         destroyed = true;
+        knownAreas.clear();
         knownResources.clear();
+        reservedAreas.clear();
         reservedResources.clear();
+        failedAreas.clear();
         unavailableResources.clear();
+        taskAssignments.clear();
       }
     });
   }

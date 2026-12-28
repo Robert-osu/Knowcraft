@@ -183,6 +183,11 @@
       let stoppingTile = null;
       let blockedReplans = 0;
       let suppliedRoute = context.route || null;
+      // Decode headquarters routes before using the shared movement executor.
+      if (suppliedRoute && suppliedRoute.codec) {
+        if (!namespace.PathCodec) throw new Error("Path codec is not loaded");
+        suppliedRoute = { path: namespace.PathCodec.decodePath(suppliedRoute) };
+      }
       // Radio payloads may contain a compact codec record or the legacy path.
       if (suppliedRoute && suppliedRoute.codec !== undefined) {
         if (!namespace.PathCodec) throw new Error("Path codec is not loaded");

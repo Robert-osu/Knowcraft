@@ -40,17 +40,24 @@
       if (profiler?.enabled) profiler.record("render.scene-queue-sort",
         clock() - sortStartedAt, { commands: ordered.length });
       const typeCounts = Object.create(null);
+      const typeTimings = Object.create(null);
       for (const command of ordered) {
         const profileName = command.profileName || "render.command.unclassified";
         const startedAt = profiler?.enabled ? clock() : 0;
         try {
           command.draw(context);
         } finally {
-          if (profiler?.enabled) profiler.record(profileName, clock() - startedAt,
+          const durationMs = profiler?.enabled ? clock() - startedAt : 0;
+          if (profiler?.enabled) profiler.record(profileName, durationMs,
             command.profileDetails || {
               id: command.id,
               renderOrder: command.renderOrder
             });
+          if (profiler?.enabled) {
+            const timing = typeTimings[profileName] || (typeTimings[profileName] = { totalMs: 0, maxMs: 0 });
+            timing.totalMs += durationMs;
+            timing.maxMs = Math.max(timing.maxMs, durationMs);
+          }
         }
         typeCounts[profileName] = (typeCounts[profileName] || 0) + 1;
       }
@@ -58,6 +65,10 @@
         profiler.gauge("render.scene-queue-commands", ordered.length);
         for (const [name, count] of Object.entries(typeCounts)) {
           profiler.gauge(name + ".count", count);
+          const timing = typeTimings[name];
+          profiler.record("render.command-type-total", timing.totalMs, {
+            commandType: name, commandCount: count, maxCommandMs: timing.maxMs
+          });
         }
       }
       return ordered.length;

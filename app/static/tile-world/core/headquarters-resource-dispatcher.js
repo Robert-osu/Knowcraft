@@ -50,7 +50,7 @@
 
     function ingestScanReport(report, data) {
       const scan = data.scanResult;
-      if (!scan || scan.behaviorId !== "reconnaissance" || scan.status !== "success" ||
+      if (!scan || !["reconnaissance", "area_reconnaissance"].includes(scan.behaviorId) || scan.status !== "success" ||
           !scan.center || !Number.isInteger(scan.center.x) || !Number.isInteger(scan.center.y) ||
           !Number.isInteger(scan.radius) || scan.radius !== scanRadius) return;
 
@@ -135,7 +135,9 @@
       const result = data.taskResult;
       if (!result || !result.taskId) return;
       const assignment = taskAssignments.get(result.taskId);
-      if (assignment?.kind === "resource") {
+      if (assignment?.kind === "initial") {
+        taskAssignments.delete(result.taskId);
+      } else if (assignment?.kind === "resource") {
         reservedResources.delete(assignment.key);
         taskAssignments.delete(result.taskId);
       } else if (assignment?.kind === "area") {
@@ -198,10 +200,31 @@
       return null;
     }
 
+    function assignInitialScout(bot) {
+      const behavior = behaviorLibrary.get("reconnaissance");
+      try {
+        const task = assignTask({
+          targetId: bot.id,
+          action: behavior.action,
+          priority: 60,
+          payload: {
+            behaviorId: behavior.id,
+            behaviorVersion: behavior.version
+          }
+        });
+        taskAssignments.set(task.id, { kind: "initial" });
+        onChange({ type: "spawn-scan-assigned", baseId, botId: bot.id, task });
+        return true;
+      } catch (error) {
+        onChange({ type: "spawn-scan-assignment-failed", baseId, botId: bot.id, error });
+        return false;
+      }
+    }
+
     function assignScout(bot, originPosition) {
       const area = nextUnscannedArea();
       if (!area) return false;
-      const behavior = behaviorLibrary.get("reconnaissance");
+      const behavior = behaviorLibrary.get("area_reconnaissance");
       try {
         const task = assignTask({
           targetId: bot.id,
@@ -285,7 +308,7 @@
       const remainingBots = [...availableBots];
       if (!knowledgeMap.hasFreshSurvey(now, maxKnowledgeAgeMs)) {
         // Initial reconnaissance is required before this HQ can dispatch mining.
-        if (remainingBots.length) assignScout(remainingBots[0], getSurveyOrigin());
+        if (remainingBots.length) assignInitialScout(remainingBots[0]);
         return;
       }
 

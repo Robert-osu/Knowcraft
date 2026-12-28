@@ -213,14 +213,7 @@
       baseId: managerBaseId,
       getPlayer: () => player,
       tileSize: TILE_SIZE,
-      onBotReport: report => {
-        const source = connectBaseInformationSource(managerBaseId, {
-          id: report.botId,
-          type: "bot",
-          name: report.botId
-        });
-        source.report(report);
-      },
+      communicationCenter: getBaseCoordinationCenter(managerBaseId),
       onChange: () => {
         if (tileWorld) resize();
       }
@@ -256,6 +249,8 @@
     if (!baseCoordinationCenters.has(baseId)) {
       baseCoordinationCenters.set(baseId, baseCoordinationCenterApi.create({
         baseId,
+        headquartersPosition: { x: Number(group.x), y: Number(group.y) },
+        communicationRadiusTiles: group.communicationRadiusTiles,
         onChange: detail => window.dispatchEvent(new CustomEvent("knowcraft:base-coordination-changed", {
           detail: { baseId, ...detail }
         }))
@@ -314,7 +309,7 @@
         type: "bot",
         name: detail.bot.name
       });
-      source.report({ kind: "bot.lifecycle", state: "created", bot: detail.bot });
+      // Bot registration is local; observations require a timed radio transmission.
       const key = detail.baseId + ":" + detail.sourceId;
       if (!executorConnections.has(key)) {
         const manager = baseBotSystem.getManager(detail.baseId);
@@ -354,6 +349,12 @@
         assignTask: center.assignTask,
         getOverview: center.getOverview,
         getReports: center.getReports,
+        sendBotReport: botId => {
+          const manager = baseBotSystem.getManager(baseId);
+          if (!manager) throw new Error("No bot manager is registered for base: " + baseId);
+          return manager.sendReport(botId);
+        },
+        getCommunicationStatus: center.getCommunicationStatus,
         getTask: center.getTask
       });
     },

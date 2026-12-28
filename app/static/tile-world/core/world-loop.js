@@ -96,6 +96,7 @@
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
       else onFrame(delta, timestamp, effectDelta);
       const onFrameDurationMs = performance.now() - onFrameStartedAt;
+      profiler?.markReturnFrame?.(onFrameDurationMs);
 
       const slowListeners = [];
       for (const entry of frameListeners.values()) {

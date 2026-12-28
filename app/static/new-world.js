@@ -296,9 +296,9 @@
             targetPosition: { x: Math.floor(bot.x / TILE_SIZE), y: Math.floor(bot.y / TILE_SIZE) }
           });
         },
-        onError: (error, detail) => {
-          if (error) console.warn("[Headquarters] Resource task dispatch failed:", detail, error);
-          else window.dispatchEvent(new CustomEvent("knowcraft:headquarters-work-changed", { detail }));
+        onChange: detail => {
+          if (detail?.error) console.warn("[Headquarters] Bot task dispatch failed:", detail, detail.error);
+          window.dispatchEvent(new CustomEvent("knowcraft:headquarters-work-changed", { detail }));
         }
       }));
     }

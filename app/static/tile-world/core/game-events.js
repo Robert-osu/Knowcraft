@@ -1,9 +1,22 @@
 (() => {
   "use strict";
-
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
   const listeners = new Map();
-
+  const EVENT_VERSION = 1;
+  const contracts = Object.freeze({
+    "mining.strike.started": data => isRecord(data),
+    "mining.strike.resolved": data => isRecord(data) && isRecord(data.diagnostic),
+    "mining.hit.observed": data => isRecord(data) && isNonEmptyString(data.eventId) &&
+      isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt),
+    "mining.resource.depleted": data => isRecord(data) && isNonEmptyString(data.eventId) &&
+      isNonEmptyString(data.worldSessionId) && isNonEmptyString(data.observedAt)
+  });
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  function isNonEmptyString(value) {
+    return typeof value === "string" && value.trim().length > 0;
+  }
   function on(eventName, handler) {
     if (typeof eventName !== "string" || !eventName || typeof handler !== "function") {
       throw new TypeError("A game event name and handler are required");
@@ -11,25 +24,46 @@
     const handlers = listeners.get(eventName) || new Set();
     handlers.add(handler);
     listeners.set(eventName, handlers);
+    let subscribed = true;
     return () => {
+      if (!subscribed) return;
+      subscribed = false;
       handlers.delete(handler);
       if (!handlers.size) listeners.delete(eventName);
     };
   }
-
-  function emit(eventName, amount = 1, data = {}) {
-    if (typeof eventName !== "string" || !eventName) return;
-    const event = Object.freeze({
-      event: eventName,
-      amount: Math.max(1, Math.floor(Number(amount) || 1)),
-      data: data && typeof data === "object" ? data : {}
-    });
-    for (const handler of [...(listeners.get(eventName) || [])]) {
+  function dispatch(event) {
+    for (const handler of [...(listeners.get(event.event) || [])]) {
       try { handler(event); }
       catch (error) { console.error("[Knowcraft game events]", error); }
     }
     window.dispatchEvent(new CustomEvent("knowcraft:game-event", { detail: event }));
   }
-
-  namespace.GameEvents = Object.freeze({ on, emit });
+  // Legacy API retained for existing consumers during gradual migration.
+  function emit(eventName, amount = 1, data = {}) {
+    if (typeof eventName !== "string" || !eventName) return false;
+    dispatch(Object.freeze({
+      event: eventName,
+      eventVersion: EVENT_VERSION,
+      eventId: globalThis.crypto?.randomUUID?.()
+        || ("event-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
+      occurredAt: new Date().toISOString(),
+      amount: Math.max(1, Math.floor(Number(amount) || 1)),
+      data: isRecord(data) ? data : {}
+    }));
+    return true;
+  }
+  function publish(eventName, data = {}) {
+    const validate = contracts[eventName];
+    if (!validate) {
+      console.warn("[Knowcraft game events] Unknown domain event:", eventName);
+      return false;
+    }
+    if (!validate(data)) {
+      console.warn("[Knowcraft game events] Invalid payload for " + eventName, data);
+      return false;
+    }
+    return emit(eventName, 1, data);
+  }
+  namespace.GameEvents = Object.freeze({ on, emit, publish, contracts, eventVersion: EVENT_VERSION });
 })();

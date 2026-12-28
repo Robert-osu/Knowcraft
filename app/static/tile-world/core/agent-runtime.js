@@ -27,6 +27,7 @@
           action: task.action,
           ...(typeof task.args?.actorId === "string" && task.args.actorId.trim()
             ? { actorId: task.args.actorId.trim() } : {}),
+          ...(task.baseId ? { baseId: task.baseId } : {}),
           ...detail
         });
       } catch (error) {
@@ -38,7 +39,7 @@
       status = {
         ...status,
         ...patch,
-        activeTask: activeTask ? { id: activeTask.id, action: activeTask.action } : null,
+        activeTask: activeTask ? { id: activeTask.id, action: activeTask.action, ...(activeTask.baseId ? { baseId: activeTask.baseId } : {}) } : null,
         queuedTasks: queue.length
       };
       onStatusChange(getStatus());
@@ -84,7 +85,9 @@
           try {
             const result = await handlers.get(task.action)(task.args, {
               signal: task.abortController.signal,
-              taskId: task.id
+              taskId: task.id,
+              ...(task.baseId ? { baseId: task.baseId } : {}),
+              ...(typeof task.args.actorId === "string" ? { actorId: task.args.actorId } : {})
             });
             if (task.abortController.signal.aborted) {
               publish({ state: "idle", lastResult: null });
@@ -128,13 +131,14 @@
       const task = {
         id: nextTaskId++,
         action: name,
+        baseId: typeof args.baseId === "string" ? args.baseId.trim() : null,
         args: { ...args },
         abortController: new AbortController()
       };
       queue.push(task);
       publish({ state: activeTask ? "running" : "queued" });
       pump();
-      return { taskId: task.id, action: name };
+      return { taskId: task.id, action: name, ...(task.baseId ? { baseId: task.baseId } : {}) };
     }
 
     function cancel(reason = "cancelled") {

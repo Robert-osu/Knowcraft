@@ -200,6 +200,52 @@ def synthesize_speech(payload: SpeechSynthesisRequest):
         raise HTTPException(status_code=502, detail="Не удалось обработать аудио локального TTS-сервиса.") from error
 
 
+def _skill_definitions() -> dict[str, dict]:
+    skills_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "shared" / "skills.json"
+    try:
+        payload = json.loads(skills_path.read_text(encoding="utf-8"))
+        definitions = payload.get("skills")
+        if not isinstance(definitions, list):
+            raise ValueError("Поле skills должно быть массивом")
+        result = {}
+        for definition in definitions:
+            skill_id = definition.get("id") if isinstance(definition, dict) else None
+            if not isinstance(skill_id, str) or not skill_id.strip() or skill_id in result:
+                raise ValueError("Каталог содержит пустой или повторяющийся skill id")
+            result[skill_id] = definition
+        return result
+    except (OSError, ValueError, TypeError) as error:
+        logger.exception("Не удалось загрузить каталог навыков")
+        raise HTTPException(status_code=500, detail="Не удалось загрузить каталог навыков") from error
+
+
+def _require_skill_definition(skill_id: str) -> dict:
+    definition = _skill_definitions().get(skill_id)
+    if definition is None:
+        raise HTTPException(status_code=404, detail="Неизвестный навык: " + skill_id)
+    return definition
+
+
+def _skill_award_rule(skill_id: str) -> tuple[dict, int]:
+    definition = _require_skill_definition(skill_id)
+    rule_ref = definition.get("experience_rule_ref")
+    if not isinstance(rule_ref, str) or not rule_ref:
+        raise HTTPException(status_code=409, detail="Для этого навыка пока не определено начисление опыта")
+    rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
+    try:
+        rules = json.loads(rules_path.read_text(encoding="utf-8"))
+        rule = (rules.get("skill_award_rules") or {}).get(rule_ref)
+        if not isinstance(rule, dict) or rule.get("skill_id") != skill_id:
+            raise ValueError("Правило опыта не соответствует каталогу навыков: " + rule_ref)
+        amount = int(rule.get("experience_per_action", 0))
+        if amount <= 0:
+            raise ValueError("Количество опыта должно быть положительным")
+        return rule, amount
+    except (OSError, ValueError, TypeError) as error:
+        logger.exception("Не удалось загрузить правило начисления опыта для %s", skill_id)
+        raise HTTPException(status_code=500, detail="Не удалось загрузить правило начисления опыта") from error
+
+
 def _skill_experience_required(level: int) -> int:
     rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
     try:
@@ -445,6 +491,7 @@ def get_game_robot_attributes(db: Session = Depends(get_db)):
 
 @app.get("/api/game/skills/{skill_id}")
 def get_game_skill_progress(skill_id: str, db: Session = Depends(get_db)):
+    _require_skill_definition(skill_id)
     skill = db.get(SkillProgress, skill_id)
     if skill is None:
         return _skill_progress_response(skill_id, 1, 0)
@@ -453,17 +500,17 @@ def get_game_skill_progress(skill_id: str, db: Session = Depends(get_db)):
 
 @app.post("/api/game/skills/{skill_id}/award")
 def award_game_skill_experience(skill_id: str, db: Session = Depends(get_db)):
-    """Award one XP for a confirmed hit on a mineable rock."""
+    """Award XP only when the skill catalog links an explicit experience rule."""
+    _rule, amount = _skill_award_rule(skill_id)
     skill = db.get(SkillProgress, skill_id)
     if skill is None:
-        skill = SkillProgress(skill_id=skill_id, level=1, current_xp=1)
+        skill = SkillProgress(skill_id=skill_id, level=1, current_xp=amount)
         db.add(skill)
     else:
-        skill.current_xp += 1
-    required_xp = _skill_experience_required(skill.level)
-    if skill.current_xp >= required_xp:
+        skill.current_xp += amount
+    while skill.current_xp >= _skill_experience_required(skill.level):
+        skill.current_xp -= _skill_experience_required(skill.level)
         skill.level += 1
-        skill.current_xp = 0
     db.commit()
     db.refresh(skill)
     return _skill_progress_response(skill.skill_id, skill.level, skill.current_xp)
@@ -475,6 +522,7 @@ def update_game_skill_progress(
     payload: SkillProgressUpdate,
     db: Session = Depends(get_db),
 ):
+    _require_skill_definition(skill_id)
     required_xp = _skill_experience_required(payload.level)
     if payload.current_xp >= required_xp:
         raise HTTPException(

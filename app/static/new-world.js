@@ -1250,7 +1250,7 @@
         actor: player,
         radius: 16,
         behaviorId: "player_territory_reconnaissance",
-        sectorId: "player",
+        sectorId: "player:" + Math.floor(player.x / TILE_SIZE) + "," + Math.floor(player.y / TILE_SIZE),
         getObservation: () => {
           const tileX = Math.floor(player.x / TILE_SIZE);
           const tileY = Math.floor(player.y / TILE_SIZE);

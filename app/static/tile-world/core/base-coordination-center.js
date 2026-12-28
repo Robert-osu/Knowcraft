@@ -27,6 +27,12 @@
     const maxReports = Number.isInteger(options.maxReports)
       ? Math.max(1, Math.min(2048, options.maxReports))
       : 256;
+    const headquartersPosition = { x: Number(options.headquartersPosition?.x), y: Number(options.headquartersPosition?.y) };
+    if (!Number.isFinite(headquartersPosition.x) || !Number.isFinite(headquartersPosition.y)) throw new TypeError("Headquarters tile position is required");
+    const communicationRadiusTiles = Number.isFinite(Number(options.communicationRadiusTiles)) ? Math.max(1, Math.min(256, Number(options.communicationRadiusTiles))) : 16;
+    const minimumTransferMs = Math.max(250, Number(options.minimumTransferMs) || 1500);
+    const transferMsPerKiB = Math.max(1, Number(options.transferMsPerKiB) || 120);
+    const transferQueues = new Map();
     const sources = new Map();
     const executors = new Map();
     const reports = [];
@@ -67,6 +73,71 @@
       return snapshotReport(report);
     }
 
+    function enqueueTransfer(sourceId, transfer) {
+      const queue = transferQueues.get(sourceId) || [];
+      const sizeKiB = Math.max(1, Math.ceil(JSON.stringify(transfer.payload).length / 1024));
+      queue.push({ ...transfer, durationMs: minimumTransferMs + sizeKiB * transferMsPerKiB, elapsedMs: 0 });
+      transferQueues.set(sourceId, queue);
+      onChange({ type: "communication-queued", baseId, sourceId, direction: transfer.direction, kind: transfer.kind });
+      return { accepted: true, queued: queue.length, durationMs: queue[queue.length - 1].durationMs };
+    }
+
+    function isInRange(position) {
+      const x = Number(position?.x), y = Number(position?.y);
+      return Number.isFinite(x) && Number.isFinite(y) &&
+        Math.hypot(x - headquartersPosition.x, y - headquartersPosition.y) <= communicationRadiusTiles;
+    }
+
+    function beginReportTransfer(sourceId, data) {
+      const id = String(sourceId || "");
+      if (!sources.has(id)) throw new Error("Information source is not connected to this headquarters");
+      return enqueueTransfer(id, { direction: "to-headquarters", kind: "report", payload: cloneRecord(data, "Report data") });
+    }
+
+    function advanceCommunication(sourceId, position, deltaMs) {
+      const id = String(sourceId || ""), queue = transferQueues.get(id);
+      if (!queue?.length) return { active: false, connected: isInRange(position), progress: 0 };
+      if (!isInRange(position)) return { active: true, connected: false, direction: queue[0].direction,
+        kind: queue[0].kind, progress: queue[0].elapsedMs / queue[0].durationMs };
+      const transfer = queue[0];
+      transfer.elapsedMs = Math.min(transfer.durationMs, transfer.elapsedMs + Math.max(0, Number(deltaMs) || 0));
+      const progress = transfer.elapsedMs / transfer.durationMs;
+      if (progress < 1) return { active: true, connected: true, direction: transfer.direction, kind: transfer.kind, progress };
+      queue.shift(); if (!queue.length) transferQueues.delete(id);
+      if (transfer.kind === "report") {
+        const source = sources.get(id);
+        if (source) recordReport(source, transfer.payload);
+      } else if (transfer.kind === "task") {
+        const task = tasks.get(transfer.payload.taskId), execute = executors.get(id);
+        if (task && execute) {
+          task.state = "running"; task.startedAt = Date.now();
+          Promise.resolve().then(() => execute({ id: task.id, baseId, targetId: id, action: task.action,
+            priority: task.priority, payload: cloneRecord(task.payload, "Task payload") }))
+            .then(result => {
+              if (tasks.get(task.id) !== task) return;
+              task.state = "completed"; task.finishedAt = Date.now();
+              task.result = result == null ? null : cloneRecord(result, "Executor result");
+              onChange({ type: "task-completed", task: snapshotTask(task) });
+            }).catch(error => {
+              if (tasks.get(task.id) !== task) return;
+              task.state = "failed"; task.finishedAt = Date.now();
+              task.error = String(error?.message || error || "Executor failed").slice(0, 512);
+              onChange({ type: "task-failed", task: snapshotTask(task) });
+            });
+        }
+      }
+      onChange({ type: "communication-delivered", baseId, sourceId: id, direction: transfer.direction, kind: transfer.kind });
+      return { active: queue.length > 0, connected: true, delivered: true, progress: 1 };
+    }
+
+    function getCommunicationStatus(sourceId) {
+      const queue = transferQueues.get(String(sourceId || "")) || [], active = queue[0] || null;
+      return { baseId, radiusTiles: communicationRadiusTiles, headquartersPosition: { ...headquartersPosition },
+        queued: queue.length, direction: active?.direction || null, kind: active?.kind || null,
+        progress: active ? active.elapsedMs / active.durationMs : 0,
+        estimatedDurationMs: active?.durationMs || 0 };
+    }
+
     function registerSource(config = {}) {
       const id = String(config.id || "").trim();
       const type = String(config.type || "").trim();
@@ -83,7 +154,7 @@
       return Object.freeze({
         id,
         baseId,
-        report: data => recordReport(source, data),
+        report: data => beginReportTransfer(id, data),
         disconnect: () => unregisterSource(id)
       });
     }
@@ -94,6 +165,7 @@
       if (!source) return false;
       sources.delete(key);
       executors.delete(key);
+      transferQueues.delete(key);
       onChange({ type: "source-disconnected", source: { ...source } });
       return true;
     }
@@ -132,70 +204,21 @@
 
     function assignTask(config = {}) {
       const targetId = String(config.targetId || "").trim();
-      const action = String(config.action || "").trim();
       const execute = executors.get(targetId);
       if (!execute) throw new Error("No connected executor for target: " + targetId);
+      const action = String(config.action || "").trim();
       if (!action || action.length > 96) throw new TypeError("Task action must be a non-empty string");
       const payload = config.payload === undefined ? {} : cloneRecord(config.payload, "Task payload");
       const priority = Number.isFinite(Number(config.priority))
-        ? Math.max(0, Math.min(100, Number(config.priority)))
-        : 50;
+        ? Math.max(0, Math.min(100, Number(config.priority))) : 50;
       const id = String(config.id || (baseId + "-task-" + (++taskSequence))).trim();
       if (!id || tasks.has(id)) throw new Error("Task id is empty or already exists: " + id);
-      const task = {
-        id, targetId, action, payload, priority,
-        state: "running",
-        createdAt: Date.now(),
-        startedAt: Date.now(),
-        finishedAt: null,
-        result: null,
-        error: null
-      };
+      const task = { id, targetId, action, payload, priority, state: "queued", createdAt: Date.now(),
+        startedAt: null, finishedAt: null, result: null, error: null };
       tasks.set(id, task);
+      enqueueTransfer(targetId, { direction: "from-headquarters", kind: "task",
+        payload: { taskId: id, action, priority, payload } });
       onChange({ type: "task-assigned", task: snapshotTask(task) });
-
-      Promise.resolve().then(() => execute(Object.freeze({
-        id: task.id,
-        baseId,
-        targetId,
-        action,
-        priority,
-        payload: cloneRecord(payload, "Task payload")
-      }))).then(result => {
-        if (tasks.get(id) !== task) return;
-        task.state = "completed";
-        task.finishedAt = Date.now();
-        task.result = result === undefined || result === null
-          ? null
-          : cloneRecord(result, "Executor result");
-        const source = sources.get(targetId);
-        if (source) {
-          recordReport(source, {
-            kind: "task-result",
-            taskId: id,
-            action,
-            state: "completed",
-            result: task.result
-          });
-        }
-        onChange({ type: "task-completed", task: snapshotTask(task) });
-      }).catch(error => {
-        if (tasks.get(id) !== task) return;
-        task.state = "failed";
-        task.finishedAt = Date.now();
-        task.error = String(error?.message || error || "Executor failed").slice(0, 512);
-        const source = sources.get(targetId);
-        if (source) {
-          recordReport(source, {
-            kind: "task-result",
-            taskId: id,
-            action,
-            state: "failed",
-            error: task.error
-          });
-        }
-        onChange({ type: "task-failed", task: snapshotTask(task) });
-      });
       return snapshotTask(task);
     }
 
@@ -212,10 +235,12 @@
     function getOverview() {
       return Object.freeze({
         baseId,
+        communication: { headquartersPosition: { ...headquartersPosition }, radiusTiles: communicationRadiusTiles },
         sources: [...sources.values()].map(source => ({
           ...source,
           executorConnected: executors.has(source.id),
-          lastReportAt: latestReports.get(source.id)?.receivedAt ?? null
+          lastReportAt: latestReports.get(source.id)?.receivedAt ?? null,
+          communication: getCommunicationStatus(source.id)
         })),
         latestReports: [...latestReports.values()].map(snapshotReport),
         tasks: [...tasks.values()].map(snapshotTask)
@@ -233,6 +258,9 @@
       unregisterSource,
       registerExecutor,
       assignTask,
+      beginReportTransfer,
+      advanceCommunication,
+      getCommunicationStatus,
       getReports,
       getOverview,
       getTask,

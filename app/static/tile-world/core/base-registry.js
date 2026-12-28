@@ -47,8 +47,9 @@
     function canControl(baseId, controllerId) {
       const base = bases.get(String(baseId || ""));
       const controller = String(controllerId || "").trim();
-      return Boolean(base && controller && base.controllerId === controller &&
-        (base.controlMode === "delegated" || base.ownerId === controller));
+      if (!base || !controller) return false;
+      if (base.controllerId) return base.controllerId === controller && base.controlMode === "delegated";
+      return base.ownerId === controller && base.controlMode === "independent";
     }
 
     function unregister(id) {

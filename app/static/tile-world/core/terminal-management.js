@@ -19,7 +19,7 @@
       .knowcraft-terminal-eyebrow { margin:0 0 6px; color:#59e5ff; font:700 10px/1.4 system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
       .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
       .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-map-frame { min-height:180px; flex:1; display:grid; place-items:center; overflow:hidden; background:#000; border:1px solid #24485c; }
+      .knowcraft-terminal-map-frame { box-sizing:border-box; width:100%; height:min(56vh,560px); min-height:180px; flex:0 1 560px; display:grid; place-items:center; overflow:hidden; background:#000; border:1px solid #24485c; }
       .knowcraft-terminal-map { display:block; max-width:100%; max-height:100%; width:auto; height:auto; image-rendering:pixelated; }
       .knowcraft-terminal-empty { min-height:180px; display:grid; place-items:center; padding:20px; color:#7897a6; text-align:center; font:13px/1.5 system-ui,sans-serif; }
       .knowcraft-terminal-legend { display:flex; flex-wrap:wrap; gap:10px 18px; margin:14px 0 0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }
@@ -102,7 +102,7 @@
       }
 
       const firstMap = areas[0].mapSnapshot;
-      const center = areas[0].center || {
+      const center = areas[0].scanCell || {
         x: firstMap.origin.x + Math.floor(firstMap.width / 2),
         y: firstMap.origin.y + Math.floor(firstMap.height / 2)
       };
@@ -122,8 +122,6 @@
       const height = bottom - top + 1;
       canvas.width = width * CELL_SIZE;
       canvas.height = height * CELL_SIZE;
-      canvas.style.width = canvas.width + "px";
-      canvas.style.height = canvas.height + "px";
       const context = canvas.getContext("2d");
       context.fillStyle = COLORS[0];
       context.fillRect(0, 0, canvas.width, canvas.height);

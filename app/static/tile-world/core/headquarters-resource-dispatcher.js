@@ -291,7 +291,9 @@
       const map = buildKnowledgeSnapshot();
       const start = botTile(bot);
       const origin = getSurveyOrigin();
-      if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y)) return null;
+      const terminal = getReturnPosition();
+      if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y) ||
+          !terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) return null;
       const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
       const directions = [[0,-1],[1,0],[0,1],[-1,0]];
       const candidates = [];
@@ -309,13 +311,15 @@
           });
           if (!frontierCell) continue;
           const route = findKnownRoute(map, start, point);
-          if (!route || route.path.length < 2) continue;
+          const returnRoute = findKnownRoute(map, terminal, point);
+          if (!route || route.path.length < 2 || !returnRoute) continue;
           candidates.push({
             sectorId,
             scanCell: point,
             route: route.path.map(cell => ({ x: cell.x, y: cell.y })),
+            returnRoute: returnRoute.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
             expansion: Math.hypot(point.x - origin.x, point.y - origin.y),
-            cost: route.cost
+            cost: route.cost + returnRoute.cost
           });
         }
       }
@@ -358,7 +362,8 @@
             behaviorId: behavior.id,
             behaviorVersion: behavior.version,
             area: { sectorId: area.sectorId, scanCell: area.scanCell, radius: scanRadius },
-            route: area.route
+            route: area.route,
+            returnRoute: area.returnRoute
           }
         });
         reservedAreas.set(area.sectorId, task.id);

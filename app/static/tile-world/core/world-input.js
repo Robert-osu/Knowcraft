@@ -150,6 +150,11 @@
     }
 
     function reset(detail = {}) {
+      window.KnowcraftWorldProfiler?.event?.("player.input-reset", {
+        reason: detail?.reason || "unspecified",
+        preserveMining: Boolean(detail?.preserveMining),
+        heldKeys: Array.from(manualKeys)
+      });
       manualKeys.clear();
       onTerritoryScanEnd();
       onReset(detail);

@@ -20,6 +20,7 @@
     const runtime = runtimeApi.create({
       maxQueueSize: 8,
       onStatusChange: status => {
+        gameEvents?.publish?.("agent.status.changed", { worldId, status });
         window.dispatchEvent(new CustomEvent("knowcraft:agent-status", { detail: status }));
       },
       onTaskEvent: event => {
@@ -220,6 +221,8 @@
       const shutdown = cancel("player_input");
       gameEvents?.publish?.("agent.task.interrupted", {
         worldId,
+        reason: "player_input",
+        source: "player-input",
         taskId: Number.isInteger(taskId) ? taskId : null,
         action,
         queuedTasks,

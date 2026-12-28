@@ -1231,9 +1231,9 @@
     startMovementLoop: () => startMovementLoop()
   });
 
-  async function scanPlayerTerritory() {
+  async function scanPlayerTerritory(interruption) {
     if (territoryScanState.active || miningState.mode !== "off" || pressedKeys.size > 0 ||
-        settling || collisionReturn || !tileWorld?.map) return false;
+        scanState.held || settling || collisionReturn || !tileWorld?.map) return false;
     territoryScanState.active = true;
     territoryScanState.progress = 0;
     territoryScanState.error = null;
@@ -1242,6 +1242,10 @@
     collisionReturn = null;
     collisionBlockedDirection = null;
     try {
+      if (interruption && typeof interruption.then === "function") await interruption;
+      if (miningState.mode !== "off" || scanState.held || pressedKeys.size > 0 || settling || collisionReturn) {
+        throw new Error("Player is not stationary and available for territory scanning");
+      }
       const result = await territoryScanner.scan({
         actor: player,
         radius: 16,
@@ -1291,7 +1295,7 @@
     toggleMiningMode: () => playerActionCoordinator.requestMiningToggle(),
     onScanStart: () => playerActionCoordinator.requestScanStart(),
     onScanEnd: () => playerActionCoordinator.requestScanEnd(),
-    onTerritoryScanStart: () => { void scanPlayerTerritory(); },
+    onTerritoryScanStart: interruption => { void scanPlayerTerritory(interruption); },
     isTerritoryScanning: () => territoryScanState.active,
     getInteraction: () => {
       const tileX = Math.floor(player.x / TILE_SIZE);

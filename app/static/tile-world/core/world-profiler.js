@@ -627,7 +627,16 @@
         "Long tasks за окно: " + snapshot.longTasks,
         "Последние измерения: " + snapshot.rows.filter(row => row.calls).slice(0, 8)
           .map(row => row.name + "=" + format(row.maxMs) + "ms max/" + row.calls + "x").join(" · "));
-      return lines.join("\n");
+      const diagnosticRows = snapshot.rows.filter(row => row.calls &&
+        (row.name.startsWith("report.") || row.name.startsWith("render.command-type-total.")));
+      if (diagnosticRows.length) {
+        lines.push("", "ДИАГНОСТИКА ОБРАБОТКИ ОТЧЁТОВ И ОТРИСОВКИ");
+        for (const row of diagnosticRows) {
+          const details = row.details ? " · " + JSON.stringify(row.details).slice(0, 300) : "";
+          lines.push("• " + row.name + "=" + format(row.maxMs) + "ms max/" + row.calls + "x" + details);
+        }
+      }
+      return lines.join("\\n");
     }
 
     async function copyReport() {

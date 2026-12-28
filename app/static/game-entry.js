@@ -59,7 +59,7 @@
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-4-actor-state",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-5",
-    "/static/tile-world/core/world-input.js?v=player-input-domain-events-1",
+    "/static/tile-world/core/world-input.js?v=player-territory-scan-t-2",
     "/static/tile-world/core/world-loop.js?v=simulation-frame-subscription-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
@@ -83,7 +83,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=headquarters-shared-mining-timing-7",
+    "/static/new-world.js?v=player-territory-scan-t-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

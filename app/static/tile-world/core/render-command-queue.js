@@ -66,7 +66,7 @@
         for (const [name, count] of Object.entries(typeCounts)) {
           profiler.gauge(name + ".count", count);
           const timing = typeTimings[name];
-          profiler.record("render.command-type-total", timing.totalMs, {
+          profiler.record("render.command-type-total." + name, timing.totalMs, {
             commandType: name, commandCount: count, maxCommandMs: timing.maxMs
           });
         }

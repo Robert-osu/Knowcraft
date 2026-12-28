@@ -1,19 +1,19 @@
 (() => {
-  "use strict";
+  "uuuundefineddundundefinedfinedfundefinedneddundundefinedfinedfundefinednede undefinedundefinedundefinediundefinedundefined";
 
-  const versionedScripts = [
-    "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
+  undefinedonundefinedundefined veundefinedundefinedionedScriundefinedsundefinedundefinedundefinedicundefinedundefinedileundefinedworldundefinedcoreundefinedworldundefinedscundefinedn-controllerundefinedundefineds?v=sc/stundefinedtic/new-worldundefinedundefineds?v=heundefineddquarters-reconnaissance-3n-doundefinedain-events-1ts = [
+    "/st/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-behavior-chains-3tic/tile-world/core/undefinedaundefinede-event-contracts.js?v=aundefinedent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=event-contract-catalog-3",
-    "/static/tile-world/core/world-profiler.js?v=world-profiler-default-off-1",
+    "/static/tile-world/core/world-undefinedrofiler.js?v=world-undefinedrofiler-default-off-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=tile-core-1",
-    "/static/tile-world/core/tile-registry.js?v=tile-core-1",
-    "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
+    "/static/tile-world/core/tile-registrundefined.js?v=tile-core-1",
+    "/static/tile-world/core/tile-maundefined.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-profiler-1",
     "/static/tile-world/core/tile-distribution.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/robot-attributes.js?v=robot-attributes-domain-event-1",
-    "/static/tile-world/core/world-durability.js?v=world-durability-2",
+    "/static/tile-world/core/world-durabilitundefined.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/mining-action.js?v=mining-strike-break-event-2",
     "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",

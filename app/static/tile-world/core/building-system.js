@@ -221,7 +221,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     return canvas;
   }
 
-  function getBuildingShadowBitmap(building, mask, w, h, frame, direction) {
+  function getBuildingShadowBitmap(building, mask, w, h, frame, direction, allowBuild = true) {
     const settings = building.definition.shadow;
     const flatten = Math.max(0.05, Math.min(1, Number(settings.flatten) || 0.22));
     const blur = Math.max(0, Number(settings.blur) || 0);
@@ -241,6 +241,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       if (profiler?.enabled) profiler.gauge("render.building-shadow-cache-entries", buildingShadowBitmaps.size);
       return cached;
     }
+    if (!allowBuild) return null;
     const buildStartedAt = profiler?.enabled ? performance.now() : 0;
 
     // Bake the directional transform and blur once per sprite frame/light direction.
@@ -296,11 +297,11 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   function drawBuildingShadow(context, building, image, x, y, w, h, baseY, frame) {
     const settings = building.definition.shadow;
     if (!settings || !lighting || typeof lighting.getShadowDirection !== "function") return;
-    const mask = getShadowMask(building.definition.id, image, frame);
+    const mask = shadowMasks.get(building.definition.id + ":" + frame.sy);
     if (!mask) return;
     const direction = lighting.getShadowDirection();
     const length = w * (Number(settings.length) || 0);
-    const bitmap = getBuildingShadowBitmap(building, mask, w, h, frame, direction);
+    const bitmap = getBuildingShadowBitmap(building, mask, w, h, frame, direction, false);
     if (!bitmap) return;
     const startedAt = profiler?.enabled ? performance.now() : 0;
     context.save();
@@ -321,6 +322,36 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
   const spriteFrameMetrics = new Map();
 
+  function prepareSpriteFrameMetrics(building, image, frameIndex, frameHeight) {
+    const key = building.definition.id + ":" + frameIndex;
+    if (spriteFrameMetrics.has(key)) return spriteFrameMetrics.get(key);
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = Math.ceil(frameHeight);
+    const frameContext = canvas.getContext("2d", { willReadFrequently: true });
+    let metrics = { bottomRatio: 1 };
+    if (frameContext) {
+      frameContext.drawImage(
+        image,
+        0, frameIndex * frameHeight, image.naturalWidth, frameHeight,
+        0, 0, canvas.width, canvas.height
+      );
+      const pixels = frameContext.getImageData(0, 0, canvas.width, canvas.height).data;
+      let bottom = -1;
+      for (let row = canvas.height - 1; row >= 0 && bottom < 0; row -= 1) {
+        for (let column = 0; column < canvas.width; column += 1) {
+          if (pixels[(row * canvas.width + column) * 4 + 3] > 0) {
+            bottom = row;
+            break;
+          }
+        }
+      }
+      metrics = { bottomRatio: bottom < 0 ? 1 : (bottom + 1) / canvas.height };
+    }
+    spriteFrameMetrics.set(key, metrics);
+    return metrics;
+  }
+
   function getSpriteFrame(building, image) {
     const animation = building.definition.animation;
     const frames = Math.max(1, Math.floor(Number(animation?.frames) || 1));
@@ -329,53 +360,44 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     const frameIndex = frames === 1
       ? 0
       : Math.floor(performance.now() / frameDurationMs) % frames;
-    const frame = {
+    const metrics = frames > 1
+      ? spriteFrameMetrics.get(building.definition.id + ":" + frameIndex)
+      : null;
+    return {
       sx: 0,
       sy: frameIndex * frameHeight,
       sw: image.naturalWidth,
       sh: frameHeight,
-      bottomRatio: 1
+      bottomRatio: metrics?.bottomRatio ?? 1
     };
-
-    // Sprite-sheet frames can contain different amounts of transparent space
-    // below the artwork. Measure the visible bottom once per frame so animation
-    // changes do not make the whole building jump vertically.
-    if (frames > 1) {
-      const key = building.definition.id + ":" + frameIndex;
-      let metrics = spriteFrameMetrics.get(key);
-      if (!metrics) {
-        const canvas = document.createElement("canvas");
-        canvas.width = image.naturalWidth;
-        canvas.height = Math.ceil(frameHeight);
-        const frameContext = canvas.getContext("2d", { willReadFrequently: true });
-        if (frameContext) {
-          frameContext.drawImage(
-            image,
-            frame.sx, frame.sy, frame.sw, frame.sh,
-            0, 0, canvas.width, canvas.height
-          );
-          const pixels = frameContext.getImageData(0, 0, canvas.width, canvas.height).data;
-          let bottom = -1;
-          for (let row = canvas.height - 1; row >= 0 && bottom < 0; row -= 1) {
-            for (let column = 0; column < canvas.width; column += 1) {
-              if (pixels[(row * canvas.width + column) * 4 + 3] > 0) {
-                bottom = row;
-                break;
-              }
-            }
-          }
-          metrics = { bottomRatio: bottom < 0 ? 1 : (bottom + 1) / canvas.height };
-        } else {
-          metrics = { bottomRatio: 1 };
-        }
-        spriteFrameMetrics.set(key, metrics);
-      }
-      frame.bottomRatio = metrics.bottomRatio;
-    }
-
-    return frame;
   }
 
+  function prepareBuildingAssets(definition, image) {
+    const building = instances.find(item => item.definition.id === definition.id);
+    const frameCount = Math.max(1, Math.floor(Number(definition.animation?.frames) || 1));
+    const frameHeight = image.naturalHeight / frameCount;
+    const width = (Number(definition.visualWidth) || definition.width) * tileSize;
+    const height = width * frameHeight / image.naturalWidth;
+    const direction = lighting?.getShadowDirection?.() || null;
+
+    for (let frameIndex = 0; frameIndex < frameCount; frameIndex += 1) {
+      const frame = {
+        sx: 0,
+        sy: frameIndex * frameHeight,
+        sw: image.naturalWidth,
+        sh: frameHeight,
+        bottomRatio: 1
+      };
+      if (frameCount > 1 && building) {
+        frame.bottomRatio = prepareSpriteFrameMetrics(building, image, frameIndex, frameHeight).bottomRatio;
+      }
+      if (!definition.shadow) continue;
+      const mask = getShadowMask(definition.id, image, frame);
+      if (mask && building && direction) {
+        getBuildingShadowBitmap(building, mask, width, height, frame, direction);
+      }
+    }
+  }
   function drawBuildingSprite(context, image, building, x, y, w, h, frame) {
     const currentFrame = frame || getSpriteFrame(building, image);
     // Keep the opaque bottom edge on the building's fixed world baseline.
@@ -399,8 +421,16 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     const image = new Image();
     const imageReady = new Promise((resolve, reject) => {
       image.onload = () => {
-        onReady?.();
-        resolve(image);
+        try {
+          // Prepare every animation frame before it can enter the render path.
+          // Rendering only reads these caches; it never scans pixels or builds shadows.
+          prepareBuildingAssets(definition, image);
+          onReady?.();
+          resolve(image);
+        } catch (error) {
+          images.delete(definition.id);
+          reject(error);
+        }
       };
       image.onerror = () => {
         images.delete(definition.id);

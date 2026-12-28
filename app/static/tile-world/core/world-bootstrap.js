@@ -30,7 +30,7 @@
       reportProgress(28, "Загрузка описаний мира");
       const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
       const entityRegistry = entityModule.createWorldEntityRegistry();
-      const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-spawn-allocation-base-ownership-3");
+      const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=runtime-group-placement-1");
       const nextBuildingSystem = createBuildingSystem({
         tileSize: tileSize,
         groupPlacements: [

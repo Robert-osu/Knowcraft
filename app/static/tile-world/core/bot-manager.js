@@ -40,6 +40,7 @@
     function publish(type, bot) {
       const detail = {
         type,
+        baseId,
         bot: bot ? getBot(bot.id) : null,
         count: bots.size,
         settings: getSettings(),

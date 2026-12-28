@@ -513,7 +513,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     await Promise.all(additions.map(item => ensureBuildingImage(item.definition)));
     // Commit only after validation and all textures are ready; a failed placement
     // never leaves a partially registered base or a half-visible building group.
-    if (groupInstances.some(item => item.id === groupId) || additions.some(overlapsExisting)) {
+    if (groupInstances.some(item => item.id === groupId) || additions.some(candidate => overlapsExisting(candidate))) {
       throw new Error("Building placement changed while textures were loading: " + groupId);
     }
     groupDefinitions[groupId] = group;

@@ -217,9 +217,10 @@
             scanResult = result.scanResult;
           } else if (step === "travel_to_scan_cell") {
             area = task.payload?.area;
-            if (!area || !/^-?\d+,-?\d+$/.test(String(area.sectorId || "")) ||
-                !Number.isInteger(area.center?.x) || !Number.isInteger(area.center?.y) ||
-                area.radius !== scanRadius) throw new TypeError("Reconnaissance task contains an invalid scan square");
+            const scanCell = area?.scanCell || area?.center;
+            if (!area || !Number.isInteger(scanCell?.x) || !Number.isInteger(scanCell?.y) ||
+                area.radius !== scanRadius) throw new TypeError("Reconnaissance task contains an invalid scan cell");
+            area.scanCell = { x: scanCell.x, y: scanCell.y };
             area.behaviorId = "area_reconnaissance";
             await move(botId, area.scanCell, task.id, "travel-to-scan-cell");
           } else if (step === "scan_area") {

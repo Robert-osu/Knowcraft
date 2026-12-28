@@ -131,7 +131,12 @@
 
   function patchMessageHandler(proto, property, kind) {
     if (!proto) return;
-    const descriptor = Object.getOwnPropertyDescriptor(proto, property);
+    let owner = proto;
+    let descriptor = null;
+    while (owner && !descriptor) {
+      descriptor = Object.getOwnPropertyDescriptor(owner, property);
+      if (!descriptor) owner = Object.getPrototypeOf(owner);
+    }
     if (!descriptor?.configurable || typeof descriptor.set !== "function" || typeof descriptor.get !== "function") return;
     Object.defineProperty(proto, property, {
       configurable: descriptor.configurable,

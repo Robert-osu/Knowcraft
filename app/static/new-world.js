@@ -32,58 +32,24 @@
   const originalNextSibling = canvas.nextSibling;
   holder.insertBefore(uiCanvas, originalNextSibling);
   let uiContext = uiCanvas.getContext("2d", { alpha: true });
-  // Render surfaces are destinations only. World data, simulation and terrain
-  // chunk cache are shared; each viewport owns its compositing canvases.
-  const renderSurfaces = new WeakMap();
-  // Keep iterable references so terrain edits invalidate every viewport's
-  // composed ground buffer, not only whichever surface is active right now.
-  const renderSurfaceSet = new Set();
-  const primaryRenderSurface = {
-    canvas, context, obstacleBackCanvas, obstacleFrontCanvas,
-    obstacleBackContext, obstacleFrontContext, uiCanvas, uiContext,
-    ownsUiCanvas: false, groundLayerState: { buffer: null, bounds: null, scale: 1 }
-  };
-  renderSurfaces.set(canvas, primaryRenderSurface);
-  renderSurfaceSet.add(primaryRenderSurface);
-
-  function createRenderSurface(targetCanvas, options = {}) {
-    if (!(targetCanvas instanceof HTMLCanvasElement)) throw new TypeError("A target HTMLCanvasElement is required");
-    const cached = renderSurfaces.get(targetCanvas);
-    if (cached) return cached;
-    const backCanvas = document.createElement("canvas");
-    const frontCanvas = document.createElement("canvas");
-    const backContext = backCanvas.getContext("2d", { alpha: true });
-    const frontContext = frontCanvas.getContext("2d", { alpha: true });
-    const suppliedUiCanvas = options.uiCanvas instanceof HTMLCanvasElement ? options.uiCanvas : null;
-    const nextUiCanvas = options.uiCanvas === false ? null : suppliedUiCanvas || document.createElement("canvas");
-    const ownsUiCanvas = Boolean(nextUiCanvas && !suppliedUiCanvas);
-    const nextUiContext = nextUiCanvas?.getContext("2d", { alpha: true }) || null;
-    const parent = targetCanvas.parentElement;
-    const ownsParentPosition = Boolean(ownsUiCanvas && parent && getComputedStyle(parent).position === "static");
-    const originalParentPosition = ownsParentPosition ? parent.style.position : null;
-    if (ownsParentPosition) parent.style.position = "relative";
-    if (ownsUiCanvas) {
-      nextUiCanvas.className = "sidebar-world-ui-canvas";
-      nextUiCanvas.setAttribute("aria-hidden", "true");
-      targetCanvas.insertAdjacentElement("afterend", nextUiCanvas);
-    }
-    const surface = {
-      canvas: targetCanvas, context: targetCanvas.getContext("2d", { alpha: true }),
-      obstacleBackCanvas: backCanvas, obstacleFrontCanvas: frontCanvas,
-      obstacleBackContext: backContext, obstacleFrontContext: frontContext,
-      uiCanvas: nextUiCanvas, uiContext: nextUiContext, ownsUiCanvas,
-      parent, ownsParentPosition, originalParentPosition,
-      groundLayerState: { buffer: null, bounds: null, scale: 1 }
-    };
-    if (!surface.context || !backContext || !frontContext) {
-      if (ownsUiCanvas) nextUiCanvas?.remove();
-      throw new Error("Could not create all canvas rendering contexts");
-    }
-    renderSurfaces.set(targetCanvas, surface);
-    renderSurfaceSet.add(surface);
-    profilerUi.bindCanvas(nextUiCanvas);
-    return surface;
+  const renderSurfaceManagerApi = window.KnowcraftTileWorld?.WorldRenderSurfaceManager;
+  if (!renderSurfaceManagerApi) {
+    throw new Error("World render surface manager must load before the game renderer");
   }
+  const renderSurfaceManager = renderSurfaceManagerApi.create({
+    primaryCanvas: canvas,
+    primaryContext: context,
+    obstacleBackCanvas,
+    obstacleFrontCanvas,
+    obstacleBackContext,
+    obstacleFrontContext,
+    uiCanvas,
+    uiContext,
+    bindUiCanvas: target => profilerUi.bindCanvas(target)
+  });
+  const primaryRenderSurface = renderSurfaceManager.primary;
+  const renderSurfaceSet = renderSurfaceManager.getAll();
+  const createRenderSurface = renderSurfaceManager.createSurface;
 
   function withRenderSurface(surface, callback) {
     const previous = {
@@ -126,8 +92,7 @@
     recordRender: elapsed => performanceMonitor.recordRender(elapsed),
     releaseCanvas,
     unregisterSurface: surface => {
-      renderSurfaceSet.delete(surface);
-      renderSurfaces.delete(surface.canvas);
+      renderSurfaceManager.unregister(surface);
     }
   });
   if (!viewportRenderer) {

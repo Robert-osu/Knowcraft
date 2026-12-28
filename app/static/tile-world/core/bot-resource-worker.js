@@ -13,14 +13,14 @@
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
     const behaviorLibrary = namespace.BotBehaviorLibrary;
     const miningControllerApi = namespace.WorldMiningController;
-    const skills = namespace.WorldSkills;
-    const scanDurationSeconds = skills?.getOperationDurationSeconds("scan_territory");
-    if (!Number.isFinite(scanDurationSeconds) || scanDurationSeconds <= 0) throw new Error("World scan skill timing must load before the bot resource worker");
+    const territoryScanApi = namespace.WorldTerritoryScan;
+    if (!territoryScanApi) throw new Error("Shared territory scan executor must load before the bot resource worker");
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
     if (!manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
         typeof manager.getActor !== "function" || typeof manager.getObservation !== "function") {
       throw new Error("Bot resource worker requires bot, movement, behavior, mining and headquarters services");
     }
+    const territoryScanner = territoryScanApi.create({ subscribeFrame, startMovementLoop });
 
     function requireObservation(botId) {
       const observation = manager.getObservation(botId);
@@ -47,56 +47,21 @@
     }
 
     async function scanAtCenter(botId, area, taskId) {
-      const center = area.center;
-      const observationAtCenter = requireObservation(botId);
-      if (observationAtCenter.actor.tileX !== center.x || observationAtCenter.actor.tileY !== center.y) {
-        throw new Error("Bot must stand at the center of the assigned scan square");
-      }
-
-      let elapsedSeconds = 0;
-      let unsubscribe = null;
-      let timeoutId = 0;
-      let resolveScan;
-      let rejectScan;
-      const scanPromise = new Promise((resolve, reject) => {
-        resolveScan = resolve;
-        rejectScan = reject;
-      });
-      unsubscribe = subscribeFrame((_timestamp, deltaSeconds) => {
-        elapsedSeconds += Math.max(0, Number(deltaSeconds) || 0);
-        if (elapsedSeconds >= scanDurationSeconds) resolveScan();
-      });
-      timeoutId = window.setTimeout(() => rejectScan(new Error("Area scan timed out")), 30000);
-      startMovementLoop();
-      try {
-        await scanPromise;
-      } finally {
-        window.clearTimeout(timeoutId);
-        unsubscribe?.();
-      }
-
-      const scanSnapshot = requireObservation(botId);
-      if (scanSnapshot.actor.tileX !== center.x || scanSnapshot.actor.tileY !== center.y) {
-        throw new Error("Bot left the scan center before the scan completed");
-      }
-      const map = scanSnapshot.worldMap;
-      const expectedWidth = area.radius * 2 + 1;
-      if (map.width !== expectedWidth || map.height !== expectedWidth ||
-          map.origin?.x !== center.x - area.radius || map.origin?.y !== center.y - area.radius) {
-        throw new Error("Bot scan did not produce the requested square map");
-      }
-      return {
-        scanSnapshot,
-        scanResult: {
-          behaviorId: area.behaviorId || "area_reconnaissance",
-          status: "success",
-          sectorId: area.sectorId,
-          center: { ...center },
-          radius: area.radius,
-          observedAt: new Date().toISOString(),
-          mapRevision: map.revision ?? null
+      const actor = manager.getActor(botId);
+      if (!actor) throw new Error("Bot actor is unavailable for territory scan");
+      const result = await territoryScanner.scan({
+        actor,
+        getObservation: () => requireObservation(botId),
+        center: area.center,
+        radius: area.radius,
+        behaviorId: area.behaviorId || "area_reconnaissance",
+        sectorId: area.sectorId,
+        onProgress: progress => {
+          actor.territoryScanProgress = progress;
         }
-      };
+      });
+      actor.territoryScanProgress = 1;
+      return result;
     }
 
     async function travelToResource(botId, resource, taskId) {

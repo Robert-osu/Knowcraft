@@ -183,6 +183,7 @@
       let lastPositionKey = "";
       let stoppingTile = null;
       let suppliedRoute = context.route || null;
+      let suppliedRouteEnd = null;
       // Decode headquarters routes before using the shared movement executor.
       if (suppliedRoute && suppliedRoute.codec) {
         if (!namespace.PathCodec) throw new Error("Path codec is not loaded");
@@ -199,9 +200,7 @@
       }
       if (suppliedRoute !== null) {
         const endpoint = suppliedRoute.path[suppliedRoute.path.length - 1];
-        if (endpoint.x !== args.x || endpoint.y !== args.y) {
-          throw new Error("Transferred route endpoint does not match the assigned destination");
-        }
+        suppliedRouteEnd = { x: endpoint.x, y: endpoint.y };
       }
       const maxSegments = 512;
       const tileSize = Number(getTileSize()) || 32;
@@ -293,6 +292,23 @@
           const state = getState();
           if (!state?.ready) throw new Error("World state is not ready");
           const start = { x: (state.actor || state.player).tileX, y: (state.actor || state.player).tileY };
+          if (blindNavigation && suppliedRouteEnd &&
+              start.x === suppliedRouteEnd.x && start.y === suppliedRouteEnd.y) {
+            trace("transferred-route-completed", {
+              destination: { x: args.x, y: args.y },
+              routeEnd: suppliedRouteEnd,
+              steps: completed
+            });
+            return {
+              reached: true,
+              destination: { x: args.x, y: args.y },
+              stoppingAt: { ...suppliedRouteEnd },
+              routeCompleted: true,
+              steps: completed,
+              segments,
+              pathCost: completed
+            };
+          }
           if ((start.x === args.x && start.y === args.y)
             || (stoppingTile && start.x === stoppingTile.x && start.y === stoppingTile.y)) {
             trace("movement-destination-reached", {

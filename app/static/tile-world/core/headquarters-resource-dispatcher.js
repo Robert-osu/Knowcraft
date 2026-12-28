@@ -13,6 +13,9 @@
     const tileSize = Math.max(1, Number(options.tileSize) || 32);
     const pathfinder = namespace.AgentPathfinder;
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
+    const profiler = window.KnowcraftWorldProfiler;
+    const measureStage = (name, callback) => profiler?.measure
+      ? profiler.measure(name, callback, { baseId }) : callback();
     const behaviorLibrary = namespace.BotBehaviorLibrary;
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
     const maxKnowledgeAgeMs = Math.max(60000, Number(options.maxKnowledgeAgeMs) || 10 * 60 * 1000);
@@ -160,6 +163,10 @@
     }
 
     function ingestScanReport(report, data) {
+      return measureStage("report.scan-ingest", () => ingestScanReportImpl(report, data));
+    }
+
+    function ingestScanReportImpl(report, data) {
       const scan = data.scanResult;
       const scanCell = scan?.scanCell || scan?.center;
       if (!scan || !["reconnaissance", "area_reconnaissance"].includes(scan.behaviorId) || scan.status !== "success" ||
@@ -242,6 +249,10 @@
     }
 
     function ingestTaskResult(report, data) {
+      return measureStage("report.task-result", () => ingestTaskResultImpl(report, data));
+    }
+
+    function ingestTaskResultImpl(report, data) {
       const result = data.taskResult;
       if (!result || !result.taskId) return;
       const assignment = taskAssignments.get(result.taskId);
@@ -272,6 +283,10 @@
     }
 
     function assessReport(report) {
+      return measureStage("report.assessment", () => assessReportImpl(report));
+    }
+
+    function assessReportImpl(report) {
       const data = report?.rawData ?? report?.data;
       const assessment = {
         reportId: report?.reportId || (baseId + "-report-" + String(report?.sequence || "unknown")),
@@ -315,6 +330,10 @@
     }
 
     function ingestReport(report) {
+      return measureStage("report.dispatcher-ingest", () => ingestReportImpl(report));
+    }
+
+    function ingestReportImpl(report) {
       if (!report || typeof report !== "object") return;
       const assessment = assessReport(report);
       reportAssessments.set(assessment.reportId, assessment);

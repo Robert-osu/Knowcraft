@@ -72,7 +72,7 @@
     "/static/tile-world/core/agent-target-finder.js?v=agent-target-finder-profiler-1",
     "/static/tile-world/core/path-codec.js?v=rle-nesw-1",
     "/static/tile-world/core/agent-movement.js?v=blind-bot-route-execution-2",
-    "/static/tile-world/core/bot-movement-controller.js?v=scan-only-world-observation-2",
+    "/static/tile-world/core/bot-movement-controller.js?v=scan-only-world-observation-3",
     "/static/tile-world/core/agent-mining.js?v=break-event-completion-1",
     "/static/tile-world/core/agent-player-context.js?v=agent-player-context-2",
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-actor-events-1",

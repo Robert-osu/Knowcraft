@@ -519,7 +519,6 @@
     getTraceContext: () => miningTraceContext,
     getAgentMiner: () => agentMiner,
     recordActionTrace: event => window.KnowcraftGameActionTrace?.record(event),
-    emitObservation: observation => window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit", 1, observation),
     setPower: value => robotAttributes.set("power", value)
   });
   const startMining = miningService.startMining;

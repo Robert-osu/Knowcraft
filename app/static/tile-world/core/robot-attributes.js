@@ -5,6 +5,10 @@
 
   function create(options = {}) {
     const endpoint = options.endpoint || "/api/game/attributes";
+    const gameEvents = options.gameEvents || window.KnowcraftTileWorld.GameEvents;
+    if (!gameEvents || typeof gameEvents.on !== "function") {
+      throw new TypeError("Robot attributes require the game event bus");
+    }
     const values = new Map();
     const listeners = new Set();
     let loaded = false;
@@ -50,9 +54,14 @@
       return () => listeners.delete(listener);
     }
 
-    window.addEventListener("knowcraft:robot-attributes-updated", event => {
-      setMany(event.detail?.attributes);
+    const unsubscribeGameEvent = gameEvents.on("robot.attributes.updated", event => {
+      setMany(event.data?.attributes);
     });
+
+    function destroy() {
+      unsubscribeGameEvent();
+      listeners.clear();
+    }
 
     return Object.freeze({
       get,
@@ -61,11 +70,12 @@
       getAll,
       load,
       subscribe,
+      destroy,
       get loaded() { return loaded; }
     });
   }
 
-  const instance = create();
+  const instance = create({ gameEvents: window.KnowcraftTileWorld.GameEvents });
   const ready = instance.load();
   ready.catch(error => console.error("[2D world] Robot attributes load failed:", error));
 

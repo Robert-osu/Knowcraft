@@ -249,7 +249,16 @@
     if (!baseCoordinationCenters.has(baseId)) {
       baseCoordinationCenters.set(baseId, baseCoordinationCenterApi.create({
         baseId,
-        headquartersPosition: { x: Number(group.x), y: Number(group.y) },
+        headquartersPosition: (() => {
+          const headquarters = buildingSystem?.list?.().find(building =>
+            building.groupId === baseId && building.id === "headquarters");
+          const x = Number(headquarters?.x ?? group.x);
+          const y = Number(headquarters?.y ?? group.y);
+          return {
+            x: x + Number(headquarters?.width || 6) / 2,
+            y: y + Number(headquarters?.height || 5) / 2
+          };
+        })(),
         communicationRadiusTiles: group.communicationRadiusTiles,
         onChange: detail => window.dispatchEvent(new CustomEvent("knowcraft:base-coordination-changed", {
           detail: { baseId, ...detail }

@@ -54,6 +54,7 @@
 
       const movement = await manager.moveTo(botId, approach.goal.x, approach.goal.y, {
         baseId: communicationCenter.baseId,
+        deferNavigationReport: true,
         traceContext: { source: "headquarters-bot-task", taskId, purpose: "gather-resource" }
       });
       if (movement?.blocked) throw new Error("The route to the resource was blocked");
@@ -157,6 +158,7 @@
         try {
           const returnMovement = await manager.moveTo(botId, Math.floor(headquarters.x), Math.floor(headquarters.y), {
             baseId: communicationCenter.baseId,
+            deferNavigationReport: true,
             traceContext: { source: "headquarters-bot-task", taskId: task.id, purpose: "return-to-headquarters" }
           });
           if (returnMovement?.blocked) {

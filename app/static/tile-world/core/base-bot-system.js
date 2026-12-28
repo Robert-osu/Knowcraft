@@ -14,13 +14,22 @@
     function register(baseId, manager) {
       const id = String(baseId || "").trim();
       if (!baseRegistry.get(id)) throw new Error("Cannot attach bots to an unknown base: " + id);
-      if (!manager || typeof manager.getBot !== "function" || typeof manager.moveTo !== "function") {
+      if (!manager || manager.baseId !== id || typeof manager.getBot !== "function" || typeof manager.moveTo !== "function") {
         throw new TypeError("Base bot system requires a BotManager instance");
       }
       if (systems.has(id)) throw new Error("A bot system is already registered for base: " + id);
       systems.set(id, manager);
       if (movementFactory) manager.setMovementFactory(movementFactory);
       return getSystem(id);
+    }
+
+    function unregister(baseId, options = {}) {
+      const id = String(baseId || "");
+      const manager = systems.get(id);
+      if (!manager) return false;
+      systems.delete(id);
+      if (options.destroy !== false) manager.destroy();
+      return true;
     }
 
     function getSystem(baseId) {
@@ -85,7 +94,7 @@
       return result;
     }
 
-    return Object.freeze({ register, getSystem, listSystems, findBot, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
+    return Object.freeze({ register, unregister, getSystem, listSystems, findBot, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
   }
 
   namespace.BaseBotSystem = Object.freeze({ create });

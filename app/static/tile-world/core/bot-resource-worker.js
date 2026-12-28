@@ -13,7 +13,8 @@
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};
     const behaviorLibrary = namespace.BotBehaviorLibrary;
     const miningControllerApi = namespace.WorldMiningController;
-    const scanDurationMs = Math.max(250, Number(options.scanDurationMs) || 2000);
+    const scanDurationSeconds = namespace.WorldScanSkill?.getDurationSeconds("territory");
+    if (!Number.isFinite(scanDurationSeconds) || scanDurationSeconds <= 0) throw new Error("World scan skill timing must load before the bot resource worker");
     const scanRadius = Number.isInteger(options.scanRadius) ? Math.max(1, Math.min(64, options.scanRadius)) : 16;
     if (!manager || !communicationCenter || !subscribeFrame || !behaviorLibrary || !miningControllerApi ||
         typeof manager.getActor !== "function" || typeof manager.getObservation !== "function") {
@@ -51,7 +52,7 @@
         throw new Error("Bot must stand at the center of the assigned scan square");
       }
 
-      let elapsedMs = 0;
+      let elapsedSeconds = 0;
       let unsubscribe = null;
       let timeoutId = 0;
       let resolveScan;
@@ -61,8 +62,8 @@
         rejectScan = reject;
       });
       unsubscribe = subscribeFrame((_timestamp, deltaSeconds) => {
-        elapsedMs += Math.max(0, Number(deltaSeconds) || 0) * 1000;
-        if (elapsedMs >= scanDurationMs) resolveScan();
+        elapsedSeconds += Math.max(0, Number(deltaSeconds) || 0);
+        if (elapsedSeconds >= scanDurationSeconds) resolveScan();
       });
       timeoutId = window.setTimeout(() => rejectScan(new Error("Area scan timed out")), 30000);
       startMovementLoop();

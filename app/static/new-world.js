@@ -186,7 +186,9 @@
     })
   });
 
-  function registerHeadquarters(group) {
+  const basesWithSpawnedBots = new Set();
+
+  function registerHeadquarters(group, options = {}) {
     const baseId = String(group?.id || "").trim();
     if (!baseId || !Array.isArray(group?.members) ||
       !group.members.some(member => member.buildingId === "headquarters")) {
@@ -203,21 +205,31 @@
         metadata: { groupId: baseId, headquartersX: group.x, headquartersY: group.y }
       });
     }
-    return baseBotSystem.createForBase(baseId);
+    const manager = baseBotSystem.createForBase(baseId);
+    if (options.spawnBot !== false) spawnBaseBot({ baseId, headquartersGroupId: baseId });
+    return manager;
   }
 
   function spawnBaseBot({ baseId, headquartersGroupId }) {
+    if (basesWithSpawnedBots.has(baseId)) return null;
     const manager = baseBotSystem.getManager(baseId);
     if (!manager) return null;
     const point = spawnService.findAvailableSpawnPoint("headquarters", headquartersGroupId);
     if (!point) return null;
-    return manager.createBot({
+    const bot = manager.createBot({
       x: (point.x + 0.5) * TILE_SIZE,
       y: (point.y + 0.5) * TILE_SIZE
     });
+    basesWithSpawnedBots.add(baseId);
+    return bot;
   }
 
   window.KnowcraftRegisterHeadquarters = registerHeadquarters;
+  window.addEventListener("knowcraft:building-placed", event => {
+    const detail = event.detail || {};
+    if (detail.buildingId !== "headquarters" || !detail.group) return;
+    registerHeadquarters(detail.group);
+  });
   window.KnowcraftBaseRegistry = baseRegistry;
   window.KnowcraftBaseBotSystem = baseBotSystem;
   window.KnowcraftBots = Object.freeze({

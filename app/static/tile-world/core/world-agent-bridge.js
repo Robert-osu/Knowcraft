@@ -54,6 +54,7 @@
         const traceContext = cleanArgs.__traceContext;
         delete cleanArgs.__traceContext;
         return executeMoveTo(cleanArgs, {
+          ...(cleanArgs.route != null ? { route: { path: namespace.PathCodec.decodePath(cleanArgs.route) } } : {}),
           ...context,
           controlRevision: args.__controlRevision,
           ...(traceContext && typeof traceContext === "object" ? { traceContext } : {})
@@ -101,6 +102,7 @@
           throw new TypeError("assign_bot_move requires integer tile coordinates x and y");
         }
         return executeBotMove(actorId, { x: args.x, y: args.y }, {
+          ...(args.route != null ? { route: { path: namespace.PathCodec.decodePath(args.route) } } : {}),
           ...context,
           actorId,
           baseId: resolvedBaseId,
@@ -122,6 +124,13 @@
       mapRadius: options.mapRadius
     });
 
+
+    function normalizeRoute(route) {
+      const codec = namespace.PathCodec;
+      if (!codec) throw new Error("Path codec is not loaded");
+      const path = Array.isArray(route) ? route : codec.decodePath(route);
+      return codec.encodePath(path);
+    }
 
     const locationsStorageKey = "knowcraft-agent-locations:" + encodeURIComponent(worldId);
 
@@ -150,6 +159,7 @@
         const result = await executeMoveTo(
           { x: location.tileX, y: location.tileY },
           {
+            ...(location.route ? { route: { path: namespace.PathCodec.decodePath(location.route) } } : {}),
             ...context,
             ...(location.route ? { route: location.route } : {}),
             controlRevision: args.__controlRevision,
@@ -201,6 +211,15 @@
         }
         location.route = encoded;
       }
+      if (args.route != null) {
+        const route = normalizeRoute(args.route);
+        const path = namespace.PathCodec.decodePath(route);
+        const end = path[path.length - 1];
+        if (end.x !== location.tileX || end.y !== location.tileY) {
+          throw new Error("Маршрут должен заканчиваться в сохраняемой точке.");
+        }
+        location.route = route;
+      }
       locations[key] = location;
       try {
         localStorage.setItem(locationsStorageKey, JSON.stringify(locations));
@@ -219,6 +238,10 @@
 
     function submitTask(action, args = {}) {
       const taskArgs = { ...args };
+      if (taskArgs.route != null) {
+        const route = taskArgs.route;
+        taskArgs.route = normalizeRoute(Array.isArray(route?.path) ? route.path : route);
+      }
       if (action === "assign_bot_move") {
         const actorId = String(taskArgs.actorId || "").trim();
         const baseId = resolveBotBaseId(actorId);

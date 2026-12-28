@@ -25,6 +25,26 @@
     const prefetchQueued = new Set();
     let prefetchHandle = null;
     let cachedPixels = 0;
+    const clock = () => globalThis.performance?.now?.() ?? Date.now();
+    let lastVisibleAt = globalThis.document?.hidden ? 0 : clock();
+    globalThis.document?.addEventListener?.("visibilitychange", () => {
+      lastVisibleAt = globalThis.document.hidden ? 0 : clock();
+    });
+
+    function prefetchDiagnostics() {
+      return {
+        hidden: Boolean(globalThis.document?.hidden),
+        visibleForMs: lastVisibleAt ? Math.round(clock() - lastVisibleAt) : null,
+        queueSize: prefetchQueue.length
+      };
+    }
+
+    function recordPrefetchEvent(type, details = {}) {
+      globalThis.KnowcraftWorldProfiler?.event(type, {
+        ...prefetchDiagnostics(),
+        ...details
+      });
+    }
 
     function release(canvas) {
       if (!canvas) return;
@@ -104,20 +124,59 @@
  
     function schedulePrefetch() {
       if (prefetchHandle !== null || !prefetchQueue.length) return;
+      const scheduledAt = clock();
       const run = deadline => {
         prefetchHandle = null;
         const item = prefetchQueue.shift();
         if (item) {
           const key = item.chunkX + "," + item.chunkY + ":" + item.scale.toFixed(3);
           prefetchQueued.delete(key);
-          if (!cache.has(key)) get(item.chunkX, item.chunkY, item.scale, { prefetch: true });
+          const idleTimeRemainingMs = typeof deadline?.timeRemaining === "function"
+            ? Math.round(deadline.timeRemaining() * 10) / 10 : null;
+          const didTimeout = typeof deadline?.didTimeout === "boolean" ? deadline.didTimeout : null;
+          const details = {
+            chunkX: item.chunkX,
+            chunkY: item.chunkY,
+            scale: item.scale,
+            waitedMs: Math.round(clock() - scheduledAt),
+            idleTimeRemainingMs,
+            didTimeout,
+            cachedAlready: cache.has(key),
+            queueSizeBefore: prefetchQueue.length + 1
+          };
+          const startedAt = clock();
+          recordPrefetchEvent("ground-prefetch-start", details);
+          let error = null;
+          try {
+            if (!cache.has(key)) get(item.chunkX, item.chunkY, item.scale, { prefetch: true });
+          } catch (caught) {
+            error = caught;
+            throw caught;
+          } finally {
+            recordPrefetchEvent("ground-prefetch-complete", {
+              ...details,
+              durationMs: Math.round((clock() - startedAt) * 10) / 10,
+              queueSizeAfter: prefetchQueue.length,
+              error: error ? String(error.message || error).slice(0, 240) : null
+            });
+          }
         }
         if (prefetchQueue.length) schedulePrefetch();
       };
       if (typeof globalThis.requestIdleCallback === "function") {
         prefetchHandle = globalThis.requestIdleCallback(run, { timeout: 1200 });
+        recordPrefetchEvent("ground-prefetch-scheduled", {
+          scheduler: "requestIdleCallback",
+          timeoutMs: 1200,
+          queueSize: prefetchQueue.length
+        });
       } else {
         prefetchHandle = globalThis.setTimeout(() => run(null), 120);
+        recordPrefetchEvent("ground-prefetch-scheduled", {
+          scheduler: "setTimeout",
+          delayMs: 120,
+          queueSize: prefetchQueue.length
+        });
       }
     }
 
@@ -128,6 +187,9 @@
       if (prefetchQueue.length >= 64) return false;
       prefetchQueue.push({ chunkX, chunkY, scale });
       prefetchQueued.add(key);
+      recordPrefetchEvent("ground-prefetch-queued", {
+        chunkX, chunkY, scale, queueSize: prefetchQueue.length
+      });
       schedulePrefetch();
       return true;
     }
@@ -143,6 +205,11 @@
 
     function clear() {
       for (const key of cache.keys()) remove(key);
+      if (prefetchQueue.length) {
+        recordPrefetchEvent("ground-prefetch-queue-cleared", {
+          clearedItems: prefetchQueue.length
+        });
+      }
       prefetchQueue.length = 0;
       prefetchQueued.clear();
       if (prefetchHandle !== null) {

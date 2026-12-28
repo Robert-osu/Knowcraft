@@ -78,15 +78,6 @@
         extraDelayMs: Math.round(frameGapMs - expectedIntervalMs),
         wakeReason, hasWork: Boolean(hasWork()), paused: Boolean(isPaused()), active: Boolean(isActive())
       });
-      if (!document.hidden && effectDelta >= 0.1 &&
-          (wakeReason !== "frame-continuation" || Math.abs(frameGapMs - expectedIntervalMs) >= 100)) {
-        profiler?.event?.("world-loop.delta-anomaly", {
-          effectDeltaMs: Math.round(frameGapMs), simulationDeltaMs: Math.round(Math.min(effectDelta, 0.05) * 1000),
-          expectedIntervalMs: Math.round(expectedIntervalMs), wakeReason,
-          requestToFrameMs: Math.round(Math.max(0, timestamp - (scheduleMeta.requestedAt || timestamp))),
-          hasWork: Boolean(hasWork()), listenerCount: frameListeners.size
-        });
-      }
       if (scheduleMeta.reason && scheduleMeta.reason !== "frame-continuation") {
         profiler?.event?.("world-loop.wake", {
           reason: wakeReason,
@@ -105,9 +96,6 @@
       if (profiler?.enabled) profiler.measure("simulation.frame", () => onFrame(delta, timestamp, effectDelta));
       else onFrame(delta, timestamp, effectDelta);
       const onFrameDurationMs = performance.now() - onFrameStartedAt;
-      if (onFrameDurationMs >= 33) profiler?.event?.("world-loop.slow-frame", {
-        durationMs: Math.round(onFrameDurationMs), deltaMs: Math.round(delta * 1000), effectDeltaMs: Math.round(effectDelta * 1000)
-      });
 
       const slowListeners = [];
       for (const entry of frameListeners.values()) {
@@ -125,7 +113,7 @@
       }
 
       const totalTickDurationMs = performance.now() - tickStartedAt;
-      if (totalTickDurationMs >= 33 || onFrameDurationMs >= 16 || slowListeners.length) {
+      if (totalTickDurationMs >= 100 || onFrameDurationMs >= 100 || slowListeners.some(item => item.durationMs >= 100)) {
         profiler?.event?.("world-loop.tick-breakdown", {
           totalMs: Math.round(totalTickDurationMs * 10) / 10,
           updateWorldMs: Math.round(onFrameDurationMs * 10) / 10,
@@ -167,7 +155,7 @@
       const requestedAt = performance.now();
       const hadTimer = Boolean(timerId);
       const hadFrame = Boolean(frameId);
-      window.KnowcraftWorldProfiler?.event?.("world-loop.wake-request", {
+      if (hadTimer || !hadFrame) window.KnowcraftWorldProfiler?.event?.("world-loop.wake-request", {
         reason: String(reason || "unspecified"), cancelledIdleTimer: hadTimer,
         frameAlreadyPending: hadFrame, hasWork: Boolean(hasWork()),
         hidden: Boolean(document.hidden), paused: Boolean(isPaused()), active: Boolean(isActive())

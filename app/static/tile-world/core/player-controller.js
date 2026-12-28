@@ -78,7 +78,7 @@
         state.lastMoveDy = facingY / facingLength;
         // Facing is updated once per world frame, including blocked movement.
       }
-      onMovementLoop();
+      onMovementLoop("player-keydown");
       return true;
     }
 
@@ -119,7 +119,7 @@
         // next tile in the last input direction, even if keyup arrives before
         // the first animation frame. No obstacle geometry is expanded here.
         prepareReleaseAlignment();
-        onMovementLoop();
+        onMovementLoop("player-keyup");
       }
       return true;
     }

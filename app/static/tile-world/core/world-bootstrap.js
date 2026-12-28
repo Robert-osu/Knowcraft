@@ -181,7 +181,6 @@
       reportProgress(72, "Подготовка стартовой области");
       loadingTiming?.end(completeWorldPhase);
     }
-    }
     return Object.freeze({ initialize });
   }
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

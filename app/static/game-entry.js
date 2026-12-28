@@ -37,7 +37,7 @@
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-base-scope-1",
     "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-2",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
-    "/static/tile-world/core/bot-brain.js?v=bot-brain-autonomy-4",
+    "/static/tile-world/core/bot-brain.js?v=bot-brain-autonomy-5",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-hq-return-tile-1",
     "/static/tile-world/core/base-coordination-center.js?v=base-coordination-center-radio-1",
     "/static/tile-world/core/headquarters-resource-dispatcher.js?v=headquarters-resource-dispatcher-4",

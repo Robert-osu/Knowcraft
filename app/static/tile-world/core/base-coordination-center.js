@@ -264,6 +264,7 @@
 
     return Object.freeze({
       baseId,
+      getHeadquartersPosition: () => ({ ...headquartersPosition }),
       registerSource,
       unregisterSource,
       registerExecutor,

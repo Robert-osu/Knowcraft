@@ -39,7 +39,11 @@
       }
 
       window.addEventListener("knowcraft:assistant-semantic-analysis", event => {
-        Promise.resolve(processSemanticAnalysis(event))
+        Promise.resolve(window.KnowcraftWorldProfiler?.trackAsync
+          ? window.KnowcraftWorldProfiler.trackAsync("assistant.semantic-turn", () => processSemanticAnalysis(event), {
+            requestId: event.detail?.requestId ?? null
+          })
+          : processSemanticAnalysis(event))
           .catch(error => {
             console.error("[Knowcraft assistant] Semantic analysis handler failed:", error);
             const detail = event.detail || {};

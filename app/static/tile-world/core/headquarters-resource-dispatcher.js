@@ -42,6 +42,44 @@
         String(resource?.tile?.x ?? "") + "," + String(resource?.tile?.y ?? "");
     }
 
+    function cloneAssignment(assignment) {
+      return JSON.parse(JSON.stringify(assignment));
+    }
+
+    function registerAssignment(task, details) {
+      const assignment = {
+        taskId: task.id,
+        baseId,
+        botId: task.targetId,
+        kind: details.kind,
+        action: task.action,
+        behaviorId: details.behaviorId || null,
+        target: details.target ? JSON.parse(JSON.stringify(details.target)) : null,
+        route: Array.isArray(details.route) ? details.route.map(point => ({ x: point.x, y: point.y })) : null,
+        returnRoute: Array.isArray(details.returnRoute)
+          ? details.returnRoute.map(point => ({ x: point.x, y: point.y })) : null,
+        status: "assigned",
+        assignedAt: Date.now(),
+        startedAt: null,
+        finishedAt: null,
+        result: null,
+        error: null,
+        reportId: null,
+        reportedAt: null
+      };
+      taskAssignments.set(task.id, assignment);
+      onChange({ type: "assignment-created", baseId, assignment: cloneAssignment(assignment) });
+      return assignment;
+    }
+
+    function updateAssignment(taskId, changes) {
+      const assignment = taskAssignments.get(String(taskId || ""));
+      if (!assignment) return null;
+      Object.assign(assignment, changes);
+      onChange({ type: "assignment-updated", baseId, assignment: cloneAssignment(assignment) });
+      return assignment;
+    }
+
     function areaBounds(map) {
       if (!map?.origin || !Number.isInteger(map.width) || !Number.isInteger(map.height) ||
           map.width < 1 || map.height < 1) return null;
@@ -87,14 +125,9 @@
       return result?.found && Array.isArray(result.path) && result.path.length ? result : null;
     }
 
-    function botTile(bot) {
-      if (!bot || !Number.isFinite(Number(bot.x)) || !Number.isFinite(Number(bot.y))) return null;
-      return { x: Math.floor(Number(bot.x) / tileSize), y: Math.floor(Number(bot.y) / tileSize) };
-    }
-
-    function findResourceRoutes(bot, resource, map = buildKnowledgeSnapshot()) {
-      const start = botTile(bot);
+    function findResourceRoutes(resource, map = buildKnowledgeSnapshot()) {
       const headquarters = getHeadquartersReturnPosition();
+      const start = headquarters;
       const target = resource?.collisionTile;
       if (!map || !start || !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y) ||
           !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
@@ -142,7 +175,6 @@
       if (completedAreaTaskId && (!reportTaskId || completedAreaTaskId === reportTaskId)) {
         reservedAreas.delete(expectedSectorId);
       }
-      if (reportTaskId) taskAssignments.delete(reportTaskId);
       if (previousArea && observedAt < previousArea.observedAt) return;
       if (Date.now() - observedAt > maxKnowledgeAgeMs) return;
 
@@ -207,19 +239,24 @@
       const result = data.taskResult;
       if (!result || !result.taskId) return;
       const assignment = taskAssignments.get(result.taskId);
-      if (assignment?.kind === "initial") {
-        taskAssignments.delete(result.taskId);
-      } else if (assignment?.kind === "resource") {
-        reservedResources.delete(assignment.key);
-        taskAssignments.delete(result.taskId);
-      } else if (assignment?.kind === "area") {
-        reservedAreas.delete(assignment.sectorId);
-        taskAssignments.delete(result.taskId);
+      if (assignment?.kind === "resource") reservedResources.delete(assignment.key);
+      else if (assignment?.kind === "area") reservedAreas.delete(assignment.sectorId);
+
+      const completedAt = Date.parse(result.completedAt) || Date.now();
+      if (assignment) {
+        updateAssignment(result.taskId, {
+          status: result.status === "success" && result.returnedToHeadquarters === true ? "completed" : "error",
+          finishedAt: completedAt,
+          result: JSON.parse(JSON.stringify(result)),
+          reportId: report.reportId || null,
+          reportedAt: Number(report.receivedAt) || Date.now(),
+          error: result.status === "error" ? String(result.message || "Bot reported task error").slice(0, 512) : null
+        });
       }
 
       if (!result.resource || !["success", "error"].includes(result.status)) return;
       const key = resourceKey(result.resource);
-      if (result.status === "success" && result.mined === true) {
+      if (result.targetDepleted === true || (result.status === "success" && result.mined === true)) {
         unavailableResources.add(key);
         knownResources.delete(key);
       } else {
@@ -286,10 +323,10 @@
     }
 
 
-    function nextUnscannedArea(bot, map = buildKnowledgeSnapshot()) {
-      const start = botTile(bot);
-      const origin = getSurveyOrigin();
+    function nextUnscannedArea(map = buildKnowledgeSnapshot()) {
       const headquarters = getHeadquartersReturnPosition();
+      const start = headquarters;
+      const origin = getSurveyOrigin();
       if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y) ||
           !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) return null;
       const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
@@ -343,7 +380,11 @@
             behaviorVersion: behavior.version
           }
         });
-        taskAssignments.set(task.id, { kind: "initial" });
+        registerAssignment(task, {
+          kind: "initial",
+          behaviorId: behavior.id,
+          target: { kind: "headquarters-surroundings", radius: scanRadius }
+        });
         onChange({ type: "spawn-scan-assigned", baseId, botId: bot.id, task });
         return true;
       } catch (error) {
@@ -353,7 +394,7 @@
     }
 
     function assignScout(bot, map) {
-      const area = nextUnscannedArea(bot, map);
+      const area = nextUnscannedArea(map);
       if (!area) return false;
       const behavior = behaviorLibrary.get("area_reconnaissance");
       try {
@@ -370,7 +411,13 @@
           }
         });
         reservedAreas.set(area.sectorId, task.id);
-        taskAssignments.set(task.id, { kind: "area", sectorId: area.sectorId });
+        registerAssignment(task, {
+          kind: "area",
+          behaviorId: behavior.id,
+          target: { sectorId: area.sectorId, scanCell: area.scanCell, radius: scanRadius },
+          route: area.route,
+          returnRoute: area.returnRoute
+        });
         onChange({ type: "area-scan-assigned", baseId, botId: bot.id, area, task });
         return true;
       } catch (error) {
@@ -382,7 +429,7 @@
 
     function assignResource(bot, resource, map) {
       const behavior = behaviorLibrary.get("resource_gathering");
-      const routes = findResourceRoutes(bot, resource, map);
+      const routes = findResourceRoutes(resource, map);
       if (!routes) {
         resource.retryAfter = Date.now() + 5000;
         return false;
@@ -407,7 +454,18 @@
           }
         });
         reservedResources.set(resource.key, task.id);
-        taskAssignments.set(task.id, { kind: "resource", key: resource.key });
+        registerAssignment(task, {
+          kind: "resource",
+          behaviorId: behavior.id,
+          target: {
+            type: resource.type,
+            tile: { ...resource.tile },
+            collisionTile: { ...resource.collisionTile },
+            sourceId: resource.sourceId
+          },
+          route: routes.route,
+          returnRoute: routes.returnRoute
+        });
         onChange({ type: "resource-gathering-assigned", baseId, botId: bot.id, resource, task });
         return true;
       } catch (error) {
@@ -439,7 +497,7 @@
         .filter(task => task.state === "queued" || task.state === "running")
         .map(task => task.targetId));
       const availableBots = getBots().filter(bot => {
-        if (bot?.alive === false || bot.status !== "idle" || activeTargets.has(bot.id)) return false;
+        if (!bot?.id || activeTargets.has(bot.id)) return false;
         const source = overview.sources?.find(item => item.id === bot.id);
         return Boolean(source?.executorConnected && Number(source.communication?.queued || 0) === 0);
       });
@@ -481,12 +539,17 @@
     function handle(detail = {}) {
       if (destroyed || detail.baseId !== baseId) return false;
       if (detail.type === "report-received") ingestReport(detail.report);
-      else if (detail.type === "task-failed") {
+      else if (detail.type === "task-started") {
+        updateAssignment(detail.task?.id, {
+          status: "executing",
+          startedAt: Number(detail.task?.startedAt) || Date.now()
+        });
+      } else if (detail.type === "task-completed") {
+        updateAssignment(detail.task?.id, { status: "awaiting_report" });
+      } else if (detail.type === "task-failed") {
         const task = detail.task;
         const assignment = taskAssignments.get(task?.id);
-        if (assignment?.kind === "initial") {
-          taskAssignments.delete(task.id);
-        } else if (assignment?.kind === "resource") {
+        if (assignment?.kind === "resource") {
           reservedResources.delete(assignment.key);
           const resource = knownResources.get(assignment.key);
           if (resource) resource.retryAfter = Date.now() + 15000;
@@ -494,7 +557,11 @@
           reservedAreas.delete(assignment.sectorId);
           failedAreas.set(assignment.sectorId, Date.now() + 15000);
         }
-        if (task?.id) taskAssignments.delete(task.id);
+        if (task?.id) updateAssignment(task.id, {
+          status: "error",
+          finishedAt: Number(task.finishedAt) || Date.now(),
+          error: String(task.error || "Task execution failed").slice(0, 512)
+        });
       }
       scheduleDispatch();
       return true;
@@ -518,6 +585,7 @@
           tile: { ...resource.tile }, collisionTile: { ...resource.collisionTile } })),
         reservedAreas: [...reservedAreas.entries()].map(([sectorId, taskId]) => ({ sectorId, taskId })),
         reservedResources: [...reservedResources.entries()].map(([key, taskId]) => ({ key, taskId })),
+        assignments: [...taskAssignments.values()].map(cloneAssignment),
         unavailableResources: unavailableResources.size,
         reportAssessments: [...reportAssessments.values()].map(item => ({
           ...item, issues: item.issues.slice()

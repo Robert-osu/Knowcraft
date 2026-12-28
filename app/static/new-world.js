@@ -291,7 +291,7 @@
         getCenter: () => center,
         getBots: () => manager.listBots(),
         getSurveyOrigin: () => headquartersReturnPoints.get(baseId) || null,
-        getReturnPosition: () => buildingSystem?.getInteractionPoints?.("terminal", baseId)?.[0] || null,
+        getHeadquartersReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
         tileSize: TILE_SIZE,
         scanRadius: 16,
         assignTask: config => {

@@ -492,6 +492,23 @@
     list: () => baseRegistry.list().filter(base => canComplexControlBase(base.id)),
     canControl: baseId => canComplexControlBase(baseId)
   });
+
+  window.KnowcraftHeadquartersMap = Object.freeze({
+    getStatus(baseId) {
+      const id = String(baseId || "").trim();
+      const dispatcher = headquartersDispatchers.get(id);
+      if (!dispatcher) return null;
+      const headquarters = buildingSystem?.list?.().find(item =>
+        item.groupId === id && item.id === "headquarters");
+      return {
+        ...dispatcher.getStatus(),
+        headquarters: headquarters ? {
+          x: Math.floor(headquarters.x + headquarters.width / 2),
+          y: Math.floor(headquarters.y + headquarters.height / 2)
+        } : null
+      };
+    }
+  });
   window.KnowcraftBaseBotSystem = Object.freeze({
     getSystem: getControlledSystem,
     listSystems: listControlledSystems,

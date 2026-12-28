@@ -64,7 +64,6 @@
           if (enrichedObservation.depleted) {
             gameEvents?.publish?.("mining.resource.depleted", enrichedObservation);
           }
-          emitObservation(enrichedObservation);
         }
       });
       if (typeof onComplete === "function" &&

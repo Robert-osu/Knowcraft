@@ -12,10 +12,10 @@
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const processorApi = namespace.BotProcessor;
     const brainApi = namespace.BotBrain;
-    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
-      throw new Error("Bot manager requires CharacterRegistry, BotProcessor and BotBrain");
-    }
     const communicationCenter = options.communicationCenter;
+    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi || !communicationCenter) {
+      throw new Error("Bot manager requires CharacterRegistry, BotProcessor, BotBrain and a headquarters communication channel");
+    }
 
     const settings = { Bots: { max_bots: 128 } };
     const bots = new Map();

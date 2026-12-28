@@ -100,7 +100,12 @@
       const revision = controlRevision;
       const abortController = new AbortController();
       const externalSignal = context.signal;
-      const abortFromExternal = () => abortController.abort();
+      const abortFromExternal = () => {
+        abortController.abort();
+        directionX = 0;
+        directionY = 0;
+        state.agentMovementTarget = null;
+      };
       if (externalSignal?.aborted) abortController.abort();
       else externalSignal?.addEventListener("abort", abortFromExternal, { once: true });
       activeAbortController = abortController;

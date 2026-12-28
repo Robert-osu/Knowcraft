@@ -314,7 +314,7 @@
         scanRadius: 16,
         tileSize: TILE_SIZE,
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
-        startMining: (onComplete, actor, onDiagnostic) => miningService.startMining(onComplete, actor, onDiagnostic),
+        startMining: (onComplete, actor, onDiagnostic, actorContext) => miningService.startMining(onComplete, actor, onDiagnostic, actorContext),
         subscribeFrame: listener => worldLoop.subscribeFrame(listener),
         startMovementLoop: () => startMovementLoop()
       }));

@@ -82,7 +82,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=headquarters-actor-skills-6",
+    "/static/new-world.js?v=headquarters-shared-mining-timing-7",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

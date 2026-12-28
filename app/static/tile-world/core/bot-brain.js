@@ -46,6 +46,9 @@
       if (destroyed) throw new Error("BotBrain has been destroyed");
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.worldMap) throw new Error("Bot observation is not available");
+      if (!communicationCenter.canCommunicate?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
+        throw new Error("Headquarters is outside the bot communication radius");
+      }
       return communicationCenter.beginReportTransfer(id, createReport(snapshot));
     }
 

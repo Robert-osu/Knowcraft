@@ -35,14 +35,18 @@
     function rememberBotEvent(type, d = {}) {
       const assignment = d.assignment || {};
       const task = d.task || {};
-      const botId = d.bot?.id || d.sourceId || d.id || assignment.botId || task.targetId || null;
-      const taskId = assignment.taskId || task.id || d.taskId || null;
+      const report = d.report || {};
+      const reportData = report.rawData || report.data || {};
+      const reportTask = reportData.taskResult || {};
+      const botId = d.bot?.id || d.sourceId || d.id || report.sourceId || d.assessment?.sourceId || assignment.botId || task.targetId || null;
+      const taskId = assignment.taskId || task.id || d.taskId || reportTask.taskId || null;
       let message = d.message || d.error || assignment.error || null;
       if (!message && type === "hq-task-assigned") message = "Штаб выдал задание боту: " + String(task.action || "действие не указано");
       if (!message && type === "task-started") message = "Бот начал выполнение задания";
       if (!message && type === "task-completed") message = "Исполнение задания завершено";
       if (!message && type === "task-failed") message = task.error || "Ошибка выполнения задания";
-      if (!message && type === "report-received") message = "Штаб получил отчёт от бота";
+      if (!message && type === "report-received") message = report.sourceType === "bot" && report.receivedAtPosition
+        ? "Бот доставил отчёт в Терминал" : "Штаб получил отчёт";
       if (!message && type === "report-quality-assessed") {
         message = "Проверка отчёта: " + String(d.assessment?.status || "не определено");
       }
@@ -53,12 +57,13 @@
         baseId: d.baseId || null,
         botId,
         taskId,
-        action: assignment.action || task.action || null,
-        status: assignment.status || task.state || null,
+        action: assignment.action || task.action || reportTask.action || null,
+        status: assignment.status || task.state || reportTask.status || null,
         target: assignment.target || null,
         routeLength: Array.isArray(assignment.route) ? assignment.route.length : null,
         returnRouteLength: Array.isArray(assignment.returnRoute) ? assignment.returnRoute.length : null,
-        reportId: d.report?.reportId || assignment.reportId || null,
+        reportId: report.reportId || assignment.reportId || null,
+        reportPosition: report.receivedAtPosition || reportTask.finalPosition || null,
         message: String(message).slice(0, 240)
       });
       if (botHistory.length > 200) botHistory.shift();

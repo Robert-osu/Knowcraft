@@ -25,6 +25,21 @@
     let activeTab = "performance";
     let botSource = () => [];
     const botHistory = [];
+    const botStatusLabels = {
+      returning_to_headquarters: "возвращается в Штаб",
+      returned_to_headquarters: "прибыл в Штаб",
+      return_failed: "не смог вернуться в Штаб"
+    };
+    const botStatusLabel = status => botStatusLabels[status] || status || "—";
+    const botReturnSummary = bot => {
+      const result = bot.lastTaskResult?.result;
+      if (!result) return "";
+      if (result.returnedToHeadquarters) {
+        const point = result.returnPosition;
+        return " · возврат: прибыл в Штаб" + (point ? " (" + point.x + "," + point.y + ")" : "");
+      }
+      return "";
+    };
     const botProgress = new Map();
     function rememberBotEvent(type, d = {}) {
       botHistory.push({ at: new Date().toISOString(), type, baseId: d.baseId || null,
@@ -460,15 +475,15 @@
           tabBar() + '<div class="kw-prof-summary">Ботов: ' + data.bots.length + ' · возможных зависаний: ' + data.bots.filter(b => b.suspect).length + '</div>' +
           data.bots.map(b => '<div style="padding:6px;border-bottom:1px solid #28505a">' +
             escapeHtml(b.name + " · " + b.id + " · база " + b.baseId) + '<br>' +
-            escapeHtml("Состояние: " + b.status + " · позиция: " + Math.round(b.x) + "," + Math.round(b.y) +
+            escapeHtml("Состояние: " + botStatusLabel(b.status) + " · позиция: " + Math.round(b.x) + "," + Math.round(b.y) +
               " · движение: " + (b.moving ? "да" : "нет") + " · без изменений: " + (b.unchangedMs / 1000).toFixed(1) + " с") +
             '<br>' + escapeHtml("Задача: " + (b.activeTask?.action || "—") +
               " · связь: " + (b.communication?.connected ? "есть" : "нет") +
-              " · последний результат: " + (b.lastTaskResult?.status || "—") +
+              " · последний результат: " + (b.lastTaskResult?.status || "—") + botReturnSummary(b) +
               (b.lastTaskResult?.error ? " · " + b.lastTaskResult.error : "")) +
             (b.suspect ? ' <b style="color:#ffb454">Возможное зависание</b>' : '') + '</div>').join("") +
           '<div class="kw-prof-summary">Последние события</div>' +
-          data.history.slice().reverse().map(e => '<div>' + escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + e.message) + '</div>').join("") +
+          data.history.slice().reverse().map(e => '<div>' + escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + (e.type === "state" ? botStatusLabel(e.message) : e.message)) + '</div>').join("") +
           actions();
         bindPanel(); return;
       }

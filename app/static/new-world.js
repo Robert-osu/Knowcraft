@@ -922,7 +922,7 @@
     getState: () => worldAgent.getState(),
     getVisibleResources: () => resourceQuery.getVisibleResourcesSnapshot(),
     getControlRevision: () => worldAgent.getControlRevision(),
-    getPlayer: () => player,
+    getActor: () => player,
     getTileSize: () => TILE_SIZE,
     findPath: (map, start, goal) => agentPathfinder.findPath(map, start, goal),
     setDirection: (dx, dy) => {

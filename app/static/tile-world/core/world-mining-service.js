@@ -55,6 +55,8 @@
           onDiagnostic?.(diagnostic);
         },
         onObservation: observation => {
+          // Bot mining is world simulation, not a player achievement action.
+          if (miningActor !== getPlayer()) return;
           const enrichedObservation = {
             ...observation,
             worldSessionId: options.worldSessionId || window.KnowcraftWorldSessionId || null,

@@ -59,7 +59,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=building-spawn-allocation-1",
+    "/static/new-world.js?v=world-modular-runtime-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

@@ -82,7 +82,20 @@
         : intervalMs);
     }
 
+    let hiddenAt = 0;
     function handleVisibilityChange() {
+      const profiler = window.KnowcraftWorldProfiler;
+      const timestamp = performance.now();
+      if (document.hidden) {
+        hiddenAt = timestamp;
+        profiler?.count("visibility.hidden");
+      } else {
+        const awayMs = hiddenAt ? timestamp - hiddenAt : 0;
+        profiler?.count("visibility.returned");
+        profiler?.record("visibility.away-duration", awayMs, { awayMs: Math.round(awayMs) });
+        profiler?.gauge("visibility.last-away-ms", awayMs);
+        hiddenAt = 0;
+      }
       cancelScheduledTick();
       previousFrameTime = 0;
       scheduleTick();

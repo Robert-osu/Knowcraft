@@ -787,6 +787,7 @@
     const playerTileX = Math.floor(player.x / TILE_SIZE);
     const playerTileY = Math.floor(player.y / TILE_SIZE);
     const interactionPrompt = buildingSystem?.getInteractionAt(playerTileX, playerTileY) || null;
+    const profilerInteraction = profilerUi.getInteractionState();
     worldHudRenderer.render(uiContext, width, height, {
       ...performanceMonitor.getSnapshot(),
       interactionPrompt,
@@ -799,8 +800,8 @@
       miningInterval: MINING_INTERVAL,
       nextMiningAt: miningState.nextMiningAt,
       profilerEnabled: Boolean(window.KnowcraftWorldProfiler?.enabled),
-      profilerCopyHovered,
-      profilerCopyPressed
+      profilerCopyHovered: profilerInteraction.hovered,
+      profilerCopyPressed: profilerInteraction.pressed
     });
   }
 

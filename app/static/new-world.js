@@ -301,6 +301,7 @@
         getBots: () => manager.listBots().map(bot => ({ id: bot.id })),
         getSurveyOrigin: () => headquartersReturnPoints.get(baseId) || null,
         getHeadquartersReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
+        getDispatchOrigin: () => getTerminalReportPosition(baseId),
         tileSize: TILE_SIZE,
         scanRadius: 16,
         assignTask: config => {

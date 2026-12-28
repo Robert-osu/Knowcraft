@@ -75,6 +75,10 @@
       delete characterPatch.depthOffset;
       delete characterPatch.renderOrder;
       delete characterPatch.character;
+      delete characterPatch.kind;
+      delete characterPatch.actorType;
+      delete characterPatch.role;
+      delete characterPatch.name;
       delete characterPatch.baseId;
       delete characterPatch.ownerId;
       delete characterPatch.controllerId;

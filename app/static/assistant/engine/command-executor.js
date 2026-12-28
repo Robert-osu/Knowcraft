@@ -21,6 +21,7 @@
     const respond = typeof options.respond === "function" ? options.respond : () => {};
     const updateDiagnostic = typeof options.updateDiagnostic === "function" ? options.updateDiagnostic : () => {};
     const onInterrupted = typeof options.onInterrupted === "function" ? options.onInterrupted : () => {};
+    const gameEvents = browserWindow.KnowcraftTileWorld?.GameEvents || null;
     let activeTaskId = null, activeTaskAction = null, activeTaskTypes = null;
     let activeTaskRequest = null, activeTaskIsCurrentRequest = null, activeTaskAwaitingResult = false;
     let activeTaskGoalPlanId = null;
@@ -40,8 +41,18 @@
       // already be tracking a different task when the old shutdown settles.
       clearActiveTask();
       traceGameAction("cancel-requested", { reason, taskId: trackedTaskId, activeTaskId: task?.taskId || task?.id || null, queuedTasks: Number(status.queuedTasks) || 0 });
-      const shutdown = gameAgent.cancel();
+      const shutdown = gameAgent.cancel(reason);
       if (hadTask) {
+        gameEvents?.publish?.("agent.task.interrupted", {
+          worldId: "assistant-command",
+          reason,
+          source: "assistant-command",
+          taskId: task?.taskId || task?.id || trackedTaskId || null,
+          action: task?.action || activeTaskAction || null,
+          queuedTasks: Number(status.queuedTasks) || 0,
+          input: {}
+        });
+        // Compatibility for integrations not yet migrated to GameEvents.
         window.dispatchEvent(new CustomEvent("knowcraft:agent-interrupted", {
           detail: {
             reason,
@@ -462,7 +473,7 @@
     }
 
     function handleStatus(event) {
-      const status = event.detail || {};
+      const status = event?.data?.status || event?.detail || {};
       if (activeTaskId == null) return;
       if (status.lastResult?.taskId === activeTaskId) {
         const result = status.lastResult;
@@ -492,23 +503,23 @@
       }
     }
     function handleInterrupted(event) {
-      const detail = event?.detail || {};
+      const detail = event?.data || event?.detail || {};
       const interruptedAction = activeTaskAction;
       const interruptedTaskId = activeTaskId;
       if (activeTaskId != null) clearActiveTask();
       onInterrupted({
         ...detail,
         action: detail.action || interruptedAction || null,
-        task_id: detail.task_id || interruptedTaskId || null
+        task_id: detail.taskId || detail.task_id || interruptedTaskId || null
       });
     }
-    window.addEventListener("knowcraft:agent-status", handleStatus);
-    window.addEventListener("knowcraft:agent-interrupted", handleInterrupted);
+    const unsubscribeStatus = gameEvents?.on?.("agent.status.changed", handleStatus) || (() => {});
+    const unsubscribeInterrupted = gameEvents?.on?.("agent.task.interrupted", handleInterrupted) || (() => {});
     return Object.freeze({
       execute, cancel, hasActiveTask: () => activeTaskId != null,
       destroy() {
-        window.removeEventListener("knowcraft:agent-status", handleStatus);
-        window.removeEventListener("knowcraft:agent-interrupted", handleInterrupted);
+        unsubscribeStatus();
+        unsubscribeInterrupted();
         clearActiveTask();
       }
     });

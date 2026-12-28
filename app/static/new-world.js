@@ -503,56 +503,25 @@
 
   let miningTraceContext = {};
   let agentMiner = null;
-  function startMining(onComplete) {
-    const hitMineable = miningAction.strike({
-      player,
-      tileWorld,
-      tileIdFor,
-      durabilityState,
-      effects: miningEffects,
-      onObstacleChanged: () => { obstacleSceneRevision += 1; },
-      invalidateGroundChunk,
-      damagePerHit: robotAttributes.get("power") ?? 1,
-      onComplete,
-      onDiagnostic: diagnostic => {
-        window.KnowcraftGameActionTrace?.record({
-          source: "mining-action",
-          ...miningTraceContext,
-          ...diagnostic,
-          timestamp: new Date().toISOString()
-        });
-        if (diagnostic.stage === "strike-resolved") {
-          agentMiner?.notifyStrikeResolved(diagnostic, miningTraceContext);
-        }
-      },
-      onObservation: observation => {
-        window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit", 1, {
-          ...observation,
-          worldSessionId: WORLD_SESSION_ID,
-          eventId: globalThis.crypto?.randomUUID?.()
-            || ("event-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)),
-          observedAt: new Date().toISOString()
-        });
-      }
-    });
-    if (typeof onComplete === "function" &&
-        !miningEffects.some(effect => effect.onComplete === onComplete)) {
-      // A strike with no valid facing direction creates no visual effect.
-      // Do not leave the mining controller waiting for a completion that cannot arrive.
-      onComplete();
-    }
-    if (hitMineable) {
-      fetch("/api/game/skills/rock_destruction/award", { method: "POST" })
-        .then(response => {
-          if (!response.ok) throw new Error("Не удалось начислить опыт навыка");
-          return response.json();
-        })
-        .then(data => {
-          robotAttributes.set("power", data.power);
-        })
-        .catch(error => console.error("[2D world] Skill XP award failed:", error));
-    }
-  }
+  const miningServiceApi = window.KnowcraftTileWorld?.WorldMiningService;
+  if (!miningServiceApi) throw new Error("World mining service module must load before the game renderer");
+  const miningService = miningServiceApi.create({
+    miningAction,
+    getPlayer: () => player,
+    getTileWorld: () => tileWorld,
+    tileIdFor,
+    durabilityState,
+    effects: miningEffects,
+    onObstacleChanged: () => { obstacleSceneRevision += 1; },
+    invalidateGroundChunk,
+    getDamagePerHit: () => robotAttributes.get("power") ?? 1,
+    getTraceContext: () => miningTraceContext,
+    getAgentMiner: () => agentMiner,
+    recordActionTrace: event => window.KnowcraftGameActionTrace?.record(event),
+    emitObservation: observation => window.KnowcraftTileWorld?.GameEvents?.emit("rock_hit", 1, observation),
+    setPower: value => robotAttributes.set("power", value)
+  });
+  const startMining = miningService.startMining;
 
 
   function drawDurabilityBars(width, height) {

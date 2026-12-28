@@ -32,6 +32,7 @@
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
     "/static/tile-world/core/world-hud.js?v=world-hud-7-profile-hidden",
+    "/static/tile-world/core/world-profiler-ui.js?v=world-profiler-ui-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-3-restored-baseline",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-5",
     "/static/tile-world/core/world-input.js?v=world-input-12-restored-baseline",

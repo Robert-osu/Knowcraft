@@ -32,22 +32,6 @@
       completed: "завершено",
       error: "ошибка"
     };
-    const botStatusLabels = {
-      returning_to_headquarters: "возвращается в Штаб",
-      returned_to_headquarters: "прибыл в Штаб",
-      return_failed: "не смог вернуться в Штаб"
-    };
-    const botStatusLabel = status => botStatusLabels[status] || status || "—";
-    const botReturnSummary = bot => {
-      const result = bot.lastTaskResult?.result;
-      if (!result) return "";
-      if (result.returnedToHeadquarters) {
-        const point = result.returnPosition;
-        return " · возврат: прибыл в Штаб" + (point ? " (" + point.x + "," + point.y + ")" : "");
-      }
-      return "";
-    };
-    const botProgress = new Map();
     function rememberBotEvent(type, d = {}) {
       botHistory.push({ at: new Date().toISOString(), type, baseId: d.baseId || null,
         botId: d.bot?.id || d.sourceId || d.id || null,

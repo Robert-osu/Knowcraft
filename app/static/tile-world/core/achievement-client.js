@@ -46,12 +46,11 @@
   const gameEvents = window.KnowcraftTileWorld?.GameEvents;
   if (!gameEvents) throw new Error("GameEvents must be loaded before AchievementClient");
 
-  gameEvents.on("rock_hit", detail => {
-    queue = queue.then(() => send({ event: detail.event, amount: detail.amount }))
-      .catch(error => console.error("[Knowcraft achievements]", error));
-  });
-
   gameEvents.on("mining.hit.observed", detail => {
+    // Keep the achievement API's established event key while using the
+    // typed mining event as the single source of truth.
+    queue = queue.then(() => send({ event: "rock_hit", amount: detail.amount }))
+      .catch(error => console.error("[Knowcraft achievements]", error));
     observationQueue = observationQueue.then(() => sendObservation(detail.data))
       .catch(error => console.error("[Knowcraft game observations]", error));
   });

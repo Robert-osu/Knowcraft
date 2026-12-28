@@ -26,7 +26,7 @@
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
     "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
-    "/static/tile-world/core/world-skills-dialog.js?v=world-skills-dialog-catalog-2",
+    "/static/tile-world/core/world-skills-dialog.js?v=world-skills-dialog-catalog-3",
     "/static/tile-world/core/world-achievements-dialog.js?v=world-achievements-dialog-1",
     "/static/tile-world/core/world-assistant-widget.js?v=world-assistant-widget-1",
     "/static/tile-world/core/world-game-action-buttons.js?v=world-game-action-buttons-1",

@@ -41,6 +41,7 @@
       const detail = {
         type,
         baseId,
+        sourceId: bot?.id || null,
         bot: bot ? getBot(bot.id) : null,
         count: bots.size,
         settings: getSettings(),

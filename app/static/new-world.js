@@ -1199,10 +1199,14 @@
     else miningController.update(Date.now());
     const frameMovement = movementIntent.resolve();
 
-    const expiredEffects = worldEffectsRuntime.update(delta, effectDelta);
-    const movement = playerController.advance({
-      ...frameMovement, delta
-    });
+    const expiredEffects = profiler?.enabled
+      ? profiler.measure("simulation.world-effects-update", () => worldEffectsRuntime.update(delta, effectDelta))
+      : worldEffectsRuntime.update(delta, effectDelta);
+    const movement = profiler?.enabled
+      ? profiler.measure("simulation.player-movement", () => playerController.advance({
+          ...frameMovement, delta
+        }))
+      : playerController.advance({ ...frameMovement, delta });
     const botMovementStartedAt = performance.now();
     const botsMoved = baseBotSystem.updateMovement(delta);
     if (profiler?.enabled) {
@@ -1218,18 +1222,27 @@
       // repaint canvases or schedule UI animation frames for an unseen world.
       return;
     }
+    const redrawWorld = reason => {
+      if (profiler?.enabled) {
+        profiler.measure("simulation.world-redraw", resize, {
+          reason,
+          botsMoved: Boolean(botsMoved),
+          playerMoved: Boolean(movement.moved || movement.facingChanged)
+        });
+      } else resize();
+    };
     if (movement.moved || movement.facingChanged || botsMoved) {
-      resize();
+      redrawWorld("actor-movement");
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || spawnEffect || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.
-      resize();
+      redrawWorld("world-effects");
     } else if (miningState.mode !== "off") {
       // Progress-only UI frames update the transparent overlay without repainting the world.
       resizeUI();
     } else if (buildingSystem.hasAnimation?.()) {
       // Idle animated buildings still need an explicit world redraw at the
       // throttled world-loop cadence; keeping the loop alive alone is not enough.
-      resize();
+      redrawWorld("building-animation");
     }
   }
 

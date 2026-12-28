@@ -312,7 +312,6 @@
         communicationCenter: center,
         getReturnPosition: () => buildingSystem?.getInteractionPoints?.("terminal", baseId)?.[0] || null,
         scanRadius: 16,
-        scanDurationMs: 2000,
         tileSize: TILE_SIZE,
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),
         startMining: (onComplete, actor, onDiagnostic) => miningService.startMining(onComplete, actor, onDiagnostic),

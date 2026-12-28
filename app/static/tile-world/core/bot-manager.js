@@ -11,9 +11,11 @@
     if (!/^[a-z0-9][a-z0-9_-]{1,63}$/.test(baseId)) throw new TypeError("Bot manager requires a valid baseId");
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const processorApi = namespace.BotProcessor;
-    if (!registry || typeof registry.register !== "function" || !processorApi) {
-      throw new Error("Bot manager requires CharacterRegistry and BotProcessor");
+    const brainApi = namespace.BotBrain;
+    if (!registry || typeof registry.register !== "function" || !processorApi || !brainApi) {
+      throw new Error("Bot manager requires CharacterRegistry, BotProcessor and BotBrain");
     }
+    const onBotReport = typeof options.onBotReport === "function" ? options.onBotReport : () => {};
 
     const settings = { Bots: { max_bots: 128 } };
     const bots = new Map();
@@ -160,9 +162,17 @@
           castShadow: true
         }
       });
-      const entry = { id, name, character, record, movementController: null };
+      const entry = { id, name, character, record, movementController: null, brain: null };
       bots.set(id, entry);
       attachMovement(entry);
+      entry.brain = brainApi.create({
+        id,
+        baseId,
+        getObservation: () => entry.movementController?.getObservation?.() || { ready: false },
+        onReport: report => onBotReport(report)
+      });
+      processor.register(id, timing => entry.brain?.update(timing));
+      processor.activate(id);
       publish("created", entry);
       return getBot(id);
     }
@@ -172,6 +182,7 @@
       const entry = bots.get(key);
       if (!entry) return false;
       processor.unregister(key);
+      entry.brain?.destroy();
       entry.movementController?.destroy();
       registry.remove(key);
       bots.delete(key);
@@ -218,6 +229,7 @@
       if (destroyed) return;
       for (const [id, entry] of bots) {
         processor.unregister(id);
+        entry.brain?.destroy();
         entry.movementController?.destroy();
         registry.remove(id);
         bots.delete(id);

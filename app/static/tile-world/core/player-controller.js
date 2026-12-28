@@ -5,6 +5,7 @@
 
   function create(options = {}) {
     const state = options.state;
+    const getActor = () => state?.actor || state?.player || null;
     const tileSize = Number(options.tileSize) || 32;
     const getMoveSpeed = typeof options.getMoveSpeed === "function"
       ? options.getMoveSpeed : () => options.moveSpeed ?? 150;
@@ -12,7 +13,7 @@
     const onMovementLoop = typeof options.onMovementLoop === "function" ? options.onMovementLoop : () => {};
     const onResize = typeof options.onResize === "function" ? options.onResize : () => {};
     const emitTrail = typeof options.emitTrail === "function" ? options.emitTrail : () => {};
-    if (!state) throw new TypeError("Player controller requires a mutable state object");
+    if (!state || !getActor()) throw new TypeError("Character controller requires a mutable actor state object");
 
     function isPositionWalkable(x, y) {
       const navigation = state.tileWorld?.navigation;
@@ -44,8 +45,8 @@
     }
 
     function prepareActionAlignment() {
-      const centerX = Math.floor(state.player.x / tileSize) * tileSize + tileSize / 2;
-      const centerY = Math.floor(state.player.y / tileSize) * tileSize + tileSize / 2;
+      const centerX = Math.floor(getActor().x / tileSize) * tileSize + tileSize / 2;
+      const centerY = Math.floor(getActor().y / tileSize) * tileSize + tileSize / 2;
       const navigation = state.tileWorld?.navigation;
       if (navigation && !isPositionWalkable(centerX, centerY)) return false;
 
@@ -53,10 +54,10 @@
       // facing: the robot may look north, south, east or west while centering.
       state.settleTargetX = centerX;
       state.settleTargetY = centerY;
-      state.settling = Math.hypot(centerX - state.player.x, centerY - state.player.y) > 0.75;
+      state.settling = Math.hypot(centerX - getActor().x, centerY - getActor().y) > 0.75;
       if (!state.settling) {
-        state.player.x = centerX;
-        state.player.y = centerY;
+        getActor().x = centerX;
+        getActor().y = centerY;
       }
       return state.settling;
     }
@@ -89,22 +90,22 @@
         return Math.round(tilePosition) * tileSize + tileSize / 2;
       };
 
-      let targetX = centerFor(state.player.x, state.lastMoveDx);
-      let targetY = centerFor(state.player.y, state.lastMoveDy);
+      let targetX = centerFor(getActor().x, state.lastMoveDx);
+      let targetY = centerFor(getActor().y, state.lastMoveDy);
       const targetTileX = Math.floor(targetX / tileSize);
       const targetTileY = Math.floor(targetY / tileSize);
       const navigation = state.tileWorld?.navigation;
       if (navigation && !isPositionWalkable(targetX, targetY)) {
-        targetX = state.player.x;
-        targetY = state.player.y;
+        targetX = getActor().x;
+        targetY = getActor().y;
       }
 
       state.settleTargetX = targetX;
       state.settleTargetY = targetY;
-      state.settling = Math.hypot(targetX - state.player.x, targetY - state.player.y) > 0.75;
+      state.settling = Math.hypot(targetX - getActor().x, targetY - getActor().y) > 0.75;
       if (!state.settling) {
-        state.player.x = targetX;
-        state.player.y = targetY;
+        getActor().x = targetX;
+        getActor().y = targetY;
       }
     }
 
@@ -132,8 +133,8 @@
         dy /= length;
         if (hasMovementInput) {
           const angle = Math.atan2(-dx, dy);
-          facingChanged = state.player.facingAngle !== angle;
-          state.player.facingAngle = angle;
+          facingChanged = getActor().facingAngle !== angle;
+          getActor().facingAngle = angle;
         }
         const configuredSpeed = Number(getMoveSpeed());
         const moveSpeed = Number.isFinite(configuredSpeed) && configuredSpeed > 0 ? configuredSpeed : 150;
@@ -142,15 +143,15 @@
           : moveSpeed * delta;
         const target = state.agentMovementTarget;
         if (target && hasMovementInput) {
-          const remainingX = target.x - state.player.x;
-          const remainingY = target.y - state.player.y;
+          const remainingX = target.x - getActor().x;
+          const remainingY = target.y - getActor().y;
           const remaining = Math.hypot(remainingX, remainingY);
           const directionDot = remaining > 0.001
             ? (dx * remainingX + dy * remainingY) / remaining : 1;
           if (directionDot > 0.999) travel = Math.min(travel, remaining);
         }
-        const startX = state.player.x;
-        const startY = state.player.y;
+        const startX = getActor().x;
+        const startY = getActor().y;
         const requestedX = dx * travel;
         const requestedY = dy * travel;
 
@@ -194,8 +195,8 @@
             nextY = movementTarget.y;
           }
         }
-        state.player.x = nextX;
-        state.player.y = nextY;
+        getActor().x = nextX;
+        getActor().y = nextY;
         const actualDx = nextX - startX;
         const actualDy = nextY - startY;
         const actualDistance = Math.hypot(actualDx, actualDy);
@@ -222,12 +223,14 @@
           state.collisionBlockedDirection = null;
           state.settling = false;
         } else if (state.settling && travel >= settleDistance) {
-          state.player.x = state.settleTargetX;
-          state.player.y = state.settleTargetY;
+          getActor().x = state.settleTargetX;
+          getActor().y = state.settleTargetY;
           state.settling = false;
         }
-        try { localStorage.setItem(directionStorageKey, String(state.player.facingAngle)); }
-        catch (_) { /* Storage may be unavailable. */ }
+        if (directionStorageKey) {
+          try { localStorage.setItem(directionStorageKey, String(getActor().facingAngle)); }
+          catch (_) { /* Storage may be unavailable. */ }
+        }
       }
       return { moved, facingChanged, dx, dy };
     }

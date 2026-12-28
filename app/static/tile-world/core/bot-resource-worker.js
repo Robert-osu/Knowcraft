@@ -7,7 +7,8 @@
     const manager = options.manager;
     const communicationCenter = options.communicationCenter;
     const getReturnPosition = typeof options.getReturnPosition === "function" ? options.getReturnPosition : () => null;
-remove worker map query    const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
+    // Read the target only as part of the explicit mining action, never as movement preflight.
+    const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
     const subscribeFrame = typeof options.subscribeFrame === "function" ? options.subscribeFrame : null;
     const startMovementLoop = typeof options.startMovementLoop === "function" ? options.startMovementLoop : () => {};

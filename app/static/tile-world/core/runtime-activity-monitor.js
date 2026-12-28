@@ -153,8 +153,24 @@
     });
   }
 
-  if (typeof root.Worker === "function") patchMessageHandler(root.Worker.prototype, "onmessage", "worker-message");
-  if (typeof root.MessagePort === "function") patchMessageHandler(root.MessagePort.prototype, "onmessage", "worker-message");
+  if (typeof root.Worker === "function") {
+    patchMessageHandler(root.Worker.prototype, "onmessage", "worker-message");
+    patchMessageHandler(root.Worker.prototype, "onerror", "worker-error");
+    patchMessageHandler(root.Worker.prototype, "onmessageerror", "worker-message-error");
+  }
+  if (typeof root.MessagePort === "function") {
+    patchMessageHandler(root.MessagePort.prototype, "onmessage", "message-port");
+    patchMessageHandler(root.MessagePort.prototype, "onmessageerror", "message-port-error");
+  }
+
+  if (typeof root.queueMicrotask === "function" && !root.__knowcraftActivityMicrotaskPatched) {
+    const original = root.queueMicrotask.bind(root);
+    root.queueMicrotask = callback => {
+      const source = callerSource();
+      return original(() => measure("microtask", callback?.name || "queueMicrotask", source, callback, root, []));
+    };
+    root.__knowcraftActivityMicrotaskPatched = true;
+  }
 
   if (native.requestAnimationFrame && !root.__knowcraftActivityRafPatched) {
     const original = native.requestAnimationFrame;

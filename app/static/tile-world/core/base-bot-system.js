@@ -9,6 +9,7 @@
       throw new Error("Base bot system requires BaseRegistry");
     }
     const systems = new Map();
+    let movementFactory = null;
 
     function register(baseId, manager) {
       const id = String(baseId || "").trim();
@@ -18,6 +19,7 @@
       }
       if (systems.has(id)) throw new Error("A bot system is already registered for base: " + id);
       systems.set(id, manager);
+      if (movementFactory) manager.setMovementFactory(movementFactory);
       return getSystem(id);
     }
 
@@ -53,6 +55,26 @@
       return found.manager.moveTo(actorId, x, y, context);
     }
 
+    function setMovementFactory(factory) {
+      if (typeof factory !== "function") throw new TypeError("Base bot movement factory must be a function");
+      movementFactory = factory;
+      for (const manager of systems.values()) manager.setMovementFactory(factory);
+      return true;
+    }
+
+    function updateMovement(delta) {
+      let moved = false;
+      for (const manager of systems.values()) {
+        if (manager.updateMovement(delta)) moved = true;
+      }
+      return moved;
+    }
+
+    function hasMovingMovement() {
+      for (const manager of systems.values()) if (manager.hasMovingMovement()) return true;
+      return false;
+    }
+
     function getBots(options = {}) {
       const controlledOnly = options.controlledOnly === true;
       const result = [];
@@ -63,7 +85,7 @@
       return result;
     }
 
-    return Object.freeze({ register, getSystem, listSystems, findBot, moveTo, getBots });
+    return Object.freeze({ register, getSystem, listSystems, findBot, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
   }
 
   namespace.BaseBotSystem = Object.freeze({ create });

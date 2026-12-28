@@ -75,6 +75,7 @@
         resources, obstacles,
         ...(navigationFailure ? { navigationFailure } : {}),
         ...(details.scanResult ? { scanResult: details.scanResult } : {}),
+        ...(details.scanSnapshot ? { scanSnapshot: details.scanSnapshot } : {}),
         ...(details.taskResult ? { taskResult: details.taskResult } : {}) };
     }
 

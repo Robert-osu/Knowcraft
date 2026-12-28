@@ -229,8 +229,10 @@
     })
   });
 
-  // Diagnostic observation only; includes independent bases without granting control.
-  window.KnowcraftWorldProfiler?.setBotSource?.(() => baseBotSystem.getBots());
+  // F3 reads only assignment records maintained by each headquarters.
+  window.KnowcraftWorldProfiler?.setAssignmentSource?.(() =>
+    [...headquartersDispatchers.values()].flatMap(dispatcher => dispatcher.getStatus().assignments || [])
+  );
   const basesWithSpawnedBots = new Set();
 
   function registerHeadquarters(group, options = {}) {
@@ -295,11 +297,10 @@
         tileSize: TILE_SIZE,
         scanRadius: 16,
         assignTask: config => {
-          const bot = manager.getBot(config.targetId);
-          if (!bot) throw new Error("Unknown bot for headquarters task: " + config.targetId);
+          const headquartersPosition = center.getHeadquartersPosition();
           return center.assignTask({
             ...config,
-            targetPosition: { x: Math.floor(bot.x / TILE_SIZE), y: Math.floor(bot.y / TILE_SIZE) }
+            targetPosition: headquartersPosition
           });
         },
         onChange: detail => {

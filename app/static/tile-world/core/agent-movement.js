@@ -199,7 +199,7 @@
         throw new TypeError("Transferred route must contain at least one integer tile coordinate");
       }
       if (suppliedRoute !== null) {
-        const endpoint = suppliedRoute.path[suppliedRoute.path.length - 1];
+        const endpoint = suppliedRoute.path[suppliedRoute.reverse === true ? 0 : suppliedRoute.path.length - 1];
         suppliedRouteEnd = { x: endpoint.x, y: endpoint.y };
       }
       const maxSegments = 512;
@@ -249,9 +249,10 @@
           safeStopMovement();
         }
 
-        for (let index = 1; index < route.path.length; index += 1) {
+        for (let offset = 1; offset < route.path.length; offset += 1) {
           assertActive(signal, expectedRevision);
-          const previous = route.path[index - 1];
+          const index = route.reverse === true ? route.path.length - 1 - offset : offset;
+          const previous = route.path[route.reverse === true ? index + 1 : index - 1];
           const step = route.path[index];
           const dx = step.x - previous.x;
           const dy = step.y - previous.y;
@@ -282,6 +283,7 @@
           } finally { setMovementTarget(null); }
           safeStopMovement();
           completed += 1;
+          if (typeof context.onRouteStep === "function") context.onRouteStep({ x: step.x, y: step.y });
           trace("movement-step-complete", { position: step, stepIndex: completed });
         }
       }
@@ -336,12 +338,14 @@
           const map = state.worldMap;
           let route;
           if (segments === 0 && suppliedRoute) {
-            if (suppliedRoute.path[0].x !== start.x || suppliedRoute.path[0].y !== start.y) {
+            const routeStart = suppliedRoute.path[suppliedRoute.reverse === true ? suppliedRoute.path.length - 1 : 0];
+            if (routeStart.x !== start.x || routeStart.y !== start.y) {
               throw new Error("Transferred route does not start at the bot current tile");
             }
-            route = { found: true, path: suppliedRoute.path.map(point => ({ x: point.x, y: point.y })), cost: suppliedRoute.cost ?? null };
+            route = { found: true, path: suppliedRoute.path, reverse: suppliedRoute.reverse === true, cost: suppliedRoute.cost ?? null };
             suppliedRoute = null;
-            trace("transferred-route-accepted", { steps: route.path.length - 1, endpoint: route.path[route.path.length - 1] });
+            if (typeof context.onRouteStart === "function") context.onRouteStart({ x: start.x, y: start.y });
+            trace("transferred-route-accepted", { steps: route.path.length - 1, endpoint: route.path[route.reverse ? 0 : route.path.length - 1] });
           } else {
             if (!map) {
               throw new Error("Bot has no territory scan snapshot; headquarters must provide a route or assign a scan");
@@ -404,6 +408,9 @@
             throw new Error("Navigation could not find a farther reachable waypoint");
           }
 
+          if (typeof context.onRouteStart === "function" && !route.reverse) {
+            context.onRouteStart({ x: start.x, y: start.y });
+          }
           try {
             await followRoute(route, start);
           } catch (error) {

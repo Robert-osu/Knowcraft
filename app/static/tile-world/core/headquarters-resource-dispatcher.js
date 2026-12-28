@@ -170,6 +170,10 @@
         for (let gy = -ring; gy <= ring; gy += 1) {
           for (let gx = -ring; gx <= ring; gx += 1) {
             if (Math.max(Math.abs(gx), Math.abs(gy)) !== ring) continue;
+            // The HQ does not possess a map of its own sector by default.
+            // Initial reconnaissance starts in an adjacent sector; only a bot report
+            // may add an area to the HQ knowledge map.
+            if (gx === 0 && gy === 0) continue;
             const sectorId = gx + "," + gy;
             const knownArea = knownAreas.get(sectorId);
             if ((knownArea && Date.now() - knownArea.observedAt <= maxKnowledgeAgeMs) ||

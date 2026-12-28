@@ -11,6 +11,7 @@
   function create(options = {}) {
     const onError = typeof options.onError === "function" ? options.onError : () => {};
     const callbacks = new Map();
+    const callbackSources = new Map();
     const active = new Set();
     let profileName = PROFILES[options.profile] ? options.profile : "eco";
     let maxUtilizationPercent = clamp(options.maxUtilizationPercent, 0.1, 10, 2);
@@ -84,11 +85,14 @@
         if (active.has(id) && update) {
           const updateStartedAt = performance.now();
           try {
-            update({
+            const runUpdate = () => update({
               deltaMs: limits.tickIntervalMs,
               budgetMs: limits.budgetMs,
               profile: profileName
             });
+            const monitor = window.KnowcraftRuntimeActivityMonitor;
+            if (monitor) monitor.measure("bot-update", "bot:" + id, callbackSources.get(id), runUpdate, null, [], { botId: id });
+            else runUpdate();
           } catch (error) {
             active.delete(id);
             onError({ id, error });
@@ -128,6 +132,7 @@
       if (!key || typeof update !== "function") throw new TypeError("A bot id and synchronous update callback are required");
       if (callbacks.has(key)) throw new Error("Bot processor already contains: " + key);
       callbacks.set(key, update);
+      callbackSources.set(key, window.KnowcraftRuntimeActivityMonitor?.source?.() || "BotProcessor.register");
       return () => unregister(key);
     }
 
@@ -149,6 +154,7 @@
       const key = String(id);
       active.delete(key);
       const removed = callbacks.delete(key);
+      callbackSources.delete(key);
       if (!active.size) cancelSchedule();
       return removed;
     }
@@ -186,6 +192,7 @@
       destroyed = true;
       cancelSchedule();
       callbacks.clear();
+      callbackSources.clear();
       active.clear();
     }
 

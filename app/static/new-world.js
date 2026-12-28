@@ -217,14 +217,18 @@
     if (basesWithSpawnedBots.has(baseId)) return null;
     const manager = baseBotSystem.getManager(baseId);
     if (!manager) return null;
-    const point = spawnService.findAvailableSpawnPoint("headquarters", headquartersGroupId);
-    if (!point) return null;
-    const bot = manager.createBot({
-      x: (point.x + 0.5) * TILE_SIZE,
-      y: (point.y + 0.5) * TILE_SIZE
-    });
-    basesWithSpawnedBots.add(baseId);
-    return bot;
+    const reservation = spawnService.reserveAvailableSpawnPoint("headquarters", headquartersGroupId);
+    if (!reservation) return null;
+    try {
+      const bot = manager.createBot({
+        x: (reservation.point.x + 0.5) * TILE_SIZE,
+        y: (reservation.point.y + 0.5) * TILE_SIZE
+      });
+      basesWithSpawnedBots.add(baseId);
+      return bot;
+    } finally {
+      spawnService.releaseSpawnPoint(reservation.token);
+    }
   }
 
   window.KnowcraftRegisterHeadquarters = registerHeadquarters;
@@ -638,7 +642,9 @@
   // Shared lookup for players, bots and future character types. Register a
   // character immediately after allocation so the next lookup sees occupancy.
   window.KnowcraftSpawnService = Object.freeze({
-    findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint
+    findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint,
+    reserveAvailableSpawnPoint: spawnService.reserveAvailableSpawnPoint,
+    releaseSpawnPoint: spawnService.releaseSpawnPoint
   });
 
   const worldBootstrapApi = window.KnowcraftTileWorld?.WorldBootstrap;
@@ -684,6 +690,8 @@
     getPlayerSpriteImage: () => explorerImage,
     getTileIdAt: tileIdFor,
     findAvailableSpawnPoint: spawnService.findAvailableSpawnPoint,
+    reserveAvailableSpawnPoint: spawnService.reserveAvailableSpawnPoint,
+    releaseSpawnPoint: spawnService.releaseSpawnPoint,
     onHeadquartersDiscovered: registerHeadquarters,
     spawnBaseBot,
     resetPlayerFacing: () => {

@@ -128,7 +128,7 @@
 
       const queueStatus = communicationCenter.getCommunicationStatus?.(id);
       if (state === "reporting" && Number(queueStatus?.queued || 0) === 0) {
-        setState("idle", { reportDelivered: true });
+        setState(activeTask ? "working" : "idle", { reportDelivered: true });
       }
       // Bots periodically report what they have actually observed. They do not
       // inspect the world outside their local observation snapshot.

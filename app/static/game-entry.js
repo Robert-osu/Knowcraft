@@ -34,7 +34,7 @@
     "/static/tile-world/core/character-registry.js?v=character-registry-1",
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-1",
-    "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-1",
+    "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-base-scope-1",
     "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-2",
     "/static/tile-world/core/bot-processor.js?v=bot-processor-1",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-base-scope-1",
@@ -74,7 +74,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=base-bot-system-5",
+    "/static/new-world.js?v=base-headquarters-discovery-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

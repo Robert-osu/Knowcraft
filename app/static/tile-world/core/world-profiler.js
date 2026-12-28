@@ -657,9 +657,25 @@
       return lines.join("\n");
     }
 
+    function buildRuntimeReport() {
+      const monitor = root.KnowcraftRuntimeActivityMonitor;
+      const entries = monitor?.snapshot?.(200) || [];
+      const lines = [
+        "Knowcraft — глобальная активность главного потока",
+        "Порог записи: " + (monitor?.thresholdMs ?? 8) + " ms · записей в буфере: " + (monitor?.size ?? 0),
+        "",
+        "ПОСЛЕДНИЕ ДЛИТЕЛЬНЫЕ CALLBACK (новые вверху)"
+      ];
+      if (!entries.length) lines.push("Длительных callback пока нет.");
+      for (const item of entries) lines.push(JSON.stringify(item));
+      lines.push("", "Вложенные измерения могут перекрываться; их длительности нельзя суммировать.");
+      return lines.join("\n");
+    }
+
     async function copyReport() {
       const report = activeTab === "bots" ? buildBotReport()
-        : activeTab === "stability" ? buildStabilityReport() : buildCompactReport();
+        : activeTab === "stability" ? buildStabilityReport()
+        : activeTab === "runtime" ? buildRuntimeReport() : buildCompactReport();
       try {
         const clipboard = root.navigator?.clipboard;
         if (clipboard?.writeText) {
@@ -694,6 +710,24 @@
       if (!enabled) return;
       // Observe progress even while the panel is hidden; never drive bot behavior.
       if (!panel || !panelVisible) { botSnapshot(); return; }
+      if (activeTab === "runtime") {
+        const monitor = root.KnowcraftRuntimeActivityMonitor;
+        const entries = monitor?.snapshot?.(100) || [];
+        const runtimeRows = entries.map(item =>
+          '<div style="padding:5px 2px;border-bottom:1px solid #28505a">' +
+          '<b>' + escapeHtml(item.kind + " · " + item.label) + '</b> <strong>' + format(item.durationMs) + ' ms</strong><br>' +
+          '<small>' + escapeHtml(item.source) + '</small>' +
+          (item.scheduledDelayMs !== null && item.scheduledDelayMs !== undefined
+            ? '<br><small>Задержка планирования: ' + format(item.latenessMs || 0) + ' ms · интервал: ' + format(item.scheduledDelayMs) + ' ms</small>' : '') +
+          (item.failed ? '<br><small>Ошибка: ' + escapeHtml(item.error || "unknown") + '</small>' : '') +
+          '</div>'
+        ).join("");
+        panel.innerHTML = '<div class="kw-prof-head"><b>Knowcraft · глобальная активность</b><span>Порог записи ≥' + monitor?.thresholdMs + ' ms</span></div>' +
+          tabBar() + '<div class="kw-prof-summary">Записей: ' + (monitor?.size || 0) + ' · буфер: 400 · учитываются длительные callback главного потока</div>' +
+          '<div class="kw-prof-summary">Источник берётся из стека места регистрации/планирования. Вложенные измерения перекрываются и не суммируются.</div>' +
+          (runtimeRows || '<div>Длительных callback пока нет. Оставь мониторинг включённым и воспроизведи задержку.</div>') + actions();
+        bindPanel(); return;
+      }
       if (activeTab === "stability") {
         const eventsHtml = eventHistory.filter(item => stabilityEventTypes.has(item.type)).slice().reverse().map(item =>
           '<div style="padding:5px 2px;border-bottom:1px solid #28505a"><b>' + escapeHtml(item.type) + '</b> <small>' + escapeHtml(item.at) + '</small><br><span>' + escapeHtml(JSON.stringify(item.details)) + '</span></div>'
@@ -759,6 +793,7 @@
     }
     function tabBar() {
       return '<div class="kw-prof-actions"><button type="button" data-tab="performance">Производительность</button>' +
+        '<button type="button" data-tab="runtime">Активность</button>' +
         '<button type="button" data-tab="bots">Боты</button>' +
         '<button type="button" data-tab="stability">События</button></div>';
     }
@@ -858,6 +893,7 @@
       botHistory.length = 0;
       eventHistory.length = 0;
       metrics.clear();
+      root.KnowcraftRuntimeActivityMonitor?.reset?.();
       counters.clear();
       gauges.clear();
       frameIntervals = [];

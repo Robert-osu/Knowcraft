@@ -26,7 +26,7 @@
 
     function startMining(onComplete) {
       const traceContext = getTraceContext() || {};
-      gameEvents?.publish?.("mining.strike.started", {
+      gameEvents?.publish?.("mining.strike.requested", {
         worldSessionId: options.worldSessionId || window.KnowcraftWorldSessionId || null,
         traceContext
       });

@@ -29,11 +29,13 @@
       const data = report?.data;
       if (!data || data.baseId !== baseId || data.kind !== "bot.observation") return;
       const observedAt = Date.parse(data.observedAt) || Number(report.receivedAt) || Date.now();
+      const observedKeys = new Set();
       for (const resource of Array.isArray(data.resources) ? data.resources : []) {
         if (!["rock", "crystal"].includes(resource?.type) ||
             !Number.isInteger(resource?.tile?.x) || !Number.isInteger(resource?.tile?.y) ||
             !Number.isInteger(resource?.collisionTile?.x) || !Number.isInteger(resource?.collisionTile?.y)) continue;
         const key = resourceKey(resource);
+        observedKeys.add(key);
         if (unavailableResources.has(key) || reservedResources.has(key)) continue;
         const previous = knownResources.get(key);
         if (!previous || observedAt >= previous.observedAt) {
@@ -46,6 +48,22 @@
             observedAt,
             receivedAt: Number(report.receivedAt) || Date.now()
           });
+        }
+      }
+
+      const map = data.map;
+      if (map?.origin && Number.isInteger(map.width) && Number.isInteger(map.height)) {
+        const left = map.origin.x;
+        const top = map.origin.y;
+        const right = left + map.width - 1;
+        const bottom = top + map.height - 1;
+        for (const [key, resource] of knownResources) {
+          const point = resource.collisionTile;
+          const insideObservedArea = point.x >= left && point.x <= right &&
+            point.y >= top && point.y <= bottom;
+          if (insideObservedArea && !observedKeys.has(key) && !reservedResources.has(key)) {
+            knownResources.delete(key);
+          }
         }
       }
 

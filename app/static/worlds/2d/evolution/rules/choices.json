@@ -36,5 +36,56 @@
     "allow_multiple_parents": true,
     "allow_shared_nodes": true
   },
-  "notes": "Первый выбор определяет начальную игровую форму, а не косметический вариант. Первая опция ссылается на существующего персонажа explorer.svg; вторая пока остаётся незаполненной. Выбор обязателен при создании нового прохождения, сохраняется в сохранении и не повторяется при загрузке."
+  "notes": "Первый выбор определяет начальную игровую форму, а не косметический вариант. Первая опция ссылается на существующего персонажа explorer.svg; вторая пока остаётся незаполненной. Выбор обязателен при создании нового прохождения, сохраняется в сохранении и не повторяется при загрузке.",
+  "graph": {
+    "file": "rules/graph.json",
+    "allow_multiple_parents": true,
+    "allow_shared_nodes": true,
+    "unlock_policy_default": "any_parent_completed"
+  },
+  "history": {
+    "save_state_schema": "rules/evolution-state.schema.json",
+    "event_order": "append_only",
+    "record_starting_form": true,
+    "record_every_evolution_choice": true,
+    "persist_per_save": true,
+    "replay_on_load": false,
+    "fields": [
+      "sequence",
+      "type",
+      "choice_id",
+      "stage_id",
+      "option_id",
+      "target_evolution_id",
+      "direction_id",
+      "evolution_level"
+    ]
+  },
+  "condition_language": {
+    "logical_operators": [
+      "all",
+      "any",
+      "not"
+    ],
+    "predicates": [
+      "starting_form_is",
+      "choice_selected",
+      "direction_selected",
+      "evolution_selected",
+      "evolution_level_at_least",
+      "skill_level_at_least"
+    ],
+    "unknown_predicate_result": false,
+    "missing_skill_level_default": 0
+  },
+  "runtime": {
+    "module": "evolution-engine.mjs",
+    "exports": [
+      "createEvolutionState",
+      "evaluateEvolutionCondition",
+      "getAvailableStages",
+      "recordEvolutionChoice"
+    ],
+    "integration_status": "standalone_module_not_yet_wired_to_game_ui_or_save_backend"
+  }
 }

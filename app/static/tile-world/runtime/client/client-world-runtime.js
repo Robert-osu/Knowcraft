@@ -3,7 +3,7 @@
   const root = window.KnowcraftGameRuntime || (window.KnowcraftGameRuntime = {});
   function create(options = {}) {
     if (typeof options.worldId !== "string" || !options.worldId.trim()) throw new TypeError("ClientWorldRuntime requires worldId");
-    const activity = root.ClientActivityManager.create({ initialMode: options.initialMode });
+    const activity = root.WorldActivityManager.create({ initialMode: options.initialMode });
     const systems = new Map();
     const registry = {
       register(system) {

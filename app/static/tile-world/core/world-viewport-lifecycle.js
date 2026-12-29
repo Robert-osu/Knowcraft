@@ -63,12 +63,30 @@
       gameFrame.className = "island-game-frame";
       gameFrame.dataset.gameFrame = "topdown-2d";
 
+      const mapBackground = document.createElement("img");
+      mapBackground.className = "island-map-background";
+      mapBackground.src = "/static/worlds/2d/ui/map/bg.png";
+      mapBackground.alt = "";
+      mapBackground.setAttribute("aria-hidden", "true");
+
+      const mapViewport = document.createElement("div");
+      mapViewport.className = "island-map-viewport";
+      mapViewport.setAttribute("data-map-viewport", "topdown-2d");
+
+      const mapBorder = document.createElement("img");
+      mapBorder.className = "island-map-border";
+      mapBorder.src = "/static/worlds/2d/ui/map/border.png";
+      mapBorder.alt = "";
+      mapBorder.setAttribute("aria-hidden", "true");
+
+      gameFrame.append(mapBackground, mapViewport);
       zoomCanvas = document.createElement("canvas");
       zoomCanvas.className = "island-viewport-canvas";
       zoomCanvas.setAttribute("aria-label", "Новый мир, увеличенный вид сверху");
+      mapViewport.append(zoomCanvas);
       zoomViewport = createViewport(zoomCanvas);
       onZoomViewportCreated(zoomCanvas, zoomViewport);
-      gameFrame.append(zoomCanvas, zoomViewport.uiCanvas);
+      gameFrame.append(mapBorder);
       assistantModule?.moveTo(gameFrame);
       skillsModule = namespace.WorldSkillsDialog.create({ gameFrame, gameEvents: namespace.GameEvents });
       achievementsModule = namespace.WorldAchievementsDialog.create({ gameFrame });

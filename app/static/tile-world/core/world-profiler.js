@@ -93,6 +93,9 @@
         returnRouteLength: Array.isArray(assignment.returnRoute) ? assignment.returnRoute.length : null,
         reportId: report.reportId || assignment.reportId || null,
         reportPosition: report.receivedAtPosition || reportTask.finalPosition || null,
+        details: type === "dispatch-diagnostic" ? (d.details || null) : null,
+        stage: type === "dispatch-diagnostic" ? (d.stage || null) : null,
+        reason: type === "dispatch-diagnostic" ? (d.reason || null) : null,
         message: String(message).slice(0, 240)
       });
       if (botHistory.length > 200) botHistory.shift();
@@ -105,7 +108,13 @@
     if (root.addEventListener) {
       root.addEventListener("knowcraft:headquarters-work-changed", event => {
         const d = event.detail || {};
-        if (String(d.type || "").startsWith("assignment-") || [
+        if (d.type === "dispatch-diagnostic") {
+          rememberBotEvent(d.type, {
+            ...d,
+            id: null,
+            message: d.reason || "dispatch decision"
+          });
+        } else if (String(d.type || "").startsWith("assignment-") || [
           "spawn-scan-assigned", "area-scan-assigned", "resource-gathering-assigned",
           "spawn-scan-assignment-failed", "area-scan-assignment-failed", "resource-gathering-assignment-failed"
         ].includes(d.type)) {
@@ -620,6 +629,10 @@
       ];
       if (!data.assignments.length) lines.push("Назначений пока нет.");
       for (const assignment of data.assignments) lines.push(JSON.stringify(assignment));
+      const dispatchEvents = data.history.filter(event => event.type === "dispatch-diagnostic");
+      lines.push("", "РЕШЕНИЯ ДИСПЕТЧЕРА ШТАБА");
+      if (!dispatchEvents.length) lines.push("Диагностика решений пока не записана. Оставь F3 включённой и дождись запуска диспетчеризации.");
+      for (const event of dispatchEvents) lines.push(JSON.stringify(event));
       lines.push("", "ИСТОРИЯ СОБЫТИЙ");
       if (!data.history.length) lines.push("Событий пока нет.");
       for (const event of data.history) lines.push(JSON.stringify(event));

@@ -2,10 +2,11 @@
   "use strict";
 
   function create() {
-    const { dialog, frame, canvas } = window.KnowcraftTileWorld.TerminalMapView.create();
+    const { dialog, frame, canvas, cellDetails } = window.KnowcraftTileWorld.TerminalMapView.create();
     let activeBaseId = null;
     let latestComposition = [];
     let latestPrepared = null;
+    let selectedCell = null;
     let renderRevision = 0;
 
     const mapComposer = window.KnowcraftTileWorld?.TerminalMapComposer?.create();
@@ -16,8 +17,39 @@
       frame,
       canvas,
       getMapGeometry: () => latestPrepared,
-      onLevelChange: renderMap
+      onLevelChange: renderMap,
+      onCellClick: selectMapCell
     });
+
+    function selectMapCell(clientX, clientY) {
+      const prepared = latestPrepared;
+      const rect = canvas.getBoundingClientRect();
+      if (!prepared || rect.width <= 0 || rect.height <= 0 ||
+          clientX < rect.left || clientX > rect.right ||
+          clientY < rect.top || clientY > rect.bottom) return;
+      const x = prepared.left + Math.floor((clientX - rect.left) / rect.width * prepared.width);
+      const y = prepared.top + Math.floor((clientY - rect.top) / rect.height * prepared.height);
+      const cell = prepared.cells.find(item => item.x === x && item.y === y);
+      if (!cell) {
+        selectedCell = null;
+        cellDetails.textContent = "В этой клетке нет подтверждённых данных разведки.";
+        renderMap();
+        return;
+      }
+      selectedCell = { x, y };
+      const percentage = Math.round(cell.density * 100);
+      cellDetails.textContent = [
+        "Клетка карты: " + x + ", " + y + " · масштаб " + prepared.cellSpan + "×" + prepared.cellSpan,
+        "Изображение: " + (cell.type === "crystal" ? "кристаллы" : cell.type === "rock" ? "скалы" : "земля") +
+          " · совпадение " + percentage + "%",
+        "Кристаллы: " + cell.counts.crystal,
+        "Скалы: " + cell.counts.rock,
+        "Земля: " + cell.counts.earth,
+        "Неизвестно: " + cell.unknownCount,
+        "Всего клеток в группе: " + cell.totalCells
+      ].join(" · ");
+      renderMap();
+    }
 
     function renderMap() {
       const currentRenderRevision = ++renderRevision;
@@ -32,7 +64,7 @@
 
       if (prepared.centerCell.x >= prepared.left && prepared.centerCell.x <= prepared.right &&
           prepared.centerCell.y >= prepared.top && prepared.centerCell.y <= prepared.bottom) {
-        mapRenderer.render(prepared, currentRenderRevision, revision => revision === renderRevision);
+        mapRenderer.render(prepared, currentRenderRevision, revision => revision === renderRevision, selectedCell);
       }
       canvas.hidden = false;
       return prepared;
@@ -50,6 +82,8 @@
     function openDialog(baseId) {
       activeBaseId = String(baseId || "starting_base");
       mapController.reset();
+      selectedCell = null;
+      cellDetails.textContent = "Нажмите на клетку карты, чтобы увидеть состав.";
       renderMap();
       if (window.AppModalManager) window.AppModalManager.open(dialog);
       else {

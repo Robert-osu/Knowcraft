@@ -4,18 +4,18 @@
   function create({ canvas, markerAssets }) {
     const CELL_SIZE = 64;
 
-    function drawCenterMarker(context, left, top, center) {
+    function drawCenterMarker(context, left, top, centerCell) {
       context.strokeStyle = "#00eaff";
       context.lineWidth = 2;
       context.strokeRect(
-        (center.x - left) * CELL_SIZE + 1,
-        (center.y - top) * CELL_SIZE + 1,
+        (centerCell.x - left) * CELL_SIZE + 1,
+        (centerCell.y - top) * CELL_SIZE + 1,
         CELL_SIZE - 2,
         CELL_SIZE - 2
       );
     }
 
-    function drawMapGuides(context, left, top, width, height) {
+    function drawMapGuides(context, left, top, width, height, cellsPerChunk) {
       const pixelWidth = width * CELL_SIZE;
       const pixelHeight = height * CELL_SIZE;
       context.save();
@@ -34,17 +34,17 @@
       }
       context.stroke();
 
-      const firstChunkX = Math.ceil(left / 16) * 16;
-      const firstChunkY = Math.ceil(top / 16) * 16;
+      const firstChunkX = Math.ceil(left / cellsPerChunk) * cellsPerChunk;
+      const firstChunkY = Math.ceil(top / cellsPerChunk) * cellsPerChunk;
       context.beginPath();
       context.strokeStyle = "rgba(89, 229, 255, 0.30)";
       context.lineWidth = 2;
-      for (let worldX = firstChunkX; worldX <= left + width; worldX += 16) {
+      for (let worldX = firstChunkX; worldX <= left + width; worldX += cellsPerChunk) {
         const px = Math.round((worldX - left) * CELL_SIZE) + 0.5;
         context.moveTo(px, 0);
         context.lineTo(px, pixelHeight);
       }
-      for (let worldY = firstChunkY; worldY <= top + height; worldY += 16) {
+      for (let worldY = firstChunkY; worldY <= top + height; worldY += cellsPerChunk) {
         const py = Math.round((worldY - top) * CELL_SIZE) + 0.5;
         context.moveTo(0, py);
         context.lineTo(pixelWidth, py);
@@ -54,38 +54,29 @@
     }
 
     function render(prepared, revision, isCurrent) {
-      const { left, top, width, height, center, composition } = prepared;
+      const { left, top, width, height, centerCell, cellSpan, cells } = prepared;
       canvas.width = width * CELL_SIZE;
       canvas.height = height * CELL_SIZE;
       const context = canvas.getContext("2d");
       context.clearRect(0, 0, canvas.width, canvas.height);
 
-      const draws = [];
-      for (const chunk of composition) {
-        for (const placement of chunk.placements || []) {
-          draws.push({
-            placement,
-            imagePromise: markerAssets.getMarkerImage(placement.resourceType, placement.size),
-            worldX: chunk.origin.x + placement.x,
-            worldY: chunk.origin.y + placement.y
-          });
-        }
-      }
-
-      Promise.all(draws.map(item => item.imagePromise)).then(images => {
+      Promise.all([
+        markerAssets.getMarkerImage("crystal", 1),
+        markerAssets.getMarkerImage("rock", 1)
+      ]).then(([crystalImage, rockImage]) => {
         if (!isCurrent(revision)) return;
         context.imageSmoothingEnabled = false;
-        for (let index = 0; index < draws.length; index += 1) {
-          const image = images[index];
+        for (const cell of cells) {
+          const image = cell.type === "crystal" ? crystalImage
+            : cell.type === "rock" ? rockImage : null;
           if (!image) continue;
-          const item = draws[index];
-          const x = (item.worldX - left) * CELL_SIZE;
-          const y = (item.worldY - top) * CELL_SIZE;
-          const size = item.placement.size * CELL_SIZE;
-          context.drawImage(image, x, y, size, size);
+          const x = (cell.x - left) * CELL_SIZE;
+          const y = (cell.y - top) * CELL_SIZE;
+          context.drawImage(image, x, y, CELL_SIZE, CELL_SIZE);
         }
-        drawMapGuides(context, left, top, width, height);
-        drawCenterMarker(context, left, top, center);
+
+        drawMapGuides(context, left, top, width, height, 16 / cellSpan);
+        drawCenterMarker(context, left, top, centerCell);
       });
     }
 

@@ -39,6 +39,9 @@
       ? Math.max(32, Math.min(4096, options.maxReportAssessments)) : 512;
     let dispatchQueued = false;
     let destroyed = false;
+    // Do not repeatedly issue the same bootstrap survey after it has failed.
+    // A code/world reload clears this guard so a corrected implementation can retry.
+    let initialScoutFailure = null;
     const acceptanceTimeoutMs = Math.max(5000, Number(options.acceptanceTimeoutMs) || 30000);
     const reportingTimeoutMs = Math.max(10000, Number(options.reportingTimeoutMs) || 45000);
     const lifecycleCheckIntervalMs = Math.max(250, Number(options.lifecycleCheckIntervalMs) || 1000);
@@ -142,6 +145,13 @@
       } else if (assignment.kind === "area") {
         releaseAssignmentReservation(assignment);
         failedAreas.set(assignment.sectorId, failedAt + 15000);
+      } else if (assignment.kind === "initial") {
+        initialScoutFailure = {
+          taskId: assignment.taskId,
+          failedAt,
+          phase: phase || null,
+          reason: String(reason || "Initial reconnaissance failed").slice(0, 512)
+        };
       }
       assignment.lifecycle.outcome = "timed_out";
       assignment.lifecycle.failedPhase = phase || null;
@@ -757,6 +767,14 @@
       const remainingBots = [...bots.filter(bot => availableBots.some(item => item.botId === bot.id))];
       if (!knowledgeMap.hasFreshSurvey(now, maxKnowledgeAgeMs)) {
         // Initial reconnaissance is required before this HQ can dispatch mining.
+        // A failed bootstrap scan is not retried blindly: the cause must be fixed
+        // and the world reloaded before the same task can be issued again.
+        if (initialScoutFailure) {
+          emitDispatchDiagnostic("dispatch", "initial-scout-blocked-after-failure", {
+            bots: botDiagnostics, freshSurvey: false, previousFailure: initialScoutFailure
+          });
+          return;
+        }
         const assigned = remainingBots.length ? assignInitialScout(remainingBots[0]) : false;
         emitDispatchDiagnostic("dispatch", assigned ? "initial-scout-assigned" : "initial-scout-assignment-failed", {
           bots: botDiagnostics, freshSurvey: false

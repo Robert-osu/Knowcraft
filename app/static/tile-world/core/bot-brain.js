@@ -14,7 +14,7 @@
     if (!communicationCenter?.terminal ||
         typeof communicationCenter.terminal.submitReport !== "function" ||
         typeof communicationCenter.terminal.getStatus !== "function" ||
-        typeof communicationCenter.advanceCommunication !== "function") {
+        typeof communicationCenter.terminal.advance !== "function") {
       throw new Error("BotBrain requires the terminal communication interface");
     }
 
@@ -184,7 +184,7 @@
       const now = performance.now();
       const elapsedMs = Math.max(0, now - lastCommunicationUpdateAt);
       lastCommunicationUpdateAt = now;
-      communicationStatus = communicationCenter.advanceCommunication(
+      communicationStatus = communicationCenter.terminal.advance(
         id, { x: snapshot.actor.tileX, y: snapshot.actor.tileY }, elapsedMs
       );
 

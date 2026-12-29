@@ -341,15 +341,31 @@
     if (!manager) return null;
     const terminalPosition = getTerminalReportPosition(baseId);
     if (!terminalPosition) {
-      console.warn("[Headquarters] Cannot spawn a bot: terminal interaction point is unavailable:", { baseId });
+      console.warn("[Headquarters] Cannot register a bot: terminal report point is unavailable:", { baseId });
       return null;
     }
-    // BotManager's default spawn is the exact terminal interaction tile.
-    // The same tile is the origin and destination for every bot assignment.
-    const bot = manager.createBot();
+
+    // Spawn and terminal communication are separate world positions:
+    // allocate a free headquarters spawn tile, while keeping the terminal
+    // exclusively as the bot's return/report destination.
+    const reservation = spawnService.reserveAvailableSpawnPoint("headquarters", baseId);
+    if (!reservation) {
+      console.warn("[Headquarters] No free spawn tile is available for bot:", { baseId });
+      return null;
+    }
+
     headquartersReturnPoints.set(baseId, { ...terminalPosition });
-    basesWithSpawnedBots.add(baseId);
-    return bot;
+    try {
+      const bot = manager.createBot({
+        x: (reservation.point.x + 0.5) * TILE_SIZE,
+        y: (reservation.point.y + 0.5) * TILE_SIZE
+      });
+      if (!bot) return null;
+      basesWithSpawnedBots.add(baseId);
+      return bot;
+    } finally {
+      spawnService.releaseSpawnPoint(reservation.token);
+    }
   }
   window.addEventListener("knowcraft:building-placed", event => {
     const detail = event.detail || {};

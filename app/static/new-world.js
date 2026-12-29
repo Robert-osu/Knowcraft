@@ -345,12 +345,25 @@
     if (basesWithSpawnedBots.has(baseId)) return null;
     const manager = baseBotSystem.getManager(baseId);
     if (!manager) return null;
-    const spawnPoints = buildingSystem?.getSpawnPoints?.("headquarters", headquartersGroupId) || [];
-    const preferredSpawnPoint = spawnPoints.slice().sort((a, b) => a.x - b.x)[0];
-    const reservation = baseId === "starting_base" && preferredSpawnPoint
-      ? spawnService.reserveSpecificSpawnPoint(preferredSpawnPoint)
-      : spawnService.reserveAvailableSpawnPoint("headquarters", headquartersGroupId);
-    if (!reservation) return null;
+    const headquarters = buildingSystem?.list?.().find(building =>
+      building.groupId === headquartersGroupId && building.id === "headquarters");
+    const centerPoint = headquarters?.centerPoint;
+    const centerSpawnPoint = centerPoint && Number.isInteger(centerPoint.x) &&
+      Number.isInteger(centerPoint.y)
+      ? (buildingSystem?.getSpawnPoints?.("headquarters", headquartersGroupId) || [])
+        .find(point => point.x === centerPoint.x && point.y === centerPoint.y)
+      : null;
+    // The bootstrap reconnaissance scans the bot's current tile. Spawn it on
+    // the HQ operational center for every base; never silently choose another tile.
+    const reservation = centerSpawnPoint
+      ? spawnService.reserveSpecificSpawnPoint(centerSpawnPoint)
+      : null;
+    if (!reservation) {
+      console.warn("[Headquarters] Cannot spawn bootstrap scout on the operational center:", {
+        baseId, centerPoint: centerPoint || null
+      });
+      return null;
+    }
     try {
       const bot = manager.createBot({
         x: (reservation.point.x + 0.5) * TILE_SIZE,

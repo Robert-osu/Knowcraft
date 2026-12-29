@@ -39,6 +39,14 @@
       ? Math.max(32, Math.min(4096, options.maxReportAssessments)) : 512;
     let dispatchQueued = false;
     let destroyed = false;
+    const acceptanceTimeoutMs = Math.max(5000, Number(options.acceptanceTimeoutMs) || 30000);
+    const reportingTimeoutMs = Math.max(10000, Number(options.reportingTimeoutMs) || 45000);
+    const lifecycleCheckIntervalMs = Math.max(250, Number(options.lifecycleCheckIntervalMs) || 1000);
+    const movementSpeedPxPerSecond = Math.max(1, Number(options.movementSpeedPxPerSecond) || 153);
+    const worldSkills = namespace.WorldSkills;
+    const lifecycleTimer = window.setInterval(() => {
+      if (checkAssignmentDeadlines()) scheduleDispatch();
+    }, lifecycleCheckIntervalMs);
 
     function resourceKey(resource) {
       return String(resource?.type || "") + ":" +
@@ -47,6 +55,105 @@
 
     function cloneAssignment(assignment) {
       return JSON.parse(JSON.stringify(assignment));
+    }
+
+    function estimateTravelDurationMs(route) {
+      if (!Array.isArray(route) || route.length < 2) return 0;
+      return (route.length - 1) * tileSize / movementSpeedPxPerSecond * 1000;
+    }
+
+    function estimateExecutionDurationMs(details) {
+      const travelMs = estimateTravelDurationMs(details.route);
+      let workMs = 10000;
+      if (details.kind === "resource") {
+        const preparation = worldSkills?.getOperationDurationSeconds?.("mining_preparation") || 3;
+        const interval = worldSkills?.getOperationDurationSeconds?.("mining_interval") || 3;
+        workMs = (preparation + interval * 12) * 1000;
+      } else {
+        workMs = (worldSkills?.getOperationDurationSeconds?.("scan_territory") || 10) * 1000;
+      }
+      return Math.max(60000, Math.ceil((travelMs + workMs) * 1.25 + 15000));
+    }
+
+    function estimateReturnDurationMs(assignment) {
+      const travelMs = estimateTravelDurationMs(assignment.returnRoute);
+      return Math.max(30000, Math.ceil((travelMs || 60000) * 1.25 + 10000));
+    }
+
+    function startAssignmentPhase(assignment, phase, durationMs, startedAt = Date.now()) {
+      if (!assignment || !assignment.lifecycle || assignment.status === "completed" || assignment.status === "error") {
+        return false;
+      }
+      const previousPhase = assignment.lifecycle.currentPhase;
+      const previous = previousPhase ? assignment.lifecycle.phases[previousPhase] : null;
+      if (previous && previous.completedAt == null) previous.completedAt = startedAt;
+      const duration = Math.max(1000, Number(durationMs) || 1000);
+      assignment.lifecycle.currentPhase = phase;
+      assignment.lifecycle.phases[phase] = {
+        startedAt,
+        durationMs: duration,
+        deadlineAt: startedAt + duration,
+        completedAt: null,
+        overdueAt: null
+      };
+      const statusByPhase = {
+        awaiting_acceptance: "assigned",
+        execution: "executing",
+        returning: "returning",
+        reporting: "awaiting_report"
+      };
+      assignment.status = statusByPhase[phase] || assignment.status;
+      onChange({ type: "assignment-phase-changed", baseId, taskId: assignment.taskId,
+        botId: assignment.botId, phase, startedAt, deadlineAt: startedAt + duration });
+      return true;
+    }
+
+    function startReportingPhase(assignment, startedAt = Date.now()) {
+      const overview = getCenter()?.getOverview?.();
+      const source = overview?.sources?.find(item => item.id === assignment?.botId);
+      const transferMs = Number(source?.communication?.estimatedDurationMs) || 0;
+      return startAssignmentPhase(assignment, "reporting",
+        Math.max(reportingTimeoutMs, transferMs + 10000), startedAt);
+    }
+
+    function failAssignment(assignment, reason, failedAt = Date.now()) {
+      if (!assignment || assignment.status === "completed" || assignment.status === "error") return false;
+      const phase = assignment.lifecycle?.currentPhase;
+      const phaseRecord = phase ? assignment.lifecycle.phases[phase] : null;
+      if (phaseRecord && phaseRecord.overdueAt == null && failedAt >= phaseRecord.deadlineAt) {
+        phaseRecord.overdueAt = failedAt;
+      }
+      if (assignment.kind === "resource") {
+        releaseAssignmentReservation(assignment);
+        const resource = knownResources.get(assignment.key);
+        if (resource) resource.retryAfter = failedAt + 15000;
+      } else if (assignment.kind === "area") {
+        releaseAssignmentReservation(assignment);
+        failedAreas.set(assignment.sectorId, failedAt + 15000);
+      }
+      assignment.lifecycle.outcome = "timed_out";
+      assignment.lifecycle.failedPhase = phase || null;
+      assignment.lifecycle.currentPhase = null;
+      updateAssignment(assignment.taskId, {
+        status: "error",
+        finishedAt: failedAt,
+        error: String(reason || "Task lifecycle deadline expired").slice(0, 512)
+      });
+      return true;
+    }
+
+    function checkAssignmentDeadlines() {
+      const now = Date.now();
+      let changed = false;
+      for (const assignment of taskAssignments.values()) {
+        if (assignment.status === "completed" || assignment.status === "error") continue;
+        const phase = assignment.lifecycle?.currentPhase;
+        const record = phase ? assignment.lifecycle.phases[phase] : null;
+        if (!record || now < record.deadlineAt) continue;
+        changed = failAssignment(assignment,
+          "Task timed out during phase: " + phase, now) || changed;
+      }
+      return changed;
     }
 
     function registerAssignment(task, details) {
@@ -70,9 +177,21 @@
         result: null,
         error: null,
         reportId: null,
-        reportedAt: null
+        reportedAt: null,
+        lifecycle: {
+          currentPhase: null,
+          outcome: null,
+          failedPhase: null,
+          phases: {
+            awaiting_acceptance: null,
+            execution: null,
+            returning: null,
+            reporting: null
+          }
+        }
       };
       taskAssignments.set(task.id, assignment);
+      startAssignmentPhase(assignment, "awaiting_acceptance", acceptanceTimeoutMs, assignment.assignedAt);
       while (taskAssignments.size > 512) {
         const removableId = [...taskAssignments.entries()]
           .find(([, item]) => item.status === "completed" || item.status === "error")?.[0];
@@ -196,9 +315,10 @@
       const observedAt = Date.parse(scan.observedAt || data.observedAt) ||
         Number(report.receivedAt) || Date.now();
       const previousArea = knownAreas.get(expectedSectorId);
-      const reportTaskId = data.taskResult?.taskId;
-      const completedAreaTaskId = reservedAreas.get(expectedSectorId);
-      if (completedAreaTaskId && reportTaskId) {
+      const reportTaskId = String(data.taskResult?.taskId || "");
+      const areaAssignment = taskAssignments.get(reportTaskId);
+      if (areaAssignment?.kind === "area" && areaAssignment.sectorId === expectedSectorId &&
+          areaAssignment.botId === report.sourceId && data.botId === areaAssignment.botId) {
         releaseReservation(reservedAreas, expectedSectorId, reportTaskId);
       }
       if (previousArea && observedAt < previousArea.observedAt) return;
@@ -267,23 +387,38 @@
 
     function ingestTaskResultImpl(report, data) {
       const result = data.taskResult;
-      if (!result || !result.taskId) return;
-      const assignment = taskAssignments.get(result.taskId);
-      releaseAssignmentReservation(assignment);
+      const taskId = String(result?.taskId || "");
+      if (!taskId || !["success", "error"].includes(result.status)) return;
+      const assignment = taskAssignments.get(taskId);
+      if (!assignment || report.sourceId !== assignment.botId || data.botId !== assignment.botId) return;
+      if (assignment.reportId) return;
 
-      const completedAt = Date.parse(result.completedAt) || Date.now();
-      if (assignment) {
-        updateAssignment(result.taskId, {
-          status: result.status === "success" && result.returnedToTerminal === true ? "completed" : "error",
+      const completedAt = Date.parse(result.completedAt) || Number(report.receivedAt) || Date.now();
+      const alreadyTerminal = assignment.status === "completed" || assignment.status === "error";
+      if (!alreadyTerminal) {
+        releaseAssignmentReservation(assignment);
+        const succeeded = result.status === "success" && result.returnedToTerminal === true;
+        const reportingPhase = assignment.lifecycle?.phases?.reporting;
+        if (reportingPhase && reportingPhase.completedAt == null) {
+          reportingPhase.completedAt = completedAt;
+        }
+        if (assignment.lifecycle) {
+          assignment.lifecycle.currentPhase = null;
+          assignment.lifecycle.outcome = succeeded ? "completed" : "reported_error";
+        }
+        updateAssignment(taskId, {
+          status: succeeded ? "completed" : "error",
           finishedAt: completedAt,
           result: JSON.parse(JSON.stringify(result)),
           reportId: report.reportId || null,
           reportedAt: Number(report.receivedAt) || Date.now(),
-          error: result.status === "error" ? String(result.message || "Bot reported task error").slice(0, 512) : null
+          error: succeeded ? null : String(result.message || "Bot reported an unsuccessful task").slice(0, 512)
         });
+      } else if (assignment.lifecycle?.outcome !== "timed_out") {
+        return;
       }
 
-      if (!result.resource || !["success", "error"].includes(result.status)) return;
+      if (!result.resource) return;
       const key = resourceKey(result.resource);
       if (result.targetDepleted === true || (result.status === "success" && result.mined === true)) {
         unavailableResources.add(key);
@@ -580,28 +715,52 @@
       if (destroyed || detail.baseId !== baseId) return false;
       if (detail.type === "report-received") ingestReport(detail.report);
       else if (detail.type === "task-started") {
-        updateAssignment(detail.task?.id, {
-          status: "executing",
-          startedAt: Number(detail.task?.startedAt) || Date.now()
-        });
+        const task = detail.task;
+        const assignment = taskAssignments.get(String(task?.id || ""));
+        if (assignment && task.targetId === assignment.botId &&
+            assignment.status !== "completed" && assignment.status !== "error") {
+          assignment.startedAt = Number(task.startedAt) || Date.now();
+          startAssignmentPhase(assignment, "execution",
+            estimateExecutionDurationMs(assignment), assignment.startedAt);
+        }
+      } else if (detail.type === "bot-task-phase") {
+        const assignment = taskAssignments.get(String(detail.taskId || ""));
+        if (assignment && assignment.botId === detail.botId &&
+            assignment.status !== "completed" && assignment.status !== "error") {
+          const phase = String(detail.phase || "");
+          if (phase === "returning_to_headquarters" || phase === "returning_to_terminal") {
+            startAssignmentPhase(assignment, "returning", estimateReturnDurationMs(assignment));
+          } else if (phase === "reporting") {
+            startReportingPhase(assignment);
+          }
+        }
       } else if (detail.type === "task-completed") {
-        updateAssignment(detail.task?.id, { status: "awaiting_report" });
+        const task = detail.task;
+        const assignment = taskAssignments.get(String(task?.id || ""));
+        if (assignment && task.targetId === assignment.botId &&
+            assignment.status !== "completed" && assignment.status !== "error" &&
+            assignment.lifecycle?.currentPhase !== "reporting") {
+          startReportingPhase(assignment, Number(task.finishedAt) || Date.now());
+        }
       } else if (detail.type === "task-failed") {
         const task = detail.task;
-        const assignment = taskAssignments.get(task?.id);
-        if (assignment?.kind === "resource") {
-          releaseAssignmentReservation(assignment);
-          const resource = knownResources.get(assignment.key);
-          if (resource) resource.retryAfter = Date.now() + 15000;
-        } else if (assignment?.kind === "area") {
-          releaseAssignmentReservation(assignment);
-          failedAreas.set(assignment.sectorId, Date.now() + 15000);
+        const assignment = taskAssignments.get(String(task?.id || ""));
+        if (assignment && task.targetId === assignment.botId &&
+            assignment.status !== "completed" && assignment.status !== "error") {
+          const overview = getCenter()?.getOverview?.();
+          const source = overview?.sources?.find(item => item.id === assignment.botId);
+          const reportQueued = source?.communication?.kind === "report" &&
+            Number(source.communication.queued || 0) > 0;
+          if (assignment.lifecycle?.currentPhase === "reporting" || reportQueued) {
+            assignment.executionError = String(task.error || "Task executor reported an error").slice(0, 512);
+            if (assignment.lifecycle?.currentPhase !== "reporting") startReportingPhase(assignment);
+          } else {
+            assignment.finishedAt = Number(task.finishedAt) || Date.now();
+            failAssignment(assignment, String(task.error || "Task execution failed").slice(0, 512),
+              assignment.finishedAt);
+            if (assignment.lifecycle) assignment.lifecycle.outcome = "reported_error";
+          }
         }
-        if (task?.id) updateAssignment(task.id, {
-          status: "error",
-          finishedAt: Number(task.finishedAt) || Date.now(),
-          error: String(task.error || "Task execution failed").slice(0, 512)
-        });
       }
       scheduleDispatch();
       return true;
@@ -644,6 +803,7 @@
       getAssignments,
       destroy() {
         destroyed = true;
+        window.clearInterval(lifecycleTimer);
         knowledgeMap.clear();
         reservedAreas.clear();
         reservedResources.clear();

@@ -9,6 +9,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       src: "/static/worlds/2d/headquarters/Isometric Sci-Fi Command Base-Photoroom.png",
       width: 6,
       height: 5,
+      // Integer local tile coordinate used as the building's canonical marker point.
+      centerPoint: { x: 3, y: 2 },
       visualWidth: 8,
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
@@ -43,6 +45,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // The logical footprint is 4x4, while the artwork remains 3x3.
       width: 4,
       height: 4,
+      // Integer local tile coordinate used as the building's canonical marker point.
+      centerPoint: { x: 2, y: 2 },
       visualWidth: 3,
       // Keep the 3x3 artwork at its previous world position inside the larger footprint.
       visualOffsetX: 19 / 60,
@@ -162,6 +166,15 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (!Number.isInteger(placement.x) || !Number.isInteger(placement.y)) {
       throw new TypeError("Building placement coordinates must be integer tile coordinates");
     }
+    const centerPoint = definition.centerPoint || {
+      x: Math.floor(width / 2),
+      y: Math.floor(height / 2)
+    };
+    if (!Number.isInteger(centerPoint.x) || !Number.isInteger(centerPoint.y) ||
+        centerPoint.x < 0 || centerPoint.y < 0 ||
+        centerPoint.x >= width || centerPoint.y >= height) {
+      throw new TypeError("Building centerPoint must reference an integer tile inside the building footprint: " + placement.id);
+    }
     const spawnPoints = definition.spawnPoints || [];
     if (!Array.isArray(spawnPoints) || spawnPoints.some(point =>
       !Number.isInteger(point?.x) || !Number.isInteger(point?.y) ||
@@ -180,6 +193,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }
     return Object.freeze({
       definition, x: placement.x, y: placement.y,
+      centerPoint: Object.freeze({ x: centerPoint.x, y: centerPoint.y }),
       groupId: placement.groupId || null,
       groupAnchor: placement.groupAnchor || null,
       offset: placement.offset ? Object.freeze({ ...placement.offset }) : null
@@ -911,6 +925,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       y: b.y,
       width: b.definition.width,
       height: b.definition.height,
+      centerPoint: {
+        x: b.x + b.centerPoint.x,
+        y: b.y + b.centerPoint.y
+      },
       collisionGrid: b.definition.collisionGrid.map(row => row.slice()),
       occlusionGrid: b.definition.occlusionGrid.map(row => row.slice()),
       spawnPoints: (b.definition.spawnPoints || []).map(point => ({

@@ -74,7 +74,7 @@
       }
 
       // Each zoom level represents a fixed world-space block with one 64px map cell.
-      // Unknown, void and building cells are excluded from terrain-density counts.
+      // Unknown and void cells are excluded. Known building footprint cells (code 2) are rendered as earth; building identity is represented separately by the headquarters center marker.
       const groupedCells = new Map();
       for (const [chunkId, grid] of chunkGrids) {
         const [chunkX, chunkY] = chunkId.split(",").map(Number);
@@ -84,7 +84,7 @@
             const worldY = chunkY * CHUNK_SIZE + localY;
             if (worldX < left || worldX > right || worldY < top || worldY > bottom) continue;
             const code = grid[localY][localX];
-            const type = code === 4 ? "crystal" : code === 3 ? "rock" : code === 1 ? "earth" : null;
+            const type = code === 4 ? "crystal" : code === 3 ? "rock" : (code === 1 || code === 2) ? "earth" : null;
             if (!type) continue;
 
             const cellX = Math.floor(worldX / cellSpan);

@@ -134,6 +134,11 @@
     function beginReportTransfer(sourceId, data) {
       const id = String(sourceId || "");
       if (!sources.has(id)) throw new Error("Information source is not connected to this headquarters");
+      // Bot reports must carry the position captured at the terminal. Actual
+      // position is checked again on every transfer tick before delivery.
+      if (sources.get(id).type === "bot" && !isAtReportPosition({
+        x: data?.position?.tileX, y: data?.position?.tileY
+      })) throw new Error("Bot must be at the terminal interaction tile to submit a report");
       return enqueueTransfer(id, { direction: "to-headquarters", kind: "report",
         payload: cloneReportValue(data, "Raw report", maxReportBytes) });
     }

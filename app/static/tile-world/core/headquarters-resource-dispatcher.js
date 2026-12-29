@@ -803,7 +803,7 @@
         // A finished executor is not necessarily a bot ready for another
         // assignment. After a failed return it may still be out in the world.
         // New bots may perform their initial survey from their spawn position.
-        if (bot?.lastTaskResult && !center.canSubmitReport?.({
+        if (!center.canSubmitReport?.({
           x: Math.floor(Number(bot.x) / tileSize),
           y: Math.floor(Number(bot.y) / tileSize)
         })) reasons.push("bot-not-at-terminal-after-task");

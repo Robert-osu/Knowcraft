@@ -17,9 +17,15 @@
       frame,
       canvas,
       getMapGeometry: () => latestPrepared,
-      onLevelChange: renderMap,
+      onLevelChange: handleMapLevelChange,
       onCellClick: selectMapCell
     });
+
+    function handleMapLevelChange() {
+      selectedCell = null;
+      cellDetails.textContent = "Нажмите на клетку карты, чтобы увидеть состав.";
+      return renderMap();
+    }
 
     function selectMapCell(clientX, clientY) {
       const prepared = latestPrepared;

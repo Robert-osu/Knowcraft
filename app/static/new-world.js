@@ -335,37 +335,21 @@
     return manager;
   }
 
-    function spawnBaseBot({ baseId, headquartersGroupId }) {
+    function spawnBaseBot({ baseId }) {
     if (basesWithSpawnedBots.has(baseId)) return null;
     const manager = baseBotSystem.getManager(baseId);
     if (!manager) return null;
-    const headquarters = buildingSystem?.list?.().find(building =>
-      building.groupId === headquartersGroupId && building.id === "headquarters");
-    // Building center is a map/label reference, not a robot spawn location.
-    // Bootstrap scouts must use the HQ's declared spawn points independently.
-    const spawnPoint = headquarters
-      ? (buildingSystem?.getSpawnPoints?.("headquarters", headquartersGroupId) || [])[0] || null
-      : null;
-    const reservation = spawnPoint
-      ? spawnService.reserveSpecificSpawnPoint(spawnPoint)
-      : null;
-    if (!reservation) {
-      console.warn("[Headquarters] Cannot reserve the first declared scout spawn point:", {
-        baseId, spawnPoint: spawnPoint || null
-      });
+    const terminalPosition = getTerminalReportPosition(baseId);
+    if (!terminalPosition) {
+      console.warn("[Headquarters] Cannot spawn a bot: terminal interaction point is unavailable:", { baseId });
       return null;
     }
-    try {
-      const bot = manager.createBot({
-        x: (reservation.point.x + 0.5) * TILE_SIZE,
-        y: (reservation.point.y + 0.5) * TILE_SIZE
-      });
-      headquartersReturnPoints.set(baseId, { x: reservation.point.x, y: reservation.point.y });
-      basesWithSpawnedBots.add(baseId);
-      return bot;
-    } finally {
-      spawnService.releaseSpawnPoint(reservation.token);
-    }
+    // BotManager's default spawn is the exact terminal interaction tile.
+    // The same tile is the origin and destination for every bot assignment.
+    const bot = manager.createBot();
+    headquartersReturnPoints.set(baseId, { ...terminalPosition });
+    basesWithSpawnedBots.add(baseId);
+    return bot;
   }
   window.addEventListener("knowcraft:building-placed", event => {
     const detail = event.detail || {};

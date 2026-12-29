@@ -48,7 +48,7 @@
     "/static/tile-world/core/headquarters-knowledge-map.js?v=headquarters-knowledge-map-1",
     "/static/tile-world/core/headquarters-resource-dispatcher.js?v=blind-routes-from-headquarters-3",
     "/static/tile-world/core/world-territory-scan.js?v=world-territory-scan-cancel-1",
-    "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-activity-tracing-1",
+    "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-idle-terminal-2",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
@@ -92,7 +92,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=headquarters-bot-spawn-allocation-2",
+    "/static/new-world.js?v=headquarters-bot-idle-terminal-3",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

@@ -774,8 +774,9 @@
               '</div>';
           }).join("") : '<div>Назначений пока нет.</div>') +
           '<div class="kw-prof-summary">История изменений назначений</div>' +
-          (data.history.length ? data.history.slice().reverse().map(e => '<div>' +
+          (data.history.length ? data.history.slice().reverse().map(e => '<div style="padding:4px 2px;border-bottom:1px solid rgba(140,239,255,.12)">' +
             escapeHtml(e.at + " · " + e.type + " · " + (e.baseId || "") + " · " + (e.botId || "") + " · " + e.message) +
+            (e.type === "dispatch-diagnostic" ? '<br><small>' + escapeHtml(JSON.stringify({ reason: e.reason, details: e.details }).slice(0, 1400)) + '</small>' : '') +
             '</div>').join("") : '<div>Событий пока нет.</div>') +
           actions();
         bindPanel(); return;

@@ -53,7 +53,7 @@
       context.restore();
     }
 
-    function render(prepared, revision, isCurrent) {
+    function render(prepared, revision, isCurrent, selectedCell = null) {
       const { left, top, width, height, centerCell, cellSpan, cells } = prepared;
       canvas.width = width * CELL_SIZE;
       canvas.height = height * CELL_SIZE;
@@ -77,6 +77,19 @@
 
         drawMapGuides(context, left, top, width, height, 16 / cellSpan);
         drawCenterMarker(context, left, top, centerCell);
+        if (selectedCell && selectedCell.x >= left && selectedCell.x <= prepared.right &&
+            selectedCell.y >= top && selectedCell.y <= prepared.bottom) {
+          context.save();
+          context.strokeStyle = "#ffffff";
+          context.lineWidth = 3;
+          context.strokeRect(
+            (selectedCell.x - left) * CELL_SIZE + 2,
+            (selectedCell.y - top) * CELL_SIZE + 2,
+            CELL_SIZE - 4,
+            CELL_SIZE - 4
+          );
+          context.restore();
+        }
       });
     }
 

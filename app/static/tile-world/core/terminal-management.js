@@ -46,8 +46,10 @@
       const percentage = Math.round(cell.density * 100);
       cellDetails.textContent = [
         "Клетка карты: " + x + ", " + y + " · масштаб " + prepared.cellSpan + "×" + prepared.cellSpan,
-        "Изображение: " + (cell.type === "crystal" ? "кристаллы" : cell.type === "rock" ? "скалы" : "земля") +
-          " · совпадение " + percentage + "%",
+        "Изображение: " + (cell.type === "crystal" ? "кристаллы" :
+          cell.type === "rock" ? "скалы" :
+          cell.type === "earth" ? "земля" : "неоднородная / недостаточно данных") +
+          " · доля от всей площади " + percentage + "%",
         "Кристаллы: " + cell.counts.crystal,
         "Скалы: " + cell.counts.rock,
         "Земля: " + cell.counts.earth,

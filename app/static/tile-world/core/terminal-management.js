@@ -15,7 +15,7 @@
 
     function renderMap() {
       const currentRenderRevision = ++renderRevision;
-      const status = window.KnowcraftHeadquartersMap?.getStatus(activeBaseId);
+      const status = window.KnowcraftHeadquartersMap?.getMapStatus(activeBaseId);
       const prepared = mapData.prepare(status);
       latestComposition = prepared?.composition || [];
       if (!prepared) {

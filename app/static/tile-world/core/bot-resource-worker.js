@@ -9,6 +9,7 @@
     const communicationCenter = options.communicationCenter;
     const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function" ? options.getHeadquartersReturnPosition : () => null;
     const getTerminalReportPosition = typeof options.getTerminalReportPosition === "function" ? options.getTerminalReportPosition : () => null;
+    const findWorldRoute = typeof options.findWorldRoute === "function" ? options.findWorldRoute : () => ({ found: false, reason: "world-route-service-unavailable" });
     // Read the target only as part of the explicit mining action, never as movement preflight.
     const getResourceAtAnchor = typeof options.getResourceAtAnchor === "function" ? options.getResourceAtAnchor : () => null;
     const startMining = typeof options.startMining === "function" ? options.startMining : () => false;
@@ -376,32 +377,60 @@
         if (!terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) {
           throw new Error("Terminal position is unavailable for an idle bot");
         }
-        const observation = requireObservation(id);
-        if (observation.actor.tileX === terminal.x && observation.actor.tileY === terminal.y) {
-          return { reached: true, alreadyPresent: true, destination: { ...terminal } };
-        }
 
-        startMovementLoop();
-        const movement = await manager.moveTo(id, terminal.x, terminal.y, {
-          baseId: communicationCenter.baseId,
-          deferNavigationReport: true,
-          traceContext: {
-            source: "headquarters-bot-behavior",
-            purpose: "idle-return-to-terminal"
+        let attempt = 0;
+        while (manager.getBot(id)) {
+          const bot = manager.getBot(id);
+          if (!bot || bot.activeTask || bot.status === "working") {
+            return { reached: false, reason: "bot-no-longer-idle" };
           }
-        });
-        if (movement?.blocked || movement?.reached === false) {
-          const error = new Error("Idle bot could not reach the Terminal");
-          error.code = "ROUTE_BLOCKED";
-          error.blockedTile = movement.blockedTile || null;
-          throw error;
-        }
+          const observation = requireObservation(id);
+          const current = { x: observation.actor.tileX, y: observation.actor.tileY };
+          if (current.x === terminal.x && current.y === terminal.y) {
+            return { reached: true, alreadyPresent: attempt === 0, destination: { ...terminal } };
+          }
 
-        const arrived = requireObservation(id);
-        if (arrived.actor.tileX !== terminal.x || arrived.actor.tileY !== terminal.y) {
-          throw new Error("Idle bot movement ended outside the Terminal interaction tile");
+          attempt += 1;
+          const route = findWorldRoute(current, terminal);
+          if (!route?.found || !Array.isArray(route.path) || !route.path.length) {
+            console.warn("[Headquarters] Idle bot route unavailable; will retry:", {
+              baseId: communicationCenter.baseId, botId: id, attempt,
+              current, terminal, reason: route?.reason || "invalid-route"
+            });
+          } else {
+            try {
+              startMovementLoop();
+              const movement = await manager.moveTo(id, terminal.x, terminal.y, {
+                baseId: communicationCenter.baseId,
+                route: { path: route.path },
+                deferNavigationReport: true,
+                traceContext: {
+                  source: "headquarters-bot-behavior",
+                  purpose: "idle-return-to-terminal",
+                  attempt
+                }
+              });
+              if (movement?.blocked || movement?.reached === false) {
+                throw new Error("World route was blocked before reaching the Terminal");
+              }
+              const arrived = requireObservation(id);
+              if (arrived.actor.tileX === terminal.x && arrived.actor.tileY === terminal.y) {
+                return { reached: true, alreadyPresent: false, destination: { ...terminal }, attempts: attempt };
+              }
+              throw new Error("Movement ended outside the Terminal interaction tile");
+            } catch (error) {
+              if (error?.name === "AbortError" || !manager.getBot(id)) throw error;
+              console.warn("[Headquarters] Idle bot could not complete its Terminal route; will retry:", {
+                baseId: communicationCenter.baseId, botId: id, attempt,
+                current, terminal, error
+              });
+            }
+          }
+
+          // Keep the idle behavior alive after transient route or movement failures.
+          await new Promise(resolve => window.setTimeout(resolve, 2000));
         }
-        return { reached: true, alreadyPresent: false, destination: { ...terminal } };
+        return { reached: false, reason: "bot-removed" };
       })();
 
       idleReturnPromises.set(id, operation);

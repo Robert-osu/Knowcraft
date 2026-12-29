@@ -308,7 +308,7 @@
         getHeadquartersReturnPosition: () => getTerminalReportPosition(baseId),
         tileSize: TILE_SIZE,
         scanRadius: 16,
-        assignTask: config => center.assignTask(config),
+        assignTask: config => center.terminal.assignTask(config),
         onChange: detail => {
           if (detail?.error) console.warn("[Headquarters] Bot task dispatch failed:", detail, detail.error);
           window.dispatchEvent(new CustomEvent("knowcraft:headquarters-work-changed", { detail }));
@@ -445,7 +445,7 @@
         connectSource: config => connectBaseInformationSource(baseId, config),
         disconnectSource: sourceId => disconnectBaseInformationSource(baseId, sourceId),
         registerExecutor: center.registerExecutor,
-        assignTask: config => center.assignTask(config),
+        assignTask: config => center.terminal.assignTask(config),
         getOverview: center.getOverview,
         getReports: center.getReports,
         sendBotReport: botId => {

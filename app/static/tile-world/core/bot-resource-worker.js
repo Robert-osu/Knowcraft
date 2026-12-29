@@ -189,16 +189,24 @@
 
     async function returnToHeadquarters(botId, taskId, outcome, route = null) {
       const terminal = getTerminalReportPosition();
-      // Prefer the confirmed traversed route when choosing the return destination:
-      // assigned return routes may be absent from the task envelope at execution time.
+      // Prefer the confirmed traversed route. Its reverse flag means the
+      // return endpoint is path[0], not the last outbound waypoint.
       const traversedRoute = manager.getReturnRoute?.(botId);
-      const routePoints = Array.isArray(route) ? route
-        : Array.isArray(route?.path) ? route.path
-        : Array.isArray(traversedRoute?.path) ? traversedRoute.path
-        : Array.isArray(traversedRoute) ? traversedRoute
-        : [];
-      const last = routePoints.length ? routePoints[routePoints.length - 1] : null;
-      const directToTerminal = Boolean(last && terminal && last.x === terminal.x && last.y === terminal.y);
+      const returnRoute = traversedRoute || route || null;
+      let routeForInspection = returnRoute;
+      if (routeForInspection?.codec) {
+        routeForInspection = namespace.PathCodec
+          ? { ...routeForInspection, path: namespace.PathCodec.decodePath(routeForInspection) }
+          : null;
+      }
+      const routePoints = Array.isArray(routeForInspection)
+        ? routeForInspection
+        : Array.isArray(routeForInspection?.path) ? routeForInspection.path : [];
+      const routeEndpoint = routePoints.length
+        ? routePoints[routeForInspection?.reverse === true ? 0 : routePoints.length - 1]
+        : null;
+      const directToTerminal = Boolean(routeEndpoint && terminal &&
+        routeEndpoint.x === terminal.x && routeEndpoint.y === terminal.y);
       const headquarters = directToTerminal ? terminal : getHeadquartersReturnPosition();
       if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
         manager.setTaskPhase?.(botId, "return_failed", { reason: "headquarters-position-unavailable" });
@@ -219,7 +227,6 @@
       let movementResult = null;
       let movementError = null;
       try {
-        const returnRoute = traversedRoute || route || null;
         movementResult = await manager.moveTo(botId, headquarters.x, headquarters.y, {
           baseId: communicationCenter.baseId,
           ...(returnRoute ? { route: returnRoute, keepTraversedPath: true } : {}),

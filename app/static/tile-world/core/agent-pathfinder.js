@@ -156,7 +156,60 @@
         : findPathInternal(map, start, goal);
     }
 
-    return Object.freeze({ findPath });
+    // One breadth-first tree for all destinations on this knowledge snapshot.
+    function buildReachability(map, start) {
+      if (!map?.origin || !Array.isArray(map.cells) ||
+          !Number.isInteger(map.width) || !Number.isInteger(map.height) ||
+          !Number.isInteger(start?.x) || !Number.isInteger(start?.y)) return null;
+      const width = map.width, height = map.height;
+      const index = (x, y) => (y - map.origin.y) * width + x - map.origin.x;
+      const walkable = (x, y) => {
+        const col = x - map.origin.x, row = y - map.origin.y;
+        if (col < 0 || row < 0 || col >= width || row >= height) return false;
+        const code = map.cells[row]?.[col];
+        return map.encoding === "display" ? code === 0 || code === 1 : code === 0;
+      };
+      if (!walkable(start.x, start.y)) return null;
+      const parent = new Int32Array(width * height).fill(-1);
+      const distance = new Int32Array(width * height).fill(-1);
+      const queue = new Int32Array(width * height);
+      const first = index(start.x, start.y);
+      let head = 0, tail = 0;
+      queue[tail++] = first;
+      distance[first] = 0;
+      const directions = [[0,-1],[1,0],[0,1],[-1,0]];
+      while (head < tail) {
+        const current = queue[head++];
+        const x = current % width + map.origin.x;
+        const y = Math.floor(current / width) + map.origin.y;
+        for (const [dx, dy] of directions) {
+          const nx = x + dx, ny = y + dy;
+          if (!walkable(nx, ny)) continue;
+          const next = index(nx, ny);
+          if (distance[next] !== -1) continue;
+          parent[next] = current;
+          distance[next] = distance[current] + 1;
+          queue[tail++] = next;
+        }
+      }
+      function routeTo(point) {
+        if (!Number.isInteger(point?.x) || !Number.isInteger(point?.y) ||
+            !walkable(point.x, point.y)) return null;
+        let cursor = index(point.x, point.y);
+        if (distance[cursor] < 0) return null;
+        const cost = distance[cursor], path = [];
+        while (cursor !== -1) {
+          path.push({ x: cursor % width + map.origin.x,
+            y: Math.floor(cursor / width) + map.origin.y });
+          cursor = parent[cursor];
+        }
+        path.reverse();
+        return { found: true, path, cost };
+      }
+      return Object.freeze({ routeTo });
+    }
+
+    return Object.freeze({ findPath, buildReachability });
   }
 
   namespace.AgentPathfinder = Object.freeze({ create });

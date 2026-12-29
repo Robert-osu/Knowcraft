@@ -7,7 +7,7 @@
     let dragState = null;
 
     function applyMapOffset() {
-      canvas.style.transform = "translate3d(" + mapOffsetX + "px," + mapOffsetY + "px,0)";
+      canvas.style.transform = "translate(-50%, -50%) translate3d(" + mapOffsetX + "px," + mapOffsetY + "px,0)";
     }
 
     frame.addEventListener("pointerdown", event => {

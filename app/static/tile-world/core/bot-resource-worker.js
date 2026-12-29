@@ -188,8 +188,11 @@
     }
 
     async function returnToHeadquarters(botId, taskId, outcome, route = null) {
-      const headquarters = getHeadquartersReturnPosition();
       const terminal = getTerminalReportPosition();
+      // Assigned routes now start at the terminal; initial scouting still starts at spawn.
+      const last = Array.isArray(route) ? route[route.length - 1] : null;
+      const directToTerminal = Boolean(last && terminal && last.x === terminal.x && last.y === terminal.y);
+      const headquarters = directToTerminal ? terminal : getHeadquartersReturnPosition();
       if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
         manager.setTaskPhase?.(botId, "return_failed", { reason: "headquarters-position-unavailable" });
         outcome.status = "error";
@@ -239,7 +242,7 @@
         return false;
       }
 
-      manager.setTaskPhase?.(botId, "returned_to_headquarters", {
+      if (!directToTerminal) manager.setTaskPhase?.(botId, "returned_to_headquarters", {
         position: { x: observation.actor.tileX, y: observation.actor.tileY }
       });
       manager.setTaskPhase?.(botId, "returning_to_terminal", {
@@ -247,7 +250,7 @@
       });
       try {
         const terminalRoute = terminalRoutes.get(botId) || null;
-        const result = await manager.moveTo(botId, terminal.x, terminal.y, {
+        const result = directToTerminal ? null : await manager.moveTo(botId, terminal.x, terminal.y, {
           baseId: communicationCenter.baseId,
           ...(terminalRoute ? { route: terminalRoute } : {}),
           deferNavigationReport: true,
@@ -388,7 +391,12 @@
         message: outcome.message,
         mined: outcome.mined,
         targetDepleted: miningResult?.targetDepleted === true,
-        returnedToHeadquarters: true,
+        returnedToHeadquarters: !task.payload?.returnRoute || (() => {
+          const route = task.payload.returnRoute;
+          const terminal = getTerminalReportPosition();
+          const last = route[route.length - 1];
+          return !(terminal && last && last.x === terminal.x && last.y === terminal.y);
+        })(),
         returnedToTerminal: true,
         returnPosition: outcome.returnPosition,
         finalPosition: outcome.finalPosition,

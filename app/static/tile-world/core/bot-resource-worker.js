@@ -209,33 +209,63 @@
       manager.setTaskPhase?.(botId, "returning_to_headquarters", {
         target: { x: headquarters.x, y: headquarters.y }
       });
+      let movementResult = null;
+      let movementError = null;
       try {
         const traversedRoute = manager.getReturnRoute?.(botId);
         const returnRoute = traversedRoute || route || null;
-        const result = await manager.moveTo(botId, headquarters.x, headquarters.y, {
+        movementResult = await manager.moveTo(botId, headquarters.x, headquarters.y, {
           baseId: communicationCenter.baseId,
           ...(returnRoute ? { route: returnRoute, keepTraversedPath: true } : {}),
           deferNavigationReport: true,
           traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-headquarters" }
         });
-        if (result?.blocked || result?.reached === false) {
+        if (movementResult?.blocked || movementResult?.reached === false) {
           const error = new Error("Bot could not complete the assigned return route");
           error.code = "ROUTE_BLOCKED";
-          error.blockedTile = result.blockedTile || null;
+          error.blockedTile = movementResult.blockedTile || null;
           throw error;
         }
       } catch (error) {
+        movementError = {
+          name: String(error?.name || "Error"),
+          message: String(error?.message || error).slice(0, 512),
+          code: error?.code || null,
+          blockedTile: error?.blockedTile ? {
+            x: error.blockedTile.x, y: error.blockedTile.y
+          } : null
+        };
         outcome.status = "error";
-        outcome.message = [outcome.message, String(error?.message || error)].filter(Boolean).join("; ").slice(0, 512);
+        outcome.message = [outcome.message, movementError.message].filter(Boolean).join("; ").slice(0, 512);
       }
 
       let observation = manager.getObservation(botId);
-      const returned = Boolean(observation?.ready &&
-        observation.actor.tileX === headquarters.x && observation.actor.tileY === headquarters.y);
+      const observedActor = observation?.ready ? observation.actor : null;
+      const returned = Boolean(observedActor &&
+        observedActor.tileX === headquarters.x && observedActor.tileY === headquarters.y);
       if (!returned) {
         manager.setTaskPhase?.(botId, "return_failed", {
+          reason: "headquarters-return-position-mismatch",
           target: { x: headquarters.x, y: headquarters.y },
-          position: observation?.ready ? { x: observation.actor.tileX, y: observation.actor.tileY } : null
+          position: observedActor ? {
+            x: observedActor.tileX, y: observedActor.tileY,
+            worldX: observedActor.x, worldY: observedActor.y
+          } : null,
+          observation: {
+            ready: observation?.ready === true,
+            actorAvailable: Boolean(observedActor),
+            tileSize: observation?.tileSize ?? null
+          },
+          movement: movementResult ? {
+            reached: movementResult.reached ?? null,
+            blocked: movementResult.blocked ?? null,
+            routeCompleted: movementResult.routeCompleted ?? null,
+            stoppingAt: movementResult.stoppingAt || null,
+            destination: movementResult.destination || null,
+            steps: movementResult.steps ?? null,
+            segments: movementResult.segments ?? null
+          } : null,
+          movementError
         });
         outcome.status = "error";
         outcome.message = [outcome.message, "Bot did not reach the headquarters return tile"].filter(Boolean).join("; ").slice(0, 512);

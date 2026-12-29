@@ -75,7 +75,7 @@
       return { labels, components };
     }
 
-    function buildCandidates(labels, components, resourceType) {
+    function buildCandidates(grid, labels, components, resourceType) {
       const candidates = [];
       for (const component of components) {
         for (const size of uniqueSizes) {
@@ -85,12 +85,19 @@
           for (let y = 0; y <= maxStart; y += 1) {
             for (let x = 0; x <= maxStart; x += 1) {
               let occupied = 0;
+              let containsOtherResource = false;
               for (let dy = 0; dy < size; dy += 1) {
                 for (let dx = 0; dx < size; dx += 1) {
-                  if (labels[y + dy][x + dx] === component.id) occupied += 1;
+                  const cellY = y + dy, cellX = x + dx;
+                  const code = grid[cellY][cellX];
+                  if (code === resourceCodes[resourceType] && labels[cellY][cellX] === component.id) {
+                    occupied += 1;
+                  } else if (Object.values(resourceCodes).includes(code)) {
+                    containsOtherResource = true;
+                  }
                 }
               }
-              if (occupied < required) continue;
+              if (containsOtherResource || occupied < required) continue;
               candidates.push({
                 resourceType,
                 componentId: component.id,
@@ -118,7 +125,7 @@
           cellCount: components.reduce((sum, component) => sum + component.cells.length, 0)
         });
 
-        const candidates = buildCandidates(labels, components, resourceType);
+        const candidates = buildCandidates(grid, labels, components, resourceType);
         candidates.sort((a, b) =>
           b.size - a.size ||
           b.density - a.density ||

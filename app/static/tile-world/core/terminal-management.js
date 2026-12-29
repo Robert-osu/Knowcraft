@@ -5,22 +5,29 @@
     const { dialog, frame, canvas } = window.KnowcraftTileWorld.TerminalMapView.create();
     let activeBaseId = null;
     let latestComposition = [];
+    let latestPrepared = null;
     let renderRevision = 0;
 
     const mapComposer = window.KnowcraftTileWorld?.TerminalMapComposer?.create();
     const mapData = window.KnowcraftTileWorld.TerminalMapData.create({ mapComposer });
     const markerAssets = window.KnowcraftTileWorld.TerminalMapAssets.create();
     const mapRenderer = window.KnowcraftTileWorld.TerminalMapRenderer.create({ canvas, markerAssets });
-    const mapController = window.KnowcraftTileWorld.TerminalMapController.create({ frame, canvas, onLevelChange: renderMap });
+    const mapController = window.KnowcraftTileWorld.TerminalMapController.create({
+      frame,
+      canvas,
+      getMapGeometry: () => latestPrepared,
+      onLevelChange: renderMap
+    });
 
     function renderMap() {
       const currentRenderRevision = ++renderRevision;
       const status = window.KnowcraftHeadquartersMap?.getMapStatus(activeBaseId);
       const prepared = mapData.prepare(status, mapController.getLevel());
+      latestPrepared = prepared;
       latestComposition = prepared?.composition || [];
       if (!prepared) {
         canvas.hidden = true;
-        return;
+        return null;
       }
 
       if (prepared.centerCell.x >= prepared.left && prepared.centerCell.x <= prepared.right &&
@@ -28,6 +35,7 @@
         mapRenderer.render(prepared, currentRenderRevision, revision => revision === renderRevision);
       }
       canvas.hidden = false;
+      return prepared;
     }
 
     function closeDialog() {

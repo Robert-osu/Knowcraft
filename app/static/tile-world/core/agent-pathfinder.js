@@ -163,13 +163,20 @@
           !Number.isInteger(start?.x) || !Number.isInteger(start?.y)) return null;
       const width = map.width, height = map.height;
       const index = (x, y) => (y - map.origin.y) * width + x - map.origin.x;
-      const walkable = (x, y) => {
+      const inside = (x, y) => {
         const col = x - map.origin.x, row = y - map.origin.y;
-        if (col < 0 || row < 0 || col >= width || row >= height) return false;
+        return col >= 0 && row >= 0 && col < width && row < height;
+      };
+      const walkable = (x, y) => {
+        if (!inside(x, y)) return false;
+        const col = x - map.origin.x, row = y - map.origin.y;
         const code = map.cells[row]?.[col];
         return map.encoding === "display" ? code === 0 || code === 1 : code === 0;
       };
-      if (!walkable(start.x, start.y)) return null;
+      // The headquarters return position may be occupied by the HQ/terminal
+      // footprint and therefore encoded as blocked. It remains a valid BFS
+      // origin; traversal can leave it only through walkable neighboring cells.
+      if (!inside(start.x, start.y)) return null;
       const parent = new Int32Array(width * height).fill(-1);
       const distance = new Int32Array(width * height).fill(-1);
       const queue = new Int32Array(width * height);

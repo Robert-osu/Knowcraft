@@ -38,7 +38,7 @@
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-fixed-spawn-2",
-    "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-fixed-player-spawn-3",
+    "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-building-center-point-1",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-traversed-return-2",

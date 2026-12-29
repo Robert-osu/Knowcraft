@@ -284,6 +284,22 @@
       return snapshotTask(task);
     }
 
+    function cancelQueuedTask(taskId, reason = "Task acceptance deadline expired") {
+      const id = String(taskId || "");
+      const task = tasks.get(id);
+      if (!task || task.state !== "queued") return false;
+      const queue = transferQueues.get(task.targetId) || [];
+      const remaining = queue.filter(transfer =>
+        !(transfer.kind === "task" && transfer.payload?.taskId === id));
+      if (remaining.length) transferQueues.set(task.targetId, remaining);
+      else transferQueues.delete(task.targetId);
+      task.state = "failed";
+      task.finishedAt = Date.now();
+      task.error = String(reason || "Queued task cancelled").slice(0, 512);
+      onChange({ type: "task-failed", task: snapshotTask(task) });
+      return true;
+    }
+
     function getReports(options = {}) {
       const sourceId = options.sourceId ? String(options.sourceId) : null;
       const type = options.sourceType ? String(options.sourceType) : null;
@@ -321,6 +337,7 @@
       unregisterSource,
       registerExecutor,
       assignTask,
+      cancelQueuedTask,
       beginReportTransfer,
       canCommunicate: isInRange,
       canSubmitReport: isAtReportPosition,

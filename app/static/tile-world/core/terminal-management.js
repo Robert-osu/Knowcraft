@@ -157,19 +157,14 @@
     }
 
     function drawCenterMarker(context, left, top, center) {
-      const x = (center.x - left) * CELL_SIZE;
-      const y = (center.y - top) * CELL_SIZE;
-      context.save();
       context.strokeStyle = "#00eaff";
       context.lineWidth = 2;
-      context.beginPath();
-      context.arc(x, y, 9, 0, Math.PI * 2);
-      context.moveTo(x - 17, y);
-      context.lineTo(x + 17, y);
-      context.moveTo(x, y - 17);
-      context.lineTo(x, y + 17);
-      context.stroke();
-      context.restore();
+      context.strokeRect(
+        (center.x - left) * CELL_SIZE + 1,
+        (center.y - top) * CELL_SIZE + 1,
+        CELL_SIZE - 2,
+        CELL_SIZE - 2
+      );
     }
 
     function drawMapGuides(context, left, top, width, height) {
@@ -301,34 +296,26 @@
       // Read the authoritative HQ tile directly from its coordination center.
       // Report snapshots are historical and must not determine the initial viewport.
       const headquartersPosition = status?.headquartersPosition;
-      // HQ coordinates are tile-space center points and may be fractional
-      // for buildings with an even/odd footprint (e.g. 6x5 tiles).
-      const center = (Number.isFinite(headquartersPosition?.x) &&
-        Number.isFinite(headquartersPosition?.y) ? headquartersPosition : null) ||
+      const center = (Number.isInteger(headquartersPosition?.x) &&
+        Number.isInteger(headquartersPosition?.y) ? headquartersPosition : null) ||
         areas[0].scanCell || {
-          x: firstMap.origin.x + firstMap.width / 2,
-          y: firstMap.origin.y + firstMap.height / 2
-        };
+        x: firstMap.origin.x + Math.floor(firstMap.width / 2),
+        y: firstMap.origin.y + Math.floor(firstMap.height / 2)
+      };
       const minX = Math.min(...areas.map(area => area.mapSnapshot.origin.x));
       const minY = Math.min(...areas.map(area => area.mapSnapshot.origin.y));
-      const maxXExclusive = Math.max(...areas.map(area =>
-        area.mapSnapshot.origin.x + area.mapSnapshot.width));
-      const maxYExclusive = Math.max(...areas.map(area =>
-        area.mapSnapshot.origin.y + area.mapSnapshot.height));
+      const maxX = Math.max(...areas.map(area => area.mapSnapshot.origin.x + area.mapSnapshot.width - 1));
+      const maxY = Math.max(...areas.map(area => area.mapSnapshot.origin.y + area.mapSnapshot.height - 1));
+      const maxSpan = 513;
+      const spanX = Math.min(maxSpan, Math.max(1, 2 * Math.max(center.x - minX, maxX - center.x) + 1));
+      const spanY = Math.min(maxSpan, Math.max(1, 2 * Math.max(center.y - minY, maxY - center.y) + 1));
+      const left = center.x - Math.floor(spanX / 2);
+      const top = center.y - Math.floor(spanY / 2);
+      const right = left + spanX - 1;
+      const bottom = top + spanY - 1;
 
-      // Choose integer tile bounds symmetric around the exact HQ center.
-      // Tile bounds are edges, so the canvas midpoint is (left + right) / 2.
-      const halfSpanX = Math.max(center.x - minX, maxXExclusive - center.x);
-      const halfSpanY = Math.max(center.y - minY, maxYExclusive - center.y);
-      const left = Math.floor(center.x - halfSpanX);
-      const top = Math.floor(center.y - halfSpanY);
-      const rightExclusive = Math.round(2 * center.x - left);
-      const bottomExclusive = Math.round(2 * center.y - top);
-      const right = rightExclusive - 1;
-      const bottom = bottomExclusive - 1;
-
-      const width = rightExclusive - left;
-      const height = bottomExclusive - top;
+      const width = right - left + 1;
+      const height = bottom - top + 1;
       canvas.width = width * CELL_SIZE;
       canvas.height = height * CELL_SIZE;
       const context = canvas.getContext("2d");
@@ -374,7 +361,7 @@
         }
       }
 
-      if (center.x >= left && center.x <= rightExclusive && center.y >= top && center.y <= bottomExclusive) {
+      if (center.x >= left && center.x <= right && center.y >= top && center.y <= bottom) {
         drawCompositionMarkers(currentRenderRevision, context, left, top, width, height, center);
       }
       canvas.hidden = false;

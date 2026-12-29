@@ -11,7 +11,7 @@
     const getSurveyOrigin = typeof options.getSurveyOrigin === "function" ? options.getSurveyOrigin : () => null;
     const getHeadquartersReturnPosition = typeof options.getHeadquartersReturnPosition === "function" ? options.getHeadquartersReturnPosition : () => null;
     const tileSize = Math.max(1, Number(options.tileSize) || 32);
-    const pathfinder = namespace.AgentPathfinder;
+    const pathfinder = namespace.AgentPathfinder?.create?.() || null;
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const profiler = window.KnowcraftWorldProfiler;
     const measureStage = (name, callback) => profiler?.measure

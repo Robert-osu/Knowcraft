@@ -271,11 +271,16 @@
         headquartersPosition: (() => {
           const headquarters = buildingSystem?.list?.().find(building =>
             building.groupId === baseId && building.id === "headquarters");
-          const x = Number(headquarters?.x ?? group.x);
-          const y = Number(headquarters?.y ?? group.y);
+          if (headquarters?.centerPoint &&
+              Number.isInteger(headquarters.centerPoint.x) &&
+              Number.isInteger(headquarters.centerPoint.y)) {
+            return { ...headquarters.centerPoint };
+          }
+          // Keep the coordination center on the same integer tile used by the
+          // headquarters map if the building instance is not yet available.
           return {
-            x: x + Number(headquarters?.width || 6) / 2,
-            y: y + Number(headquarters?.height || 5) / 2
+            x: Number(group.x) + 2,
+            y: Number(group.y) + 3
           };
         })(),
         communicationRadiusTiles: group.communicationRadiusTiles,

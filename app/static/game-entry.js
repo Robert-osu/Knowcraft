@@ -32,7 +32,7 @@
     "/static/tile-world/core/world-achievements-dialog.js?v=world-achievements-dialog-1",
     "/static/tile-world/core/world-assistant-widget.js?v=world-assistant-widget-1",
     "/static/tile-world/core/world-game-action-buttons.js?v=world-game-action-buttons-1",
-    "/static/tile-world/core/world-viewport-lifecycle.js?v=world-viewport-lifecycle-145-action-buttons-module",
+    "/static/tile-world/core/world-viewport-lifecycle.js?v=map-frame-layers-1",
     "/static/tile-world/core/depth-resolver.js?v=depth-resolver-1",
     "/static/tile-world/core/character-registry.js?v=character-registry-domain-4",
     "/static/tile-world/core/base-registry.js?v=base-registry-1",

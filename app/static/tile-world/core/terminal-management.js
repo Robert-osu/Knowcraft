@@ -209,7 +209,7 @@
       context.restore();
     }
 
-    function drawCompositionMarkers(revision, context, left, top, center) {
+    function drawCompositionMarkers(revision, context, left, top, width, height, center) {
       const draws = [];
       for (const chunk of latestComposition) {
         for (const placement of chunk.placements || []) {
@@ -357,7 +357,7 @@
       }
 
       if (center.x >= left && center.x <= right && center.y >= top && center.y <= bottom) {
-        drawCompositionMarkers(currentRenderRevision, context, left, top, center);
+        drawCompositionMarkers(currentRenderRevision, context, left, top, width, height, center);
       }
       canvas.hidden = false;
 

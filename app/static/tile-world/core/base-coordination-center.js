@@ -140,11 +140,11 @@
 
     function advanceCommunication(sourceId, position, deltaMs) {
       const id = String(sourceId || ""), queue = transferQueues.get(id);
-      if (!queue?.length) return { active: false, connected: isInRange(position), progress: 0 };
-      const transfer = queue[0];
       const source = sources.get(id);
-      const connected = transfer.kind === "report" && source?.type === "bot"
-        ? isAtReportPosition(position) : isInRange(position);
+      const canConnect = source?.type === "bot" ? isAtReportPosition(position) : isInRange(position);
+      if (!queue?.length) return { active: false, connected: canConnect, progress: 0 };
+      const transfer = queue[0];
+      const connected = canConnect;
       if (!connected) return { active: true, connected: false, direction: transfer.direction,
         kind: transfer.kind, progress: transfer.elapsedMs / transfer.durationMs };
       transfer.elapsedMs = Math.min(transfer.durationMs, transfer.elapsedMs + Math.max(0, Number(deltaMs) || 0));
@@ -270,7 +270,10 @@
       const targetId = String(config.targetId || "").trim();
       const execute = executors.get(targetId);
       if (!execute) throw new Error("No connected executor for target: " + targetId);
-      if (!isInRange(config.targetPosition)) throw new Error("Bot is outside the headquarters communication radius");
+      const source = sources.get(targetId);
+      if (!(source?.type === "bot" ? isAtReportPosition(config.targetPosition) : isInRange(config.targetPosition))) {
+        throw new Error("Bot must be at the terminal interaction tile to receive a task");
+      }
       const action = String(config.action || "").trim();
       if (!action || action.length > 96) throw new TypeError("Task action must be a non-empty string");
       let input = config.payload === undefined ? {} : config.payload;
@@ -383,6 +386,7 @@
       assignTask,
       cancelQueuedTask,
       beginReportTransfer,
+      getReportPosition: () => reportPosition ? { ...reportPosition } : null,
       canCommunicate: isInRange,
       canSubmitReport: isAtReportPosition,
       advanceCommunication,

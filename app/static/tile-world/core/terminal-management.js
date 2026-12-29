@@ -165,9 +165,7 @@
         context.strokeRect((center.x - left) * CELL_SIZE + 1, (center.y - top) * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
       }
       canvas.hidden = false;
-      meta.textContent = "Разведанных квадратов: " + areas.length +
-        " · Размер карты: " + width + " × " + height + " клеток" +
-        " · Центр: первая разведка";
+
     }
 
     function closeDialog() {
@@ -190,10 +188,9 @@
         dialog.hidden = false;
         dialog.classList.add("is-open");
       }
-      close.focus();
+      dialog.focus();
     }
 
-    close.addEventListener("click", closeDialog);
     dialog.addEventListener("pointerdown", event => {
       if (event.target === dialog) closeDialog();
     });

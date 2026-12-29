@@ -37,6 +37,9 @@
     const maxReports = Number.isInteger(options.maxReports)
       ? Math.max(1, Math.min(8192, options.maxReports))
       : 1024;
+    const maxTaskHistory = Number.isInteger(options.maxTaskHistory)
+      ? Math.max(1, Math.min(4096, options.maxTaskHistory))
+      : 200;
     const maxReportBytes = Number.isInteger(options.maxReportBytes)
       ? Math.max(65536, Math.min(4 * 1024 * 1024, options.maxReportBytes))
       : 1024 * 1024;
@@ -163,11 +166,13 @@
               task.state = "completed"; task.finishedAt = Date.now();
               task.result = result == null ? null : cloneRecord(result, "Executor result");
               onChange({ type: "task-completed", task: snapshotTask(task) });
+              pruneTaskHistory();
             }).catch(error => {
               if (tasks.get(task.id) !== task) return;
               task.state = "failed"; task.finishedAt = Date.now();
               task.error = String(error?.message || error || "Executor failed").slice(0, 512);
               onChange({ type: "task-failed", task: snapshotTask(task) });
+              pruneTaskHistory();
             });
         }
       }
@@ -247,6 +252,20 @@
       };
     }
 
+    function pruneTaskHistory() {
+      let terminalCount = 0;
+      for (const task of tasks.values()) {
+        if (task.state === "completed" || task.state === "failed") terminalCount++;
+      }
+      if (terminalCount <= maxTaskHistory) return;
+      for (const [id, task] of tasks) {
+        if (terminalCount <= maxTaskHistory) break;
+        if (task.state !== "completed" && task.state !== "failed") continue;
+        tasks.delete(id);
+        terminalCount--;
+      }
+    }
+
     function assignTask(config = {}) {
       const targetId = String(config.targetId || "").trim();
       const execute = executors.get(targetId);
@@ -296,6 +315,7 @@
       task.finishedAt = Date.now();
       task.error = String(reason || "Queued task cancelled").slice(0, 512);
       onChange({ type: "task-failed", task: snapshotTask(task) });
+      pruneTaskHistory();
       return true;
     }
 

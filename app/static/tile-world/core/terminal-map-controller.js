@@ -1,10 +1,13 @@
 (() => {
   "use strict";
 
-  function create({ frame, canvas }) {
+  const MAX_LEVEL = 4;
+
+  function create({ frame, canvas, onLevelChange }) {
     let mapOffsetX = 0;
     let mapOffsetY = 0;
     let dragState = null;
+    let level = 0;
 
     function applyMapOffset() {
       canvas.style.transform = "translate(-50%, -50%) translate3d(" + mapOffsetX + "px," + mapOffsetY + "px,0)";
@@ -47,13 +50,23 @@
       }
     });
 
+    frame.addEventListener("wheel", event => {
+      if (canvas.hidden || event.deltaY === 0) return;
+      event.preventDefault();
+      const nextLevel = Math.max(0, Math.min(MAX_LEVEL, level + (event.deltaY > 0 ? 1 : -1)));
+      if (nextLevel === level) return;
+      level = nextLevel;
+      if (typeof onLevelChange === "function") onLevelChange(level);
+    }, { passive: false });
+
     function reset() {
       mapOffsetX = 0;
       mapOffsetY = 0;
+      level = 0;
       applyMapOffset();
     }
 
-    return Object.freeze({ reset });
+    return Object.freeze({ reset, getLevel: () => level });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

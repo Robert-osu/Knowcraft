@@ -52,6 +52,7 @@
     const transferMsPerKiB = Math.max(1, Number(options.transferMsPerKiB) || 120);
     const transferQueues = new Map();
     const sources = new Map();
+    const sourcePositions = new Map();
     const executors = new Map();
     const reports = [];
     const latestReports = new Map();
@@ -146,7 +147,17 @@
     function advanceCommunication(sourceId, position, deltaMs) {
       const id = String(sourceId || ""), queue = transferQueues.get(id);
       const source = sources.get(id);
-      const canConnect = source?.type === "bot" ? isAtReportPosition(position) : isInRange(position);
+      const observedPosition = Number.isInteger(position?.x) && Number.isInteger(position?.y)
+        ? { x: position.x, y: position.y } : null;
+      const previousPosition = sourcePositions.get(id) || null;
+      if (observedPosition) sourcePositions.set(id, observedPosition);
+      const wasAtTerminal = isAtReportPosition(previousPosition);
+      const isAtTerminal = isAtReportPosition(observedPosition);
+      if (source?.type === "bot" && wasAtTerminal !== isAtTerminal) {
+        onChange({ type: "source-terminal-presence-changed", baseId, sourceId: id,
+          atTerminal: isAtTerminal, position: observedPosition });
+      }
+      const canConnect = source?.type === "bot" ? isAtTerminal : isInRange(position);
       if (!queue?.length) return { active: false, connected: canConnect, progress: 0 };
       const transfer = queue[0];
       const connected = canConnect;
@@ -187,10 +198,14 @@
 
     function getCommunicationStatus(sourceId) {
       const queue = transferQueues.get(String(sourceId || "")) || [], active = queue[0] || null;
+      const source = sources.get(String(sourceId || ""));
+      const observedPosition = sourcePositions.get(String(sourceId || "")) || null;
       return { baseId, radiusTiles: communicationRadiusTiles, headquartersPosition: { ...headquartersPosition },
         queued: queue.length, direction: active?.direction || null, kind: active?.kind || null,
         progress: active ? active.elapsedMs / active.durationMs : 0,
-        estimatedDurationMs: active?.durationMs || 0 };
+        estimatedDurationMs: active?.durationMs || 0,
+        atTerminal: source?.type === "bot" ? isAtReportPosition(observedPosition) : null,
+        observedPosition: observedPosition ? { ...observedPosition } : null };
     }
 
     function registerSource(config = {}) {
@@ -219,6 +234,7 @@
       const source = sources.get(key);
       if (!source) return false;
       sources.delete(key);
+      sourcePositions.delete(key);
       executors.delete(key);
       transferQueues.delete(key);
       onChange({ type: "source-disconnected", source: { ...source } });
@@ -276,8 +292,12 @@
       const execute = executors.get(targetId);
       if (!execute) throw new Error("No connected executor for target: " + targetId);
       const source = sources.get(targetId);
-      if (!(source?.type === "bot" ? isAtReportPosition(config.targetPosition) : isInRange(config.targetPosition))) {
-        throw new Error("Bot must be at the terminal interaction tile to receive a task");
+      if (source?.type === "bot") {
+        if (!isAtReportPosition(sourcePositions.get(targetId))) {
+          throw new Error("Bot must be physically observed at the terminal interaction tile to receive a task");
+        }
+      } else if (!isInRange(config.targetPosition)) {
+        throw new Error("Building must be within headquarters communication range to receive a task");
       }
       const action = String(config.action || "").trim();
       if (!action || action.length > 96) throw new TypeError("Task action must be a non-empty string");
@@ -392,6 +412,19 @@
       cancelQueuedTask,
       beginReportTransfer,
       getReportPosition: () => reportPosition ? { ...reportPosition } : null,
+      getTerminalStatus: sourceId => {
+        const id = String(sourceId || "");
+        const source = sources.get(id);
+        const position = sourcePositions.get(id) || null;
+        const queue = transferQueues.get(id) || [];
+        return {
+          position: reportPosition ? { ...reportPosition } : null,
+          sourcePosition: position ? { ...position } : null,
+          sourceAtTerminal: source?.type === "bot" && isAtReportPosition(position),
+          canReceiveTask: source?.type === "bot" && isAtReportPosition(position) &&
+            executors.has(id) && queue.length === 0
+        };
+      },
       canCommunicate: isInRange,
       canSubmitReport: isAtReportPosition,
       advanceCommunication,

@@ -522,8 +522,7 @@
       return {
         ...dispatcher.getStatus(),
         headquarters: headquarters ? {
-          x: Math.floor(headquarters.x + headquarters.width / 2),
-          y: Math.floor(headquarters.y + headquarters.height / 2)
+          centerPoint: headquarters.centerPoint ? { ...headquarters.centerPoint } : null
         } : null
       };
     }

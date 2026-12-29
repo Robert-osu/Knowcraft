@@ -26,6 +26,7 @@
     }
     const territoryScanner = territoryScanApi.create({ subscribeFrame, startMovementLoop });
     const terminalRoutes = new Map();
+    const idleReturnPromises = new Map();
 
     function requireObservation(botId) {
       const observation = manager.getObservation(botId);
@@ -365,6 +366,52 @@
       return canReport;
     }
 
+    async function returnIdleBotToTerminal(botId) {
+      const id = String(botId || "");
+      if (!id) throw new TypeError("Idle return requires a bot id");
+      if (idleReturnPromises.has(id)) return idleReturnPromises.get(id);
+
+      const operation = (async () => {
+        const terminal = getTerminalReportPosition();
+        if (!terminal || !Number.isInteger(terminal.x) || !Number.isInteger(terminal.y)) {
+          throw new Error("Terminal position is unavailable for an idle bot");
+        }
+        const observation = requireObservation(id);
+        if (observation.actor.tileX === terminal.x && observation.actor.tileY === terminal.y) {
+          return { reached: true, alreadyPresent: true, destination: { ...terminal } };
+        }
+
+        startMovementLoop();
+        const movement = await manager.moveTo(id, terminal.x, terminal.y, {
+          baseId: communicationCenter.baseId,
+          deferNavigationReport: true,
+          traceContext: {
+            source: "headquarters-bot-behavior",
+            purpose: "idle-return-to-terminal"
+          }
+        });
+        if (movement?.blocked || movement?.reached === false) {
+          const error = new Error("Idle bot could not reach the Terminal");
+          error.code = "ROUTE_BLOCKED";
+          error.blockedTile = movement.blockedTile || null;
+          throw error;
+        }
+
+        const arrived = requireObservation(id);
+        if (arrived.actor.tileX !== terminal.x || arrived.actor.tileY !== terminal.y) {
+          throw new Error("Idle bot movement ended outside the Terminal interaction tile");
+        }
+        return { reached: true, alreadyPresent: false, destination: { ...terminal } };
+      })();
+
+      idleReturnPromises.set(id, operation);
+      try {
+        return await operation;
+      } finally {
+        if (idleReturnPromises.get(id) === operation) idleReturnPromises.delete(id);
+      }
+    }
+
     async function executeTask(task) {
       const behavior = behaviorLibrary.get(task?.payload?.behaviorId);
       if (!task || task.baseId !== communicationCenter.baseId || !behavior ||
@@ -513,7 +560,7 @@
         : executeTask(task);
     }
 
-    return Object.freeze({ execute });
+    return Object.freeze({ execute, returnIdleBotToTerminal });
   }
 
   namespace.BotResourceWorker = Object.freeze({ create });

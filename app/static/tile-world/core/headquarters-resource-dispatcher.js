@@ -521,19 +521,24 @@
       const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
       const directions = [[0,-1],[1,0],[0,1],[-1,0]];
       const candidates = [];
+      const counts = { walkableCells: 0, knownCenters: 0, reserved: 0, coolingDown: 0,
+        frontierCandidates: 0, unreachableCandidates: 0 };
       for (let y = 0; y < map.height; y += 1) {
         for (let x = 0; x < map.width; x += 1) {
           if (map.cells[y][x] !== 0 && map.cells[y][x] !== 1) continue;
+          counts.walkableCells += 1;
           const point = { x: map.origin.x + x, y: map.origin.y + y };
           const key = point.x + "," + point.y;
           const sectorId = "frontier:" + key;
-          if (knownCenters.has(key) || reservedAreas.has(sectorId) ||
-              (failedAreas.get(sectorId) || 0) > Date.now()) continue;
+          if (knownCenters.has(key)) { counts.knownCenters += 1; continue; }
+          if (reservedAreas.has(sectorId)) { counts.reserved += 1; continue; }
+          if ((failedAreas.get(sectorId) || 0) > Date.now()) { counts.coolingDown += 1; continue; }
           const frontierCell = directions.some(([dx,dy]) => {
             const nx = x + dx, ny = y + dy;
             return ny < 0 || nx < 0 || ny >= map.height || nx >= map.width || map.cells[ny][nx] === 5;
           });
           if (!frontierCell) continue;
+          counts.frontierCandidates += 1;
           candidates.push({
             sectorId,
             scanCell: point,
@@ -545,7 +550,10 @@
         a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
       for (const candidate of candidates) {
         const route = reachability?.routeTo(candidate.scanCell);
-        if (!route || route.path.length < 2) continue;
+        if (!route || route.path.length < 2) { counts.unreachableCandidates += 1; continue; }
+        emitDispatchDiagnostic("scout-search", "reachable-frontier-found", {
+          ...counts, selectedSectorId: candidate.sectorId, selectedCell: candidate.scanCell
+        });
         return {
           ...candidate,
           route: route.path.map(cell => ({ x: cell.x, y: cell.y })),
@@ -553,6 +561,7 @@
           cost: route.cost * 2
         };
       }
+      emitDispatchDiagnostic("scout-search", candidates.length ? "no-reachable-frontier" : "no-frontier-candidates", counts);
       return null;
     }
 
@@ -621,6 +630,10 @@
       const routes = findResourceRoutes(resource, reachability);
       if (!routes) {
         resource.retryAfter = Date.now() + 5000;
+        emitDispatchDiagnostic("resource-search", "no-reachable-resource-approach", {
+          resourceKey: resource.key, resourceType: resource.type,
+          collisionTile: resource.collisionTile
+        });
         return false;
       }
       try {
@@ -660,6 +673,10 @@
         return true;
       } catch (error) {
         onChange({ type: "resource-gathering-assignment-failed", baseId, botId: bot.id, resource, error });
+        emitDispatchDiagnostic("resource-assignment", "task-assignment-rejected", {
+          botId: bot.id, resourceKey: resource.key,
+          error: String(error?.message || error || "unknown").slice(0, 240)
+        });
         resource.retryAfter = Date.now() + 15000;
         return false;
       }

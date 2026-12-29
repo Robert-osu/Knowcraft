@@ -211,6 +211,7 @@
         error: null,
         reportId: null,
         reportedAt: null,
+        phaseDiagnostics: [],
         lifecycle: {
           currentPhase: null,
           outcome: null,
@@ -894,6 +895,22 @@
         if (assignment && assignment.botId === detail.botId &&
             assignment.status !== "completed" && assignment.status !== "error") {
           const phase = String(detail.phase || "");
+          let phaseDetails = {};
+          try {
+            phaseDetails = detail.details && typeof detail.details === "object"
+              ? JSON.parse(JSON.stringify(detail.details)) : {};
+          } catch (_) {
+            phaseDetails = { serializationError: "Task phase details could not be serialized" };
+          }
+          assignment.phaseDiagnostics = Array.isArray(assignment.phaseDiagnostics)
+            ? assignment.phaseDiagnostics : [];
+          assignment.phaseDiagnostics.push({ phase, at: Date.now(), details: phaseDetails });
+          if (assignment.phaseDiagnostics.length > 16) assignment.phaseDiagnostics.shift();
+          onChange({
+            type: "assignment-phase-diagnostic", baseId, taskId: assignment.taskId,
+            botId: assignment.botId, phase, details: phaseDetails,
+            assignment: cloneAssignment(assignment)
+          });
           if ((phase === "returning_to_headquarters" || phase === "returning_to_terminal") &&
               assignment.lifecycle?.currentPhase !== "returning") {
             startAssignmentPhase(assignment, "returning", estimateReturnDurationMs(assignment));

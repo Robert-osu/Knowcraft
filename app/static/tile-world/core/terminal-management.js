@@ -11,12 +11,12 @@
     const mapData = window.KnowcraftTileWorld.TerminalMapData.create({ mapComposer });
     const markerAssets = window.KnowcraftTileWorld.TerminalMapAssets.create();
     const mapRenderer = window.KnowcraftTileWorld.TerminalMapRenderer.create({ canvas, markerAssets });
-    const mapController = window.KnowcraftTileWorld.TerminalMapController.create({ frame, canvas });
+    const mapController = window.KnowcraftTileWorld.TerminalMapController.create({ frame, canvas, onLevelChange: renderMap });
 
     function renderMap() {
       const currentRenderRevision = ++renderRevision;
       const status = window.KnowcraftHeadquartersMap?.getMapStatus(activeBaseId);
-      const prepared = mapData.prepare(status);
+      const prepared = mapData.prepare(status, mapController.getLevel());
       latestComposition = prepared?.composition || [];
       if (!prepared) {
         canvas.hidden = true;

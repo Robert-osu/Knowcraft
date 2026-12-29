@@ -854,32 +854,6 @@
         return;
       }
 
-      const resourcePool = [...knownResources.values()];
-      const resources = resourcePool
-        .filter(resource => !reservedResources.has(resource.key) &&
-          !unavailableResources.has(resource.key) && (resource.retryAfter || 0) <= now)
-        .sort((a, b) => {
-          const headquarters = overview.communication?.headquartersPosition || { x: 0, y: 0 };
-          const distanceA = Math.hypot(a.tile.x - headquarters.x, a.tile.y - headquarters.y);
-          const distanceB = Math.hypot(b.tile.x - headquarters.x, b.tile.y - headquarters.y);
-          return distanceA - distanceB || a.key.localeCompare(b.key);
-        });
-      const resourceCounts = {
-        total: resourcePool.length,
-        eligible: resources.length,
-        reserved: resourcePool.filter(item => reservedResources.has(item.key)).length,
-        unavailable: resourcePool.filter(item => unavailableResources.has(item.key)).length,
-        coolingDown: resourcePool.filter(item => (item.retryAfter || 0) > now).length
-      };
-      let resourceAssignments = 0;
-      let resourceRouteFailures = 0;
-      for (const resource of resources) {
-        if (!remainingBots.length) break;
-        const bot = remainingBots.shift();
-        if (assignResource(bot, resource, reachability)) resourceAssignments += 1;
-        else { resourceRouteFailures += 1; remainingBots.unshift(bot); }
-      }
-
       const surveyOrigin = getSurveyOrigin();
       const scoutCandidatePool = remainingBots.length ? buildScoutCandidatePool(routeKnowledge) : null;
       let scoutAssignments = 0;
@@ -890,19 +864,15 @@
         if (assignScout(bot, scoutCandidatePool, reachability)) scoutAssignments += 1;
         else { scoutAssignmentFailures += 1; break; }
       }
-      const assignedCount = resourceAssignments + scoutAssignments;
-      let reason = "no-task-candidate";
-      if (assignedCount) reason = "task-assigned";
-      else if (resourceRouteFailures) reason = "resource-routes-unreachable";
-      else if (resourceCounts.total && !resourceCounts.eligible) reason = "all-resources-filtered";
+      let reason = "no-unscanned-area-available";
+      if (scoutAssignments) reason = "reconnaissance-assigned";
       else if (scoutStoppedForMissingOrigin) reason = "survey-origin-unavailable";
       else if (scoutAssignmentFailures) reason = "scout-candidate-or-route-unavailable";
       emitDispatchDiagnostic("dispatch", reason, {
         bots: botDiagnostics, freshSurvey: true,
         mapOrigin: routeKnowledge.origin, mapWidth: routeKnowledge.width, mapHeight: routeKnowledge.height,
         terminalPosition: returnPosition, surveyOrigin,
-        resourceCounts, resourceAssignments, resourceRouteFailures, scoutAssignments,
-        scoutAssignmentFailures, scoutStoppedForMissingOrigin,
+        scoutAssignments, scoutAssignmentFailures, scoutStoppedForMissingOrigin,
         remainingAvailableBots: remainingBots.length
       });
     }

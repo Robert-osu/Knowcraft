@@ -39,7 +39,7 @@
       }
     });
 
-    function publish(type, bot) {
+    function publish(type, bot, extra = {}) {
       const detail = {
         type,
         baseId,
@@ -47,7 +47,8 @@
         bot: bot ? getBot(bot.id) : null,
         count: bots.size,
         settings: getSettings(),
-        processor: processor.getStatus()
+        processor: processor.getStatus(),
+        ...extra
       };
       window.dispatchEvent(new CustomEvent("knowcraft:bots-changed", { detail }));
       onChange(detail);
@@ -260,7 +261,10 @@
         communicationCenter,
         onStateChange: state => {
           registry.updateMetadata?.(id, { status: state.state });
-          publish("state", entry);
+          publish("state", entry, {
+            taskId: state.taskId || state.activeTask?.id || null,
+            taskPhase: state.state
+          });
         }
       });
       processor.register(id, timing => entry.brain?.update(timing));

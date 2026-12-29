@@ -345,9 +345,10 @@
           reverse: false
         });
       }
-      const canReport = communicationCenter.canSubmitReport?.({
-        x: observation.actor.tileX, y: observation.actor.tileY
-      }) === true;
+      const terminalPosition = communicationCenter.terminal?.getPosition?.();
+      const canReport = communicationCenter.terminal?.getStatus?.(botId)?.sourceAtTerminal === true &&
+        observation.actor.tileX === terminalPosition?.x &&
+        observation.actor.tileY === terminalPosition?.y;
       if (!canReport) {
         manager.setTaskPhase?.(botId, "return_failed", {
           reason: "terminal-report-position-not-accepted",

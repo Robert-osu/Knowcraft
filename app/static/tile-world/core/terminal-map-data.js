@@ -6,7 +6,9 @@
   const MAX_MAP_SPAN = 513;
 
   function create({ mapComposer }) {
-    function prepare(status) {
+    function prepare(status, level = 0) {
+      const normalizedLevel = Math.max(0, Math.min(4, Number.isInteger(level) ? level : 0));
+      const cellSpan = 2 ** normalizedLevel;
       const areas = (status?.scannedAreas || []).filter(area =>
         area.mapSnapshot && Array.isArray(area.mapSnapshot.cells));
       if (!areas.length) return null;
@@ -71,15 +73,74 @@
         }
       }
 
+      // Each zoom level represents a fixed world-space block with one 64px map cell.
+      // Unknown, void and building cells are excluded from terrain-density counts.
+      const groupedCells = new Map();
+      for (const [chunkId, grid] of chunkGrids) {
+        const [chunkX, chunkY] = chunkId.split(",").map(Number);
+        for (let localY = 0; localY < CHUNK_SIZE; localY += 1) {
+          for (let localX = 0; localX < CHUNK_SIZE; localX += 1) {
+            const worldX = chunkX * CHUNK_SIZE + localX;
+            const worldY = chunkY * CHUNK_SIZE + localY;
+            if (worldX < left || worldX > right || worldY < top || worldY > bottom) continue;
+            const code = grid[localY][localX];
+            const type = code === 4 ? "crystal" : code === 3 ? "rock" : code === 1 ? "earth" : null;
+            if (!type) continue;
+
+            const cellX = Math.floor(worldX / cellSpan);
+            const cellY = Math.floor(worldY / cellSpan);
+            const key = cellX + "," + cellY;
+            let group = groupedCells.get(key);
+            if (!group) {
+              group = { x: cellX, y: cellY, crystal: 0, rock: 0, earth: 0 };
+              groupedCells.set(key, group);
+            }
+            group[type] += 1;
+          }
+        }
+      }
+
+      const cells = [];
+      for (const group of groupedCells.values()) {
+        const knownCount = group.crystal + group.rock + group.earth;
+        if (!knownCount) continue;
+        let type = "earth";
+        if (group.crystal / knownCount > 0.7) type = "crystal";
+        else if (group.rock / knownCount > 0.7) type = "rock";
+        cells.push(Object.freeze({
+          x: group.x,
+          y: group.y,
+          type,
+          counts: Object.freeze({
+            crystal: group.crystal,
+            rock: group.rock,
+            earth: group.earth
+          }),
+          density: group[type] / knownCount
+        }));
+      }
+
+      const mapLeft = Math.floor(left / cellSpan);
+      const mapTop = Math.floor(top / cellSpan);
+      const mapRight = Math.floor(right / cellSpan);
+      const mapBottom = Math.floor(bottom / cellSpan);
+
       return Object.freeze({
         center: Object.freeze(center),
-        left,
-        top,
-        right,
-        bottom,
-        width: right - left + 1,
-        height: bottom - top + 1,
+        centerCell: Object.freeze({
+          x: Math.floor(center.x / cellSpan),
+          y: Math.floor(center.y / cellSpan)
+        }),
+        level: normalizedLevel,
+        cellSpan,
+        left: mapLeft,
+        top: mapTop,
+        right: mapRight,
+        bottom: mapBottom,
+        width: mapRight - mapLeft + 1,
+        height: mapBottom - mapTop + 1,
         cellSize: CELL_SIZE,
+        cells: Object.freeze(cells),
         composition: Object.freeze(composition)
       });
     }

@@ -15,7 +15,16 @@ Server: `ACTIVE`, `LOW_ACTIVITY`, `SUSPENDED`. Server mode is a world policy, ne
 
 ## Current scaffold status
 
-The initial scaffold provides protocol constants, a client activity manager, a render scheduler, a client world runtime, a network command envelope, and Python server runtime/scheduler containers. It is deliberately not connected to existing gameplay and has no registered game systems. The server scheduler exposes an explicit `step()` method; it does not start a background worker automatically.
+The runtime provides protocol constants, client activity/render management and a server simulation scheduler. It is not connected to existing gameplay and has no registered game systems. The host must explicitly start the server scheduler; construction does not start a worker.
+
+## Server scheduler
+
+- One world, one scheduler. The host owns a single simulation thread and calls `run(stop_event)` or drives `step()` itself, never both concurrently.
+- Register systems with `register(id, update, hz=..., order=...)`. Lower order runs first; equal orders retain registration order. Each system receives elapsed time since its own previous update. Missed intervals are skipped rather than replayed in an unbounded loop.
+- `publish(topic, payload)` queues an event. `subscribe(topic, handler)` registers a handler. At the beginning of each tick, the queued batch is delivered in FIFO order; events produced during delivery or system updates wait for the next tick. Handlers run before systems, on the simulation thread.
+- Scheduler APIs are intended for the simulation thread; external network ingress must be marshalled to that thread before calling them. No thread-safe ingress or durable event storage is implemented yet.
+- `ACTIVE` and `LOW_ACTIVITY` set the host loop rate; `SUSPENDED` stops simulation updates. Server mode changes are explicit, not driven by client visibility. Systems retain their configured frequencies, limited by the host tick rate.
+- The host owns shutdown and error handling. Exceptions propagate to the host; no automatic restart or retry is implemented.
 
 ## Migration rules
 

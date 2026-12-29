@@ -375,7 +375,11 @@
         // confirmed HQ-to-terminal path in reverse before following them.
         const assignedRoute = task.payload?.route;
         if (assignedRoute) {
-          const start = Array.isArray(assignedRoute) ? assignedRoute[0] : null;
+          // Task routes are normally encoded by the communication channel.
+          const assignedPath = Array.isArray(assignedRoute) ? assignedRoute :
+            Array.isArray(assignedRoute.path) ? assignedRoute.path :
+            namespace.PathCodec?.decodePath(assignedRoute);
+          const start = Array.isArray(assignedPath) ? assignedPath[0] : null;
           const observation = requireObservation(botId);
           if (!start || !Number.isInteger(start.x) || !Number.isInteger(start.y)) {
             throw new TypeError("Assigned route has no valid start tile");

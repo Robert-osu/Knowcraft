@@ -433,6 +433,14 @@
           assignment.lifecycle.currentPhase = null;
           assignment.lifecycle.outcome = succeeded ? "completed" : "reported_error";
         }
+        if (!succeeded && assignment.kind === "initial") {
+          initialScoutFailure = {
+            taskId,
+            failedAt: completedAt,
+            phase: assignment.lifecycle?.failedPhase || "reported_error",
+            reason: String(result.message || "Initial reconnaissance report failed").slice(0, 512)
+          };
+        }
         updateAssignment(taskId, {
           status: succeeded ? "completed" : "error",
           finishedAt: completedAt,

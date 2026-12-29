@@ -323,6 +323,7 @@
         communicationCenter: center,
         getHeadquartersReturnPosition: () => headquartersReturnPoints.get(baseId) || null,
         getTerminalReportPosition: () => getTerminalReportPosition(baseId),
+        findWorldRoute: (start, goal) => spawnService.findRoute(start, goal),
         scanRadius: 16,
         tileSize: TILE_SIZE,
         getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),

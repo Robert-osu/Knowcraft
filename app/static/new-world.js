@@ -341,26 +341,23 @@
     return manager;
   }
 
-  function spawnBaseBot({ baseId, headquartersGroupId }) {
+    function spawnBaseBot({ baseId, headquartersGroupId }) {
     if (basesWithSpawnedBots.has(baseId)) return null;
     const manager = baseBotSystem.getManager(baseId);
     if (!manager) return null;
     const headquarters = buildingSystem?.list?.().find(building =>
       building.groupId === headquartersGroupId && building.id === "headquarters");
-    const centerPoint = headquarters?.centerPoint;
-    const centerSpawnPoint = centerPoint && Number.isInteger(centerPoint.x) &&
-      Number.isInteger(centerPoint.y)
-      ? (buildingSystem?.getSpawnPoints?.("headquarters", headquartersGroupId) || [])
-        .find(point => point.x === centerPoint.x && point.y === centerPoint.y)
+    // Building center is a map/label reference, not a robot spawn location.
+    // Bootstrap scouts must use the HQ's declared spawn points independently.
+    const spawnPoint = headquarters
+      ? (buildingSystem?.getSpawnPoints?.("headquarters", headquartersGroupId) || [])[0] || null
       : null;
-    // The bootstrap reconnaissance scans the bot's current tile. Spawn it on
-    // the HQ operational center for every base; never silently choose another tile.
-    const reservation = centerSpawnPoint
-      ? spawnService.reserveSpecificSpawnPoint(centerSpawnPoint)
+    const reservation = spawnPoint
+      ? spawnService.reserveSpecificSpawnPoint(spawnPoint)
       : null;
     if (!reservation) {
-      console.warn("[Headquarters] Cannot spawn bootstrap scout on the operational center:", {
-        baseId, centerPoint: centerPoint || null
+      console.warn("[Headquarters] Cannot reserve the first declared scout spawn point:", {
+        baseId, spawnPoint: spawnPoint || null
       });
       return null;
     }
@@ -376,7 +373,6 @@
       spawnService.releaseSpawnPoint(reservation.token);
     }
   }
-
   window.addEventListener("knowcraft:building-placed", event => {
     const detail = event.detail || {};
     if (detail.buildingId !== "headquarters" || !detail.group) return;

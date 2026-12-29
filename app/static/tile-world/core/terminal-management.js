@@ -64,7 +64,7 @@
     document.body.append(dialog);
 
     let activeBaseId = null;
-    const CELL_SIZE = 30;
+    const CELL_SIZE = 64;
     const COLORS = ["#000000", "#80502e", "#ffffff", "#f0cf32", "#f05bbd"];
     let mapOffsetX = 0;
     let mapOffsetY = 0;

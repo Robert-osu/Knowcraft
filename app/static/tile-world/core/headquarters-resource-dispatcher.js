@@ -803,7 +803,7 @@
         // A finished executor is not necessarily ready for another
         // assignment. Bots are staged at the terminal and must be observed
         // there before the headquarters can send the next task.
-        const terminalStatus = center.getTerminalStatus?.(bot?.id);
+        const terminalStatus = center.terminal?.getStatus?.(bot?.id);
         if (terminalStatus?.canReceiveTask !== true) {
           reasons.push("bot-not-ready-at-terminal");
         }

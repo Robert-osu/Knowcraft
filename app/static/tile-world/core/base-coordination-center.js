@@ -433,6 +433,7 @@
     const terminal = Object.freeze({
       getPosition: () => reportPosition ? { ...reportPosition } : null,
       getStatus: getTerminalStatus,
+      advance: advanceCommunication,
       submitReport: beginReportTransfer,
       assignTask
     });

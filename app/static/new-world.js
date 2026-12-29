@@ -387,7 +387,16 @@
     const detail = event.detail || {};
     const center = getBaseCoordinationCenter(detail.baseId);
     if (!center || !detail.sourceId) return;
-    if (detail.type === "created" && detail.bot) {
+    if (detail.type === "state" && detail.taskId &&
+        ["returning_to_headquarters", "returning_to_terminal", "reporting"].includes(detail.taskPhase)) {
+      headquartersDispatchers.get(detail.baseId)?.handle({
+        baseId: detail.baseId,
+        type: "bot-task-phase",
+        botId: detail.sourceId,
+        taskId: detail.taskId,
+        phase: detail.taskPhase
+      });
+    } else if (detail.type === "created" && detail.bot) {
       const source = connectBaseInformationSource(detail.baseId, {
         id: detail.sourceId,
         type: "bot",

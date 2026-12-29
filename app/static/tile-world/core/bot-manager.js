@@ -209,14 +209,13 @@
       }
 
       const index = bots.size;
-      // New bots begin at the terminal so the first task can be delivered
-      // through the same physical interaction point as all subsequent tasks.
-      const terminal = communicationCenter.terminal?.getPosition?.();
-      if (!terminal && (config.x === undefined || config.y === undefined)) {
-        throw new Error("Terminal interaction position is unavailable");
+      // Spawn coordinates must be allocated by the world spawn service.
+      // The terminal is a communication endpoint, never an implicit spawn.
+      if (config.x === undefined || config.y === undefined) {
+        throw new TypeError("Bot spawn coordinates must be explicitly allocated");
       }
-      const x = config.x === undefined ? (terminal.x + 0.5) * tileSize : Number(config.x);
-      const y = config.y === undefined ? (terminal.y + 0.5) * tileSize : Number(config.y);
+      const x = Number(config.x);
+      const y = Number(config.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) {
         throw new TypeError("Bot coordinates must be finite world-pixel values");
       }

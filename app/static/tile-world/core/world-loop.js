@@ -30,7 +30,7 @@
     }
 
     function scheduleTick(delay = 0, reason = "frame-continuation", requestedAt = 0) {
-      if (frameId || timerId || isPaused() || !isActive() || !hasWork()) return;
+      if (frameId || timerId || isPaused() || !isActive() || !(hasWork() || frameListeners.size > 0)) return;
       const scheduledAt = performance.now();
       const scheduleMeta = { reason, requestedAt: requestedAt || scheduledAt, scheduledAt, delayMs: Math.max(0, Number(delay) || 0) };
       if (document.hidden) {
@@ -43,7 +43,7 @@
       } else if (delay > 0) {
         timerId = window.setTimeout(() => {
           timerId = 0;
-          if (!frameId && !isPaused() && isActive() && hasWork()) {
+          if (!frameId && !isPaused() && isActive() && (hasWork() || frameListeners.size > 0)) {
             frameId = requestAnimationFrame(timestamp => tick(timestamp, scheduleMeta));
           }
         }, delay);
@@ -64,7 +64,7 @@
         previousFrameTime = 0;
         return;
       }
-      if (!hasWork()) {
+      if (!hasWork() && frameListeners.size === 0) {
         previousFrameTime = 0;
         return;
       }
@@ -149,7 +149,7 @@
         });
       }
 
-      const intervalMs = Math.max(0, Number(getFrameIntervalMs()) || 0);
+      const intervalMs = frameListeners.size > 0 ? 0 : Math.max(0, Number(getFrameIntervalMs()) || 0);
       scheduleTick(document.hidden
         ? Math.max(backgroundTickIntervalMs, intervalMs)
         : intervalMs);

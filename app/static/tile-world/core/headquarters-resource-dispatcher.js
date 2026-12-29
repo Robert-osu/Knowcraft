@@ -981,7 +981,7 @@
       return {
         baseId,
         headquartersPosition: headquartersPosition &&
-          Number.isInteger(headquartersPosition.x) && Number.isInteger(headquartersPosition.y)
+          Number.isFinite(headquartersPosition.x) && Number.isFinite(headquartersPosition.y)
           ? { x: headquartersPosition.x, y: headquartersPosition.y } : null,
         scannedAreas: [...knownAreas.values()].map(area => ({
           ...area,

@@ -101,6 +101,127 @@ async def request_diagnostics(request, call_next):
     return response
 
 
+class EvolutionGraphCreate(BaseModel):
+    name: str = Field(default="Новый граф", min_length=1, max_length=120)
+    graph: dict = Field(default_factory=dict)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Название графа не может быть пустым")
+        return value
+
+
+class EvolutionGraphUpdate(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    graph: dict
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Название графа не может быть пустым")
+        return value
+
+
+def _evolution_graph_payload(document):
+    return {
+        "id": document.id,
+        "name": document.name,
+        "graph": json.loads(document.graph_json),
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
+
+
+@app.get("/api/evolution-graphs")
+def list_evolution_graphs(db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    documents = db.query(EvolutionGraphDocument).order_by(EvolutionGraphDocument.updated_at.desc()).all()
+    return {"graphs": [{
+        "id": item.id,
+        "name": item.name,
+        "created_at": item.created_at,
+        "updated_at": item.updated_at,
+    } for item in documents]}
+
+
+@app.post("/api/evolution-graphs", status_code=201)
+def create_evolution_graph(payload: EvolutionGraphCreate, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    now = datetime.now(timezone.utc).isoformat()
+    document = EvolutionGraphDocument(
+        id=str(uuid.uuid4()),
+        name=payload.name,
+        graph_json=json.dumps(payload.graph, ensure_ascii=False, separators=(",", ":")),
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return _evolution_graph_payload(document)
+
+
+@app.get("/api/evolution-graphs/{graph_id}")
+def get_evolution_graph(graph_id: str, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    document = db.get(EvolutionGraphDocument, graph_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    return _evolution_graph_payload(document)
+
+
+@app.put("/api/evolution-graphs/{graph_id}")
+def update_evolution_graph(graph_id: str, payload: EvolutionGraphUpdate, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    document = db.get(EvolutionGraphDocument, graph_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    document.name = payload.name
+    document.graph_json = json.dumps(payload.graph, ensure_ascii=False, separators=(",", ":"))
+    document.updated_at = datetime.now(timezone.utc).isoformat()
+    db.commit()
+    db.refresh(document)
+    return _evolution_graph_payload(document)
+
+
+@app.post("/api/evolution-graphs/{graph_id}/copy", status_code=201)
+def copy_evolution_graph(graph_id: str, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    source = db.get(EvolutionGraphDocument, graph_id)
+    if source is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    now = datetime.now(timezone.utc).isoformat()
+    document = EvolutionGraphDocument(
+        id=str(uuid.uuid4()),
+        name=f"{source.name} — копия",
+        graph_json=source.graph_json,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(document)
+    db.commit()
+    db.refresh(document)
+    return _evolution_graph_payload(document)
+
+
+@app.delete("/api/evolution-graphs/{graph_id}", status_code=204)
+def delete_evolution_graph(graph_id: str, db: Session = Depends(get_db)):
+    from .models import EvolutionGraphDocument
+    document = db.get(EvolutionGraphDocument, graph_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail="Граф не найден")
+    db.delete(document)
+    db.commit()
+    return Response(status_code=204)
+
+
+
+
 class SkillProgressUpdate(BaseModel):
     level: int = Field(ge=1)
     current_xp: int = Field(ge=0)
@@ -132,6 +253,11 @@ class SubjectCreate(BaseModel):
 @app.get("/game", include_in_schema=False)
 def standalone_game():
     return FileResponse(BASE_DIR / "static" / "game.html")
+
+
+@app.get("/evolution-graph", include_in_schema=False)
+def evolution_graph_editor():
+    return FileResponse(BASE_DIR / "static" / "evolution-graph.html")
 
 
 @app.get("/", include_in_schema=False)
@@ -277,14 +403,25 @@ def _skill_bonus_percent(level: int) -> float:
         raise HTTPException(status_code=500, detail="Не удалось рассчитать бонус навыка") from error
 
 
+def _skill_power_bonus(level: int) -> float:
+    rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
+    try:
+        rules = json.loads(rules_path.read_text(encoding="utf-8"))
+        rule = rules["formulas"]["rock_destruction_power_bonus"]
+        return float(rule["bonus_per_level"]) * level
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        logger.exception("Не удалось рассчитать прибавку мощности навыка разрушения породы")
+        raise HTTPException(status_code=500, detail="Не удалось рассчитать прибавку мощности") from error
+
+
 def _skill_power_value(level: int) -> tuple[float, float]:
     attributes_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "shared" / "attributes.json"
     try:
         attributes = json.loads(attributes_path.read_text(encoding="utf-8"))
         power_attribute = next(item for item in attributes["attributes"] if item["id"] == "power")
         base_power = float(power_attribute.get("default_value") or 1)
-        bonus = _skill_bonus_percent(level)
-        return base_power * (1 + bonus / 100), bonus
+        bonus = _skill_power_bonus(level)
+        return base_power + bonus, bonus
     except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
         logger.exception("Не удалось рассчитать мощность робота")
         raise HTTPException(status_code=500, detail="Не удалось рассчитать мощность робота") from error
@@ -302,7 +439,7 @@ def _skill_progress_response(skill_id: str, level: int, current_xp: int):
     if skill_id == "rock_destruction":
         power, bonus = _skill_power_value(level)
         response["power"] = power
-        response["power_bonus_percent"] = bonus
+        response["power_bonus"] = bonus
     return response
 
 
@@ -491,7 +628,14 @@ def _robot_attribute_values(skill_level_for) -> dict:
         logger.exception("Не удалось загрузить характеристики робота")
         raise HTTPException(status_code=500, detail="Не удалось загрузить характеристики робота") from error
 
-    for skill_id, definition in _skill_definitions().items():
+    skill_definitions = _skill_definitions()
+    rock_destruction_level = skill_level_for("rock_destruction")
+    if values.get("power") is not None:
+        values["power"] = float(values["power"]) + _skill_power_bonus(rock_destruction_level)
+
+    for skill_id, definition in skill_definitions.items():
+        if skill_id == "rock_destruction":
+            continue
         targets = definition.get("attribute_bonus_targets") or []
         if not targets:
             continue

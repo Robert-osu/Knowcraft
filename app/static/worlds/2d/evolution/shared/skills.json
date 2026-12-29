@@ -39,7 +39,7 @@
     {
       "id": "rock_destruction",
       "name": "Разрушение породы",
-      "description": "Повышает мощность робота — силу воздействия на объекты и окружающий мир.",
+      "description": "Увеличивает мощность робота на фиксированную величину за каждый уровень: +0.5 ед. урона за удар по породе.",
       "icon": "skill-dig.png",
       "status": "draft",
       "actions": [
@@ -117,6 +117,39 @@
       ],
       "attribute_bonus_targets": [
         "environmental_resistance"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "energy_distribution",
+      "name": "Распределение энергии",
+      "status": "draft",
+      "actions": [
+        "use_energy_distribution"
+      ],
+      "attribute_bonus_targets": [
+        "energy_distribution_efficiency"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "construction",
+      "name": "Строительство",
+      "status": "draft",
+      "actions": [
+        "build"
+      ],
+      "attribute_bonus_targets": [
+        "construction_efficiency"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "dismantling",
+      "name": "Демонтаж",
+      "status": "draft",
+      "actions": [
+        "dismantle"
       ],
       "experience_rule_ref": null
     }

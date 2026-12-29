@@ -3,12 +3,23 @@
   "name": "Круглый робот",
   "status": "draft",
   "kind": "existing_player_character",
-  "description": "Потенциал к высокой скорости, точному управлению, автономности и новым способам взаимодействия.",
+  "description": "Круглый робот с двумя альтернативными направлениями развития: поглощение ресурсов для собственного роста или деление корпуса на несколько взаимосвязанных единиц.",
   "implementation": {
     "world_script": "app/static/new-world.js",
     "sprite": "/static/worlds/2d/characters/robot/robots.png",
     "sprite_source": "app/static/worlds/2d/characters/robot/robots.png",
-    "sprite_atlas": { "columns": 3, "rows": 2, "used_cells": 5, "directions": ["down", "up", "up-right", "right", "down-right"] }
+    "sprite_atlas": {
+      "columns": 3,
+      "rows": 2,
+      "used_cells": 5,
+      "directions": [
+        "down",
+        "up",
+        "up-right",
+        "right",
+        "down-right"
+      ]
+    }
   },
   "appearance": {
     "style": "top_down_2d",
@@ -31,7 +42,8 @@
   },
   "evolution": {
     "branch_id": "branch-01",
-    "entry_node_id": null
+    "entry_node_id": null,
+    "core_specialization": "Два альтернативных пути: поглощение ресурсов для постепенного развития одной основной машины или деление корпуса на несколько взаимосвязанных управляемых единиц."
   },
   "notes": [
     "Основной спрайт использует пять ракурсов из robots.png; шестая ячейка атласа не используется.",

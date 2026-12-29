@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "knowcraft/evolution-state.schema.json",
+  "title": "Состояние эволюции игрока",
+  "type": "object",
+  "required": ["schema_version", "starting_form_id", "evolution_level", "history"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "starting_form_id": { "type": "string", "minLength": 1 },
+    "evolution_level": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["sequence", "type", "choice_id", "option_id"],
+        "properties": {
+          "sequence": { "type": "integer", "minimum": 0 },
+          "type": { "enum": ["starting_form", "evolution_choice"] },
+          "choice_id": { "type": "string" },
+          "stage_id": { "type": ["string", "null"] },
+          "option_id": { "type": "string" },
+          "target_evolution_id": { "type": ["string", "null"] },
+          "direction_id": { "type": ["string", "null"] },
+          "evolution_level": { "type": "integer", "minimum": 0, "maximum": 100 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

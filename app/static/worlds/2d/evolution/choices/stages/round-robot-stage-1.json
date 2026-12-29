@@ -1,0 +1,32 @@
+{
+  "id": "round-robot-stage-1",
+  "title": "Первая эволюция круглого робота",
+  "description": "Выберите одно из двух общих направлений развития: повысьте мощность добывающего луча или улучшите его энергоэффективность. Реализация улучшения зависит от формы робота.",
+  "options": [
+    {
+      "id": "round-focus-lens",
+      "name": "Фокусировщик",
+      "description": "Небольшая кристаллическая линза точнее фокусирует энергию глаза, делая луч мощнее и помогая разрушать более прочную породу.",
+      "image": null,
+      "image_alt": "Круглый робот с кристаллической линзой на энергетическом глазу и мощным сфокусированным голубым лучом",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "round-focus-lens",
+      "shared_direction_id": "power"
+    },
+    {
+      "id": "round-energy-reservoir",
+      "name": "Накопитель",
+      "description": "Энергетическое кольцо вокруг глаза стабилизирует подачу энергии и снижает её расход во время добычи.",
+      "image": null,
+      "image_alt": "Круглый робот с энергетическим кольцом вокруг светящегося глаза",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "round-energy-reservoir",
+      "shared_direction_id": "efficiency"
+    }
+  ],
+  "selection_limit": 1,
+  "confirm_label": "Подтвердить выбор",
+  "shared_stage_id": "robot-stage-1"
+}

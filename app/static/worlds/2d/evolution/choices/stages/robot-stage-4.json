@@ -1,0 +1,53 @@
+{
+  "id": "robot-stage-4",
+  "stage_number": 4,
+  "shared_stage_id": "robot-stage-4",
+  "applies_to_forms": [
+    "current-explorer",
+    "cube-robot"
+  ],
+  "title": "Четвёртая общая эволюция",
+  "description": "Общий выбор мирной профессии для круглого и квадратного роботов: ремонт оборудования или строительство сооружений.",
+  "options": [
+    {
+      "id": "shared-mechanic",
+      "name": "Механик",
+      "description": "Робот специализируется на ремонте других роботов и восстановлении работоспособности оборудования.",
+      "image": null,
+      "image_alt": "Концепция робота-механика, ремонтирующего оборудование",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "shared-mechanic",
+      "shared_direction_id": "repair_efficiency",
+      "effects": [
+        "repair_efficiency"
+      ],
+      "directions": [
+        "ремонт",
+        "обслуживание",
+        "мирная профессия"
+      ]
+    },
+    {
+      "id": "shared-builder",
+      "name": "Строитель",
+      "description": "Робот специализируется на возведении сооружений и выполнении строительных работ.",
+      "image": null,
+      "image_alt": "Концепция робота-строителя, возводящего сооружение",
+      "status": "КОНЦЕПЦИЯ",
+      "available": true,
+      "target_evolution_id": "shared-builder",
+      "shared_direction_id": "construction_efficiency",
+      "effects": [
+        "construction_efficiency"
+      ],
+      "directions": [
+        "строительство",
+        "инфраструктура",
+        "мирная профессия"
+      ]
+    }
+  ],
+  "selection_limit": 1,
+  "confirm_label": "Подтвердить выбор"
+}

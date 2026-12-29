@@ -23,8 +23,8 @@
         return;
       }
 
-      if (prepared.center.x >= prepared.left && prepared.center.x <= prepared.right &&
-          prepared.center.y >= prepared.top && prepared.center.y <= prepared.bottom) {
+      if (prepared.centerCell.x >= prepared.left && prepared.centerCell.x <= prepared.right &&
+          prepared.centerCell.y >= prepared.top && prepared.centerCell.y <= prepared.bottom) {
         mapRenderer.render(prepared, currentRenderRevision, revision => revision === renderRevision);
       }
       canvas.hidden = false;

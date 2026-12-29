@@ -53,6 +53,58 @@
       context.restore();
     }
 
+    function getDensityColor(density) {
+      const value = Math.max(0, Math.min(1, Number(density) || 0));
+      const red = [239, 68, 68];
+      const yellow = [250, 204, 21];
+      const green = [34, 197, 94];
+      const from = value <= 0.5 ? red : yellow;
+      const to = value <= 0.5 ? yellow : green;
+      const start = value <= 0.5 ? 0.1 : 0.5;
+      const end = value <= 0.5 ? 0.5 : 1;
+      const ratio = value <= 0.1 ? 0 : Math.max(0, Math.min(1, (value - start) / (end - start)));
+      const channels = from.map((channel, index) =>
+        Math.round(channel + (to[index] - channel) * ratio));
+      return "rgb(" + channels.join(",") + ")";
+    }
+
+    function drawDensityTile(context, x, y, density) {
+      const color = getDensityColor(density);
+      context.save();
+      context.fillStyle = color;
+      context.globalAlpha = 0.68;
+      context.fillRect(x + 3, y + 3, CELL_SIZE - 6, CELL_SIZE - 6);
+      context.globalAlpha = 0.95;
+      context.strokeStyle = color;
+      context.lineWidth = 2;
+      context.strokeRect(x + 3, y + 3, CELL_SIZE - 6, CELL_SIZE - 6);
+      context.restore();
+    }
+
+    function drawUnknownTile(context, x, y) {
+      context.save();
+      const inset = 2;
+      const size = CELL_SIZE - inset * 2;
+      context.fillStyle = "rgba(55, 65, 81, 0.72)";
+      context.fillRect(x + inset, y + inset, size, size);
+      context.beginPath();
+      context.rect(x + inset, y + inset, size, size);
+      context.clip();
+      context.strokeStyle = "rgba(203, 213, 225, 0.34)";
+      context.lineWidth = 2;
+      for (let offset = -CELL_SIZE; offset < CELL_SIZE * 2; offset += 10) {
+        context.beginPath();
+        context.moveTo(x + offset, y + CELL_SIZE);
+        context.lineTo(x + offset + CELL_SIZE, y);
+        context.stroke();
+      }
+      context.setLineDash([4, 3]);
+      context.strokeStyle = "rgba(226, 232, 240, 0.78)";
+      context.lineWidth = 1.5;
+      context.strokeRect(x + inset + 0.75, y + inset + 0.75, size - 1.5, size - 1.5);
+      context.restore();
+    }
+
     function render(prepared, revision, isCurrent, selectedCell = null) {
       const { left, top, width, height, centerCell, cellSpan, cells } = prepared;
       canvas.width = width * CELL_SIZE;
@@ -67,12 +119,19 @@
         if (!isCurrent(revision)) return;
         context.imageSmoothingEnabled = false;
         for (const cell of cells) {
-          const image = cell.type === "crystal" ? crystalImage
-            : cell.type === "rock" ? rockImage : null;
-          if (!image) continue;
           const x = (cell.x - left) * CELL_SIZE;
           const y = (cell.y - top) * CELL_SIZE;
-          context.drawImage(image, x, y, CELL_SIZE, CELL_SIZE);
+          if (cell.type === "unknown") {
+            drawUnknownTile(context, x, y);
+            continue;
+          }
+          if (cell.type === "mixed") {
+            drawDensityTile(context, x, y, cell.density);
+            continue;
+          }
+          const image = cell.type === "crystal" ? crystalImage
+            : cell.type === "rock" ? rockImage : null;
+          if (image) context.drawImage(image, x, y, CELL_SIZE, CELL_SIZE);
         }
 
         drawMapGuides(context, left, top, width, height, 16 / cellSpan);

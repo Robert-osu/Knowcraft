@@ -391,16 +391,21 @@ def _skill_bonus_percent(level: int) -> float:
     try:
         rules = json.loads(rules_path.read_text(encoding="utf-8"))
         bonus_rule = rules["formulas"]["skill_bonus"]
-        bonus = float(bonus_rule["base_coefficient"]) * (level ** float(bonus_rule["exponent"]))
-        milestones = rules["formulas"].get("skill_bonus_milestones", {})
-        milestone_levels = milestones.get("levels", [])
-        bonus += sum(1 for milestone in milestone_levels if level >= int(milestone)) * float(
-            milestones.get("bonus_per_milestone_percent", 0)
-        )
-        return bonus
+        return float(bonus_rule["base_coefficient"]) * level
     except (OSError, ValueError, KeyError, TypeError) as error:
         logger.exception("Не удалось рассчитать бонус навыка")
         raise HTTPException(status_code=500, detail="Не удалось рассчитать бонус навыка") from error
+
+
+def _skill_power_bonus(level: int) -> float:
+    rules_path = BASE_DIR / "static" / "worlds" / "2d" / "evolution" / "rules" / "experience.json"
+    try:
+        rules = json.loads(rules_path.read_text(encoding="utf-8"))
+        rule = rules["formulas"]["rock_destruction_power_bonus"]
+        return float(rule["bonus_per_level"]) * level
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        logger.exception("Не удалось рассчитать прибавку мощности навыка разрушения породы")
+        raise HTTPException(status_code=500, detail="Не удалось рассчитать прибавку мощности") from error
 
 
 def _skill_power_value(level: int) -> tuple[float, float]:
@@ -409,8 +414,8 @@ def _skill_power_value(level: int) -> tuple[float, float]:
         attributes = json.loads(attributes_path.read_text(encoding="utf-8"))
         power_attribute = next(item for item in attributes["attributes"] if item["id"] == "power")
         base_power = float(power_attribute.get("default_value") or 1)
-        bonus = _skill_bonus_percent(level)
-        return base_power * (1 + bonus / 100), bonus
+        bonus = _skill_power_bonus(level)
+        return base_power + bonus, bonus
     except (OSError, ValueError, KeyError, TypeError, StopIteration) as error:
         logger.exception("Не удалось рассчитать мощность робота")
         raise HTTPException(status_code=500, detail="Не удалось рассчитать мощность робота") from error
@@ -428,7 +433,7 @@ def _skill_progress_response(skill_id: str, level: int, current_xp: int):
     if skill_id == "rock_destruction":
         power, bonus = _skill_power_value(level)
         response["power"] = power
-        response["power_bonus_percent"] = bonus
+        response["power_bonus"] = bonus
     return response
 
 
@@ -617,7 +622,14 @@ def _robot_attribute_values(skill_level_for) -> dict:
         logger.exception("Не удалось загрузить характеристики робота")
         raise HTTPException(status_code=500, detail="Не удалось загрузить характеристики робота") from error
 
-    for skill_id, definition in _skill_definitions().items():
+    skill_definitions = _skill_definitions()
+    rock_destruction_level = skill_level_for("rock_destruction")
+    if values.get("power") is not None:
+        values["power"] = float(values["power"]) + _skill_power_bonus(rock_destruction_level)
+
+    for skill_id, definition in skill_definitions.items():
+        if skill_id == "rock_destruction":
+            continue
         targets = definition.get("attribute_bonus_targets") or []
         if not targets:
             continue

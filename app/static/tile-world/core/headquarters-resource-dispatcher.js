@@ -151,6 +151,9 @@
         finishedAt: failedAt,
         error: String(reason || "Task lifecycle deadline expired").slice(0, 512)
       });
+      if (phase === "awaiting_acceptance") {
+        getCenter()?.cancelQueuedTask?.(assignment.taskId, reason);
+      }
       return true;
     }
 

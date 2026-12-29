@@ -104,9 +104,14 @@
       for (const group of groupedCells.values()) {
         const knownCount = group.crystal + group.rock + group.earth;
         if (!knownCount) continue;
-        let type = "earth";
-        if (group.crystal / knownCount > 0.7) type = "crystal";
-        else if (group.rock / knownCount > 0.7) type = "rock";
+        const totalCells = cellSpan * cellSpan;
+        const unknownCount = Math.max(0, totalCells - knownCount);
+        // Unknown cells are part of the area, not evidence for any terrain.
+        // A terrain marker is shown only when it covers >70% of the full group.
+        let type = "mixed";
+        if (group.crystal / totalCells > 0.7) type = "crystal";
+        else if (group.rock / totalCells > 0.7) type = "rock";
+        else if (group.earth / totalCells > 0.7) type = "earth";
         cells.push(Object.freeze({
           x: group.x,
           y: group.y,
@@ -116,10 +121,11 @@
             rock: group.rock,
             earth: group.earth
           }),
-          density: group[type] / knownCount,
+          density: type === "mixed" ? Math.max(group.crystal, group.rock, group.earth) / totalCells
+            : group[type] / totalCells,
           knownCount,
-          unknownCount: Math.max(0, cellSpan * cellSpan - knownCount),
-          totalCells: cellSpan * cellSpan
+          unknownCount,
+          totalCells
         }));
       }
 

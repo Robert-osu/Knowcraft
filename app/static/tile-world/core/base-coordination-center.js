@@ -409,13 +409,37 @@
       return { id, executorConnected: executors.has(id), communication: getCommunicationStatus(id) };
     }
 
+    function getTerminalStatus(sourceId) {
+      const id = String(sourceId || "");
+      const source = sources.get(id);
+      const position = sourcePositions.get(id) || null;
+      const queue = transferQueues.get(id) || [];
+      const hasActiveTask = [...tasks.values()].some(task =>
+        task.targetId === id && (task.state === "queued" || task.state === "running"));
+      return {
+        position: reportPosition ? { ...reportPosition } : null,
+        sourcePosition: position ? { ...position } : null,
+        sourceAtTerminal: source?.type === "bot" && isAtReportPosition(position),
+        canReceiveTask: source?.type === "bot" && isAtReportPosition(position) &&
+          executors.has(id) && queue.length === 0 && !hasActiveTask
+      };
+    }
+
     function getTask(id) {
       const task = tasks.get(String(id || ""));
       return task ? snapshotTask(task) : null;
     }
 
+    const terminal = Object.freeze({
+      getPosition: () => reportPosition ? { ...reportPosition } : null,
+      getStatus: getTerminalStatus,
+      submitReport: beginReportTransfer,
+      assignTask
+    });
+
     return Object.freeze({
       baseId,
+      terminal,
       getHeadquartersPosition: () => ({ ...headquartersPosition }),
       registerSource,
       unregisterSource,
@@ -423,22 +447,8 @@
       assignTask,
       cancelQueuedTask,
       beginReportTransfer,
-      getReportPosition: () => reportPosition ? { ...reportPosition } : null,
-      getTerminalStatus: sourceId => {
-        const id = String(sourceId || "");
-        const source = sources.get(id);
-        const position = sourcePositions.get(id) || null;
-        const queue = transferQueues.get(id) || [];
-        const hasActiveTask = [...tasks.values()].some(task =>
-          task.targetId === id && (task.state === "queued" || task.state === "running"));
-        return {
-          position: reportPosition ? { ...reportPosition } : null,
-          sourcePosition: position ? { ...position } : null,
-          sourceAtTerminal: source?.type === "bot" && isAtReportPosition(position),
-          canReceiveTask: source?.type === "bot" && isAtReportPosition(position) &&
-            executors.has(id) && queue.length === 0 && !hasActiveTask
-        };
-      },
+      getReportPosition: () => terminal.getPosition(),
+      getTerminalStatus,
       canCommunicate: isInRange,
       canSubmitReport: isAtReportPosition,
       advanceCommunication,

@@ -33,5 +33,6 @@
     };
   }
 
-  root.ClientActivityManager = Object.freeze({ create });
+  root.WorldActivityManager = Object.freeze({ create });
+  root.ClientActivityManager = root.WorldActivityManager;
 })();

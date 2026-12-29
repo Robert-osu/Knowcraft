@@ -976,6 +976,21 @@
       return [...taskAssignments.values()].map(cloneAssignment);
     }
 
+    function getMapStatus() {
+      return [...knownAreas.values()].flatMap(area => {
+        const map = area.mapSnapshot;
+        if (!map || !Array.isArray(map.cells)) return [];
+        return [{
+          mapSnapshot: {
+            origin: { x: map.origin.x, y: map.origin.y },
+            width: map.width,
+            height: map.height,
+            cells: map.cells.map(row => row.slice())
+          }
+        }];
+      });
+    }
+
     function getStatus() {
       const headquartersPosition = getCenter()?.getHeadquartersPosition?.() || null;
       return {
@@ -1010,6 +1025,7 @@
       handle,
       dispatch: scheduleDispatch,
       getStatus,
+      getMapStatus,
       getAssignments,
       destroy() {
         destroyed = true;

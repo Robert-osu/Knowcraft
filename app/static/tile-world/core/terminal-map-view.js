@@ -36,12 +36,16 @@
 
     const content = document.createElement("div");
     content.className = "knowcraft-terminal-panel-content";
-    content.append(frame);
+    const cellDetails = document.createElement("div");
+    cellDetails.className = "knowcraft-terminal-map-cell-details";
+    cellDetails.setAttribute("aria-live", "polite");
+    cellDetails.textContent = "Нажмите на клетку карты, чтобы увидеть состав.";
+    content.append(frame, cellDetails);
     panel.append(panelBackground, content, panelBorder);
     dialog.append(panel);
     document.body.append(dialog);
 
-    return Object.freeze({ dialog, frame, canvas });
+    return Object.freeze({ dialog, frame, canvas, cellDetails });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

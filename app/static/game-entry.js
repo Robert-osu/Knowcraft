@@ -37,7 +37,7 @@
     "/static/tile-world/core/character-registry.js?v=character-registry-domain-4",
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
-    "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-fixed-spawn-2",
+    "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-terminal-route-3",
     "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-building-center-point-1",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
@@ -48,7 +48,7 @@
     "/static/tile-world/core/headquarters-knowledge-map.js?v=headquarters-knowledge-map-1",
     "/static/tile-world/core/headquarters-resource-dispatcher.js?v=blind-routes-from-headquarters-3",
     "/static/tile-world/core/world-territory-scan.js?v=world-territory-scan-cancel-1",
-    "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-idle-terminal-2",
+    "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-terminal-route-retry-3",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
     "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
@@ -92,7 +92,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=headquarters-bot-idle-terminal-3",
+    "/static/new-world.js?v=headquarters-bot-world-route-4",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

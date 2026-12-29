@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .scheduler import ServerSimulationScheduler
+from .activity import ServerWorldActivityManager\nfrom .scheduler import ServerSimulationScheduler
 
 
 class ServerWorldRuntime:
@@ -28,7 +28,7 @@ class ServerWorldRuntime:
     def diagnostics(self) -> dict:
         return {
             "world_id": self.world_id,
-            "mode": self.mode,
+            "mode": self.activity.mode,
             "last_mode_reason": getattr(self, "last_mode_reason", "initial"),
             "simulation": self.simulation.diagnostics(),
             "destroyed": self._destroyed,

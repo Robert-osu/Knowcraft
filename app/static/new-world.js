@@ -1130,9 +1130,10 @@
   });
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
-    // A blocking modal pauses the whole simulation clock. Retain active
-    // effects and their completion callbacks, then resume them when it closes.
-    isPaused: () => modalPaused,
+    // A blocking modal pauses player/world interaction, but must not freeze
+    // bots already moving under a headquarters assignment. Their movement
+    // controllers and frame waiters share this simulation clock.
+    isPaused: () => modalPaused && !baseBotSystem.hasMovingMovement(),
     isActive,
     hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       territoryScanState.active || miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
@@ -1374,8 +1375,8 @@
       settling = false;
       collisionReturn = null;
       collisionBlockedDirection = null;
-      if (miningState.mode === "off") stopMovementLoop();
-      else startMovementLoop();
+      if (miningState.mode === "off" && !baseBotSystem.hasMovingMovement()) stopMovementLoop();
+      else startMovementLoop("modal-pause-bot-movement");
     },
     getMiningMode: () => miningState.mode,
     toggleMiningMode: () => playerActionCoordinator.requestMiningToggle(),

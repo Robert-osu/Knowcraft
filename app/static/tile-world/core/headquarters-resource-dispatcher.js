@@ -674,38 +674,99 @@
       });
     }
 
+    function emitDispatchDiagnostic(stage, reason, details = {}) {
+      onChange({
+        type: "dispatch-diagnostic",
+        baseId,
+        at: Date.now(),
+        stage,
+        reason,
+        details: {
+          assignments: taskAssignments.size,
+          activeAssignments: [...taskAssignments.values()].filter(item =>
+            ["assigned", "executing", "awaiting_report"].includes(item.status)).length,
+          knownAreas: knownAreas.size,
+          areasWithMapSnapshot: [...knownAreas.values()].filter(area => Boolean(area.mapSnapshot)).length,
+          knownResources: knownResources.size,
+          reservedAreas: reservedAreas.size,
+          reservedResources: reservedResources.size,
+          unavailableResources: unavailableResources.size,
+          ...details
+        }
+      });
+    }
+
     function dispatch() {
       const center = getCenter();
-      if (!center) return;
+      if (!center) {
+        emitDispatchDiagnostic("dispatch", "coordination-center-unavailable");
+        return;
+      }
       const overview = center.getOverview();
       const now = Date.now();
       for (const [key, resource] of knownResources) {
         if (now - resource.observedAt > maxKnowledgeAgeMs) knownResources.delete(key);
       }
 
-      const activeTargets = new Set((overview.tasks || [])
-        .filter(task => task.state === "queued" || task.state === "running")
-        .map(task => task.targetId));
-      const availableBots = getBots().filter(bot => {
-        if (!bot?.id || activeTargets.has(bot.id)) return false;
-        const source = overview.sources?.find(item => item.id === bot.id);
-        return Boolean(source?.executorConnected && Number(source.communication?.queued || 0) === 0);
+      const bots = getBots();
+      const activeTasks = (overview.tasks || []).filter(task =>
+        task.state === "queued" || task.state === "running");
+      const activeTargets = new Set(activeTasks.map(task => task.targetId));
+      const sourceById = new Map((overview.sources || []).map(source => [source.id, source]));
+      const botDiagnostics = bots.map(bot => {
+        const source = sourceById.get(bot?.id);
+        const reasons = [];
+        if (!bot?.id) reasons.push("missing-bot-id");
+        if (bot?.id && activeTargets.has(bot.id)) reasons.push("has-queued-or-running-task");
+        if (!source) reasons.push("source-not-registered");
+        else {
+          if (!source.executorConnected) reasons.push("executor-disconnected");
+          if (Number(source.communication?.queued || 0) !== 0) reasons.push("communication-queue-not-empty");
+        }
+        return { botId: bot?.id || null, available: reasons.length === 0, reasons,
+          executorConnected: Boolean(source?.executorConnected),
+          queuedTransfers: Number(source?.communication?.queued || 0),
+          communicationKind: source?.communication?.kind || null };
       });
-      if (!availableBots.length) return;
+      const availableBots = botDiagnostics.filter(item => item.available);
+      if (!availableBots.length) {
+        emitDispatchDiagnostic("dispatch", "no-available-bots", {
+          bots: botDiagnostics, activeTaskCount: activeTasks.length,
+          sourceCount: (overview.sources || []).length
+        });
+        return;
+      }
 
-      const remainingBots = [...availableBots];
+      const remainingBots = [...bots.filter(bot => availableBots.some(item => item.botId === bot.id))];
       if (!knowledgeMap.hasFreshSurvey(now, maxKnowledgeAgeMs)) {
         // Initial reconnaissance is required before this HQ can dispatch mining.
-        if (remainingBots.length) assignInitialScout(remainingBots[0]);
+        const assigned = remainingBots.length ? assignInitialScout(remainingBots[0]) : false;
+        emitDispatchDiagnostic("dispatch", assigned ? "initial-scout-assigned" : "initial-scout-assignment-failed", {
+          bots: botDiagnostics, freshSurvey: false
+        });
         return;
       }
 
       const routeKnowledge = buildKnowledgeSnapshot();
-      if (!routeKnowledge) return;
-      const reachability = pathfinder?.buildReachability?.(routeKnowledge, getHeadquartersReturnPosition());
-      if (!reachability) return;
+      if (!routeKnowledge) {
+        emitDispatchDiagnostic("dispatch", "knowledge-snapshot-unavailable", {
+          bots: botDiagnostics, freshSurvey: true
+        });
+        return;
+      }
+      const returnPosition = getHeadquartersReturnPosition();
+      const reachability = pathfinder?.buildReachability?.(routeKnowledge, returnPosition);
+      if (!reachability) {
+        emitDispatchDiagnostic("dispatch", "terminal-reachability-unavailable", {
+          bots: botDiagnostics, mapOrigin: routeKnowledge.origin,
+          mapWidth: routeKnowledge.width, mapHeight: routeKnowledge.height,
+          terminalPosition: returnPosition
+        });
+        return;
+      }
 
-      const resources = [...knownResources.values()]
+      const resourcePool = [...knownResources.values()];
+      const resources = resourcePool
         .filter(resource => !reservedResources.has(resource.key) &&
           !unavailableResources.has(resource.key) && (resource.retryAfter || 0) <= now)
         .sort((a, b) => {
@@ -714,18 +775,46 @@
           const distanceB = Math.hypot(b.tile.x - headquarters.x, b.tile.y - headquarters.y);
           return distanceA - distanceB || a.key.localeCompare(b.key);
         });
-
+      const resourceCounts = {
+        total: resourcePool.length,
+        eligible: resources.length,
+        reserved: resourcePool.filter(item => reservedResources.has(item.key)).length,
+        unavailable: resourcePool.filter(item => unavailableResources.has(item.key)).length,
+        coolingDown: resourcePool.filter(item => (item.retryAfter || 0) > now).length
+      };
+      let resourceAssignments = 0;
+      let resourceRouteFailures = 0;
       for (const resource of resources) {
         if (!remainingBots.length) break;
         const bot = remainingBots.shift();
-        if (!assignResource(bot, resource, reachability)) remainingBots.unshift(bot);
+        if (assignResource(bot, resource, reachability)) resourceAssignments += 1;
+        else { resourceRouteFailures += 1; remainingBots.unshift(bot); }
       }
 
       const surveyOrigin = getSurveyOrigin();
+      let scoutAssignments = 0;
+      let scoutStoppedForMissingOrigin = false;
+      let scoutAssignmentFailures = 0;
       for (const bot of remainingBots) {
-        if (!surveyOrigin) break;
-        if (!assignScout(bot, routeKnowledge, reachability)) break;
+        if (!surveyOrigin) { scoutStoppedForMissingOrigin = true; break; }
+        if (assignScout(bot, routeKnowledge, reachability)) scoutAssignments += 1;
+        else { scoutAssignmentFailures += 1; break; }
       }
+      const assignedCount = resourceAssignments + scoutAssignments;
+      let reason = "no-task-candidate";
+      if (assignedCount) reason = "task-assigned";
+      else if (resourceRouteFailures) reason = "resource-routes-unreachable";
+      else if (resourceCounts.total && !resourceCounts.eligible) reason = "all-resources-filtered";
+      else if (scoutStoppedForMissingOrigin) reason = "survey-origin-unavailable";
+      else if (scoutAssignmentFailures) reason = "scout-candidate-or-route-unavailable";
+      emitDispatchDiagnostic("dispatch", reason, {
+        bots: botDiagnostics, freshSurvey: true,
+        mapOrigin: routeKnowledge.origin, mapWidth: routeKnowledge.width, mapHeight: routeKnowledge.height,
+        terminalPosition: returnPosition, surveyOrigin,
+        resourceCounts, resourceAssignments, resourceRouteFailures, scoutAssignments,
+        scoutAssignmentFailures, scoutStoppedForMissingOrigin,
+        remainingAvailableBots: remainingBots.length
+      });
     }
 
     function handle(detail = {}) {

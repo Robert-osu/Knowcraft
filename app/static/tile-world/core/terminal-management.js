@@ -116,7 +116,6 @@
         area.mapSnapshot && Array.isArray(area.mapSnapshot.cells));
       if (!areas.length) {
         canvas.hidden = true;
-        meta.textContent = "Разведанных квадратов: 0";
         return;
       }
 

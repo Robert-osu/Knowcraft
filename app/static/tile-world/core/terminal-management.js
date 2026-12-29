@@ -64,7 +64,7 @@
     document.body.append(dialog);
 
     let activeBaseId = null;
-    const CELL_SIZE = 22;
+    const CELL_SIZE = 30;
     const COLORS = ["#000000", "#80502e", "#ffffff", "#f0cf32", "#f05bbd"];
     let mapOffsetX = 0;
     let mapOffsetY = 0;
@@ -283,8 +283,6 @@
             const worldY = map.origin.y + row;
             if (worldX < left || worldX > right || worldY < top || worldY > bottom) continue;
             const code = Number(cells[column]) || 0;
-            context.fillStyle = COLORS[code] || COLORS[0];
-            context.fillRect((worldX - left) * CELL_SIZE, (worldY - top) * CELL_SIZE, CELL_SIZE, CELL_SIZE);
 
             const chunkX = Math.floor(worldX / 16);
             const chunkY = Math.floor(worldY / 16);

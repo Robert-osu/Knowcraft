@@ -77,6 +77,30 @@
 }
 .island-game-frame canvas:active { cursor: grabbing; }
 
+/* 2D map artwork: background below the live map, decorative frame above it. */
+html:not(.standalone-game) .island-zoom-overlay[data-world-viewport="topdown-2d"] .island-game-frame {
+  width: min(100%, 1100px, calc((100vh - 2 * clamp(12px, 3vw, 36px)) * 1503 / 891));
+  height: auto;
+  aspect-ratio: 1503 / 891;
+  isolation: isolate;
+  background: transparent;
+}
+html:not(.standalone-game) .island-zoom-overlay[data-world-viewport="topdown-2d"] .island-game-frame::before,
+html:not(.standalone-game) .island-zoom-overlay[data-world-viewport="topdown-2d"] .island-game-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+html:not(.standalone-game) .island-zoom-overlay[data-world-viewport="topdown-2d"] .island-game-frame::before {
+  z-index: 0;
+  background: url("/static/worlds/2d/ui/map/bg.png") center / 100% 100% no-repeat;
+}
+html:not(.standalone-game) .island-zoom-overlay[data-world-viewport="topdown-2d"] .island-game-frame::after {
+  z-index: 3;
+  background: url("/static/worlds/2d/ui/map/border.png") center / 100% 100% no-repeat;
+}
+
 /* The expanded 2D world is a separate viewport canvas, not the compact
    sidebar canvas moved into the modal. Its UI canvas remains an overlay. */
 .island-game-frame canvas.island-viewport-canvas,

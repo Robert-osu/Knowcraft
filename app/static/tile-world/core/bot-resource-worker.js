@@ -226,13 +226,19 @@
       });
       let movementResult = null;
       let movementError = null;
+      const positionBeforeReturn = manager.getObservation(botId);
+      const alreadyAtReturnPoint = Boolean(positionBeforeReturn?.ready &&
+        positionBeforeReturn.actor.tileX === headquarters.x &&
+        positionBeforeReturn.actor.tileY === headquarters.y);
       try {
-        movementResult = await manager.moveTo(botId, headquarters.x, headquarters.y, {
-          baseId: communicationCenter.baseId,
-          ...(returnRoute ? { route: returnRoute, keepTraversedPath: true } : {}),
-          deferNavigationReport: true,
-          traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-headquarters" }
-        });
+        movementResult = alreadyAtReturnPoint
+          ? { reached: true, blocked: false, steps: 0, destination: { x: headquarters.x, y: headquarters.y } }
+          : await manager.moveTo(botId, headquarters.x, headquarters.y, {
+              baseId: communicationCenter.baseId,
+              ...(returnRoute ? { route: returnRoute, keepTraversedPath: true } : {}),
+              deferNavigationReport: true,
+              traceContext: { source: "headquarters-bot-behavior", taskId, purpose: "return-to-headquarters" }
+            });
         if (movementResult?.blocked || movementResult?.reached === false) {
           const error = new Error("Bot could not complete the assigned return route");
           error.code = "ROUTE_BLOCKED";
@@ -293,7 +299,11 @@
       });
       try {
         const terminalRoute = terminalRoutes.get(botId) || null;
-        const result = directToTerminal ? null : await manager.moveTo(botId, terminal.x, terminal.y, {
+        const positionBeforeTerminalMove = manager.getObservation(botId);
+        const alreadyAtTerminal = Boolean(positionBeforeTerminalMove?.ready &&
+          positionBeforeTerminalMove.actor.tileX === terminal.x &&
+          positionBeforeTerminalMove.actor.tileY === terminal.y);
+        const result = directToTerminal || alreadyAtTerminal ? null : await manager.moveTo(botId, terminal.x, terminal.y, {
           baseId: communicationCenter.baseId,
           ...(terminalRoute ? { route: terminalRoute } : {}),
           deferNavigationReport: true,

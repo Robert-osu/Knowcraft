@@ -402,13 +402,14 @@
     const center = getBaseCoordinationCenter(detail.baseId);
     if (!center || !detail.sourceId) return;
     if (detail.type === "state" && detail.taskId &&
-        ["returning_to_headquarters", "returning_to_terminal", "reporting"].includes(detail.taskPhase)) {
+        ["returning_to_headquarters", "returning_to_terminal", "return_failed", "reporting"].includes(detail.taskPhase)) {
       headquartersDispatchers.get(detail.baseId)?.handle({
         baseId: detail.baseId,
         type: "bot-task-phase",
         botId: detail.sourceId,
         taskId: detail.taskId,
-        phase: detail.taskPhase
+        phase: detail.taskPhase,
+        details: detail.taskPhaseDetails || {}
       });
     } else if (detail.type === "created" && detail.bot) {
       const source = connectBaseInformationSource(detail.baseId, {

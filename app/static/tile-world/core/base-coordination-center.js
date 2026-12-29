@@ -325,6 +325,31 @@
       });
     }
 
+    function getDispatchOverview() {
+      const activeTasks = [];
+      for (const task of tasks.values()) {
+        if (task.state === "queued" || task.state === "running") activeTasks.push({
+          targetId: task.targetId, state: task.state
+        });
+      }
+      return {
+        baseId,
+        communication: { headquartersPosition: { ...headquartersPosition }, radiusTiles: communicationRadiusTiles },
+        sources: [...sources.values()].map(source => ({
+          id: source.id,
+          executorConnected: executors.has(source.id),
+          communication: getCommunicationStatus(source.id)
+        })),
+        tasks: activeTasks
+      };
+    }
+
+    function getSourceStatus(sourceId) {
+      const id = String(sourceId || "");
+      if (!sources.has(id)) return null;
+      return { id, executorConnected: executors.has(id), communication: getCommunicationStatus(id) };
+    }
+
     function getTask(id) {
       const task = tasks.get(String(id || ""));
       return task ? snapshotTask(task) : null;
@@ -345,6 +370,8 @@
       getCommunicationStatus,
       getReports,
       getOverview,
+      getDispatchOverview,
+      getSourceStatus,
       getTask,
       getTaskStates: () => [...TASK_STATES]
     });

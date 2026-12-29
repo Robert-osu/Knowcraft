@@ -800,9 +800,9 @@
         const reasons = [];
         if (!bot?.id) reasons.push("missing-bot-id");
         if (bot?.id && activeTargets.has(bot.id)) reasons.push("has-queued-or-running-task");
-        // A finished executor is not necessarily a bot ready for another
-        // assignment. After a failed return it may still be out in the world.
-        // New bots may perform their initial survey from their spawn position.
+        // A finished executor is not necessarily ready for another
+        // assignment. Bots are staged at the terminal and must be observed
+        // there before the headquarters can send the next task.
         if (source?.communication?.atTerminal !== true) {
           reasons.push("bot-not-at-terminal-after-task");
         }

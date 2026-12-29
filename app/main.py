@@ -391,7 +391,13 @@ def _skill_bonus_percent(level: int) -> float:
     try:
         rules = json.loads(rules_path.read_text(encoding="utf-8"))
         bonus_rule = rules["formulas"]["skill_bonus"]
-        return float(bonus_rule["base_coefficient"]) * level
+        bonus = float(bonus_rule["base_coefficient"]) * (level ** float(bonus_rule["exponent"]))
+        milestones = rules["formulas"].get("skill_bonus_milestones", {})
+        milestone_levels = milestones.get("levels", [])
+        bonus += sum(1 for milestone in milestone_levels if level >= int(milestone)) * float(
+            milestones.get("bonus_per_milestone_percent", 0)
+        )
+        return bonus
     except (OSError, ValueError, KeyError, TypeError) as error:
         logger.exception("Не удалось рассчитать бонус навыка")
         raise HTTPException(status_code=500, detail="Не удалось рассчитать бонус навыка") from error

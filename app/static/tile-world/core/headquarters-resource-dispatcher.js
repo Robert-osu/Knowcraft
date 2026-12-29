@@ -415,7 +415,9 @@
         const succeeded = result.status === "success" && result.returnedToTerminal === true;
         const reportingPhase = assignment.lifecycle?.phases?.reporting;
         if (reportingPhase && reportingPhase.completedAt == null) {
-          reportingPhase.completedAt = completedAt;
+          // Reporting ends when HQ receives the report, not when the bot
+          // finished its work and created the report payload.
+          reportingPhase.completedAt = Number(report.receivedAt) || Date.now();
         }
         if (assignment.lifecycle) {
           assignment.lifecycle.currentPhase = null;

@@ -42,20 +42,11 @@
       const viewWidth = width / WORLD_RENDER_SCALE;
       const viewHeight = height / WORLD_RENDER_SCALE;
       const { player, tileWorld } = state;
-      const tileWidth = Number(tileWorld.map?.tileWidth) || Number(state.tileSize) || 32;
-      const tileHeight = Number(tileWorld.map?.tileHeight) || Number(state.tileSize) || 32;
-      // Keep the tile currently under the screen center as the camera anchor.
-      // The player may move inside that tile without making the map drift;
-      // the camera recenters only when the center tile changes.
-      const centerTileX = Math.floor(player.x / tileWidth);
-      const centerTileY = Math.floor(player.y / tileHeight);
-      const centerWorldX = (centerTileX + 0.5) * tileWidth;
-      const centerWorldY = (centerTileY + 0.5) * tileHeight;
       context.save();
       context.scale(WORLD_RENDER_SCALE, WORLD_RENDER_SCALE);
 
-      const worldLeft = centerWorldX - viewWidth / 2;
-      const worldTop = centerWorldY - viewHeight / 2;
+      const worldLeft = player.x - viewWidth / 2;
+      const worldTop = player.y - viewHeight / 2;
       const updateGround = () => {
         if (state.updateGroundLayer(viewWidth, viewHeight, worldLeft, worldTop)) {
           state.groundLayerRenderer.draw(context, state.groundLayerState, worldLeft, worldTop, viewWidth, viewHeight);

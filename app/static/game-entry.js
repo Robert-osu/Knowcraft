@@ -51,7 +51,7 @@
     "/static/tile-world/core/bot-resource-worker.js?v=bot-resource-worker-terminal-route-retry-3",
     "/static/tile-world/core/render-command-queue.js?v=render-command-profiler-breakdown-3",
     "/static/tile-world/core/world-effects-renderer.js?v=world-effects-renderer-1",
-    "/static/tile-world/core/world-scene-renderer.js?v=obstacle-queue-enqueue-1",
+    "/static/tile-world/core/world-scene-renderer.js?v=center-tile-camera-2",
     "/static/tile-world/core/world-hud.js?v=world-hud-territory-progress-1",
     "/static/tile-world/core/world-profiler-ui.js?v=world-profiler-ui-1",
     "/static/tile-world/core/world-render-surface-manager.js?v=world-render-surface-manager-1",

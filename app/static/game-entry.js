@@ -67,7 +67,7 @@
     "/static/tile-world/core/terminal-map-view.js?v=terminal-map-view-cell-inspection-1",
     "/static/tile-world/core/terminal-map-assets.js?v=terminal-map-assets-1",
     "/static/tile-world/core/terminal-map-controller.js?v=terminal-map-controller-cell-inspection-1",
-    "/static/tile-world/core/terminal-management.js?v=terminal-management-full-area-2",
+    "/static/tile-world/core/terminal-management.js?v=terminal-management-density-inspector-1",
     "/static/tile-world/core/world-input.js?v=world-input-stability-events-2",
     "/static/tile-world/core/world-loop.js?v=runtime-measured-callbacks-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",

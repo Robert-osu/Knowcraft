@@ -62,7 +62,7 @@
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-4-actor-state",
     "/static/tile-world/core/terminal-map-composer.js?v=terminal-map-composer-2",
-    "/static/tile-world/core/terminal-map-data.js?v=terminal-map-data-full-exploration-density-1",
+    "/static/tile-world/core/terminal-map-data.js?v=terminal-map-data-unknown-all-zoom-2",
     "/static/tile-world/core/terminal-map-renderer.js?v=terminal-map-renderer-density-unknown-1",
     "/static/tile-world/core/terminal-map-view.js?v=terminal-map-view-cell-inspection-1",
     "/static/tile-world/core/terminal-map-assets.js?v=terminal-map-assets-1",

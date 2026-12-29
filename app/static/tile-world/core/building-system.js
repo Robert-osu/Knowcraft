@@ -10,6 +10,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       width: 6,
       height: 5,
       visualWidth: 8,
+      // Integer tile used as the building's map/label center, independent of spawn points.
+      centerPoint: { x: 3, y: 2 },
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
       shadow: { opacity: 0.24, length: 0.28, flatten: 0.72, blur: 1.5, cropBottom: 0.37 },

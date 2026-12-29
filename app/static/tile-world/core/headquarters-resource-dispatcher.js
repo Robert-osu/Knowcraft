@@ -737,7 +737,7 @@
         emitDispatchDiagnostic("dispatch", "coordination-center-unavailable");
         return;
       }
-      const overview = center.getOverview();
+      const overview = center.getDispatchOverview?.() || center.getOverview();
       const now = Date.now();
       for (const [key, resource] of knownResources) {
         if (now - resource.observedAt > maxKnowledgeAgeMs) knownResources.delete(key);
@@ -897,8 +897,9 @@
         const assignment = taskAssignments.get(String(task?.id || ""));
         if (assignment && task.targetId === assignment.botId &&
             assignment.status !== "completed" && assignment.status !== "error") {
-          const overview = getCenter()?.getOverview?.();
-          const source = overview?.sources?.find(item => item.id === assignment.botId);
+          const center = getCenter();
+          const source = center?.getSourceStatus?.(assignment.botId) ||
+            center?.getOverview?.().sources?.find(item => item.id === assignment.botId);
           const reportQueued = source?.communication?.kind === "report" &&
             Number(source.communication.queued || 0) > 0;
           if (assignment.lifecycle?.currentPhase === "reporting" || reportQueued) {
@@ -912,7 +913,15 @@
           }
         }
       }
-      scheduleDispatch();
+      const shouldReevaluate = new Set([
+        "report-received",
+        "source-connected",
+        "source-disconnected",
+        "executor-connected",
+        "executor-disconnected",
+        "task-failed"
+      ]);
+      if (shouldReevaluate.has(detail.type)) scheduleDispatch();
       return true;
     }
 

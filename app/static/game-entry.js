@@ -61,7 +61,7 @@
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
     "/static/tile-world/core/player-controller.js?v=player-controller-4-actor-state",
     "/static/tile-world/core/terminal-map-composer.js?v=terminal-map-composer-2",
-    "/static/tile-world/core/terminal-management.js?v=terminal-management-14",
+    "/static/tile-world/core/terminal-management.js?v=terminal-management-15-map-zoom-alpha",
     "/static/tile-world/core/world-input.js?v=world-input-stability-events-2",
     "/static/tile-world/core/world-loop.js?v=runtime-measured-callbacks-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",

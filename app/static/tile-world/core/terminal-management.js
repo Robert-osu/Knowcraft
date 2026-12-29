@@ -45,6 +45,7 @@
     canvas.className = "knowcraft-terminal-map";
     canvas.hidden = true;
     frame.append(canvas);
+    content.append(frame);
 
     const panelBackground = document.createElement("img");
     panelBackground.className = "knowcraft-terminal-panel-background";

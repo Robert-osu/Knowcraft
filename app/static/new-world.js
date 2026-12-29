@@ -522,6 +522,8 @@
       return {
         ...dispatcher.getStatus(),
         headquarters: headquarters ? {
+          x: headquarters.centerPoint?.x ?? null,
+          y: headquarters.centerPoint?.y ?? null,
           centerPoint: headquarters.centerPoint ? { ...headquarters.centerPoint } : null
         } : null
       };

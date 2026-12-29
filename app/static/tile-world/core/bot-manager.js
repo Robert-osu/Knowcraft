@@ -78,6 +78,10 @@
       };
     }
 
+    function listBotIds() {
+      return [...bots.keys()];
+    }
+
     function listBots() {
       return [...bots.keys()].map(getBot);
     }
@@ -352,6 +356,7 @@
       hasMovingMovement,
       getBot,
       listBots,
+      listBotIds,
       configure,
       getSettings,
       setProcessorProfile,

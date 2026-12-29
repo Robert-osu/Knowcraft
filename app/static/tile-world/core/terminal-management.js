@@ -19,7 +19,7 @@
       .knowcraft-terminal-eyebrow { margin:0 0 6px; color:#59e5ff; font:700 10px/1.4 system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
       .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
       .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
-      .knowcraft-terminal-map-frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:min(calc(100% - 48px), calc(min(56vh,560px) * 1.6869)); height:min(56vh,560px); min-height:180px; aspect-ratio:1503 / 891; display:grid; place-items:center; overflow:hidden; background:#000 url("/static/worlds/2d/ui/map/bg.png") center / 100% 100% no-repeat; border:0; }
+      .knowcraft-terminal-map-frame { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); box-sizing:border-box; width:min(calc(100% - 48px), calc(min(56vh,560px) * 1.6869)); height:auto; max-height:min(56vh,560px); min-height:180px; aspect-ratio:1503 / 891; display:grid; place-items:center; overflow:hidden; background:#000; border:0; }
       .knowcraft-terminal-map { position:relative; z-index:1; display:block; max-width:82%; max-height:78%; width:auto; height:auto; image-rendering:pixelated; cursor:grab; user-select:none; -webkit-user-drag:none; }
       .knowcraft-terminal-map-background { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:fill; pointer-events:none; }
       .knowcraft-terminal-map-border { position:absolute; inset:0; z-index:2; width:100%; height:100%; object-fit:fill; pointer-events:none; user-select:none; -webkit-user-drag:none; }

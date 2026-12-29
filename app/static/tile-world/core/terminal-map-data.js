@@ -45,7 +45,9 @@
             const worldX = map.origin.x + column;
             const worldY = map.origin.y + row;
             if (worldX < left || worldX > right || worldY < top || worldY > bottom) continue;
-            const code = Number(cells[column]) || 0;
+            const rawCode = cells[column];
+            const code = Number.isInteger(rawCode) && rawCode >= 0 && rawCode <= 5
+              ? rawCode : 5;
             const chunkX = Math.floor(worldX / CHUNK_SIZE);
             const chunkY = Math.floor(worldY / CHUNK_SIZE);
             const chunkId = chunkX + "," + chunkY;
@@ -83,9 +85,10 @@
       const totalCells = cellSpan * cellSpan;
       const groupedCells = new Map();
 
-      // At distant zoom levels, create every tile in the explored map bounds.
-      // This makes gaps between scan reports visible as unknown instead of empty.
-      if (normalizedLevel >= 3) {
+      // At every zoom level, create every tile in the explored map bounds.
+      // Gaps between scan reports and partially observed tiles must stay visible
+      // as unknown; they must never disappear or be interpreted as empty.
+      {
         for (let cellY = mapTop; cellY <= mapBottom; cellY += 1) {
           for (let cellX = mapLeft; cellX <= mapRight; cellX += 1) {
             const key = cellX + "," + cellY;
@@ -134,21 +137,19 @@
         const resourceCount = group.crystal + group.rock;
         const isIncomplete = group.unknownCount > 0;
 
-        // A single unexplored world cell makes the whole coarse tile unknown.
-        // At close zoom levels keep the existing uncluttered presentation.
+        // A single unexplored world cell makes the whole tile unknown at
+        // every zoom level, including individual world cells at level zero.
         if (isIncomplete) {
-          if (normalizedLevel >= 3) {
-            cells.push(Object.freeze({
-              x: group.x, y: group.y, type: "unknown",
-              counts: Object.freeze({
-                crystal: group.crystal, rock: group.rock, earth: group.earth
-              }),
-              density: 0,
-              knownCount: group.knownCount,
-              unknownCount: group.unknownCount,
-              totalCells
-            }));
-          }
+          cells.push(Object.freeze({
+            x: group.x, y: group.y, type: "unknown",
+            counts: Object.freeze({
+              crystal: group.crystal, rock: group.rock, earth: group.earth
+            }),
+            density: 0,
+            knownCount: group.knownCount,
+            unknownCount: group.unknownCount,
+            totalCells
+          }));
           continue;
         }
 

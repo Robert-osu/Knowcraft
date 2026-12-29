@@ -111,7 +111,7 @@
       const statusByPhase = {
         awaiting_acceptance: "assigned",
         execution: "executing",
-        returning: "returning",
+        returning: "executing",
         reporting: "awaiting_report"
       };
       assignment.status = statusByPhase[phase] || assignment.status;
@@ -740,7 +740,8 @@
         if (assignment && assignment.botId === detail.botId &&
             assignment.status !== "completed" && assignment.status !== "error") {
           const phase = String(detail.phase || "");
-          if (phase === "returning_to_headquarters" || phase === "returning_to_terminal") {
+          if ((phase === "returning_to_headquarters" || phase === "returning_to_terminal") &&
+              assignment.lifecycle?.currentPhase !== "returning") {
             startAssignmentPhase(assignment, "returning", estimateReturnDurationMs(assignment));
           } else if (phase === "reporting") {
             startReportingPhase(assignment);

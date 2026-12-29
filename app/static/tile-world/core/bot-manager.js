@@ -211,7 +211,7 @@
       const index = bots.size;
       // New bots begin at the terminal so the first task can be delivered
       // through the same physical interaction point as all subsequent tasks.
-      const terminal = communicationCenter.getReportPosition?.();
+      const terminal = communicationCenter.terminal?.getPosition?.();
       if (!terminal && (config.x === undefined || config.y === undefined)) {
         throw new Error("Terminal interaction position is unavailable");
       }

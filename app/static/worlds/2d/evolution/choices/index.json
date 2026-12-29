@@ -4,6 +4,34 @@
     {
       "id": "square-robot-stage-1",
       "file": "stages/square-robot-stage-1.json"
+    },
+    {
+      "id": "round-robot-stage-1",
+      "file": "stages/round-robot-stage-1.json"
+    },
+    {
+      "id": "robot-stage-2",
+      "file": "stages/robot-stage-2.json"
+    },
+    {
+      "id": "robot-stage-3",
+      "file": "stages/robot-stage-3.json"
+    },
+    {
+      "id": "robot-stage-4",
+      "file": "stages/robot-stage-4.json"
+    },
+    {
+      "id": "robot-stage-5",
+      "file": "stages/robot-stage-5.json"
+    },
+    {
+      "id": "robot-stage-6",
+      "file": "stages/robot-stage-6.json"
+    },
+    {
+      "id": "robot-stage-7",
+      "file": "stages/robot-stage-7.json"
     }
   ]
 }

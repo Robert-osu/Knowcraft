@@ -265,9 +265,11 @@
         communicationCenter,
         onStateChange: state => {
           registry.updateMetadata?.(id, { status: state.state });
+          const { id: stateBotId, baseId: stateBaseId, state: taskPhase, activeTask, ...taskPhaseDetails } = state;
           publish("state", entry, {
             taskId: state.taskId || state.activeTask?.id || null,
-            taskPhase: state.state
+            taskPhase,
+            taskPhaseDetails
           });
         }
       });

@@ -74,8 +74,29 @@
       }
 
       // Each zoom level represents a fixed world-space block with one 64px map cell.
-      // Unknown and void cells are excluded. Known building footprint cells (code 2) are rendered as earth; building identity is represented separately by the headquarters center marker.
+      // Display encoding: 0=known empty, 1=earth, 2=building, 3=rock,
+      // 4=crystal, 5=not observed. Unknown cells must never be treated as empty.
+      const mapLeft = Math.floor(left / cellSpan);
+      const mapTop = Math.floor(top / cellSpan);
+      const mapRight = Math.floor(right / cellSpan);
+      const mapBottom = Math.floor(bottom / cellSpan);
+      const totalCells = cellSpan * cellSpan;
       const groupedCells = new Map();
+
+      // At distant zoom levels, create every tile in the explored map bounds.
+      // This makes gaps between scan reports visible as unknown instead of empty.
+      if (normalizedLevel >= 3) {
+        for (let cellY = mapTop; cellY <= mapBottom; cellY += 1) {
+          for (let cellX = mapLeft; cellX <= mapRight; cellX += 1) {
+            const key = cellX + "," + cellY;
+            groupedCells.set(key, {
+              x: cellX, y: cellY, crystal: 0, rock: 0, earth: 0,
+              knownCount: 0, unknownCount: totalCells
+            });
+          }
+        }
+      }
+
       for (const [chunkId, grid] of chunkGrids) {
         const [chunkX, chunkY] = chunkId.split(",").map(Number);
         for (let localY = 0; localY < CHUNK_SIZE; localY += 1) {
@@ -84,34 +105,64 @@
             const worldY = chunkY * CHUNK_SIZE + localY;
             if (worldX < left || worldX > right || worldY < top || worldY > bottom) continue;
             const code = grid[localY][localX];
-            const type = code === 4 ? "crystal" : code === 3 ? "rock" : (code === 1 || code === 2) ? "earth" : null;
-            if (!type) continue;
+            if (code === 5) continue;
 
             const cellX = Math.floor(worldX / cellSpan);
             const cellY = Math.floor(worldY / cellSpan);
             const key = cellX + "," + cellY;
             let group = groupedCells.get(key);
             if (!group) {
-              group = { x: cellX, y: cellY, crystal: 0, rock: 0, earth: 0 };
+              group = {
+                x: cellX, y: cellY, crystal: 0, rock: 0, earth: 0,
+                knownCount: 0, unknownCount: totalCells
+              };
               groupedCells.set(key, group);
             }
-            group[type] += 1;
+            group.knownCount += 1;
+            group.unknownCount = Math.max(0, group.unknownCount - 1);
+
+            if (code === 4) group.crystal += 1;
+            else if (code === 3) group.rock += 1;
+            else if (code === 1 || code === 2) group.earth += 1;
+            // Code 0 is a known empty/void cell, not an unexplored cell.
           }
         }
       }
 
       const cells = [];
       for (const group of groupedCells.values()) {
-        const knownCount = group.crystal + group.rock + group.earth;
-        if (!knownCount) continue;
-        const totalCells = cellSpan * cellSpan;
-        const unknownCount = Math.max(0, totalCells - knownCount);
-        // Unknown cells are part of the area, not evidence for any terrain.
-        // A terrain marker is shown only when it covers >70% of the full group.
+        const resourceCount = group.crystal + group.rock;
+        const isIncomplete = group.unknownCount > 0;
+
+        // A single unexplored world cell makes the whole coarse tile unknown.
+        // At close zoom levels keep the existing uncluttered presentation.
+        if (isIncomplete) {
+          if (normalizedLevel >= 3) {
+            cells.push(Object.freeze({
+              x: group.x, y: group.y, type: "unknown",
+              counts: Object.freeze({
+                crystal: group.crystal, rock: group.rock, earth: group.earth
+              }),
+              density: 0,
+              knownCount: group.knownCount,
+              unknownCount: group.unknownCount,
+              totalCells
+            }));
+          }
+          continue;
+        }
+
+        // Completely empty tiles keep their current appearance.
+        if (!resourceCount && !group.earth) continue;
+
+        // Existing resource group markers take precedence. The combined
+        // red-yellow-green density is only the fallback when no single-resource
+        // group occupies more than 70% of the complete tile.
         let type = "mixed";
         if (group.crystal / totalCells > 0.7) type = "crystal";
         else if (group.rock / totalCells > 0.7) type = "rock";
-        else if (group.earth / totalCells > 0.7) type = "earth";
+        else if (!resourceCount) type = "earth";
+
         cells.push(Object.freeze({
           x: group.x,
           y: group.y,
@@ -121,18 +172,12 @@
             rock: group.rock,
             earth: group.earth
           }),
-          density: type === "mixed" ? Math.max(group.crystal, group.rock, group.earth) / totalCells
-            : group[type] / totalCells,
-          knownCount,
-          unknownCount,
+          density: resourceCount / totalCells,
+          knownCount: group.knownCount,
+          unknownCount: 0,
           totalCells
         }));
       }
-
-      const mapLeft = Math.floor(left / cellSpan);
-      const mapTop = Math.floor(top / cellSpan);
-      const mapRight = Math.floor(right / cellSpan);
-      const mapBottom = Math.floor(bottom / cellSpan);
 
       return Object.freeze({
         center: Object.freeze(center),

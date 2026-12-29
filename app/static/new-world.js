@@ -447,6 +447,16 @@
           }
         });
         executorConnections.set(key, disconnect);
+        // A newly spawned bot has no assignment yet: its default idle behavior
+        // is to travel to the Terminal and wait for instructions there.
+        const worker = botResourceWorkers.get(detail.baseId);
+        if (worker?.returnIdleBotToTerminal) {
+          worker.returnIdleBotToTerminal(detail.sourceId).catch(error => {
+            console.warn("[Headquarters] Idle bot could not return to the Terminal:", {
+              baseId: detail.baseId, botId: detail.sourceId, error
+            });
+          });
+        }
       }
     } else if (detail.type === "removed") {
       disconnectBaseInformationSource(detail.baseId, detail.sourceId);

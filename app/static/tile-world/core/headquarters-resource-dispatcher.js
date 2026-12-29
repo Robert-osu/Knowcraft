@@ -55,6 +55,8 @@
         baseId,
         botId: task.targetId,
         kind: details.kind,
+        key: details.key || null,
+        sectorId: details.sectorId || null,
         action: task.action,
         behaviorId: details.behaviorId || null,
         target: details.target ? JSON.parse(JSON.stringify(details.target)) : null,
@@ -134,32 +136,27 @@
       return result?.found && Array.isArray(result.path) && result.path.length ? result : null;
     }
 
-    function findResourceRoutes(resource, map = buildKnowledgeSnapshot()) {
-      const headquarters = getHeadquartersReturnPosition();
-      const start = headquarters;
+    function findResourceRoutes(resource, reachability) {
       const target = resource?.collisionTile;
-      if (!map || !start || !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y) ||
-          !target || !Number.isInteger(target.x) || !Number.isInteger(target.y)) return null;
+      if (!reachability || !Number.isInteger(target?.x) || !Number.isInteger(target?.y)) return null;
       const adjacent = [
         { x: target.x, y: target.y - 1 },
         { x: target.x + 1, y: target.y },
         { x: target.x, y: target.y + 1 },
         { x: target.x - 1, y: target.y }
       ];
-      const candidates = [];
+      let best = null;
       for (const point of adjacent) {
-        const outbound = findKnownRoute(map, start, point);
-        if (!outbound) continue;
-        const headquartersToResource = findKnownRoute(map, headquarters, point);
-        if (!headquartersToResource) continue;
-        candidates.push({
-          route: outbound.path.map(cell => ({ x: cell.x, y: cell.y })),
-          returnRoute: headquartersToResource.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
-          cost: outbound.cost + headquartersToResource.cost
-        });
+        const candidate = reachability.routeTo(point);
+        if (!candidate || (best && candidate.cost >= best.cost)) continue;
+        best = candidate;
       }
-      candidates.sort((a, b) => a.cost - b.cost);
-      return candidates[0] || null;
+      if (!best) return null;
+      return {
+        route: best.path,
+        returnRoute: best.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
+        cost: best.cost * 2
+      };
     }
 
     function ingestScanReport(report, data) {
@@ -348,7 +345,7 @@
     }
 
 
-    function nextUnscannedArea(map = buildKnowledgeSnapshot()) {
+    function nextUnscannedArea(map, reachability) {
       const headquarters = getHeadquartersReturnPosition();
       const start = headquarters;
       const origin = getSurveyOrigin();
@@ -380,14 +377,13 @@
       candidates.sort((a, b) => b.expansion - a.expansion ||
         a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
       for (const candidate of candidates) {
-        const route = findKnownRoute(map, start, candidate.scanCell);
-        const returnRoute = findKnownRoute(map, headquarters, candidate.scanCell);
-        if (!route || route.path.length < 2 || !returnRoute) continue;
+        const route = reachability?.routeTo(candidate.scanCell);
+        if (!route || route.path.length < 2) continue;
         return {
           ...candidate,
           route: route.path.map(cell => ({ x: cell.x, y: cell.y })),
-          returnRoute: returnRoute.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
-          cost: route.cost + returnRoute.cost
+          returnRoute: route.path.slice().reverse().map(cell => ({ x: cell.x, y: cell.y })),
+          cost: route.cost * 2
         };
       }
       return null;
@@ -418,8 +414,8 @@
       }
     }
 
-    function assignScout(bot, map) {
-      const area = nextUnscannedArea(map);
+    function assignScout(bot, map, reachability) {
+      const area = nextUnscannedArea(map, reachability);
       if (!area) return false;
       const behavior = behaviorLibrary.get("area_reconnaissance");
       try {
@@ -438,6 +434,7 @@
         reservedAreas.set(area.sectorId, task.id);
         registerAssignment(task, {
           kind: "area",
+          sectorId: area.sectorId,
           behaviorId: behavior.id,
           target: { sectorId: area.sectorId, scanCell: area.scanCell, radius: scanRadius },
           route: area.route,
@@ -452,9 +449,9 @@
       }
     }
 
-    function assignResource(bot, resource, map) {
+    function assignResource(bot, resource, reachability) {
       const behavior = behaviorLibrary.get("resource_gathering");
-      const routes = findResourceRoutes(resource, map);
+      const routes = findResourceRoutes(resource, reachability);
       if (!routes) {
         resource.retryAfter = Date.now() + 5000;
         return false;
@@ -481,6 +478,7 @@
         reservedResources.set(resource.key, task.id);
         registerAssignment(task, {
           kind: "resource",
+          key: resource.key,
           behaviorId: behavior.id,
           target: {
             type: resource.type,
@@ -537,6 +535,8 @@
 
       const routeKnowledge = buildKnowledgeSnapshot();
       if (!routeKnowledge) return;
+      const reachability = pathfinder?.buildReachability?.(routeKnowledge, getHeadquartersReturnPosition());
+      if (!reachability) return;
 
       const resources = [...knownResources.values()]
         .filter(resource => !reservedResources.has(resource.key) &&
@@ -551,13 +551,13 @@
       for (const resource of resources) {
         if (!remainingBots.length) break;
         const bot = remainingBots.shift();
-        if (!assignResource(bot, resource, routeKnowledge)) remainingBots.unshift(bot);
+        if (!assignResource(bot, resource, reachability)) remainingBots.unshift(bot);
       }
 
       const surveyOrigin = getSurveyOrigin();
       for (const bot of remainingBots) {
         if (!surveyOrigin) break;
-        if (!assignScout(bot, routeKnowledge)) break;
+        if (!assignScout(bot, routeKnowledge, reachability)) break;
       }
     }
 

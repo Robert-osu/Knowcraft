@@ -57,6 +57,15 @@
       return JSON.parse(JSON.stringify(assignment));
     }
 
+    function getOperationDurationSeconds(operationId, fallback) {
+      try {
+        const duration = Number(worldSkills?.getOperationDurationSeconds?.(operationId));
+        return Number.isFinite(duration) && duration > 0 ? duration : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
     function estimateTravelDurationMs(route) {
       if (!Array.isArray(route) || route.length < 2) return 0;
       return (route.length - 1) * tileSize / movementSpeedPxPerSecond * 1000;
@@ -66,14 +75,14 @@
       const travelMs = estimateTravelDurationMs(details.route);
       let workMs = 10000;
       if (details.kind === "resource") {
-        const preparation = worldSkills?.getOperationDurationSeconds?.("mining_preparation") || 3;
-        const interval = worldSkills?.getOperationDurationSeconds?.("mining_interval") || 3;
+        const preparation = getOperationDurationSeconds("mining_preparation", 3);
+        const interval = getOperationDurationSeconds("mining_interval", 3);
         // Use the maximum configured durability, not an arbitrary strike count:
         // stone cliffs can reach 200 HP and crystal clusters 100 HP.
         const maximumHitPoints = details.target?.type === "crystal" ? 100 : 200;
         workMs = (preparation + interval * maximumHitPoints) * 1000;
       } else {
-        workMs = (worldSkills?.getOperationDurationSeconds?.("scan_territory") || 10) * 1000;
+        workMs = getOperationDurationSeconds("scan_territory", 10) * 1000;
       }
       return Math.max(60000, Math.ceil((travelMs + workMs) * 1.25 + 15000));
     }

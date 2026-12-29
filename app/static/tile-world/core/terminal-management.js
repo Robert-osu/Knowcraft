@@ -70,6 +70,73 @@
     let dragState = null;
     const mapComposer = window.KnowcraftTileWorld?.TerminalMapComposer?.create();
     let latestComposition = [];
+    let renderRevision = 0;
+    const markerImagePromises = new Map();
+    const MARKER_BASE_PATH = "/static/worlds/2d/ui/map/markers/";
+
+    function getMarkerImage(resourceType, size) {
+      const prefix = resourceType === "crystal" ? "crystal"
+        : resourceType === "rock" ? "stone"
+        : null;
+      if (!prefix || !Number.isInteger(size) || size < 1 || size > 5) {
+        return Promise.resolve(null);
+      }
+      const key = prefix + "-" + size;
+      if (markerImagePromises.has(key)) return markerImagePromises.get(key);
+
+      const promise = new Promise(resolve => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => {
+          console.warn("[Knowcraft terminal] Не удалось загрузить маркер карты: " + key);
+          resolve(null);
+        };
+        image.src = MARKER_BASE_PATH + key + ".png?v=map-markers-1";
+      });
+      markerImagePromises.set(key, promise);
+      return promise;
+    }
+
+    function drawCenterMarker(context, left, top, center) {
+      context.strokeStyle = "#00eaff";
+      context.lineWidth = 2;
+      context.strokeRect(
+        (center.x - left) * CELL_SIZE + 1,
+        (center.y - top) * CELL_SIZE + 1,
+        CELL_SIZE - 2,
+        CELL_SIZE - 2
+      );
+    }
+
+    function drawCompositionMarkers(revision, context, left, top, center) {
+      const draws = [];
+      for (const chunk of latestComposition) {
+        for (const placement of chunk.placements || []) {
+          draws.push({
+            placement,
+            imagePromise: getMarkerImage(placement.resourceType, placement.size),
+            worldX: chunk.origin.x + placement.x,
+            worldY: chunk.origin.y + placement.y
+          });
+        }
+      }
+
+      Promise.all(draws.map(item => item.imagePromise)).then(images => {
+        if (revision !== renderRevision) return;
+        context.imageSmoothingEnabled = false;
+        for (let index = 0; index < draws.length; index += 1) {
+          const image = images[index];
+          if (!image) continue;
+          const item = draws[index];
+          const placement = item.placement;
+          const x = (item.worldX - left) * CELL_SIZE;
+          const y = (item.worldY - top) * CELL_SIZE;
+          const size = placement.size * CELL_SIZE;
+          context.drawImage(image, x, y, size, size);
+        }
+        drawCenterMarker(context, left, top, center);
+      });
+    }
 
     function applyMapOffset() {
       canvas.style.transform = "translate3d(" + mapOffsetX + "px," + mapOffsetY + "px,0)";
@@ -113,6 +180,7 @@
     });
 
     function renderMap() {
+      const currentRenderRevision = ++renderRevision;
       latestComposition = [];
       const status = window.KnowcraftHeadquartersMap?.getStatus(activeBaseId);
       const areas = (status?.scannedAreas || []).filter(area =>
@@ -189,9 +257,7 @@
       }
 
       if (center.x >= left && center.x <= right && center.y >= top && center.y <= bottom) {
-        context.strokeStyle = "#00eaff";
-        context.lineWidth = 2;
-        context.strokeRect((center.x - left) * CELL_SIZE + 1, (center.y - top) * CELL_SIZE + 1, CELL_SIZE - 2, CELL_SIZE - 2);
+        drawCompositionMarkers(currentRenderRevision, context, left, top, center);
       }
       canvas.hidden = false;
 

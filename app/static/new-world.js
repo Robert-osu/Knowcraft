@@ -298,7 +298,7 @@
         baseId,
         worldSessionId: WORLD_SESSION_ID,
         getCenter: () => center,
-        getBots: () => manager.listBots().map(bot => ({ id: bot.id })),
+        getBots: () => manager.listBotIds().map(id => ({ id })),
         getSurveyOrigin: () => headquartersReturnPoints.get(baseId) || null,
         getHeadquartersReturnPosition: () => getTerminalReportPosition(baseId),
         tileSize: TILE_SIZE,

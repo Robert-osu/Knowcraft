@@ -2,38 +2,40 @@
 
 from __future__ import annotations
 
-from .activity import ServerWorldActivityManager\nfrom .scheduler import ServerSimulationScheduler
+from .activity import ServerWorldActivityManager
+from .scheduler import ServerSimulationScheduler
 
 
 class ServerWorldRuntime:
-    MODES = frozenset({"ACTIVE", "LOW_ACTIVITY", "SUSPENDED"})
+    MODES = ServerWorldActivityManager.MODES
 
     def __init__(self, world_id: str) -> None:
         if not isinstance(world_id, str) or not world_id.strip():
             raise ValueError("world_id is required")
         self.world_id = world_id
-        self.mode = "ACTIVE"
+        self.activity = ServerWorldActivityManager()
         self.simulation = ServerSimulationScheduler(world_id)
+        self._unsubscribe_activity = self.activity.subscribe(
+            lambda change: self.simulation.set_mode(change.mode)
+        )
         self._destroyed = False
 
     def set_mode(self, mode: str, *, reason: str = "unspecified") -> None:
         if self._destroyed:
             raise RuntimeError("world runtime is destroyed")
-        if mode not in self.MODES:
-            raise ValueError(f"unknown world mode: {mode}")
-        self.mode = mode
-        self.simulation.set_mode(mode)
-        self.last_mode_reason = str(reason)
+        self.activity.set_mode(mode, reason=reason)
 
     def diagnostics(self) -> dict:
         return {
             "world_id": self.world_id,
             "mode": self.activity.mode,
-            "last_mode_reason": getattr(self, "last_mode_reason", "initial"),
             "simulation": self.simulation.diagnostics(),
             "destroyed": self._destroyed,
         }
 
     def destroy(self) -> None:
-        self.simulation.set_mode("SUSPENDED")
+        if self._destroyed:
+            return
+        self.activity.set_mode("SUSPENDED", reason="runtime-destroyed")
+        self._unsubscribe_activity()
         self._destroyed = True

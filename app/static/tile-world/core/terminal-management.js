@@ -113,6 +113,7 @@
     });
 
     function renderMap() {
+      latestComposition = [];
       const status = window.KnowcraftHeadquartersMap?.getStatus(activeBaseId);
       const areas = (status?.scannedAreas || []).filter(area =>
         area.mapSnapshot && Array.isArray(area.mapSnapshot.cells));

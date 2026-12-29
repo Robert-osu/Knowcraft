@@ -9,8 +9,6 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       src: "/static/worlds/2d/headquarters/Isometric Sci-Fi Command Base-Photoroom.png",
       width: 6,
       height: 5,
-      // Integer local tile coordinate used as the building's canonical marker point.
-      centerPoint: { x: 3, y: 2 },
       visualWidth: 8,
       // Direction comes from the shared sun angle; these values control only
       // the headquarters' shadow shape and strength.
@@ -45,8 +43,6 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       // The logical footprint is 4x4, while the artwork remains 3x3.
       width: 4,
       height: 4,
-      // Integer local tile coordinate used as the building's canonical marker point.
-      centerPoint: { x: 2, y: 2 },
       visualWidth: 3,
       // Keep the 3x3 artwork at its previous world position inside the larger footprint.
       visualOffsetX: 19 / 60,
@@ -166,7 +162,10 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (!Number.isInteger(placement.x) || !Number.isInteger(placement.y)) {
       throw new TypeError("Building placement coordinates must be integer tile coordinates");
     }
-    const centerPoint = definition.centerPoint || {
+    // Prefer a real robot interaction location over a geometric building center:
+    // the terminal uses its entrance, other buildings use their first spawn point.
+    const operationalCenter = definition.interactionPoints?.[0] || definition.spawnPoints?.[0];
+    const centerPoint = definition.centerPoint || operationalCenter || {
       x: Math.floor(width / 2),
       y: Math.floor(height / 2)
     };

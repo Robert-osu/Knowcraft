@@ -361,6 +361,7 @@
     if (!groupId || !baseRegistry.get(groupId)) return;
     baseBotSystem.unregister(groupId);
     headquartersDispatchers.get(groupId)?.destroy();
+    baseCoordinationCenters.get(groupId)?.terminal?.destroy?.();
     headquartersDispatchers.delete(groupId);
     botResourceWorkers.delete(groupId);
     headquartersReturnPoints.delete(groupId);

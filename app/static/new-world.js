@@ -541,6 +541,19 @@
           centerPoint: headquarters.centerPoint ? { ...headquarters.centerPoint } : null
         } : null
       };
+    },
+    getMapStatus(baseId) {
+      const id = String(baseId || "").trim();
+      const dispatcher = headquartersDispatchers.get(id);
+      if (!dispatcher) return null;
+      const headquarters = buildingSystem?.list?.().find(item =>
+        item.groupId === id && item.id === "headquarters");
+      return {
+        scannedAreas: dispatcher.getMapStatus(),
+        headquarters: headquarters?.centerPoint
+          ? { centerPoint: { ...headquarters.centerPoint } }
+          : null
+      };
     }
   });
   window.KnowcraftBaseBotSystem = Object.freeze({

@@ -3,7 +3,7 @@
 
   const MAX_LEVEL = 4;
 
-  function create({ frame, canvas, onLevelChange }) {
+  function create({ frame, canvas, getMapGeometry, onLevelChange }) {
     let mapOffsetX = 0;
     let mapOffsetY = 0;
     let dragState = null;
@@ -55,8 +55,31 @@
       event.preventDefault();
       const nextLevel = Math.max(0, Math.min(MAX_LEVEL, level + (event.deltaY > 0 ? 1 : -1)));
       if (nextLevel === level) return;
+
+      const geometry = typeof getMapGeometry === "function" ? getMapGeometry() : null;
+      const canvasRect = canvas.getBoundingClientRect();
+      const frameRect = frame.getBoundingClientRect();
+      const anchor = geometry && canvasRect.width > 0 && canvasRect.height > 0
+        ? {
+          worldX: geometry.left + ((event.clientX - canvasRect.left) / canvasRect.width) *
+            geometry.width * geometry.cellSpan,
+          worldY: geometry.top + ((event.clientY - canvasRect.top) / canvasRect.height) *
+            geometry.height * geometry.cellSpan,
+          screenX: event.clientX - (frameRect.left + frameRect.width / 2),
+          screenY: event.clientY - (frameRect.top + frameRect.height / 2)
+        }
+        : null;
+
       level = nextLevel;
-      if (typeof onLevelChange === "function") onLevelChange(level);
+      const prepared = typeof onLevelChange === "function" ? onLevelChange(level) : null;
+      if (!anchor || !prepared || !canvas.width || !canvas.height) return;
+
+      // Keep the exact world point under the cursor at the same screen position.
+      const mapPointX = (anchor.worldX / prepared.cellSpan - prepared.left) * 64;
+      const mapPointY = (anchor.worldY / prepared.cellSpan - prepared.top) * 64;
+      mapOffsetX = anchor.screenX - (mapPointX - canvas.width / 2);
+      mapOffsetY = anchor.screenY - (mapPointY - canvas.height / 2);
+      applyMapOffset();
     }, { passive: false });
 
     function reset() {

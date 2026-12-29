@@ -137,9 +137,12 @@
       if (!sources.has(id)) throw new Error("Information source is not connected to this headquarters");
       // Bot reports must carry the position captured at the terminal. Actual
       // position is checked again on every transfer tick before delivery.
-      if (sources.get(id).type === "bot" && !isAtReportPosition({
-        x: data?.position?.tileX, y: data?.position?.tileY
-      })) throw new Error("Bot must be at the terminal interaction tile to submit a report");
+      if (sources.get(id).type === "bot" &&
+          (!isAtReportPosition(sourcePositions.get(id)) || !isAtReportPosition({
+            x: data?.position?.tileX, y: data?.position?.tileY
+          }))) {
+        throw new Error("Bot must be physically observed at the terminal interaction tile to submit a report");
+      }
       return enqueueTransfer(id, { direction: "to-headquarters", kind: "report",
         payload: cloneReportValue(data, "Raw report", maxReportBytes) });
     }
@@ -296,6 +299,15 @@
         if (!isAtReportPosition(sourcePositions.get(targetId))) {
           throw new Error("Bot must be physically observed at the terminal interaction tile to receive a task");
         }
+        if ((transferQueues.get(targetId) || []).length > 0) {
+          throw new Error("Bot must finish its terminal communication before receiving another task");
+        }
+        for (const existingTask of tasks.values()) {
+          if (existingTask.targetId === targetId &&
+              (existingTask.state === "queued" || existingTask.state === "running")) {
+            throw new Error("Bot already has an active headquarters assignment: " + existingTask.id);
+          }
+        }
       } else if (!isInRange(config.targetPosition)) {
         throw new Error("Building must be within headquarters communication range to receive a task");
       }
@@ -417,12 +429,14 @@
         const source = sources.get(id);
         const position = sourcePositions.get(id) || null;
         const queue = transferQueues.get(id) || [];
+        const hasActiveTask = [...tasks.values()].some(task =>
+          task.targetId === id && (task.state === "queued" || task.state === "running"));
         return {
           position: reportPosition ? { ...reportPosition } : null,
           sourcePosition: position ? { ...position } : null,
           sourceAtTerminal: source?.type === "bot" && isAtReportPosition(position),
           canReceiveTask: source?.type === "bot" && isAtReportPosition(position) &&
-            executors.has(id) && queue.length === 0
+            executors.has(id) && queue.length === 0 && !hasActiveTask
         };
       },
       canCommunicate: isInRange,

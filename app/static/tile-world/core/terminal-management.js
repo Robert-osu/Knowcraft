@@ -293,15 +293,12 @@
       }
 
       const firstMap = areas[0].mapSnapshot;
-      // Each scan report carries the HQ position in its coordination overview.
-      // Use that fixed world coordinate as the initial map center, not the
-      // center of whichever reconnaissance sector happens to be first.
-      const headquartersPosition = areas
-        .slice()
-        .sort((a, b) => Number(b.observedAt || 0) - Number(a.observedAt || 0))
-        .map(area => area.reportData?.overview?.communication?.headquartersPosition)
-        .find(position => Number.isInteger(position?.x) && Number.isInteger(position?.y));
-      const center = headquartersPosition || areas[0].scanCell || {
+      // Read the authoritative HQ tile directly from its coordination center.
+      // Report snapshots are historical and must not determine the initial viewport.
+      const headquartersPosition = status?.headquartersPosition;
+      const center = (Number.isInteger(headquartersPosition?.x) &&
+        Number.isInteger(headquartersPosition?.y) ? headquartersPosition : null) ||
+        areas[0].scanCell || {
         x: firstMap.origin.x + Math.floor(firstMap.width / 2),
         y: firstMap.origin.y + Math.floor(firstMap.height / 2)
       };

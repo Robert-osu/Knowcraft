@@ -167,6 +167,48 @@
       );
     }
 
+    function drawMapGuides(context, left, top, width, height) {
+      const pixelWidth = width * CELL_SIZE;
+      const pixelHeight = height * CELL_SIZE;
+
+      // Tile boundaries stay almost invisible: enough to read individual cells
+      // without bringing back the old colored tile overlay.
+      context.save();
+      context.beginPath();
+      context.strokeStyle = "rgba(89, 229, 255, 0.075)";
+      context.lineWidth = 1;
+      for (let x = 0; x <= width; x += 1) {
+        const px = Math.round(x * CELL_SIZE) + 0.5;
+        context.moveTo(px, 0);
+        context.lineTo(px, pixelHeight);
+      }
+      for (let y = 0; y <= height; y += 1) {
+        const py = Math.round(y * CELL_SIZE) + 0.5;
+        context.moveTo(0, py);
+        context.lineTo(pixelWidth, py);
+      }
+      context.stroke();
+
+      // Chunk borders are more visible and use the world-aligned 16x16 grid.
+      const firstChunkX = Math.ceil(left / 16) * 16;
+      const firstChunkY = Math.ceil(top / 16) * 16;
+      context.beginPath();
+      context.strokeStyle = "rgba(89, 229, 255, 0.30)";
+      context.lineWidth = 2;
+      for (let worldX = firstChunkX; worldX <= left + width; worldX += 16) {
+        const px = Math.round((worldX - left) * CELL_SIZE) + 0.5;
+        context.moveTo(px, 0);
+        context.lineTo(px, pixelHeight);
+      }
+      for (let worldY = firstChunkY; worldY <= top + height; worldY += 16) {
+        const py = Math.round((worldY - top) * CELL_SIZE) + 0.5;
+        context.moveTo(0, py);
+        context.lineTo(pixelWidth, py);
+      }
+      context.stroke();
+      context.restore();
+    }
+
     function drawCompositionMarkers(revision, context, left, top, center) {
       const draws = [];
       for (const chunk of latestComposition) {
@@ -193,6 +235,7 @@
           const size = placement.size * CELL_SIZE;
           context.drawImage(image, x, y, size, size);
         }
+        drawMapGuides(context, left, top, width, height);
         drawCenterMarker(context, left, top, center);
       });
     }

@@ -189,8 +189,15 @@
 
     async function returnToHeadquarters(botId, taskId, outcome, route = null) {
       const terminal = getTerminalReportPosition();
-      // Assigned routes now start at the terminal; initial scouting still starts at spawn.
-      const last = Array.isArray(route) ? route[route.length - 1] : null;
+      // Prefer the confirmed traversed route when choosing the return destination:
+      // assigned return routes may be absent from the task envelope at execution time.
+      const traversedRoute = manager.getReturnRoute?.(botId);
+      const routePoints = Array.isArray(route) ? route
+        : Array.isArray(route?.path) ? route.path
+        : Array.isArray(traversedRoute?.path) ? traversedRoute.path
+        : Array.isArray(traversedRoute) ? traversedRoute
+        : [];
+      const last = routePoints.length ? routePoints[routePoints.length - 1] : null;
       const directToTerminal = Boolean(last && terminal && last.x === terminal.x && last.y === terminal.y);
       const headquarters = directToTerminal ? terminal : getHeadquartersReturnPosition();
       if (!headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) {
@@ -212,7 +219,6 @@
       let movementResult = null;
       let movementError = null;
       try {
-        const traversedRoute = manager.getReturnRoute?.(botId);
         const returnRoute = traversedRoute || route || null;
         movementResult = await manager.moveTo(botId, headquarters.x, headquarters.y, {
           baseId: communicationCenter.baseId,

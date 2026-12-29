@@ -3,7 +3,8 @@
 
   const namespace = window.KnowcraftTileWorld || (window.KnowcraftTileWorld = {});
   const CHUNK_SIZE = 16;
-  const DEFAULT_RESOURCE_CODES = Object.freeze({ rock: 3, crystal: 4 });
+  const DEFAULT_RESOURCE_CODES = Object.freeze({ crystal: 4, rock: 3 });
+  const RESOURCE_RENDER_PRIORITY = Object.freeze({ crystal: 0, rock: 1 });
   const DEFAULT_SIZES = Object.freeze([5, 4, 3, 2, 1]);
 
   function create(options = {}) {
@@ -117,7 +118,11 @@
       const renderedCells = Array.from({ length: chunkSize }, () => Array(chunkSize).fill(false));
       const componentSummaries = [];
 
-      for (const [resourceType, resourceCode] of Object.entries(resourceCodes)) {
+      const orderedResources = Object.entries(resourceCodes).sort(([a], [b]) =>
+        (RESOURCE_RENDER_PRIORITY[a] ?? 100) - (RESOURCE_RENDER_PRIORITY[b] ?? 100)
+      );
+
+      for (const [resourceType, resourceCode] of orderedResources) {
         const { labels, components } = labelComponents(grid, resourceCode);
         componentSummaries.push({
           resourceType,
@@ -173,7 +178,10 @@
         }
       }
 
-      placements.sort((a, b) => a.y - b.y || a.x - b.x || b.size - a.size || a.resourceType.localeCompare(b.resourceType));
+      placements.sort((a, b) =>
+        (RESOURCE_RENDER_PRIORITY[a.resourceType] ?? 100) - (RESOURCE_RENDER_PRIORITY[b.resourceType] ?? 100) ||
+        a.y - b.y || a.x - b.x || b.size - a.size
+      );
       return Object.freeze({
         chunkSize,
         placements: Object.freeze(placements),

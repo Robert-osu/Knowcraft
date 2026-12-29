@@ -62,6 +62,14 @@
     const onChange = typeof options.onChange === "function" ? options.onChange : () => {};
     const profiler = window.KnowcraftWorldProfiler;
 
+    const terminalEndpointApi = namespace.TerminalEndpoint;
+    if (!terminalEndpointApi) throw new Error("Terminal endpoint module must load before the coordination center");
+    const terminalEndpoint = terminalEndpointApi.create({
+      baseId,
+      position: reportPosition,
+      onChange: detail => onChange(detail)
+    });
+
     function snapshotReport(report) {
       return {
         sequence: report.sequence,
@@ -138,7 +146,7 @@
       // Bot reports must carry the position captured at the terminal. Actual
       // position is checked again on every transfer tick before delivery.
       if (sources.get(id).type === "bot" &&
-          (!isAtReportPosition(sourcePositions.get(id)) || !isAtReportPosition({
+          (!terminalEndpoint.isPresent(id) || !isAtReportPosition({
             x: data?.position?.tileX, y: data?.position?.tileY
           }))) {
         throw new Error("Bot must be physically observed at the terminal interaction tile to submit a report");
@@ -154,6 +162,7 @@
         ? { x: position.x, y: position.y } : null;
       const previousPosition = sourcePositions.get(id) || null;
       if (observedPosition) sourcePositions.set(id, observedPosition);
+      if (source?.type === "bot" && observedPosition) terminalEndpoint.observeBot(id, observedPosition);
       const wasAtTerminal = isAtReportPosition(previousPosition);
       const isAtTerminal = isAtReportPosition(observedPosition);
       if (source?.type === "bot" && wasAtTerminal !== isAtTerminal) {
@@ -172,7 +181,10 @@
       queue.shift(); if (!queue.length) transferQueues.delete(id);
       if (transfer.kind === "report") {
         const source = sources.get(id);
-        if (source) recordReport(source, transfer.payload, position);
+        if (source) {
+          if (source.type === "bot") terminalEndpoint.receive(id, transfer.payload);
+          recordReport(source, transfer.payload, position);
+        }
       } else if (transfer.kind === "task") {
         const task = tasks.get(transfer.payload.taskId), execute = executors.get(id);
         if (task && execute) {
@@ -223,6 +235,7 @@
         name: String(config.name || id).trim().slice(0, 80) || id
       };
       sources.set(id, source);
+      if (type === "bot") terminalEndpoint.connectBot(id);
       onChange({ type: "source-connected", source: { ...source } });
       return Object.freeze({
         id,
@@ -237,6 +250,7 @@
       const source = sources.get(key);
       if (!source) return false;
       sources.delete(key);
+      if (source.type === "bot") terminalEndpoint.disconnectBot(key);
       sourcePositions.delete(key);
       executors.delete(key);
       transferQueues.delete(key);
@@ -336,6 +350,7 @@
       const task = { id, targetId, action, payload, priority, state: "queued", createdAt: Date.now(),
         startedAt: null, finishedAt: null, result: null, error: null };
       tasks.set(id, task);
+      terminalEndpoint.issue(targetId, { taskId: id, action, priority, payload });
       enqueueTransfer(targetId, { direction: "from-headquarters", kind: "task",
         payload: { taskId: id, action, priority, payload } });
       onChange({ type: "task-assigned", task: snapshotTask(task) });
@@ -417,7 +432,7 @@
       const hasActiveTask = [...tasks.values()].some(task =>
         task.targetId === id && (task.state === "queued" || task.state === "running"));
       return {
-        position: reportPosition ? { ...reportPosition } : null,
+        position: terminalEndpoint.getPosition(),
         sourcePosition: position ? { ...position } : null,
         sourceAtTerminal: source?.type === "bot" && isAtReportPosition(position),
         canReceiveTask: source?.type === "bot" && isAtReportPosition(position) &&
@@ -431,10 +446,13 @@
     }
 
     const terminal = Object.freeze({
-      getPosition: () => reportPosition ? { ...reportPosition } : null,
-      getStatus: getTerminalStatus,
+      getPosition: terminalEndpoint.getPosition,
+      getStatus: id => ({ ...getTerminalStatus(id), endpoint: terminalEndpoint.getStatus(id) }),
       advance: advanceCommunication,
       submitReport: beginReportTransfer,
+      getInbox: terminalEndpoint.getInbox,
+      getOutbox: terminalEndpoint.getOutbox,
+      destroy: terminalEndpoint.destroy,
       assignTask
     });
 

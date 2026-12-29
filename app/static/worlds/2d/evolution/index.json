@@ -65,5 +65,8 @@
     "При загрузке существующего прохождения первый выбор не повторяется.",
     "Граф может содержать узлы с несколькими входящими связями.",
     "Структура будет расширяться по мере проектирования веток."
-  ]
+  ],
+  "graph": "rules/graph.json",
+  "evolution_state_schema": "rules/evolution-state.schema.json",
+  "evolution_engine": "evolution-engine.mjs"
 }

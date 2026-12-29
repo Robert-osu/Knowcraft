@@ -55,7 +55,8 @@
         config.onProgress?.(Math.min(1, elapsedSeconds / durationSeconds));
         if (elapsedSeconds >= durationSeconds) finish();
       });
-      timeoutId = window.setTimeout(() => finish(new Error("Territory scan timed out")), 30000);
+      const watchdogMs = Math.max(60000, Math.ceil(durationSeconds * 5000));
+      timeoutId = window.setTimeout(() => finish(new Error("Territory scan timed out after " + watchdogMs + " ms")), watchdogMs);
       startMovementLoop();
       try {
         await scanPromise;

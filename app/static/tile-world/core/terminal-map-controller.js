@@ -61,10 +61,10 @@
       const frameRect = frame.getBoundingClientRect();
       const anchor = geometry && canvasRect.width > 0 && canvasRect.height > 0
         ? {
-          worldX: geometry.left + ((event.clientX - canvasRect.left) / canvasRect.width) *
-            geometry.width * geometry.cellSpan,
-          worldY: geometry.top + ((event.clientY - canvasRect.top) / canvasRect.height) *
-            geometry.height * geometry.cellSpan,
+          worldX: (geometry.left + ((event.clientX - canvasRect.left) / canvasRect.width) *
+            geometry.width) * geometry.cellSpan,
+          worldY: (geometry.top + ((event.clientY - canvasRect.top) / canvasRect.height) *
+            geometry.height) * geometry.cellSpan,
           screenX: event.clientX - (frameRect.left + frameRect.width / 2),
           screenY: event.clientY - (frameRect.top + frameRect.height / 2)
         }

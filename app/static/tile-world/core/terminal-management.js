@@ -68,6 +68,8 @@
     let mapOffsetX = 0;
     let mapOffsetY = 0;
     let dragState = null;
+    const mapComposer = window.KnowcraftTileWorld?.TerminalMapComposer?.create();
+    let latestComposition = [];
 
     function applyMapOffset() {
       canvas.style.transform = "translate3d(" + mapOffsetX + "px," + mapOffsetY + "px,0)";
@@ -143,6 +145,7 @@
       const context = canvas.getContext("2d");
       context.clearRect(0, 0, canvas.width, canvas.height);
 
+      const chunkGrids = new Map();
       for (const area of areas) {
         const map = area.mapSnapshot;
         for (let row = 0; row < map.height; row += 1) {
@@ -154,7 +157,33 @@
             const code = Number(cells[column]) || 0;
             context.fillStyle = COLORS[code] || COLORS[0];
             context.fillRect((worldX - left) * CELL_SIZE, (worldY - top) * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+
+            const chunkX = Math.floor(worldX / 16);
+            const chunkY = Math.floor(worldY / 16);
+            const chunkId = chunkX + "," + chunkY;
+            let chunk = chunkGrids.get(chunkId);
+            if (!chunk) {
+              chunk = Array.from({ length: 16 }, () => Array(16).fill(5));
+              chunkGrids.set(chunkId, chunk);
+            }
+            const localX = ((worldX % 16) + 16) % 16;
+            const localY = ((worldY % 16) + 16) % 16;
+            chunk[localY][localX] = code;
           }
+        }
+      }
+
+      latestComposition = [];
+      if (mapComposer) {
+        for (const [chunkId, cells] of chunkGrids) {
+          latestComposition.push({
+            chunkId,
+            origin: {
+              x: Number(chunkId.split(",")[0]) * 16,
+              y: Number(chunkId.split(",")[1]) * 16
+            },
+            ...mapComposer.composeChunk({ chunkId, cells })
+          });
         }
       }
 
@@ -210,7 +239,7 @@
       if (event.detail?.buildingId === "terminal") openDialog(event.detail.groupId);
     });
 
-    return Object.freeze({ open: openDialog, close: closeDialog, refresh: renderMap });
+    return Object.freeze({ open: openDialog, close: closeDialog, refresh: renderMap, getComposition: () => latestComposition });
   }
 
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};

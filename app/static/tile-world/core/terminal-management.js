@@ -44,17 +44,19 @@
       }
       selectedCell = { x, y };
       const percentage = Math.round(cell.density * 100);
+      const imageLabel = cell.type === "unknown" ? "неизведанный тайл" :
+        cell.type === "crystal" ? "кристаллы" :
+        cell.type === "rock" ? "скалы" :
+        cell.type === "earth" ? "земля" : "плотность пород";
       cellDetails.textContent = [
         "Клетка карты: " + x + ", " + y + " · масштаб " + prepared.cellSpan + "×" + prepared.cellSpan,
-        "Изображение: " + (cell.type === "crystal" ? "кристаллы" :
-          cell.type === "rock" ? "скалы" :
-          cell.type === "earth" ? "земля" : "неоднородная / недостаточно данных") +
-          " · доля от всей площади " + percentage + "%",
+        "Отображение: " + imageLabel +
+          (cell.type === "mixed" ? " · скалы + кристаллы: " + percentage + "% от всей площади" : ""),
         "Кристаллы: " + cell.counts.crystal,
         "Скалы: " + cell.counts.rock,
         "Земля: " + cell.counts.earth,
-        "Неизвестно: " + cell.unknownCount,
-        "Всего клеток в группе: " + cell.totalCells
+        "Изведано: " + cell.knownCount + "/" + cell.totalCells,
+        "Неизвестно: " + cell.unknownCount
       ].join(" · ");
       renderMap();
     }

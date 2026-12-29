@@ -35,6 +35,14 @@
     const unavailableResources = new Set();
     const taskAssignments = new Map();
     const reportAssessments = new Map();
+    // Resource metadata changes do not affect walkability; area snapshots do.
+    let knowledgeRevision = 0;
+    let cachedKnowledgeRevision = -1;
+    let cachedKnowledgeSnapshot = null;
+    let cachedKnowledgeExpiresAt = 0;
+    let cachedReachability = null;
+    let cachedReachabilityMap = null;
+    let cachedReachabilityOriginKey = "";
     const maxReportAssessments = Number.isInteger(options.maxReportAssessments)
       ? Math.max(32, Math.min(4096, options.maxReportAssessments)) : 512;
     let dispatchQueued = false;
@@ -263,10 +271,28 @@
     }
 
 
-    function buildKnowledgeSnapshot() {
+    function invalidateKnowledgeSnapshot() {
+      knowledgeRevision += 1;
+      cachedKnowledgeSnapshot = null;
+      cachedKnowledgeExpiresAt = 0;
+      cachedReachability = null;
+      cachedReachabilityMap = null;
+      cachedReachabilityOriginKey = "";
+    }
+
+    function buildKnowledgeSnapshot(now = Date.now()) {
+      if (cachedKnowledgeRevision === knowledgeRevision &&
+          cachedKnowledgeSnapshot && now < cachedKnowledgeExpiresAt) {
+        return cachedKnowledgeSnapshot;
+      }
       const areas = [...knownAreas.values()]
-        .filter(area => area.mapSnapshot && Date.now() - area.observedAt <= maxKnowledgeAgeMs)
+        .filter(area => area.mapSnapshot && now - area.observedAt <= maxKnowledgeAgeMs)
         .sort((a, b) => a.observedAt - b.observedAt);
+      cachedKnowledgeRevision = knowledgeRevision;
+      cachedKnowledgeSnapshot = null;
+      cachedKnowledgeExpiresAt = areas.length
+        ? Math.min(...areas.map(area => area.observedAt + maxKnowledgeAgeMs))
+        : 0;
       if (!areas.length) return null;
       const left = Math.min(...areas.map(area => area.mapSnapshot.origin.x));
       const top = Math.min(...areas.map(area => area.mapSnapshot.origin.y));
@@ -287,7 +313,20 @@
           }
         }
       }
-      return { origin: { x: left, y: top }, width, height, cells, encoding: "display" };
+      cachedKnowledgeSnapshot = { origin: { x: left, y: top }, width, height, cells, encoding: "display" };
+      return cachedKnowledgeSnapshot;
+    }
+
+    function getTerminalReachability(map, terminalPosition) {
+      if (!map || !terminalPosition || !Number.isInteger(terminalPosition.x) ||
+          !Number.isInteger(terminalPosition.y)) return null;
+      const originKey = terminalPosition.x + "," + terminalPosition.y;
+      if (cachedReachability && cachedReachabilityMap === map &&
+          cachedReachabilityOriginKey === originKey) return cachedReachability;
+      cachedReachability = pathfinder?.buildReachability?.(map, terminalPosition) || null;
+      cachedReachabilityMap = cachedReachability ? map : null;
+      cachedReachabilityOriginKey = cachedReachability ? originKey : "";
+      return cachedReachability;
     }
 
     function findKnownRoute(map, start, goal) {
@@ -369,6 +408,7 @@
           : null,
         reportData: JSON.parse(JSON.stringify(data))
       });
+      invalidateKnowledgeSnapshot();
       failedAreas.delete(expectedSectorId);
 
       const observedKeys = new Set();
@@ -790,7 +830,7 @@
         return;
       }
 
-      const routeKnowledge = buildKnowledgeSnapshot();
+      const routeKnowledge = buildKnowledgeSnapshot(now);
       if (!routeKnowledge) {
         emitDispatchDiagnostic("dispatch", "knowledge-snapshot-unavailable", {
           bots: botDiagnostics, freshSurvey: true
@@ -798,7 +838,7 @@
         return;
       }
       const returnPosition = getHeadquartersReturnPosition();
-      const reachability = pathfinder?.buildReachability?.(routeKnowledge, returnPosition);
+      const reachability = getTerminalReachability(routeKnowledge, returnPosition);
       if (!reachability) {
         emitDispatchDiagnostic("dispatch", "terminal-reachability-unavailable", {
           bots: botDiagnostics, mapOrigin: routeKnowledge.origin,
@@ -964,6 +1004,8 @@
         destroyed = true;
         window.clearInterval(lifecycleTimer);
         knowledgeMap.clear();
+        invalidateKnowledgeSnapshot();
+        cachedKnowledgeRevision = -1;
         reservedAreas.clear();
         reservedResources.clear();
         failedAreas.clear();

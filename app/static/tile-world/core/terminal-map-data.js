@@ -116,7 +116,10 @@
             rock: group.rock,
             earth: group.earth
           }),
-          density: group[type] / knownCount
+          density: group[type] / knownCount,
+          knownCount,
+          unknownCount: Math.max(0, cellSpan * cellSpan - knownCount),
+          totalCells: cellSpan * cellSpan
         }));
       }
 

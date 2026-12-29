@@ -8,8 +8,8 @@
 .knowcraft-terminal-eyebrow { margin:0 0 6px; color:#59e5ff; font:700 10px/1.4 system-ui,sans-serif; letter-spacing:.18em; text-transform:uppercase; }
 .knowcraft-terminal-title { margin:0; color:#f1fcff; font:700 clamp(22px,4vw,30px)/1.2 system-ui,sans-serif; }
 .knowcraft-terminal-subtitle { margin:8px 0 18px; color:#9ab7c5; font:13px/1.5 system-ui,sans-serif; }
-.knowcraft-terminal-map-frame { position:relative; box-sizing:border-box; flex:1 1 auto; width:100%; min-height:120px; min-width:0; display:grid; place-items:center; overflow:hidden; background:transparent; border:0; }
-.knowcraft-terminal-map { position:relative; z-index:1; display:block; max-width:none; max-height:none; width:auto; height:auto; image-rendering:pixelated; cursor:grab; user-select:none; -webkit-user-drag:none; }
+.knowcraft-terminal-map-frame { position:relative; box-sizing:border-box; flex:1 1 auto; width:100%; min-height:120px; min-width:0; display:block; overflow:hidden; background:transparent; border:0; }
+.knowcraft-terminal-map { position:absolute; left:50%; top:50%; z-index:1; display:block; max-width:none; max-height:none; width:auto; height:auto; image-rendering:pixelated; cursor:grab; user-select:none; -webkit-user-drag:none; }
 .knowcraft-terminal-map-frame { cursor:grab; touch-action:none; }
 .knowcraft-terminal-map-frame.is-dragging, .knowcraft-terminal-map-frame.is-dragging .knowcraft-terminal-map { cursor:grabbing; }
        .knowcraft-terminal-legend { position:relative; flex:0 0 auto; display:flex; flex-wrap:wrap; gap:10px 18px; margin:12px 0 0; color:#b9d9e3; font:12px/1.4 system-ui,sans-serif; }

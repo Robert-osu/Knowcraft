@@ -102,7 +102,6 @@
       const notify = () => onChange({ type: "report-received", report: snapshotReport(report) });
       if (profiler?.measure) profiler.measure("report.change-notification", notify, { baseId, sourceId: source.id });
       else notify();
-      return snapshotReport(report);
     }
 
     function enqueueTransfer(sourceId, transfer) {

@@ -570,12 +570,9 @@
     }
 
 
-    function nextUnscannedArea(map, reachability) {
-      const headquarters = getHeadquartersReturnPosition();
-      const start = headquarters;
+    function buildScoutCandidatePool(map) {
       const origin = getSurveyOrigin();
-      if (!map || !start || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y) ||
-          !headquarters || !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) return null;
+      if (!map || !origin || !Number.isInteger(origin.x) || !Number.isInteger(origin.y)) return null;
       const knownCenters = new Set([...knownAreas.values()].map(area => area.scanCell.x + "," + area.scanCell.y));
       const directions = [[0,-1],[1,0],[0,1],[-1,0]];
       const candidates = [];
@@ -587,10 +584,7 @@
           counts.walkableCells += 1;
           const point = { x: map.origin.x + x, y: map.origin.y + y };
           const key = point.x + "," + point.y;
-          const sectorId = "frontier:" + key;
           if (knownCenters.has(key)) { counts.knownCenters += 1; continue; }
-          if (reservedAreas.has(sectorId)) { counts.reserved += 1; continue; }
-          if ((failedAreas.get(sectorId) || 0) > Date.now()) { counts.coolingDown += 1; continue; }
           const frontierCell = directions.some(([dx,dy]) => {
             const nx = x + dx, ny = y + dy;
             return ny < 0 || nx < 0 || ny >= map.height || nx >= map.width || map.cells[ny][nx] === 5;
@@ -598,7 +592,7 @@
           if (!frontierCell) continue;
           counts.frontierCandidates += 1;
           candidates.push({
-            sectorId,
+            sectorId: "frontier:" + key,
             scanCell: point,
             expansion: Math.hypot(point.x - origin.x, point.y - origin.y)
           });
@@ -606,7 +600,18 @@
       }
       candidates.sort((a, b) => b.expansion - a.expansion ||
         a.scanCell.y - b.scanCell.y || a.scanCell.x - b.scanCell.x);
-      for (const candidate of candidates) {
+      return { candidates, counts, cursor: 0 };
+    }
+
+    function nextUnscannedArea(candidatePool, reachability) {
+      const headquarters = getHeadquartersReturnPosition();
+      if (!candidatePool || !headquarters ||
+          !Number.isInteger(headquarters.x) || !Number.isInteger(headquarters.y)) return null;
+      const { candidates, counts } = candidatePool;
+      while (candidatePool.cursor < candidates.length) {
+        const candidate = candidates[candidatePool.cursor++];
+        if (reservedAreas.has(candidate.sectorId)) { counts.reserved += 1; continue; }
+        if ((failedAreas.get(candidate.sectorId) || 0) > Date.now()) { counts.coolingDown += 1; continue; }
         const route = reachability?.routeTo(candidate.scanCell);
         if (!route || route.path.length < 2) { counts.unreachableCandidates += 1; continue; }
         emitDispatchDiagnostic("scout-search", "reachable-frontier-found", {
@@ -619,7 +624,8 @@
           cost: route.cost * 2
         };
       }
-      emitDispatchDiagnostic("scout-search", candidates.length ? "no-reachable-frontier" : "no-frontier-candidates", counts);
+      emitDispatchDiagnostic("scout-search",
+        candidates.length ? "no-reachable-frontier" : "no-frontier-candidates", counts);
       return null;
     }
 
@@ -648,8 +654,8 @@
       }
     }
 
-    function assignScout(bot, map, reachability) {
-      const area = nextUnscannedArea(map, reachability);
+    function assignScout(bot, candidatePool, reachability) {
+      const area = nextUnscannedArea(candidatePool, reachability);
       if (!area) return false;
       const behavior = behaviorLibrary.get("area_reconnaissance");
       try {
@@ -875,12 +881,13 @@
       }
 
       const surveyOrigin = getSurveyOrigin();
+      const scoutCandidatePool = remainingBots.length ? buildScoutCandidatePool(routeKnowledge) : null;
       let scoutAssignments = 0;
       let scoutStoppedForMissingOrigin = false;
       let scoutAssignmentFailures = 0;
       for (const bot of remainingBots) {
         if (!surveyOrigin) { scoutStoppedForMissingOrigin = true; break; }
-        if (assignScout(bot, routeKnowledge, reachability)) scoutAssignments += 1;
+        if (assignScout(bot, scoutCandidatePool, reachability)) scoutAssignments += 1;
         else { scoutAssignmentFailures += 1; break; }
       }
       const assignedCount = resourceAssignments + scoutAssignments;

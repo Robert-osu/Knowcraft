@@ -83,6 +83,22 @@
       return assignment;
     }
 
+    function releaseReservation(reservations, key, taskId) {
+      if (!key || !taskId || reservations.get(key) !== taskId) return false;
+      return reservations.delete(key);
+    }
+
+    function releaseAssignmentReservation(assignment) {
+      if (!assignment) return false;
+      if (assignment.kind === "resource") {
+        return releaseReservation(reservedResources, assignment.key, assignment.taskId);
+      }
+      if (assignment.kind === "area") {
+        return releaseReservation(reservedAreas, assignment.sectorId, assignment.taskId);
+      }
+      return false;
+    }
+
     function updateAssignment(taskId, changes) {
       const assignment = taskAssignments.get(String(taskId || ""));
       if (!assignment) return null;
@@ -182,8 +198,8 @@
       const previousArea = knownAreas.get(expectedSectorId);
       const reportTaskId = data.taskResult?.taskId;
       const completedAreaTaskId = reservedAreas.get(expectedSectorId);
-      if (completedAreaTaskId && (!reportTaskId || completedAreaTaskId === reportTaskId)) {
-        reservedAreas.delete(expectedSectorId);
+      if (completedAreaTaskId && reportTaskId) {
+        releaseReservation(reservedAreas, expectedSectorId, reportTaskId);
       }
       if (previousArea && observedAt < previousArea.observedAt) return;
       if (Date.now() - observedAt > maxKnowledgeAgeMs) return;
@@ -253,8 +269,7 @@
       const result = data.taskResult;
       if (!result || !result.taskId) return;
       const assignment = taskAssignments.get(result.taskId);
-      if (assignment?.kind === "resource") reservedResources.delete(assignment.key);
-      else if (assignment?.kind === "area") reservedAreas.delete(assignment.sectorId);
+      releaseAssignmentReservation(assignment);
 
       const completedAt = Date.parse(result.completedAt) || Date.now();
       if (assignment) {
@@ -575,11 +590,11 @@
         const task = detail.task;
         const assignment = taskAssignments.get(task?.id);
         if (assignment?.kind === "resource") {
-          reservedResources.delete(assignment.key);
+          releaseAssignmentReservation(assignment);
           const resource = knownResources.get(assignment.key);
           if (resource) resource.retryAfter = Date.now() + 15000;
         } else if (assignment?.kind === "area") {
-          reservedAreas.delete(assignment.sectorId);
+          releaseAssignmentReservation(assignment);
           failedAreas.set(assignment.sectorId, Date.now() + 15000);
         }
         if (task?.id) updateAssignment(task.id, {

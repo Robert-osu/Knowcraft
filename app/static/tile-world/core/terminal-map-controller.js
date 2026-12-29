@@ -30,12 +30,11 @@
 
     frame.addEventListener("pointermove", event => {
       if (!dragState || event.pointerId !== dragState.pointerId) return;
-      mapOffsetX = dragState.offsetX + event.clientX - dragState.startX;
       const deltaX = event.clientX - dragState.startX;
       const deltaY = event.clientY - dragState.startY;
       if (Math.hypot(deltaX, deltaY) > 5) dragState.moved = true;
-      mapOffsetX = dragState.offsetY === undefined ? mapOffsetY : dragState.offsetY + deltaY;
       mapOffsetX = dragState.offsetX + deltaX;
+      mapOffsetY = dragState.offsetY + deltaY;
       applyMapOffset();
     });
 

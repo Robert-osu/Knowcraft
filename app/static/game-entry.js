@@ -41,7 +41,7 @@
     "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-building-center-point-1",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
-    "/static/tile-world/core/bot-manager.js?v=bot-manager-traversed-return-2",
+    "/static/tile-world/core/bot-manager.js?v=bot-manager-headquarters-spawn-3",
     "/static/tile-world/core/terminal-endpoint.js?v=terminal-endpoint-1",
     "/static/tile-world/core/base-coordination-center.js?v=dual-route-payload-1",
     "/static/tile-world/core/bot-behavior-library.js?v=bot-behavior-library-2",
@@ -92,7 +92,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=player-territory-hold-1",
+    "/static/new-world.js?v=headquarters-bot-spawn-allocation-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

@@ -11,8 +11,12 @@
     const autoReportIntervalMs = Math.max(5000, Number(options.autoReportIntervalMs) || 30000);
     const onStateChange = typeof options.onStateChange === "function" ? options.onStateChange : () => {};
     if (!id || !baseId) throw new TypeError("BotBrain requires bot and base identifiers");
-    if (!communicationCenter || typeof communicationCenter.beginReportTransfer !== "function" ||
-        typeof communicationCenter.advanceCommunication !== "function") throw new Error("BotBrain requires a headquarters communication channel");
+    if (!communicationCenter?.terminal ||
+        typeof communicationCenter.terminal.submitReport !== "function" ||
+        typeof communicationCenter.terminal.getStatus !== "function" ||
+        typeof communicationCenter.advanceCommunication !== "function") {
+      throw new Error("BotBrain requires the terminal communication interface");
+    }
 
     let destroyed = false;
     let lastCommunicationUpdateAt = performance.now();
@@ -94,10 +98,12 @@
       if (destroyed) throw new Error("BotBrain has been destroyed");
       const snapshot = getObservation();
       if (!snapshot?.ready || !snapshot.actor) throw new Error("Bot position observation is not available");
-      if (!communicationCenter.canSubmitReport?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) {
+      if (communicationCenter.terminal.getStatus(id)?.sourceAtTerminal !== true ||
+          snapshot.actor.tileX !== communicationCenter.terminal.getPosition()?.x ||
+          snapshot.actor.tileY !== communicationCenter.terminal.getPosition()?.y) {
         throw new Error("Bot must be at the terminal interaction tile to submit a report");
       }
-      const transfer = communicationCenter.beginReportTransfer(id, createReport(snapshot, details));
+      const transfer = communicationCenter.terminal.submitReport(id, createReport(snapshot, details));
       if (transfer?.accepted) {
         nextAutomaticReportAt = Date.now() + autoReportIntervalMs;
         setState("reporting", { reportQueued: true });
@@ -189,7 +195,7 @@
       // Bots periodically report what they have actually observed. They do not
       // inspect the world outside their local observation snapshot.
       if (activeTask || state === "reporting" || Date.now() < nextAutomaticReportAt) return;
-      if (!communicationCenter.canSubmitReport?.({ x: snapshot.actor.tileX, y: snapshot.actor.tileY })) return;
+      if (communicationCenter.terminal.getStatus(id)?.sourceAtTerminal !== true) return;
       if (!communicationStatus.connected || Number(queueStatus?.queued || 0) > 0) return;
       try {
         requestReport();

@@ -977,8 +977,12 @@
     }
 
     function getStatus() {
+      const headquartersPosition = getCenter()?.getHeadquartersPosition?.() || null;
       return {
         baseId,
+        headquartersPosition: headquartersPosition &&
+          Number.isInteger(headquartersPosition.x) && Number.isInteger(headquartersPosition.y)
+          ? { x: headquartersPosition.x, y: headquartersPosition.y } : null,
         scannedAreas: [...knownAreas.values()].map(area => ({
           ...area,
           scanCell: { ...area.scanCell },

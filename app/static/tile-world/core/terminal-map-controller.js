@@ -3,7 +3,7 @@
 
   const MAX_LEVEL = 4;
 
-  function create({ frame, canvas, getMapGeometry, onLevelChange }) {
+  function create({ frame, canvas, getMapGeometry, onLevelChange, onCellClick }) {
     let mapOffsetX = 0;
     let mapOffsetY = 0;
     let dragState = null;
@@ -21,7 +21,8 @@
         startX: event.clientX,
         startY: event.clientY,
         offsetX: mapOffsetX,
-        offsetY: mapOffsetY
+        offsetY: mapOffsetY,
+        moved: false
       };
       frame.classList.add("is-dragging");
       frame.setPointerCapture(event.pointerId);
@@ -30,14 +31,22 @@
     frame.addEventListener("pointermove", event => {
       if (!dragState || event.pointerId !== dragState.pointerId) return;
       mapOffsetX = dragState.offsetX + event.clientX - dragState.startX;
-      mapOffsetY = dragState.offsetY + event.clientY - dragState.startY;
+      const deltaX = event.clientX - dragState.startX;
+      const deltaY = event.clientY - dragState.startY;
+      if (Math.hypot(deltaX, deltaY) > 5) dragState.moved = true;
+      mapOffsetX = dragState.offsetY === undefined ? mapOffsetY : dragState.offsetY + deltaY;
+      mapOffsetX = dragState.offsetX + deltaX;
       applyMapOffset();
     });
 
     function finishMapDrag(event) {
       if (!dragState || event.pointerId !== dragState.pointerId) return;
+      const completedDrag = dragState;
       dragState = null;
       frame.classList.remove("is-dragging");
+      if (!completedDrag.moved && typeof onCellClick === "function") {
+        onCellClick(event.clientX, event.clientY);
+      }
       if (frame.hasPointerCapture(event.pointerId)) frame.releasePointerCapture(event.pointerId);
     }
 

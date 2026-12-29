@@ -209,8 +209,14 @@
       }
 
       const index = bots.size;
-      const x = config.x === undefined ? Number(player.x) + tileSize * (1 + (index % 4)) : Number(config.x);
-      const y = config.y === undefined ? Number(player.y) + tileSize * (1 + Math.floor(index / 4)) : Number(config.y);
+      // New bots begin at the terminal so the first task can be delivered
+      // through the same physical interaction point as all subsequent tasks.
+      const terminal = communicationCenter.getReportPosition?.();
+      if (!terminal && (config.x === undefined || config.y === undefined)) {
+        throw new Error("Terminal interaction position is unavailable");
+      }
+      const x = config.x === undefined ? (terminal.x + 0.5) * tileSize : Number(config.x);
+      const y = config.y === undefined ? (terminal.y + 0.5) * tileSize : Number(config.y);
       if (!Number.isFinite(x) || !Number.isFinite(y)) {
         throw new TypeError("Bot coordinates must be finite world-pixel values");
       }

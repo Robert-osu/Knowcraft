@@ -39,15 +39,6 @@
 
     const panel = document.createElement("div");
     panel.className = "knowcraft-terminal-panel";
-    const eyebrow = document.createElement("p");
-    eyebrow.className = "knowcraft-terminal-eyebrow";
-    eyebrow.textContent = "Knowcraft · Headquarters intelligence";
-    const title = document.createElement("h2");
-    title.className = "knowcraft-terminal-title";
-    title.textContent = "Карта разведки";
-    const subtitle = document.createElement("p");
-    subtitle.className = "knowcraft-terminal-subtitle";
-    subtitle.textContent = "Только сведения, полученные Штабом от разведывательных ботов. Центр карты — первая разведанная зона.";
     const frame = document.createElement("div");
     frame.className = "knowcraft-terminal-map-frame";
     const canvas = document.createElement("canvas");
@@ -55,35 +46,6 @@
     canvas.hidden = true;
     frame.append(canvas);
 
-    const legend = document.createElement("div");
-    legend.className = "knowcraft-terminal-legend";
-    const legendItems = [
-      ["#000000", "Пустота"],
-      ["#80502e", "Земля"],
-      ["#ffffff", "Здания"],
-      ["#f0cf32", "Скалы"],
-      ["#f05bbd", "Кристаллы"]
-    ];
-    for (const [color, label] of legendItems) {
-      const item = document.createElement("span");
-      item.className = "knowcraft-terminal-legend-item";
-      const swatch = document.createElement("span");
-      swatch.className = "knowcraft-terminal-swatch";
-      swatch.style.background = color;
-      const text = document.createElement("span");
-      text.textContent = label;
-      item.append(swatch, text);
-      legend.append(item);
-    }
-    const meta = document.createElement("p");
-    meta.className = "knowcraft-terminal-meta";
-    const actions = document.createElement("div");
-    actions.className = "knowcraft-terminal-actions";
-    const close = document.createElement("button");
-    close.type = "button";
-    close.className = "knowcraft-terminal-button";
-    close.textContent = "Закрыть";
-    actions.append(close);
     const panelBackground = document.createElement("img");
     panelBackground.className = "knowcraft-terminal-panel-background";
     panelBackground.src = "/static/worlds/2d/ui/map/bg.png";
@@ -96,7 +58,6 @@
     panelBorder.draggable = false;
     const content = document.createElement("div");
     content.className = "knowcraft-terminal-panel-content";
-    content.append(eyebrow, title, subtitle, frame, legend, meta, actions);
     panel.append(panelBackground, content, panelBorder);
     dialog.append(style, panel);
     document.body.append(dialog);

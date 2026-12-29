@@ -119,6 +119,39 @@
         "environmental_resistance"
       ],
       "experience_rule_ref": null
+    },
+    {
+      "id": "energy_distribution",
+      "name": "Распределение энергии",
+      "status": "draft",
+      "actions": [
+        "use_energy_distribution"
+      ],
+      "attribute_bonus_targets": [
+        "energy_distribution_efficiency"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "construction",
+      "name": "Строительство",
+      "status": "draft",
+      "actions": [
+        "build"
+      ],
+      "attribute_bonus_targets": [
+        "construction_efficiency"
+      ],
+      "experience_rule_ref": null
+    },
+    {
+      "id": "dismantling",
+      "name": "Демонтаж",
+      "status": "draft",
+      "actions": [
+        "dismantle"
+      ],
+      "experience_rule_ref": null
     }
   ],
   "notes": "Каталог является единым источником определений навыков и длительностей операций. Длительности задаются только в секундах. Навыки и их влияние на характеристики остаются черновыми; опыт начисляется только по явно заданному правилу. Условия развития остальных навыков должны быть определены до подключения начисления XP.",

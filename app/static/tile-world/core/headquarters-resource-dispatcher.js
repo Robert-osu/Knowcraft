@@ -68,7 +68,10 @@
       if (details.kind === "resource") {
         const preparation = worldSkills?.getOperationDurationSeconds?.("mining_preparation") || 3;
         const interval = worldSkills?.getOperationDurationSeconds?.("mining_interval") || 3;
-        workMs = (preparation + interval * 12) * 1000;
+        // Use the maximum configured durability, not an arbitrary strike count:
+        // stone cliffs can reach 200 HP and crystal clusters 100 HP.
+        const maximumHitPoints = details.target?.type === "crystal" ? 100 : 200;
+        workMs = (preparation + interval * maximumHitPoints) * 1000;
       } else {
         workMs = (worldSkills?.getOperationDurationSeconds?.("scan_territory") || 10) * 1000;
       }

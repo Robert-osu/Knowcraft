@@ -370,6 +370,31 @@
       let area = null;
 
       try {
+        // HQ routes start at the headquarters return tile, not at the
+        // terminal where the previous report was submitted. Reuse the
+        // confirmed HQ-to-terminal path in reverse before following them.
+        const assignedRoute = task.payload?.route;
+        if (assignedRoute) {
+          const start = Array.isArray(assignedRoute) ? assignedRoute[0] : null;
+          const observation = requireObservation(botId);
+          if (!start || !Number.isInteger(start.x) || !Number.isInteger(start.y)) {
+            throw new TypeError("Assigned route has no valid start tile");
+          }
+          if (observation.actor.tileX !== start.x || observation.actor.tileY !== start.y) {
+            const knownRoute = terminalRoutes.get(botId);
+            const path = knownRoute?.path;
+            const first = Array.isArray(path) ? path[0] : null;
+            const last = Array.isArray(path) ? path[path.length - 1] : null;
+            if (!first || !last || first.x !== start.x || first.y !== start.y ||
+                last.x !== observation.actor.tileX || last.y !== observation.actor.tileY) {
+              throw new Error("No confirmed terminal-to-headquarters route for this bot");
+            }
+            await move(botId, start, task.id, "travel-to-assigned-route-start", {
+              path: path.map(point => ({ x: point.x, y: point.y })),
+              reverse: true
+            });
+          }
+        }
         for (const step of behavior.steps) {
           if (step === "scan_at_current_position") {
             const observation = requireObservation(botId);

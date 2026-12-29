@@ -1,0 +1,43 @@
+"""Server-side world activity policy, independent from client visibility."""
+
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Callable
+
+
+@dataclass(frozen=True, slots=True)
+class ActivityChange:
+    previous_mode: str
+    mode: str
+    reason: str
+
+
+class ServerWorldActivityManager:
+    MODES = frozenset({"ACTIVE", "LOW_ACTIVITY", "SUSPENDED"})
+
+    def __init__(self, initial_mode: str = "ACTIVE") -> None:
+        if initial_mode not in self.MODES:
+            raise ValueError(f"unknown server activity mode: {initial_mode}")
+        self._mode = initial_mode
+        self._listeners: set[Callable[[ActivityChange], None]] = set()
+
+    @property
+    def mode(self) -> str:
+        return self._mode
+
+    def set_mode(self, mode: str, *, reason: str = "unspecified") -> bool:
+        if mode not in self.MODES:
+            raise ValueError(f"unknown server activity mode: {mode}")
+        if mode == self._mode:
+            return False
+        change = ActivityChange(self._mode, mode, str(reason))
+        self._mode = mode
+        for listener in tuple(self._listeners):
+            listener(change)
+        return True
+
+    def subscribe(self, listener: Callable[[ActivityChange], None]) -> Callable[[], None]:
+        if not callable(listener):
+            raise TypeError("listener must be callable")
+        self._listeners.add(listener)
+        return lambda: self._listeners.discard(listener)

@@ -105,8 +105,13 @@ Tasks:
 4. [x] Reject unknown, non-hosted, not-ready, stopped, failed, and stale-epoch Regions before queue admission.
 5. [x] Define the current trust boundary: `source_id` must be assigned by trusted server-side code; `actor_id` is data, not authentication. A future Network Gateway must authenticate the sender and stamp `source_id`; client-provided source identity is never trusted.
 6. [x] Apply one validation path to coordinate and Region-ID ingress. Hosted Scheduler instances also reject direct submissions that bypass the Region host.
+7. [x] Close command admission synchronously when a Scheduler receives a `SUSPENDED` request; a tick already in progress may finish, but no later command can enter the queue.
+8. [x] Reject and record all commands still queued at the suspension boundary; do not replay them automatically after resume.
+9. [x] Reopen command admission only when the Scheduler thread applies a non-suspended mode at a tick boundary.
+10. [x] Treat startup in `SUSPENDED` as a suspended, non-ready Region; wait for explicit resume and a successful initialization tick instead of marking the Region failed.
+11. [x] Expose suspension admission state and the number of commands rejected by suspension in Scheduler/Region diagnostics.
 
-**Completion evidence:** local Region readiness and ownership-epoch checks are enforced on both ingress paths; direct access to a hosted Scheduler cannot bypass the host admission token. The first successful Scheduler tick is the local readiness boundary. `source_id` is an internal trusted-caller contract, not network authentication. Full lifecycle coordination, crash recovery, Network Gateway authentication, and distributed fencing remain later work.
+**Completion evidence:** local Region readiness and ownership-epoch checks are enforced on both ingress paths; direct access to a hosted Scheduler cannot bypass the host admission token. Suspension immediately closes ingress and discards queued commands with explicit rejection results. Resume reopens ingress only at a Scheduler tick boundary. A Region starting suspended remains non-ready until its first successful tick. The first successful Scheduler tick is the local readiness boundary. `source_id` is an internal trusted-caller contract, not network authentication. Full lifecycle coordination, crash recovery, Network Gateway authentication, and distributed fencing remain later work.
 
 ### Stage 2 — Define command identity and mutation semantics
 

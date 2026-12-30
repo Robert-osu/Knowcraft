@@ -1,6 +1,8 @@
-"""Per-world server runtime container. It is intentionally not wired into gameplay yet."""
+"""Server world runtime. Owns the simulation thread and its shutdown signal."""
 
 from __future__ import annotations
+
+from threading import Event, Lock, Thread, current_thread
 
 from .activity import ServerWorldActivityManager
 from .scheduler import ServerSimulationScheduler
@@ -18,24 +20,67 @@ class ServerWorldRuntime:
         self._unsubscribe_activity = self.activity.subscribe(
             lambda change: self.simulation.set_mode(change.mode)
         )
+        self._lock = Lock()
+        self._stop = Event()
+        self._thread: Thread | None = None
         self._destroyed = False
+        self._error: str | None = None
+
+    def start(self) -> None:
+        """Start the single owned loop; construction never starts it."""
+        with self._lock:
+            if self._destroyed:
+                raise RuntimeError("world runtime is destroyed")
+            if self._thread is not None and self._thread.is_alive():
+                raise RuntimeError("world runtime is already running or stopping")
+            self._stop.clear()
+            self._error = None
+            self._thread = Thread(target=self._run, name=f"world-{self.world_id}", daemon=False)
+            self._thread.start()
+
+    def _run(self) -> None:
+        try:
+            self.simulation.run(self._stop)
+        except Exception as exc:
+            with self._lock:
+                self._error = f"{type(exc).__name__}: {exc}"
+
+    def stop(self) -> None:
+        """Signal shutdown and wait for the owned loop to exit."""
+        with self._lock:
+            thread = self._thread
+            if thread is current_thread():
+                raise RuntimeError("cannot join the simulation thread from itself")
+            self._stop.set()
+        if thread is not None:
+            thread.join()
 
     def set_mode(self, mode: str, *, reason: str = "unspecified") -> None:
-        if self._destroyed:
-            raise RuntimeError("world runtime is destroyed")
-        self.activity.set_mode(mode, reason=reason)
+        with self._lock:
+            if self._destroyed:
+                raise RuntimeError("world runtime is destroyed")
+            self.activity.set_mode(mode, reason=reason)
 
     def diagnostics(self) -> dict:
-        return {
-            "world_id": self.world_id,
-            "mode": self.activity.mode,
-            "simulation": self.simulation.diagnostics(),
-            "destroyed": self._destroyed,
-        }
+        with self._lock:
+            return {
+                "world_id": self.world_id,
+                "mode": self.activity.mode,
+                "simulation": self.simulation.diagnostics(),
+                "thread_alive": self._thread is not None and self._thread.is_alive(),
+                "error": self._error,
+                "destroyed": self._destroyed,
+            }
 
     def destroy(self) -> None:
-        if self._destroyed:
-            return
+        """Stop the loop before detaching the activity listener."""
+        with self._lock:
+            if self._thread is current_thread():
+                raise RuntimeError("cannot destroy runtime from its simulation thread")
+            if self._destroyed:
+                return
+            self._destroyed = True
+            self._stop.set()
+        self.stop()
         self.activity.set_mode("SUSPENDED", reason="runtime-destroyed")
         self._unsubscribe_activity()
-        self._destroyed = True

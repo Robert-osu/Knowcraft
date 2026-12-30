@@ -107,7 +107,7 @@ It maintains and coordinates:
 - controlled Region split/merge/repartition operations;
 - recovery and reassignment after server failure.
 
-The control plane must itself avoid becoming a single point of failure. Its authoritative metadata and Coordinator election require a fault-tolerant consensus/lease mechanism with fencing. A stale or partitioned Coordinator must be unable to commit after a newer epoch is granted.
+The control plane must itself avoid becoming a single point of failure. Its authoritative metadata and Coordinator election require a fault-tolerant consensus/lease mechanism with fencing. A stale or partitioned Coordinator must be unable to issue valid assignments after a newer Coordinator epoch is granted. Authoritative state commits require the current Owner and its separate ownership epoch; Coordinator authority never grants commit permission.
 
 The detailed consensus implementation and metadata storage technology are intentionally not selected in this document.
 

@@ -12,13 +12,15 @@ deployment through later scale-out -> L2 gameplay durability and recovery planni
 NEXT: implement the single-server PostgreSQL authoritative commit and receipt
 integration after the trusted commit, serialization, and transaction-scope gates
 are satisfied; introduce HA only when multi-node deployment is required.
-TODO: PostgreSQL schema models, an initial Alembic migration, and a durable
-command receipt lifecycle adapter now exist. They do not yet provide the trusted
-authoritative commit transaction: Region state, COMPLETED receipt, domain events,
-and outbox are not committed atomically, and DB-side capability/proof verification
-plus fence serialization are not implemented. The current resource registry remains
-in-memory. EXECUTING after a crash is ambiguous and must be reconciled, not retried
-blindly. Assignment and checkpoint repository integration remains open.
+TODO: the explicit PostgreSQL authoritative command transaction now exists in
+postgres_authoritative_commit.py: it serializes on the database ownership-fence row
+and atomically writes Region state, the COMPLETED receipt, domain events, and outbox.
+It requires a receipt already in EXECUTING state and current Owner plus Coordinator
+proofs installed by the trusted Control Plane path. The adapter is not yet wired
+into Scheduler/Region Runtime, and durable Region restoration plus autonomous-system
+execution identities remain open. EXECUTING after a crash is ambiguous and must be
+reconciled, not replayed blindly. Assignment and checkpoint repository integration
+remains open.
 """
 
 from __future__ import annotations

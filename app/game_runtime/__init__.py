@@ -53,6 +53,16 @@ from .gameplay_persistence import (
     TaskAssignmentRepository,
 )
 from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
+from .postgres_authoritative_commit import (
+    AuthoritativeCommitResult,
+    AuthoritativeEvent,
+    CommandReceiptConflict,
+    OwnerCommitCapability,
+    OwnershipFenceRejected,
+    PostgresAuthoritativeCommitter,
+    RegionStateConflict,
+    RegionStateSnapshot,
+)
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
@@ -84,6 +94,14 @@ __all__ = [
     "WorldControlPlaneRecord",
     "CheckpointRepository",
     "PostgresCommandReceiptRepository",
+    "AuthoritativeCommitResult",
+    "AuthoritativeEvent",
+    "CommandReceiptConflict",
+    "OwnerCommitCapability",
+    "OwnershipFenceRejected",
+    "PostgresAuthoritativeCommitter",
+    "RegionStateConflict",
+    "RegionStateSnapshot",
     "CommandReceipt",
     "CommandReceiptRepository",
     "DomainEventRecord",

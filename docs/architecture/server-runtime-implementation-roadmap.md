@@ -5,6 +5,8 @@ Scope: the Knowcraft server runtime scaffold and its evolution toward the accept
 
 This document is the navigation index between architecture decisions, subsystem contracts, source modules, and concrete implementation tasks. It is deliberately more actionable than the architecture baseline: it says what must be established first, what depends on it, and where the relevant code lives.
 
+**Deployment baseline:** Knowcraft starts on one ordinary Linux server with PostgreSQL. Patroni + etcd and the distributed consensus-backed Control Plane are deferred until multi-server expansion. See [Server Deployment Baseline](server-deployment-baseline.md). This changes the initial deployment topology, not the authoritative ownership, atomic-commit, or database-fencing invariants.
+
 ## 1. How to read the levels
 
 Work proceeds from the broadest guarantee to the smallest code change. A lower level may implement a higher-level requirement, but must not silently redefine it.
@@ -248,6 +250,6 @@ When a task is completed, update its checkbox and the module's `NEXT` line in th
 
 ## 7. Current active target
 
-**Stage 2A — PostgreSQL-specific safety gates; active work is Gate B (database HA).**
+**Single-server deployment foundation; distributed PostgreSQL HA is deferred until scale-out.**
 
-Stage 1's local admission and ownership-epoch gates are implemented. The separate Raft-or-equivalent Control Plane + PostgreSQL gameplay database direction and ownership handoff state machine are documented. Gate A's trusted commit-boundary design baseline and independent audit correction are recorded, but provider-specific PostgreSQL verification and implementation remain open. We have moved to Gate B: prove preservation of acknowledged commits and fencing epochs across PostgreSQL failover, including safe promotion and fencing of the former Primary. Gate C (commit/fence serialization and read consistency) and Gate D (multi-unit transaction semantics) remain open. Stage 2 command identity and in-memory mutation contracts are partially defined; durable receipt integration remains blocked on the PostgreSQL authoritative commit/fencing boundary. The Raft implementation and Control Plane metadata store are not yet selected. Later stages remain planned, not implicitly implemented by TODO comments.
+Knowcraft's accepted initial deployment is one ordinary Linux server running the server runtime and PostgreSQL. Patroni, etcd, PostgreSQL replicas, and the distributed consensus-backed Control Plane are not part of the initial deployment. The local Control Plane remains a scaffold, not Raft. The next implementation work must establish the single-server PostgreSQL gameplay persistence and authoritative commit boundary without weakening the long-term requirements for atomic state/receipt/events/outbox commits and DB-side fencing. The detailed distributed handoff and safety gates remain mandatory before enabling multi-server Owner handoff or automated database failover; Gate B is deferred until a multi-node PostgreSQL topology is introduced. See [Server Deployment Baseline](server-deployment-baseline.md). Stage 2 command identity and in-memory mutation contracts remain partially defined; durable receipt integration is not yet implemented. Later stages remain planned, not implicitly implemented by TODO comments.

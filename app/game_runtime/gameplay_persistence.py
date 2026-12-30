@@ -3,10 +3,11 @@
 ROLE: define record shapes and Repository/Planner boundaries only.
 FLOW: future Region recovery asks a planner for a plan; repositories provide
 receipts, assignments, events, and checkpoints to that planner.
-TODO: settle identity/scope, status enums, schema evolution, ordering, retention,
-transaction guarantees, and concrete providers. No persistence is implemented.
+TODO: implement durable receipt transactions and schema/retention policy after
+the Stage 2 in-memory identity and handler transaction contracts are complete.
+No concrete persistence provider is implemented.
 LEVELS: L1 exact critical recovery → L2 gameplay durability and recovery planning. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2/5 — settle identity, status, ordering, and transaction semantics before concrete providers.
+NEXT: Stage 2 — implement receipt-backed deduplication after the scheduler transaction boundary is stable; Stage 5 owns concrete providers.
 """
 from __future__ import annotations
 

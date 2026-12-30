@@ -70,7 +70,13 @@ class OwnerCommitCapability:
 
 @dataclass(frozen=True, slots=True)
 class ControlPlaneCommitCapability:
-    """Proof that the current Coordinator grant is held by the trusted caller."""
+    """Proof derived from the current linearizable Control Plane grant.
+
+    The grant must be issued by the trusted consensus-backed Control Plane. This
+    adapter does not implement Raft or mint grants; it checks that the supplied
+    Coordinator identity, epoch, and proof match the fence installed by that
+    trusted Control Plane path.
+    """
 
     coordinator_id: str
     coordinator_epoch: int
@@ -151,12 +157,14 @@ class PostgresAuthoritativeCommitter:
         *,
         initial_state: Mapping[str, Any] | None = None,
     ) -> RegionStateSnapshot:
-        """Install a Control-Plane-authorized Owner epoch and initialize Region state.
+        """Install a consensus-authorized Owner/Coordinator grant and Region state.
 
-        A repeated identical installation is idempotent. Replacing an installed
-        capability requires a strictly greater ownership_epoch. A legacy fence
-        without a proof digest may be bootstrapped once at its current epoch; it
-        cannot authorize commits until that proof is installed.
+        Call only after the trusted Control Plane has authorized this exact grant.
+        This method persists the grant; it does not implement consensus or decide
+        ownership. A repeated identical installation is idempotent. Owner and
+        Coordinator epochs may only advance, never move backwards. Legacy rows
+        without proof digests can be bootstrapped once but cannot authorize commits
+        until both proofs are installed.
         """
         _required_id("world_id", world_id)
         _required_id("ownership_unit_id", ownership_unit_id)
@@ -339,29 +347,29 @@ class PostgresAuthoritativeCommitter:
         with gameplay_session() as session:
             # This is the serialization point shared with install_fence(). An old
             # Owner cannot pass a preflight check and then commit after handoff.
+            # Credential comparisons are part of the SQL predicate itself. The
+            # matching row is then locked until COMMIT, serializing this write with
+            # every fence installation/ownership handoff for the Region.
             fence = session.scalar(
                 select(OwnershipFenceRecord)
                 .where(
                     OwnershipFenceRecord.world_id == command.world_id,
                     OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
+                    OwnershipFenceRecord.owner_id == capability.owner_id,
+                    OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
+                    OwnershipFenceRecord.owner_proof_hash == proof_hash,
+                    OwnershipFenceRecord.coordinator_id
+                    == coordinator_capability.coordinator_id,
+                    OwnershipFenceRecord.coordinator_epoch
+                    == coordinator_capability.coordinator_epoch,
+                    OwnershipFenceRecord.coordinator_proof_hash
+                    == coordinator_proof_hash,
                 )
                 .with_for_update()
             )
-            if (
-                fence is None
-                or fence.owner_id != capability.owner_id
-                or fence.ownership_epoch != capability.ownership_epoch
-                or fence.owner_proof_hash is None
-                or not hmac.compare_digest(fence.owner_proof_hash, proof_hash)
-                or fence.coordinator_id != coordinator_capability.coordinator_id
-                or fence.coordinator_epoch != coordinator_capability.coordinator_epoch
-                or fence.coordinator_proof_hash is None
-                or not hmac.compare_digest(
-                    fence.coordinator_proof_hash, coordinator_proof_hash
-                )
-            ):
+            if fence is None:
                 raise OwnershipFenceRejected(
-                    "Owner identity, proof, or ownership_epoch does not match "
+                    "Owner or Coordinator identity, proof, or epoch does not match "
                     "the PostgreSQL fence"
                 )
 

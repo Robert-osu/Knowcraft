@@ -1,7 +1,7 @@
 # Knowcraft Server Runtime — Command and Event Contracts
 
 Status: **Stage 2 — minimum interaction contract**  
-Scope: one persistent shared world, one authoritative scheduler.  
+Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
 This document defines the minimum logical contracts between runtime components. It does not implement transport, persistence, or final fairness tuning.
 
 ## 1. Design goals
@@ -69,7 +69,7 @@ Logical states:
 1. **Received** — trusted ingress has validated the envelope and resolved source identity.
 2. **Queued** — accepted into the bounded source queue; admission is not execution success.
 3. **Executing** — selected by the Scheduler; the command transaction is open.
-4. **Completed** — the command's authoritative state transition and its in-process events committed successfully.
+4. **Completed** — the command's authoritative state transition and its events committed successfully, including the durable barrier when the operation requires exact durability.
 5. **Rejected** — the request is invalid or current domain rules disallow it; no state mutation is committed.
 6. **Failed** — execution failed; the transaction is rolled back, or an explicitly declared compensating outcome is recorded.
 
@@ -82,10 +82,10 @@ The scheduler executes commands serially in its authoritative context. Handlers 
 - The internal payload is a detached immutable JSON value: mappings become read-only mappings, arrays become tuples, and only null, booleans, strings, integers, finite floats, string-keyed mappings, and arrays are accepted.
 - Canonical JSON (sorted mapping keys, compact separators, UTF-8, finite numbers only) produces `payload_digest`; the command fingerprint includes protocol version, world, actor, command type, and that digest.
 - Handler execution uses one command transaction. All authoritative mutations and events are staged; the scheduler publishes them together only after the handler succeeds. An exception discards the staged state and events. A handler may not perform external side effects or mutate world state through captured references; such effects must be represented as post-commit/outbox work.
-- A command is **Completed** only after the transaction commit. Returning normally without a committed transaction is not success.
+- A command is **Completed** only after the required transaction commit. The in-memory commit is provisional for critical outcomes: it must not be exposed as completed until the durable commit succeeds. The Owner's current fencing epoch must be checked at the authoritative commit boundary; system resource ownership grants no independent authority to commit. Returning normally without a committed transaction is not success.
 - Command handler registration declares `owner_system_id`, `read_resources`, and `write_resources`. The owner must be a registered system; every referenced resource must exist; every written resource must be owned by that system. Write access implies read access, so the declaration lists are disjoint.
 - The Scheduler issues callback-scoped `CommandResourceAccess` capabilities. Each write is staged against a detached copy; all staged replacements are prepared before one registry update. Events published by the handler are staged too. If the handler fails or event capacity cannot accommodate the staged events, staged resources/events are discarded. A command is `completed` only after resource commit and event enqueue.
-- This is an in-process, single-Scheduler transaction boundary. It does not cover closure-captured mutable state, direct mutation of external objects, I/O, detached work, or process crashes. Handlers must not use those paths; all authoritative mutation must go through the supplied capabilities, and external effects must be deferred to a later outbox boundary. Durable receipts/outbox remain later work.
+- The current implementation is an in-process, single-Scheduler transaction boundary within a Region; it is not a world-wide transaction boundary. It does not cover closure-captured mutable state, direct mutation of external objects, I/O, detached work, or process crashes. Handlers must not use those paths; all authoritative mutation must go through the supplied capabilities, and external effects must be deferred to a later outbox boundary. Durable receipts/outbox remain later work.
 
 ## 6. Source queues and ordering
 

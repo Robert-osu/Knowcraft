@@ -47,6 +47,7 @@ class _System:
 class _CommandSourceQueue:
     commands: deque[CommandEnvelope] = field(default_factory=deque)
     deficit: int = 0
+    needs_quantum: bool = True
 
 
 class ServerSimulationScheduler:
@@ -212,7 +213,8 @@ class ServerSimulationScheduler:
     def _record_command_result(
         self, command: CommandEnvelope, source_id: str, status: str, error: str | None = None
     ) -> None:
-        self._command_results.append(CommandResult(command.command_id, source_id, status, error))
+        with self._command_lock:
+            self._command_results.append(CommandResult(command.command_id, source_id, status, error))
 
     def _process_commands(self, context: SimulationContext) -> None:
         started = time.monotonic()
@@ -240,8 +242,11 @@ class ServerSimulationScheduler:
                 if source is None or not source.commands:
                     self._command_sources.pop(source_id, None)
                     continue
-                source.deficit += self.command_quantum
+                if source.needs_quantum:
+                    source.deficit += self.command_quantum
+                    source.needs_quantum = False
 
+            turn_exhausted = False
             while processed < self.max_commands_per_tick:
                 if consumed_cost >= self.max_command_cost_per_tick:
                     break
@@ -276,6 +281,8 @@ class ServerSimulationScheduler:
                         break
                     if cost_error is None and cost <= self.max_command_cost:
                         if cost > current.deficit:
+                            current.needs_quantum = True
+                            turn_exhausted = True
                             break
                         if consumed_cost + cost > self.max_command_cost_per_tick:
                             break
@@ -380,6 +387,15 @@ class ServerSimulationScheduler:
             }
             pending_commands = self._pending_command_count
             active_sources = len(self._active_command_sources)
+            command_results = [
+                {
+                    "command_id": item.command_id,
+                    "source_id": item.source_id,
+                    "status": item.status,
+                    "error": item.error,
+                }
+                for item in self._command_results
+            ]
         return {
             "world_id": self.world_id,
             "mode": self.mode,
@@ -394,13 +410,5 @@ class ServerSimulationScheduler:
             "pending_commands": pending_commands,
             "active_command_sources": active_sources,
             "pending_commands_by_source": pending_by_source,
-            "command_results": [
-                {
-                    "command_id": item.command_id,
-                    "source_id": item.source_id,
-                    "status": item.status,
-                    "error": item.error,
-                }
-                for item in self._command_results
-            ],
+            "command_results": command_results,
         }

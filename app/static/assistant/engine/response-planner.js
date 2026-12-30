@@ -1,6 +1,6 @@
-// TODO(audit 2026-12-21): Ветка cross-entry-verified-fact-chain может перегружать
-// ответ внутренним анализом. Выбирать краткое релевантное содержание. verified —
-// статус проверки в модели, а не абсолютная истина; сохранять происхождение и ограничения.
+// INVARIANT: Response planning selects concise, relevant content rather than
+// exposing internal reasoning traces. Verification status is bounded model metadata,
+ // not absolute truth; preserve provenance and the limits of each source.
 
 (() => {
   "use strict";

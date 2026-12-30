@@ -243,3 +243,21 @@ Not yet implemented by this slice:
 - comprehensive runtime diagnostics and health integration.
 
 The registry establishes lifecycle and ordering boundaries; it does not make arbitrary Python callbacks pure or prevent a callback from reaching mutable globals. State access enforcement remains a separate implementation task.
+
+
+## 13. Scheduler boundary hardening — implementation status
+
+A second implementation slice now closes several external entry points:
+
+- The first scheduler execution claims an owner thread. Later tick attempts from another thread are rejected.
+- A non-blocking execution lock rejects overlapping and re-entrant ticks.
+- The tick guard is active before system initialization callbacks run, preventing initialization callbacks from re-entering the scheduler.
+- System, command-handler, and event-subscriber registration are sealed when execution begins. Unsubscription is likewise configuration-only.
+- Domain event publication is accepted only from the active scheduler execution context. External producers must submit commands instead.
+- The in-memory event queue has a configurable finite limit (`event_queue_limit`, default 10,000); overflow raises `OverflowError` rather than growing without bound.
+- External mode changes use `request_mode()` and are applied by the scheduler at a tick boundary. `set_mode()` remains as a compatibility alias with the same deferred semantics.
+- Manual system shutdown is restricted to the scheduler owner thread and is rejected during a tick.
+
+This slice does not mechanically enforce which domain state a Python callback can mutate. A callback may still close over or otherwise obtain mutable objects. Explicit resource ownership/capability interfaces remain a separate implementation task. Subscriber exceptions still fail the current tick; a finer isolation policy remains open. Shutdown is not yet time-bounded.
+
+Static source review only; tests and runtime execution were not performed.

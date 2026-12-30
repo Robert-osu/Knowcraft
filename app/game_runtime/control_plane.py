@@ -1,19 +1,21 @@
 """Local world directory and placement metadata for Region ownership.
 
 ROLE: map chunks to Regions and retain intended Owner/Coordinator identities and
-their independent epochs in the local Control Plane.
-FLOW: validate connected Region definitions -> register server and Region placement
--> resolve chunks -> validate the supplied local ownership epoch -> persist a
-revisioned placement snapshot.
-LEVELS: L1 single-writer authority and separate Owner/Coordinator roles -> L2 world
-directory and placement -> L3 local Control Plane scaffold.
-NEXT: Stage 6 — replace this local authority with a consensus-backed Raft (or
-equivalent) Control Plane and implement independent commit/assignment fencing.
-TODO: this module is not a Raft implementation and its local epoch comparison is
-not a distributed lease or ownership grant. PostgreSQL is the selected gameplay
-database, but this module does not connect to it or install gameplay fencing.
-Worker/task placement is independent of Region ownership and must not mutate Owner
-or ownership_epoch.
+their independent epochs in the single-server Control Plane scaffold.
+FLOW: validate connected Region definitions -> register the local server and Region
+placement -> resolve chunks -> validate the supplied local ownership epoch ->
+persist a revisioned placement snapshot.
+LEVELS: L1 single-server start with a scale-out path; single-writer authority and
+separate Owner/Coordinator roles -> L2 world directory and placement -> L3 local
+Control Plane scaffold.
+NEXT: keep the local directory aligned with the single-server runtime. When
+multi-server operation is introduced, adopt a ready-made consensus-backed Control
+Plane and integrate it without merging Owner and Coordinator permissions.
+TODO: this module is not a Raft implementation; its local epoch comparison is not
+a distributed lease, ownership grant, or database commit fence. PostgreSQL is the
+selected gameplay database, but this module does not connect to it or install
+gameplay fencing. Worker/task placement is independent of Region ownership and
+must not mutate Owner or ownership_epoch.
 """
 
 from __future__ import annotations

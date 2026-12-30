@@ -122,6 +122,7 @@ class ServerMultiRegionRuntime:
             if (
                 self._destroyed or not self._started or entry is None
                 or not entry.ready or entry.state != "running"
+                or not entry.scheduler.command_admission_open
                 or entry.stop.is_set() or entry.thread is None
                 or not entry.thread.is_alive()
             ):
@@ -192,15 +193,29 @@ class ServerMultiRegionRuntime:
                         entry.state = "stopped"
             raise start_error
 
-    # The first tick initializes the system/resource registries. Admission opens only
-    # after that tick succeeds; this is local readiness, not distributed recovery.
+    # The first successful tick initializes systems and opens local readiness.
+    # A suspended Scheduler is not a failed Region: wait for an explicit resume,
+    # then perform that first successful tick before accepting commands.
     def _run_region(self, entry: _RegionEntry) -> None:
         try:
             if entry.stop.is_set():
                 return
-            initial_context = entry.scheduler.step()
-            if initial_context is None:
-                raise RuntimeError("Region scheduler did not complete an initialization tick")
+            while not entry.stop.is_set():
+                initial_context = entry.scheduler.step()
+                if initial_context is not None:
+                    break
+                if entry.scheduler.mode != "SUSPENDED":
+                    raise RuntimeError(
+                        "Region scheduler returned no initialization tick outside SUSPENDED mode"
+                    )
+                with self._lock:
+                    if self._destroyed or not self._started or entry.stop.is_set():
+                        return
+                    entry.ready = False
+                    entry.state = "suspended"
+                entry.stop.wait(1.0 / entry.scheduler.background_hz)
+            if entry.stop.is_set():
+                return
             with self._lock:
                 if self._destroyed or not self._started or entry.stop.is_set():
                     return
@@ -250,7 +265,12 @@ class ServerMultiRegionRuntime:
                 "regions": {
                     region_id: {
                         "chunks": sorted(entry.definition.chunks),
-                        "state": entry.state, "ready": entry.ready,
+                        "state": (
+                            "suspended"
+                            if not entry.scheduler.command_admission_open
+                            else entry.state
+                        ),
+                        "ready": entry.ready and entry.scheduler.command_admission_open,
                         "thread_alive": entry.thread is not None and entry.thread.is_alive(),
                         "error": entry.error, "scheduler": entry.scheduler.diagnostics(),
                     }

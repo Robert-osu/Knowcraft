@@ -8,8 +8,9 @@ stage declared resource replacements and command events -> publish the in-memory
 transaction after successful handler completion.
 LEVELS: L1 independent Region execution, fairness, and bounded work -> L2 scheduling
 and execution -> L3 per-Region Scheduler.
-NEXT: Stage 2 — review transaction use against domain handlers and add receipt-backed
-command deduplication; then proceed to explicit scheduler failure policies.
+NEXT: Stage 2 — review handlers against the capability boundary. Receipt integration
+is blocked until state, outcome, receipt, and Owner fencing share a durable commit;
+then proceed to explicit scheduler failure policies.
 TODO: transaction guarantees cover declared Scheduler resource capabilities and
 staged events only. They do not roll back captured mutable state or external effects,
 provide durable commit, or fence an Owner at commit. DRR and budgets are local, not

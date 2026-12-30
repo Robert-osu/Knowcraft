@@ -30,13 +30,14 @@ class SystemResourceAccess:
         system_id: str,
         read_value: Callable[[str], Any],
         update_value: Callable[[str, Callable[[Any], Any]], Any],
-        assert_active: Callable[[str], None],
+        assert_active: Callable[[str, object], None],
     ) -> None:
         self._resource_id = resource_id
         self._can_read = can_read
         self._can_write = can_write
         self._owner_system_id = owner_system_id
         self._system_id = system_id
+        self._access_token = object()
         self._read_value = read_value
         self._update_value = update_value
         self._assert_active = assert_active
@@ -46,7 +47,7 @@ class SystemResourceAccess:
             raise PermissionError(
                 f"system {self._system_id} has no read access to {self._resource_id}"
             )
-        self._assert_active(self._system_id)
+        self._assert_active(self._system_id, self._access_token)
         return self._read_value(self._resource_id)
 
     def update(self, updater: Callable[[Any], Any]) -> Any:
@@ -125,7 +126,7 @@ class ResourceRegistry:
         *,
         read_value: Callable[[str], Any],
         update_value: Callable[[str, Callable[[Any], Any]], Any],
-        assert_active: Callable[[str], None],
+        assert_active: Callable[[str, object], None],
     ) -> dict[str, SystemResourceAccess]:
         if not self._sealed:
             raise ResourceRegistryError("resource registry must be sealed before access")

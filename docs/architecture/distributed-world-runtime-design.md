@@ -120,7 +120,7 @@ The accepted policy is hybrid:
 3. Distinguish sustained overload from short spikes using windows and hysteresis.
 4. Evaluate candidate moves using capacity, workload, locality, communication overhead, and remaining headroom.
 5. Reassign only when the expected benefit exceeds transfer and coordination cost.
-6. Apply moves through an explicit handoff protocol and new ownership epoch.
+6. Apply Worker/task reassignment through an explicit assignment handoff and assignment generation; transfer authoritative state ownership only through its separate ownership handoff and new ownership epoch.
 7. Retain reserve capacity for recovery and temporary load concentration.
 
 Chunk count is not a sufficient load metric. A small Region with many active bots may cost more than a large quiet Region.

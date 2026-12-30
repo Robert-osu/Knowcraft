@@ -155,12 +155,14 @@ class ServerMultiRegionRuntime:
                         entry.thread.join()
                 raise
 
-    def _run_region(self, entry: _RegionEntry) -> None:
+    @staticmethod
+    def _run_region(entry: _RegionEntry) -> None:
         try:
             entry.scheduler.run(entry.stop)
         except Exception as exc:
-            with self._lock:
-                entry.error = f"{type(exc).__name__}: {exc}"
+            # Keep this path independent of the host lock: start() may be
+            # joining partially started threads while holding that lock.
+            entry.error = f"{type(exc).__name__}: {exc}"
             entry.stop.set()
 
     def stop(self) -> None:

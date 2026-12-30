@@ -99,14 +99,14 @@ Only the first unfinished gate is the active implementation target. Later work m
 **L3 modules:** `region_runtime.py`, `region_lifecycle.py`, `control_plane.py`, `scheduler.py`.
 
 Tasks:
-1. Define exactly which lifecycle states admit commands; only `RUNNING` should admit gameplay commands.
-2. Make the Region host own and enforce the lifecycle transition/admission boundary.
-3. Require the caller to provide a trusted, explicit ownership epoch. Do not silently substitute the current epoch for a missing one.
-4. Reject commands for unknown, non-local, not-ready, stopped, or stale-epoch Regions before queue admission.
-5. Define the source of trusted server identity. Client-supplied identity is not authority; a future Network Gateway must authenticate and stamp it.
-6. Ensure the same admission rule applies to every ingress path, including coordinate-based and Region-ID-based submission.
+1. [x] Define the admission rule: gameplay commands are accepted only after the Region's first scheduler tick initializes its systems successfully.
+2. [x] Make Region Runtime own readiness, stop, and failure admission state; close admission before shutdown.
+3. [x] Require an explicit integer ownership epoch on both Region-ID and coordinate ingress. Missing, boolean, or stale epochs are rejected.
+4. [x] Reject unknown, non-hosted, not-ready, stopped, failed, and stale-epoch Regions before queue admission.
+5. [ ] Keep `source_id` an internal trusted-server-context value. No Network Gateway currently authenticates it; client identity must not be passed through as trusted source identity.
+6. [x] Apply one validation path to coordinate and Region-ID ingress. Hosted Scheduler instances also reject direct submissions that bypass the Region host.
 
-**Completion evidence:** each ingress path has one documented validation sequence and cannot bypass lifecycle or epoch checks. This stage does not claim distributed fencing; that requires a later authority service enforced at commit.
+**Completion evidence:** local Region readiness and ownership-epoch checks are enforced on both ingress paths; direct access to a hosted Scheduler cannot bypass the host admission token. The first successful Scheduler tick is used as the local readiness boundary. This is not a full lifecycle coordinator, crash recovery, sender authentication, or distributed fencing; those remain later work.
 
 ### Stage 2 — Define command identity and mutation semantics
 

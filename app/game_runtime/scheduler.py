@@ -764,10 +764,9 @@ class ServerSimulationScheduler:
                     event = self._events.popleft()
                     for handler in tuple(self._handlers.get(event.topic, ())):
                         handler(event)
-                # Commands execute only on the Region Scheduler thread. The
-                # PostgreSQL authoritative committer now exists, but this dispatch
-                # path is not wired to its receipt lifecycle or Owner/Coordinator
-                # capabilities yet; local execution is not durable idempotency.
+                # Commands execute only on the Region Scheduler thread. In PostgreSQL mode,
+                # the durable receipt is claimed before the handler and the state,
+                # outcome, events, and outbox commit before local publication.
                 self._process_commands(context)
                 for descriptor in ordered_systems:
                     if self._postgres_committer is not None:

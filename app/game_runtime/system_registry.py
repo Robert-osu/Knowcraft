@@ -55,6 +55,7 @@ class SystemRegistry:
         self._descriptors: dict[str, SystemDescriptor] = {}
         self._states: dict[str, SystemLifecycle] = {}
         self._ordered: tuple[SystemDescriptor, ...] | None = None
+        self._initialization_order: tuple[SystemDescriptor, ...] | None = None
         self._initialized: list[str] = []
         self._started = False
         self._shutdown = False
@@ -129,10 +130,23 @@ class SystemRegistry:
         if self._ordered is not None:
             return self._ordered
 
-        graph: dict[str, set[str]] = {system_id: set() for system_id in self._descriptors}
-        indegree = {system_id: 0 for system_id in self._descriptors}
+        update_graph: dict[str, set[str]] = {
+            system_id: set() for system_id in self._descriptors
+        }
+        update_indegree = {system_id: 0 for system_id in self._descriptors}
+        init_graph: dict[str, set[str]] = {
+            system_id: set() for system_id in self._descriptors
+        }
+        init_indegree = {system_id: 0 for system_id in self._descriptors}
 
-        def add_edge(source: str, target: str, owner: str, relation: str) -> None:
+        def add_edge(
+            graph: dict[str, set[str]],
+            indegree: dict[str, int],
+            source: str,
+            target: str,
+            owner: str,
+            relation: str,
+        ) -> None:
             if source not in self._descriptors:
                 raise SystemRegistryError(
                     f"system {owner} references missing system {source} via {relation}"
@@ -147,41 +161,69 @@ class SystemRegistry:
 
         for system_id, descriptor in self._descriptors.items():
             for dependency in descriptor.requires:
-                add_edge(dependency, system_id, system_id, "requires")
+                add_edge(
+                    update_graph, update_indegree, dependency, system_id,
+                    system_id, "requires",
+                )
+                add_edge(
+                    init_graph, init_indegree, dependency, system_id,
+                    system_id, "requires",
+                )
             for target in descriptor.before:
-                add_edge(system_id, target, system_id, "before")
+                add_edge(
+                    update_graph, update_indegree, system_id, target,
+                    system_id, "before",
+                )
             for source in descriptor.after:
-                add_edge(source, system_id, system_id, "after")
+                add_edge(
+                    update_graph, update_indegree, source, system_id,
+                    system_id, "after",
+                )
 
-        ready: list[tuple[int, str]] = []
-        for system_id, degree in indegree.items():
-            if degree == 0:
-                heapq.heappush(ready, (self._descriptors[system_id].priority, system_id))
-
-        ordered_ids: list[str] = []
-        while ready:
-            _, system_id = heapq.heappop(ready)
-            ordered_ids.append(system_id)
-            for target in sorted(graph[system_id]):
-                indegree[target] -= 1
-                if indegree[target] == 0:
+        def topological_order(
+            graph: dict[str, set[str]],
+            indegree: dict[str, int],
+            graph_name: str,
+        ) -> tuple[SystemDescriptor, ...]:
+            ready: list[tuple[int, str]] = []
+            for system_id, degree in indegree.items():
+                if degree == 0:
                     heapq.heappush(
-                        ready, (self._descriptors[target].priority, target)
+                        ready, (self._descriptors[system_id].priority, system_id)
                     )
 
-        if len(ordered_ids) != len(self._descriptors):
-            cycle_nodes = sorted(
-                system_id for system_id, degree in indegree.items() if degree > 0
-            )
-            raise SystemRegistryError(
-                "system dependency cycle detected among: " + ", ".join(cycle_nodes)
-            )
+            ordered_ids: list[str] = []
+            while ready:
+                _, system_id = heapq.heappop(ready)
+                ordered_ids.append(system_id)
+                for target in sorted(graph[system_id]):
+                    indegree[target] -= 1
+                    if indegree[target] == 0:
+                        heapq.heappush(
+                            ready, (self._descriptors[target].priority, target)
+                        )
 
-        self._ordered = tuple(self._descriptors[system_id] for system_id in ordered_ids)
+            if len(ordered_ids) != len(self._descriptors):
+                cycle_nodes = sorted(
+                    system_id for system_id, degree in indegree.items() if degree > 0
+                )
+                raise SystemRegistryError(
+                    f"{graph_name} dependency cycle detected among: "
+                    + ", ".join(cycle_nodes)
+                )
+            return tuple(self._descriptors[system_id] for system_id in ordered_ids)
+
+        self._initialization_order = topological_order(
+            init_graph, init_indegree, "system initialization"
+        )
+        self._ordered = topological_order(
+            update_graph, update_indegree, "system update"
+        )
         return self._ordered
 
     def initialize(self) -> None:
-        ordered = self.seal()
+        self.seal()
+        ordered = self._initialization_order or ()
         if self._initialized or self._started:
             return
         if self._shutdown:

@@ -120,21 +120,25 @@ Tasks:
 
 ### Stage 2A — Specify database-side fencing and ownership handoff
 
-**Status:** protocol documented; implementation and independent architecture review pending.
+**Status:** handoff state machine documented; four mandatory safety gates recorded; trusted commit boundary is the first active design task. No distributed fencing implementation or production guarantee is claimed.
 
 Accepted direction: separate consensus-backed Control Plane (Raft or equivalent) plus a transactional gameplay database. The database must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch. Coordinator and Worker roles do not grant commit authority. The new Owner becomes write-active only after its newer epoch is installed in the gameplay database and the Control Plane has durably finalized the handoff.
 
-Protocol specification: [Ownership handoff and database-side fencing, section 10.3](distributed-world-runtime-design.md#103-ownership-handoff-and-database-side-fencing-protocol).
+Protocol specification: [Ownership handoff and database-side fencing, section 10.3](distributed-world-runtime-design.md#103-ownership-handoff-and-database-side-fencing-protocol). Mandatory review gates and the first trusted-boundary design are in [sections 10.4–10.5](distributed-world-runtime-design.md#104-mandatory-stage-2a-safety-gates).
 
 Tasks:
 1. [x] Define the ownership-transfer state machine and its durable states: ACTIVE, PREPARING, FENCING, and forward-only recovery after installation.
 2. [x] Identify linearization points for the consensus-backed handoff intent, database fence installation, rejection of the old epoch, Control Plane activation, and issuance of the new Owner capability.
 3. [x] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
 4. [x] Specify the database serialization requirement: commits and fence installation contend on the same durable ownership-fence record; in-flight commits are ordered before installation or rejected after it. Include the requirement that acknowledged fence epochs survive database failover.
-5. [ ] Independently review the protocol and its assumptions, especially database HA durability, trusted Owner capability verification, and recovery after an uncertain fence-install result.
-6. [ ] Only after review, choose the concrete Control Plane and gameplay database providers and implement the fencing adapter.
+5. [x] Record four mandatory acceptance gates: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics.
+6. [ ] Design and threat-model the trusted commit boundary: authenticated Owner process, Control Plane-signed scoped capability, gateway/database privilege separation, and bypass resistance.
+7. [ ] Specify provider-specific HA promotion guarantees and demonstrate preservation of acknowledged fencing epochs.
+8. [ ] Validate provider-specific commit/fence ordering, snapshot behavior, retries, and uncertain commit recovery.
+9. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.
+10. [ ] Only after all four gates pass independent review, choose concrete Control Plane/gameplay database providers and implement the fencing adapter.
 
-**Gate:** the protocol has an explicit safe outcome for every specified failure point. Lease expiry/election by itself must never make a new Owner database-write-authorized. The documented safety argument depends on a linearizable Control Plane, serialized database fence/commit operations, durable non-regressing fence state, and an unforgeable trusted Owner capability; these assumptions must be validated for the selected providers.
+**Gate:** all four safety gates have concrete designs, provider-specific evidence, and observable verification plans. Lease expiry/election by itself must never make a new Owner database-write-authorized. The documented safety argument depends on a linearizable Control Plane, authenticated and restricted commit path, serialized database fence/commit operations, durable non-regressing fence state, and explicit multi-unit semantics.
 
 ### Stage 2 — Define command identity and mutation semantics
 
@@ -242,4 +246,4 @@ When a task is completed, update its checkbox and the module's `NEXT` line in th
 
 **Stage 2A — Database-side fencing and ownership handoff.**
 
-Stage 1's local admission and ownership-epoch gates are implemented. The separate Control Plane + transactional gameplay database direction and the Stage 2A handoff/fencing protocol are documented. Independent review, provider-specific validation, and implementation remain open. Stage 2's command identity and in-memory mutation contracts are partially defined; durable receipt integration remains blocked on the Stage 2A database commit/fencing implementation. Later stages remain planned, not implicitly implemented by the presence of TODO comments.
+Stage 1's local admission and ownership-epoch gates are implemented. The separate Control Plane + transactional gameplay database direction and handoff state machine are documented. Four mandatory safety gates are now explicit: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics. The first active design task is the trusted commit boundary; all four gates still require review, provider-specific validation, and implementation. Stage 2's command identity and in-memory mutation contracts are partially defined; durable receipt integration remains blocked on the Stage 2A database commit/fencing implementation. Later stages remain planned, not implicitly implemented by the presence of TODO comments.

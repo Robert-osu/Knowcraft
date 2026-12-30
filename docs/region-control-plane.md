@@ -49,6 +49,8 @@ from app.game_runtime import (
 
 control_plane = EtcdV3ControlPlaneClient(
     endpoint="https://etcd-1.internal:2379",
+    server_id="server-a",
+    allowed_coordinator_server_ids={"server-a"},
     bearer_token=ETCD_AUTH_TOKEN,
     ca_file="/etc/knowcraft/etcd-ca.pem",
     lease_ttl_seconds=15,
@@ -65,9 +67,11 @@ runtime = ServerMultiRegionRuntime(
 )
 ```
 
-The application must construct the etcd client from deployment secrets and inject
-it into the runtime. This module does not start etcd, provision certificates, or
-silently fall back when etcd is unavailable.
+The application must construct one etcd client per server identity from deployment
+secrets and inject it into the runtime. The client refuses to acquire a grant for
+an Owner identity other than its configured `server_id`; remote Coordinator
+identities must be explicitly allowlisted. This module does not start etcd,
+provision certificates, or silently fall back when etcd is unavailable.
 
 ## Safety and operations
 

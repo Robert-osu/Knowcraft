@@ -448,7 +448,11 @@ class ServerSimulationScheduler:
                     "before": list(descriptor.before),
                     "after": list(descriptor.after),
                 }
-                for descriptor in self._system_registry.ordered_systems()
+                for descriptor in (
+                    self._system_registry.ordered_systems()
+                    if self._system_registry.sealed
+                    else self._system_registry.registered_systems()
+                )
             ],
             "active_hz": self.active_hz,
             "background_hz": self.background_hz,

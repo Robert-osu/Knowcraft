@@ -175,15 +175,9 @@ Internal producers (Комплекс, Штаб, bots, buildings) must not bypass
 
 The scheduler owns a monotonic simulation clock and creates a context for each tick. The tick is divided into explicit phases so work cannot execute at arbitrary times.
 
-The current scaffold has a preliminary order (queued events, commands, then due systems). This is not yet a final domain execution contract. Before gameplay migration, the exact phase order must be documented, including:
-- when commands are admitted to a tick;
-- when events from the previous tick are delivered;
-- whether systems can schedule work for the current or next tick;
-- when state transitions become visible to later systems;
-- when replication projections are captured;
-- how long-running work and missed ticks are handled.
+The selected phase order and interaction guarantees are documented in [server-runtime-tick-model.md](server-runtime-tick-model.md). System registration, dependency ordering, and lifecycle are documented in [server-runtime-system-lifecycle.md](server-runtime-system-lifecycle.md).
 
-Fixed timestep, catch-up policy, tick rate, and per-system frequencies are Stage 2 implementation decisions informed by the selected reference implementations. The world remains continuous even when player count is zero.
+The current scheduler implementation is still a partial scaffold: persistence barriers, immutable replication projections, fixed timestep, catch-up policy, and the final per-system cadence model are not yet implemented. The world remains continuous even when player count is zero.
 
 ## 7. State durability classes
 
@@ -228,9 +222,10 @@ Known gaps from static inspection of the current branch:
 - no Network Gateway, authentication/session binding, or replication gateway;
 - command results are only a bounded in-memory diagnostic history; no durable receipts/idempotency;
 - no Persistence Coordinator, critical journal, Outbox/Inbox, or checkpoints;
-- event publication and several scheduler configuration/state operations are not yet protected by a complete thread-ownership contract;
+- the initial system registry now validates dependencies, seals registration, orders systems, and manages initialization/shutdown; state ownership is not mechanically enforced and event/command-handler registration still lacks a complete lifecycle/thread-ownership contract;
+- event publication remains callable outside the scheduler context, and the event deque is not protected by a complete cross-thread ownership contract;
 - the runtime activity callback currently changes scheduler mode outside the simulation execution context, which must be reconciled with the single-writer/control-plane boundary;
-- event/system failure policy, overload response protocol, and graceful drain semantics are not complete;
+- event subscriber failure policy, overload response protocol, and graceful drain semantics are not complete;
 - server runtime is not integrated with the existing game server entry point or legacy gameplay.
 
 These gaps are recorded for later stages; this document does not imply they have been implemented or runtime-verified.

@@ -287,7 +287,7 @@ class PostgresAuthoritativeCommitter:
                     raise OwnershipFenceRejected(
                         "ownership lease expiry cannot move backwards within one grant epoch"
                     )
-                database_now = session.scalar(select(func.now()))
+                database_now = session.scalar(select(func.clock_timestamp()))
                 if database_now is None or requested_expiry <= database_now:
                     raise OwnershipFenceRejected(
                         "consensus ownership grant is already expired according to PostgreSQL"
@@ -359,7 +359,7 @@ class PostgresAuthoritativeCommitter:
                 or fence.coordinator_proof_hash != _proof_digest(coordinator_capability.proof)
             ):
                 return False
-            fence.lease_expires_at = func.now()
+            fence.lease_expires_at = func.clock_timestamp()
             session.flush()
             return True
 
@@ -448,10 +448,6 @@ class PostgresAuthoritativeCommitter:
                     == coordinator_capability.coordinator_epoch,
                     OwnershipFenceRecord.coordinator_proof_hash
                     == coordinator_proof_hash,
-                    (
-                        OwnershipFenceRecord.lease_expires_at.is_(None)
-                        | (OwnershipFenceRecord.lease_expires_at > func.now())
-                    ),
                 )
                 .with_for_update()
             )
@@ -460,6 +456,15 @@ class PostgresAuthoritativeCommitter:
                     "Owner or Coordinator identity, proof, or epoch does not match "
                     "the PostgreSQL fence"
                 )
+            # Check expiry only after acquiring the fence row lock. PostgreSQL
+            # now() is transaction-start time and can be stale after lock waits;
+            # clock_timestamp() observes the actual DB clock at this point.
+            database_now = session.scalar(select(func.clock_timestamp()))
+            if (
+                fence.lease_expires_at is not None
+                and (database_now is None or fence.lease_expires_at <= database_now)
+            ):
+                raise OwnershipFenceRejected("PostgreSQL ownership lease has expired")
 
             receipt = session.scalar(
                 select(CommandReceiptRecord)

@@ -4,7 +4,7 @@ ROLE: expose the runtime building blocks without starting a world or Region.
 FLOW: host -> Region Runtime -> Scheduler -> systems/resources; metadata and
 recovery contracts are separate interfaces.
 TODO: keep exports aligned with the chosen canonical host as the scaffold grows.
-L1 runtime architecture → L2 public package boundary.
+LEVELS: L1 runtime architecture → L2 public package boundary. (see docs/architecture/server-runtime-implementation-roadmap.md).
 NEXT: keep exports aligned with the canonical Region host; no runtime behavior belongs here.
 """
 

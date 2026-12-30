@@ -4,9 +4,9 @@ ROLE: own tick execution, command fairness, event delivery, system ordering, and
 capability-scoped in-memory resource mutation.
 FLOW: apply control requests -> deliver prior events -> execute a bounded DRR
 command batch -> update due systems in dependency order.
-TODO: define durable command identity/receipts, handler atomicity, event-handler
-isolation, and queue-age/overload metrics. Distributed commit fencing remains a
-later authority-layer responsibility; the host owns the Scheduler thread.
+TODO: connect CommandIdentity to a receipt ledger; enforce all-or-nothing
+handler transactions; add event-handler isolation and queue-age/overload metrics.
+Distributed commit fencing remains a later authority-layer responsibility.
 LEVELS: L1 fairness and bounded execution → L2 per-Region scheduling and command execution. (see docs/architecture/server-runtime-implementation-roadmap.md).
 NEXT: Stage 2 — settle immutable command identity and handler atomicity.
 """
@@ -290,6 +290,9 @@ class ServerSimulationScheduler:
                 self._active_command_sources.append(source_id)
             source.commands.append(command)
             self._pending_command_count += 1
+            self._command_results.append(
+                CommandResult(command.command_id, source_id, "queued")
+            )
             return True
 
     def subscribe(self, topic: str, handler: Callable[[SimulationEvent], None]) -> Callable[[], None]:
@@ -465,10 +468,12 @@ class ServerSimulationScheduler:
                 if handler is None:
                     self._record_command_result(command, source_id, "rejected", "unknown command type")
                     continue
-                # TODO: define rollback/atomicity if a handler mutates state and then raises.
+                # This status describes execution start, not a committed outcome.
+                self._record_command_result(command, source_id, "executing")
+                # TODO: enforce the Stage 2 cross-resource transaction boundary.
                 try:
                     handler(command, context)
-                    self._record_command_result(command, source_id, "processed")
+                    self._record_command_result(command, source_id, "completed")
                 except Exception as exc:
                     self._record_command_result(
                         command, source_id, "failed", f"{type(exc).__name__}: {exc}"

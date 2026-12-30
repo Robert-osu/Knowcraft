@@ -29,7 +29,7 @@ def upgrade() -> None:
         "gameplay_region_states",
         sa.Column("world_id", sa.String(120), nullable=False),
         sa.Column("ownership_unit_id", sa.String(160), nullable=False),
-        sa.Column("state_version", sa.BigInteger(), nullable=False),
+        sa.Column("state_version", sa.BigInteger(), server_default=sa.text("0"), nullable=False),
         sa.Column("state", postgresql.JSONB(astext_type=sa.Text()), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
         sa.CheckConstraint("state_version >= 0", name="ck_gameplay_state_version_nonnegative"),
@@ -88,7 +88,7 @@ def upgrade() -> None:
         "gameplay_outbox",
         sa.Column("event_id", sa.String(160), nullable=False),
         sa.Column("available_at", sa.DateTime(timezone=True), server_default=sa.func.now(), nullable=False),
-        sa.Column("attempts", sa.Integer(), nullable=False),
+        sa.Column("attempts", sa.Integer(), server_default=sa.text("0"), nullable=False),
         sa.Column("published_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_error", sa.Text(), nullable=True),
         sa.ForeignKeyConstraint(

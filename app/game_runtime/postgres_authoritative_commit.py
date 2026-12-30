@@ -15,7 +15,7 @@ import hashlib
 import hmac
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .contracts import CommandEnvelope, CommandStatus
@@ -442,9 +442,24 @@ class PostgresAuthoritativeCommitter:
             next_version = state_row.state_version + 1
             next_state = dict(state_row.state)
             next_state.update(patch)
-            state_row.state = next_state
-            state_row.state_version = next_version
-            state_row.updated_at = now
+            updated_version = session.execute(
+                update(RegionStateRecord)
+                .where(
+                    RegionStateRecord.world_id == command.world_id,
+                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
+                    RegionStateRecord.state_version == expected_state_version,
+                )
+                .values(
+                    state=next_state,
+                    state_version=next_version,
+                    updated_at=now,
+                )
+                .returning(RegionStateRecord.state_version)
+            ).scalar_one_or_none()
+            if updated_version is None:
+                raise RegionStateConflict(
+                    "Region state_version changed before the conditional update"
+                )
 
             receipt.status = CommandStatus.COMPLETED.value
             receipt.result = result_value

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timezone
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 import math
 from threading import Event, Lock, get_ident
@@ -593,16 +593,8 @@ class ServerSimulationScheduler:
                         context.mode,
                         resources=MappingProxyType(transaction.access_map()),
                     )
-                    handler_result = handler(command, command_context)
-                    if len(self._events) + len(staged_events) > self.event_queue_limit:
-                        raise OverflowError("simulation event queue is full at command commit")
-                    prepared_resources = transaction.prepare()
                     if self._postgres_committer is not None:
                         assert self._receipt_repository is not None
-                        assert self._ownership_unit_id is not None
-                        assert self._owner_capability is not None
-                        assert self._coordinator_capability is not None
-                        assert self._durable_state_version is not None
                         receipt = CommandReceipt(
                             world_id=command.world_id,
                             source_id=source_id,
@@ -632,9 +624,7 @@ class ServerSimulationScheduler:
                             )
                             continue
                         if stored.status is CommandStatus.RECEIVED:
-                            queued = CommandReceipt(
-                                **{**stored.__dict__, "status": CommandStatus.QUEUED}
-                            )
+                            queued = replace(stored, status=CommandStatus.QUEUED)
                             if not self._receipt_repository.transition(
                                 queued, expected_status=CommandStatus.RECEIVED
                             ):
@@ -644,13 +634,21 @@ class ServerSimulationScheduler:
                             raise RuntimeError(
                                 f"durable receipt is terminal or unrecoverable: {stored.status.value}"
                             )
-                        executing = CommandReceipt(
-                            **{**stored.__dict__, "status": CommandStatus.EXECUTING}
-                        )
+                        executing = replace(stored, status=CommandStatus.EXECUTING)
                         if not self._receipt_repository.transition(
                             executing, expected_status=CommandStatus.QUEUED
                         ):
                             raise RuntimeError("could not claim durable receipt for execution")
+                    handler_result = handler(command, command_context)
+                    if len(self._events) + len(staged_events) > self.event_queue_limit:
+                        raise OverflowError("simulation event queue is full at command commit")
+                    prepared_resources = transaction.prepare()
+                    if self._postgres_committer is not None:
+                        assert self._receipt_repository is not None
+                        assert self._ownership_unit_id is not None
+                        assert self._owner_capability is not None
+                        assert self._coordinator_capability is not None
+                        assert self._durable_state_version is not None
                         authoritative_events = []
                         for event in staged_events:
                             if not isinstance(event.payload, Mapping):

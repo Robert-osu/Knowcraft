@@ -56,6 +56,8 @@ class CommandReceipt:
     error_code: str | None = None
     created_at: datetime | None = None
     completed_at: datetime | None = None
+    ownership_unit_id: str | None = None
+    payload: Mapping[str, Any] | None = None
 
     def __post_init__(self) -> None:
         for name, value in (
@@ -163,6 +165,10 @@ class CommandReceiptRepository(Protocol):
     def transition(
         self, receipt: CommandReceipt, *, expected_status: CommandStatus
     ) -> bool: ...
+
+    def list_pending(
+        self, world_id: str, ownership_unit_id: str, *, limit: int
+    ) -> Sequence[CommandReceipt]: ...
 
 
 class TaskAssignmentRepository(Protocol):

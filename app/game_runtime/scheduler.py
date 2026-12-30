@@ -561,6 +561,69 @@ class ServerSimulationScheduler:
                 CommandResult(command.command_id, source_id, status, error, replayed)
             )
 
+    def _begin_durable_system_execution(
+        self, system_id: str, *, scheduled_at: float, elapsed: float
+    ) -> tuple[CommandEnvelope, str]:
+        assert self._receipt_repository is not None
+        assert self._ownership_unit_id is not None
+        assert self._durable_state_version is not None
+        sequence = self._durable_state_version
+        identity = hashlib.sha256(
+            (
+                f"{self.world_id}\\0{self._ownership_unit_id}\\0"
+                f"{system_id}\\0{sequence}"
+            ).encode("utf-8")
+        ).hexdigest()
+        command = CommandEnvelope(
+            world_id=self.world_id,
+            command_id=f"sys-{identity}",
+            actor_id=system_id,
+            command_type="__system_update__",
+            payload={
+                "system_id": system_id,
+                "sequence": sequence,
+                "scheduled_at": scheduled_at,
+                "elapsed_seconds": elapsed,
+                "mode": self.mode,
+            },
+        )
+        source_id = f"system:{system_id}"
+        receipt = CommandReceipt(
+            world_id=self.world_id,
+            source_id=source_id,
+            command_id=command.command_id,
+            actor_id=command.actor_id,
+            command_type=command.command_type,
+            payload_version=command.protocol_version,
+            payload_digest=command.payload_digest,
+            semantic_fingerprint=command.fingerprint(),
+            status=CommandStatus.RECEIVED,
+            created_at=datetime.now(timezone.utc),
+            ownership_unit_id=self._ownership_unit_id,
+            payload=command.payload,
+        )
+        _, stored = self._receipt_repository.claim(receipt)
+        if stored.semantic_fingerprint != command.fingerprint():
+            raise RuntimeError("autonomous execution identity conflict")
+        if stored.status is CommandStatus.RECEIVED:
+            queued = replace(stored, status=CommandStatus.QUEUED)
+            if not self._receipt_repository.transition(
+                queued, expected_status=CommandStatus.RECEIVED
+            ):
+                raise RuntimeError("could not queue autonomous execution")
+            stored = queued
+        if stored.status is not CommandStatus.QUEUED:
+            raise RuntimeError(
+                "autonomous execution has an ambiguous or terminal receipt; "
+                "Region recovery is required before this system can run"
+            )
+        executing = replace(stored, status=CommandStatus.EXECUTING)
+        if not self._receipt_repository.transition(
+            executing, expected_status=CommandStatus.QUEUED
+        ):
+            raise RuntimeError("could not claim autonomous execution")
+        return command, source_id
+
     def _process_commands(self, context: SimulationContext) -> None:
         started = time.monotonic()
         processed = 0
@@ -866,6 +929,14 @@ class ServerSimulationScheduler:
                             context.world_id, now, elapsed, self.mode,
                             resources=MappingProxyType(transaction.access_map()),
                         )
+                        durable_system_command = None
+                        durable_system_source = None
+                        if self._postgres_committer is not None:
+                            durable_system_command, durable_system_source = (
+                                self._begin_durable_system_execution(
+                                    descriptor.system_id, scheduled_at=now, elapsed=elapsed
+                                )
+                            )
                         system.update(system_context)
                         if len(self._events) + len(staged_events) > self.event_queue_limit:
                             raise OverflowError("simulation event queue is full at system commit")
@@ -876,61 +947,8 @@ class ServerSimulationScheduler:
                             assert self._owner_capability is not None
                             assert self._coordinator_capability is not None
                             assert self._durable_state_version is not None
-                            sequence = self._durable_state_version
-                            identity = hashlib.sha256(
-                                (
-                                    f"{self.world_id}\\0{self._ownership_unit_id}\\0"
-                                    f"{descriptor.system_id}\\0{sequence}"
-                                ).encode("utf-8")
-                            ).hexdigest()
-                            system_command = CommandEnvelope(
-                                world_id=self.world_id,
-                                command_id=f"sys-{identity}",
-                                actor_id=descriptor.system_id,
-                                command_type="__system_update__",
-                                payload={
-                                    "system_id": descriptor.system_id,
-                                    "sequence": sequence,
-                                    "scheduled_at": now,
-                                    "elapsed_seconds": elapsed,
-                                    "mode": self.mode,
-                                },
-                            )
-                            system_source = f"system:{descriptor.system_id}"
-                            system_receipt = CommandReceipt(
-                                world_id=self.world_id,
-                                source_id=system_source,
-                                command_id=system_command.command_id,
-                                actor_id=system_command.actor_id,
-                                command_type=system_command.command_type,
-                                payload_version=system_command.protocol_version,
-                                payload_digest=system_command.payload_digest,
-                                semantic_fingerprint=system_command.fingerprint(),
-                                status=CommandStatus.RECEIVED,
-                                created_at=datetime.now(timezone.utc),
-                                ownership_unit_id=self._ownership_unit_id,
-                                payload=system_command.payload,
-                            )
-                            _, stored = self._receipt_repository.claim(system_receipt)
-                            if stored.semantic_fingerprint != system_command.fingerprint():
-                                raise RuntimeError("autonomous execution identity conflict")
-                            if stored.status is CommandStatus.RECEIVED:
-                                queued = replace(stored, status=CommandStatus.QUEUED)
-                                if not self._receipt_repository.transition(
-                                    queued, expected_status=CommandStatus.RECEIVED
-                                ):
-                                    raise RuntimeError("could not queue autonomous execution")
-                                stored = queued
-                            if stored.status is not CommandStatus.QUEUED:
-                                raise RuntimeError(
-                                    "autonomous execution has an ambiguous or terminal receipt; "
-                                    "Region recovery is required before this system can run"
-                                )
-                            executing = replace(stored, status=CommandStatus.EXECUTING)
-                            if not self._receipt_repository.transition(
-                                executing, expected_status=CommandStatus.QUEUED
-                            ):
-                                raise RuntimeError("could not claim autonomous execution")
+                            assert durable_system_command is not None
+                            assert durable_system_source is not None
                             authoritative_events = []
                             for event in staged_events:
                                 if not isinstance(event.payload, Mapping):
@@ -941,8 +959,8 @@ class ServerSimulationScheduler:
                                     AuthoritativeEvent(event.topic, event.payload)
                                 )
                             committed = self._postgres_committer.commit_command(
-                                system_command,
-                                source_id=system_source,
+                                durable_system_command,
+                                source_id=durable_system_source,
                                 ownership_unit_id=self._ownership_unit_id,
                                 capability=self._owner_capability,
                                 coordinator_capability=self._coordinator_capability,

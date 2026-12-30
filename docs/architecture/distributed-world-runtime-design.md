@@ -1,0 +1,225 @@
+# Knowcraft Distributed World Runtime — Architecture Baseline
+
+Status: **Architecture direction — accepted decisions, implementation contracts pending**  
+Scope: one persistent world, multiple Regions, multiple physical servers, cooperative execution within a Region.
+
+This document extends the original single-process Server Runtime baseline. It does not claim that distributed execution is implemented.
+
+## 1. Purpose
+
+Knowcraft operates one continuous persistent world. The world is divided into 16×16-cell chunks. Adjacent chunks are grouped into Regions. A Region is a logical simulation and coordination domain; it is not required to be rectangular or have a fixed size.
+
+The runtime must use available server capacity across the world and, when necessary, across multiple servers within one Region. It must preserve authoritative ownership, fairness, bounded work, and the previously accepted recovery guarantees.
+
+## 2. Accepted architectural decisions
+
+1. **One world.** There is one persistent shared world, not independent player worlds.
+2. **Chunk geometry.** The world is partitioned into chunks of 16×16 cells.
+3. **Flexible Regions.** A Region is a connected set of chunks. Its size and shape may change.
+4. **One chunk owner.** Every chunk belongs to exactly one Region at a time.
+5. **Region scheduler.** Each Region has its own scheduler and advances independently; there is no global simulation tick.
+6. **One active Region Coordinator.** Each Region has one active Coordinator at a time.
+7. **Cooperative execution.** A Region may use multiple server processes as Workers. Work may be divided spatially, by subsystem, or by a combination of both.
+8. **Flexible placement.** A physical server may host multiple Region runtimes and/or Worker assignments, subject to its measured capacity.
+9. **Hybrid balancing.** The system maintains a stable baseline allocation and automatically adapts it when load changes persistently. It must avoid oscillation and unnecessary movement.
+10. **Failure recovery.** Worker failure causes its work to be reassigned when capacity permits. Coordinator failure triggers automatic election/replacement.
+11. **Single-writer ownership.** Every authoritative state ownership unit has at most one active writer. Different disjoint ownership units may have different owners. No two servers may concurrently commit the same authoritative state.
+12. **No shared process memory assumption.** Servers communicate through explicit messages and durable/shared infrastructure contracts, never by assuming common memory.
+13. **Fairness.** Work admission and execution remain fair across players and independently identified internal producers. A single source must not monopolize a Region or server.
+14. **Bounded work.** Queues and execution budgets remain bounded. Overload results in explicit backpressure, rejection, or controlled degradation, not unbounded buffering.
+15. **Recovery guarantees remain data-specific.** Critical state and completed outcomes recover exactly; movement and resumable progress may recover from checkpoints; ephemeral presentation state is rebuilt.
+16. **Incremental implementation.** The existing single-process runtime is retained as the initial implementation substrate for one Region. Distributed capabilities are added behind explicit contracts; old and new authoritative writers must never run concurrently for the same state.
+
+## 3. Spatial and execution model
+
+### 3.1 Chunk
+
+A Chunk is a stable spatial unit identified by world coordinates. It contains 16×16 cells. Chunk identity does not change when Region grouping or server placement changes.
+
+### 3.2 Region
+
+A Region is a connected set of chunks with one Region Coordinator and one Region Scheduler. Region boundaries may be changed by a controlled repartition operation:
+
+- split one Region into multiple Regions;
+- merge adjacent Regions;
+- transfer selected chunks between adjacent Regions.
+
+Repartitioning is an ownership transition, not an ordinary gameplay operation. It must preserve state and prevent overlapping active writers.
+
+### 3.3 Physical server
+
+A physical server is a failure and capacity domain. It can host several runtime roles, including Region Coordinator, Region Scheduler, Worker, gateway, or control-plane service, if resource limits permit. Logical roles do not require separate physical machines in the first implementation.
+
+### 3.4 Region Coordinator and Workers
+
+The Coordinator owns Region-level coordination: work planning, assignment, membership view for the Region, overload policy, and coordination of ownership changes. It must not become a mandatory executor for all simulation work.
+
+Workers execute assigned bounded work. They may process spatial partitions, subsystem workloads, or mixed assignments. A Worker does not gain authority to commit arbitrary Region state merely because it computed a result.
+
+## 4. Authority and state ownership
+
+The single-writer rule applies to an explicit **authoritative ownership unit**, not indiscriminately to the whole Region.
+
+- Each ownership unit has one active owner identified by a monotonically increasing ownership epoch/fencing token.
+- Only the current owner may commit authoritative changes for that unit.
+- A Worker may perform read-only or isolated computation against a versioned input snapshot and return a result.
+- The authoritative owner validates the result against the relevant version/epoch and commits it, or rejects it as stale.
+- If a workload needs independent authoritative writes on multiple servers, its state must first be divided into disjoint ownership units with explicit cross-unit message/transaction semantics.
+- A Region Coordinator coordinates these assignments but is not automatically the state owner for every domain.
+
+This distinction allows parallel computation without allowing two servers to mutate the same authoritative state.
+
+## 5. Logical control-plane model
+
+The control plane is a logical responsibility, not necessarily a separate service/process in the first implementation.
+
+It maintains and coordinates:
+
+- server membership and health;
+- server capacity and current load reports;
+- chunk-to-Region mapping;
+- Region-to-server placement;
+- active Region Coordinator and its epoch;
+- Worker assignments and their epochs;
+- controlled Region split/merge/repartition operations;
+- recovery and reassignment after server failure.
+
+The control plane must itself avoid becoming a single point of failure. Its authoritative metadata and Coordinator election require a fault-tolerant consensus/lease mechanism with fencing. A stale or partitioned Coordinator must be unable to commit after a newer epoch is granted.
+
+The detailed consensus implementation and metadata storage technology are intentionally not selected in this document.
+
+## 6. Work placement and balancing
+
+The accepted policy is hybrid:
+
+1. Maintain a baseline assignment of Regions and Worker responsibilities.
+2. Continuously collect bounded, low-cost measurements: CPU, memory, queue depth, scheduler lag, task cost, and inter-server communication cost.
+3. Distinguish sustained overload from short spikes using windows and hysteresis.
+4. Evaluate candidate moves using capacity, workload, locality, communication overhead, and remaining headroom.
+5. Reassign only when the expected benefit exceeds transfer and coordination cost.
+6. Apply moves through an explicit handoff protocol and new ownership epoch.
+7. Retain reserve capacity for recovery and temporary load concentration.
+
+Chunk count is not a sufficient load metric. A small Region with many active bots may cost more than a large quiet Region.
+
+## 7. Failure and recovery
+
+### Worker failure
+
+- Detect loss using cluster membership/health signals with bounded suspicion and timeout policy.
+- Fence the failed Worker assignment.
+- Identify unfinished work and its durability class.
+- Reassign resumable work to available Workers.
+- Recover exact critical outcomes from durable records and deduplicate retries.
+- If capacity is insufficient, preserve critical work and apply explicit limits/degraded service to non-critical work.
+
+### Coordinator failure
+
+- Elect or activate a replacement Coordinator through the control-plane membership protocol.
+- Grant a strictly newer Coordinator epoch.
+- Require all state-changing operations to carry and validate the current fencing epoch.
+- Recover Region coordination state from durable metadata and reconcile in-flight assignments before resuming.
+- A recovered old Coordinator remains fenced and cannot resume authority using its old epoch.
+
+### Server/network partition
+
+Loss of connectivity is not proof that a server has stopped executing. The system must prefer safety over availability for authoritative writes: no new owner is allowed to commit until the old owner is fenced by a mechanism that every commit path enforces.
+
+## 8. Inter-Region communication and entity movement
+
+Region boundaries are explicit message boundaries. Cross-Region commands/events use stable IDs, ordering metadata, deduplication, bounded delivery, and durable outbox/inbox semantics where critical.
+
+An entity crossing a Region boundary is transferred through an ownership handoff:
+- destination prepares to receive;
+- source stops admitting new authoritative work for the entity;
+- critical state and pending durable work are transferred or recovered;
+- ownership epoch advances and destination becomes the only writer;
+- routing is updated;
+- stale messages are rejected or forwarded under a bounded compatibility rule.
+
+Ghost/replica state may support observation and locality but is never authoritative for writes.
+
+## 9. Persistence and recovery
+
+The previously accepted hybrid recovery model remains:
+
+- **Exact durable state:** inventory, resource depletion, buildings, task assignments/results, production completion, Terminal reports/observations, command receipts, and critical cross-boundary events.
+- **Checkpointed state:** player/bot positions, movement progress, and resumable execution progress.
+- **Ephemeral state:** animation, render queues, caches, and transient presentation.
+
+PostgreSQL remains the current persistence candidate. Critical state transition, event journal, command receipt, and outbox record must be committed atomically where the operation crosses a durable boundary. At-least-once delivery plus idempotent consumers is preferred over assuming exactly-once transport.
+
+The database is not a simulation authority; ownership epochs and scheduler execution determine who may commit.
+
+## 10. Runtime hierarchy
+
+Logical overview:
+
+```text
+World Control Plane (fault-tolerant metadata and membership)
+├── Server Registry / Capacity Monitor
+├── Region Directory (chunk ↔ Region ↔ placement)
+├── Ownership / Epoch Manager
+├── Coordinator Election
+└── Placement and Repartition Planner
+
+Physical Server
+├── Server Runtime Host
+│   ├── Region Runtime A
+│   │   ├── Region Coordinator
+│   │   ├── Region Scheduler
+│   │   ├── Authority Owners
+│   │   └── Local Workers
+│   ├── Region Runtime B / Worker assignments
+│   └── Gateways / Diagnostics
+└── Inter-server messaging
+```
+
+This is a logical hierarchy. It does not require every box to run as a separate process or machine.
+
+## 11. Reference mechanisms to study and adapt
+
+These projects provide proven mechanisms, not drop-in implementations of the full Knowcraft architecture:
+
+- **BigWorld:** spatial Cell ownership, Real/Ghost entities, entity offload and migration. Reference: https://howarduong.github.io/github.io/doc/html/server_overview/ch04.html and https://howarduong.github.io/github.io/doc/html/server_programming_guide/ch19.html
+- **Microsoft Orleans:** cluster membership, placement, activation migration, load balancing, and failure replacement. Reference: https://dotnet.github.io/orleans/docs/grains/grain-placement/ and https://dotnet.github.io/orleans/docs/implementation/load_balancing.html
+- **Akka Cluster Sharding:** logical identity routing, single active entity placement, handoff, shard rebalancing, and split-brain considerations. Reference: https://doc.akka.io/libraries/akka-core/current/typed/cluster-sharding-concepts.html
+- **Agones:** game-server process lifecycle and fleet orchestration. Reference: https://agones.dev/site/docs/overview/
+- **Nomad:** workload placement and process rescheduling. Reference: https://developer.hashicorp.com/nomad/docs
+
+No one of these systems solves Knowcraft's combined requirements for spatial simulation, cooperative execution within a Region, durable gameplay state, and fairness. Reuse should be evaluated per mechanism.
+
+## 12. Implementation stages
+
+1. **Architecture and contract baseline:** define identifiers, ownership units, epochs, control-plane metadata, messages, and lifecycle transitions.
+2. **Single-server multi-Region foundation:** run multiple independent Region Runtime/Scheduler instances in one process, with no distributed transport yet. This validates Region boundaries and routing without introducing network failure modes.
+3. **Durable ownership metadata:** persist chunk/Region mapping, assignments, epochs, command receipts, and recovery records.
+4. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and fencing.
+5. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
+6. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.
+7. **Cooperative Region execution:** remote Workers, versioned inputs/results, authority validation, and mixed spatial/subsystem scheduling.
+8. **Adaptive balancing and repartitioning:** hybrid placement, hysteresis, split/merge, and load-aware chunk movement.
+9. **Operational hardening:** network partitions, crash recovery, rolling upgrades, observability, and capacity testing.
+
+Implementation must not skip the ownership and fencing contracts in order to reach multi-server execution sooner.
+
+## 13. Relationship to the original Server Runtime documents
+
+The original `server-runtime-design.md` describes the first single-process authoritative runtime scaffold. Its scheduler, system registry, resource capabilities, bounded per-source command queues, and preliminary DRR remain useful building blocks for a Region Runtime.
+
+Its initial deployment scope (one world scheduler, no distributed simulation) is superseded by this document as the target architecture. The original implementation remains the first local execution substrate, not the final deployment topology.
+
+## 14. Explicitly not selected yet
+
+- Programming language/runtime for remote workers.
+- Consensus implementation and membership protocol.
+- Whether control-plane metadata uses PostgreSQL, a consensus KV store, or another durable mechanism.
+- Exact authority ownership-unit granularity.
+- Exact Region Coordinator election policy and quorum size.
+- Network transport and message serialization.
+- Worker execution sandbox/isolation model.
+- Cost model and balancing thresholds.
+- Exact rules for splitting/merging Regions and repartitioning chunks.
+- Whether and where a third-party orchestration product is adopted.
+
+These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline.

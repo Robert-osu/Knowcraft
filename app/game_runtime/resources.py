@@ -4,10 +4,11 @@ ROLE: declare one owning system per resource and grant scoped read/write
 capabilities to systems during their update callbacks.
 FLOW: register values -> validate ownership/declarations at seal -> create a
 short-lived access token for each system callback -> copy values at boundaries.
-TODO: measure deepcopy cost, define resource schemas/serialization, and connect
-selected durable state to Persistence without saving ephemeral data each tick.
+TODO: add a transaction boundary that stages multiple resource replacements and
+publishes them atomically; command handlers must receive declared owner-scoped
+capabilities rather than mutate captured state. Later measure copy cost and define schemas.
 LEVELS: L1 single-writer authoritative state → L2 scheduler-owned resource access. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 5 — classify resource durability and define schemas before connecting persistence.
+NEXT: Stage 2 — provide staged multi-resource mutation for declared command capabilities; Stage 5 later classifies durability.
 """
 
 from __future__ import annotations

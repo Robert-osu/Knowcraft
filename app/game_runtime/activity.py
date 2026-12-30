@@ -1,17 +1,16 @@
-"""Server-side activity policy signals; not a load balancer or world clock.
+"""Server-side activity policy signals, not a load balancer or world clock.
 
-L1 — The persistent world advances independently of player presence.
-L2 — This manager publishes ACTIVE, LOW_ACTIVITY, and SUSPENDED policy changes.
-L3 — The runtime forwards changes to each hosted Region Scheduler.
-L4 — LOW_ACTIVITY may reduce evaluation frequency only when systems account for
-elapsed Region logical time and due events. SUSPENDED is lifecycle/admission
-control, not an automatic no-player or overload optimization.
-L5 — Thread-safety and listener-failure isolation remain future work.
-
-BOUNDARY: this class does not measure server capacity, prioritize workload
-classes, choose fidelity for operations, or distribute work between servers.
-See server-capacity-and-work-placement-design.md and
-simulation-execution-fidelity-design.md.
+ROLE: publish explicit world activity mode changes to subscribed runtime components.
+FLOW: validate requested mode -> create an ActivityChange -> notify listeners ->
+the runtime forwards the mode request to hosted Region schedulers.
+LEVELS: L1 persistent simulation independent of player presence -> L2 activity
+policy -> L3 activity manager.
+NEXT: Stage 3 — define synchronization and listener-failure isolation before
+supporting concurrent callers.
+TODO: LOW_ACTIVITY may reduce evaluation frequency only when systems preserve
+elapsed logical time and due transitions. SUSPENDED is explicit lifecycle/admission
+control, not an automatic no-player or overload optimization. This class does not
+measure capacity, prioritize workload classes, or distribute work.
 """
 
 from __future__ import annotations

@@ -101,7 +101,7 @@ Cancellation and interruption are domain transitions, not deletion of an in-memo
 - Per-operation profiles for mining, movement, production, combat, and other mechanics.
 - Promotion triggers and observation/contestation rules for each domain.
 - Catch-up limits and bounded scheduling of large batches of due events.
-- Whether logical time is represented by Region tick/time, a world clock, or both.
+- The representation of Region logical time and any optional cross-Region time reference. Each Region advances its own logical time; no global simulation tick is required. A shared time reference must not introduce a global execution barrier.
 - How operation profiles interact with Worker leases, checkpoints, and durable receipts.
 
 The architecture establishes the required guarantees; implementation details belong to the domain-system and scheduling stages.

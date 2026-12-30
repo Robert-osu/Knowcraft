@@ -1,8 +1,12 @@
-"""Architecture contracts for the lifecycle of one authoritative Region.
+"""Lifecycle vocabulary and transition contract for one authoritative Region.
 
-This module defines lifecycle vocabulary and transition boundaries only.
-It does not start threads, validate distributed leases, recover state, or
-control command admission. Those behaviors belong to a future coordinator.
+ROLE: describe legal lifecycle states, observable generation/epoch data, and
+the API a future lifecycle coordinator must implement.
+FLOW: CREATED -> ownership validation -> recovery -> initialization -> READY
+-> RUNNING; shutdown/failure/fencing follow separate paths.
+TODO: implement atomic compare-and-swap transitions, readiness gates, command
+admission, per-Region supervision, drain, and real distributed fencing. This
+module currently enforces none of those behaviors.
 """
 from __future__ import annotations
 

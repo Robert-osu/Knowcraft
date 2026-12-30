@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
-from queue import Empty, Full, Queue
-from threading import Event
+from threading import Event, Lock
 import time
 from typing import Any, Callable
 
@@ -30,6 +29,7 @@ class SimulationEvent:
 @dataclass(frozen=True, slots=True)
 class CommandResult:
     command_id: str
+    source_id: str
     status: str
     error: str | None = None
 
@@ -43,11 +43,17 @@ class _System:
     last_update: float | None = None
 
 
+@dataclass(slots=True)
+class _CommandSourceQueue:
+    commands: deque[CommandEnvelope] = field(default_factory=deque)
+    deficit: int = 0
+
+
 class ServerSimulationScheduler:
     """Owns the only execution thread allowed to commit world mutations.
 
-    External producers may submit validated command envelopes to the
-    thread-safe ingress queue. Registered command handlers execute only
+    External producers submit commands under a trusted server-assigned source ID.
+    Commands are isolated by source and serviced with Deficit Round Robin (DRR)
     during the scheduler's command phase.
     """
 
@@ -60,24 +66,51 @@ class ServerSimulationScheduler:
         active_hz: float = 20.0,
         background_hz: float = 5.0,
         command_queue_limit: int = 10000,
+        command_queue_limit_per_source: int = 1000,
         max_commands_per_tick: int = 256,
+        command_quantum: int = 10,
+        max_command_cost: int = 100,
+        max_command_cost_per_tick: int = 1000,
+        max_command_processing_ms: float = 10.0,
     ) -> None:
         if not world_id:
             raise ValueError("world_id is required")
         if any(not math.isfinite(hz) or hz <= 0 for hz in (active_hz, background_hz)):
             raise ValueError("scheduler frequencies must be finite and positive")
-        if command_queue_limit <= 0 or max_commands_per_tick <= 0:
-            raise ValueError("command queue limits must be positive")
+        if min(
+            command_queue_limit,
+            command_queue_limit_per_source,
+            max_commands_per_tick,
+            command_quantum,
+            max_command_cost,
+            max_command_cost_per_tick,
+        ) <= 0:
+            raise ValueError("command scheduling limits must be positive")
+        if not math.isfinite(max_command_processing_ms) or max_command_processing_ms <= 0:
+            raise ValueError("command processing budget must be finite and positive")
+
         self.world_id = world_id
         self.active_hz = active_hz
         self.background_hz = background_hz
+        self.command_queue_limit = command_queue_limit
+        self.command_queue_limit_per_source = command_queue_limit_per_source
         self.max_commands_per_tick = max_commands_per_tick
+        self.command_quantum = command_quantum
+        self.max_command_cost = max_command_cost
+        self.max_command_cost_per_tick = max_command_cost_per_tick
+        self.max_command_processing_seconds = max_command_processing_ms / 1000.0
+
         self.mode = "ACTIVE"
         self._systems: dict[str, _System] = {}
         self._handlers: dict[str, list[Callable[[SimulationEvent], None]]] = {}
         self._events: deque[SimulationEvent] = deque()
-        self._command_handlers: dict[str, Callable[[CommandEnvelope, SimulationContext], None]] = {}
-        self._commands: Queue[CommandEnvelope] = Queue(maxsize=command_queue_limit)
+        self._command_handlers: dict[
+            str, tuple[Callable[[CommandEnvelope, SimulationContext], None], Callable[[CommandEnvelope], int]]
+        ] = {}
+        self._command_sources: dict[str, _CommandSourceQueue] = {}
+        self._active_command_sources: deque[str] = deque()
+        self._command_lock = Lock()
+        self._pending_command_count = 0
         self._command_results: deque[CommandResult] = deque(maxlen=200)
         self._last_tick: float | None = None
         self._running = False
@@ -104,32 +137,49 @@ class ServerSimulationScheduler:
         self,
         command_type: str,
         handler: Callable[[CommandEnvelope, SimulationContext], None],
+        *,
+        cost: Callable[[CommandEnvelope], int],
     ) -> None:
         if self._stepping:
             raise RuntimeError("cannot change command handlers during a tick")
-        if not command_type or not callable(handler):
-            raise ValueError("command type and handler are required")
+        if not command_type or not callable(handler) or not callable(cost):
+            raise ValueError("command type, handler, and cost estimator are required")
         if command_type in self._command_handlers:
             raise ValueError(f"duplicate command handler: {command_type}")
-        self._command_handlers[command_type] = handler
+        self._command_handlers[command_type] = (handler, cost)
 
     def unregister_command_handler(self, command_type: str) -> bool:
         if self._stepping:
             raise RuntimeError("cannot change command handlers during a tick")
         return self._command_handlers.pop(command_type, None) is not None
 
-    def submit_command(self, command: CommandEnvelope) -> bool:
-        """Thread-safe ingress. False means the bounded queue is full."""
+    def submit_command(self, command: CommandEnvelope, *, source_id: str) -> bool:
+        """Thread-safe ingress; source_id must come from trusted server context.
+
+        Returns False when either the global or per-source queue is full.
+        The envelope's actor_id is data, not proof of the sender's identity.
+        """
         if not isinstance(command, CommandEnvelope):
             raise TypeError("command must be a CommandEnvelope")
         command.validate()
         if command.world_id != self.world_id:
             raise ValueError("command belongs to a different world")
-        try:
-            self._commands.put_nowait(command)
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("trusted source_id is required")
+
+        with self._command_lock:
+            source = self._command_sources.get(source_id)
+            if self._pending_command_count >= self.command_queue_limit:
+                return False
+            if source is not None and len(source.commands) >= self.command_queue_limit_per_source:
+                return False
+            if source is None:
+                source = _CommandSourceQueue()
+                self._command_sources[source_id] = source
+                self._active_command_sources.append(source_id)
+            source.commands.append(command)
+            self._pending_command_count += 1
             return True
-        except Full:
-            return False
 
     def subscribe(self, topic: str, handler: Callable[[SimulationEvent], None]) -> Callable[[], None]:
         if not topic or not callable(handler):
@@ -159,26 +209,118 @@ class ServerSimulationScheduler:
             system.next_due = None
             system.last_update = None
 
+    def _record_command_result(
+        self, command: CommandEnvelope, source_id: str, status: str, error: str | None = None
+    ) -> None:
+        self._command_results.append(CommandResult(command.command_id, source_id, status, error))
+
     def _process_commands(self, context: SimulationContext) -> None:
-        for _ in range(self.max_commands_per_tick):
-            try:
-                command = self._commands.get_nowait()
-            except Empty:
+        started = time.monotonic()
+        processed = 0
+        consumed_cost = 0
+
+        # One DRR visit per source per tick. Deficits carry over when the next
+        # command costs more than the current quantum, as in the original DRR.
+        with self._command_lock:
+            source_visits = len(self._active_command_sources)
+
+        for _ in range(source_visits):
+            if processed >= self.max_commands_per_tick:
                 break
-            handler = self._command_handlers.get(command.command_type)
-            if handler is None:
-                self._command_results.append(
-                    CommandResult(command.command_id, "rejected", "unknown command type")
-                )
-                continue
-            try:
-                handler(command, context)
-            except Exception as exc:
-                self._command_results.append(
-                    CommandResult(command.command_id, "failed", f"{type(exc).__name__}: {exc}")
-                )
-            else:
-                self._command_results.append(CommandResult(command.command_id, "processed"))
+            if consumed_cost >= self.max_command_cost_per_tick:
+                break
+            if time.monotonic() - started >= self.max_command_processing_seconds:
+                break
+
+            with self._command_lock:
+                if not self._active_command_sources:
+                    break
+                source_id = self._active_command_sources.popleft()
+                source = self._command_sources.get(source_id)
+                if source is None or not source.commands:
+                    self._command_sources.pop(source_id, None)
+                    continue
+                source.deficit += self.command_quantum
+
+            while processed < self.max_commands_per_tick:
+                if consumed_cost >= self.max_command_cost_per_tick:
+                    break
+                if time.monotonic() - started >= self.max_command_processing_seconds:
+                    break
+
+                with self._command_lock:
+                    current = self._command_sources.get(source_id)
+                    if current is None or not current.commands:
+                        break
+                    command = current.commands[0]
+
+                registration = self._command_handlers.get(command.command_type)
+                if registration is None:
+                    cost = 1
+                    handler = None
+                    cost_error = None
+                else:
+                    handler, cost_estimator = registration
+                    try:
+                        cost = cost_estimator(command)
+                        if isinstance(cost, bool) or not isinstance(cost, int) or cost <= 0:
+                            raise ValueError("command cost must be a positive integer")
+                        cost_error = None
+                    except Exception as exc:
+                        cost = 1
+                        cost_error = f"invalid command cost: {type(exc).__name__}: {exc}"
+
+                with self._command_lock:
+                    current = self._command_sources.get(source_id)
+                    if current is None or not current.commands or current.commands[0] is not command:
+                        break
+                    if cost_error is None and cost <= self.max_command_cost:
+                        if cost > current.deficit:
+                            break
+                        if consumed_cost + cost > self.max_command_cost_per_tick:
+                            break
+                    current.commands.popleft()
+                    self._pending_command_count -= 1
+                    if cost_error is None and cost <= self.max_command_cost:
+                        current.deficit -= cost
+
+                processed += 1
+                if cost_error is not None:
+                    self._record_command_result(command, source_id, "rejected", cost_error)
+                    continue
+                if cost > self.max_command_cost:
+                    self._record_command_result(
+                        command, source_id, "rejected",
+                        f"command cost {cost} exceeds maximum {self.max_command_cost}",
+                    )
+                    continue
+                consumed_cost += cost
+                if handler is None:
+                    self._record_command_result(command, source_id, "rejected", "unknown command type")
+                    continue
+                try:
+                    handler(command, context)
+                except Exception as exc:
+                    self._record_command_result(
+                        command, source_id, "failed", f"{type(exc).__name__}: {exc}"
+                    )
+                else:
+                    self._record_command_result(command, source_id, "processed")
+
+            with self._command_lock:
+                current = self._command_sources.get(source_id)
+                if current is not None:
+                    if current.commands:
+                        self._active_command_sources.append(source_id)
+                    else:
+                        current.deficit = 0
+                        self._command_sources.pop(source_id, None)
+
+            if (
+                consumed_cost >= self.max_command_cost_per_tick
+                or time.monotonic() - started >= self.max_command_processing_seconds
+            ):
+                break
 
     def step(self, timestamp: float | None = None) -> SimulationContext | None:
         if self._stepping:
@@ -231,6 +373,13 @@ class ServerSimulationScheduler:
             self._running = False
 
     def diagnostics(self) -> dict:
+        with self._command_lock:
+            pending_by_source = {
+                source_id: len(source.commands)
+                for source_id, source in self._command_sources.items()
+            }
+            pending_commands = self._pending_command_count
+            active_sources = len(self._active_command_sources)
         return {
             "world_id": self.world_id,
             "mode": self.mode,
@@ -242,9 +391,16 @@ class ServerSimulationScheduler:
             "background_hz": self.background_hz,
             "scheduler_started": self._running,
             "pending_events": len(self._events),
-            "pending_commands": self._commands.qsize(),
+            "pending_commands": pending_commands,
+            "active_command_sources": active_sources,
+            "pending_commands_by_source": pending_by_source,
             "command_results": [
-                {"command_id": item.command_id, "status": item.status, "error": item.error}
+                {
+                    "command_id": item.command_id,
+                    "source_id": item.source_id,
+                    "status": item.status,
+                    "error": item.error,
+                }
                 for item in self._command_results
             ],
         }

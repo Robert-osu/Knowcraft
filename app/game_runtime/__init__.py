@@ -2,6 +2,7 @@
 
 from .activity import ServerWorldActivityManager
 from .runtime import ServerWorldRuntime
+from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
     SystemDescriptor,
@@ -14,6 +15,10 @@ __all__ = [
     "ServerWorldActivityManager",
     "ServerWorldRuntime",
     "ServerSimulationScheduler",
+    "ResourceDescriptor",
+    "ResourceRegistry",
+    "ResourceRegistryError",
+    "SystemResourceAccess",
     "SystemDescriptor",
     "SystemLifecycle",
     "SystemRegistry",

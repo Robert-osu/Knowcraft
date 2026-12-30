@@ -53,6 +53,7 @@ class ServerMultiRegionRuntime:
         self._regions: dict[str, _RegionEntry] = {}
         self._lock = Lock()
         self._started = False
+        self._start_attempted = False
         self._destroyed = False
         # Scheduler registrations are process-local and must be configured again.
         for placement in self._control_plane.placements():
@@ -153,11 +154,12 @@ class ServerMultiRegionRuntime:
         with self._lock:
             if self._destroyed:
                 raise RuntimeError("multi-Region runtime is destroyed")
-            if self._started:
-                raise RuntimeError("multi-Region runtime has already been started")
+            if self._start_attempted:
+                raise RuntimeError("multi-Region runtime can only be started once")
             if not self._regions:
                 raise RuntimeError("at least one locally owned Region must exist before start")
             self._control_plane.seal()
+            self._start_attempted = True
             self._started = True
             entries = tuple(self._regions.values())
             try:

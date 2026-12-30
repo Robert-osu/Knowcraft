@@ -7,6 +7,7 @@ must persist authoritative domain mutations through the supplied Session.
 from __future__ import annotations
 
 import hashlib
+from contextlib import nullcontext
 import json
 import uuid
 from dataclasses import dataclass, field
@@ -294,14 +295,15 @@ class SQLAlchemyGameplayRepository:
     def create_task_assignment(
         self, *, assignment_id: str, world_id: str, base_id: str, actor_id: str,
         task_type: str, payload: dict[str, Any], target: dict[str, Any] | None = None,
-        route: list[dict[str, Any]] | None = None,
+        route: list[dict[str, Any]] | None = None, session: Any | None = None,
     ) -> dict[str, Any]:
         if not all(isinstance(value, str) and value.strip() for value in (
             assignment_id, world_id, base_id, actor_id, task_type
         )):
             raise ValueError("assignment, world, base, actor, and task identifiers are required")
-        with SessionLocal.begin() as session:
-            existing = session.get(GameTaskAssignment, assignment_id)
+        context = SessionLocal.begin() if session is None else nullcontext(session)
+        with context as db:
+            existing = db.get(GameTaskAssignment, assignment_id)
             if existing is not None:
                 same = (
                     existing.world_id == world_id and existing.base_id == base_id
@@ -320,10 +322,10 @@ class SQLAlchemyGameplayRepository:
                 route_json=_dump(route) if route is not None else None,
                 status="assigned", version=1, assigned_at=_stamp(),
             )
-            session.add(assignment)
-            session.flush()
+            db.add(assignment)
+            db.flush()
             self._append_task_event(
-                session, world_id=world_id, assignment=assignment,
+                db, world_id=world_id, assignment=assignment,
                 event_type="task-assigned", topic="game.task.assigned",
                 payload=self._task_snapshot(assignment),
             )
@@ -344,14 +346,15 @@ class SQLAlchemyGameplayRepository:
 
     def transition_task(
         self, assignment_id: str, *, expected_version: int, status: str,
-        result: Any = None, error: str | None = None,
+        result: Any = None, error: str | None = None, session: Any | None = None,
     ) -> dict[str, Any]:
         transitions = {
             "assigned": {"running", "cancelled"},
             "running": {"completed", "failed", "cancelled"},
         }
-        with SessionLocal.begin() as session:
-            task = session.get(GameTaskAssignment, assignment_id)
+        context = SessionLocal.begin() if session is None else nullcontext(session)
+        with context as db:
+            task = db.get(GameTaskAssignment, assignment_id)
             if task is None:
                 raise KeyError(f"unknown task assignment: {assignment_id}")
             serialized_result = _dump(result) if result is not None else None
@@ -379,7 +382,7 @@ class SQLAlchemyGameplayRepository:
                 values["started_at"] = stamp
             if status in {"completed", "failed", "cancelled"}:
                 values["finished_at"] = stamp
-            changed = session.execute(
+            changed = db.execute(
                 update(GameTaskAssignment)
                 .where(
                     GameTaskAssignment.assignment_id == assignment_id,
@@ -390,10 +393,10 @@ class SQLAlchemyGameplayRepository:
             )
             if changed.rowcount != 1:
                 raise GameplayPersistenceConflict("task assignment changed during transition")
-            session.refresh(task)
+            db.refresh(task)
             snapshot = self._task_snapshot(task)
             self._append_task_event(
-                session, world_id=task.world_id, assignment=task,
+                db, world_id=task.world_id, assignment=task,
                 event_type=f"task-{status}", topic=f"game.task.{status}",
                 payload=snapshot,
             )

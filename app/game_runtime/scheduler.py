@@ -1,4 +1,13 @@
-"""Single authoritative simulation scheduler; the host owns its lifecycle."""
+"""Authoritative per-Region simulation scheduler.
+
+ROLE: own tick execution, command fairness, event delivery, system ordering, and
+capability-scoped in-memory resource mutation.
+FLOW: apply control requests -> deliver prior events -> execute a bounded DRR
+command batch -> update due systems in dependency order.
+TODO: integrate lifecycle admission/fencing, immutable payloads, durable receipts,
+handler atomicity, event-handler isolation, and queue-age/overload metrics. The
+host, not this class, owns the Scheduler thread.
+"""
 
 from __future__ import annotations
 

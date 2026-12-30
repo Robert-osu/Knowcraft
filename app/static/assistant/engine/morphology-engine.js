@@ -1,5 +1,6 @@
-// TODO(audit 2026-12-21): Несколько морфологических разборов не равны смысловой
-// неоднозначности. Сохранять кандидатов для контекстного разрешения в semantic-core.
+// INVARIANT: Preserve lexical and morphological candidates as alternatives.
+// They are not, by themselves, semantic ambiguity; semantic-core resolves them
+// using syntax and dialogue context.
 
 (() => {
   "use strict";

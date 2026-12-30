@@ -1,14 +1,20 @@
 """Lifecycle vocabulary and transition contract for one authoritative Region.
 
-ROLE: describe legal lifecycle states, observable generation/epoch data, and
-the API a future lifecycle coordinator must implement.
-FLOW: CREATED -> ownership validation -> recovery -> initialization -> READY
--> RUNNING; shutdown/failure/fencing follow separate paths.
-TODO: implement atomic compare-and-swap transitions, readiness gates, command
-admission, per-Region supervision, drain, and real distributed fencing. This
-module currently enforces none of those behaviors.
-LEVELS: L1 independent Region lifecycle → L2 readiness, admission, drain, and failure transitions. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 4 — replace the host's local readiness marker with the full lifecycle coordinator, recovery, drain, and generation-aware transitions.
+L1 — Each Region has an independently supervised lifecycle.
+L2 — This module describes legal lifecycle states and transition vocabulary.
+L3 — Snapshots expose Region generation and Owner/Coordinator epochs; the
+transition table is a specification for a future lifecycle coordinator.
+L4 — The table alone does not enforce atomic transitions, readiness, admission,
+drain, recovery, or fencing; the current host has only partial local behavior.
+L5 — Full orchestration must preserve ownership fencing and must not conflate
+Region ownership transfer with Worker/task reassignment.
+
+BOUNDARY: capacity pressure may defer or reassign eligible work without
+automatically changing Region lifecycle or ownership. A Region is suspended
+only through explicit lifecycle/admission policy, not merely because no player
+is present. See region-runtime-lifecycle-design.md,
+server-capacity-and-work-placement-design.md, and
+simulation-execution-fidelity-design.md.
 """
 from __future__ import annotations
 

@@ -8,13 +8,15 @@ stage declared resource replacements and command events -> publish the in-memory
 transaction after successful handler completion.
 LEVELS: L1 independent Region execution, fairness, and bounded work -> L2 scheduling
 and execution -> L3 per-Region Scheduler.
-NEXT: Stage 2 — review handlers against the capability boundary. Receipt integration
-is blocked until state, outcome, receipt, and Owner fencing share a durable commit;
-then proceed to explicit scheduler failure policies.
+NEXT: Stage 2A — complete PostgreSQL Trusted Commit Boundary and HA safety gates
+before integrating durable receipts; Stage 2 handler review and Stage 3 failure
+policies remain downstream work.
 TODO: transaction guarantees cover declared Scheduler resource capabilities and
 staged events only. They do not roll back captured mutable state or external effects,
-provide durable commit, or fence an Owner at commit. DRR and budgets are local, not
-cluster-wide. System evaluation cadence must preserve elapsed logical time.
+provide durable commit, or fence an Owner at commit. PostgreSQL is the selected
+gameplay store, but Scheduler does not write through its fenced commit boundary.
+DRR and budgets are local, not cluster-wide. System evaluation cadence must preserve
+elapsed logical time.
 """
 
 from __future__ import annotations

@@ -295,6 +295,14 @@ class ServerMultiRegionRuntime:
                     and entry.thread.ident is not None
                 ):
                     entry.thread.join()
+                if entry.ownership_controller is not None:
+                    try:
+                        entry.ownership_controller.release()
+                    except Exception as release_exc:
+                        entry.error = (
+                            f"ownership cleanup failed: {type(release_exc).__name__}: "
+                            f"{release_exc}"
+                        )
             with self._lock:
                 for entry in entries:
                     if entry.state != "failed":
@@ -438,6 +446,23 @@ class ServerMultiRegionRuntime:
                         ),
                         "ready": entry.ready and entry.scheduler.command_admission_open,
                         "thread_alive": entry.thread is not None and entry.thread.is_alive(),
+                        "ownership": (
+                            None if entry.ownership_controller is None else {
+                                "state": entry.ownership_controller.state.value,
+                                "owner_epoch": (
+                                    None if entry.ownership_controller.grant is None
+                                    else entry.ownership_controller.grant.owner.ownership_epoch
+                                ),
+                                "coordinator_epoch": (
+                                    None if entry.ownership_controller.grant is None
+                                    else entry.ownership_controller.grant.coordinator.coordinator_epoch
+                                ),
+                                "lease_expires_at": (
+                                    None if entry.ownership_controller.grant is None
+                                    else entry.ownership_controller.grant.lease_expires_at.isoformat()
+                                ),
+                            }
+                        ),
                         "error": entry.error, "scheduler": entry.scheduler.diagnostics(),
                     }
                     for region_id, entry in entries

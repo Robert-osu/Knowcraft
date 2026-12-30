@@ -5,7 +5,7 @@ FLOW: gateway validates/authenticates sender -> creates envelope -> runtime
 routes it to the owning Region Scheduler.
 TODO: freeze/copy nested payload data; add trusted-source metadata, size limits,
 capability checks, and an explicit protocol evolution policy.
-L1 explicit message boundaries → L2 command protocol and ingress.
+LEVELS: L1 explicit message boundaries → L2 command protocol and ingress. (see docs/architecture/server-runtime-implementation-roadmap.md).
 NEXT: Stage 2 — define deep immutability, trusted source metadata, payload limits, and protocol evolution.
 """
 

@@ -2,6 +2,7 @@
 
 from .activity import ServerWorldActivityManager
 from .runtime import ServerWorldRuntime
+from .region_runtime import RegionDefinition, ServerMultiRegionRuntime
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
@@ -14,6 +15,8 @@ from .system_registry import (
 __all__ = [
     "ServerWorldActivityManager",
     "ServerWorldRuntime",
+    "RegionDefinition",
+    "ServerMultiRegionRuntime",
     "ServerSimulationScheduler",
     "ResourceDescriptor",
     "ResourceRegistry",

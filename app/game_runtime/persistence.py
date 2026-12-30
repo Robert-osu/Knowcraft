@@ -1,12 +1,14 @@
 """SQLAlchemy adapter for durable local World Control Plane snapshots.
 
-ROLE: persist one versioned placement snapshot per world using optimistic revisions.
+ROLE: persist one versioned local placement snapshot per world using optimistic
+revisions during the single-server deployment phase.
 FLOW: Control Plane loads a snapshot during construction -> metadata changes are
 saved with an expected revision -> stale local writers are rejected.
-LEVELS: L1 durable placement metadata -> L2 local Control Plane persistence -> L3
-SQLAlchemy snapshot adapter.
-NEXT: Stage 6 — select the concrete consensus-backed Control Plane metadata store
-and migration strategy before multiple servers share authoritative placement.
+LEVELS: L1 single-server start and incremental scale-out -> L2 local Control Plane
+metadata persistence -> L3 SQLAlchemy snapshot adapter.
+NEXT: retain this adapter for local directory metadata. When multi-server
+coordination is required, select the metadata store used by the ready-made
+consensus-backed Control Plane.
 TODO: this adapter provides local database durability and compare-and-swap only;
 it is not gameplay persistence, consensus, membership, lease management, or
 distributed fencing. PostgreSQL is selected separately for transactional gameplay

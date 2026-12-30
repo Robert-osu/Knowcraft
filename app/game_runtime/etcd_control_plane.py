@@ -196,12 +196,14 @@ class EtcdV3ControlPlaneClient:
         self._request("/v3/lease/revoke", {"ID": lease_id})
 
     def acquire_region(
-        self, world_id: str, ownership_unit_id: str, *, owner_server_id: str
+        self, world_id: str, ownership_unit_id: str, *, owner_server_id: str,
+        coordinator_server_id: str | None = None,
     ) -> RegionOwnershipGrant:
         for name, value in (
             ("world_id", world_id),
             ("ownership_unit_id", ownership_unit_id),
             ("owner_server_id", owner_server_id),
+            ("coordinator_server_id", coordinator_server_id or owner_server_id),
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")
@@ -213,7 +215,7 @@ class EtcdV3ControlPlaneClient:
         coordinator_proof = secrets.token_urlsafe(48)
         # The first implementation colocates the Coordinator identity with the
         # Region Owner, while retaining independent capability and epoch fields.
-        coordinator_id = owner_server_id
+        coordinator_id = coordinator_server_id or owner_server_id
         try:
             for _ in range(16):
                 current = self._range(grant_key)

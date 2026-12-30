@@ -7,11 +7,13 @@ FLOW: validate connected Region definitions -> register server and Region placem
 revisioned placement snapshot.
 LEVELS: L1 single-writer authority and separate Owner/Coordinator roles -> L2 world
 directory and placement -> L3 local Control Plane scaffold.
-NEXT: Stage 6 — replace local metadata checks with consensus-backed authority,
-leases, and fencing at authoritative commit and Coordinator assignment boundaries.
-TODO: local epoch comparison and optimistic snapshot persistence are not distributed
-consensus, lease validation, or commit-time fencing. Worker/task placement is
-independent of Region ownership and must not mutate Owner or ownership_epoch.
+NEXT: Stage 6 — replace this local authority with a consensus-backed Raft (or
+equivalent) Control Plane and implement independent commit/assignment fencing.
+TODO: this module is not a Raft implementation and its local epoch comparison is
+not a distributed lease or ownership grant. PostgreSQL is the selected gameplay
+database, but this module does not connect to it or install gameplay fencing.
+Worker/task placement is independent of Region ownership and must not mutate Owner
+or ownership_epoch.
 """
 
 from __future__ import annotations

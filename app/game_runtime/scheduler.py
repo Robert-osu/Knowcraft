@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Mapping
 import math
 from threading import Event, Lock, get_ident
 import time
@@ -11,6 +13,7 @@ from typing import Any, Callable
 
 from .contracts import CommandEnvelope
 from .system_registry import SystemRegistry
+from .resources import ResourceRegistry, SystemResourceAccess
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,6 +22,7 @@ class SimulationContext:
     timestamp: float
     delta_seconds: float
     mode: str
+    resources: Mapping[str, SystemResourceAccess] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +112,8 @@ class ServerSimulationScheduler:
         self.mode = "ACTIVE"
         self._systems: dict[str, _System] = {}
         self._system_registry = SystemRegistry()
+        self._resource_registry = ResourceRegistry()
+        self._active_system_id: str | None = None
         self._handlers: dict[str, list[Callable[[SimulationEvent], None]]] = {}
         self._events: deque[SimulationEvent] = deque()
         self._execution_lock = Lock()
@@ -139,6 +145,13 @@ class ServerSimulationScheduler:
             raise RuntimeError("scheduler execution is owned by another thread")
         self._execution_started = True
 
+    def _assert_system_resource_context(self, system_id: str) -> None:
+        self._assert_scheduler_context()
+        if self._active_system_id != system_id:
+            raise RuntimeError(
+                f"resource capability for {system_id} is not active in this callback"
+            )
+
     def _assert_scheduler_context(self) -> None:
         if not self._stepping or self._owner_thread_id != get_ident():
             raise RuntimeError("operation is only allowed inside the scheduler execution context")
@@ -155,6 +168,8 @@ class ServerSimulationScheduler:
         after: tuple[str, ...] = (),
         initialize: Callable[[], None] | None = None,
         shutdown: Callable[[], None] | None = None,
+        read_resources: tuple[str, ...] = (),
+        write_resources: tuple[str, ...] = (),
     ) -> None:
         self._assert_configuration_open()
         if not system_id or system_id in self._systems:
@@ -175,8 +190,17 @@ class ServerSimulationScheduler:
             after=after,
             initialize=initialize,
             shutdown=shutdown,
+            read_resources=read_resources,
+            write_resources=write_resources,
         )
         self._systems[system_id] = _System(update, interval, order)
+
+    def register_resource(self, resource_id: str, initial_value: Any, *, owner_system_id: str) -> None:
+        """Register an isolated state value before the first simulation tick."""
+        self._assert_configuration_open()
+        self._resource_registry.register(
+            resource_id, initial_value, owner_system_id=owner_system_id
+        )
 
     def unregister(self, system_id: str) -> bool:
         self._assert_configuration_open()
@@ -415,6 +439,8 @@ class ServerSimulationScheduler:
                 event_count = len(self._events)
                 # The stepping guard is active before lifecycle callbacks run.
                 self._system_registry.start()
+                ordered_systems = self._system_registry.ordered_systems()
+                self._resource_registry.seal(ordered_systems)
                 # Deliver only events that were already queued at tick start.
                 for _ in range(event_count):
                     event = self._events.popleft()
@@ -422,16 +448,32 @@ class ServerSimulationScheduler:
                         handler(event)
                 # Commands are committed only here, on the simulation thread.
                 self._process_commands(context)
-                for descriptor in self._system_registry.ordered_systems():
+                for descriptor in ordered_systems:
                     system = self._systems[descriptor.system_id]
                     if system.next_due is not None and now < system.next_due:
                         continue
                     elapsed = 0.0 if system.last_update is None else now - system.last_update
+                    access = self._resource_registry.access_for(
+                        descriptor,
+                        read_value=self._resource_registry.read_value,
+                        update_value=self._resource_registry.update_value,
+                        assert_active=self._assert_system_resource_context,
+                    )
+                    system_context = SimulationContext(
+                        self.world_id,
+                        now,
+                        elapsed,
+                        self.mode,
+                        resources=MappingProxyType(access),
+                    )
+                    self._active_system_id = descriptor.system_id
                     try:
-                        system.update(SimulationContext(self.world_id, now, elapsed, self.mode))
+                        system.update(system_context)
                     except Exception:
                         self._system_registry.mark_failed(descriptor.system_id)
                         raise
+                    finally:
+                        self._active_system_id = None
                     system.last_update = now
                     if system.next_due is None:
                         system.next_due = now + system.interval
@@ -510,6 +552,7 @@ class ServerSimulationScheduler:
             "scheduler_started": self._running,
             "system_registry_sealed": self._system_registry.sealed,
             "system_lifecycle": self._system_registry.states(),
+            "resource_registry": self._resource_registry.diagnostics(),
             "pending_events": len(self._events),
             "event_queue_limit": self.event_queue_limit,
             "execution_started": self._execution_started,

@@ -150,6 +150,7 @@ class SystemRegistry:
         self._states.pop(system_id, None)
         return True
 
+    # Build separate dependency orders for initialization and recurring updates.
     def seal(self) -> tuple[SystemDescriptor, ...]:
         if self._ordered is not None:
             return self._ordered
@@ -245,6 +246,7 @@ class SystemRegistry:
         )
         return self._ordered
 
+    # Initialize in dependency order; on failure, unwind initialized systems in reverse.
     def initialize(self) -> None:
         self.seal()
         ordered = self._initialization_order or ()
@@ -315,6 +317,7 @@ class SystemRegistry:
         if system_id in self._states:
             self._states[system_id] = SystemLifecycle.FAILED
 
+    # Shutdown only systems that reached initialization, in reverse dependency order.
     def shutdown(self) -> None:
         if self._shutdown:
             return

@@ -7,6 +7,8 @@ FLOW: CREATED -> ownership validation -> recovery -> initialization -> READY
 TODO: implement atomic compare-and-swap transitions, readiness gates, command
 admission, per-Region supervision, drain, and real distributed fencing. This
 module currently enforces none of those behaviors.
+L1 independent Region lifecycle → L2 readiness, admission, drain, and failure transitions.
+NEXT: Stage 1/4 — connect an enforcing lifecycle controller to Region Runtime and Scheduler admission.
 """
 from __future__ import annotations
 

@@ -1,0 +1,254 @@
+"""Consensus-backed Region ownership lifecycle and PostgreSQL fencing handoff.
+
+This module deliberately contains no Raft implementation. A trusted client for a
+linearizable consensus Control Plane supplies grants. The Region is not ACTIVE
+until PostgreSQL has installed the grant's monotonically increasing epochs and
+proofs. PostgreSQL independently checks the lease expiry and fencing credentials
+inside every authoritative commit.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import Enum
+from threading import RLock
+from typing import Protocol
+
+from .postgres_authoritative_commit import (
+    ControlPlaneCommitCapability,
+    OwnerCommitCapability,
+    PostgresAuthoritativeCommitter,
+    RegionStateSnapshot,
+)
+
+
+class OwnershipState(str, Enum):
+    IDLE = "IDLE"
+    ACQUIRING = "ACQUIRING"
+    FENCING = "FENCING"
+    ACTIVE = "ACTIVE"
+    RENEWING = "RENEWING"
+    RELEASING = "RELEASING"
+    RELEASED = "RELEASED"
+    LOST = "LOST"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True, slots=True)
+class RegionOwnershipGrant:
+    """One linearizable Control Plane grant for a specific Region incarnation."""
+
+    world_id: str
+    ownership_unit_id: str
+    owner_server_id: str
+    grant_id: str
+    control_plane_revision: int
+    owner: OwnerCommitCapability
+    coordinator: ControlPlaneCommitCapability
+    lease_expires_at: datetime
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("world_id", self.world_id),
+            ("ownership_unit_id", self.ownership_unit_id),
+            ("owner_server_id", self.owner_server_id),
+            ("grant_id", self.grant_id),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} is required")
+        if (
+            isinstance(self.control_plane_revision, bool)
+            or not isinstance(self.control_plane_revision, int)
+            or self.control_plane_revision < 1
+        ):
+            raise ValueError("control_plane_revision must be positive")
+        if not isinstance(self.owner, OwnerCommitCapability):
+            raise TypeError("owner must be OwnerCommitCapability")
+        if not isinstance(self.coordinator, ControlPlaneCommitCapability):
+            raise TypeError("coordinator must be ControlPlaneCommitCapability")
+        if self.owner.owner_id != self.owner_server_id:
+            raise ValueError("grant owner identity does not match owner capability")
+        if self.coordinator.grant_id not in (None, self.grant_id):
+            raise ValueError("Coordinator capability refers to a different grant")
+        if self.coordinator.control_plane_revision not in (
+            None, self.control_plane_revision
+        ):
+            raise ValueError("Coordinator capability has a different Control Plane revision")
+        if self.coordinator.lease_expires_at not in (None, self.lease_expires_at):
+            raise ValueError("Coordinator capability has a different lease expiry")
+        if (
+            not isinstance(self.lease_expires_at, datetime)
+            or self.lease_expires_at.tzinfo is None
+            or self.lease_expires_at.utcoffset() is None
+        ):
+            raise ValueError("lease_expires_at must be timezone-aware")
+        if self.coordinator.lease_expires_at is None:
+            raise ValueError("consensus grant must bind lease expiry into Coordinator capability")
+
+
+class ConsensusControlPlaneClient(Protocol):
+    """Adapter contract for a real Raft/linearizable Control Plane service.
+
+    Implementations must persist ownership_epoch/coordinator_epoch monotonically
+    and return a grant only after the consensus write is committed. Network errors
+    are not proof of revocation; callers must fail closed and stop local execution
+    when they cannot renew before the lease deadline.
+    """
+
+    def acquire_region(
+        self, world_id: str, ownership_unit_id: str, *, owner_server_id: str
+    ) -> RegionOwnershipGrant: ...
+
+    def renew_region(self, grant: RegionOwnershipGrant) -> RegionOwnershipGrant: ...
+
+    def release_region(self, grant: RegionOwnershipGrant) -> None: ...
+
+
+class RegionOwnershipController:
+    """Acquire -> install DB fence -> activate; renew or fail closed; release."""
+
+    def __init__(
+        self,
+        client: ConsensusControlPlaneClient,
+        committer: PostgresAuthoritativeCommitter,
+        *,
+        world_id: str,
+        ownership_unit_id: str,
+        owner_server_id: str,
+    ) -> None:
+        self._client = client
+        self._committer = committer
+        self.world_id = world_id
+        self.ownership_unit_id = ownership_unit_id
+        self.owner_server_id = owner_server_id
+        self._state = OwnershipState.IDLE
+        self._grant: RegionOwnershipGrant | None = None
+        self._snapshot: RegionStateSnapshot | None = None
+        self._lock = RLock()
+
+    @property
+    def state(self) -> OwnershipState:
+        with self._lock:
+            return self._state
+
+    @property
+    def grant(self) -> RegionOwnershipGrant | None:
+        with self._lock:
+            return self._grant
+
+    @property
+    def snapshot(self) -> RegionStateSnapshot | None:
+        with self._lock:
+            return self._snapshot
+
+    def _validate_scope(self, grant: RegionOwnershipGrant) -> None:
+        if not isinstance(grant, RegionOwnershipGrant):
+            raise TypeError("Control Plane must return RegionOwnershipGrant")
+        if (
+            grant.world_id != self.world_id
+            or grant.ownership_unit_id != self.ownership_unit_id
+            or grant.owner_server_id != self.owner_server_id
+        ):
+            raise RuntimeError("Control Plane grant scope does not match this Region host")
+        if grant.lease_expires_at <= datetime.now(timezone.utc):
+            raise RuntimeError("Control Plane returned an expired ownership grant")
+
+    def acquire_and_fence(
+        self, *, initial_state: dict | None = None
+    ) -> RegionStateSnapshot:
+        with self._lock:
+            if self._state not in (OwnershipState.IDLE, OwnershipState.RELEASED):
+                raise RuntimeError(f"cannot acquire Region while state is {self._state.value}")
+            self._state = OwnershipState.ACQUIRING
+        try:
+            grant = self._client.acquire_region(
+                self.world_id, self.ownership_unit_id,
+                owner_server_id=self.owner_server_id,
+            )
+            self._validate_scope(grant)
+            with self._lock:
+                self._state = OwnershipState.FENCING
+            snapshot = self._committer.install_fence(
+                self.world_id,
+                self.ownership_unit_id,
+                grant.owner,
+                grant.coordinator,
+                initial_state=initial_state,
+            )
+            # This is the only activation point: consensus grant exists AND the
+            # PostgreSQL fence for that exact grant has committed.
+            with self._lock:
+                self._grant = grant
+                self._snapshot = snapshot
+                self._state = OwnershipState.ACTIVE
+            return snapshot
+        except Exception:
+            with self._lock:
+                self._state = OwnershipState.FAILED
+            raise
+
+    def renew(self) -> RegionOwnershipGrant:
+        with self._lock:
+            if self._state != OwnershipState.ACTIVE or self._grant is None:
+                raise RuntimeError("only an ACTIVE Region ownership can be renewed")
+            previous = self._grant
+            self._state = OwnershipState.RENEWING
+        try:
+            renewed = self._client.renew_region(previous)
+            self._validate_scope(renewed)
+            if (
+                renewed.grant_id != previous.grant_id
+                or renewed.owner != previous.owner
+                or renewed.coordinator.coordinator_id != previous.coordinator.coordinator_id
+                or renewed.coordinator.coordinator_epoch != previous.coordinator.coordinator_epoch
+                or renewed.coordinator.proof != previous.coordinator.proof
+                or renewed.control_plane_revision < previous.control_plane_revision
+                or renewed.lease_expires_at <= previous.lease_expires_at
+            ):
+                raise RuntimeError(
+                    "lease renewal changed authority identity/epoch or did not advance expiry"
+                )
+            self._committer.install_fence(
+                self.world_id, self.ownership_unit_id,
+                renewed.owner, renewed.coordinator,
+            )
+            with self._lock:
+                self._grant = renewed
+                self._state = OwnershipState.ACTIVE
+            return renewed
+        except Exception:
+            with self._lock:
+                self._state = OwnershipState.LOST
+            raise
+
+    def assert_commit_allowed(self) -> None:
+        with self._lock:
+            grant = self._grant
+            state = self._state
+        if state != OwnershipState.ACTIVE or grant is None:
+            raise RuntimeError(f"Region ownership is not ACTIVE: {state.value}")
+        if grant.lease_expires_at <= datetime.now(timezone.utc):
+            with self._lock:
+                self._state = OwnershipState.LOST
+            raise RuntimeError("Region ownership lease expired; execution must stop")
+
+    def release(self) -> None:
+        with self._lock:
+            if self._state in (OwnershipState.IDLE, OwnershipState.RELEASED):
+                self._state = OwnershipState.RELEASED
+                return
+            if self._grant is None:
+                self._state = OwnershipState.LOST
+                return
+            grant = self._grant
+            self._state = OwnershipState.RELEASING
+        try:
+            self._client.release_region(grant)
+        except Exception:
+            with self._lock:
+                self._state = OwnershipState.LOST
+            raise
+        with self._lock:
+            self._grant = None
+            self._snapshot = None
+            self._state = OwnershipState.RELEASED

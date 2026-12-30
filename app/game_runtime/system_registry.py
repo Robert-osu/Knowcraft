@@ -5,7 +5,7 @@ FLOW: register dependencies -> seal graphs -> initialize in dependency order
 -> mark running -> shut down initialized systems in reverse order.
 TODO: define hot-reload, per-system execution budgets, and recovery after a
 system failure; current lifecycle state is process-local to one Scheduler.
-L1 deterministic Region execution → L2 system dependency and lifecycle management.
+LEVELS: L1 deterministic Region execution → L2 system dependency and lifecycle management. (see docs/architecture/server-runtime-implementation-roadmap.md).
 NEXT: Stage 3/5 — define failure policy and execution budgets after scheduler failure boundaries are explicit.
 """
 

@@ -257,9 +257,12 @@ class ServerSimulationScheduler:
         unresolved = receipt_repository.list_executing(
             self.world_id, ownership_unit_id, limit=1
         )
-        if unresolved:
+        unresolved_system = receipt_repository.list_unresolved_system(
+            self.world_id, ownership_unit_id, limit=1
+        )
+        if unresolved or unresolved_system:
             raise RuntimeError(
-                "Region has an EXECUTING receipt with an ambiguous outcome; "
+                "Region has an unresolved command/system execution receipt; "
                 "reconcile it before opening readiness"
             )
         pending = receipt_repository.list_pending(
@@ -425,6 +428,8 @@ class ServerSimulationScheduler:
             raise ValueError("command belongs to a different world")
         if not isinstance(source_id, str) or not source_id.strip():
             raise ValueError("trusted source_id is required")
+        if self._postgres_committer is not None and source_id.startswith("system:"):
+            raise ValueError("source_id uses the reserved autonomous-system namespace")
 
         with self._command_lock:
             if self._command_admission_suspended:

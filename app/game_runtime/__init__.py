@@ -1,11 +1,14 @@
 """Public entry points for the Knowcraft server runtime scaffold.
 
-ROLE: expose the runtime building blocks without starting a world or Region.
-FLOW: host -> Region Runtime -> Scheduler -> systems/resources; metadata and
-recovery contracts are separate interfaces.
-TODO: keep exports aligned with the chosen canonical host as the scaffold grows.
-LEVELS: L1 runtime architecture → L2 public package boundary. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: keep exports aligned with the canonical Region host; no runtime behavior belongs here.
+ROLE: expose runtime building blocks without starting a world or Region.
+FLOW: application host constructs the canonical Region Runtime -> Region Runtime
+owns Scheduler instances -> Scheduler owns system/resource execution; metadata,
+activity, and recovery contracts remain explicit interfaces.
+LEVELS: L1 server runtime architecture -> L2 public package boundary -> L3 exports.
+NEXT: Stage 4 — keep the public API aligned with the canonical multi-Region host
+while application lifespan integration is introduced.
+TODO: importing this package must remain side-effect free. Keep the legacy
+single-Scheduler host exported only while compatibility callers require it.
 """
 
 from .activity import ServerWorldActivityManager

@@ -7,6 +7,8 @@ start one scheduler thread per Region. Placement is static after startup.
 TODO: enforce lifecycle/readiness before command admission, require an explicit
 fencing epoch from trusted ingress, supervise partial startup/failures, and add
 remote ownership handoff only after a distributed authority protocol exists.
+L1 one-world multi-Region hosting → L2 lifecycle supervision and command ingress.
+NEXT: Stage 1 — enforce RUNNING admission and require an explicit trusted ownership epoch on every ingress path.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field

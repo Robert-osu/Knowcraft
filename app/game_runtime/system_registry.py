@@ -1,20 +1,16 @@
 """Dependency ordering and process-local lifecycle for Region systems.
 
-L1 — A Region Scheduler owns its system execution lifecycle.
-L2 — This registry validates system declarations and builds deterministic
-initialization and recurring-update orders.
-L3 — Dependencies constrain order; interval_seconds controls when a system is
-due; lifecycle callbacks initialize and shut down systems.
-L4 — The registry currently orders systems; it does not execute them in
-parallel, enforce server-wide capacity budgets, or choose an operation's
-simulation fidelity.
-L5 — Per-system execution budgets, failure recovery, and hot reload remain
-future work and must align with server-capacity-and-work-placement-design.md
-and simulation-execution-fidelity-design.md.
-
-BOUNDARY: a system's update cadence is not a separate world clock. Systems
-must account for elapsed Region logical time and process due transitions when
-they are next evaluated.
+ROLE: validate system declarations and own their dependency-ordered lifecycle.
+FLOW: register descriptors before sealing -> validate dependency graph -> initialize
+systems in deterministic order -> expose the ordered update sequence to Scheduler ->
+shut systems down in reverse lifecycle order.
+LEVELS: L1 deterministic independent Region execution -> L2 system lifecycle and
+execution ordering -> L3 system registry.
+NEXT: Stage 3 — define system failure isolation and execution-budget policy after
+Scheduler error boundaries are established.
+TODO: systems execute serially through Scheduler; this registry does not parallelize
+work, enforce server-wide capacity, select operation fidelity, or provide recovery.
+Intervals are evaluation cadence, not an independent world clock.
 """
 
 from __future__ import annotations

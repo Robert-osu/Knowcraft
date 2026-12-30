@@ -126,12 +126,13 @@ Tasks:
 Tasks:
 1. [x] Define detached immutable JSON payload semantics, recursive freezing, accepted value types, nesting limit, and canonical payload digest.
 2. [x] Fix command identity scope as `(world_id, trusted source_id, command_id)` and define semantic fingerprint conflict detection.
-3. [ ] Complete lifecycle status tracking for `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`; `completed` now follows the in-memory transaction commit, but `received` and durable receipt-backed status retrieval remain outstanding.
-4. [x] Define all-or-nothing handler transaction semantics across state mutations and emitted events; external effects must occur after commit.
-5. [ ] Implement receipt-backed deduplication and connect durable receipts only after the in-memory transaction boundary has been reviewed and stabilized.
-6. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
+3. [ ] Complete lifecycle status tracking for `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`. Scheduler results remain a bounded process-local diagnostic; trusted ingress and durable receipt-backed status retrieval are not wired.
+4. [x] Define the declared-resource in-memory transaction boundary for state replacements and emitted events. It does not cover captured mutable state, external effects, durable state, or Owner fencing.
+5. [x] Define atomic receipt contract: unique composite identity, insert-if-absent claim, semantic fingerprint conflict detection, and compare-and-set status transitions.
+6. [ ] Integrate receipt-backed deduplication only with a durable authoritative-state transaction that commits state, outcome/events, receipt completion, and current Owner fencing together. A standalone receipt database is insufficient.
+7. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
 
-**Completion evidence:** partial. The in-process command transaction and declared resource capabilities are implemented. For critical outcomes, in-memory commit is provisional: Completed requires the durable barrier and current Owner fencing at the authoritative commit boundary. System resource ownership does not grant Owner authority. Stage 2 remains open until transaction behavior is reviewed against actual domain handlers and receipt-backed deduplication is implemented. The API cannot prevent closure-captured mutations or external effects; handlers must keep all authoritative changes inside the supplied capabilities. A failed handler must not leave partial declared-resource state, and retrying a command must not duplicate a critical outcome.
+**Completion evidence:** partial. Command identity, immutable payloads, declared-resource staging, and the receipt lifecycle contract are defined. The Scheduler's current commit is process-local and provisional. The resource registry is in-memory, and no durable authoritative-state transaction exists; therefore the receipt protocol is not yet integrated and no exactly-once or crash-safe completion guarantee is claimed. An `EXECUTING` receipt found after restart is ambiguous and must be reconciled, never blindly replayed. Stage 2 remains open until domain handlers are reviewed against the capability boundary and receipt completion can share an atomic durable commit with authoritative state and Owner fencing.
 
 ### Stage 3 — Make scheduler failure boundaries explicit
 

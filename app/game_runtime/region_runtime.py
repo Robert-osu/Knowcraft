@@ -8,24 +8,27 @@ checks pass -> stop and join every owned Region thread.
 LEVELS: L1 one Linux server initially, independent persistent Regions, and a
 multi-server scale-out path -> L2 runtime hosting, lifecycle, and command ingress
 -> L3 canonical local multi-Region host.
-NEXT: integrate an enforcing lifecycle supervisor, recovery, and application
-lifespan ownership before adding remote server hosting.
-TODO: local readiness and Control Plane epoch comparison are scaffold gates only;
-they do not provide recovery, distributed fencing, authenticated network ingress,
-remote Worker assignment, or commit-time authority validation. Region ownership
-must remain separate from compute/task placement. Additional servers require a
-separate distributed Control Plane and database-fenced ownership handoff.
+NEXT: replace the capability-provider seam with the consensus-backed
+Control Plane client and integrate application lifespan ownership.
+TODO: PostgreSQL bootstrap/command commits are opt-in. The capability provider
+must return proofs from a trusted linearizable Control Plane; the local
+WorldControlPlane is not that service. Local readiness still does not provide
+authenticated network ingress or remote Worker assignment.
 """
 
 from __future__ import annotations
 from dataclasses import dataclass, field
 from threading import Event, Lock, Thread, current_thread
-from typing import Any, Iterable, Mapping
+from typing import Any, Callable, Iterable, Mapping
 from .contracts import CommandEnvelope
 from .control_plane import (
     ChunkCoordinate, ControlPlaneRepository, RegionDefinition, WorldControlPlane,
 )
 from .scheduler import ServerSimulationScheduler
+from .postgres_authoritative_commit import (
+    ControlPlaneCommitCapability, OwnerCommitCapability, PostgresAuthoritativeCommitter,
+)
+from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 
 @dataclass(slots=True)
 class _RegionEntry:
@@ -44,6 +47,11 @@ class ServerMultiRegionRuntime:
         self, world_id: str, *, local_server_id: str = "local",
         scheduler_options: Mapping[str, Any] | None = None,
         repository: ControlPlaneRepository | None = None,
+        postgres_committer: PostgresAuthoritativeCommitter | None = None,
+        receipt_repository: PostgresCommandReceiptRepository | None = None,
+        authority_provider: Callable[
+            [str], tuple[OwnerCommitCapability, ControlPlaneCommitCapability]
+        ] | None = None,
     ) -> None:
         if not isinstance(world_id, str) or not world_id.strip():
             raise ValueError("world_id is required")
@@ -55,6 +63,23 @@ class ServerMultiRegionRuntime:
         self.world_id = world_id
         self.local_server_id = local_server_id
         self._scheduler_options = dict(scheduler_options or {})
+        if any(value is not None for value in (
+            postgres_committer, receipt_repository, authority_provider
+        )) and not all(value is not None for value in (
+            postgres_committer, authority_provider
+        )):
+            raise ValueError(
+                "PostgreSQL Region hosting requires both a committer and trusted authority_provider"
+            )
+        self._postgres_committer = postgres_committer
+        self._receipt_repository = (
+            receipt_repository if receipt_repository is not None
+            else (
+                PostgresCommandReceiptRepository()
+                if postgres_committer is not None else None
+            )
+        )
+        self._authority_provider = authority_provider
         self._control_plane = WorldControlPlane(world_id, repository=repository)
         self._control_plane.register_server(local_server_id)
         self._regions: dict[str, _RegionEntry] = {}
@@ -172,6 +197,27 @@ class ServerMultiRegionRuntime:
             entries = tuple(self._regions.values())
             try:
                 for entry in entries:
+                    if self._postgres_committer is not None:
+                        assert self._authority_provider is not None
+                        assert self._receipt_repository is not None
+                        owner_capability, coordinator_capability = self._authority_provider(
+                            entry.definition.region_id
+                        )
+                        snapshot = self._postgres_committer.install_fence(
+                            self.world_id,
+                            entry.definition.region_id,
+                            owner_capability,
+                            coordinator_capability,
+                            initial_state=entry.scheduler.initial_resource_snapshot(),
+                        )
+                        entry.scheduler.configure_postgres_authority(
+                            ownership_unit_id=entry.definition.region_id,
+                            committer=self._postgres_committer,
+                            receipt_repository=self._receipt_repository,
+                            owner_capability=owner_capability,
+                            coordinator_capability=coordinator_capability,
+                            initial_snapshot=snapshot,
+                        )
                     entry.stop.clear()
                     entry.ready = False
                     entry.state = "starting"

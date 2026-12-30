@@ -4,10 +4,12 @@ ROLE: own Region-local resource values and enforce declared system/command acces
 FLOW: register each resource with one owning system -> issue scoped capabilities ->
 stage command replacements in a transaction -> publish declared writes together
 only after successful handler completion.
-LEVELS: L1 single-writer authoritative state -> L2 system/resource access and
-in-process mutation boundary -> L3 resource registry.
-NEXT: Stage 5 — classify domain state as exact-durable, checkpointed, or ephemeral
-and connect it only after the PostgreSQL fenced commit boundary is available.
+LEVELS: L1 single-writer authoritative state from the single-server phase onward
+-> L2 system/resource access and in-process mutation boundary -> L3 resource
+registry.
+NEXT: classify domain state as exact-durable, checkpointed, or ephemeral, then
+integrate durable state through the PostgreSQL atomic commit and DB-side fencing
+boundary. Multi-server HA is a later deployment concern.
 TODO: this is an in-memory Scheduler-local boundary, not durable or distributed
 atomicity. PostgreSQL is selected for gameplay durability but is not integrated here.
 Captured mutable references and external side effects remain outside rollback and

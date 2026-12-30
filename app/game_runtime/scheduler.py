@@ -169,6 +169,8 @@ class ServerSimulationScheduler:
         self._command_sources: dict[str, _CommandSourceQueue] = {}
         self._active_command_sources: deque[str] = deque()
         self._command_lock = Lock()
+        self._source_admission_locks: dict[str, Lock] = {}
+        self._admission_reserved_total = 0
         self._command_admission_token: object | None = None
         # Suspension closes ingress synchronously, before the mode change is applied
         # by the scheduler thread at its next tick boundary.
@@ -417,8 +419,8 @@ class ServerSimulationScheduler:
     ) -> bool:
         """Thread-safe ingress; hosted schedulers require their host's private token.
 
-        Returns False when host admission is not authorized or a queue is full.
-        source_id must be assigned by trusted server context; actor_id is only data.
+        PostgreSQL receipt writes are serialized per source, not under the shared
+        command lock, so one slow sender cannot block other senders' admission.
         """
         if not isinstance(command, CommandEnvelope):
             raise TypeError("command must be a CommandEnvelope")
@@ -427,8 +429,102 @@ class ServerSimulationScheduler:
             raise ValueError("command belongs to a different world")
         if not isinstance(source_id, str) or not source_id.strip():
             raise ValueError("trusted source_id is required")
-        if self._postgres_committer is not None and source_id.startswith("system:"):
-            raise ValueError("source_id uses the reserved autonomous-system namespace")
+
+        if self._postgres_committer is not None:
+            if source_id.startswith("system:"):
+                raise ValueError("source_id uses the reserved autonomous-system namespace")
+            with self._command_lock:
+                if self._command_admission_suspended:
+                    return False
+                if (
+                    self._command_admission_token is not None
+                    and _admission_token is not self._command_admission_token
+                ):
+                    return False
+                source_lock = self._source_admission_locks.setdefault(source_id, Lock())
+
+            with source_lock:
+                with self._command_lock:
+                    if self._command_admission_suspended:
+                        return False
+                    if (
+                        self._command_admission_token is not None
+                        and _admission_token is not self._command_admission_token
+                    ):
+                        return False
+                    key = (source_id, command.command_id)
+                    if key in self._durable_command_keys:
+                        return True
+                    source = self._command_sources.get(source_id)
+                    if (
+                        self._pending_command_count + self._admission_reserved_total
+                        >= self.command_queue_limit
+                    ):
+                        return False
+                    if (
+                        source is not None
+                        and len(source.commands) >= self.command_queue_limit_per_source
+                    ):
+                        return False
+                    self._admission_reserved_total += 1
+
+                try:
+                    assert self._receipt_repository is not None
+                    assert self._ownership_unit_id is not None
+                    receipt = CommandReceipt(
+                        world_id=command.world_id,
+                        source_id=source_id,
+                        command_id=command.command_id,
+                        actor_id=command.actor_id,
+                        command_type=command.command_type,
+                        payload_version=command.protocol_version,
+                        payload_digest=command.payload_digest,
+                        semantic_fingerprint=command.fingerprint(),
+                        status=CommandStatus.RECEIVED,
+                        created_at=datetime.now(timezone.utc),
+                        ownership_unit_id=self._ownership_unit_id,
+                        payload=command.payload,
+                    )
+                    _, stored = self._receipt_repository.claim(receipt)
+                except Exception:
+                    with self._command_lock:
+                        self._admission_reserved_total -= 1
+                    raise
+
+                with self._command_lock:
+                    self._admission_reserved_total -= 1
+                    if (
+                        stored.semantic_fingerprint != command.fingerprint()
+                        or stored.ownership_unit_id != self._ownership_unit_id
+                    ):
+                        raise RuntimeError(
+                            "durable command identity conflicts with stored Region or semantics"
+                        )
+                    if stored.status in (
+                        CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED
+                    ):
+                        self._command_results.append(CommandResult(
+                            command.command_id, source_id, stored.status.value, replayed=True
+                        ))
+                        return True
+                    if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
+                        self._command_results.append(CommandResult(
+                            command.command_id, source_id, "ambiguous",
+                            "durable command is already executing and requires reconciliation",
+                        ))
+                        return False
+                    source = self._command_sources.get(source_id)
+                    if source is None:
+                        source = _CommandSourceQueue()
+                        self._command_sources[source_id] = source
+                        self._active_command_sources.append(source_id)
+                    source.commands.append(command)
+                    self._pending_command_count += 1
+                    self._durable_command_keys.add((source_id, command.command_id))
+                    self._command_results.append(
+                        CommandResult(command.command_id, source_id, "queued")
+                    )
+                    return True
 
         with self._command_lock:
             if self._command_admission_suspended:
@@ -439,52 +535,10 @@ class ServerSimulationScheduler:
             ):
                 return False
             source = self._command_sources.get(source_id)
-            key = (source_id, command.command_id)
-            if self._postgres_committer is not None and key in self._durable_command_keys:
-                return True
             if self._pending_command_count >= self.command_queue_limit:
                 return False
             if source is not None and len(source.commands) >= self.command_queue_limit_per_source:
                 return False
-            if self._postgres_committer is not None:
-                assert self._receipt_repository is not None
-                assert self._ownership_unit_id is not None
-                receipt = CommandReceipt(
-                    world_id=command.world_id,
-                    source_id=source_id,
-                    command_id=command.command_id,
-                    actor_id=command.actor_id,
-                    command_type=command.command_type,
-                    payload_version=command.protocol_version,
-                    payload_digest=command.payload_digest,
-                    semantic_fingerprint=command.fingerprint(),
-                    status=CommandStatus.RECEIVED,
-                    created_at=datetime.now(timezone.utc),
-                    ownership_unit_id=self._ownership_unit_id,
-                    payload=command.payload,
-                )
-                _, stored = self._receipt_repository.claim(receipt)
-                if (
-                    stored.semantic_fingerprint != command.fingerprint()
-                    or stored.ownership_unit_id != self._ownership_unit_id
-                ):
-                    raise RuntimeError(
-                        "durable command identity conflicts with stored Region or semantics"
-                    )
-                if stored.status in (
-                    CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED
-                ):
-                    self._command_results.append(CommandResult(
-                        command.command_id, source_id, stored.status.value, replayed=True
-                    ))
-                    return True
-                if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
-                    self._command_results.append(CommandResult(
-                        command.command_id, source_id, "ambiguous",
-                        "durable command is already executing and requires reconciliation",
-                    ))
-                    return False
-                self._durable_command_keys.add(key)
             if source is None:
                 source = _CommandSourceQueue()
                 self._command_sources[source_id] = source

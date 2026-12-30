@@ -83,8 +83,9 @@ The scheduler executes commands serially in its authoritative context. Handlers 
 - Canonical JSON (sorted mapping keys, compact separators, UTF-8, finite numbers only) produces `payload_digest`; the command fingerprint includes protocol version, world, actor, command type, and that digest.
 - Handler execution uses one command transaction. All authoritative mutations and events are staged; the scheduler publishes them together only after the handler succeeds. An exception discards the staged state and events. A handler may not perform external side effects or mutate world state through captured references; such effects must be represented as post-commit/outbox work.
 - A command is **Completed** only after the transaction commit. Returning normally without a committed transaction is not success.
-- This transaction contract is the target invariant, not a current guarantee. `ResourceRegistry` can atomically replace one resource, but has no multi-resource transaction. More importantly, command handlers currently receive a `SimulationContext` with no resource capabilities, while system callbacks receive owner-scoped resource access. A handler can still mutate an object captured by its closure; the Scheduler cannot stage or roll back that mutation.
-- Therefore a registry-only transaction helper would not make command execution atomic. Before wiring commit, handler registration must declare the owning system/principal and its readable/writable resources; the Scheduler must issue transaction-scoped capabilities limited to those declarations. All world mutations must pass through those capabilities. Captured mutable world state and external effects are outside the transaction and must be removed from handlers or deferred until after commit.
+- Command handler registration declares `owner_system_id`, `read_resources`, and `write_resources`. The owner must be a registered system; every referenced resource must exist; every written resource must be owned by that system. Write access implies read access, so the declaration lists are disjoint.
+- The Scheduler issues callback-scoped `CommandResourceAccess` capabilities. Each write is staged against a detached copy; all staged replacements are prepared before one registry update. Events published by the handler are staged too. If the handler fails or event capacity cannot accommodate the staged events, staged resources/events are discarded. A command is `completed` only after resource commit and event enqueue.
+- This is an in-process, single-Scheduler transaction boundary. It does not cover closure-captured mutable state, direct mutation of external objects, I/O, detached work, or process crashes. Handlers must not use those paths; all authoritative mutation must go through the supplied capabilities, and external effects must be deferred to a later outbox boundary. Durable receipts/outbox remain later work.
 
 ## 6. Source queues and ordering
 
@@ -198,6 +199,9 @@ Existing `app/game_runtime/contracts.py`:
 - currently places `actor_id` directly in the envelope constructor, so the future Gateway must be the only trusted constructor for client-originated commands.
 
 Existing `app/game_runtime/scheduler.py`:
+- command handler registration requires `owner_system_id`, `read_resources`, and `write_resources`; scopes are validated at first Scheduler tick;
+- issues transaction-scoped resource capabilities; command resource updates and published events are staged until handler success;
+- reports `completed` only after in-memory resource commit and event enqueue;
 - has source-specific FIFO queues and a preliminary DRR-like dispatcher;
 - has command handlers and bounded in-memory result history; `queued` and `executing` are exposed, while `handler_returned` is deliberately not treated as transactionally `completed`;
 - currently defines `SimulationEvent(topic, payload)` only, without event identity, schema version, causation, or ordering metadata;

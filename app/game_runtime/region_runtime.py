@@ -1,17 +1,20 @@
 """Local host and ingress boundary for independently scheduled Regions.
 
-ROLE: own locally placed Region schedulers, their threads, readiness, and command routing.
+ROLE: own locally placed Region schedulers, their threads, readiness, and command routing
+on the initial single-server deployment.
 FLOW: restore local placements -> create one Scheduler per hosted Region -> initialize
 on its first successful tick -> admit commands only while local readiness and epoch
 checks pass -> stop and join every owned Region thread.
-LEVELS: L1 independent persistent Regions and single-writer authority -> L2 runtime
-hosting, lifecycle, and command ingress -> L3 canonical local multi-Region host.
-NEXT: Stage 4 — integrate an enforcing lifecycle supervisor, recovery, and application
-lifespan ownership.
+LEVELS: L1 one Linux server initially, independent persistent Regions, and a
+multi-server scale-out path -> L2 runtime hosting, lifecycle, and command ingress
+-> L3 canonical local multi-Region host.
+NEXT: integrate an enforcing lifecycle supervisor, recovery, and application
+lifespan ownership before adding remote server hosting.
 TODO: local readiness and Control Plane epoch comparison are scaffold gates only;
 they do not provide recovery, distributed fencing, authenticated network ingress,
 remote Worker assignment, or commit-time authority validation. Region ownership
-must remain separate from compute/task placement.
+must remain separate from compute/task placement. Additional servers require a
+separate distributed Control Plane and database-fenced ownership handoff.
 """
 
 from __future__ import annotations

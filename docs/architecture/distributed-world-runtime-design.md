@@ -114,7 +114,7 @@ The per-Region startup, readiness, command-admission, failure, and shutdown cont
 
 The current `ServerMultiRegionRuntime.start()` implementation still starts scheduler threads directly. The lifecycle document and `region_lifecycle.py` currently define architecture contracts only; they do not imply that recovery gates, readiness supervision, drain, or distributed fencing are implemented.
 
-## 7. Failure and recovery
+## 8. Failure and recovery
 
 ### Worker failure
 
@@ -137,7 +137,7 @@ The current `ServerMultiRegionRuntime.start()` implementation still starts sched
 
 Loss of connectivity is not proof that a server has stopped executing. The system must prefer safety over availability for authoritative writes: no new owner is allowed to commit until the old owner is fenced by a mechanism that every commit path enforces.
 
-## 8. Inter-Region communication and entity movement
+## 9. Inter-Region communication and entity movement
 
 Region boundaries are explicit message boundaries. Cross-Region commands/events use stable IDs, ordering metadata, deduplication, bounded delivery, and durable outbox/inbox semantics where critical.
 
@@ -151,7 +151,7 @@ An entity crossing a Region boundary is transferred through an ownership handoff
 
 Ghost/replica state may support observation and locality but is never authoritative for writes.
 
-## 9. Persistence and recovery
+## 10. Persistence and recovery
 
 The previously accepted hybrid recovery model remains:
 
@@ -163,7 +163,7 @@ PostgreSQL remains the current persistence candidate. Critical state transition,
 
 The database is not a simulation authority; ownership epochs and scheduler execution determine who may commit.
 
-### 9.1 Durable gameplay contracts (architecture scaffold)
+### 10.1 Durable gameplay contracts (architecture scaffold)
 
 The current stage defines only persistence and recovery boundaries in
 `app/game_runtime/gameplay_persistence.py`:
@@ -204,7 +204,7 @@ The browser game still owns bot execution and Headquarters task coordination.
 No client-side gameplay path is connected to these server contracts.
 
 
-## 10. Runtime hierarchy
+## 11. Runtime hierarchy
 
 Logical overview:
 
@@ -230,7 +230,7 @@ Physical Server
 
 This is a logical hierarchy. It does not require every box to run as a separate process or machine.
 
-## 11. Reference mechanisms to study and adapt
+## 12. Reference mechanisms to study and adapt
 
 These projects provide proven mechanisms, not drop-in implementations of the full Knowcraft architecture:
 
@@ -244,7 +244,7 @@ These projects provide proven mechanisms, not drop-in implementations of the ful
 
 No one of these systems solves Knowcraft's combined requirements for spatial simulation, cooperative execution within a Region, durable gameplay state, and fairness. Reuse should be evaluated per mechanism.
 
-## 12. Implementation stages
+## 13. Implementation stages
 
 1. **Architecture and contract baseline:** define identifiers, ownership units, epochs, control-plane metadata, messages, and lifecycle transitions. The baseline is recorded in this document.
 2. **Single-server multi-Region foundation:** implemented as a local host in `app/game_runtime/region_runtime.py`. It creates an independent scheduler/thread per Region and exposes per-Region diagnostics.
@@ -261,13 +261,13 @@ No one of these systems solves Knowcraft's combined requirements for spatial sim
 
 Implementation must not skip the ownership and fencing contracts in order to reach multi-server execution sooner.
 
-## 13. Relationship to the original Server Runtime documents
+## 14. Relationship to the original Server Runtime documents
 
 The original `server-runtime-design.md` describes the first single-process authoritative runtime scaffold. Its scheduler, system registry, resource capabilities, bounded per-source command queues, and preliminary DRR remain useful building blocks for a Region Runtime.
 
 Its initial deployment scope (one world scheduler, no distributed simulation) is superseded by this document as the target architecture. The original implementation remains the first local execution substrate, not the final deployment topology.
 
-## 14. Explicitly not selected yet
+## 15. Explicitly not selected yet
 
 - Programming language/runtime for remote workers.
 - Consensus implementation and membership protocol.

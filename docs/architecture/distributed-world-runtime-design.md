@@ -386,6 +386,10 @@ The commit gateway is part of the trusted computing base. Its credentials, deplo
 
 #### Gate B — Database HA fencing and durable promotion
 
+**Provider decision:** PostgreSQL is selected for gameplay transactions. The HA manager, DCS topology, replication mode, synchronous acknowledgement policy, watchdog/fencing mechanism, and failover routing are not yet selected or approved.
+
+The current investigation is evaluating synchronous replication managed by an HA controller such as Patroni, with strict behavior when no eligible synchronous replica is available. This is a candidate design direction, not an accepted production configuration. Strict synchronous mode alone is not a complete proof: cancellation/connection-loss behavior around commit acknowledgement, simultaneous loss of primary and synchronous replica, manual promotion, and old-primary isolation must be covered explicitly.
+
 The database HA contract must preserve the fence as a monotonic safety record across primary failure and network partition:
 
 - At most one database primary may accept authoritative writes at a time. Promotion must fence or otherwise make the former primary incapable of accepting writes before the new primary is exposed.

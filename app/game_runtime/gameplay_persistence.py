@@ -2,8 +2,8 @@
 
 ROLE: define durable record shapes, atomic receipt lifecycle semantics, and
 Repository/Planner interfaces without implementing storage or recovery execution.
-FLOW: trusted ingress claims a command receipt -> the Scheduler advances it through
-guarded states -> a future durable commit atomically stores authoritative state,
+FLOW (target): trusted ingress claims a command receipt -> the Scheduler advances it
+through guarded states -> a future durable commit atomically stores authoritative state,
 outcome/events, and COMPLETED receipt -> recovery reconciles ambiguous EXECUTING
 receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes -> L2 gameplay durability and
@@ -62,7 +62,11 @@ class CommandReceipt:
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")
-        if isinstance(self.payload_version, bool) or not isinstance(self.payload_version, int) or self.payload_version <= 0:
+        if (
+            isinstance(self.payload_version, bool)
+            or not isinstance(self.payload_version, int)
+            or self.payload_version <= 0
+        ):
             raise ValueError("payload_version must be a positive integer")
         if not isinstance(self.status, CommandStatus):
             raise TypeError("status must be a CommandStatus")

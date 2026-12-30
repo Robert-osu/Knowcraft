@@ -108,6 +108,12 @@ The accepted policy is hybrid:
 
 Chunk count is not a sufficient load metric. A small Region with many active bots may cost more than a large quiet Region.
 
+## 7. Region lifecycle
+
+The per-Region startup, readiness, command-admission, failure, and shutdown contract is defined in [region-runtime-lifecycle-design.md](region-runtime-lifecycle-design.md). The lifecycle is independent per Region: a Region may remain unavailable while other ready Regions continue running.
+
+The current `ServerMultiRegionRuntime.start()` implementation still starts scheduler threads directly. The lifecycle document and `region_lifecycle.py` currently define architecture contracts only; they do not imply that recovery gates, readiness supervision, drain, or distributed fencing are implemented.
+
 ## 7. Failure and recovery
 
 ### Worker failure
@@ -245,6 +251,7 @@ No one of these systems solves Knowcraft's combined requirements for spatial sim
 3. **Local World Control Plane and directory:** implemented as a process-local metadata registry in `app/game_runtime/control_plane.py`. It registers server identities and connected, non-overlapping Region chunk sets; stores Region placement and initial ownership/coordinator epochs; seals metadata at runtime startup; resolves chunk-to-Region routing; and validates a supplied ownership epoch before local command admission. Placement is static after startup. This stage does not provide distributed fencing or failover.
 4. **Durable local directory metadata:** implemented in `app/game_runtime/persistence.py`. The existing SQLAlchemy database stores server identities, chunk/Region mapping, owner and Coordinator placement, both epochs, and a revisioned atomic snapshot. `initialize_database()` creates the table. The runtime restores Region placements and local scheduler shells after restart; process-local systems/handlers are reconfigured by the host. This does not yet persist command receipts, task assignments/results, or recovery journals, and it is not multi-server coordination.
 5. **Durable gameplay architecture scaffold:** data contracts, repository Protocols, and recovery-planning interfaces are defined. No concrete storage provider, scheduler integration, delivery mechanism, or automatic recovery is implemented.
+6. **Region lifecycle scaffold:** lifecycle states, allowed transitions, readiness gates, and component responsibilities are documented and exposed as contracts. No lifecycle orchestration or scheduler admission gate is implemented.
 6. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and distributed fencing.
 7. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
 8. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.
@@ -273,4 +280,4 @@ Its initial deployment scope (one world scheduler, no distributed simulation) is
 - Exact rules for splitting/merging Regions and repartitioning chunks.
 - Whether and where a third-party orchestration product is adopted.
 
-These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host and durable local directory are execution/metadata scaffolds only. Gameplay persistence currently consists of data contracts and repository/recovery Protocols; no concrete gameplay storage or scheduler integration exists. The system still does not provide distributed fencing, remote Workers, automatic Coordinator election, server health management, or safe live repartitioning.
+These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host, durable local directory, and Region lifecycle contracts are execution/metadata/architecture scaffolds only. Gameplay persistence currently consists of data contracts and repository/recovery Protocols; no concrete gameplay storage or scheduler integration exists. The system still does not provide distributed fencing, remote Workers, automatic Coordinator election, server health management, or safe live repartitioning.

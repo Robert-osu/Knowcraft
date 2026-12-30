@@ -33,9 +33,42 @@ def upgrade() -> None:
         "gameplay_ownership_fences",
         "coordinator_epoch IS NULL OR coordinator_epoch >= 1",
     )
+    op.create_check_constraint(
+        "ck_gameplay_fence_coordinator_capability_complete",
+        "gameplay_ownership_fences",
+        "(coordinator_epoch IS NULL AND coordinator_id IS NULL "
+        "AND coordinator_proof_hash IS NULL) OR "
+        "(coordinator_epoch IS NOT NULL AND coordinator_id IS NOT NULL "
+        "AND coordinator_proof_hash IS NOT NULL)",
+    )
+    op.create_check_constraint(
+        "ck_gameplay_fence_owner_proof_hash_length",
+        "gameplay_ownership_fences",
+        "owner_proof_hash IS NULL OR length(owner_proof_hash) = 64",
+    )
+    op.create_check_constraint(
+        "ck_gameplay_fence_coordinator_proof_hash_length",
+        "gameplay_ownership_fences",
+        "coordinator_proof_hash IS NULL OR length(coordinator_proof_hash) = 64",
+    )
 
 
 def downgrade() -> None:
+    op.drop_constraint(
+        "ck_gameplay_fence_coordinator_proof_hash_length",
+        "gameplay_ownership_fences",
+        type_="check",
+    )
+    op.drop_constraint(
+        "ck_gameplay_fence_owner_proof_hash_length",
+        "gameplay_ownership_fences",
+        type_="check",
+    )
+    op.drop_constraint(
+        "ck_gameplay_fence_coordinator_capability_complete",
+        "gameplay_ownership_fences",
+        type_="check",
+    )
     op.drop_constraint(
         "ck_gameplay_fence_coordinator_epoch_positive",
         "gameplay_ownership_fences",

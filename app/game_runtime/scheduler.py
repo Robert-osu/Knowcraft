@@ -585,7 +585,7 @@ class ServerSimulationScheduler:
             self._command_results.append(
                 CommandResult(command.command_id, source_id, status, error, replayed)
             )
-            if status in ("completed", "rejected"):
+            if status in ("completed", "rejected", "failed"):
                 self._durable_command_keys.discard((source_id, command.command_id))
 
     def _reject_durable_command(
@@ -903,6 +903,20 @@ class ServerSimulationScheduler:
                             self._record_command_result(command, source_id, "ambiguous", error)
                             raise
                         self._fail_durable_execution(command, source_id, error)
+                        stored_after_error = self._receipt_repository.get(
+                            self.world_id, source_id, command.command_id
+                        )
+                        if stored_after_error is None or stored_after_error.status in (
+                            CommandStatus.RECEIVED, CommandStatus.QUEUED,
+                            CommandStatus.EXECUTING,
+                        ):
+                            # The durable lifecycle did not reach a known terminal
+                            # state. Stop this Region; startup restores pending work
+                            # or blocks on ambiguous execution instead of losing it.
+                            self._record_command_result(
+                                command, source_id, "deferred", error
+                            )
+                            raise
                     self._record_command_result(command, source_id, "failed", error)
                 finally:
                     self._active_command_owner = None

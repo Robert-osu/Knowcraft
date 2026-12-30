@@ -3,7 +3,7 @@
 > Implementation navigation: [Hierarchical implementation roadmap](server-runtime-implementation-roadmap.md). The roadmap maps each finding to L1 architecture, L2 subsystem, L3 module, and ordered L4/L5 work stages.
 
 **Branch:** `feature/assistant-tts-improvements`  
-**Review:** updated after Stage 1 local command-admission implementation.  
+**Review:** updated after the Stage 2 command-envelope and in-memory transaction-boundary work; source inspection only.  
 **Scope:** `app/game_runtime/`, current architecture documents, and startup registration.  
 **Method:** source inspection only. No tests, CI, workflows, or runtime were executed.
 
@@ -15,8 +15,8 @@ It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now c
 
 - full lifecycle orchestration, recovery, and generation-aware supervision are not implemented;
 - network sender identity is not established by a server gateway;
-- queued commands are neither deduplicated nor immutable;
-- command-handler mutation has no defined rollback/atomicity boundary;
+- command IDs are not yet receipt-deduplicated, so retries can still repeat a critical outcome;
+- the in-memory transaction covers declared resource writes and staged events, but not captured mutable state, external effects, durable commit, or commit-time Owner fencing;
 - Region startup/failure supervision is not yet lifecycle-aware;
 - gameplay persistence contracts have no provider or recovery executor;
 - the server runtime is not yet connected to the FastAPI application lifecycle or browser gameplay.
@@ -41,35 +41,31 @@ Both ingress methods now require an explicit integer `ownership_epoch`; missing,
 
 **Remaining boundary:** this is a local metadata comparison, not distributed fencing. It does not validate Coordinator epoch, lease ownership, or authority at commit time. A Network Gateway must attach the server-validated epoch; callers must not derive it from client data.
 
-### P1 — Command envelopes are only shallowly immutable
+### RESOLVED — Command envelopes are detached and immutable
 
-**Where:** `contracts.py:CommandEnvelope`.
+**Where:** `contracts.py:CommandEnvelope.__post_init__`, `_normalize_json`, `_freeze_json`.
 
-The dataclass is frozen, but `payload` is a mutable dictionary and can contain mutable nested values. A producer can change the payload after submission but before execution.
+The envelope validates JSON-compatible payload data, rejects unsupported/non-finite values and excessive nesting, detaches nested values, freezes mappings/sequences, and computes a canonical SHA-256 payload digest. The semantic fingerprint includes command meaning independently of transport identity.
 
-**Risk:** the command that executes may differ from the command that was admitted or audited.
+**Boundary:** immutability prevents post-construction payload mutation; it does not deduplicate command IDs or persist receipts.
 
-**TODO:** normalize/copy payloads at ingress and define a versioned, bounded, serialization-safe payload format. Consider immutable mappings or canonical serialized bytes.
+### P1 — Command IDs are not receipt-deduplicated
 
-### P1 — Command IDs are validated but not deduplicated
+**Where:** `contracts.py:CommandIdentity`, `CommandEnvelope.fingerprint`; `scheduler.py:submit_command`; `gameplay_persistence.py:CommandReceiptRepository`.
 
-**Where:** `contracts.py:CommandEnvelope.validate`, `scheduler.py:submit_command`.
+The identity scope is defined as `(world_id, trusted source_id, command_id)`, and semantic fingerprinting can detect same-ID/different-content conflicts. However, the Scheduler does not yet consult a durable receipt repository or guarantee that a retry cannot execute a critical outcome twice.
 
-A non-empty `command_id` is required, but the in-memory queue does not reject a repeated ID or compare duplicate payloads. The bounded `command_results` deque is diagnostics only; it is not an idempotency store.
+**Risk:** retries can repeat a state-changing command, and callers cannot yet retrieve a durable lifecycle result.
 
-**Risk:** retries can execute a state-changing command more than once.
+**TODO:** implement receipt-backed idempotency and status retrieval only after the in-memory transaction boundary is reviewed against domain handlers. Keep `source_id` assigned by trusted server ingress.
 
-**TODO:** define the uniqueness scope (at minimum world + command ID and trusted source identity), conflict behavior for same ID/different payload, and later connect it to CommandReceiptRepository. Do not implement durable receipts at this scaffold stage.
+### RESOLVED WITH EXPLICIT LIMITS — Declared command writes have an in-memory transaction boundary
 
-### P1 — Handler failure does not imply rollback
+**Where:** `scheduler.py:ServerSimulationScheduler._process_commands`; `resources.py:CommandResourceTransaction`.
 
-**Where:** `scheduler.py:ServerSimulationScheduler._process_commands`.
+Command handlers receive declared resource capabilities. Resource replacements and emitted command events are staged and published together only after successful handler completion; handler failure discards the staged transaction.
 
-The handler runs on the authoritative Scheduler thread. If it mutates state and then raises, the exception is recorded as FAILED, but the Scheduler does not roll back mutations already made.
-
-**Risk:** a failed command may leave partially applied world state.
-
-**TODO:** define a command mutation boundary before adding domain handlers: validate first, compute changes, then commit atomically (or use an explicit compensating policy). The Scheduler thread alone is not a transaction.
+**Boundary:** this is not a general rollback mechanism. Mutations through captured references and external side effects are outside the transaction and forbidden by the handler contract. It is not durable commit, receipt-backed completion, or commit-time Owner fencing. Domain handlers still need review against this boundary before critical gameplay work is connected.
 
 ### P2 — Region startup is not supervised by the lifecycle contract
 

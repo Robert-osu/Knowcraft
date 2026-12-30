@@ -28,6 +28,7 @@ class OutboxEvent:
     ownership_unit_id: str
     aggregate_id: str
     aggregate_version: int
+    event_index: int
     event_type: str
     payload: dict
     occurred_at: datetime
@@ -142,6 +143,7 @@ class PostgresOutboxRelay:
                             ownership_unit_id=domain_event.ownership_unit_id,
                             aggregate_id=domain_event.aggregate_id,
                             aggregate_version=domain_event.aggregate_version,
+                            event_index=domain_event.event_index,
                             event_type=domain_event.event_type,
                             payload=dict(domain_event.payload),
                             occurred_at=domain_event.occurred_at,

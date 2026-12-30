@@ -31,6 +31,8 @@ class ConcurrentControlPlaneUpdate(RuntimeError):
     """Raised when a snapshot is written against an obsolete revision."""
 
 class SQLAlchemyWorldControlPlaneRepository:
+    # Compare-and-swap revision prevents stale local writers from overwriting snapshots.
+    # It does not elect an owner or fence a server isolated by a network partition.
     """Atomic snapshot storage with optimistic revision checks.
 
     This is durable local storage, not distributed consensus or fencing.

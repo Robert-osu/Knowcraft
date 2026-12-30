@@ -1,18 +1,19 @@
 """Contracts for critical gameplay records and Region recovery planning.
 
-ROLE: define durable record shapes and Repository/Planner interfaces without
-implementing storage or recovery execution.
-FLOW: future Region recovery requests a plan -> repositories supply command
-receipts, task assignments, domain events, and checkpoints -> a planner describes
-the reconciliation/replay work required before the Region becomes ready.
+ROLE: define durable record shapes, atomic receipt lifecycle semantics, and
+Repository/Planner interfaces without implementing storage or recovery execution.
+FLOW: trusted ingress claims a command receipt -> the Scheduler advances it through
+guarded states -> a future durable commit atomically stores authoritative state,
+outcome/events, and COMPLETED receipt -> recovery reconciles ambiguous EXECUTING
+receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes -> L2 gameplay durability and
 recovery planning -> L3 persistence contracts.
-NEXT: Stage 2 — finalize receipt status, idempotency, and transaction semantics;
-Stage 5 owns concrete providers and recovery integration.
+NEXT: Stage 2 — integrate receipts only with a durable authoritative-state commit
+and Owner fencing; Stage 5 provides concrete gameplay persistence and recovery.
 TODO: no concrete gameplay persistence provider or recovery executor exists.
-Assignment ownership/version transitions, event schema evolution, and checkpoint
-compatibility/contents still require explicit contracts. Record definitions alone
-do not guarantee durable delivery or recovery.
+The current resource registry is in-memory, so a standalone receipt adapter cannot
+provide exactly-once outcomes. EXECUTING after a crash is ambiguous and must be
+reconciled, not retried blindly. Assignment and checkpoint contracts remain open.
 """
 
 from __future__ import annotations
@@ -26,8 +27,15 @@ from typing import Any, Mapping, Protocol, Sequence
 
 @dataclass(frozen=True, slots=True)
 class CommandReceipt:
-    # Unique key: (world_id, source_id, command_id). The semantic fingerprint
-    # prevents a retry from changing actor, operation, protocol, or payload.
+    """Durable command lifecycle record.
+
+    Unique key: (world_id, source_id, command_id). semantic_fingerprint covers
+    actor, command type, protocol version, and canonical payload digest. A receipt
+    in EXECUTING after restart is ambiguous and must be reconciled, never replayed
+    automatically. COMPLETED is valid only when the authoritative state change and
+    this receipt share one durable commit boundary.
+    """
+
     world_id: str
     command_id: str
     source_id: str
@@ -35,11 +43,29 @@ class CommandReceipt:
     command_type: str
     payload_version: int
     payload_digest: str
+    semantic_fingerprint: str
     status: CommandStatus
     result: Mapping[str, Any] | None = None
     error_code: str | None = None
     created_at: datetime | None = None
     completed_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        for name, value in (
+            ("world_id", self.world_id),
+            ("command_id", self.command_id),
+            ("source_id", self.source_id),
+            ("actor_id", self.actor_id),
+            ("command_type", self.command_type),
+            ("payload_digest", self.payload_digest),
+            ("semantic_fingerprint", self.semantic_fingerprint),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} is required")
+        if isinstance(self.payload_version, bool) or not isinstance(self.payload_version, int) or self.payload_version <= 0:
+            raise ValueError("payload_version must be a positive integer")
+        if not isinstance(self.status, CommandStatus):
+            raise TypeError("status must be a CommandStatus")
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,10 +131,27 @@ class RecoveryPlan:
 
 
 class CommandReceiptRepository(Protocol):
+    """Atomic receipt store; implementations must use the composite unique key.
+
+    claim() inserts the initial receipt only if the key is absent. It returns
+    (True, stored_receipt) for the winner, or (False, existing_receipt) for a retry.
+    The caller compares semantic_fingerprint before treating an existing receipt
+    as the same command; a mismatch is an identity conflict.
+
+    transition() is compare-and-set: it changes the stored receipt only when the
+    current status equals expected_status, the immutable identity/fingerprint match,
+    and the requested transition is allowed by COMMAND_STATUS_TRANSITIONS.
+    """
+
     def get(
         self, world_id: str, source_id: str, command_id: str
     ) -> CommandReceipt | None: ...
-    def record(self, receipt: CommandReceipt) -> None: ...
+
+    def claim(self, receipt: CommandReceipt) -> tuple[bool, CommandReceipt]: ...
+
+    def transition(
+        self, receipt: CommandReceipt, *, expected_status: CommandStatus
+    ) -> bool: ...
 
 
 class TaskAssignmentRepository(Protocol):

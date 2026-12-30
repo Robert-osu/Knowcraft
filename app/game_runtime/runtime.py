@@ -1,12 +1,15 @@
 """Legacy single-Scheduler host for one server world.
 
-ROLE: own one simulation thread, activity policy, and shutdown signal.
-FLOW: construct without starting -> start one Scheduler loop -> request stop
-and join -> detach activity notifications on destroy.
-TODO: clarify/deprecate this single-Region host in favor of
-ServerMultiRegionRuntime; avoid maintaining two competing lifecycle owners.
-LEVELS: L1 continuous server-owned simulation → L2 legacy single-Scheduler hosting. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: keep compatibility during Stage 4; retire only after all imports/callers migrate to the canonical multi-Region host.
+ROLE: preserve the compatibility host that owns one Scheduler thread and activity
+policy while callers migrate to the canonical multi-Region host.
+FLOW: construct without starting -> start one Scheduler loop -> request stop and
+join -> detach activity notifications on destroy.
+LEVELS: L1 continuous server-owned simulation -> L2 legacy single-Scheduler hosting
+-> L3 compatibility runtime.
+NEXT: Stage 4 — retain compatibility until imports and callers use
+ServerMultiRegionRuntime, then retire deliberately.
+TODO: do not instantiate this alongside the canonical multi-Region host for the
+same world; competing lifecycle owners would make simulation authority ambiguous.
 """
 
 from __future__ import annotations

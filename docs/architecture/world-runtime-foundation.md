@@ -35,9 +35,18 @@ The runtime provides protocol constants, client activity/render management and a
 - One world, one scheduler. The host owns a single simulation thread and calls `run(stop_event)` or drives `step()` itself, never both concurrently.
 - Register systems with `register(id, update, hz=..., order=...)`. Lower order runs first; equal orders retain registration order. Each system receives elapsed time since its own previous update. Missed intervals are skipped rather than replayed in an unbounded loop.
 - `publish(topic, payload)` queues an event. `subscribe(topic, handler)` registers a handler. At the beginning of each tick, the queued batch is delivered in FIFO order; events produced during delivery or system updates wait for the next tick. Handlers run before systems, on the simulation thread.
-- Scheduler APIs are intended for the simulation thread; external network ingress must be marshalled to that thread before calling them. No thread-safe ingress or durable event storage is implemented yet.
+- `submit_command(envelope)` is the thread-safe external ingress. It validates the envelope and world ID, then places it in a bounded queue. A full queue returns `False`; callers must apply backpressure or report overload rather than silently retrying forever. Commands are processed on the simulation thread before systems update, up to `max_commands_per_tick`. Registered handlers are the only intended command-to-world mutation boundary. Handler failures are recorded as failed command results and do not stop the tick. Results are diagnostic and retained only in a bounded in-memory window.
 - `ACTIVE` and `LOW_ACTIVITY` set the host loop rate; `SUSPENDED` stops simulation updates. Server mode changes are explicit, not driven by client visibility. Systems retain their configured frequencies, limited by the host tick rate.
-- The host owns shutdown and error handling. Exceptions propagate to the host; no automatic restart or retry is implemented.
+- Event-handler and system exceptions still propagate to the host; event delivery does not yet have an isolation/retry policy. Command-handler exceptions are isolated per command and recorded. The host owns shutdown and error handling; no automatic restart or retry is implemented.
+
+## Command ingress boundary
+
+- Only the scheduler thread may commit authoritative world-state changes.
+- External callers submit intent-bearing `CommandEnvelope` values with `submit_command`; they must not call domain mutation handlers directly.
+- Command handlers are registered by command type and execute in the scheduler's command phase. They receive the envelope and current tick context.
+- The ingress queue is bounded and thread-safe. Queue saturation is explicit (`False`), so the caller must apply backpressure or return an overload response.
+- Unknown command types are rejected; handler exceptions produce a failed command result without aborting the remaining tick.
+- This is an internal foundation only. Authentication/authorization, actor identity binding from a trusted connection, command-ID deduplication/idempotency, durable results, and a network gateway are not implemented. Until authentication exists, only trusted server-side code may submit commands; never trust a client-supplied `actor_id` as proof of identity.
 
 ## Migration rules
 

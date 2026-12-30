@@ -248,8 +248,16 @@ class ServerSimulationScheduler:
             raise ValueError("Region authority snapshot does not match this world")
         if initial_snapshot.ownership_unit_id != ownership_unit_id:
             raise ValueError("Region authority snapshot does not match ownership unit")
+        unresolved = receipt_repository.list_executing(
+            self.world_id, ownership_unit_id, limit=1
+        )
+        if unresolved:
+            raise RuntimeError(
+                "Region has an EXECUTING receipt with an ambiguous outcome; "
+                "reconcile it before opening readiness"
+            )
         pending = receipt_repository.list_pending(
-            self.world_id, ownership_unit_id, limit=self.command_queue_limit
+            self.world_id, ownership_unit_id, limit=self.command_queue_limit + 1
         )
         if len(pending) > self.command_queue_limit:
             raise RuntimeError("durable pending command backlog exceeds Region queue capacity")
@@ -964,7 +972,7 @@ class ServerSimulationScheduler:
                                 ownership_unit_id=self._ownership_unit_id,
                                 capability=self._owner_capability,
                                 coordinator_capability=self._coordinator_capability,
-                                expected_state_version=sequence,
+                                expected_state_version=self._durable_state_version,
                                 state_patch=prepared_resources,
                                 result=None,
                                 events=tuple(authoritative_events),

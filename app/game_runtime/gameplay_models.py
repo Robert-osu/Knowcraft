@@ -177,7 +177,17 @@ class DomainEventRecordModel(GameplayBase):
 class OutboxRecord(GameplayBase):
     __tablename__ = "gameplay_outbox"
     __table_args__ = (
+        CheckConstraint("attempts >= 0", name="ck_gameplay_outbox_attempts_nonnegative"),
+        CheckConstraint(
+            "(claim_token IS NULL AND claim_expires_at IS NULL) OR "
+            "(claim_token IS NOT NULL AND claim_expires_at IS NOT NULL)",
+            name="ck_gameplay_outbox_claim_pair",
+        ),
         Index("ix_gameplay_outbox_pending", "available_at", "event_id"),
+        Index(
+            "ix_gameplay_outbox_claimable",
+            "published_at", "available_at", "claim_expires_at",
+        ),
     )
 
     event_id: Mapped[str] = mapped_column(
@@ -191,6 +201,10 @@ class OutboxRecord(GameplayBase):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(Text)
+    # A short lease lets workers publish outside the claim transaction. Expired
+    # leases are reclaimable; delivery is therefore at-least-once, not exactly-once.
+    claim_token: Mapped[str | None] = mapped_column(String(64))
+    claim_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class TaskAssignmentRecordModel(GameplayBase):

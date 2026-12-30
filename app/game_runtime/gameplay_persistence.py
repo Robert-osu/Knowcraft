@@ -2,8 +2,8 @@
 
 ROLE: define durable record shapes, atomic receipt lifecycle semantics, and
 Repository/Planner interfaces without implementing storage or recovery execution.
-FLOW: trusted ingress claims a command receipt -> the Scheduler advances it
-through guarded states -> PostgreSQL atomically stores authoritative state,
+FLOW: the Scheduler claims a durable receipt before handler execution -> advances
+it through guarded states -> PostgreSQL atomically stores authoritative state,
 outcome/events, and COMPLETED receipt under the database-side Owner fence ->
 recovery reconciles ambiguous EXECUTING receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes from the initial single-server

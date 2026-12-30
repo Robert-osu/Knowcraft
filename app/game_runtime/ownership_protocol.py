@@ -42,6 +42,7 @@ class RegionOwnershipGrant:
     ownership_unit_id: str
     owner_server_id: str
     grant_id: str
+    lease_id: str
     control_plane_revision: int
     owner: OwnerCommitCapability
     coordinator: ControlPlaneCommitCapability
@@ -53,6 +54,7 @@ class RegionOwnershipGrant:
             ("ownership_unit_id", self.ownership_unit_id),
             ("owner_server_id", self.owner_server_id),
             ("grant_id", self.grant_id),
+            ("lease_id", self.lease_id),
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")

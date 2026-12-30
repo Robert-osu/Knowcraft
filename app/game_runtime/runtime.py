@@ -1,4 +1,11 @@
-"""Server world runtime. Owns the simulation thread and its shutdown signal."""
+"""Legacy single-Scheduler host for one server world.
+
+ROLE: own one simulation thread, activity policy, and shutdown signal.
+FLOW: construct without starting -> start one Scheduler loop -> request stop
+and join -> detach activity notifications on destroy.
+TODO: clarify/deprecate this single-Region host in favor of
+ServerMultiRegionRuntime; avoid maintaining two competing lifecycle owners.
+"""
 
 from __future__ import annotations
 

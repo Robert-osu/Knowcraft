@@ -79,7 +79,6 @@ class ServerSimulationScheduler:
         max_command_cost: int = 100,
         max_command_cost_per_tick: int = 1000,
         max_command_processing_ms: float = 10.0,
-        gameplay_repository: Any | None = None,
     ) -> None:
         if not world_id:
             raise ValueError("world_id is required")
@@ -124,9 +123,8 @@ class ServerSimulationScheduler:
         self._pending_mode_lock = Lock()
         self._pending_mode: str | None = None
         self._command_handlers: dict[
-            str, tuple[Callable[..., Any], Callable[[CommandEnvelope], int], bool]
+            str, tuple[Callable[[CommandEnvelope, SimulationContext], None], Callable[[CommandEnvelope], int]]
         ] = {}
-        self._gameplay_repository = gameplay_repository
         self._command_sources: dict[str, _CommandSourceQueue] = {}
         self._active_command_sources: deque[str] = deque()
         self._command_lock = Lock()
@@ -217,19 +215,13 @@ class ServerSimulationScheduler:
         handler: Callable[..., Any],
         *,
         cost: Callable[[CommandEnvelope], int],
-        durable: bool = False,
     ) -> None:
         self._assert_configuration_open()
         if not command_type or not callable(handler) or not callable(cost):
             raise ValueError("command type, handler, and cost estimator are required")
         if command_type in self._command_handlers:
             raise ValueError(f"duplicate command handler: {command_type}")
-        if not isinstance(durable, bool):
-            raise TypeError("durable must be a boolean")
-        if durable and self._gameplay_repository is None:
-            from .gameplay_persistence import SQLAlchemyGameplayRepository
-            self._gameplay_repository = SQLAlchemyGameplayRepository()
-        self._command_handlers[command_type] = (handler, cost, durable)
+        self._command_handlers[command_type] = (handler, cost)
 
     def unregister_command_handler(self, command_type: str) -> bool:
         self._assert_configuration_open()
@@ -366,7 +358,7 @@ class ServerSimulationScheduler:
                     handler = None
                     cost_error = None
                 else:
-                    handler, cost_estimator, durable = registration
+                    handler, cost_estimator = registration
                     try:
                         cost = cost_estimator(command)
                         if isinstance(cost, bool) or not isinstance(cost, int) or cost <= 0:
@@ -406,26 +398,8 @@ class ServerSimulationScheduler:
                     self._record_command_result(command, source_id, "rejected", "unknown command type")
                     continue
                 try:
-                    if durable:
-                        execution = self._gameplay_repository.execute_command(
-                            command,
-                            source_id=source_id,
-                            handler=lambda session, durable_command: handler(
-                                durable_command, context, session
-                            ),
-                        )
-                        if execution.status == "completed":
-                            self._record_command_result(
-                                command, source_id, "processed", replayed=execution.replayed
-                            )
-                        else:
-                            self._record_command_result(
-                                command, source_id, "failed", execution.error,
-                                replayed=execution.replayed,
-                            )
-                    else:
-                        handler(command, context)
-                        self._record_command_result(command, source_id, "processed")
+                    handler(command, context)
+                    self._record_command_result(command, source_id, "processed")
                 except Exception as exc:
                     self._record_command_result(
                         command, source_id, "failed", f"{type(exc).__name__}: {exc}"

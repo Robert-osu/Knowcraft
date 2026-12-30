@@ -19,6 +19,11 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .contracts import CommandEnvelope, CommandStatus
+from .coordinator_capability import (
+    CoordinatorAttestation,
+    CoordinatorAttestationRejected,
+    verify_coordinator_attestation,
+)
 from .gameplay_database import gameplay_session
 from .gameplay_models import (
     CommandReceiptRecord,
@@ -84,6 +89,7 @@ class ControlPlaneCommitCapability:
     grant_id: str | None = None
     control_plane_revision: int | None = None
     lease_expires_at: datetime | None = None
+    attestation: CoordinatorAttestation | None = None
 
     def __post_init__(self) -> None:
         if self.grant_id is not None and (
@@ -119,6 +125,10 @@ class ControlPlaneCommitCapability:
             raise ValueError("coordinator_epoch must be a positive integer")
         if not isinstance(self.proof, str) or len(self.proof.encode("utf-8")) < 32:
             raise ValueError("Coordinator proof must contain at least 32 bytes of entropy")
+        if self.attestation is not None and not isinstance(
+            self.attestation, CoordinatorAttestation
+        ):
+            raise TypeError("attestation must be CoordinatorAttestation when provided")
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +184,61 @@ def _event_id(
 class PostgresAuthoritativeCommitter:
     """Commit Region state, receipt, domain events, and outbox as one PG transaction."""
 
+    def __init__(
+        self,
+        *,
+        trusted_coordinator_keys: Mapping[str, Mapping[str, bytes]] | None = None,
+    ) -> None:
+        # Trust is keyed by Coordinator server ID, then immutable deployment key ID.
+        # Never accept public keys carried by an attestation or supplied by an Owner.
+        self._trusted_coordinator_keys = {
+            coordinator_id: dict(keys)
+            for coordinator_id, keys in (trusted_coordinator_keys or {}).items()
+        }
+
+    def _validate_coordinator_attestation(
+        self,
+        world_id: str,
+        ownership_unit_id: str,
+        owner: OwnerCommitCapability,
+        coordinator: ControlPlaneCommitCapability,
+    ) -> None:
+        attestation = coordinator.attestation
+        if attestation is None:
+            if coordinator.coordinator_id != owner.owner_id:
+                raise OwnershipFenceRejected(
+                    "remote Coordinator requires an independently signed attestation"
+                )
+            return
+        payload = attestation.payload
+        expected_expiry = coordinator.lease_expires_at
+        if (
+            payload.world_id != world_id
+            or payload.ownership_unit_id != ownership_unit_id
+            or payload.owner_server_id != owner.owner_id
+            or payload.owner_epoch != owner.ownership_epoch
+            or payload.coordinator_server_id != coordinator.coordinator_id
+            or payload.coordinator_epoch != coordinator.coordinator_epoch
+            or payload.grant_id != coordinator.grant_id
+            or payload.control_plane_revision != coordinator.control_plane_revision
+            or expected_expiry is None
+            or payload.lease_expires_at != expected_expiry
+        ):
+            raise OwnershipFenceRejected(
+                "Coordinator attestation does not bind the exact Owner/Region grant"
+            )
+        trusted_keys = self._trusted_coordinator_keys.get(coordinator.coordinator_id)
+        if not trusted_keys:
+            raise OwnershipFenceRejected(
+                f"no trusted signing keys configured for Coordinator {coordinator.coordinator_id!r}"
+            )
+        try:
+            verify_coordinator_attestation(
+                attestation, trusted_public_keys=trusted_keys
+            )
+        except CoordinatorAttestationRejected as exc:
+            raise OwnershipFenceRejected(str(exc)) from exc
+
     def install_fence(
         self,
         world_id: str,
@@ -197,6 +262,9 @@ class PostgresAuthoritativeCommitter:
         state = _plain_json({} if initial_state is None else initial_state)
         if not isinstance(state, dict):
             raise TypeError("initial Region state must be a JSON object")
+        self._validate_coordinator_attestation(
+            world_id, ownership_unit_id, capability, coordinator_capability
+        )
         proof_hash = _proof_digest(capability.proof)
 
         with gameplay_session() as session:
@@ -339,6 +407,9 @@ class PostgresAuthoritativeCommitter:
         """
         _required_id("world_id", world_id)
         _required_id("ownership_unit_id", ownership_unit_id)
+        self._validate_coordinator_attestation(
+            world_id, ownership_unit_id, capability, coordinator_capability
+        )
         with gameplay_session() as session:
             fence = session.scalar(
                 select(OwnershipFenceRecord)
@@ -405,6 +476,9 @@ class PostgresAuthoritativeCommitter:
         _required_id("ownership_unit_id", ownership_unit_id)
         if command.world_id.strip() == "":
             raise ValueError("command.world_id is required")
+        self._validate_coordinator_attestation(
+            command.world_id, ownership_unit_id, capability, coordinator_capability
+        )
         if (
             isinstance(expected_state_version, bool)
             or not isinstance(expected_state_version, int)

@@ -8,7 +8,7 @@ TODO: implement atomic compare-and-swap transitions, readiness gates, command
 admission, per-Region supervision, drain, and real distributed fencing. This
 module currently enforces none of those behaviors.
 LEVELS: L1 independent Region lifecycle → L2 readiness, admission, drain, and failure transitions. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 1/4 — connect an enforcing lifecycle controller to Region Runtime and Scheduler admission.
+NEXT: Stage 4 — replace the host's local readiness marker with the full lifecycle coordinator, recovery, drain, and generation-aware transitions.
 """
 from __future__ import annotations
 

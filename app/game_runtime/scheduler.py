@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections import deque
 from datetime import datetime, timezone
+import hashlib
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 import math
@@ -842,10 +843,6 @@ class ServerSimulationScheduler:
                 # outcome, events, and outbox commit before local publication.
                 self._process_commands(context)
                 for descriptor in ordered_systems:
-                    if self._postgres_committer is not None:
-                        # Autonomous mutations remain paused until they have their own
-                        # durable execution identity and atomic PostgreSQL commit.
-                        continue
                     system = self._systems[descriptor.system_id]
                     if system.next_due is not None and now < system.next_due:
                         continue
@@ -872,8 +869,96 @@ class ServerSimulationScheduler:
                         system.update(system_context)
                         if len(self._events) + len(staged_events) > self.event_queue_limit:
                             raise OverflowError("simulation event queue is full at system commit")
-                        transaction.prepare()
-                        transaction.commit()
+                        prepared_resources = transaction.prepare()
+                        if self._postgres_committer is not None:
+                            assert self._receipt_repository is not None
+                            assert self._ownership_unit_id is not None
+                            assert self._owner_capability is not None
+                            assert self._coordinator_capability is not None
+                            assert self._durable_state_version is not None
+                            sequence = self._durable_state_version
+                            identity = hashlib.sha256(
+                                (
+                                    f"{self.world_id}\\0{self._ownership_unit_id}\\0"
+                                    f"{descriptor.system_id}\\0{sequence}"
+                                ).encode("utf-8")
+                            ).hexdigest()
+                            system_command = CommandEnvelope(
+                                world_id=self.world_id,
+                                command_id=f"sys-{identity}",
+                                actor_id=descriptor.system_id,
+                                command_type="__system_update__",
+                                payload={
+                                    "system_id": descriptor.system_id,
+                                    "sequence": sequence,
+                                    "scheduled_at": now,
+                                    "elapsed_seconds": elapsed,
+                                    "mode": self.mode,
+                                },
+                            )
+                            system_source = f"system:{descriptor.system_id}"
+                            system_receipt = CommandReceipt(
+                                world_id=self.world_id,
+                                source_id=system_source,
+                                command_id=system_command.command_id,
+                                actor_id=system_command.actor_id,
+                                command_type=system_command.command_type,
+                                payload_version=system_command.protocol_version,
+                                payload_digest=system_command.payload_digest,
+                                semantic_fingerprint=system_command.fingerprint(),
+                                status=CommandStatus.RECEIVED,
+                                created_at=datetime.now(timezone.utc),
+                                ownership_unit_id=self._ownership_unit_id,
+                                payload=system_command.payload,
+                            )
+                            _, stored = self._receipt_repository.claim(system_receipt)
+                            if stored.semantic_fingerprint != system_command.fingerprint():
+                                raise RuntimeError("autonomous execution identity conflict")
+                            if stored.status is CommandStatus.RECEIVED:
+                                queued = replace(stored, status=CommandStatus.QUEUED)
+                                if not self._receipt_repository.transition(
+                                    queued, expected_status=CommandStatus.RECEIVED
+                                ):
+                                    raise RuntimeError("could not queue autonomous execution")
+                                stored = queued
+                            if stored.status is not CommandStatus.QUEUED:
+                                raise RuntimeError(
+                                    "autonomous execution has an ambiguous or terminal receipt; "
+                                    "Region recovery is required before this system can run"
+                                )
+                            executing = replace(stored, status=CommandStatus.EXECUTING)
+                            if not self._receipt_repository.transition(
+                                executing, expected_status=CommandStatus.QUEUED
+                            ):
+                                raise RuntimeError("could not claim autonomous execution")
+                            authoritative_events = []
+                            for event in staged_events:
+                                if not isinstance(event.payload, Mapping):
+                                    raise TypeError(
+                                        f"durable event {event.topic} payload must be a mapping"
+                                    )
+                                authoritative_events.append(
+                                    AuthoritativeEvent(event.topic, event.payload)
+                                )
+                            committed = self._postgres_committer.commit_command(
+                                system_command,
+                                source_id=system_source,
+                                ownership_unit_id=self._ownership_unit_id,
+                                capability=self._owner_capability,
+                                coordinator_capability=self._coordinator_capability,
+                                expected_state_version=sequence,
+                                state_patch=prepared_resources,
+                                result=None,
+                                events=tuple(authoritative_events),
+                            )
+                            if committed.replayed:
+                                raise RuntimeError(
+                                    "autonomous execution replay requires Region snapshot reload"
+                                )
+                            transaction.commit()
+                            self._durable_state_version = committed.state_version
+                        else:
+                            transaction.commit()
                         self._events.extend(staged_events)
                     except Exception:
                         transaction.rollback()

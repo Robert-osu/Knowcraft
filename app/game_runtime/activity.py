@@ -4,6 +4,8 @@ ROLE: represent ACTIVE/LOW_ACTIVITY/SUSPENDED and notify the runtime host.
 FLOW: host changes policy -> listeners request a scheduler mode change -> the
 scheduler applies it at a tick boundary.
 TODO: define thread-safety and listener-failure isolation before external use.
+L1 continuous server-owned simulation → L2 activity policy and diagnostics.
+NEXT: Stage 3 — define thread safety and isolate listener failures before concurrent use.
 """
 
 from __future__ import annotations

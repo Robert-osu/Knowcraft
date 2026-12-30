@@ -120,10 +120,10 @@ class PostgresOutboxRelay:
                 .where(
                     OutboxRecord.published_at.is_(None),
                     ~earlier_unpublished,
-                    OutboxRecord.available_at <= func.now(),
+                    OutboxRecord.available_at <= func.clock_timestamp(),
                     or_(
                         OutboxRecord.claim_expires_at.is_(None),
-                        OutboxRecord.claim_expires_at <= func.now(),
+                        OutboxRecord.claim_expires_at <= func.clock_timestamp(),
                     ),
                 )
                 .order_by(OutboxRecord.available_at, OutboxRecord.event_id)
@@ -133,7 +133,7 @@ class PostgresOutboxRelay:
             for outbox, domain_event in rows:
                 token = uuid.uuid4().hex
                 outbox.claim_token = token
-                outbox.claim_expires_at = func.now() + timedelta(seconds=self._lease_seconds)
+                outbox.claim_expires_at = func.clock_timestamp() + timedelta(seconds=self._lease_seconds)
                 outbox.attempts += 1
                 claims.append(
                     _ClaimedEvent(
@@ -164,7 +164,7 @@ class PostgresOutboxRelay:
                     OutboxRecord.claim_token == claim.token,
                 )
                 .values(
-                    published_at=func.now(),
+                    published_at=func.clock_timestamp(),
                     claim_token=None,
                     claim_expires_at=None,
                     last_error=None,
@@ -188,7 +188,7 @@ class PostgresOutboxRelay:
                     OutboxRecord.claim_token == claim.token,
                 )
                 .values(
-                    available_at=func.now() + timedelta(seconds=delay),
+                    available_at=func.clock_timestamp() + timedelta(seconds=delay),
                     claim_token=None,
                     claim_expires_at=None,
                     last_error=message,

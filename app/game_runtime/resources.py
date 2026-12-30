@@ -1,14 +1,13 @@
 """Capability-scoped access to Scheduler-owned in-memory state resources.
 
-ROLE: declare one owning system per resource and grant scoped read/write
-capabilities to systems during their update callbacks.
-FLOW: register values -> validate ownership/declarations at seal -> create a
-short-lived access token for each system callback -> copy values at boundaries.
-TODO: add a transaction boundary that stages multiple resource replacements and
-publishes them atomically; command handlers must receive declared owner-scoped
-capabilities rather than mutate captured state. Later measure copy cost and define schemas.
+ROLE: enforce one writer per resource and grant scoped system/command access.
+FLOW: register values -> seal ownership -> issue callback capabilities ->
+stage command replacements -> publish all prepared replacements at commit.
+TODO: prevent handlers from mutating authoritative state through captured
+references; the API contract requires all writes to use supplied capabilities.
+Later measure copy cost and define durable schemas.
 LEVELS: L1 single-writer authoritative state → L2 scheduler-owned resource access. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — provide staged multi-resource mutation for declared command capabilities; Stage 5 later classifies durability.
+NEXT: Stage 2 — connect command identity/receipts; Stage 5 later classifies durability.
 """
 
 from __future__ import annotations
@@ -142,7 +141,11 @@ class CommandResourceTransaction:
         self.assert_active()
         if resource_id not in self._read_resources:
             raise PermissionError(f"command has no read access to {resource_id}")
-        value = self._staged.get(resource_id, self._registry.read_value(resource_id))
+        value = (
+            self._staged[resource_id]
+            if resource_id in self._staged
+            else self._registry.read_value(resource_id)
+        )
         return deepcopy(value)
 
     def update(self, resource_id: str, updater: Callable[[Any], Any]) -> Any:
@@ -281,15 +284,6 @@ class ResourceRegistry:
         write_resources: Iterable[str],
     ) -> None:
         """Validate a command handler's declared principal and resource scope."""
-        if owner_system_id not in {
-            descriptor.owner_system_id for descriptor in self._descriptors.values()
-        } and not any(
-            descriptor.system_id == owner_system_id
-            for descriptor in ()
-        ):
-            # The owning system may own no resource itself, but must be registered;
-            # Scheduler validates that system identity before calling this method.
-            pass
         for resource_id in (*tuple(read_resources), *tuple(write_resources)):
             if resource_id not in self._descriptors:
                 raise ResourceRegistryError(

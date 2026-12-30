@@ -64,7 +64,10 @@ def _build_gameplay_runtime():
         for item in os.getenv("KNOWCRAFT_ALLOWED_COORDINATORS", "").split(",")
         if item.strip()
     }
-    allowed_coordinators.add(coordinator_id)
+    if coordinator_id != server_id and coordinator_id not in allowed_coordinators:
+        raise RuntimeError(
+            "A remote Coordinator must be listed in KNOWCRAFT_ALLOWED_COORDINATORS"
+        )
 
     endpoint = configured["KNOWCRAFT_ETCD_ENDPOINT"]
     control_plane = EtcdV3ControlPlaneClient(

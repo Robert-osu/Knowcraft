@@ -29,9 +29,12 @@ high-entropy proofs. Only proof digests are stored in etcd and PostgreSQL. The
 Coordinator may be a different server from the Owner; if omitted, it defaults to
 the Owner server.
 
-Renewal verifies the exact grant and lease, sends etcd lease keepalive, and checks
-the grant again. Release compares the exact grant value before deleting it and
-revoking its lease; a stale release cannot delete a successor's grant.
+Renewal verifies the exact grant and atomically replaces its lease using a
+compare-and-swap transaction. The grant ID, identities, epochs, and proofs stay
+stable while the etcd key revision advances; the old lease is revoked only after
+the key has moved to the new lease. Release compares the exact grant value and
+revision before deleting it and revoking its lease; a stale release cannot delete
+a successor's grant.
 
 ## Runtime wiring
 

@@ -52,7 +52,12 @@ from .gameplay_persistence import (
     TaskAssignmentRecord,
     TaskAssignmentRepository,
 )
-from .etcd_control_plane import (\n    EtcdControlPlaneError,\n    EtcdV3ControlPlaneClient,\n    RegionAlreadyOwned,\n)\nfrom .ownership_protocol import (
+from .etcd_control_plane import (
+    EtcdControlPlaneError,
+    EtcdV3ControlPlaneClient,
+    RegionAlreadyOwned,
+)
+from .ownership_protocol import (
     ConsensusControlPlaneClient,
     OwnershipState,
     RegionOwnershipController,

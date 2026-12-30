@@ -5,11 +5,10 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Mapping
 import math
 from threading import Event, Lock, get_ident
 import time
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from .contracts import CommandEnvelope
 from .system_registry import SystemRegistry
@@ -545,6 +544,8 @@ class ServerSimulationScheduler:
                     "requires": list(descriptor.requires),
                     "before": list(descriptor.before),
                     "after": list(descriptor.after),
+                    "read_resources": list(descriptor.read_resources),
+                    "write_resources": list(descriptor.write_resources),
                 }
                 for descriptor in (
                     self._system_registry.ordered_systems()

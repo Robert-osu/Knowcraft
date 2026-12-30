@@ -2,8 +2,9 @@
 
 The signing key belongs only to the Coordinator process. Owner processes receive
 pinned public keys out-of-band and must never accept a key from the attestation.
-This module contains cryptographic primitives; the exchange and PostgreSQL
-commit-path integration are separate steps.
+This module contains the cryptographic primitives. The PostgreSQL committer
+validates these attestations when installing/revoking a fence and on each
+authoritative command commit; the network exchange is still a separate step.
 """
 from __future__ import annotations
 
@@ -90,7 +91,7 @@ class CoordinatorAttestationPayload:
             "owner_epoch", "coordinator_epoch", "control_plane_revision",
         ):
             _positive_integer(name, getattr(self, name))
-        if self.protocol_version != 1:
+        if isinstance(self.protocol_version, bool) or self.protocol_version != 1:
             raise ValueError("unsupported Coordinator attestation protocol version")
         _expiry_text(self.lease_expires_at)
 

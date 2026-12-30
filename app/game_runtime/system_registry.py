@@ -56,6 +56,8 @@ class SystemRegistry:
         self._states: dict[str, SystemLifecycle] = {}
         self._ordered: tuple[SystemDescriptor, ...] | None = None
         self._initialized: list[str] = []
+        self._started = False
+        self._shutdown = false_placeholder
 
     @property
     def sealed(self) -> bool:
@@ -114,6 +116,15 @@ class SystemRegistry:
         )
         self._states[system_id] = SystemLifecycle.REGISTERED
 
+    def unregister(self, system_id: str) -> bool:
+        if self.sealed:
+            raise SystemRegistryError("system registry is sealed")
+        if system_id not in self._descriptors:
+            return False
+        self._descriptors.pop(system_id)
+        self._states.pop(system_id, None)
+        return True
+
     def seal(self) -> tuple[SystemDescriptor, ...]:
         if self._ordered is not None:
             return self._ordered
@@ -167,8 +178,10 @@ class SystemRegistry:
 
     def initialize(self) -> None:
         ordered = self.seal()
-        if self._initialized:
+        if self._initialized or self._started:
             return
+        if self._shutdown:
+            raise SystemRegistryError("system registry has been shut down")
         try:
             for descriptor in ordered:
                 system_id = descriptor.system_id
@@ -180,6 +193,14 @@ class SystemRegistry:
         except Exception as exc:
             self._states[system_id] = SystemLifecycle.FAILED
             cleanup_errors: list[str] = []
+            failed_descriptor = self._descriptors[system_id]
+            if failed_descriptor.shutdown is not None:
+                try:
+                    failed_descriptor.shutdown()
+                except Exception as cleanup_exc:
+                    cleanup_errors.append(
+                        f"{system_id}: {type(cleanup_exc).__name__}: {cleanup_exc}"
+                    )
             for initialized_id in reversed(self._initialized):
                 initialized = self._descriptors[initialized_id]
                 self._states[initialized_id] = SystemLifecycle.STOPPING
@@ -201,19 +222,26 @@ class SystemRegistry:
             ) from exc
 
     def start(self) -> None:
+        if self._started:
+            return
+        if self._shutdown:
+            raise SystemRegistryError("system registry has been shut down")
         self.initialize()
         for system_id in self._initialized:
             self._states[system_id] = SystemLifecycle.RUNNING
+        self._started = True
 
     def mark_failed(self, system_id: str) -> None:
         if system_id in self._states:
             self._states[system_id] = SystemLifecycle.FAILED
 
     def shutdown(self) -> None:
+        if self._shutdown:
+            return
         errors: list[str] = []
         for system_id in reversed(self._initialized):
             descriptor = self._descriptors[system_id]
-            if self._states[system_id] in (SystemLifecycle.STOPPED, SystemLifecycle.FAILED):
+            if self._states[system_id] == SystemLifecycle.STOPPED:
                 continue
             self._states[system_id] = SystemLifecycle.STOPPING
             try:
@@ -224,6 +252,7 @@ class SystemRegistry:
                 self._states[system_id] = SystemLifecycle.FAILED
                 errors.append(f"{system_id}: {type(exc).__name__}: {exc}")
         self._initialized.clear()
+        self._shutdown = True
         if errors:
             raise SystemShutdownError("system shutdown failures: " + "; ".join(errors))
 

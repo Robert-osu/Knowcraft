@@ -127,7 +127,7 @@ Tasks:
 5. [ ] Implement receipt-backed deduplication and connect durable receipts only after the transaction boundary is implemented.
 6. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
 
-**Completion evidence:** not yet met. The command identity and transaction contracts are defined, but scheduler receipt deduplication and cross-resource atomic commit are still outstanding. A failed handler must not leave partial authoritative state, and retrying a command must not duplicate a critical outcome.
+**Completion evidence:** not yet met. The command identity and target transaction contract are defined, but current handlers have no resource capabilities and may mutate captured objects; ResourceRegistry only replaces one resource at a time. First establish declared handler ownership/access and close every mutation path, then implement cross-resource commit and receipt-backed deduplication. A failed handler must not leave partial authoritative state, and retrying a command must not duplicate a critical outcome.
 
 ### Stage 3 — Make scheduler failure boundaries explicit
 

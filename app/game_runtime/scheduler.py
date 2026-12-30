@@ -629,8 +629,10 @@ class ServerSimulationScheduler:
                     event = self._events.popleft()
                     for handler in tuple(self._handlers.get(event.topic, ())):
                         handler(event)
-                # Commands are committed only here, on the simulation thread.
-                # TODO: check command deduplication and authority fencing before dispatch.
+                # Commands execute only on the Region Scheduler thread. This local
+                # dispatch path is not durable idempotency or Owner authorization:
+                # receipt deduplication and capability/fence validation belong in the
+                # PostgreSQL atomic commit boundary, which is not integrated yet.
                 self._process_commands(context)
                 for descriptor in ordered_systems:
                     system = self._systems[descriptor.system_id]

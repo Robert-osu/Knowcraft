@@ -102,6 +102,28 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
             )
             return None if record is None else _to_receipt(record)
 
+    def list_unscoped_unresolved(
+        self, world_id: str, *, limit: int = 1
+    ) -> tuple[CommandReceipt, ...]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            raise ValueError("limit must be a positive integer")
+        with gameplay_session() as session:
+            records = session.scalars(
+                select(CommandReceiptRecord)
+                .where(
+                    CommandReceiptRecord.world_id == world_id,
+                    CommandReceiptRecord.ownership_unit_id.is_(None),
+                    CommandReceiptRecord.status.in_([
+                        CommandStatus.RECEIVED.value,
+                        CommandStatus.QUEUED.value,
+                        CommandStatus.EXECUTING.value,
+                    ]),
+                )
+                .order_by(CommandReceiptRecord.created_at)
+                .limit(limit)
+            ).all()
+            return tuple(_to_receipt(record) for record in records)
+
     def list_executing(
         self, world_id: str, ownership_unit_id: str, *, limit: int = 1000
     ) -> tuple[CommandReceipt, ...]:

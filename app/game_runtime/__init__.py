@@ -5,8 +5,8 @@ FLOW: application host constructs the canonical Region Runtime -> Region Runtime
 owns Scheduler instances -> Scheduler owns system/resource execution; metadata,
 activity, command, and recovery contracts remain explicit interfaces.
 LEVELS: L1 server runtime architecture -> L2 public package boundary -> L3 exports.
-NEXT: Stage 4 — keep the public API aligned with the canonical multi-Region host
-while application lifespan integration is introduced.
+NEXT: keep the public API aligned with the application-lifespan-owned multi-Region
+host and the etcd-backed consensus ownership adapter.
 TODO: importing this package must remain side-effect free. Keep the legacy
 single-Scheduler host exported only while compatibility callers require it.
 """

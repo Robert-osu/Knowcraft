@@ -159,6 +159,13 @@ async def lifespan(app: FastAPI):
                 logging.getLogger(__name__).exception(
                     "Failed to stop distributed gameplay runtime cleanly"
                 )
+            try:
+                from .game_runtime.gameplay_database import get_gameplay_engine
+                get_gameplay_engine().dispose()
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "Failed to dispose PostgreSQL gameplay connection pool"
+                )
             app.state.game_runtime = None
         worker.cancel()
         try:

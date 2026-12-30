@@ -98,6 +98,8 @@ class ServerMultiRegionRuntime:
         placement = self._control_plane.resolve_chunk(coordinate)
         return None if placement is None else placement.region_id
 
+    # TODO: reject ingress unless this Region is RUNNING in its lifecycle controller.
+    # TODO: remote ingress must supply its observed epoch; do not infer it from placement.
     def submit_command(
         self, region_id: str, command: CommandEnvelope, *, source_id: str,
         ownership_epoch: int | None = None,
@@ -122,6 +124,7 @@ class ServerMultiRegionRuntime:
             ownership_epoch=ownership_epoch,
         )
 
+    # TODO: replace direct thread start with per-Region ownership/recovery/readiness gates.
     def start(self) -> None:
         with self._lock:
             if self._destroyed:
@@ -149,6 +152,7 @@ class ServerMultiRegionRuntime:
                         entry.thread.join()
                 raise
 
+    # One thread failure is recorded locally; a future supervisor decides retry/recovery.
     @staticmethod
     def _run_region(entry: _RegionEntry) -> None:
         try:

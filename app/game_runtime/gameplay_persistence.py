@@ -8,9 +8,9 @@ outcome/events, and COMPLETED receipt -> recovery reconciles ambiguous EXECUTING
 receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes -> L2 gameplay durability and
 recovery planning -> L3 persistence contracts.
-NEXT: Stage 2A — specify the database-side Owner fencing and ownership-handoff
-protocol before integrating receipts with a durable authoritative-state commit;
-Stage 5 provides concrete gameplay persistence and recovery.
+NEXT: Stage 2A — independently review and implement database-side Owner fencing
+and ownership handoff before integrating receipts with a durable authoritative-state
+commit; Stage 5 provides concrete gameplay persistence and recovery.
 TODO: no concrete gameplay persistence provider or recovery executor exists.
 The current resource registry is in-memory, so a standalone receipt adapter cannot
 provide exactly-once outcomes. EXECUTING after a crash is ambiguous and must be

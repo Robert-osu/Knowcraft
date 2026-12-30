@@ -53,7 +53,7 @@ Run due systems in explicit dependency order. A system may:
 
 #### Logical time and execution fidelity
 
-The Region's logical world time advances independently of player presence and independently of how frequently a system is evaluated. A system may avoid repeated no-op work or schedule a future due transition, but it must account for elapsed logical time and process all required transitions under a bounded catch-up policy. Lowering scheduler wake frequency must not silently slow production, deadlines, decay, or other time-based rules.
+Each Region's logical simulation time advances independently of player presence and independently of how frequently a system is evaluated. This does not introduce a global simulation tick. A system may avoid repeated no-op work or schedule a future due transition, but it must account for elapsed logical time and process all required transitions under a bounded catch-up policy. Lowering scheduler wake frequency (including a future LOW_ACTIVITY policy) must not silently slow production, deadlines, decay, or other time-based rules. SUSPENDED remains a separate lifecycle/admission mode, not an automatic idle optimization.
 
 Long-running domain operations declare which execution modes preserve their semantics: result/event-driven, coarse, or detailed. The scheduler/runtime may select only a mode allowed by that operation's profile. Intermediate steps may be omitted only when they have no gameplay-relevant effects. Operations that interact with players or whose intermediate timing affects outcomes require detailed simulation.
 

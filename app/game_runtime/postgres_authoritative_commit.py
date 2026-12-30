@@ -298,6 +298,44 @@ class PostgresAuthoritativeCommitter:
             )
         return snapshot
 
+    def revoke_fence(
+        self,
+        world_id: str,
+        ownership_unit_id: str,
+        capability: OwnerCommitCapability,
+        coordinator_capability: ControlPlaneCommitCapability,
+    ) -> bool:
+        """Expire this exact DB fence before releasing its consensus grant.
+
+        Returns False when a newer Owner/Coordinator fence has already superseded
+        this grant. A stale process can therefore never revoke a successor.
+        """
+        _required_id("world_id", world_id)
+        _required_id("ownership_unit_id", ownership_unit_id)
+        with gameplay_session() as session:
+            fence = session.scalar(
+                select(OwnershipFenceRecord)
+                .where(
+                    OwnershipFenceRecord.world_id == world_id,
+                    OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
+                )
+                .with_for_update()
+            )
+            if fence is None:
+                return False
+            if (
+                fence.owner_id != capability.owner_id
+                or fence.ownership_epoch != capability.ownership_epoch
+                or fence.owner_proof_hash != _proof_digest(capability.proof)
+                or fence.coordinator_id != coordinator_capability.coordinator_id
+                or fence.coordinator_epoch != coordinator_capability.coordinator_epoch
+                or fence.coordinator_proof_hash != _proof_digest(coordinator_capability.proof)
+            ):
+                return False
+            fence.lease_expires_at = func.now()
+            session.flush()
+            return True
+
     def load_region_state(
         self, world_id: str, ownership_unit_id: str
     ) -> RegionStateSnapshot:

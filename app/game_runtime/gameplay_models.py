@@ -9,7 +9,6 @@ are enabled. Apply schema changes through the dedicated Alembic environment.
 from __future__ import annotations
 
 from datetime import datetime
-import uuid
 from typing import Any
 
 from sqlalchemy import (
@@ -22,7 +21,6 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
-    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -78,10 +76,6 @@ class CommandReceiptRecord(GameplayBase):
         CheckConstraint(
             "status IN ('received', 'queued', 'executing', 'completed', 'rejected', 'failed')",
             name="ck_gameplay_receipt_status",
-        ),
-        UniqueConstraint(
-            "world_id", "source_id", "command_id",
-            name="uq_gameplay_receipt_identity",
         ),
         Index("ix_gameplay_receipt_status_created", "status", "created_at"),
     )

@@ -42,6 +42,7 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 8. Server/process boundaries communicate through explicit messages, not shared-memory assumptions.
 9. Failure handling must fence stale Owners at authoritative commit and stale Coordinators at assignment boundaries. Their epochs and permissions are separate.
 10. Distributed capabilities are introduced incrementally; the local scaffold remains the first implementation substrate.
+11. Owner authority is granted by a separate consensus-backed Control Plane, while every authoritative gameplay commit is independently fenced by the transactional gameplay database. A new Owner is not write-active until its newer epoch is installed at the database commit boundary; Coordinator authority never grants commit permission.
 
 **L1 change rule:** if a proposed implementation conflicts with one of these guarantees, revise the architecture decision first. Do not hide the conflict in a local TODO.
 
@@ -116,6 +117,21 @@ Tasks:
 11. [x] Expose suspension admission state and the number of commands rejected by suspension in Scheduler/Region diagnostics.
 
 **Completion evidence:** local Region readiness and ownership-epoch checks are enforced on both ingress paths; direct access to a hosted Scheduler cannot bypass the host admission token. Suspension immediately closes ingress and discards queued commands with explicit rejection results. Resume reopens ingress only at a Scheduler tick boundary. A Region starting suspended remains non-ready until its first successful tick. The first successful Scheduler tick is the provisional local readiness boundary of the scaffold, not the final Lifecycle Controller readiness contract. `source_id` is an internal trusted-caller contract, not network authentication. Full lifecycle coordination, crash recovery, Network Gateway authentication, and distributed fencing remain later work.
+
+### Stage 2A — Specify database-side fencing and ownership handoff
+
+**Status:** architecture direction accepted; protocol not yet implemented.
+
+Accepted direction: separate consensus-backed Control Plane (Raft or equivalent) plus a transactional gameplay database. The database must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch. Coordinator and Worker roles do not grant commit authority. The new Owner becomes write-active only after its newer epoch is installed in the gameplay database.
+
+Tasks:
+1. [ ] Define the ownership-transfer state machine and its durable states.
+2. [ ] Identify linearization points for Control Plane grant, database fencing installation, old-Owner rejection, and new-Owner activation.
+3. [ ] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
+4. [ ] Prove that no execution path allows overlapping commits by old and new Owners, including delayed requests and recovered processes.
+5. [ ] Only after the protocol is reviewed, choose the concrete Control Plane and gameplay database providers and implement the fencing adapter.
+
+**Gate:** the protocol has an explicit safe outcome for every failure point. Lease expiry/election by itself must never make a new Owner database-write-authorized.
 
 ### Stage 2 — Define command identity and mutation semantics
 

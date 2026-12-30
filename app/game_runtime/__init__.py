@@ -1,4 +1,10 @@
-"""Server-authoritative runtime foundation for Knowcraft worlds."""
+"""Public entry points for the Knowcraft server runtime scaffold.
+
+ROLE: expose the runtime building blocks without starting a world or Region.
+FLOW: host -> Region Runtime -> Scheduler -> systems/resources; metadata and
+recovery contracts are separate interfaces.
+TODO: keep exports aligned with the chosen canonical host as the scaffold grows.
+"""
 
 from .activity import ServerWorldActivityManager
 from .runtime import ServerWorldRuntime

@@ -24,7 +24,7 @@ from typing import Any, Callable, Mapping
 
 from .contracts import CommandEnvelope
 from .system_registry import SystemRegistry
-from .resources import ResourceRegistry, SystemResourceAccess, CommandResourceTransaction
+from .resources import ResourceRegistry, CommandResourceTransaction
 
 
 @dataclass(frozen=True, slots=True)

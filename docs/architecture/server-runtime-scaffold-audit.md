@@ -1,5 +1,7 @@
 # Server Runtime Scaffold — Static Audit
 
+> Implementation navigation: [Hierarchical implementation roadmap](server-runtime-implementation-roadmap.md). The roadmap maps each finding to L1 architecture, L2 subsystem, L3 module, and ordered L4/L5 work stages.
+
 **Branch:** `feature/assistant-tts-improvements`  
 **Audited revision:** `a9e78174f938be3eaf078080716e7ecb744cfd4a` (before this comment-only audit pass)  
 **Scope:** `app/game_runtime/`, current architecture documents, and startup registration.  

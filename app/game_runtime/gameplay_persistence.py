@@ -1,8 +1,10 @@
-"""Architecture contracts for durable gameplay state and recovery.
+"""Data contracts for critical gameplay records and recovery planning.
 
-This module deliberately contains no persistence implementation, SQLAlchemy
-models, transaction orchestration, delivery workers, or recovery execution.
-It defines the data shapes and repository boundaries only.
+ROLE: define record shapes and Repository/Planner boundaries only.
+FLOW: future Region recovery asks a planner for a plan; repositories provide
+receipts, assignments, events, and checkpoints to that planner.
+TODO: settle identity/scope, status enums, schema evolution, ordering, retention,
+transaction guarantees, and concrete providers. No persistence is implemented.
 """
 from __future__ import annotations
 

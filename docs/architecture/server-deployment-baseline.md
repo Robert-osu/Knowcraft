@@ -1,0 +1,54 @@
+# Server Deployment Baseline
+
+Status: **Accepted architecture decision**  
+Scope: initial deployment topology and the supported growth path for the Knowcraft server runtime.
+
+## Decision
+
+Knowcraft starts on **one ordinary Linux server**. The initial deployment uses PostgreSQL as its transactional gameplay database. The application runtime and database may run on the same machine at this stage.
+
+The architecture must support adding servers later without redesigning Region ownership, command contracts, persistence interfaces, or the authoritative commit boundary.
+
+## Initial single-server deployment
+
+- One Linux host runs the Knowcraft server runtime and PostgreSQL.
+- PostgreSQL is the selected gameplay database from the beginning.
+- The local Control Plane/runtime scaffold remains local; it is not represented as a distributed consensus service.
+- Do not deploy Patroni or etcd solely to operate a single database host.
+- Backups and restore procedures are required operational safeguards, but they do not provide high availability.
+- A single host is a single failure domain. Hardware/host failure can make the game unavailable until recovery.
+
+## Growth path
+
+When additional physical servers are introduced:
+
+1. Keep PostgreSQL as the gameplay database and preserve the existing transactional persistence contract.
+2. Evaluate and adopt a ready-made PostgreSQL HA stack, with **Patroni + etcd** as the current preferred candidate. This is a future deployment choice, not an installed or production-validated configuration.
+3. Introduce a separate consensus-backed Control Plane for distributed membership, placement, and Region ownership.
+4. Add game servers and Workers independently of database ownership.
+5. Enable automated failover only after the selected topology demonstrates the required durability and fencing guarantees.
+
+The exact point at which HA is introduced depends on availability requirements and the actual number/failure domains of the available machines. Do not assume that adding a second application server automatically creates a safe PostgreSQL HA cluster.
+
+## Invariants that do not change with deployment size
+
+- One active authoritative Owner per ownership unit.
+- Coordinator and Worker roles do not gain database commit authority.
+- Authoritative state, command outcome/receipt, durable domain events, and outbox records must be committed atomically.
+- Stale Owner commits must be rejected by the authoritative database boundary using monotonically increasing fencing epochs.
+- A new distributed Owner is not write-active until the newer fencing epoch is installed at the database commit boundary and the Control Plane has finalized the handoff.
+- One-server deployment does not claim hardware HA, distributed consensus, or failover safety that has not been implemented and verified.
+
+## Explicitly deferred
+
+- Patroni deployment and PostgreSQL replica topology.
+- etcd quorum and failure-domain placement.
+- Automated PostgreSQL promotion/failover and former-primary fencing.
+- Distributed consensus-backed Control Plane implementation.
+- Multi-server Region placement and migration.
+
+These are scale-out tasks. They must use established components where suitable; Knowcraft should not implement its own PostgreSQL HA controller or Raft implementation.
+
+## Relationship to other architecture documents
+
+This decision defines the initial deployment topology. The detailed ownership handoff, database fencing, trusted commit boundary, and safety gates remain specified in [distributed-world-runtime-design.md](distributed-world-runtime-design.md). The ordered implementation map is [server-runtime-implementation-roadmap.md](server-runtime-implementation-roadmap.md).

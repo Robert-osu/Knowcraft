@@ -1,4 +1,12 @@
-"""Capability-scoped access to scheduler-owned simulation resources."""
+"""Capability-scoped access to Scheduler-owned in-memory state resources.
+
+ROLE: declare one owning system per resource and grant scoped read/write
+capabilities to systems during their update callbacks.
+FLOW: register values -> validate ownership/declarations at seal -> create a
+short-lived access token for each system callback -> copy values at boundaries.
+TODO: measure deepcopy cost, define resource schemas/serialization, and connect
+selected durable state to Persistence without saving ephemeral data each tick.
+"""
 
 from __future__ import annotations
 

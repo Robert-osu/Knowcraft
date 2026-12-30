@@ -1,13 +1,17 @@
-"""Capability-scoped access to Scheduler-owned in-memory state resources.
+"""Capability-scoped access to Scheduler-owned in-memory state.
 
-ROLE: enforce one writer per resource and grant scoped system/command access.
-FLOW: register values -> seal ownership -> issue callback capabilities ->
-stage command replacements -> publish all prepared replacements at commit.
-TODO: prevent handlers from mutating authoritative state through captured
-references; the API contract requires all writes to use supplied capabilities.
-Later measure copy cost and define durable schemas.
-LEVELS: L1 single-writer authoritative state → L2 scheduler-owned resource access. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — connect command identity/receipts; Stage 5 later classifies durability.
+L1 — Authoritative state has a single declared writer within the Region runtime.
+L2 — ResourceRegistry owns values and issues scoped system/command capabilities.
+L3 — SystemResourceAccess protects callback-scoped access; command transactions
+stage declared replacements and publish them together after successful handling.
+L4 — This is an in-memory, single-Scheduler transaction boundary. It does not
+provide durable commit, cross-server atomicity, or distributed fencing.
+L5 — Durable state classes and persistence adapters belong to later persistence
+work; remote Worker results must return to the Owner for validation and commit.
+
+BOUNDARY: all authoritative handler writes must use the supplied capabilities.
+Captured mutable references and external side effects cannot be rolled back by
+this registry and remain forbidden by the command-handler contract.
 """
 
 from __future__ import annotations

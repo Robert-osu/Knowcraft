@@ -248,6 +248,12 @@ class ServerSimulationScheduler:
             raise ValueError("Region authority snapshot does not match this world")
         if initial_snapshot.ownership_unit_id != ownership_unit_id:
             raise ValueError("Region authority snapshot does not match ownership unit")
+        unscoped = receipt_repository.list_unscoped_unresolved(self.world_id, limit=1)
+        if unscoped:
+            raise RuntimeError(
+                "Region has legacy unresolved receipts without ownership-unit identity; "
+                "migrate/reconcile them before opening readiness"
+            )
         unresolved = receipt_repository.list_executing(
             self.world_id, ownership_unit_id, limit=1
         )

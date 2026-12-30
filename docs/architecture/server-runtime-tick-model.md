@@ -127,7 +127,7 @@ This preserves the rule that Headquarters learns only from reports delivered by 
 - **Visibility:** later phases in the same tick may read earlier committed-in-memory mutations, subject to the durable transition barrier for critical outcomes. Clients see only committed projections.
 - **No same-tick cascade:** events and commands created during a phase are not recursively consumed in that same phase or tick.
 
-The current scheduler implementation now enforces thread-affine tick execution, configuration sealing, scheduler-context event publication, and a bounded in-memory event queue. It does not yet enforce per-system state ownership or make arbitrary Python callbacks unable to mutate captured objects.
+The current scheduler implementation now enforces thread-affine tick execution, configuration sealing, scheduler-context event publication, and a bounded in-memory event queue. Registered resources can also be accessed through system-scoped capabilities: declared readers receive detached copies, and only the declared owner can commit updates during its own callback. This does not prevent callbacks from mutating unrelated objects captured in closures or obtained through legacy globals; those objects remain outside the resource boundary.
 
 This model does not by itself promise deterministic replay. That would additionally require deterministic time inputs, stable command ordering, deterministic system behavior, and control over nondeterministic external inputs.
 

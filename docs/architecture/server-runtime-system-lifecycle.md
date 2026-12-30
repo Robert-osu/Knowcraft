@@ -233,7 +233,7 @@ Compatibility note: the existing scheduler's public `register(..., hz=..., order
 
 Not yet implemented by this slice:
 
-- mechanically enforced state ownership/read-vs-write declarations;
+- migration of real world/domain state into registered resources; command handlers and event subscribers still lack resource capabilities; arbitrary closure/global access to legacy mutable objects is not sandboxed;
 - separate named execution phases per system;
 - optional-system degraded operation;
 - runtime hot replacement;
@@ -242,7 +242,7 @@ Not yet implemented by this slice:
 - durable task cancellation/recovery semantics;
 - comprehensive runtime diagnostics and health integration.
 
-The registry establishes lifecycle and ordering boundaries; it does not make arbitrary Python callbacks pure or prevent a callback from reaching mutable globals. State access enforcement remains a separate implementation task.
+The registry and resource capability layer establish lifecycle, ordering, and explicit access boundaries for registered resources. They do not make arbitrary Python callbacks pure or prevent a callback from reaching mutable globals; migrating legacy state behind these interfaces remains required.
 
 
 ## 13. Scheduler boundary hardening — implementation status

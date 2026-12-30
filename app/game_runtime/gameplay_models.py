@@ -54,6 +54,21 @@ class OwnershipFenceRecord(GameplayBase):
     __tablename__ = "gameplay_ownership_fences"
     __table_args__ = (
         CheckConstraint("ownership_epoch >= 1", name="ck_gameplay_fence_epoch_positive"),
+        CheckConstraint(
+            "(coordinator_epoch IS NULL AND coordinator_id IS NULL "
+            "AND coordinator_proof_hash IS NULL) OR "
+            "(coordinator_epoch IS NOT NULL AND coordinator_id IS NOT NULL "
+            "AND coordinator_proof_hash IS NOT NULL)",
+            name="ck_gameplay_fence_coordinator_capability_complete",
+        ),
+        CheckConstraint(
+            "owner_proof_hash IS NULL OR length(owner_proof_hash) = 64",
+            name="ck_gameplay_fence_owner_proof_hash_length",
+        ),
+        CheckConstraint(
+            "coordinator_proof_hash IS NULL OR length(coordinator_proof_hash) = 64",
+            name="ck_gameplay_fence_coordinator_proof_hash_length",
+        ),
     )
 
     world_id: Mapped[str] = mapped_column(String(120), primary_key=True)

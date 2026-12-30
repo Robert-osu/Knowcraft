@@ -198,7 +198,9 @@ class ServerMultiRegionRuntime:
         try:
             if entry.stop.is_set():
                 return
-            entry.scheduler.step()
+            initial_context = entry.scheduler.step()
+            if initial_context is None:
+                raise RuntimeError("Region scheduler did not complete an initialization tick")
             with self._lock:
                 if self._destroyed or not self._started or entry.stop.is_set():
                     return

@@ -17,9 +17,9 @@ and atomically writes Region state, the COMPLETED receipt, domain events, and ou
 It requires a receipt already in EXECUTING state and current Owner plus Coordinator
 proofs installed by the trusted Control Plane path. The adapter is wired through
 Region bootstrap and the Scheduler command path. Autonomous system updates now use deterministic Region-state-version identities and the same atomic state/receipt/event/outbox
-commit. Startup restores pending command envelopes and blocks readiness on any
-unresolved command or system execution receipt. Ambiguous work is never replayed
-blindly. Assignment and checkpoint repository integration remains open.
+commit. Startup restores pending command envelopes and blocks readiness on ambiguous
+command receipts and unresolved/failed autonomous executions. Such work is never
+replayed blindly; operator reconciliation is required. Assignment and checkpoint repository integration remains open.
 """
 
 from __future__ import annotations

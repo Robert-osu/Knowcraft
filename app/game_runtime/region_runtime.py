@@ -8,12 +8,11 @@ checks pass -> stop and join every owned Region thread.
 LEVELS: L1 one Linux server initially, independent persistent Regions, and a
 multi-server scale-out path -> L2 runtime hosting, lifecycle, and command ingress
 -> L3 canonical local multi-Region host.
-NEXT: integrate application lifespan ownership and a production Raft client.
-The consensus ownership path acquires and renews grants, installs PostgreSQL
-lease/epoch fences, and stops the Region when renewal fails.
-TODO: the consensus client is an adapter contract, not a bundled Raft service.
-The local WorldControlPlane remains placement metadata only. Local readiness
-still does not provide authenticated network ingress or remote Worker assignment.
+NEXT: add authenticated remote ingress and remote Worker assignment. The
+application lifespan now owns this runtime when distributed gameplay is configured.
+The etcd v3 adapter acquires/renews consensus grants; PostgreSQL fences each grant.
+A Region stops when renewal fails and releases its grant only after exact DB-fence
+revocation. The local WorldControlPlane remains placement metadata only.
 """
 
 from __future__ import annotations

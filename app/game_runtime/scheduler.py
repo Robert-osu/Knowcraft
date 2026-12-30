@@ -10,6 +10,7 @@ import time
 from typing import Any, Callable
 
 from .contracts import CommandEnvelope
+from .system_registry import SystemRegistry
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +104,7 @@ class ServerSimulationScheduler:
 
         self.mode = "ACTIVE"
         self._systems: dict[str, _System] = {}
+        self._system_registry = SystemRegistry()
         self._handlers: dict[str, list[Callable[[SimulationEvent], None]]] = {}
         self._events: deque[SimulationEvent] = deque()
         self._command_handlers: dict[
@@ -117,7 +119,19 @@ class ServerSimulationScheduler:
         self._running = False
         self._stepping = False
 
-    def register(self, system_id: str, update: Callable[[SimulationContext], None], *, hz: float | None = None, order: int = 0) -> None:
+    def register(
+        self,
+        system_id: str,
+        update: Callable[[SimulationContext], None],
+        *,
+        hz: float | None = None,
+        order: int = 0,
+        requires: tuple[str, ...] = (),
+        before: tuple[str, ...] = (),
+        after: tuple[str, ...] = (),
+        initialize: Callable[[], None] | None = None,
+        shutdown: Callable[[], None] | None = None,
+    ) -> None:
         if self._stepping:
             raise RuntimeError("cannot change systems during a tick")
         if not system_id or system_id in self._systems:
@@ -127,12 +141,26 @@ class ServerSimulationScheduler:
         frequency = self.active_hz if hz is None else hz
         if not math.isfinite(frequency) or frequency <= 0:
             raise ValueError("system frequency must be finite and positive")
-        self._systems[system_id] = _System(update, 1.0 / frequency, order)
+        interval = 1.0 / frequency
+        self._system_registry.register(
+            system_id,
+            update,
+            interval_seconds=interval,
+            priority=order,
+            requires=requires,
+            before=before,
+            after=after,
+            initialize=initialize,
+            shutdown=shutdown,
+        )
+        self._systems[system_id] = _System(update, interval, order)
 
     def unregister(self, system_id: str) -> bool:
         if self._stepping:
             raise RuntimeError("cannot change systems during a tick")
-        return self._systems.pop(system_id, None) is not None
+        removed = self._system_registry.unregister(system_id)
+        self._systems.pop(system_id, None)
+        return removed
 
     def register_command_handler(
         self,
@@ -338,6 +366,7 @@ class ServerSimulationScheduler:
         delta = 0.0 if self._last_tick is None else now - self._last_tick
         self._last_tick = now
         context = SimulationContext(self.world_id, now, delta, self.mode)
+        self._system_registry.start()
         self._stepping = True
         try:
             # Events already queued at tick start are delivered before commands.
@@ -348,11 +377,16 @@ class ServerSimulationScheduler:
                     handler(event)
             # Commands are committed only here, on the simulation thread.
             self._process_commands(context)
-            for system in sorted(self._systems.values(), key=lambda item: item.order):
+            for descriptor in self._system_registry.ordered_systems():
+                system = self._systems[descriptor.system_id]
                 if system.next_due is not None and now < system.next_due:
                     continue
                 elapsed = 0.0 if system.last_update is None else now - system.last_update
-                system.update(SimulationContext(self.world_id, now, elapsed, self.mode))
+                try:
+                    system.update(SimulationContext(self.world_id, now, elapsed, self.mode))
+                except Exception:
+                    self._system_registry.mark_failed(descriptor.system_id)
+                    raise
                 system.last_update = now
                 if system.next_due is None:
                     system.next_due = now + system.interval
@@ -369,13 +403,21 @@ class ServerSimulationScheduler:
             raise RuntimeError("scheduler is already running")
         self._running = True
         try:
+            self._system_registry.start()
             while not stop.is_set():
                 started = time.monotonic()
                 self.step(started)
                 hz = self.active_hz if self.mode == "ACTIVE" else self.background_hz
                 stop.wait(max(0.0, 1.0 / hz - (time.monotonic() - started)))
         finally:
-            self._running = False
+            try:
+                self._system_registry.shutdown()
+            finally:
+                self._running = False
+
+    def shutdown_systems(self) -> None:
+        """Stop registered systems when the scheduler was driven manually."""
+        self._system_registry.shutdown()
 
     def diagnostics(self) -> dict:
         with self._command_lock:
@@ -398,12 +440,21 @@ class ServerSimulationScheduler:
             "world_id": self.world_id,
             "mode": self.mode,
             "systems": [
-                {"id": key, "hz": 1.0 / system.interval, "order": system.order}
-                for key, system in self._systems.items()
+                {
+                    "id": descriptor.system_id,
+                    "hz": 1.0 / descriptor.interval_seconds,
+                    "order": descriptor.priority,
+                    "requires": list(descriptor.requires),
+                    "before": list(descriptor.before),
+                    "after": list(descriptor.after),
+                }
+                for descriptor in self._system_registry.ordered_systems()
             ],
             "active_hz": self.active_hz,
             "background_hz": self.background_hz,
             "scheduler_started": self._running,
+            "system_registry_sealed": self._system_registry.sealed,
+            "system_lifecycle": self._system_registry.states(),
             "pending_events": len(self._events),
             "pending_commands": pending_commands,
             "active_command_sources": active_sources,

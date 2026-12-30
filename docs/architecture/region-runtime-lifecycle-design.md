@@ -95,7 +95,10 @@ Command admission is a lifecycle gate, not a property of whether a Scheduler obj
 - Before `RUNNING`, commands must not enter authoritative execution.
 - The eventual ingress contract should return an explicit not-ready/fenced/rejected result rather than silently accumulating an unbounded backlog.
 - On transition to `DRAINING` or `FENCED`, new commands are rejected immediately.
-- Already queued and in-flight commands need a separately specified drain policy. This document deliberately does not choose whether each class is completed, returned to the sender, or retried.
+- A Scheduler suspension request closes command ingress synchronously. A tick already in progress may finish, but no subsequent command may be queued.
+- Commands still queued when suspension is requested are rejected and removed; they are not replayed automatically after resume. Explicit command identity/expiry and retry semantics remain Stage 2 work.
+- Resume reopens ingress only when the Scheduler applies the non-suspended mode at a tick boundary.
+- A Region that starts suspended remains non-ready until resume and a successful initialization tick.
 - Every state-changing commit must validate the current authority generation. A lifecycle state in local memory is not a substitute for distributed fencing.
 
 ## 6. Failure and isolation
@@ -191,7 +194,7 @@ No runtime behavior is connected to these contracts yet. `ServerMultiRegionRunti
 - Lease/consensus protocol and how each commit path enforces fencing.
 - Whether system initialization is synchronous or supports asynchronous participants.
 - Which domain invariants are mandatory readiness gates.
-- Queue policy for commands received during startup and drain.
+- Queue policy for commands received during startup and drain. The local Scheduler suspension policy is defined in Stage 1; graceful drain and durable retry semantics remain open.
 - Drain timeout and treatment of in-flight critical commands.
 - Checkpoint failure policy during graceful shutdown.
 - Retry/backoff policy and maximum failed generations.

@@ -52,6 +52,12 @@ from .gameplay_persistence import (
     TaskAssignmentRecord,
     TaskAssignmentRepository,
 )
+from .ownership_protocol import (
+    ConsensusControlPlaneClient,
+    OwnershipState,
+    RegionOwnershipController,
+    RegionOwnershipGrant,
+)
 from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 from .postgres_outbox_relay import (
     OutboxDispatchResult,
@@ -100,6 +106,10 @@ __all__ = [
     "SQLAlchemyWorldControlPlaneRepository",
     "WorldControlPlaneRecord",
     "CheckpointRepository",
+    "ConsensusControlPlaneClient",
+    "OwnershipState",
+    "RegionOwnershipController",
+    "RegionOwnershipGrant",
     "PostgresCommandReceiptRepository",
     "OutboxDispatchResult",
     "OutboxEvent",

@@ -3,7 +3,7 @@
 > Implementation navigation: [Hierarchical implementation roadmap](server-runtime-implementation-roadmap.md). The roadmap maps each finding to L1 architecture, L2 subsystem, L3 module, and ordered L4/L5 work stages.
 
 **Branch:** `feature/assistant-tts-improvements`  
-**Audited revision:** `a9e78174f938be3eaf078080716e7ecb744cfd4a` (before this comment-only audit pass)  
+**Review:** updated after Stage 1 local command-admission implementation.  
 **Scope:** `app/game_runtime/`, current architecture documents, and startup registration.  
 **Method:** source inspection only. No tests, CI, workflows, or runtime were executed.
 
@@ -11,10 +11,9 @@
 
 The repository contains a useful architectural skeleton: a per-Region Scheduler, bounded per-source command queues with DRR, system dependency ordering, capability-scoped in-memory resources, a chunk-to-Region directory, local durable placement snapshots, and explicit gameplay-persistence/lifecycle contracts.
 
-It is not yet a complete server-authoritative multiplayer runtime. The main missing pieces are not more classes; they are enforcement and integration boundaries:
+It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now closes the local command-admission gaps, but the remaining work is still concentrated at enforcement and integration boundaries:
 
-- lifecycle/readiness is documented but not enforced by command ingress;
-- ownership epochs are metadata checks, not distributed fencing;
+- full lifecycle orchestration, recovery, and generation-aware supervision are not implemented;
 - network sender identity is not established by a server gateway;
 - queued commands are neither deduplicated nor immutable;
 - command-handler mutation has no defined rollback/atomicity boundary;
@@ -26,25 +25,21 @@ It is not yet a complete server-authoritative multiplayer runtime. The main miss
 
 ## 2. Findings
 
-### P1 — Command ingress is not gated by Region lifecycle
+### RESOLVED IN STAGE 1 — Local command admission is gated
 
-**Where:** `region_runtime.py:ServerMultiRegionRuntime.submit_command`, `scheduler.py:ServerSimulationScheduler.submit_command`.
+**Where:** `region_runtime.py:ServerMultiRegionRuntime.submit_command`, `_run_region`, `stop`; `scheduler.py:bind_command_admission`, `submit_command`.
 
-The Region host forwards commands whenever the Region is locally registered. It does not require the host to be started, and it does not consult `RegionLifecycleState`. The Scheduler queue itself also accepts commands before its loop starts and after it stops.
+The Region host now opens admission only after the first Scheduler tick completes successfully. It closes admission before shutdown, and failed/stopped/not-ready Regions reject commands. A hosted Scheduler is bound to a private host token, so callers using the exposed Scheduler object cannot enqueue commands directly.
 
-**Risk:** commands can be accepted while the Region is not READY/RUNNING, or accumulate after a stopped loop can no longer consume them. This contradicts the documented lifecycle invariant.
+**Remaining boundary:** this is a local readiness/admission gate, not the full `RegionLifecycleController`. Recovery, generation transitions, drain/checkpoint orchestration, and distributed fencing remain future work.
 
-**TODO:** make the lifecycle controller the single admission gate. Before RUNNING, during DRAINING, after STOPPED, or when FENCED, reject with an explicit reason. Do not silently retain a backlog across generations.
+### RESOLVED IN STAGE 1 — Local ingress requires an explicit ownership epoch
 
-### P1 — Missing ownership epoch can be silently replaced by the current epoch
+**Where:** `region_runtime.py:ServerMultiRegionRuntime.submit_command`, `submit_command_at`.
 
-**Where:** `region_runtime.py:ServerMultiRegionRuntime.submit_command`.
+Both ingress methods now require an explicit integer `ownership_epoch`; missing, boolean, or stale values are rejected. The current owner server ID is checked against the local Control Plane placement before queue admission.
 
-When the caller omits `ownership_epoch`, the method uses the current placement epoch. This is convenient for local calls but defeats stale-sender detection at a remote ingress boundary. The Control Plane check also validates the owner ID and ownership epoch only; it does not validate Coordinator epoch or a lease/fencing token.
-
-**Risk:** an old producer that does not carry its observed authority generation can be treated as current. Local metadata comparison cannot stop a partitioned former owner from committing to an independent store.
-
-**TODO:** distinguish trusted in-process calls from network-originated commands. Network ingress must attach the server-validated authority generation. Every authoritative commit must be fenced by the selected lease/consensus mechanism. Keep the current method explicitly local until that exists.
+**Remaining boundary:** this is a local metadata comparison, not distributed fencing. It does not validate Coordinator epoch, lease ownership, or authority at commit time. A Network Gateway must attach the server-validated epoch; callers must not derive it from client data.
 
 ### P1 — Command envelopes are only shallowly immutable
 
@@ -182,11 +177,11 @@ References:
 
 ## 5. Recommended order of future work
 
-1. **Close the authority boundary:** trusted ingress identity, required ownership epoch, lifecycle admission gate, explicit rejection reasons.
-2. **Define command semantics:** immutable payload, duplicate command ID policy, handler mutation/commit boundary.
+1. [x] **Close local command admission:** readiness gate, explicit ownership epoch, one validation path, and protection against direct hosted-Scheduler ingress.
+2. **Current stage — define command semantics:** immutable payload, duplicate command ID policy, handler mutation/commit boundary.
 3. **Complete Region lifecycle orchestration:** ownership validation -> recovery plan -> system initialization -> READY -> RUNNING; independent failure supervision per Region.
 4. **Define event failure policy and DRR cost invariants.**
-5. **Define application hosting:** FastAPI lifespan, world/Region configuration, clean shutdown.
+5. **Define authenticated Network Gateway and application hosting:** trusted source identity, FastAPI lifespan, world/Region configuration, clean shutdown.
 6. **Only then connect domain systems and gameplay persistence providers.**
 7. **Later:** multi-server leases/consensus, fencing, ownership transfer, replication, and remote Workers.
 

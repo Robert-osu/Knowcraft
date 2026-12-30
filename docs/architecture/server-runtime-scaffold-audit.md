@@ -75,7 +75,7 @@ The handler runs on the authoritative Scheduler thread. If it mutates state and 
 
 **Where:** `region_runtime.py:ServerMultiRegionRuntime.start`, `_run_region`.
 
-The host starts one thread per local Region directly. It does not perform ownership validation, recovery, system initialization readiness, or READY -> RUNNING transitions. A Region thread can fail immediately after `start()` returns; the host only records an error string. If thread creation fails partway through, `_started` has already been set and the host cannot retry with the same instance.
+The host still starts one thread per local Region directly and does not use the formal `RegionLifecycleController`. It now performs one initial Scheduler tick before opening local command admission, and reports local starting/running/stopped/failed status. It still does not perform ownership recovery, generation-aware READY -> RUNNING transitions, checkpoint drain, or supervised restart. If thread creation fails partway through, the instance is not reusable; startup is explicitly one-shot.
 
 **Risk:** host startup success is not equivalent to Region readiness; partial startup is difficult to reason about.
 
@@ -185,7 +185,7 @@ References:
 6. **Only then connect domain systems and gameplay persistence providers.**
 7. **Later:** multi-server leases/consensus, fencing, ownership transfer, replication, and remote Workers.
 
-This order closes correctness gaps before adding more distributed infrastructure.
+This order closes correctness gaps before adding more distributed infrastructure. Local rejection currently returns `False`; structured rejection reasons are a diagnostics/API improvement, not a claim of the current implementation.
 
 ## 6. Scope intentionally not implemented
 

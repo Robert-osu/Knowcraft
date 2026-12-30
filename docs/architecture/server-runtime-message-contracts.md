@@ -51,7 +51,7 @@ CommandEnvelope
 
 - `protocol_version`: version of the command contract.
 - `world_id`: target world; initially the single configured world.
-- `command_id`: stable unique idempotency key within the actor/source scope. A client may provide an opaque request id, but the server validates its format and binds it to the authenticated actor. Internal producers generate IDs server-side.
+- `command_id`: opaque stable request ID reused unchanged for every retry of the same logical request. A client may provide it; the authenticated gateway binds it to the resolved actor. Internal producers generate it server-side. It is not an ordering sequence.
 - `command_type`: stable domain operation name, not a free-form natural-language instruction.
 - `payload`: operation-specific data only. It contains requested parameters, never trusted identity or authority claims.
 - `actor_id`: server-resolved identity on whose behalf the action is requested. For a bot/internal operation, this may identify the bot or system actor according to authorization rules.
@@ -60,25 +60,32 @@ CommandEnvelope
 - `received_at`: server-generated observation time. It must not be used as the simulation clock or trusted client ordering.
 - `client_sequence`: reserved optional field. Strict sequencing semantics are not decided in Stage 2.
 
-Client wire input is not itself a trusted CommandEnvelope. Network Gateway authenticates the session, resolves actor/source identity, validates the operation and constructs the internal envelope. Client-supplied actor_id/source_id fields are ignored or rejected.
+Client wire input is not itself a trusted CommandEnvelope. Network Gateway authenticates the session, resolves actor/source identity, validates the operation and constructs the internal envelope. Client-supplied actor_id/source_id fields are ignored or rejected. The deduplication key is exactly `(world_id, source_id, command_id)`. `source_id` is server-assigned and represents the fairness principal; `actor_id` is included in the semantic fingerprint so reuse of an ID for another actor is a conflict. The same key with the same fingerprint is a duplicate delivery; the same key with a different fingerprint is rejected as an identity conflict. Fingerprints cover protocol version, world, actor, command type, and canonical payload digest.
 
 ## 4. Command admission and execution lifecycle
 
 Logical states:
 
-1. **Received** — gateway or trusted internal producer has received an intent.
-2. **Rejected at ingress** — malformed, unauthorized, wrong-world, or over capacity. It will not execute.
-3. **Queued** — accepted into a bounded source queue. This confirms admission only, not execution.
-4. **Executing** — selected by the scheduler and domain handler invoked.
-5. **Succeeded** — domain transition completed successfully.
-6. **Rejected at execution** — command was well-formed but current world rules disallowed it.
-7. **Failed** — handler/runtime error prevented normal completion; this is not the same as a domain rejection.
+1. **Received** — trusted ingress has validated the envelope and resolved source identity.
+2. **Queued** — accepted into the bounded source queue; admission is not execution success.
+3. **Executing** — selected by the Scheduler; the command transaction is open.
+4. **Completed** — the command's authoritative state transition and its in-process events committed successfully.
+5. **Rejected** — the request is invalid or current domain rules disallow it; no state mutation is committed.
+6. **Failed** — execution failed; the transaction is rolled back, or an explicitly declared compensating outcome is recorded.
 
-The caller must not interpret **Queued** as success. The final outcome is associated with the original command_id. Durable retention and retry behavior are Stage 3 (persistence) decisions.
+Ingress rejection (malformed, unauthorized, wrong-world, stale authority, or capacity) is a terminal rejection before queueing. A duplicate with the same identity and fingerprint returns the existing lifecycle/result and is never enqueued a second time. A duplicate identity with a different fingerprint is an identity conflict. Durable receipts must preserve this behavior across process restarts; until that repository is connected, in-memory behavior cannot claim crash-safe idempotency.
 
 The scheduler executes commands serially in its authoritative context. Handlers must not spawn detached work that later mutates world state. Long-running activities are represented as durable task/system state advanced over multiple ticks, not as a handler that blocks the scheduler.
 
-## 5. Source queues and ordering
+## 5. Command identity, payload immutability, and handler transaction
+
+- The internal payload is a detached immutable JSON value: mappings become read-only mappings, arrays become tuples, and only null, booleans, strings, integers, finite floats, string-keyed mappings, and arrays are accepted.
+- Canonical JSON (sorted mapping keys, compact separators, UTF-8, finite numbers only) produces `payload_digest`; the command fingerprint includes protocol version, world, actor, command type, and that digest.
+- Handler execution uses one command transaction. All authoritative mutations and events are staged; the scheduler publishes them together only after the handler succeeds. An exception discards the staged state and events. A handler may not perform external side effects or mutate world state through captured references; such effects must be represented as post-commit/outbox work.
+- A command is **Completed** only after the transaction commit. Returning normally without a committed transaction is not success.
+- This transaction contract is the target invariant. The current ResourceRegistry has atomic replacement for one resource update, but it does not yet provide a transaction spanning all mutations made by a command handler.
+
+## 6. Source queues and ordering
 
 - Each trusted scheduling source has its own bounded FIFO queue.
 - FIFO order is guaranteed within a source queue at admission order.
@@ -89,7 +96,7 @@ The scheduler executes commands serially in its authoritative context. Handlers 
 - Rejected-on-capacity commands receive an explicit overload result. They are not silently kept in an unbounded buffer.
 - The precise DRR quantum, cost model, service guarantees, and priority classes remain deferred. The current implementation is a preliminary adaptation, not yet certified as a production DRR scheduler.
 
-## 6. Minimum event envelope
+## 7. Minimum event envelope
 
 Logical shape:
 
@@ -121,9 +128,9 @@ DomainEvent
 - `causation_id`: command_id or event_id that directly caused this event, when applicable.
 - `correlation_id`: trace grouping inherited from the initiating command when applicable.
 
-A global durable world_sequence is intentionally not required in the minimum in-process contract. Its need and allocation semantics are decided with the persistence model.
+Event identity is an opaque unique `event_id`. Ordering is guaranteed only within one ownership unit by `(ownership_unit_id, tick, ordinal)`; no total order across independent Regions is promised. `tick` and `ordinal` are assigned by the authoritative Region Scheduler. Consumers deduplicate by `event_id`. A global durable world_sequence is intentionally not required.
 
-## 7. Event dispatch rules
+## 8. Event dispatch rules
 
 - Domain events are produced as part of scheduler-controlled state transitions.
 - External network callbacks do not publish domain facts directly. They submit commands; the scheduler emits events after validating and applying the transition.
@@ -132,9 +139,9 @@ A global durable world_sequence is intentionally not required in the minimum in-
 - Subscriber registration belongs to runtime setup/control plane, not arbitrary concurrent mutation during a tick.
 - Subscribers execute in scheduler-controlled context. Subscriber failure policy (continue, retry, quarantine, stop) remains open and must be specified before critical consumers are migrated.
 - An event consumer that wants a new domain action schedules a command for a later command phase; it does not invoke another command handler directly.
-- In-process delivery guarantees are not yet crash-durable. Durable Outbox/Inbox and deduplication are Stage 3.
+- In-process delivery guarantees are not yet crash-durable. Durable Outbox/Inbox and cross-process deduplication are later persistence work (Stage 5), after the Stage 2 transaction contract is implemented.
 
-## 8. System interaction contract
+## 9. System interaction contract
 
 A domain system may:
 - read authoritative world state during its scheduled execution;
@@ -152,7 +159,7 @@ A domain system may not:
 
 For direct synchronous queries, a later read-only query interface may be defined. It must not expose mutable world objects and must not become an alternate write path.
 
-## 9. Minimal interaction examples
+## 10. Minimal interaction examples
 
 ### Player asks to mine a resource
 
@@ -180,7 +187,7 @@ For direct synchronous queries, a later read-only query interface may be defined
 3. A subscribed task/coordination system updates derived state or queues a new command.
 4. Any new world-changing action is executed in a subsequent command phase.
 
-## 10. Current implementation mapping and gaps
+## 11. Current implementation mapping and gaps
 
 Existing `app/game_runtime/contracts.py`:
 - has `world_id`, `command_id`, `actor_id`, `command_type`, `payload`, `protocol_version`;
@@ -203,19 +210,28 @@ Existing `app/game_runtime/scheduler.py`:
 
 These are findings from static source inspection, not runtime test results.
 
-## 11. Stage 2 decisions still open
+## 12. Stage 2 decisions and remaining work
 
-Only the following need further study before finalizing implementation details:
+Decisions now fixed:
 
-1. Whether command IDs are client-generated opaque IDs or server-generated IDs for each transport request, and the exact uniqueness scope.
-2. Whether client command ordering requires a per-session sequence number or can rely on transport order plus command IDs.
-3. Which internal producers receive independent fairness sources and what their authorization principal is.
-4. Event subscriber failure policy and whether some event classes require retry/dead-letter handling.
-5. Whether system-to-system coordination should use events only or allow a narrow typed read-only query interface.
-6. Tick phase boundaries: admission cutoff, event dispatch timing, command execution, system updates, replication snapshot.
-7. Which commands are immediate state transitions and which create long-running durable tasks.
+1. Command identity is `(world_id, trusted source_id, command_id)`; the semantic fingerprint detects changed content under a reused ID.
+2. `command_id` is an opaque retry-stable identifier, not a sequence number. FIFO within a source remains admission order; no cross-source total order is promised.
+3. Command lifecycle states are `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`.
+4. Payloads are immutable detached JSON values with a canonical digest.
+5. Handler atomicity is all-or-nothing across staged state changes and emitted events. External effects occur only after commit through an outbox boundary.
+6. Event identity is `event_id`; order is `(ownership_unit_id, tick, ordinal)` within one Region. There is no global total order; consumers deduplicate by event_id.
 
-## 12. Reference basis
+Still to implement or decide:
+
+1. Scheduler receipt ledger and duplicate/conflict handling, including in-flight duplicate behavior and bounded retention.
+2. A cross-resource command transaction integrated with handler mutation APIs. Current ResourceRegistry updates are atomic per resource only.
+3. Durable receipt storage and transactionally coupled receipts/outbox. Do this only after the in-memory transaction boundary is stable; no concrete provider is selected here.
+4. Exact event ID allocation/replay behavior and integration with the Region's tick/ordinal source.
+5. Event subscriber failure policy and whether critical event classes require retry/dead-letter handling.
+6. Which internal producers receive independent fairness sources and their authorization principal.
+7. Which commands are immediate transitions and which create long-running durable tasks.
+
+## 13. Reference basis
 
 - Nakama authoritative multiplayer documentation: https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/
 - Nakama MatchHandler source (queue ownership, serialized callbacks, bounded queues, input queue overflow): https://github.com/heroiclabs/nakama/blob/master/server/match_handler.go

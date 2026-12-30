@@ -41,6 +41,7 @@ class _RegionEntry:
     ready: bool = False
     state: str = "created"
     admission_token: object = field(default_factory=object)
+    admission_lock: Lock = field(default_factory=Lock)
 
 class ServerMultiRegionRuntime:
     """Hosts independent Region schedulers and restores durable local placement."""
@@ -152,20 +153,27 @@ class ServerMultiRegionRuntime:
             return False
         with self._lock:
             entry = self._regions.get(region_id)
-            if (
-                self._destroyed or not self._started or entry is None
-                or not entry.ready or entry.state != "running"
-                or not entry.scheduler.command_admission_open
-                or entry.stop.is_set() or entry.thread is None
-                or not entry.thread.is_alive()
-            ):
+            if entry is None:
                 return False
-            if not self._control_plane.validate_ownership(
-                region_id, server_id=self.local_server_id,
-                ownership_epoch=ownership_epoch,
-            ):
-                return False
-            # Keep the runtime lock through queue admission so stop() cannot race this check.
+            admission_lock = entry.admission_lock
+        # Serialize admission only within this Region. Database latency for one
+        # Region cannot hold the host-wide lock or stall unrelated Regions.
+        with admission_lock:
+            with self._lock:
+                if (
+                    self._destroyed or not self._started
+                    or self._regions.get(region_id) is not entry
+                    or not entry.ready or entry.state != "running"
+                    or not entry.scheduler.command_admission_open
+                    or entry.stop.is_set() or entry.thread is None
+                    or not entry.thread.is_alive()
+                ):
+                    return False
+                if not self._control_plane.validate_ownership(
+                    region_id, server_id=self.local_server_id,
+                    ownership_epoch=ownership_epoch,
+                ):
+                    return False
             return entry.scheduler.submit_command(
                 command, source_id=source_id,
                 _admission_token=entry.admission_token,
@@ -297,6 +305,10 @@ class ServerMultiRegionRuntime:
                 if entry.state != "failed":
                     entry.state = "stopping"
                 entry.stop.set()
+        # Drain in-flight admissions before joining Region threads.
+        for entry in entries:
+            with entry.admission_lock:
+                pass
         for entry in entries:
             thread = entry.thread
             if thread is current_thread():

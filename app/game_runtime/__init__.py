@@ -3,7 +3,7 @@
 ROLE: expose runtime building blocks without starting a world or Region.
 FLOW: application host constructs the canonical Region Runtime -> Region Runtime
 owns Scheduler instances -> Scheduler owns system/resource execution; metadata,
-activity, and recovery contracts remain explicit interfaces.
+activity, command, and recovery contracts remain explicit interfaces.
 LEVELS: L1 server runtime architecture -> L2 public package boundary -> L3 exports.
 NEXT: Stage 4 — keep the public API aligned with the canonical multi-Region host
 while application lifespan integration is introduced.
@@ -12,6 +12,12 @@ single-Scheduler host exported only while compatibility callers require it.
 """
 
 from .activity import ServerWorldActivityManager
+from .contracts import (
+    COMMAND_STATUS_TRANSITIONS,
+    CommandEnvelope,
+    CommandIdentity,
+    CommandStatus,
+)
 from .runtime import ServerWorldRuntime
 from .control_plane import (
     ChunkCoordinate,
@@ -57,6 +63,10 @@ from .system_registry import (
 
 __all__ = [
     "ServerWorldActivityManager",
+    "COMMAND_STATUS_TRANSITIONS",
+    "CommandEnvelope",
+    "CommandIdentity",
+    "CommandStatus",
     "ServerWorldRuntime",
     "ChunkCoordinate",
     "RegionDefinition",

@@ -272,6 +272,89 @@ This establishes a deliberate two-stage handoff between consensus authority and 
 
 **Next contract:** define the fencing and ownership-transfer protocol as a deterministic state machine, including durable states, linearization points, retry rules, and crash/partition cases for the old Owner, new Owner, Control Plane, and gameplay database.
 
+## 10.3 Ownership handoff and database-side fencing protocol
+
+**Status: protocol specified as the required architecture; no implementation or provider is implied.**
+
+### Safety invariants
+
+For each `(world_id, ownership_unit_id)`:
+
+1. The gameplay database has one durable fencing record containing at least the installed `owner_id`, monotonically increasing `ownership_epoch`, and the handoff/transition identity that installed it.
+2. Every authoritative commit is authorized by a trusted Owner capability bound to that world, ownership unit, Owner identity, and epoch. The caller cannot choose an arbitrary Owner identity or epoch.
+3. The commit transaction serializes its fence check with all other commits and with fence installation for the same ownership unit. It holds the required row lock or equivalent serialization primitive until commit/rollback.
+4. Fence installation and gameplay commits have one database-defined order. A commit using epoch E either completes before installation of E+1, or is rejected after E+1 is installed. A transaction that began earlier but reaches the fence after installation must be rejected.
+5. The new Owner receives a write capability only after the Control Plane has durably recorded the handoff as ACTIVE, and only after the gameplay database has acknowledged installation of the new epoch.
+6. Epochs never decrease or get reused. Once E+1 is installed, the system must never restore E, even if the target Owner fails.
+7. If the Control Plane or gameplay database cannot establish the current handoff/fence state, authoritative writes fail closed. Availability may pause; overlapping writers are never an acceptable recovery strategy.
+
+### Control Plane state machine
+
+The Control Plane maintains a durable handoff record per ownership unit:
+
+| State | Meaning | Who may commit |
+|---|---|---|
+| `ACTIVE(E, A)` | Owner A is active at epoch E; no handoff is in progress. | A with E |
+| `PREPARING(E, A → B, E+1, T)` | A handoff intent T is committed by consensus; B is the candidate. The database fence has not yet been confirmed. | A with E only |
+| `FENCING(E, A → B, E+1, T)` | The Control Plane is installing or reconciling the new database fence. | A with E until the database linearization point; B is not yet activated |
+| `ACTIVE(E+1, B)` | The database confirms E+1 for B and the Control Plane has durably finalized T. | B with E+1 only |
+
+`T` is a stable unique transition ID. The target epoch is allocated by the consensus-backed Control Plane and is strictly greater than the last committed epoch. Retries reuse T and the same target epoch; they do not allocate a competing epoch for the same in-flight handoff.
+
+### Handoff protocol and linearization points
+
+1. **Prepare (Control Plane):** through a linearizable consensus write, persist T, current owner A/E, candidate B, and target epoch E+1. The state becomes PREPARING. This does not grant B write authority and does not itself fence A.
+2. **Begin fencing (Control Plane):** persist FENCING for T. The Control Plane must not issue B an active Owner capability.
+3. **Install fence (gameplay database):** execute an idempotent conditional transaction against the ownership-fence row for this ownership unit. It must require the expected prior epoch E and install exactly (B, E+1, T). Repeating the same T and target is success; a conflicting transition or unexpected epoch is not silently overwritten.
+4. **Database linearization point:** the successful commit of the fence-row update is the exact point after which all commits carrying A/E are rejected. The fence update must serialize against gameplay commits by locking the same fence row (or an equivalent database primitive) and retaining serialization until transaction completion.
+5. **Finalize (Control Plane):** only after a durable database acknowledgement or authoritative read-back confirming (B, E+1, T), commit ACTIVE(E+1, B) through consensus.
+6. **Activate (Owner capability):** only after ACTIVE is durable may the Control Plane issue or renew a capability for B/E+1. The gameplay commit boundary validates this trusted capability and the installed fence on every write.
+7. **Recover state:** B loads/reconciles authoritative state from the gameplay database after the fence is installed and before serving work. A pre-fence snapshot or Worker result is not accepted as current without version validation.
+
+The database fence installation is the ownership-write cutover point. The Control Plane ACTIVE transition is the point at which B may begin sending authorized commits. Between those points, neither A nor B can successfully write: A is fenced by the database and B has not received an active capability. This intentional pause is safe.
+
+### Database serialization requirement
+
+A plain application-side read of `ownership_epoch` is not fencing. The gameplay commit and fence-install paths must contend on the same durable serialization point.
+
+For a relational implementation, a viable pattern is to lock the ownership-fence row inside each authoritative commit transaction, verify Owner identity/epoch, write gameplay state, receipt, domain events and outbox, then release the lock only at transaction completion. Fence installation takes the same lock and conditionally updates the row. The exact SQL and isolation behavior must be validated for the selected provider; equivalent serializable/conditional-write mechanisms are acceptable only if they prove the same ordering.
+
+The database's high-availability configuration is part of this safety contract: an acknowledged fence installation must not disappear after failover. A provider/replication mode that can promote a replica missing an acknowledged epoch update is unsafe unless it fails closed until the authoritative fence is recovered. The Control Plane lease is not a substitute for this database durability requirement.
+
+### Failure, retry, and partition rules
+
+| Failure point | Required safe behavior |
+|---|---|
+| Old Owner A fails before PREPARING | Control Plane may select B and start the normal protocol. |
+| A fails after PREPARING but before database fence installation | A/E remains the only database-authorized epoch. Retry the same T or cancel before installation; B must not write. |
+| A continues running or is partitioned during PREPARING/FENCING | It may commit only while the database still has A/E installed. Fence installation serializes behind any in-flight commit. After installation, all A/E commits fail regardless of process, lease, or network state. |
+| B fails before fence installation | The Control Plane may cancel T while the database still has A/E. A remains the only possible writer. |
+| B fails after fence installation but before ACTIVE | Do not roll back to A/E. Keep writes paused; recover B or perform a new forward handoff from E+1 to a newer epoch and another candidate. |
+| Database request times out with unknown outcome | Do not assume failure and do not activate B. Read the fence row by T/epoch or retry the same idempotent installation; reconcile the durable result first. |
+| Database is unavailable before installation | No new Owner activation. A may continue only if the database is available to validate and commit A/E; otherwise writes pause. |
+| Database becomes unavailable after installation | B cannot activate until the installed fence is durably confirmed and the Control Plane finalizes the transition. |
+| Control Plane fails before PREPARING is committed | No handoff exists; the last ACTIVE state remains authoritative. |
+| Control Plane fails after PREPARING/FENCING | Recover the durable Raft state and reconcile the database fence. Never infer installation from a timeout or local memory. |
+| Control Plane fails after database installation but before ACTIVE | A remains fenced; B remains inactive. Recovery observes (B, E+1, T), commits ACTIVE, then issues B's capability. |
+| ACTIVE response/capability delivery is lost | B retries capability acquisition idempotently. The Control Plane does not allocate another epoch merely because an acknowledgement was lost. |
+| Old Owner or stale Control Plane leader recovers | Its old capability/epoch is rejected by the database. A stale leader cannot commit a newer Control Plane transition without consensus. |
+| Network partition separates A from Control Plane but not from database | A can commit only until the database fence linearizes. A lease expiry alone does not fence it; the database epoch does. |
+| Database failover occurs | The promoted database must retain every acknowledged fence epoch. If that cannot be established, it must reject authoritative commits until reconciliation. |
+
+### Abort and retry semantics
+
+- Before database fence installation, T may be cancelled by a new linearizable Control Plane decision; A/E remains installed and B never becomes active.
+- After database fence installation, T cannot be rolled back. Recovery must move forward from the installed epoch. If B is unavailable, install a strictly newer epoch for a replacement candidate.
+- Never decrement an epoch, reuse a transition ID for different parameters, or infer a successful install from a client timeout.
+- All install and finalize operations are idempotent under T. Conflicting owner/epoch/transition tuples are hard errors requiring reconciliation.
+- A recovered old process must reacquire current authority; persisted local state or an unexpired local timer is not proof of ownership.
+
+### Scope and open implementation decisions
+
+This protocol assumes the gameplay database stores the authoritative state needed for B to recover the ownership unit after cutover. State transfer from a pre-fence snapshot, if later required for performance, must be versioned and reconciled against the durable database before B is activated.
+
+Still open: exact ownership-unit granularity; database schema and SQL/transaction implementation; trusted capability representation and verification boundary; Control Plane Raft implementation; database replication/failover mode; timeout/retry budgets; operational observability and administrative recovery. These choices must preserve the invariants above and must not weaken the two linearization points.
+
 ## 11. Runtime hierarchy
 
 Logical overview:

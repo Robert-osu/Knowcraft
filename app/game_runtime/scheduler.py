@@ -438,9 +438,9 @@ class ServerSimulationScheduler:
                 # lifecycle callbacks are deferred to the following tick.
                 event_count = len(self._events)
                 # The stepping guard is active before lifecycle callbacks run.
-                self._system_registry.start()
                 ordered_systems = self._system_registry.ordered_systems()
                 self._resource_registry.seal(ordered_systems)
+                self._system_registry.start()
                 # Deliver only events that were already queued at tick start.
                 for _ in range(event_count):
                     event = self._events.popleft()

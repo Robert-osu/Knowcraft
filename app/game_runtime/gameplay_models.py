@@ -41,6 +41,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -158,6 +159,12 @@ class CommandReceiptRecord(GameplayBase):
 class DomainEventRecordModel(GameplayBase):
     __tablename__ = "gameplay_domain_events"
     __table_args__ = (
+        CheckConstraint("event_index >= 0", name="ck_gameplay_event_index_nonnegative"),
+        UniqueConstraint(
+            "world_id", "ownership_unit_id", "aggregate_id",
+            "aggregate_version", "event_index",
+            name="uq_gameplay_event_aggregate_sequence",
+        ),
         Index(
             "ix_gameplay_events_unit_occurred",
             "world_id", "ownership_unit_id", "occurred_at",
@@ -169,7 +176,7 @@ class DomainEventRecordModel(GameplayBase):
     ownership_unit_id: Mapped[str] = mapped_column(String(160), nullable=False)
     aggregate_id: Mapped[str] = mapped_column(String(160), nullable=False)
     aggregate_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    event_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    event_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     event_type: Mapped[str] = mapped_column(String(160), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

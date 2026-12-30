@@ -139,6 +139,7 @@ class ServerSimulationScheduler:
         self._command_sources: dict[str, _CommandSourceQueue] = {}
         self._active_command_sources: deque[str] = deque()
         self._command_lock = Lock()
+        self._command_admission_token: object | None = None
         self._pending_command_count = 0
         self._command_results: deque[CommandResult] = deque(maxlen=200)
         self._last_tick: float | None = None

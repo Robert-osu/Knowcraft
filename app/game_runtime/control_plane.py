@@ -183,7 +183,7 @@ class WorldControlPlane:
         }
 
     # Persist a complete replacement snapshot before publishing it in memory.
-    # TODO: use a consensus-backed metadata service for multi-server ownership.
+    # TODO (scale-out): replace local metadata coordination with a ready-made consensus-backed service when multiple servers share ownership.
     def _persist(
         self, *, servers: dict[str, ServerNode] | None = None,
         regions: dict[str, RegionPlacement] | None = None,
@@ -274,8 +274,7 @@ class WorldControlPlane:
             region_id = self._chunk_owners.get(coordinate)
             return None if region_id is None else self._regions[region_id]
 
-    # TODO: this local metadata comparison is not distributed fencing; future commits
-    # must validate the current owner AND Coordinator authority epochs.
+    # TODO (scale-out): this local metadata comparison is not distributed fencing; distributed commit and assignment boundaries must validate the current Owner and Coordinator epochs independently.
     def validate_ownership(
         self, region_id: str, *, server_id: str, ownership_epoch: int
     ) -> bool:

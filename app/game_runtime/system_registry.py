@@ -226,10 +226,19 @@ class SystemRegistry:
             ) from exc
 
     def start(self) -> None:
-        if self._started:
-            return
         if self._shutdown:
             raise SystemRegistryError("system registry has been shut down")
+        if self._started:
+            failed = [
+                system_id for system_id, state in self._states.items()
+                if state != SystemLifecycle.RUNNING
+            ]
+            if failed:
+                raise SystemRegistryError(
+                    "system registry is not healthy; non-running systems: "
+                    + ", ".join(sorted(failed))
+                )
+            return
         self.initialize()
         for system_id in self._initialized:
             self._states[system_id] = SystemLifecycle.RUNNING

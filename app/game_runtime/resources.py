@@ -28,6 +28,7 @@ class SystemResourceAccess:
         can_write: bool,
         owner_system_id: str,
         system_id: str,
+        access_token: object,
         read_value: Callable[[str], Any],
         update_value: Callable[[str, Callable[[Any], Any]], Any],
         assert_active: Callable[[str, object], None],
@@ -37,7 +38,7 @@ class SystemResourceAccess:
         self._can_write = can_write
         self._owner_system_id = owner_system_id
         self._system_id = system_id
-        self._access_token = object()
+        self._access_token = access_token
         self._read_value = read_value
         self._update_value = update_value
         self._assert_active = assert_active
@@ -57,7 +58,7 @@ class SystemResourceAccess:
             )
         if not callable(updater):
             raise TypeError("resource updater must be callable")
-        self._assert_active(self._system_id)
+        self._assert_active(self._system_id, self._access_token)
         return self._update_value(self._resource_id, updater)
 
 
@@ -127,6 +128,7 @@ class ResourceRegistry:
         read_value: Callable[[str], Any],
         update_value: Callable[[str, Callable[[Any], Any]], Any],
         assert_active: Callable[[str, object], None],
+        access_token: object,
     ) -> dict[str, SystemResourceAccess]:
         if not self._sealed:
             raise ResourceRegistryError("resource registry must be sealed before access")
@@ -142,6 +144,7 @@ class ResourceRegistry:
                 can_write=resource_id in writable,
                 owner_system_id=descriptor.owner_system_id,
                 system_id=system.system_id,
+                access_token=access_token,
                 read_value=read_value,
                 update_value=update_value,
                 assert_active=assert_active,

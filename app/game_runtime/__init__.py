@@ -52,7 +52,7 @@ from .gameplay_persistence import (
     TaskAssignmentRecord,
     TaskAssignmentRepository,
 )
-from .ownership_protocol import (
+from .etcd_control_plane import (\n    EtcdControlPlaneError,\n    EtcdV3ControlPlaneClient,\n    RegionAlreadyOwned,\n)\nfrom .ownership_protocol import (
     ConsensusControlPlaneClient,
     OwnershipState,
     RegionOwnershipController,
@@ -106,7 +106,7 @@ __all__ = [
     "SQLAlchemyWorldControlPlaneRepository",
     "WorldControlPlaneRecord",
     "CheckpointRepository",
-    "ConsensusControlPlaneClient",
+    "ConsensusControlPlaneClient",\n    "EtcdControlPlaneError",\n    "EtcdV3ControlPlaneClient",\n    "RegionAlreadyOwned",
     "OwnershipState",
     "RegionOwnershipController",
     "RegionOwnershipGrant",

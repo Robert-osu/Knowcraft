@@ -133,6 +133,10 @@ class SystemRegistry:
         indegree = {system_id: 0 for system_id in self._descriptors}
 
         def add_edge(source: str, target: str, owner: str, relation: str) -> None:
+            if source not in self._descriptors:
+                raise SystemRegistryError(
+                    f"system {owner} references missing system {source} via {relation}"
+                )
             if target not in self._descriptors:
                 raise SystemRegistryError(
                     f"system {owner} references missing system {target} via {relation}"

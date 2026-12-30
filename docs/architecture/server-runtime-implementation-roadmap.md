@@ -237,6 +237,6 @@ When a task is completed, update its checkbox and the module's `NEXT` line in th
 
 ## 7. Current active target
 
-**Stage 2 — Command identity and mutation semantics.**
+**Stage 2A — Database-side fencing and ownership handoff.**
 
-Stage 1's local admission and ownership-epoch gates are implemented. Stage 2 is now the next correctness gate; later stages remain planned, not implicitly implemented by the presence of TODO comments.
+Stage 1's local admission and ownership-epoch gates are implemented. The separate Control Plane + transactional gameplay database direction is accepted, but its handoff/fencing protocol is not yet specified. Stage 2's command identity and in-memory mutation contracts are partially defined; durable receipt integration remains blocked on the Stage 2A commit/fencing protocol. Later stages remain planned, not implicitly implemented by the presence of TODO comments.

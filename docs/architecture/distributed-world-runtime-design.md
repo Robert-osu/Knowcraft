@@ -355,6 +355,93 @@ This protocol assumes the gameplay database stores the authoritative state neede
 
 Still open: exact ownership-unit granularity; database schema and SQL/transaction implementation; trusted capability representation and verification boundary; Control Plane Raft implementation; database replication/failover mode; timeout/retry budgets; operational observability and administrative recovery. These choices must preserve the invariants above and must not weaken the two linearization points.
 
+### 10.4 Mandatory Stage 2A safety gates
+
+**Status: mandatory acceptance criteria; none is considered implemented merely because it is documented.**
+
+Stage 2A cannot pass architecture review or enter production implementation until all four gates below have a concrete design, provider-specific evidence, and an observable verification plan.
+
+#### Gate A — Trusted commit boundary
+
+The system must distinguish three separate questions:
+
+1. **Who is the caller?** The commit path must authenticate the calling Owner process/service.
+2. **What authority was granted?** The caller must present a Control Plane-issued capability scoped to one world, ownership unit, Owner identity, and ownership epoch.
+3. **Is that authority still current?** The gameplay database must independently compare the capability's Owner/epoch with the installed fence inside the same transaction that writes authoritative state.
+
+The default architecture is a **trusted commit gateway** (or an equivalently restricted database procedure boundary):
+
+- Owner processes and Workers do not receive general write privileges on authoritative gameplay tables.
+- Only the commit gateway's dedicated database principal may perform authoritative mutations. Table privileges must prevent Owner/Worker credentials from bypassing the gateway with direct SQL.
+- The gateway authenticates the Owner process and validates a Control Plane-signed capability. The capability is not a caller-supplied `owner_id`/epoch pair; it is a verifiable grant with at least `world_id`, `ownership_unit_id`, `owner_id`, `ownership_epoch`, issuer/key identity, and intended audience/purpose.
+- The gateway obtains the authority identity and epoch from the validated capability, not from untrusted command payload fields. It binds them to the transaction and passes them through a restricted commit interface.
+- The database still checks the installed `owner_id` and `ownership_epoch` under the fence serialization rule. A valid signature does not override a newer database fence.
+- Capability issuance is allowed only after the Control Plane has durably committed `ACTIVE`. Capability renewal must use a linearizable Control Plane decision; a stale local cache or Watch notification is not proof of current authority.
+- Capability expiry may bound exposure and aid operations, but expiry/lease timeout is not the fencing mechanism. The database epoch remains the final stale-writer barrier.
+- Key rotation, issuer trust, audience binding, replay scope, revocation/compromise response, and gateway failover identity must be specified before production use.
+
+The commit gateway is part of the trusted computing base. Its credentials, deployment, network access, and code path must be protected accordingly. If direct database clients are retained for any reason, their privileges must be limited so they cannot mutate authoritative state or fence records outside the approved protocol. Administrative break-glass access must be separately authenticated, audited, and unavailable to normal runtime identities.
+
+**Required evidence:** a permission matrix and a bypass analysis show that a stale Owner, Coordinator, Worker, client, or compromised ordinary runtime credential cannot write authoritative tables or alter fence rows; a capability for epoch E cannot commit after E+1 is installed.
+
+#### Gate B — Database HA fencing and durable promotion
+
+The database HA contract must preserve the fence as a monotonic safety record across primary failure and network partition:
+
+- At most one database primary may accept authoritative writes at a time. Promotion must fence or otherwise make the former primary incapable of accepting writes before the new primary is exposed.
+- Acknowledged fence installation must survive every permitted failover. Promotion of a replica that may be missing an acknowledged fencing transaction is forbidden.
+- If the HA system cannot prove that the promoted primary contains the latest acknowledged fence state, authoritative writes remain disabled until reconciliation against the authoritative durable history completes.
+- The failure model must explicitly cover loss of quorum, asynchronous replication lag, split-brain, stale routing/DNS, connection pools pinned to the former primary, and operator-initiated promotion.
+- Control Plane quorum and gameplay database quorum are separate dependencies. Success in one does not imply safety in the other.
+
+**Required evidence:** provider-specific replication and promotion configuration, documented durability acknowledgement semantics, and a failover test plan demonstrating that no old primary or lagging replica can accept authoritative commits.
+
+#### Gate C — Commit serialization and read consistency
+
+For each ownership unit, fence installation and every authoritative commit must contend on the same durable serialization point.
+
+The required commit order is:
+
+1. Begin the gameplay transaction.
+2. Acquire the ownership-fence serialization lock (or proven equivalent) for every affected ownership unit.
+3. Verify the installed Owner identity and epoch against the trusted capability.
+4. Read the authoritative state/version on which the operation depends, using a consistency/isolation mode that cannot expose a pre-fence or stale snapshot for the commit decision.
+5. Validate command identity, expected aggregate/resource versions, and domain invariants.
+6. Write authoritative state, terminal command receipt/outcome, durable domain events, and outbox records in the same transaction.
+7. Commit and release the fence serialization lock only as part of transaction completion.
+
+Fence installation acquires the same serialization point and conditionally advances the epoch. Therefore, a commit already holding the fence lock completes before installation; a transaction that acquires it after installation observes the new fence and rejects the old capability. Beginning a transaction or reading a snapshot before the fence is acquired grants no authority.
+
+The selected provider's exact isolation, lock, retry, and failover semantics must be documented. Serialization/deadlock/retry errors require retrying the **entire** transaction from a fresh snapshot, with the same command identity and idempotency rules; partial handler execution must not leak external side effects.
+
+**Required evidence:** a provider-specific proof of the ordering above, including concurrent commit-versus-fence races, transactions that began before but acquire the fence after installation, stale snapshots, serialization retries, deadlocks, and uncertain commit outcomes.
+
+#### Gate D — Multi-unit transaction semantics
+
+A command affecting more than one ownership unit must declare that scope before execution. It must not silently bypass per-unit fencing.
+
+Initial policy:
+
+- Prefer one ownership unit per authoritative transaction.
+- A multi-unit atomic transaction is allowed only when all affected units participate in one database transaction with a provider-supported atomic commit. Acquire all fence locks in a globally deterministic order (for example, sorted by stable ownership-unit ID), validate every capability/fence, and commit all state, receipts, events, and outbox records together.
+- If the units cannot share one atomic database transaction, do not simulate atomicity with sequential writes. Use an explicit cross-unit protocol (durable messages/outbox/inbox, idempotent steps, and a saga/compensation policy where domain semantics permit it).
+- Cross-Region operations must define which unit owns the decision and how the other unit accepts/rejects the message. A Coordinator does not become a cross-unit transaction authority.
+- Partial success, retry, timeout, and compensation semantics must be domain-defined. Compensation is a new authoritative operation, not rollback of an already committed unit.
+
+**Required evidence:** a documented scope rule for every cross-unit operation, deterministic lock-order policy for shared transactions, and recovery behavior for partial completion when a distributed transaction is not available.
+
+### 10.5 First design item — trusted commit boundary
+
+The first Stage 2A design task is to turn Gate A into an enforceable permission boundary before choosing a concrete provider.
+
+The current preferred shape is:
+
+`Owner process → authenticated commit gateway → restricted database principal → fenced transaction`
+
+The Control Plane signs scoped capabilities only after `ACTIVE` is durably committed. The gateway validates the capability and authenticates the process; the gameplay database independently validates the installed fence. The gateway's database principal is the only normal runtime principal allowed to mutate authoritative gameplay state. Owner identity and epoch are derived from the validated capability and cannot be overridden by command payload data.
+
+This is an architecture boundary, not an implementation claim. The exact token format, signing algorithm/key custody, gateway deployment model, database procedure strategy, and emergency administration path remain open. The next review must threat-model gateway compromise, credential theft, replay, key rotation, stale Control Plane reads, and attempts to access tables outside the gateway.
+
 ## 11. Runtime hierarchy
 
 Logical overview:

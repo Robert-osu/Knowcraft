@@ -1,7 +1,10 @@
-"""World directory and ownership metadata for one persistent world.
+"""World directory and placement metadata for one persistent world.
 
-Durable storage does not itself provide distributed consensus or fencing
-against a partitioned server. In-memory authority remains process-local.
+ROLE: map chunks to Regions and record the intended owner/Coordinator epochs.
+FLOW: restore snapshot -> register servers/Regions -> validate placement -> seal.
+TODO: replace local admission checks with a consensus/lease-backed authority
+source and enforce fencing on every authoritative commit. SQLite persistence
+is durable metadata storage, not distributed consensus.
 """
 from __future__ import annotations
 from dataclasses import dataclass

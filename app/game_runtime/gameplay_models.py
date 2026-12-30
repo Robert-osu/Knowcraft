@@ -169,6 +169,7 @@ class DomainEventRecordModel(GameplayBase):
     ownership_unit_id: Mapped[str] = mapped_column(String(160), nullable=False)
     aggregate_id: Mapped[str] = mapped_column(String(160), nullable=False)
     aggregate_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    event_index: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     event_type: Mapped[str] = mapped_column(String(160), nullable=False)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

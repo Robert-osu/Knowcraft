@@ -52,7 +52,14 @@ from .gameplay_persistence import (
     TaskAssignmentRecord,
     TaskAssignmentRepository,
 )
-from .coordinator_capability import (\n    CoordinatorAttestation,\n    CoordinatorAttestationPayload,\n    CoordinatorAttestationRejected,\n    sign_coordinator_attestation,\n    verify_coordinator_attestation,\n)\nfrom .etcd_control_plane import (
+from .coordinator_capability import (
+    CoordinatorAttestation,
+    CoordinatorAttestationPayload,
+    CoordinatorAttestationRejected,
+    sign_coordinator_attestation,
+    verify_coordinator_attestation,
+)
+from .etcd_control_plane import (
     EtcdControlPlaneError,
     EtcdV3ControlPlaneClient,
     RegionAlreadyOwned,
@@ -91,7 +98,12 @@ from .system_registry import (
 )
 
 __all__ = [
-    "CoordinatorAttestation",\n    "CoordinatorAttestationPayload",\n    "CoordinatorAttestationRejected",\n    "sign_coordinator_attestation",\n    "verify_coordinator_attestation",\n    "ServerWorldActivityManager",
+    "CoordinatorAttestation",
+    "CoordinatorAttestationPayload",
+    "CoordinatorAttestationRejected",
+    "sign_coordinator_attestation",
+    "verify_coordinator_attestation",
+    "ServerWorldActivityManager",
     "COMMAND_STATUS_TRANSITIONS",
     "CommandEnvelope",
     "CommandIdentity",

@@ -4,6 +4,7 @@ from sqlalchemy import inspect, text
 
 from . import models, knowledge_graph, dialogue_scheduler, assistant_activity  # noqa: F401 — register ORM models
 from .database import Base, SessionLocal, engine
+from .game_runtime.persistence import WorldControlPlaneRecord  # noqa: F401 — register durable runtime metadata
 from .seed import migrate_topic_identity, seed_topics
 
 

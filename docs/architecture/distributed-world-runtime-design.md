@@ -73,6 +73,10 @@ This distinction allows parallel computation without allowing two servers to mut
 
 The control plane is a logical responsibility, not necessarily a separate service/process in the first implementation.
 
+The first local implementation now exists in `app/game_runtime/control_plane.py` as `WorldControlPlane`. It maintains registered server-node identities, Region definitions, chunk-to-Region lookup, Region placement, and ownership/coordinator epoch metadata. `ServerMultiRegionRuntime` registers its local server, registers local Regions in the directory, seals placement at startup, and routes commands either by Region ID or by world chunk coordinate. A supplied stale ownership epoch is rejected before command admission.
+
+This implementation is deliberately process-local. Its epoch check is a local admission guard, not a distributed fencing guarantee: it cannot prevent a partitioned or recovered remote process from writing. Metadata is immutable after `seal()`; live reassignment, server health transitions, consensus, durable metadata, and Coordinator election are not implemented. The current multi-Region host runs only Regions assigned to its own local server identity.
+
 It maintains and coordinates:
 
 - server membership and health;
@@ -192,14 +196,15 @@ No one of these systems solves Knowcraft's combined requirements for spatial sim
 ## 12. Implementation stages
 
 1. **Architecture and contract baseline:** define identifiers, ownership units, epochs, control-plane metadata, messages, and lifecycle transitions. The baseline is recorded in this document.
-2. **Single-server multi-Region foundation:** run multiple independent Region Runtime/Scheduler instances in one process, with no distributed transport yet. The first host implementation now exists in `app/game_runtime/region_runtime.py`: it registers connected, non-overlapping chunk sets before startup, creates an independent scheduler/thread per Region, routes commands by Region ID, and exposes per-Region diagnostics. Region membership is static after startup in this stage; dynamic split/merge and ownership transfer are deliberately not implemented.
-3. **Durable ownership metadata:** persist chunk/Region mapping, assignments, epochs, command receipts, and recovery records.
-4. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and fencing.
-5. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
-6. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.
-7. **Cooperative Region execution:** remote Workers, versioned inputs/results, authority validation, and mixed spatial/subsystem scheduling.
-8. **Adaptive balancing and repartitioning:** hybrid placement, hysteresis, split/merge, and load-aware chunk movement.
-9. **Operational hardening:** network partitions, crash recovery, rolling upgrades, observability, and capacity testing.
+2. **Single-server multi-Region foundation:** implemented as a local host in `app/game_runtime/region_runtime.py`. It creates an independent scheduler/thread per Region and exposes per-Region diagnostics.
+3. **Local World Control Plane and directory:** implemented as a process-local metadata registry in `app/game_runtime/control_plane.py`. It registers server identities and connected, non-overlapping Region chunk sets; stores Region placement and initial ownership/coordinator epochs; seals metadata at runtime startup; resolves chunk-to-Region routing; and validates a supplied ownership epoch before local command admission. Placement is static after startup. This stage does not provide distributed fencing or failover.
+4. **Durable ownership metadata:** persist chunk/Region mapping, assignments, epochs, command receipts, and recovery records.
+5. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and distributed fencing.
+6. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
+7. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.
+8. **Cooperative Region execution:** remote Workers, versioned inputs/results, authority validation, and mixed spatial/subsystem scheduling.
+9. **Adaptive balancing and repartitioning:** hybrid placement, hysteresis, split/merge, and load-aware chunk movement.
+10. **Operational hardening:** network partitions, crash recovery, rolling upgrades, observability, and capacity testing.
 
 Implementation must not skip the ownership and fencing contracts in order to reach multi-server execution sooner.
 
@@ -222,4 +227,4 @@ Its initial deployment scope (one world scheduler, no distributed simulation) is
 - Exact rules for splitting/merging Regions and repartitioning chunks.
 - Whether and where a third-party orchestration product is adopted.
 
-These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host is an execution scaffold only; it does not yet provide distributed ownership, remote Workers, persistence, automatic Coordinator election, or safe live repartitioning.
+These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host and local directory are execution/metadata scaffolds only; they do not yet provide durable ownership, distributed fencing, remote Workers, persistence, automatic Coordinator election, server health management, or safe live repartitioning.

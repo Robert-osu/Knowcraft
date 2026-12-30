@@ -1,12 +1,19 @@
-"""World directory and placement metadata for one persistent world.
+"""Local world directory and startup placement metadata.
 
-ROLE: map chunks to Regions and record the intended owner/Coordinator epochs.
-FLOW: restore snapshot -> register servers/Regions -> validate placement -> seal.
-TODO: replace local admission checks with a consensus/lease-backed authority
-source and enforce fencing on every authoritative commit. SQLite persistence
-is durable metadata storage, not distributed consensus.
-LEVELS: L1 single-writer authority → L2 world directory and placement. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 6 — replace local epoch comparison with distributed authority and commit-time fencing.
+L1 — Region state has one authoritative Owner; Coordinator is a separate role.
+L2 — This Control Plane records chunk-to-Region mapping and intended
+Owner/Coordinator identities and epochs.
+L3 — WorldControlPlane validates and persists a local placement snapshot.
+L4 — Local epoch comparison is only a scaffold check, not consensus, leases,
+or commit-time fencing.
+L5 — Multi-server ownership changes require the consensus-backed protocol
+defined in distributed-world-runtime-design.md.
+
+BOUNDARY: placement metadata is not a compute-capacity scheduler. Worker/task
+assignments may move independently of Region ownership; they must not change
+Owner or ownership_epoch. Receiver-side capacity admission and cluster
+placement planning are specified in server-capacity-and-work-placement-design.md
+but are not implemented by this module.
 """
 from __future__ import annotations
 from dataclasses import dataclass

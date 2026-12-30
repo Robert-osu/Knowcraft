@@ -78,6 +78,12 @@ class CommandReceipt:
             raise ValueError("payload_version must be a positive integer")
         if not isinstance(self.status, CommandStatus):
             raise TypeError("status must be a CommandStatus")
+        if self.ownership_unit_id is not None and (
+            not isinstance(self.ownership_unit_id, str) or not self.ownership_unit_id.strip()
+        ):
+            raise ValueError("ownership_unit_id must be a non-empty string when provided")
+        if self.payload is not None and not isinstance(self.payload, Mapping):
+            raise TypeError("durable command payload must be a mapping")
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +177,10 @@ class CommandReceiptRepository(Protocol):
 
     def list_executing(
         self, world_id: str, ownership_unit_id: str, *, limit: int
+    ) -> Sequence[CommandReceipt]: ...
+
+    def list_unscoped_unresolved(
+        self, world_id: str, *, limit: int
     ) -> Sequence[CommandReceipt]: ...
 
 

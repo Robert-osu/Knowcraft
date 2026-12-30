@@ -1,0 +1,234 @@
+"""Validated, immutable registry for scheduler-owned simulation systems."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+import heapq
+import math
+from typing import Callable
+
+
+class SystemLifecycle(str, Enum):
+    REGISTERED = "REGISTERED"
+    INITIALIZING = "INITIALIZING"
+    READY = "READY"
+    RUNNING = "RUNNING"
+    STOPPING = "STOPPING"
+    STOPPED = "STOPPED"
+    FAILED = "FAILED"
+
+
+@dataclass(frozen=True, slots=True)
+class SystemDescriptor:
+    system_id: str
+    update: Callable
+    interval_seconds: float
+    priority: int = 0
+    requires: tuple[str, ...] = ()
+    before: tuple[str, ...] = ()
+    after: tuple[str, ...] = ()
+    initialize: Callable[[], None] | None = None
+    shutdown: Callable[[], None] | None = None
+
+
+class SystemRegistryError(RuntimeError):
+    """Base error for system registration, graph construction, and lifecycle."""
+
+
+class SystemInitializationError(SystemRegistryError):
+    pass
+
+
+class SystemShutdownError(SystemRegistryError):
+    pass
+
+
+class SystemRegistry:
+    """Builds a stable dependency order and owns system lifecycle transitions.
+
+    The registry is mutable only before seal(). Systems are deliberately not
+    executed in parallel; the scheduler invokes the returned order serially.
+    """
+
+    def __init__(self) -> None:
+        self._descriptors: dict[str, SystemDescriptor] = {}
+        self._states: dict[str, SystemLifecycle] = {}
+        self._ordered: tuple[SystemDescriptor, ...] | None = None
+        self._initialized: list[str] = []
+
+    @property
+    def sealed(self) -> bool:
+        return self._ordered is not None
+
+    def register(
+        self,
+        system_id: str,
+        update: Callable,
+        *,
+        interval_seconds: float,
+        priority: int = 0,
+        requires: tuple[str, ...] = (),
+        before: tuple[str, ...] = (),
+        after: tuple[str, ...] = (),
+        initialize: Callable[[], None] | None = None,
+        shutdown: Callable[[], None] | None = None,
+    ) -> None:
+        if self.sealed:
+            raise SystemRegistryError("system registry is sealed")
+        if not isinstance(system_id, str) or not system_id.strip():
+            raise ValueError("system_id is required")
+        if system_id in self._descriptors:
+            raise ValueError(f"duplicate simulation system: {system_id}")
+        if not callable(update):
+            raise TypeError("system update must be callable")
+        if not math.isfinite(interval_seconds) or interval_seconds <= 0:
+            raise ValueError("system interval must be finite and positive")
+        if isinstance(priority, bool) or not isinstance(priority, int):
+            raise ValueError("system priority must be an integer")
+        if any(not callable(callback) for callback in (initialize, shutdown) if callback is not None):
+            raise TypeError("system lifecycle callbacks must be callable")
+        normalized: dict[str, tuple[str, ...]] = {}
+        for name, values in (("requires", requires), ("before", before), ("after", after)):
+            if isinstance(values, str):
+                raise TypeError(f"{name} must be a sequence of system IDs, not a string")
+            items = tuple(values)
+            if any(not isinstance(item, str) or not item.strip() for item in items):
+                raise ValueError(f"{name} contains an invalid system ID")
+            if len(set(items)) != len(items):
+                raise ValueError(f"{name} contains duplicate system IDs")
+            if system_id in items:
+                raise ValueError(f"system {system_id} cannot depend on or order itself")
+            normalized[name] = items
+
+        self._descriptors[system_id] = SystemDescriptor(
+            system_id=system_id,
+            update=update,
+            interval_seconds=float(interval_seconds),
+            priority=priority,
+            requires=normalized["requires"],
+            before=normalized["before"],
+            after=normalized["after"],
+            initialize=initialize,
+            shutdown=shutdown,
+        )
+        self._states[system_id] = SystemLifecycle.REGISTERED
+
+    def seal(self) -> tuple[SystemDescriptor, ...]:
+        if self._ordered is not None:
+            return self._ordered
+
+        graph: dict[str, set[str]] = {system_id: set() for system_id in self._descriptors}
+        indegree = {system_id: 0 for system_id in self._descriptors}
+
+        def add_edge(source: str, target: str, owner: str, relation: str) -> None:
+            if target not in self._descriptors:
+                raise SystemRegistryError(
+                    f"system {owner} references missing system {target} via {relation}"
+                )
+            if target not in graph[source]:
+                graph[source].add(target)
+                indegree[target] += 1
+
+        for system_id, descriptor in self._descriptors.items():
+            for dependency in descriptor.requires:
+                add_edge(dependency, system_id, system_id, "requires")
+            for target in descriptor.before:
+                add_edge(system_id, target, system_id, "before")
+            for source in descriptor.after:
+                add_edge(source, system_id, system_id, "after")
+
+        ready: list[tuple[int, str]] = []
+        for system_id, degree in indegree.items():
+            if degree == 0:
+                heapq.heappush(ready, (self._descriptors[system_id].priority, system_id))
+
+        ordered_ids: list[str] = []
+        while ready:
+            _, system_id = heapq.heappop(ready)
+            ordered_ids.append(system_id)
+            for target in sorted(graph[system_id]):
+                indegree[target] -= 1
+                if indegree[target] == 0:
+                    heapq.heappush(
+                        ready, (self._descriptors[target].priority, target)
+                    )
+
+        if len(ordered_ids) != len(self._descriptors):
+            cycle_nodes = sorted(
+                system_id for system_id, degree in indegree.items() if degree > 0
+            )
+            raise SystemRegistryError(
+                "system dependency cycle detected among: " + ", ".join(cycle_nodes)
+            )
+
+        self._ordered = tuple(self._descriptors[system_id] for system_id in ordered_ids)
+        return self._ordered
+
+    def initialize(self) -> None:
+        ordered = self.seal()
+        if self._initialized:
+            return
+        try:
+            for descriptor in ordered:
+                system_id = descriptor.system_id
+                self._states[system_id] = SystemLifecycle.INITIALIZING
+                if descriptor.initialize is not None:
+                    descriptor.initialize()
+                self._states[system_id] = SystemLifecycle.READY
+                self._initialized.append(system_id)
+        except Exception as exc:
+            self._states[system_id] = SystemLifecycle.FAILED
+            cleanup_errors: list[str] = []
+            for initialized_id in reversed(self._initialized):
+                initialized = self._descriptors[initialized_id]
+                self._states[initialized_id] = SystemLifecycle.STOPPING
+                try:
+                    if initialized.shutdown is not None:
+                        initialized.shutdown()
+                    self._states[initialized_id] = SystemLifecycle.STOPPED
+                except Exception as cleanup_exc:
+                    self._states[initialized_id] = SystemLifecycle.FAILED
+                    cleanup_errors.append(
+                        f"{initialized_id}: {type(cleanup_exc).__name__}: {cleanup_exc}"
+                    )
+            self._initialized.clear()
+            detail = f"{type(exc).__name__}: {exc}"
+            if cleanup_errors:
+                detail += "; rollback cleanup errors: " + "; ".join(cleanup_errors)
+            raise SystemInitializationError(
+                f"failed to initialize system {system_id}: {detail}"
+            ) from exc
+
+    def start(self) -> None:
+        self.initialize()
+        for system_id in self._initialized:
+            self._states[system_id] = SystemLifecycle.RUNNING
+
+    def mark_failed(self, system_id: str) -> None:
+        if system_id in self._states:
+            self._states[system_id] = SystemLifecycle.FAILED
+
+    def shutdown(self) -> None:
+        errors: list[str] = []
+        for system_id in reversed(self._initialized):
+            descriptor = self._descriptors[system_id]
+            if self._states[system_id] in (SystemLifecycle.STOPPED, SystemLifecycle.FAILED):
+                continue
+            self._states[system_id] = SystemLifecycle.STOPPING
+            try:
+                if descriptor.shutdown is not None:
+                    descriptor.shutdown()
+                self._states[system_id] = SystemLifecycle.STOPPED
+            except Exception as exc:
+                self._states[system_id] = SystemLifecycle.FAILED
+                errors.append(f"{system_id}: {type(exc).__name__}: {exc}")
+        self._initialized.clear()
+        if errors:
+            raise SystemShutdownError("system shutdown failures: " + "; ".join(errors))
+
+    def ordered_systems(self) -> tuple[SystemDescriptor, ...]:
+        return self.seal()
+
+    def states(self) -> dict[str, str]:
+        return {system_id: state.value for system_id, state in self._states.items()}

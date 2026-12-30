@@ -1,23 +1,15 @@
-// TODO(audit 2026-12-21): Для неподдержанных конструкций без явных пропусков
-// нужен предметный fallback; не подменять отсутствие реализации просьбой переформулировать.
-// Отделить пробел реализации от непонимания; не выдавать внутренний анализ за реплику.
-// Длинные фиксированные фрагменты заменить планированием содержания и GF/RGL-реализацией.
+// TODO: Add domain-specific realization for unsupported constructions when the
+// semantic plan identifies the missing capability. Distinguish an implementation
+// gap from genuine ambiguity; never expose internal diagnostics as user-facing text.
 
 (() => {
   "use strict";
 
   const root = window.KnowcraftAssistant = window.KnowcraftAssistant || {};
 
-  // TRANSITIONAL LEGACY GENERATOR.
-  // Do not add new canned replies, phrase tables, or question-pattern -> fixed-text
-  // branches here. Replace this implementation with semantic response planning:
-  // consume the corrected message's semantic representation, use graph-backed facts
-  // when the utterance needs knowledge, construct an utterance plan, and realize it
-  // through utterance-planner.js + syntax-generator.js (GF/RGL).
-  // See docs/assistant-response-generation.md. Existing branches remain only until
-  // that pipeline is implemented; they are not the target architecture.
-  // Compatibility entry point. Fixed conversational replies are disabled;
-  // the semantic and communicative planners own response generation.
+  // Compatibility entry point only. Fixed conversational replies and legacy
+  // question-pattern branches are disabled; semantic planning and GF/RGL realization
+  // are owned by the communicative planner and utterance planner.
   function generate() {
     return null;
   }

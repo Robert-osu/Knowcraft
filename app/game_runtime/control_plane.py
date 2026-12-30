@@ -7,6 +7,7 @@ system and cannot fence a server across process or network failures.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from threading import RLock
 from typing import Iterable
 
 
@@ -89,20 +90,22 @@ class WorldControlPlane:
         self._regions: dict[str, RegionPlacement] = {}
         self._chunk_owners: dict[ChunkCoordinate, str] = {}
         self._sealed = False
+        self._lock = RLock()
 
     def _assert_open(self) -> None:
         if self._sealed:
             raise RuntimeError("world control-plane metadata is sealed")
 
     def register_server(self, server_id: str) -> ServerNode:
-        self._assert_open()
-        if not isinstance(server_id, str) or not server_id.strip():
-            raise ValueError("server_id is required")
-        if server_id in self._servers:
-            raise ValueError(f"duplicate server: {server_id}")
-        node = ServerNode(server_id=server_id)
-        self._servers[server_id] = node
-        return node
+        with self._lock:
+            self._assert_open()
+            if not isinstance(server_id, str) or not server_id.strip():
+                raise ValueError("server_id is required")
+            if server_id in self._servers:
+                raise ValueError(f"duplicate server: {server_id}")
+            node = ServerNode(server_id=server_id)
+            self._servers[server_id] = node
+            return node
 
     def register_region(
         self,
@@ -111,76 +114,85 @@ class WorldControlPlane:
         owner_server_id: str,
         coordinator_server_id: str | None = None,
     ) -> RegionPlacement:
-        self._assert_open()
-        if not isinstance(definition, RegionDefinition):
-            raise TypeError("definition must be a RegionDefinition")
-        coordinator_id = coordinator_server_id or owner_server_id
-        if owner_server_id not in self._servers:
-            raise KeyError(f"unknown owner server: {owner_server_id}")
-        if coordinator_id not in self._servers:
-            raise KeyError(f"unknown coordinator server: {coordinator_id}")
-        if definition.region_id in self._regions:
-            raise ValueError(f"duplicate Region: {definition.region_id}")
-        for coordinate in definition.chunks:
-            owner = self._chunk_owners.get(coordinate)
-            if owner is not None:
-                raise ValueError(f"chunk {coordinate} already belongs to Region {owner}")
-        placement = RegionPlacement(
-            region_id=definition.region_id,
-            chunks=definition.chunks,
-            owner_server_id=owner_server_id,
-            coordinator_server_id=coordinator_id,
-        )
-        self._regions[definition.region_id] = placement
-        for coordinate in definition.chunks:
-            self._chunk_owners[coordinate] = definition.region_id
-        return placement
+        with self._lock:
+            self._assert_open()
+            if not isinstance(definition, RegionDefinition):
+                raise TypeError("definition must be a RegionDefinition")
+            coordinator_id = coordinator_server_id or owner_server_id
+            if owner_server_id not in self._servers:
+                raise KeyError(f"unknown owner server: {owner_server_id}")
+            if coordinator_id not in self._servers:
+                raise KeyError(f"unknown coordinator server: {coordinator_id}")
+            if definition.region_id in self._regions:
+                raise ValueError(f"duplicate Region: {definition.region_id}")
+            for coordinate in definition.chunks:
+                owner = self._chunk_owners.get(coordinate)
+                if owner is not None:
+                    raise ValueError(
+                        f"chunk {coordinate} already belongs to Region {owner}"
+                    )
+            placement = RegionPlacement(
+                region_id=definition.region_id,
+                chunks=definition.chunks,
+                owner_server_id=owner_server_id,
+                coordinator_server_id=coordinator_id,
+            )
+            self._regions[definition.region_id] = placement
+            for coordinate in definition.chunks:
+                self._chunk_owners[coordinate] = definition.region_id
+            return placement
 
     def placement(self, region_id: str) -> RegionPlacement:
-        try:
-            return self._regions[region_id]
-        except KeyError as exc:
-            raise KeyError(f"unknown Region: {region_id}") from exc
+        with self._lock:
+            try:
+                return self._regions[region_id]
+            except KeyError as exc:
+                raise KeyError(f"unknown Region: {region_id}") from exc
 
     def resolve_chunk(self, coordinate: ChunkCoordinate) -> RegionPlacement | None:
-        region_id = self._chunk_owners.get(coordinate)
-        return None if region_id is None else self._regions[region_id]
+        with self._lock:
+            region_id = self._chunk_owners.get(coordinate)
+            return None if region_id is None else self._regions[region_id]
 
     def validate_ownership(
         self, region_id: str, *, server_id: str, ownership_epoch: int
     ) -> bool:
-        placement = self._regions.get(region_id)
-        return bool(
-            placement is not None
-            and placement.owner_server_id == server_id
-            and placement.ownership_epoch == ownership_epoch
-        )
+        with self._lock:
+            placement = self._regions.get(region_id)
+            return bool(
+                placement is not None
+                and placement.owner_server_id == server_id
+                and placement.ownership_epoch == ownership_epoch
+            )
 
     def seal(self) -> None:
-        self._sealed = True
+        with self._lock:
+            self._sealed = True
 
     @property
     def sealed(self) -> bool:
-        return self._sealed
+        with self._lock:
+            return self._sealed
 
     def diagnostics(self) -> dict:
-        return {
-            "world_id": self.world_id,
-            "sealed": self._sealed,
-            "server_count": len(self._servers),
-            "servers": {
-                server_id: {"status": node.status}
-                for server_id, node in self._servers.items()
-            },
-            "region_count": len(self._regions),
-            "regions": {
-                region_id: {
-                    "chunks": sorted(placement.chunks),
-                    "owner_server_id": placement.owner_server_id,
-                    "coordinator_server_id": placement.coordinator_server_id,
-                    "ownership_epoch": placement.ownership_epoch,
-                    "coordinator_epoch": placement.coordinator_epoch,
-                }
-                for region_id, placement in self._regions.items()
-            },
-        }
+        with self._lock:
+            return {
+                "world_id": self.world_id,
+                "sealed": self._sealed,
+                "server_count": len(self._servers),
+                "servers": {
+                    server_id: {"status": node.status}
+                    for server_id, node in self._servers.items()
+                },
+                "region_count": len(self._regions),
+                "regions": {
+                    region_id: {
+                        "chunks": sorted(placement.chunks),
+                        "owner_server_id": placement.owner_server_id,
+                        "coordinator_server_id": placement.coordinator_server_id,
+                        "ownership_epoch": placement.ownership_epoch,
+                        "coordinator_epoch": placement.coordinator_epoch,
+                    }
+                    for region_id, placement in self._regions.items()
+                },
+            }

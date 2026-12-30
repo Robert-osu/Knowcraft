@@ -27,6 +27,9 @@ class _RegionEntry:
     stop: Event = field(default_factory=Event)
     thread: Thread | None = None
     error: str | None = None
+    ready: bool = False
+    state: str = "created"
+    admission_token: object = field(default_factory=object)
 
 class ServerMultiRegionRuntime:
     """Hosts independent Region schedulers and restores durable local placement."""
@@ -55,8 +58,14 @@ class ServerMultiRegionRuntime:
         for placement in self._control_plane.placements():
             if placement.owner_server_id == self.local_server_id:
                 definition = RegionDefinition.create(placement.region_id, placement.chunks)
-                scheduler = ServerSimulationScheduler(self.world_id, **self._scheduler_options)
-                self._regions[placement.region_id] = _RegionEntry(definition, scheduler)
+                self._regions[placement.region_id] = self._create_region_entry(definition)
+
+    def _create_region_entry(self, definition: RegionDefinition) -> _RegionEntry:
+        scheduler = ServerSimulationScheduler(self.world_id, **self._scheduler_options)
+        entry = _RegionEntry(definition, scheduler)
+        # Hosted schedulers reject direct ingress; only this Region host owns the token.
+        scheduler.bind_command_admission(entry.admission_token)
+        return entry
 
     @property
     def control_plane(self) -> WorldControlPlane:
@@ -83,9 +92,9 @@ class ServerMultiRegionRuntime:
             entry = self._regions.get(region_id)
             if entry is not None:
                 return entry.scheduler
-            scheduler = ServerSimulationScheduler(self.world_id, **self._scheduler_options)
-            self._regions[region_id] = _RegionEntry(definition, scheduler)
-            return scheduler
+            entry = self._create_region_entry(definition)
+            self._regions[region_id] = entry
+            return entry.scheduler
 
     def scheduler(self, region_id: str) -> ServerSimulationScheduler:
         with self._lock:
@@ -100,23 +109,36 @@ class ServerMultiRegionRuntime:
         placement = self._control_plane.resolve_chunk(coordinate)
         return None if placement is None else placement.region_id
 
-    # TODO: reject ingress unless this Region is RUNNING in its lifecycle controller.
-    # TODO: remote ingress must supply its observed epoch; do not infer it from placement.
     def submit_command(
         self, region_id: str, command: CommandEnvelope, *, source_id: str,
-        ownership_epoch: int | None = None,
+        ownership_epoch: int,
     ) -> bool:
-        placement = self._control_plane.placement(region_id)
-        epoch = placement.ownership_epoch if ownership_epoch is None else ownership_epoch
-        if not self._control_plane.validate_ownership(
-            region_id, server_id=self.local_server_id, ownership_epoch=epoch,
-        ):
+        # The epoch is mandatory: absence must never be replaced with current metadata.
+        if isinstance(ownership_epoch, bool) or not isinstance(ownership_epoch, int):
             return False
-        return self.scheduler(region_id).submit_command(command, source_id=source_id)
+        with self._lock:
+            entry = self._regions.get(region_id)
+            if (
+                self._destroyed or not self._started or entry is None
+                or not entry.ready or entry.state != "running"
+                or entry.stop.is_set() or entry.thread is None
+                or not entry.thread.is_alive()
+            ):
+                return False
+            if not self._control_plane.validate_ownership(
+                region_id, server_id=self.local_server_id,
+                ownership_epoch=ownership_epoch,
+            ):
+                return False
+            # Keep the runtime lock through queue admission so stop() cannot race this check.
+            return entry.scheduler.submit_command(
+                command, source_id=source_id,
+                _admission_token=entry.admission_token,
+            )
 
     def submit_command_at(
         self, coordinate: ChunkCoordinate, command: CommandEnvelope, *,
-        source_id: str, ownership_epoch: int | None = None,
+        source_id: str, ownership_epoch: int,
     ) -> bool:
         placement = self._control_plane.resolve_chunk(coordinate)
         if placement is None:
@@ -126,8 +148,8 @@ class ServerMultiRegionRuntime:
             ownership_epoch=ownership_epoch,
         )
 
-    # TODO: replace direct thread start with per-Region ownership/recovery/readiness gates.
     def start(self) -> None:
+        start_error: Exception | None = None
         with self._lock:
             if self._destroyed:
                 raise RuntimeError("multi-Region runtime is destroyed")
@@ -141,39 +163,77 @@ class ServerMultiRegionRuntime:
             try:
                 for entry in entries:
                     entry.stop.clear()
+                    entry.ready = False
+                    entry.state = "starting"
                     entry.thread = Thread(
                         target=self._run_region, args=(entry,),
                         name=f"region-{entry.definition.region_id}", daemon=False,
                     )
                     entry.thread.start()
-            except Exception:
+            except Exception as exc:
+                start_error = exc
+                self._started = False
                 for entry in entries:
+                    entry.ready = False
+                    entry.state = "stopping"
                     entry.stop.set()
+        if start_error is not None:
+            for entry in entries:
+                if (
+                    entry.thread is not None and entry.thread is not current_thread()
+                    and entry.thread.ident is not None
+                ):
+                    entry.thread.join()
+            with self._lock:
                 for entry in entries:
-                    if entry.thread is not None and entry.thread is not current_thread():
-                        entry.thread.join()
-                raise
+                    if entry.state != "failed":
+                        entry.state = "stopped"
+            raise start_error
 
-    # One thread failure is recorded locally; a future supervisor decides retry/recovery.
-    @staticmethod
-    def _run_region(entry: _RegionEntry) -> None:
+    # The first tick initializes the system/resource registries. Admission opens only
+    # after that tick succeeds; this is local readiness, not distributed recovery.
+    def _run_region(self, entry: _RegionEntry) -> None:
         try:
+            if entry.stop.is_set():
+                return
+            entry.scheduler.step()
+            with self._lock:
+                if self._destroyed or not self._started or entry.stop.is_set():
+                    return
+                entry.ready = True
+                entry.state = "running"
             entry.scheduler.run(entry.stop)
         except Exception as exc:
-            entry.error = f"{type(exc).__name__}: {exc}"
+            with self._lock:
+                entry.error = f"{type(exc).__name__}: {exc}"
+                entry.ready = False
+                entry.state = "failed"
             entry.stop.set()
+        finally:
+            with self._lock:
+                entry.ready = False
+                if entry.state != "failed":
+                    entry.state = "stopped"
 
     def stop(self) -> None:
         with self._lock:
+            self._started = False
             entries = tuple(self._regions.values())
             for entry in entries:
+                entry.ready = False
+                if entry.state != "failed":
+                    entry.state = "stopping"
                 entry.stop.set()
         for entry in entries:
             thread = entry.thread
             if thread is current_thread():
                 raise RuntimeError("cannot stop multi-Region runtime from a Region thread")
-            if thread is not None:
+            if thread is not None and thread.ident is not None:
                 thread.join()
+        with self._lock:
+            for entry in entries:
+                if entry.state != "failed":
+                    entry.state = "stopped"
 
     def diagnostics(self) -> dict[str, Any]:
         with self._lock:
@@ -186,6 +246,7 @@ class ServerMultiRegionRuntime:
                 "regions": {
                     region_id: {
                         "chunks": sorted(entry.definition.chunks),
+                        "state": entry.state, "ready": entry.ready,
                         "thread_alive": entry.thread is not None and entry.thread.is_alive(),
                         "error": entry.error, "scheduler": entry.scheduler.diagnostics(),
                     }

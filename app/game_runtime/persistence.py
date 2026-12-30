@@ -6,6 +6,8 @@ FLOW: Control Plane loads a snapshot at construction and saves a new revision
 when server/Region metadata changes.
 TODO: add an explicit migration strategy and replace local SQLite assumptions
 before multiple server processes share authoritative metadata.
+L1 durable placement metadata → L2 local Control Plane persistence.
+NEXT: Stage 5/6 — define migrations and replace local SQLite assumptions before multi-server authority.
 """
 from __future__ import annotations
 import json

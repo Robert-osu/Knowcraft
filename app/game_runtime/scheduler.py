@@ -219,6 +219,11 @@ class ServerSimulationScheduler:
         if not self._stepping or self._owner_thread_id != get_ident():
             raise RuntimeError("operation is only allowed inside the scheduler execution context")
 
+    def initial_resource_snapshot(self) -> dict[str, Any]:
+        """Return registered initial values for first durable Region bootstrap."""
+        self._assert_configuration_open()
+        return self._resource_registry.snapshot_values()
+
     def configure_postgres_authority(
         self,
         *,

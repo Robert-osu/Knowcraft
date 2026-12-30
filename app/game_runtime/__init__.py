@@ -2,7 +2,14 @@
 
 from .activity import ServerWorldActivityManager
 from .runtime import ServerWorldRuntime
-from .region_runtime import RegionDefinition, ServerMultiRegionRuntime
+from .control_plane import (
+    ChunkCoordinate,
+    RegionDefinition,
+    RegionPlacement,
+    ServerNode,
+    WorldControlPlane,
+)
+from .region_runtime import ServerMultiRegionRuntime
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
@@ -15,7 +22,11 @@ from .system_registry import (
 __all__ = [
     "ServerWorldActivityManager",
     "ServerWorldRuntime",
+    "ChunkCoordinate",
     "RegionDefinition",
+    "RegionPlacement",
+    "ServerNode",
+    "WorldControlPlane",
     "ServerMultiRegionRuntime",
     "ServerSimulationScheduler",
     "ResourceDescriptor",

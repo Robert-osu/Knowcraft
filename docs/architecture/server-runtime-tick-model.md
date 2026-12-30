@@ -50,6 +50,16 @@ The queue cutoff and work budget make the phase bounded. A handler must be short
 ### Phase 3 — Update due domain systems
 
 Run due systems in explicit dependency order. A system may:
+
+#### Logical time and execution fidelity
+
+The Region's logical world time advances independently of player presence and independently of how frequently a system is evaluated. A system may avoid repeated no-op work or schedule a future due transition, but it must account for elapsed logical time and process all required transitions under a bounded catch-up policy. Lowering scheduler wake frequency must not silently slow production, deadlines, decay, or other time-based rules.
+
+Long-running domain operations declare which execution modes preserve their semantics: result/event-driven, coarse, or detailed. The scheduler/runtime may select only a mode allowed by that operation's profile. Intermediate steps may be omitted only when they have no gameplay-relevant effects. Operations that interact with players or whose intermediate timing affects outcomes require detailed simulation.
+
+Authoritative operation state and client presentation are separate. A state such as `MINING` may be replicated to start an animation, but animation progress or completion is never authoritative. The actual operation completion is validated and committed through the Owner's normal authority boundary.
+
+A system may:
 - read state through its declared read interfaces;
 - update only the state it owns, within this scheduler invocation;
 - advance bounded work for ongoing tasks;

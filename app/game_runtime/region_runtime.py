@@ -351,6 +351,13 @@ class ServerMultiRegionRuntime:
                 and entry.ownership_thread is not current_thread()
             ):
                 entry.ownership_thread.join()
+            if entry.ownership_controller is not None:
+                try:
+                    entry.ownership_controller.release()
+                except Exception as exc:
+                    with self._lock:
+                        entry.error = f"ownership release failed: {type(exc).__name__}: {exc}"
+                        entry.state = "failed"
             with self._lock:
                 entry.ready = False
                 if entry.state != "failed":
@@ -361,7 +368,24 @@ class ServerMultiRegionRuntime:
         controller = entry.ownership_controller
         if controller is None:
             return
-        while not entry.ownership_renew_stop.wait(self._ownership_renew_interval_seconds):
+        while True:
+            grant = controller.grant
+            if grant is None:
+                entry.stop.set()
+                return
+            remaining = (grant.lease_expires_at - __import__("datetime").datetime.now(
+                __import__("datetime").timezone.utc
+            )).total_seconds()
+            if remaining <= 0:
+                with self._lock:
+                    entry.error = "ownership lease expired before renewal"
+                    entry.ready = False
+                    entry.state = "failed"
+                entry.stop.set()
+                return
+            wait_seconds = min(self._ownership_renew_interval_seconds, remaining / 3.0)
+            if entry.ownership_renew_stop.wait(max(0.05, wait_seconds)):
+                return
             try:
                 controller.renew()
             except Exception as exc:

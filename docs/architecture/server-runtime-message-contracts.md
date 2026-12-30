@@ -198,7 +198,7 @@ Existing `app/game_runtime/contracts.py`:
 
 Existing `app/game_runtime/scheduler.py`:
 - has source-specific FIFO queues and a preliminary DRR-like dispatcher;
-- has command handlers and bounded in-memory result history with queued/executing/completed/rejected/failed status observations;
+- has command handlers and bounded in-memory result history; `queued` and `executing` are exposed, while `handler_returned` is deliberately not treated as transactionally `completed`;
 - currently defines `SimulationEvent(topic, payload)` only, without event identity, schema version, causation, or ordering metadata;
 - restricts `publish()` to the active scheduler execution context and bounds the in-memory event queue; external producers must submit commands;
 - applies external activity-mode requests at the next scheduler tick boundary;
@@ -207,7 +207,7 @@ Existing `app/game_runtime/scheduler.py`:
 - subscriber exceptions still escape the tick; no explicit failure isolation policy exists;
 - event subscriber and command-handler registration are configuration-only and become immutable when execution starts; this is a lifecycle boundary, not a full ownership system;
 - scheduler execution is thread-affine after its first run/step; event publication requires the active scheduler context; event queue overflow raises an explicit error;
-- command result `completed` currently means the handler returned normally; it does not yet prove an atomic multi-resource commit or durable receipt;
+- command result `handler_returned` currently means the handler returned normally; it does not prove an atomic multi-resource commit or durable receipt;
 - command handlers are synchronous and must remain short/non-blocking.
 
 These are findings from static source inspection, not runtime test results.

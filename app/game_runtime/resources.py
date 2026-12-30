@@ -6,7 +6,7 @@ FLOW: register values -> validate ownership/declarations at seal -> create a
 short-lived access token for each system callback -> copy values at boundaries.
 TODO: measure deepcopy cost, define resource schemas/serialization, and connect
 selected durable state to Persistence without saving ephemeral data each tick.
-L1 single-writer authoritative state → L2 scheduler-owned resource access.
+LEVELS: L1 single-writer authoritative state → L2 scheduler-owned resource access. (see docs/architecture/server-runtime-implementation-roadmap.md).
 NEXT: Stage 5 — classify resource durability and define schemas before connecting persistence.
 """
 

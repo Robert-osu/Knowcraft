@@ -273,10 +273,15 @@ class RegionOwnershipController:
         try:
             # Revoke the DB capability first. Only then may the consensus service
             # make this ownership slot available to another server.
-            self._committer.revoke_fence(
+            revoked = self._committer.revoke_fence(
                 self.world_id, self.ownership_unit_id,
                 grant.owner, grant.coordinator,
             )
+            if not revoked:
+                raise RuntimeError(
+                    "PostgreSQL did not revoke this exact ownership fence; "
+                    "the consensus grant must remain unavailable until lease expiry"
+                )
             self._client.release_region(grant)
         except Exception:
             with self._lock:

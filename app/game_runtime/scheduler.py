@@ -9,13 +9,16 @@ systems -> publish the in-memory transaction after successful callback completio
 LEVELS: L1 single-server Region execution, fairness, bounded work, and future
 multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
 Scheduler.
-NEXT: review Stage 2 command handlers and Stage 3 failure policies; integrate
-durable receipts only after the single-server PostgreSQL authoritative commit
-boundary (atomic state/outcome/events/outbox plus DB-side fencing) is implemented.
-TODO: transaction guarantees cover declared Scheduler resource capabilities and
-staged events only. They do not roll back captured mutable state or external effects,
-provide durable commit, or fence an Owner at commit. PostgreSQL is the selected
-gameplay store, but Scheduler does not write through its fenced commit boundary.
+NEXT: connect PostgresCommandReceiptRepository and PostgresAuthoritativeCommitter
+to this command path; provision consensus-authorized Owner/Coordinator capabilities
+and restore the persisted Region resource snapshot before readiness. Autonomous
+system updates also need durable execution identities before they can be published
+as authoritative state.
+TODO: the PostgreSQL transaction adapter now exists, but Scheduler is not wired to
+it yet. This Scheduler still publishes command and system changes in memory only;
+its local diagnostics are not durable receipts. Transaction guarantees cover
+declared resource capabilities and staged events only. They do not roll back
+captured mutable state or external effects.
 DRR and budgets are local, not cluster-wide. System evaluation cadence must preserve
 elapsed logical time.
 """
@@ -644,10 +647,10 @@ class ServerSimulationScheduler:
                     event = self._events.popleft()
                     for handler in tuple(self._handlers.get(event.topic, ())):
                         handler(event)
-                # Commands execute only on the Region Scheduler thread. This local
-                # dispatch path is not durable idempotency or Owner authorization:
-                # receipt deduplication and capability/fence validation belong in the
-                # PostgreSQL atomic commit boundary, which is not integrated yet.
+                # Commands execute only on the Region Scheduler thread. The
+                # PostgreSQL authoritative committer now exists, but this dispatch
+                # path is not wired to its receipt lifecycle or Owner/Coordinator
+                # capabilities yet; local execution is not durable idempotency.
                 self._process_commands(context)
                 for descriptor in ordered_systems:
                     system = self._systems[descriptor.system_id]

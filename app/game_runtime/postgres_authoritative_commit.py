@@ -310,22 +310,6 @@ class PostgresAuthoritativeCommitter:
                     "the PostgreSQL fence"
                 )
 
-            state_row = session.scalar(
-                select(RegionStateRecord)
-                .where(
-                    RegionStateRecord.world_id == command.world_id,
-                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
-                )
-                .with_for_update()
-            )
-            if state_row is None:
-                raise KeyError("Region state is not initialized")
-            if state_row.state_version != expected_state_version:
-                raise RegionStateConflict(
-                    f"expected Region state_version {expected_state_version}, "
-                    f"found {state_row.state_version}"
-                )
-
             receipt = session.scalar(
                 select(CommandReceiptRecord)
                 .where(
@@ -366,6 +350,24 @@ class PostgresAuthoritativeCommitter:
             if receipt.status != CommandStatus.EXECUTING.value:
                 raise CommandReceiptConflict(
                     f"receipt must be EXECUTING, found {receipt.status}"
+                )
+
+            # Check the version only after the completed-receipt replay path. A
+            # legitimate retry may arrive after later commands advanced the Region.
+            state_row = session.scalar(
+                select(RegionStateRecord)
+                .where(
+                    RegionStateRecord.world_id == command.world_id,
+                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
+                )
+                .with_for_update()
+            )
+            if state_row is None:
+                raise KeyError("Region state is not initialized")
+            if state_row.state_version != expected_state_version:
+                raise RegionStateConflict(
+                    f"expected Region state_version {expected_state_version}, "
+                    f"found {state_row.state_version}"
                 )
 
             next_version = state_row.state_version + 1

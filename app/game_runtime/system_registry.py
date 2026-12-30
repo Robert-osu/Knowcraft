@@ -57,7 +57,7 @@ class SystemRegistry:
         self._ordered: tuple[SystemDescriptor, ...] | None = None
         self._initialized: list[str] = []
         self._started = False
-        self._shutdown = false_placeholder
+        self._shutdown = False
 
     @property
     def sealed(self) -> bool:

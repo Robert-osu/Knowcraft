@@ -24,10 +24,12 @@ transaction increments both epochs and writes the leased grant. A failed compare
 retries; an existing grant rejects acquisition. This prevents two concurrent
 servers from receiving the same ownership slot or epoch.
 
-The grant contains independent Owner and Coordinator identities, epochs, and
-high-entropy proofs. Only proof digests are stored in etcd and PostgreSQL. The
-Coordinator may be a different server from the Owner; if omitted, it defaults to
-the Owner server.
+The grant contains separate Owner and Coordinator capability fields, epochs,
+and high-entropy proofs. Only proof digests are stored in etcd and PostgreSQL.
+For the current implementation, Owner and Coordinator must be the same server.
+A remote Coordinator is rejected: an allowlist of server names is not proof that
+the remote Coordinator participated in issuing its capability. Remote Coordinator
+support remains disabled until an authenticated capability exchange is implemented.
 
 Renewal verifies the exact grant and atomically replaces its lease using a
 compare-and-swap transaction. The grant ID, identities, epochs, and proofs stay
@@ -50,7 +52,6 @@ from app.game_runtime import (
 control_plane = EtcdV3ControlPlaneClient(
     endpoint="https://etcd-1.internal:2379",
     server_id="server-a",
-    allowed_coordinator_server_ids={"server-a"},
     bearer_token=ETCD_AUTH_TOKEN,
     ca_file="/etc/knowcraft/etcd-ca.pem",
     lease_ttl_seconds=15,
@@ -69,11 +70,10 @@ runtime = ServerMultiRegionRuntime(
 
 The application must construct one etcd client per server identity from
 server-scoped deployment secrets and inject it into the runtime. The client
-refuses accidental Owner identity mismatches; remote Coordinator identities
-must be explicitly allowlisted. This configuration check complements, but does
-not replace, per-server authentication and deployment-level authorization. This
-module does not start etcd, provision certificates, or silently fall back when
-etcd is unavailable.
+refuses Owner identity mismatches and rejects a Coordinator identity different
+from its own server identity. This is an intentional safety boundary, not a
+distributed Coordinator implementation. This module does not start etcd,
+provision certificates, or silently fall back when etcd is unavailable.
 
 ## Application lifespan configuration
 
@@ -92,9 +92,8 @@ Required environment:
 
 Optional environment:
 
-- `KNOWCRAFT_COORDINATOR_SERVER_ID` — defaults to `KNOWCRAFT_SERVER_ID`.
-- `KNOWCRAFT_ALLOWED_COORDINATORS` — comma-separated remote Coordinator IDs
-  explicitly allowed by this server's etcd client.
+- `KNOWCRAFT_COORDINATOR_SERVER_ID` — must equal `KNOWCRAFT_SERVER_ID`
+  until authenticated remote Coordinator capability exchange is implemented.
 - `KNOWCRAFT_ETCD_TOKEN` and `KNOWCRAFT_ETCD_CA_FILE` — etcd authentication
   token and CA bundle.
 - `KNOWCRAFT_OWNERSHIP_LEASE_TTL` (15), `KNOWCRAFT_ETCD_REQUEST_TIMEOUT` (2),

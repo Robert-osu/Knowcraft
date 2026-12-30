@@ -65,8 +65,8 @@ Subsystem contracts are implemented across modules; a module can participate in 
 |---|---|---|---|
 | `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Local multi-Region host and routing | Add lifecycle/readiness gate and require explicit trusted ownership epoch |
 | `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states and transition protocol only | Integrate an enforcing controller into Region host and scheduler admission |
-| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command and system execution | Enforce admission boundary, immutable commands, idempotency and handler atomicity |
-| `contracts.py` | Message boundaries → command protocol | Command/event envelope definitions | Freeze/copy payloads and define trusted source/protocol limits |
+| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command and system execution | Connect command identity to receipts and enforce cross-resource handler transactions |
+| `contracts.py` | Message boundaries → command protocol | Immutable command envelope and identity/fingerprint primitives | Integrate identity/fingerprint with scheduler receipts; define event envelope implementation |
 | `control_plane.py` | Single-writer authority → directory/placement | Local Region directory and epoch metadata | Preserve explicit epoch checks; later replace local checks with distributed authority/fencing |
 | `persistence.py` | Durable metadata → directory persistence | Revisioned local placement snapshot adapter | Define migrations and replace SQLite/local assumptions before multi-server authority |
 | `gameplay_persistence.py` | Recovery guarantees → gameplay durability | Repository and recovery-plan contracts | Decide record semantics and transaction/idempotency guarantees before providers |

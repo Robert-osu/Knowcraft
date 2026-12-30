@@ -1,6 +1,7 @@
-// TODO(audit 2026-12-21): Контекст темы и прошлых реплик не заменяет общей модели
-// речевых актов. Согласовать представление уточнений, возражений, исправлений и продолжений
-// с semantic-core и планировщиком ответа; не превращать сообщения пользователя в факты.
+// TODO: Keep stored dialogue acts and turn links aligned with semantic-core and the
+// response planner as their contracts evolve. Topic history is contextual evidence,
+// not a substitute for speech-act analysis; user statements must retain attribution
+// and must not silently become verified world facts.
 
 (() => {
   "use strict";

@@ -132,7 +132,13 @@ Tasks:
 3. [x] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
 4. [x] Specify the database serialization requirement: commits and fence installation contend on the same durable ownership-fence record; in-flight commits are ordered before installation or rejected after it. Include the requirement that acknowledged fence epochs survive database failover.
 5. [x] Record four mandatory acceptance gates: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics.
-6. [x] Record the trusted commit-boundary design baseline and threat model: authenticated workload identity, workload-bound Control Plane capability, Gateway TCB, restricted database commit interface, privilege separation, replay/idempotency, and failure response. Independent review and provider-specific evidence remain outstanding.
+6. [x] Record the trusted commit-boundary design baseline and threat model: authenticated workload identity, workload-bound Control Plane capability, Gateway TCB, restricted database commit interface, privilege separation, replay/idempotency, and failure response.
+7. [x] Independently audit the Gateway-to-database trust boundary; identify that Gateway-only signature validation plus raw Owner/epoch claims is insufficient against Gateway compromise, and record database-side capability verification plus request proof-of-possession as required P0 hardening.
+8. [ ] Demonstrate provider-specific database-side capability and proof-of-possession verification inside the atomic commit path; prove Gateway credentials cannot bypass typed procedures or mutate tables/fence records.
+9. [ ] Specify provider-specific HA promotion guarantees and demonstrate preservation of acknowledged fencing epochs.
+10. [ ] Validate provider-specific commit/fence ordering, snapshot behavior, retries, and uncertain commit recovery.
+11. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.
+12. [ ] Only after all four gates pass independent review, choose concrete Control Plane/gameplay database providers and implement the fencing adapter.
 7. [ ] Specify provider-specific HA promotion guarantees and demonstrate preservation of acknowledged fencing epochs.
 8. [ ] Validate provider-specific commit/fence ordering, snapshot behavior, retries, and uncertain commit recovery.
 9. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.

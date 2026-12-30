@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
+from enum import Enum
 from typing import Protocol
 
 
-class RegionLifecycleState(StrEnum):
+class RegionLifecycleState(str, Enum):
     CREATED = "created"
     VALIDATING_OWNERSHIP = "validating_ownership"
     RECOVERING = "recovering"

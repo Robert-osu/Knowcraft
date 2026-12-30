@@ -15,7 +15,7 @@ import hashlib
 import hmac
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .contracts import CommandEnvelope, CommandStatus
@@ -81,8 +81,27 @@ class ControlPlaneCommitCapability:
     coordinator_id: str
     coordinator_epoch: int
     proof: str
+    grant_id: str | None = None
+    control_plane_revision: int | None = None
+    lease_expires_at: datetime | None = None
 
     def __post_init__(self) -> None:
+        if self.grant_id is not None and (
+            not isinstance(self.grant_id, str) or not self.grant_id.strip()
+        ):
+            raise ValueError("grant_id must be a non-empty string when provided")
+        if self.control_plane_revision is not None and (
+            isinstance(self.control_plane_revision, bool)
+            or not isinstance(self.control_plane_revision, int)
+            or self.control_plane_revision < 1
+        ):
+            raise ValueError("control_plane_revision must be a positive integer")
+        if self.lease_expires_at is not None and (
+            not isinstance(self.lease_expires_at, datetime)
+            or self.lease_expires_at.tzinfo is None
+            or self.lease_expires_at.utcoffset() is None
+        ):
+            raise ValueError("lease_expires_at must be timezone-aware")
         if not isinstance(self.coordinator_id, str) or not self.coordinator_id.strip():
             raise ValueError("coordinator_id is required")
         if (
@@ -364,6 +383,10 @@ class PostgresAuthoritativeCommitter:
                     == coordinator_capability.coordinator_epoch,
                     OwnershipFenceRecord.coordinator_proof_hash
                     == coordinator_proof_hash,
+                    (
+                        OwnershipFenceRecord.lease_expires_at.is_(None)
+                        | (OwnershipFenceRecord.lease_expires_at > func.now())
+                    ),
                 )
                 .with_for_update()
             )

@@ -87,6 +87,9 @@ class OwnershipFenceRecord(GameplayBase):
     coordinator_id: Mapped[str | None] = mapped_column(String(120))
     coordinator_epoch: Mapped[int | None] = mapped_column(BigInteger)
     coordinator_proof_hash: Mapped[str | None] = mapped_column(String(64))
+    # NULL is retained only for legacy single-server capabilities. Consensus
+    # grants always install an expiry that PostgreSQL checks on every commit.
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     installed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

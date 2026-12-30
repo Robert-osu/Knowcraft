@@ -183,6 +183,10 @@ class CommandReceiptRepository(Protocol):
         self, world_id: str, *, limit: int
     ) -> Sequence[CommandReceipt]: ...
 
+    def list_unresolved_system(
+        self, world_id: str, ownership_unit_id: str, *, limit: int
+    ) -> Sequence[CommandReceipt]: ...
+
 
 class TaskAssignmentRepository(Protocol):
     def get(self, assignment_id: str) -> TaskAssignmentRecord | None: ...

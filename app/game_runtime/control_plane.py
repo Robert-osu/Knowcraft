@@ -8,14 +8,12 @@ persist a revisioned placement snapshot.
 LEVELS: L1 single-server start with a scale-out path; single-writer authority and
 separate Owner/Coordinator roles -> L2 world directory and placement -> L3 local
 Control Plane scaffold.
-NEXT: keep the local directory aligned with the single-server runtime. When
-multi-server operation is introduced, adopt a ready-made consensus-backed Control
-Plane and integrate it without merging Owner and Coordinator permissions.
-TODO: this module is not a Raft implementation; its local epoch comparison is not
-a distributed lease, ownership grant, or database commit fence. PostgreSQL is the
-selected gameplay database, but this module does not connect to it or install
-gameplay fencing. Worker/task placement is independent of Region ownership and
-must not mutate Owner or ownership_epoch.
+NEXT: keep this local world directory and placement metadata aligned with runtime
+registration. Distributed Region ownership is provided separately by the etcd-backed
+consensus Control Plane; PostgreSQL enforces gameplay fencing at the commit boundary.
+This module remains local metadata only: its epoch comparison is not a distributed
+lease, ownership grant, or database commit fence. Worker/task placement is separate
+from Region ownership and must not mutate Owner or ownership_epoch.
 """
 
 from __future__ import annotations
@@ -183,7 +181,8 @@ class WorldControlPlane:
         }
 
     # Persist a complete replacement snapshot before publishing it in memory.
-    # TODO (scale-out): replace local metadata coordination with a ready-made consensus-backed service when multiple servers share ownership.
+    # This repository persists local placement metadata only. Consensus ownership
+    # grants and lease lifecycle are managed by etcd_control_plane.py.
     def _persist(
         self, *, servers: dict[str, ServerNode] | None = None,
         regions: dict[str, RegionPlacement] | None = None,
@@ -274,7 +273,9 @@ class WorldControlPlane:
             region_id = self._chunk_owners.get(coordinate)
             return None if region_id is None else self._regions[region_id]
 
-    # TODO (scale-out): this local metadata comparison is not distributed fencing; distributed commit and assignment boundaries must validate the current Owner and Coordinator epochs independently.
+    # Local placement check only; authoritative command commits are fenced by
+    # PostgreSQL. Durable task-assignment writes still need their own ownership and
+    # Coordinator authorization checks when that repository is integrated.
     def validate_ownership(
         self, region_id: str, *, server_id: str, ownership_epoch: int
     ) -> bool:

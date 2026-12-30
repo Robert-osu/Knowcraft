@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable
 
-from sqlalchemy import Index, Integer, String, Text, and_, or_, update
+from sqlalchemy import Index, Integer, String, Text, or_, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -105,7 +105,14 @@ class GameTaskAssignment(Base):
     assigned_at: Mapped[str] = mapped_column(String(40), nullable=False)
     started_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
     finished_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    __table_args__ = (Index("ix_game_task_actor_status", "world_id", "actor_id", "status"),)
+    __table_args__ = (
+        Index("ix_game_task_actor_status", "world_id", "actor_id", "status"),
+        Index(
+            "uq_game_task_active_actor", "world_id", "base_id", "actor_id", unique=True,
+            sqlite_where=text("status IN ('assigned', 'running')"),
+            postgresql_where=text("status IN ('assigned', 'running')"),
+        ),
+    )
 
 
 class GameRuntimeCheckpoint(Base):
@@ -347,18 +354,43 @@ class SQLAlchemyGameplayRepository:
             task = session.get(GameTaskAssignment, assignment_id)
             if task is None:
                 raise KeyError(f"unknown task assignment: {assignment_id}")
+            serialized_result = _dump(result) if result is not None else None
+            normalized_error = str(error)[:1000] if error is not None else None
             if task.version != expected_version:
+                if (
+                    task.version == expected_version + 1
+                    and task.status == status
+                    and task.result_json == serialized_result
+                    and task.error == normalized_error
+                ):
+                    return self._task_snapshot(task)
                 raise GameplayPersistenceConflict("task assignment version is stale")
             if status not in transitions.get(task.status, set()):
                 raise ValueError(f"invalid task transition: {task.status} -> {status}")
-            task.status = status
-            task.version += 1
+            previous_status = task.status
+            stamp = _stamp()
+            values: dict[str, Any] = {
+                "status": status,
+                "version": expected_version + 1,
+                "result_json": serialized_result,
+                "error": normalized_error,
+            }
             if status == "running":
-                task.started_at = _stamp()
+                values["started_at"] = stamp
             if status in {"completed", "failed", "cancelled"}:
-                task.finished_at = _stamp()
-            task.result_json = _dump(result) if result is not None else None
-            task.error = str(error)[:1000] if error is not None else None
+                values["finished_at"] = stamp
+            changed = session.execute(
+                update(GameTaskAssignment)
+                .where(
+                    GameTaskAssignment.assignment_id == assignment_id,
+                    GameTaskAssignment.version == expected_version,
+                    GameTaskAssignment.status == previous_status,
+                )
+                .values(**values)
+            )
+            if changed.rowcount != 1:
+                raise GameplayPersistenceConflict("task assignment changed during transition")
+            session.refresh(task)
             snapshot = self._task_snapshot(task)
             self._append_task_event(
                 session, world_id=task.world_id, assignment=task,

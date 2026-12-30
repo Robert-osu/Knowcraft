@@ -50,10 +50,11 @@ def _proof_hash(value: str) -> str:
 class EtcdV3ControlPlaneClient:
     """Consensus-backed Region grants using etcd v3's linearizable KV and leases.
 
-    Configure an etcd v3 gateway endpoint (for example https://etcd:2379), a
-    lease TTL, and a request timeout shorter than one third of that TTL. Use TLS
-    and etcd authentication in production. The etcd cluster must have a quorum;
-    this client never falls back to local or PostgreSQL coordination.
+    Configure an etcd v3 gateway endpoint, this process's server_id, a lease
+    TTL, and a request timeout shorter than one third of that TTL. A remote
+    Coordinator identity must be allowlisted. Use per-server credentials, TLS,
+    and etcd authentication in production. The cluster must have quorum; this
+    client never falls back to local or PostgreSQL coordination.
     """
 
     def __init__(
@@ -73,6 +74,8 @@ class EtcdV3ControlPlaneClient:
             raise ValueError("endpoint must be an http(s) etcd gateway URL")
         if not isinstance(server_id, str) or not server_id.strip():
             raise ValueError("server_id is required and binds this client to its Owner identity")
+        if isinstance(allowed_coordinator_server_ids, (str, bytes)):
+            raise ValueError("allowed_coordinator_server_ids must be an iterable of server IDs, not a string")
         coordinator_allowlist = frozenset(allowed_coordinator_server_ids)
         if any(not isinstance(value, str) or not value.strip() for value in coordinator_allowlist):
             raise ValueError("allowed Coordinator server IDs must be non-empty strings")

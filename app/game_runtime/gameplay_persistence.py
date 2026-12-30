@@ -118,6 +118,7 @@ class DomainEventRecord:
     event_type: str
     payload: Mapping[str, Any]
     occurred_at: datetime
+    event_index: int = 0
 
 
 @dataclass(frozen=True, slots=True)

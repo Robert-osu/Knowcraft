@@ -9,8 +9,10 @@ recovery reconciles ambiguous EXECUTING receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes from the initial single-server
 deployment through later scale-out -> L2 gameplay durability and recovery planning
 -> L3 persistence contracts.
-NEXT: add an outbox relay with retry-safe delivery and integrate the trusted
-consensus Control Plane client. Introduce HA only when multi-node deployment is required.
+NEXT: integrate the trusted consensus Control Plane client and operator-led
+reconciliation for ambiguous receipts. The PostgreSQL outbox relay now provides leased,
+at-least-once delivery; consumers must deduplicate by event_id. Introduce HA only when
+multi-node deployment is required.
 TODO: the explicit PostgreSQL authoritative command transaction now exists in
 postgres_authoritative_commit.py: it serializes on the database ownership-fence row
 and atomically writes Region state, the COMPLETED receipt, domain events, and outbox.

@@ -128,6 +128,10 @@ class RegionOwnershipController:
         self.world_id = world_id
         self.ownership_unit_id = ownership_unit_id
         self.owner_server_id = owner_server_id
+        if coordinator_server_id is not None and (
+            not isinstance(coordinator_server_id, str) or not coordinator_server_id.strip()
+        ):
+            raise ValueError("coordinator_server_id must be a non-empty string when provided")
         self.coordinator_server_id = coordinator_server_id or owner_server_id
         self._state = OwnershipState.IDLE
         self._grant: RegionOwnershipGrant | None = None
@@ -175,10 +179,11 @@ class RegionOwnershipController:
                 owner_server_id=self.owner_server_id,
                 coordinator_server_id=self.coordinator_server_id,
             )
+            if isinstance(grant, RegionOwnershipGrant):
+                with self._lock:
+                    self._grant = grant
+                    self._state = OwnershipState.FENCING
             self._validate_scope(grant)
-            with self._lock:
-                self._grant = grant
-                self._state = OwnershipState.FENCING
             snapshot = self._committer.install_fence(
                 self.world_id,
                 self.ownership_unit_id,

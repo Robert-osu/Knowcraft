@@ -193,7 +193,7 @@ Existing `app/game_runtime/scheduler.py`:
 - currently defines `SimulationEvent(topic, payload)` only, without event identity, schema version, causation, or ordering metadata;
 - exposes `publish()` to any caller, while the event deque is not protected for cross-thread use;
 - subscriber exceptions can escape the tick; no explicit failure isolation policy exists;
-- subscriber registration and system/handler registration have no complete lifecycle/thread-ownership enforcement;
+- subscriber and command-handler registration still lack complete lifecycle/thread-ownership enforcement; the initial SystemRegistry now seals system registration and manages dependency ordering/lifecycle, but does not mechanically enforce state ownership;
 - command result `processed` means handler returned normally, not durable commit or client-visible confirmation;
 - command handlers are synchronous and must remain short/non-blocking.
 

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum
 import hashlib
 import json
 import math
@@ -27,7 +27,7 @@ MESSAGE_EVENT = "world.event"
 MESSAGE_ERROR = "world.error"
 
 
-class CommandStatus(StrEnum):
+class CommandStatus(str, Enum):
     """Externally meaningful command lifecycle states."""
 
     RECEIVED = "received"

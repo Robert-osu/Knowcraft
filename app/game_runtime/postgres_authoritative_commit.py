@@ -335,14 +335,20 @@ class PostgresAuthoritativeCommitter:
                 )
             if receipt.status == CommandStatus.COMPLETED.value:
                 committed_version = receipt.committed_state_version
+                if committed_version is None:
+                    # Compatibility for receipts completed before this column existed.
+                    current_state = session.get(
+                        RegionStateRecord, (command.world_id, ownership_unit_id)
+                    )
+                    committed_version = (
+                        expected_state_version
+                        if current_state is None else current_state.state_version
+                    )
                 return AuthoritativeCommitResult(
                     world_id=command.world_id,
                     ownership_unit_id=ownership_unit_id,
                     command_id=command.command_id,
-                    state_version=(
-                        state_row.state_version
-                        if committed_version is None else committed_version
-                    ),
+                    state_version=committed_version,
                     result=_plain_json(receipt.result) if receipt.result is not None else None,
                     event_ids=(),
                     replayed=True,

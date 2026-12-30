@@ -127,11 +127,18 @@ class CommandReceiptRecord(GameplayBase):
             name="ck_gameplay_receipt_committed_state_version_positive",
         ),
         Index("ix_gameplay_receipt_status_created", "status", "created_at"),
+        Index(
+            "ix_gameplay_receipt_region_pending",
+            "world_id", "ownership_unit_id", "status", "created_at",
+        ),
     )
 
     world_id: Mapped[str] = mapped_column(String(120), primary_key=True)
     source_id: Mapped[str] = mapped_column(String(160), primary_key=True)
     command_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    # Nullable only for legacy receipts created before durable ingress payloads.
+    ownership_unit_id: Mapped[str | None] = mapped_column(String(160))
+    command_payload: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     actor_id: Mapped[str] = mapped_column(String(160), nullable=False)
     command_type: Mapped[str] = mapped_column(String(160), nullable=False)
     payload_version: Mapped[int] = mapped_column(Integer, nullable=False)

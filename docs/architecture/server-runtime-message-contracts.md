@@ -195,8 +195,8 @@ Existing `app/game_runtime/scheduler.py`:
 - applies external activity-mode requests at the next scheduler tick boundary;
 - binds execution to the first scheduler thread and rejects concurrent/re-entrant ticks;
 - seals system, command-handler, and subscriber registration when execution starts;
-- subscriber exceptions can escape the tick; no explicit failure isolation policy exists;
-- event subscriber and command-handler registration are now configuration-only and become immutable when execution starts; this is a lifecycle boundary, not a full ownership system;
+- subscriber exceptions still escape the tick; no explicit failure isolation policy exists;
+- event subscriber and command-handler registration are configuration-only and become immutable when execution starts; this is a lifecycle boundary, not a full ownership system;
 - scheduler execution is thread-affine after its first run/step; event publication requires the active scheduler context; event queue overflow raises an explicit error;
 - command result `processed` means handler returned normally, not durable commit or client-visible confirmation;
 - command handlers are synchronous and must remain short/non-blocking.

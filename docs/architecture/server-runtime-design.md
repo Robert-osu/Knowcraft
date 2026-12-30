@@ -222,9 +222,10 @@ Known gaps from static inspection of the current branch:
 - no Network Gateway, authentication/session binding, or replication gateway;
 - command results are only a bounded in-memory diagnostic history; no durable receipts/idempotency;
 - no Persistence Coordinator, critical journal, Outbox/Inbox, or checkpoints;
-- the initial system registry now validates dependencies, seals registration, orders systems, and manages initialization/shutdown; state ownership is not mechanically enforced and event/command-handler registration still lacks a complete lifecycle/thread-ownership contract;
-- event publication remains callable outside the scheduler context, and the event deque is not protected by a complete cross-thread ownership contract;
-- the runtime activity callback currently changes scheduler mode outside the simulation execution context, which must be reconciled with the single-writer/control-plane boundary;
+- the system registry validates dependencies, seals registration, orders systems, and manages initialization/shutdown; the resource registry now validates declared read access and single-owner writes for explicitly registered resources, but legacy objects captured by closures/globals and state not yet migrated remain outside this boundary;
+- command handlers and event subscribers do not yet receive resource capabilities; subscriber exceptions still fail the current tick;
+- domain event publication is restricted to the active scheduler context and the event queue is bounded; event delivery failure isolation and durable retry semantics remain open;
+- runtime activity-mode requests are queued and applied at scheduler tick boundaries;
 - event subscriber failure policy, overload response protocol, and graceful drain semantics are not complete;
 - server runtime is not integrated with the existing game server entry point or legacy gameplay.
 

@@ -5,11 +5,12 @@ FLOW: Control Plane loads a snapshot during construction -> metadata changes are
 saved with an expected revision -> stale local writers are rejected.
 LEVELS: L1 durable placement metadata -> L2 local Control Plane persistence -> L3
 SQLAlchemy snapshot adapter.
-NEXT: Stage 6 — select the distributed metadata authority and migration strategy
-before multiple servers share authoritative placement.
+NEXT: Stage 6 — select the concrete consensus-backed Control Plane metadata store
+and migration strategy before multiple servers share authoritative placement.
 TODO: this adapter provides local database durability and compare-and-swap only;
 it is not gameplay persistence, consensus, membership, lease management, or
-distributed fencing. Do not treat a shared SQLite snapshot as cluster authority.
+distributed fencing. PostgreSQL is selected separately for transactional gameplay
+state; this adapter does not implement that store or its fencing boundary.
 """
 
 from __future__ import annotations

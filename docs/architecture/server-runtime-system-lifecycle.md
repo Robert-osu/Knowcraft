@@ -1,0 +1,213 @@
+# Knowcraft Server Runtime — System Lifecycle and Registry
+
+Status: **Stage 2 decision baseline**
+Scope: lifecycle, registration, dependency validation, scheduling and failure boundaries for systems in one continuously running authoritative world.
+
+This document defines the system lifecycle contract. It does not claim that the current scheduler scaffold enforces the contract.
+
+## 1. Reference mechanisms and adaptation
+
+The model draws on two established approaches:
+
+- Bevy separates application/plugin configuration from runtime schedules, provides one-time startup work, readiness hooks for asynchronous setup, and explicit ordering/dependency configuration between systems. See https://docs.rs/bevy/latest/bevy/app/trait.Plugin.html and https://github.com/bevyengine/bevy/blob/main/examples/ecs/ecs_guide.rs
+- Nakama exposes explicit authoritative match lifecycle callbacks, including initialization, recurring loop execution, and termination. See https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/ and https://heroiclabs.com/docs/nakama/server-framework/lua-runtime/function-reference/match-handler/
+
+Knowcraft adopts explicit registration, initialization/readiness, scheduled execution, and orderly shutdown. It does not adopt Bevy's default parallel system execution: the current Knowcraft invariant is one scheduler-owned authoritative mutation context.
+
+## 2. System lifecycle
+
+A registered system follows this state machine:
+
+    REGISTERED
+        |
+        v
+    INITIALIZING
+        |
+        v
+    READY
+        |
+        v
+    RUNNING
+        |
+        v
+    STOPPING
+        |
+        v
+    STOPPED
+
+Any lifecycle callback may transition to FAILED.
+FAILED systems are not silently restarted or skipped.
+
+### REGISTERED
+
+- The registry has accepted the system descriptor and unique system identifier.
+- No world mutation or recurring update is allowed.
+- Registration is only allowed during runtime configuration, before the registry is sealed.
+
+### INITIALIZING
+
+- The scheduler/runtime invokes one-time initialization in dependency order.
+- Required services and read/write state interfaces are supplied explicitly.
+- Initialization may allocate local resources and restore system-local derived state.
+- It must not start an independent loop, timer, or worker that mutates authoritative world state.
+- It must not publish domain events claiming gameplay transitions.
+
+### READY
+
+- The system has completed initialization and declared itself ready.
+- A system that depends on it may initialize only after the dependency is ready.
+- The world runtime cannot enter RUNNING until all required systems are READY.
+
+### RUNNING
+
+- The scheduler invokes the system only in its assigned tick phase and when its cadence is due.
+- A system does not own a thread and does not advance its own clock.
+- Every invocation receives an immutable tick context containing at least tick id, simulation time, fixed simulation delta, and the system's allowed interfaces.
+- System execution is bounded and non-blocking. Long-running work is represented as resumable task state advanced over multiple invocations.
+- A system may keep private transient state, but authoritative gameplay state must be changed only inside its scheduler invocation and through its declared write boundary.
+
+### STOPPING
+
+- The scheduler stops scheduling new invocations for the system.
+- Work already admitted to the system is either completed within a bounded shutdown budget or returned to a durable/resumable state according to its domain contract.
+- The system releases external resources it owns.
+- Shutdown hooks may not mutate world state outside the scheduler boundary. Any final authoritative transition must be submitted before the mutation boundary closes.
+
+### STOPPED
+
+- The system has released owned resources and cannot be scheduled again in this runtime instance.
+- Restart requires a new runtime lifecycle, recovery, and initialization sequence.
+
+### FAILED
+
+- Failure records system id, lifecycle phase, tick id (when applicable), error category, and diagnostic context.
+- A failed required system prevents the world from entering RUNNING or causes authoritative progression to be gated if failure occurs at runtime.
+- The initial safe policy is fail-closed for authoritative simulation: do not silently skip a failed system and continue with potentially inconsistent state.
+- Recovery is performed by the runtime supervisor through a controlled stop/recover/reinitialize path, not by an unbounded in-place retry loop.
+- Optional/non-authoritative services may have a separately declared degraded mode, but they cannot be allowed to mutate authoritative state.
+
+## 3. Registry and immutable configuration
+
+The registry has two distinct periods:
+
+1. **Configuration period** — systems may be registered, descriptors collected, and dependencies resolved.
+2. **Sealed period** — registry is immutable; the runtime may initialize and execute the resolved system plan.
+
+The registry is sealed before initialization begins. Runtime registration/removal is out of scope for the initial architecture. If hot replacement is needed later, it must be a scheduler-controlled maintenance operation at a tick boundary with explicit state handoff; it must never leave two active writers for one responsibility.
+
+Duplicate system identifiers, duplicate ownership of a unique responsibility, missing required dependencies, invalid cadence, and dependency cycles are startup errors.
+
+A system descriptor should declare:
+
+- stable system_id and implementation/version identifier;
+- required dependencies;
+- ordering constraints (before / after) where data dependencies alone do not express execution order;
+- execution phase;
+- cadence;
+- whether it is required for authoritative readiness;
+- owned resources/state boundary;
+- lifecycle callback implementation.
+
+## 4. Dependency model and execution order
+
+Dependencies have two meanings and must not be conflated:
+
+- **Availability dependency:** system B requires a service or capability provided by system A. A must initialize and become READY before B initializes.
+- **Execution-order dependency:** system B must run after A in a particular tick phase. This creates an ordering edge in the schedule.
+
+The registry validates both graphs. Cycles are rejected with a diagnostic path identifying the cycle.
+
+Within a phase, the scheduler computes a stable topological order. When multiple systems are simultaneously eligible and have no ordering relation, a stable explicit priority and then system_id provide deterministic tie-breaking. Registration order and dictionary iteration order are never gameplay semantics.
+
+A dependency does not grant a system permission to call another system's mutation methods. It establishes availability/order only. Cross-system requests still use commands or scheduler-owned work records; facts use events; information uses bounded read-only interfaces.
+
+For the initial implementation all systems execute sequentially in the scheduler thread. Parallel execution is not part of this contract. If later introduced for read-only or isolated computation, results must return as commands/results and only the scheduler may commit authoritative mutations.
+
+## 5. Execution phase and cadence
+
+Each system belongs to exactly one scheduler phase, unless a future design explicitly introduces a multi-phase system contract. This keeps ownership and ordering understandable.
+
+Cadence is declared in simulation ticks or as a multiple of the fixed simulation interval, not by an independent wall-clock timer. Examples:
+
+- every tick: actor movement and collision resolution;
+- every N ticks: low-frequency environment or maintenance work;
+- event-driven: no recurring update, but invoked by the event dispatcher in its designated phase.
+
+Event-driven handlers are still scheduler-owned and must obey the same bounded execution and failure rules.
+
+A lower-frequency system does not cause the world clock to slow down. It runs on its due tick. Missed ticks and catch-up behavior are governed by the scheduler's global pacing policy, not by a system's private timer.
+
+The cadence must be bounded and validated at registration. A system cannot choose an arbitrary cadence dynamically during its update. Any reconfiguration is queued as a control-plane change and applied at a tick boundary.
+
+## 6. State and resource ownership
+
+Each system declares the authoritative state it owns and the read-only interfaces it consumes. The initial registry should reject overlapping exclusive ownership of the same state responsibility.
+
+- The owner system performs the authoritative mutation.
+- Other systems read through a narrow query/interface or consume published observations/events.
+- A system must not reach into another system's mutable internal structures.
+- Shared state requiring coordinated mutation is owned by one domain boundary or changed through a command handled by that owner.
+- Derived caches are rebuildable and are not treated as authoritative state.
+
+This ownership declaration is initially an architectural/runtime validation aid, not a complete static type system. The implementation must make access boundaries explicit enough to audit.
+
+## 7. Startup sequence
+
+1. Runtime host creates the world runtime and services.
+2. Domain systems register descriptors.
+3. Registry validates unique ids, ownership, dependencies, phases, cadence, and required capabilities.
+4. Registry seals and produces the immutable execution plan.
+5. Systems initialize in availability-dependency order.
+6. Each system reports READY; required readiness gates world startup.
+7. Runtime completes recovery and reconciliation required before simulation.
+8. Runtime transitions to READY and then RUNNING; the scheduler begins ticks.
+
+No system's recurring update may run before all required systems are READY and world recovery has completed.
+
+## 8. Shutdown sequence
+
+1. Runtime stops accepting new external commands and enters DRAINING.
+2. Scheduler reaches a tick boundary and stops admitting new work.
+3. Queued/in-flight commands are completed or explicitly rejected according to the command drain policy.
+4. Systems receive STOPPING in reverse dependency order so dependents stop before providers.
+5. Bounded system cleanup completes; required checkpoint/durable work is coordinated by the runtime persistence lifecycle.
+6. Systems report STOPPED.
+7. Scheduler and owned workers exit; runtime enters STOPPED.
+
+A crash does not execute this sequence reliably. Recovery must use durable state and checkpoints, not assume shutdown hooks ran.
+
+## 9. Failure policy
+
+- Initialization failure: runtime does not become READY; dependent systems are not initialized as if the dependency succeeded.
+- Required system runtime failure: gate authoritative progression and raise a runtime health fault. Do not silently skip the system.
+- Optional presentation/diagnostic failure: isolate it only if its descriptor guarantees it cannot mutate authoritative state or block required systems.
+- Shutdown failure: record the failure and continue bounded cleanup of independent systems; do not claim clean shutdown.
+- Repeated retries: no infinite automatic retry. Recovery attempts are bounded and controlled by the runtime supervisor.
+
+Subscriber failure and durable event retry/dead-letter policy remain governed by the event delivery design; this document does not redefine them.
+
+## 10. Implementation mapping and known gaps
+
+The current app/game_runtime scaffold is not yet a complete system registry/lifecycle implementation. Before relying on this contract, static implementation work must verify:
+
+- registration is closed once initialization begins;
+- system descriptors and dependencies are validated before any system starts;
+- initialization and stop ordering follow dependency order;
+- lifecycle states are explicit and observable;
+- the scheduler invokes systems only in the assigned phase/cadence;
+- callback failures are attributed and fail-closed according to required/optional classification;
+- no system creates an alternate authoritative update loop;
+- activity/control changes are queued to scheduler boundaries;
+- shutdown is bounded and does not allow callbacks to mutate after STOPPING.
+
+No runtime verification or tests are implied by this document.
+
+## 11. Deferred decisions
+
+1. Whether system descriptors are Python classes, protocol objects, or registered callbacks.
+2. Exact dependency and capability declaration API.
+3. Whether state ownership can be validated mechanically or initially through explicit metadata and review.
+4. Whether optional systems may enter a defined degraded mode.
+5. Whether event-driven handlers share the same lifecycle descriptor as recurring systems.
+6. Hot reload/system replacement, explicitly excluded from the initial implementation.
+7. Parallel read-only execution, explicitly excluded from the initial implementation.

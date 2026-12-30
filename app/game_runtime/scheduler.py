@@ -214,7 +214,7 @@ class ServerSimulationScheduler:
     def register_command_handler(
         self,
         command_type: str,
-        handler: Callable[[CommandEnvelope, SimulationContext], None],
+        handler: Callable[..., Any],
         *,
         cost: Callable[[CommandEnvelope], int],
         durable: bool = False,

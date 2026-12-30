@@ -3,14 +3,15 @@
 ROLE: define durable record shapes, atomic receipt lifecycle semantics, and
 Repository/Planner interfaces without implementing storage or recovery execution.
 FLOW (target): trusted ingress claims a command receipt -> the Scheduler advances it
-through guarded states -> a future durable commit atomically stores authoritative state,
-outcome/events, and COMPLETED receipt -> recovery reconciles ambiguous EXECUTING
-receipts before Region readiness.
-LEVELS: L1 exact recovery of critical outcomes -> L2 gameplay durability and
-recovery planning -> L3 persistence contracts.
-NEXT: Stage 2A — complete PostgreSQL-specific Trusted Commit Boundary, HA,
-and transaction safety gates before integrating receipts with authoritative commits;
-Stage 5 then implements concrete gameplay records and recovery execution.
+through guarded states -> a future PostgreSQL commit atomically stores authoritative
+state, outcome/events, and COMPLETED receipt under the database-side Owner fence ->
+recovery reconciles ambiguous EXECUTING receipts before Region readiness.
+LEVELS: L1 exact recovery of critical outcomes from the initial single-server
+deployment through later scale-out -> L2 gameplay durability and recovery planning
+-> L3 persistence contracts.
+NEXT: implement the single-server PostgreSQL authoritative commit and receipt
+integration after the trusted commit, serialization, and transaction-scope gates
+are satisfied; introduce HA only when multi-node deployment is required.
 TODO: PostgreSQL is the selected transactional gameplay database, but no concrete
 gameplay persistence adapter or recovery executor exists. The current resource
 registry is in-memory, so a standalone receipt adapter cannot provide exactly-once

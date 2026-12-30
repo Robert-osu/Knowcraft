@@ -430,17 +430,121 @@ Initial policy:
 
 **Required evidence:** a documented scope rule for every cross-unit operation, deterministic lock-order policy for shared transactions, and recovery behavior for partial completion when a distributed transaction is not available.
 
-### 10.5 First design item — trusted commit boundary
+### 10.5 Trusted commit boundary — design baseline
 
-The first Stage 2A design task is to turn Gate A into an enforceable permission boundary before choosing a concrete provider.
+**Status: design baseline recorded; independent review, provider-specific validation, and implementation remain open.**
 
-The current preferred shape is:
+The boundary answers three independent questions and must not collapse them into one credential:
 
-`Owner process → authenticated commit gateway → restricted database principal → fenced transaction`
+- **Workload identity:** which authenticated process connected?
+- **Granted authority:** for which world, ownership unit, Owner identity, epoch, and purpose was that workload authorized?
+- **Current authority:** is that exact Owner/epoch still installed in the gameplay database at commit time?
 
-The Control Plane signs scoped capabilities only after `ACTIVE` is durably committed. The gateway validates the capability and authenticates the process; the gameplay database independently validates the installed fence. The gateway's database principal is the only normal runtime principal allowed to mutate authoritative gameplay state. Owner identity and epoch are derived from the validated capability and cannot be overridden by command payload data.
+Preferred request path:
 
-This is an architecture boundary, not an implementation claim. The exact token format, signing algorithm/key custody, gateway deployment model, database procedure strategy, and emergency administration path remain open. The next review must threat-model gateway compromise, credential theft, replay, key rotation, stale Control Plane reads, and attempts to access tables outside the gateway.
+`Owner process → authenticated Commit Gateway → restricted database commit interface → fenced transaction`
+
+The gateway is part of the trusted computing base (TCB). Owner processes, Workers, Coordinators, clients, and ordinary application services receive no direct write permission on authoritative gameplay tables or ownership-fence records.
+
+#### 10.5.1 Workload authentication and identity binding
+
+1. Every Owner workload has a stable server-side workload identity issued by the deployment/trust infrastructure. The network connection to the Commit Gateway uses mutually authenticated transport (mTLS or an equivalent workload-authenticated channel).
+2. The Gateway obtains the caller identity from the authenticated transport/session, never from request JSON, headers supplied without authentication, or a caller-provided `owner_id`.
+3. The Control Plane registers the workload identity that is permitted to act as a particular Owner. Co-location with a Coordinator or Worker does not grant Owner authority.
+4. A valid capability is bound to that exact workload identity. A capability copied from another Owner process must fail identity binding even if its signature is valid.
+5. Authentication proves process identity only. The capability grants scoped authority; the database fence determines whether the grant is still current.
+
+The deployment identity system, attestation strength, certificate issuance, and workload identity rotation remain provider/deployment choices. A process identity must not be inferred from a server IP address, hostname, client actor ID, or a self-declared service name.
+
+#### 10.5.2 Control Plane capability
+
+The Control Plane issues a signed capability only after a linearizable read/decision confirms that the ownership unit is durably `ACTIVE` for that Owner and epoch. The capability is delivered to the registered Owner workload and is intended only for the Commit Gateway.
+
+Minimum claims:
+
+- `issuer` and `key_id`: trusted Control Plane issuer and signing-key version;
+- `audience`: the intended Commit Gateway service;
+- `purpose`: authoritative gameplay commit;
+- `subject_workload_id`: the authenticated workload identity to which the grant is bound;
+- `world_id` and `ownership_unit_id`: exact authority scope;
+- `owner_id` and `ownership_epoch`: granted Owner and monotonically increasing epoch;
+- `issued_at` and `expires_at`: bounded validity for exposure reduction and operations;
+- `capability_id`: stable identifier for audit and incident correlation.
+
+The token format and signing algorithm are deliberately not selected yet. The Control Plane protects private signing keys; Gateways receive only the verification material they need. Key rotation must support an explicit overlap window, key IDs, retirement of old keys, and emergency revocation. Unknown issuers, unknown keys, wrong audience/purpose, invalid signatures, mismatched workload identity, malformed scope, or invalid time bounds fail closed.
+
+A capability is reusable for multiple distinct commands during its bounded validity; it is not a single-use command token. Command replay/deduplication is enforced by the durable command identity and receipt in the gameplay transaction. Replaying the same command identity with a different semantic fingerprint is a conflict, not a new operation. The capability ID is for audit, not a substitute for command idempotency.
+
+Expiry is not fencing. A still-unexpired capability for epoch E must be rejected by the database after epoch E+1 is installed. Conversely, clock expiry alone must never authorize a new Owner. Renewal and issuance must use a linearizable Control Plane decision; a stale cache or Watch notification is not sufficient evidence of ACTIVE authority.
+
+#### 10.5.3 Gateway responsibilities and database privilege boundary
+
+The Commit Gateway performs the following checks before asking the database to commit:
+
+1. Authenticate the workload connection and obtain its workload identity from the authenticated session.
+2. Verify the Control Plane capability signature, issuer/key, audience, purpose, time bounds, and exact workload-identity binding.
+3. Validate that the requested operation is within the capability's world and ownership-unit scope.
+4. Derive `world_id`, `ownership_unit_id`, `owner_id`, and `ownership_epoch` from the verified capability. Reject conflicting authority fields in the command payload; never let payload values override the capability.
+5. Validate the commit request against a narrow, typed operation/schema interface. Do not expose arbitrary SQL, table names, or unrestricted mutation expressions to Owner processes.
+6. Forward the validated mutation and derived authority claims through the restricted database interface, preserving the command identity and semantic fingerprint.
+
+Database roles are separated:
+
+- **Commit Gateway role:** may execute only the approved authoritative-commit interface. It has no general table DML, schema-owner, or fence-install permission.
+- **Fence installation role:** used only by the ownership-handoff/fencing adapter to perform the conditional monotonic fence update. It cannot write gameplay domain state.
+- **Owner, Coordinator, Worker, client, and ordinary application roles:** no direct authoritative-table writes and no fence-row writes.
+- **Administrative break-glass role:** separate from runtime identities, tightly controlled, time-bounded where possible, and fully audited.
+
+Preferred database shape is a restricted stored-procedure/commit API that owns the transaction and checks the installed fence. The Gateway validates the Control Plane signature and authenticated workload identity; the database independently enforces the installed Owner/epoch. The database must not trust arbitrary values merely because they arrived over a connection from an application server. If the selected provider cannot enforce the required procedure/privilege boundary, the design must document the equivalent trusted mechanism and its bypass analysis before provider approval.
+
+The Gateway must not have permission to alter the ownership-fence record. Fence installation is a separate, narrowly scoped path. The Gateway's database credential is never distributed to Owner processes or Workers.
+
+#### 10.5.4 Authoritative commit sequence
+
+For one ownership unit, the approved commit interface performs one database transaction in this order:
+
+1. Begin transaction.
+2. Acquire the durable serialization lock for the ownership-fence row.
+3. Compare the authority claims supplied by the trusted Gateway with the installed `owner_id` and `ownership_epoch`; reject if either differs.
+4. Read the authoritative aggregate/resource state and versions only after acquiring the fence lock, using provider semantics that cannot make a stale pre-fence snapshot authoritative.
+5. Validate expected versions, command identity/fingerprint, and domain constraints.
+6. Apply authoritative state changes and persist the terminal command receipt/outcome, durable domain events, and outbox records in the same transaction.
+7. Commit; only then release the fence serialization point.
+
+The fence installer uses the same serialization point. Thus, a commit holding the lock completes before fence installation; a transaction that acquires it after installation observes the new epoch and rejects the old capability. The Gateway must not acknowledge durable success before the database confirms commit. On an uncertain commit response, it queries/reconciles by the same command identity; it must not invent a new identity or blindly execute a second mutation.
+
+The database interface should accept typed mutation intents, not arbitrary SQL. Domain decision correctness remains the responsibility of the trusted Owner/domain layer and its validation rules; the commit boundary specifically protects identity, scope, current ownership, and atomic durability. A compromised current Owner may still attempt an invalid domain decision within its own active scope, so domain invariant validation and operation-specific authorization remain necessary.
+
+#### 10.5.5 Threat model and failure behavior
+
+| Threat or failure | Required behavior |
+|---|---|
+| Client/Worker/Coordinator spoofs `owner_id` or epoch in payload | Ignore/reject; authority comes only from authenticated workload identity plus signed capability. |
+| Stale Owner presents a correctly signed old capability | Database fence rejects it after the newer epoch is installed. |
+| Capability is copied to another workload | Gateway rejects the workload-identity mismatch. |
+| Capability is replayed by its legitimate Owner | Same command identity/fingerprint returns the durable prior outcome; conflicting fingerprint is rejected. A distinct valid command remains subject to normal domain rules and quotas. |
+| Gateway reads stale Control Plane cache | Cache cannot issue authority. Capability issuance requires linearizable ACTIVE; DB fencing remains final protection. |
+| Owner credential is stolen | Revoke/quarantine workload identity, stop issuance, and perform a forward ownership handoff to a higher epoch where needed; old epoch is rejected by DB after installation. |
+| Control Plane signing key is compromised | Stop issuance, revoke the key, rotate trust material, audit issued capabilities, and advance affected ownership epochs before resuming where exposure cannot be bounded. |
+| Commit Gateway is compromised | Treat as TCB compromise: isolate it, revoke its workload/DB credentials, rotate trust material, audit commits, and reconcile authoritative state. DB fencing still blocks stale epochs but does not make a fully compromised active Gateway trustworthy. |
+| Direct SQL or alternate service attempts table writes | Database grants deny them; only the restricted commit interface is available to the Gateway. |
+| Gateway/database response is lost after commit | Resolve by durable command identity and receipt; never assume failure and replay with a new ID. |
+| Fence installation or DB primary state is uncertain | Fail closed; do not grant or restore write authority based only on lease expiry or a local cache. |
+
+The Gateway is a TCB component and therefore requires least privilege, private network exposure, authenticated service-to-service transport, controlled deployment, secret isolation, key/credential rotation, audit trails, bounded request sizes and rates, and explicit fail-closed behavior. Multiple Gateway instances may serve traffic only if they share the same verification and database enforcement rules; scaling the Gateway does not create additional Owner authority.
+
+#### 10.5.6 Review evidence still required
+
+Before Gate A can pass, independent review must produce:
+
+- a workload identity and capability issuance/verification sequence, including identity registration and rotation;
+- a role/permission matrix proving that Owner, Coordinator, Worker, client, and ordinary service credentials cannot mutate authoritative tables or fence records;
+- a bypass analysis covering alternate DB endpoints, connection pools, migration credentials, administrative paths, and direct SQL;
+- a key lifecycle and incident procedure for key compromise, workload credential theft, and Gateway compromise;
+- a replay/idempotency argument tied to the durable command receipt transaction;
+- a provider-specific demonstration that the restricted commit interface owns the fence lock and atomic write boundary.
+
+This section is a design baseline, not evidence that authentication, capabilities, the Gateway, database procedures, fencing, or production security have been implemented.
 
 ## 11. Runtime hierarchy
 

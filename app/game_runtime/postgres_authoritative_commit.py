@@ -460,6 +460,7 @@ class PostgresAuthoritativeCommitter:
                 raise RegionStateConflict(
                     "Region state_version changed before the conditional update"
                 )
+            next_version = updated_version
 
             receipt.status = CommandStatus.COMPLETED.value
             receipt.result = result_value

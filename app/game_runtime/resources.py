@@ -8,10 +8,11 @@ LEVELS: L1 single-writer authoritative state from the single-server phase onward
 -> L2 system/resource access and in-process mutation boundary -> L3 resource
 registry.
 NEXT: classify domain state as exact-durable, checkpointed, or ephemeral, then
-integrate durable state through the PostgreSQL atomic commit and DB-side fencing
-boundary. Multi-server HA is a later deployment concern.
+The PostgreSQL Region bootstrap restores exact resource snapshots before Scheduler
+readiness. Multi-server HA is a later deployment concern.
 TODO: this is an in-memory Scheduler-local boundary, not durable or distributed
-atomicity. PostgreSQL is selected for gameplay durability but is not integrated here.
+atomicity. In PostgreSQL mode, command replacements are published only after durable commit;
+autonomous system updates remain paused until they have a durable execution protocol.
 Captured mutable references and external side effects remain outside rollback and
 are forbidden in command handlers. Remote Worker results return to the authoritative
 Owner for validation and commit.

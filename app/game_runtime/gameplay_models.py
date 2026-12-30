@@ -55,6 +55,10 @@ class OwnershipFenceRecord(GameplayBase):
     __table_args__ = (
         CheckConstraint("ownership_epoch >= 1", name="ck_gameplay_fence_epoch_positive"),
         CheckConstraint(
+            "coordinator_epoch IS NULL OR coordinator_epoch >= 1",
+            name="ck_gameplay_fence_coordinator_epoch_positive",
+        ),
+        CheckConstraint(
             "(coordinator_epoch IS NULL AND coordinator_id IS NULL "
             "AND coordinator_proof_hash IS NULL) OR "
             "(coordinator_epoch IS NOT NULL AND coordinator_id IS NOT NULL "
@@ -116,6 +120,10 @@ class CommandReceiptRecord(GameplayBase):
         CheckConstraint(
             "status IN ('received', 'queued', 'executing', 'completed', 'rejected', 'failed')",
             name="ck_gameplay_receipt_status",
+        ),
+        CheckConstraint(
+            "committed_state_version IS NULL OR committed_state_version >= 1",
+            name="ck_gameplay_receipt_committed_state_version_positive",
         ),
         Index("ix_gameplay_receipt_status_created", "status", "created_at"),
     )

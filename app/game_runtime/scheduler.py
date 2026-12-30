@@ -4,11 +4,12 @@ ROLE: own tick execution, command fairness, event delivery, system ordering, and
 capability-scoped in-memory resource mutation.
 FLOW: apply control requests -> deliver prior events -> execute a bounded DRR
 command batch -> update due systems in dependency order.
-TODO: connect CommandIdentity to a receipt ledger; enforce all-or-nothing
-handler transactions; add event-handler isolation and queue-age/overload metrics.
+TODO: command handlers currently receive no resource capabilities; audit and
+replace closure-based mutations with declared transaction-scoped resource access
+before claiming all-or-nothing execution. Then connect CommandIdentity to receipts.
 Distributed commit fencing remains a later authority-layer responsibility.
 LEVELS: L1 fairness and bounded execution → L2 per-Region scheduling and command execution. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — implement receipt-backed deduplication and cross-resource command transactions.
+NEXT: Stage 2 — define handler resource ownership/capabilities, then integrate cross-resource transactions and receipts.
 """
 
 from __future__ import annotations

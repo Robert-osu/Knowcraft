@@ -1,21 +1,17 @@
 """Lifecycle vocabulary and transition contract for one authoritative Region.
 
-L1 — Each Region has an independently supervised lifecycle.
-L2 — This module describes legal lifecycle states and transition vocabulary.
-L3 — Snapshots expose Region generation and Owner/Coordinator epochs; the
-transition table is a specification for a future lifecycle coordinator.
-L4 — The table alone does not enforce atomic transitions, readiness, admission,
-drain, recovery, or fencing; the current host has only partial local behavior.
-L5 — Full orchestration must preserve ownership fencing and must not conflate
-Region ownership transfer with Worker/task reassignment.
-
-BOUNDARY: capacity pressure may defer or reassign eligible work without
-automatically changing Region lifecycle or ownership. A Region is suspended
-only through explicit lifecycle/admission policy, not merely because no player
-is present. See region-runtime-lifecycle-design.md,
-server-capacity-and-work-placement-design.md, and
-simulation-execution-fidelity-design.md.
+ROLE: define Region lifecycle states, legal transitions, and the controller protocol.
+FLOW: a future controller snapshots one Region generation and performs guarded
+transitions using expected state, generation, Owner epoch, and Coordinator epoch.
+LEVELS: L1 independent Region lifecycle and fenced authority -> L2 runtime lifecycle
+coordination -> L3 lifecycle contract.
+NEXT: Stage 4 — implement and integrate an enforcing controller with Region hosting,
+readiness, admission, drain, and failure supervision.
+TODO: the transition table and Protocol do not enforce atomicity or perform recovery,
+checkpointing, admission control, or fencing. Worker/task reassignment must not
+implicitly change Region lifecycle or ownership.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

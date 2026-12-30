@@ -192,12 +192,20 @@ class ServerMultiRegionRuntime:
                     or not entry.thread.is_alive()
                 ):
                     return False
-                if not self._control_plane.validate_ownership(
-                    region_id, server_id=self.local_server_id,
-                    ownership_epoch=ownership_epoch,
+                if entry.ownership_controller is None:
+                    if not self._control_plane.validate_ownership(
+                        region_id, server_id=self.local_server_id,
+                        ownership_epoch=ownership_epoch,
+                    ):
+                        return False
+            if entry.ownership_controller is not None:
+                grant = entry.ownership_controller.grant
+                if (
+                    grant is None
+                    or grant.owner_server_id != self.local_server_id
+                    or grant.owner.ownership_epoch != ownership_epoch
                 ):
                     return False
-            if entry.ownership_controller is not None:
                 try:
                     entry.ownership_controller.assert_commit_allowed()
                 except RuntimeError:
@@ -316,6 +324,15 @@ class ServerMultiRegionRuntime:
         try:
             if entry.stop.is_set():
                 return
+            if entry.ownership_controller is not None:
+                entry.ownership_renew_stop.clear()
+                entry.ownership_thread = Thread(
+                    target=self._renew_region_ownership,
+                    args=(entry,),
+                    name=f"region-ownership-renew-{entry.definition.region_id}",
+                    daemon=True,
+                )
+                entry.ownership_thread.start()
             while not entry.stop.is_set():
                 initial_context = entry.scheduler.step()
                 if initial_context is not None:
@@ -332,15 +349,6 @@ class ServerMultiRegionRuntime:
                 entry.stop.wait(1.0 / entry.scheduler.background_hz)
             if entry.stop.is_set():
                 return
-            if entry.ownership_controller is not None:
-                entry.ownership_renew_stop.clear()
-                entry.ownership_thread = Thread(
-                    target=self._renew_region_ownership,
-                    args=(entry,),
-                    name=f"region-ownership-renew-{entry.definition.region_id}",
-                    daemon=True,
-                )
-                entry.ownership_thread.start()
             with self._lock:
                 if self._destroyed or not self._started or entry.stop.is_set():
                     return
@@ -391,7 +399,7 @@ class ServerMultiRegionRuntime:
                 entry.stop.set()
                 return
             wait_seconds = min(self._ownership_renew_interval_seconds, remaining / 3.0)
-            if entry.ownership_renew_stop.wait(max(0.05, wait_seconds)):
+            if entry.ownership_renew_stop.wait(max(0.001, wait_seconds)):
                 return
             try:
                 controller.renew()

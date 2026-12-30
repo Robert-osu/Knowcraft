@@ -482,6 +482,7 @@ class PostgresAuthoritativeCommitter:
                         ownership_unit_id=ownership_unit_id,
                         aggregate_id=ownership_unit_id,
                         aggregate_version=next_version,
+                        event_index=index,
                         event_type=event.event_type,
                         payload=payload,
                         occurred_at=now,

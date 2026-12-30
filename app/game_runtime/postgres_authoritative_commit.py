@@ -387,7 +387,8 @@ class PostgresAuthoritativeCommitter:
                     "command must have a durable receipt before authoritative execution"
                 )
             if (
-                receipt.actor_id != command.actor_id
+                receipt.ownership_unit_id != ownership_unit_id
+                or receipt.actor_id != command.actor_id
                 or receipt.command_type != command.command_type
                 or receipt.payload_version != command.protocol_version
                 or receipt.payload_digest != command.payload_digest

@@ -4,8 +4,8 @@ ROLE: own one Region's bounded command admission, tick execution, system orderin
 event dispatch, and Scheduler-local state mutation.
 FLOW: accept trusted commands through bounded per-source queues -> select work using
 local DRR and per-tick budgets -> execute systems serially in dependency order ->
-stage declared resource replacements and command events -> publish the in-memory
-transaction after successful handler completion.
+stage declared resource replacements and events for commands and autonomous
+systems -> publish the in-memory transaction after successful callback completion.
 LEVELS: L1 single-server Region execution, fairness, bounded work, and future
 multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
 Scheduler.
@@ -552,6 +552,7 @@ class ServerSimulationScheduler:
                     handler(command, command_context)
                     if len(self._events) + len(staged_events) > self.event_queue_limit:
                         raise OverflowError("simulation event queue is full at command commit")
+                    transaction.prepare()
                     transaction.commit()
                     self._events.extend(staged_events)
                     # "completed" here means only that the in-memory transaction
@@ -651,10 +652,6 @@ class ServerSimulationScheduler:
                             self._assert_system_resource_context(system_id, token),
                     )
                     staged_events: list[SimulationEvent] = []
-                    system_context = SimulationContext(
-                        context.world_id, now, elapsed, self.mode,
-                        resources=MappingProxyType({}),
-                    )
                     self._active_system_id = descriptor.system_id
                     self._active_resource_token = access_token
                     self._active_command_events = staged_events

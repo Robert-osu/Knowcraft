@@ -120,18 +120,21 @@ Tasks:
 
 ### Stage 2A — Specify database-side fencing and ownership handoff
 
-**Status:** architecture direction accepted; protocol not yet implemented.
+**Status:** protocol documented; implementation and independent architecture review pending.
 
-Accepted direction: separate consensus-backed Control Plane (Raft or equivalent) plus a transactional gameplay database. The database must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch. Coordinator and Worker roles do not grant commit authority. The new Owner becomes write-active only after its newer epoch is installed in the gameplay database.
+Accepted direction: separate consensus-backed Control Plane (Raft or equivalent) plus a transactional gameplay database. The database must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch. Coordinator and Worker roles do not grant commit authority. The new Owner becomes write-active only after its newer epoch is installed in the gameplay database and the Control Plane has durably finalized the handoff.
+
+Protocol specification: [Ownership handoff and database-side fencing, section 10.3](distributed-world-runtime-design.md#103-ownership-handoff-and-database-side-fencing-protocol).
 
 Tasks:
-1. [ ] Define the ownership-transfer state machine and its durable states.
-2. [ ] Identify linearization points for Control Plane grant, database fencing installation, old-Owner rejection, and new-Owner activation.
-3. [ ] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
-4. [ ] Prove that no execution path allows overlapping commits by old and new Owners, including delayed requests, recovered processes, and transactions racing with fence installation; define the database serialization primitive for commits versus epoch changes.
-5. [ ] Only after the protocol is reviewed, choose the concrete Control Plane and gameplay database providers and implement the fencing adapter.
+1. [x] Define the ownership-transfer state machine and its durable states: ACTIVE, PREPARING, FENCING, and forward-only recovery after installation.
+2. [x] Identify linearization points for the consensus-backed handoff intent, database fence installation, rejection of the old epoch, Control Plane activation, and issuance of the new Owner capability.
+3. [x] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
+4. [x] Specify the database serialization requirement: commits and fence installation contend on the same durable ownership-fence record; in-flight commits are ordered before installation or rejected after it. Include the requirement that acknowledged fence epochs survive database failover.
+5. [ ] Independently review the protocol and its assumptions, especially database HA durability, trusted Owner capability verification, and recovery after an uncertain fence-install result.
+6. [ ] Only after review, choose the concrete Control Plane and gameplay database providers and implement the fencing adapter.
 
-**Gate:** the protocol has an explicit safe outcome for every failure point. Lease expiry/election by itself must never make a new Owner database-write-authorized.
+**Gate:** the protocol has an explicit safe outcome for every specified failure point. Lease expiry/election by itself must never make a new Owner database-write-authorized. The documented safety argument depends on a linearizable Control Plane, serialized database fence/commit operations, durable non-regressing fence state, and an unforgeable trusted Owner capability; these assumptions must be validated for the selected providers.
 
 ### Stage 2 — Define command identity and mutation semantics
 

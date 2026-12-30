@@ -261,3 +261,21 @@ A second implementation slice now closes several external entry points:
 This slice does not mechanically enforce which domain state a Python callback can mutate. A callback may still close over or otherwise obtain mutable objects. Explicit resource ownership/capability interfaces remain a separate implementation task. Subscriber exceptions still fail the current tick; a finer isolation policy remains open. Shutdown is not yet time-bounded.
 
 Static source review only; tests and runtime execution were not performed.
+
+
+## 14. Resource capability boundary — initial implementation
+
+The scheduler now supports registered resources with one declared owner system:
+
+- ServerSimulationScheduler.register_resource(resource_id, initial_value, owner_system_id=...) registers the initial value before the first tick.
+- A system declares read_resources and write_resources at registration. A write declaration is valid only for the resource's owner; every registered resource must have exactly one writer, its owner.
+- The scheduler validates resource references and ownership before running system initialization.
+- During a system update, SimulationContext.resources contains only that system's declared capabilities. The mapping is read-only.
+- read() returns a deep copy. update(updater) is available only to the owning system during its own active scheduler callback; the updater receives an isolated copy and the registry stores a second copy only after the updater completes successfully.
+- A capability retained and used outside its owning callback is rejected. Values returned from reads/updates do not expose the registry's stored object by reference.
+
+This is a concrete boundary for resources explicitly registered through this API, not a Python sandbox. A callback can still mutate unrelated objects captured in a closure or obtained through a legacy global/import. Such state is not protected until it is moved behind a registered resource or a domain-specific interface. Deep-copy isolation is an initial correctness mechanism; its cost and suitability for large world graphs must be measured before large resources are migrated.
+
+Command handlers and event subscribers do not yet receive resource capabilities. The current runtime scaffold has no migrated world/domain systems or registered world resources, so this slice establishes and statically integrates the API without pretending existing gameplay state is already protected.
+
+Static source review only; tests and runtime execution were not performed.

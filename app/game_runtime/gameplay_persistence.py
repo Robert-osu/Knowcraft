@@ -12,19 +12,23 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+
+from .contracts import CommandStatus
 from typing import Any, Mapping, Protocol, Sequence
 
 
 @dataclass(frozen=True, slots=True)
 class CommandReceipt:
-    # TODO: define uniqueness scope, trusted source identity, payload hash, and status enum.
+    # Unique key: (world_id, source_id, command_id). The semantic fingerprint
+    # prevents a retry from changing actor, operation, protocol, or payload.
     world_id: str
     command_id: str
     source_id: str
     actor_id: str
     command_type: str
     payload_version: int
-    status: str
+    payload_digest: str
+    status: CommandStatus
     result: Mapping[str, Any] | None = None
     error_code: str | None = None
     created_at: datetime | None = None
@@ -94,7 +98,9 @@ class RecoveryPlan:
 
 
 class CommandReceiptRepository(Protocol):
-    def get(self, world_id: str, command_id: str) -> CommandReceipt | None: ...
+    def get(
+        self, world_id: str, source_id: str, command_id: str
+    ) -> CommandReceipt | None: ...
     def record(self, receipt: CommandReceipt) -> None: ...
 
 

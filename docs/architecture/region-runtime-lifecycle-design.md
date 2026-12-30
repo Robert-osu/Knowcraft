@@ -88,6 +88,8 @@ A Region may enter `READY` only when all of the following are true:
 
 The exact recovery storage calls and validation rules belong to the future Persistence and domain-system contracts. This lifecycle document does not prescribe a transaction or replay algorithm.
 
+The current scaffold uses the first successful Scheduler tick as a provisional local readiness signal only. It is not the final readiness contract: the Lifecycle Controller must verify all gates above before opening admission. A successful tick alone does not establish recovery or authority.
+
 ## 5. Command admission
 
 Command admission is a lifecycle gate, not a property of whether a Scheduler object exists.

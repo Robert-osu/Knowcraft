@@ -108,6 +108,10 @@ The accepted policy is hybrid:
 
 Chunk count is not a sufficient load metric. A small Region with many active bots may cost more than a large quiet Region.
 
+## 7. Implementation hierarchy and roadmap
+
+The implementation order is maintained in [server-runtime-implementation-roadmap.md](server-runtime-implementation-roadmap.md). It maps the accepted L1 world architecture to L2 subsystem contracts, L3 source modules, and ordered L4/L5 implementation tasks. Source module docstrings use `ROLE / FLOW / LEVELS / NEXT / TODO` so each file points back to its architectural responsibility and current next step.
+
 ## 7. Region lifecycle
 
 A source-level audit of the current scaffold, including prioritized correctness gaps and comparison with Orleans, Akka, BigWorld, and Nakama, is maintained in [server-runtime-scaffold-audit.md](server-runtime-scaffold-audit.md). The Python modules also carry short ROLE/FLOW/TODO notes at the point of implementation.

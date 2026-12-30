@@ -419,12 +419,9 @@ root.createIntentBindings = function createIntentBindings({ root, respond, updat
           });
         }
       });
-      // TEMPORARY FIXED REPLY — DO NOT ADD OR EXPAND CANNED CONVERSATIONAL ANSWERS HERE.
-      // Keep this route only as a compatibility placeholder until greeting generation is
-      // handled by the semantic response pipeline. Implement it in
-      // engine/conversational-response-generator.js using the semantic act/context,
-      // then realize the utterance through engine/utterance-planner.js and
-      // engine/syntax-generator.js (GF/RGL). See docs/assistant-response-generation.md.
+      // Legacy greeting intent retained only for compatibility. Greeting responses
+      // are planned by the communicative pipeline; this route intentionally emits
+      // no reply and must not grow a parallel canned-response path.
       intentDispatcher.register("respond_with_greeting", () => {
         // Disabled: ordinary conversational input must go through semantic analysis
         // and knowledge retrieval. This legacy route must never emit a canned reply.

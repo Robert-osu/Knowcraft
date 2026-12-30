@@ -464,8 +464,13 @@ class ServerSimulationScheduler:
                     payload=command.payload,
                 )
                 _, stored = self._receipt_repository.claim(receipt)
-                if stored.semantic_fingerprint != command.fingerprint():
-                    raise RuntimeError("durable command identity conflicts with stored receipt")
+                if (
+                    stored.semantic_fingerprint != command.fingerprint()
+                    or stored.ownership_unit_id != self._ownership_unit_id
+                ):
+                    raise RuntimeError(
+                        "durable command identity conflicts with stored Region or semantics"
+                    )
                 if stored.status in (
                     CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED
                 ):
@@ -597,6 +602,23 @@ class ServerSimulationScheduler:
             stored, status=CommandStatus.REJECTED, error_code=error[:160]
         )
         self._receipt_repository.transition(rejected, expected_status=stored.status)
+
+    def _fail_durable_execution(
+        self, command: CommandEnvelope, source_id: str, error: str
+    ) -> None:
+        if self._receipt_repository is None:
+            return
+        stored = self._receipt_repository.get(self.world_id, source_id, command.command_id)
+        if stored is None or stored.semantic_fingerprint != command.fingerprint():
+            return
+        if stored.status is not CommandStatus.EXECUTING:
+            return
+        failed = replace(
+            stored, status=CommandStatus.FAILED, error_code=error[:160]
+        )
+        self._receipt_repository.transition(
+            failed, expected_status=CommandStatus.EXECUTING
+        )
 
     def _begin_durable_system_execution(
         self, system_id: str, *, scheduled_at: float, elapsed: float
@@ -756,6 +778,7 @@ class ServerSimulationScheduler:
                 transaction: CommandResourceTransaction | None = None
                 staged_events: list[SimulationEvent] = []
                 token = object()
+                durable_commit_started = False
                 try:
                     assert registration is not None
                     self._active_command_owner = registration.owner_system_id
@@ -841,6 +864,7 @@ class ServerSimulationScheduler:
                         durable_result = (
                             handler_result if isinstance(handler_result, Mapping) else None
                         )
+                        durable_commit_started = True
                         committed = self._postgres_committer.commit_command(
                             command,
                             source_id=source_id,
@@ -870,9 +894,16 @@ class ServerSimulationScheduler:
                 except Exception as exc:
                     if transaction is not None:
                         transaction.rollback()
-                    self._record_command_result(
-                        command, source_id, "failed", f"{type(exc).__name__}: {exc}"
-                    )
+                    error = f"{type(exc).__name__}: {exc}"
+                    if self._postgres_committer is not None:
+                        if durable_commit_started:
+                            # COMMIT may have reached PostgreSQL even if the client
+                            # lost its connection. Keep EXECUTING and stop this Region;
+                            # startup must reconcile before another authoritative write.
+                            self._record_command_result(command, source_id, "ambiguous", error)
+                            raise
+                        self._fail_durable_execution(command, source_id, error)
+                    self._record_command_result(command, source_id, "failed", error)
                 finally:
                     self._active_command_owner = None
                     self._active_command_token = None
@@ -962,13 +993,14 @@ class ServerSimulationScheduler:
                     self._active_system_id = descriptor.system_id
                     self._active_resource_token = access_token
                     self._active_command_events = staged_events
+                    durable_commit_started = False
+                    durable_system_command = None
+                    durable_system_source = None
                     try:
                         system_context = SimulationContext(
                             context.world_id, now, elapsed, self.mode,
                             resources=MappingProxyType(transaction.access_map()),
                         )
-                        durable_system_command = None
-                        durable_system_source = None
                         if self._postgres_committer is not None:
                             durable_system_command, durable_system_source = (
                                 self._begin_durable_system_execution(
@@ -996,6 +1028,7 @@ class ServerSimulationScheduler:
                                 authoritative_events.append(
                                     AuthoritativeEvent(event.topic, event.payload)
                                 )
+                            durable_commit_started = True
                             committed = self._postgres_committer.commit_command(
                                 durable_system_command,
                                 source_id=durable_system_source,
@@ -1016,8 +1049,18 @@ class ServerSimulationScheduler:
                         else:
                             transaction.commit()
                         self._events.extend(staged_events)
-                    except Exception:
+                    except Exception as exc:
                         transaction.rollback()
+                        if (
+                            self._postgres_committer is not None
+                            and durable_system_command is not None
+                            and durable_system_source is not None
+                            and not durable_commit_started
+                        ):
+                            self._fail_durable_execution(
+                                durable_system_command, durable_system_source,
+                                f"{type(exc).__name__}: {exc}",
+                            )
                         self._system_registry.mark_failed(descriptor.system_id)
                         raise
                     finally:

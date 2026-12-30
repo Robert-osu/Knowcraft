@@ -1,6 +1,6 @@
-// TODO(audit 2026-12-21): При передаче verified-фактов в речевой план сохранять
-// происхождение и пределы проверки. Подтверждение в модели не равно абсолютной истине;
-// различать наблюдение, сообщение, внесённое знание и вывод.
+// INVARIANT: Knowledge passed into response planning retains provenance and the
+// limits of its verification. A verified model status is not absolute truth;
+// observations, reported claims, curated knowledge, and inferences remain distinct.
 
 (() => {
   "use strict";

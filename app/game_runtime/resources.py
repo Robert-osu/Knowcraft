@@ -10,9 +10,9 @@ registry.
 NEXT: classify domain state as exact-durable, checkpointed, or ephemeral.
 The PostgreSQL Region bootstrap restores exact resource snapshots before Scheduler
 readiness. Multi-server HA is a later deployment concern.
-TODO: this is an in-memory Scheduler-local boundary, not durable or distributed
-atomicity. In PostgreSQL mode, command replacements are published only after durable commit;
-autonomous system updates remain paused until they have a durable execution protocol.
+TODO: this registry remains an in-memory publication boundary, not the durable
+store. In PostgreSQL mode, command and autonomous-system replacements are published
+only after their state/receipt/event/outbox transaction commits.
 Captured mutable references and external side effects remain outside rollback and
 are forbidden in command handlers. Remote Worker results return to the authoritative
 Owner for validation and commit.

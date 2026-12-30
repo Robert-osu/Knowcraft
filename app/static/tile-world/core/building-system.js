@@ -53,7 +53,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       shadow: { opacity: 0.34, length: 0.42, flatten: 0.58, blur: 2.0, cropBottom: 0.5 },
       // One vertical column of three animation frames.
       animation: { frames: 3, frameDurationMs: 1050 },
-      // The full 4x4 terminal footprint remains walkable.
+      // Collision is defined per tile; true cells below are blocked.
       collisionGrid: [
         [false, false, false, false],
         [false, true, true, false],

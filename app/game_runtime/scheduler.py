@@ -246,7 +246,6 @@ class ServerSimulationScheduler:
                     source.deficit += self.command_quantum
                     source.needs_quantum = False
 
-            turn_exhausted = False
             while processed < self.max_commands_per_tick:
                 if consumed_cost >= self.max_command_cost_per_tick:
                     break
@@ -282,7 +281,6 @@ class ServerSimulationScheduler:
                     if cost_error is None and cost <= self.max_command_cost:
                         if cost > current.deficit:
                             current.needs_quantum = True
-                            turn_exhausted = True
                             break
                         if consumed_cost + cost > self.max_command_cost_per_tick:
                             break

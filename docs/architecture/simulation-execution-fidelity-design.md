@@ -5,7 +5,7 @@ Scope: choosing how an authoritative world operation is executed while preservin
 
 ## 1. Purpose
 
-The persistent world must continue to advance at the same logical pace when players are absent. This does not require every entity or process to be recomputed continuously.
+The persistent world must continue to advance at the same logical pace when players are absent. Each Region keeps its own authoritative simulation clock; this does not introduce a global simulation tick. Continuous logical time does not require every entity or process to be recomputed continuously.
 
 The runtime may use event-driven completion, coarse simulation, or detailed tick-by-tick simulation when the operation's rules permit it. The choice must preserve authoritative outcomes and must not be inferred solely from whether a client currently renders an entity.
 
@@ -60,11 +60,11 @@ The runtime must not fabricate a retroactive sequence of intermediate actions un
 
 ## 6. Logical time and idle-world optimization
 
-World time continues independently of player presence and independently of how often a subsystem is evaluated.
+Each Region's logical simulation time continues independently of player presence and independently of how often a subsystem is evaluated. This preserves the existing independent-Region scheduler model and does not require a world-wide tick.
 
 Reducing tick frequency, skipping unchanged work, or scheduling a future completion must not slow logical time or silently skip due events. A system that wakes after an interval must account for elapsed logical time and process all required transitions according to its catch-up policy, with bounded work.
 
-An idle Region may avoid repeated no-op evaluation. It may not stop time-sensitive production, resource regeneration, deadlines, decay, or other world rules merely because no player is connected.
+An idle Region may avoid repeated no-op evaluation. It may not stop time-sensitive production, resource regeneration, deadlines, decay, or other world rules merely because no player is connected. LOW_ACTIVITY may reduce scheduler wake frequency only when affected systems correctly account for elapsed logical time and due work; SUSPENDED is a separate admission/lifecycle mode and must not be used as an automatic no-player optimization.
 
 ## 7. Ownership and worker execution
 

@@ -9,20 +9,23 @@ recovery reconciles ambiguous EXECUTING receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes from the initial single-server
 deployment through later scale-out -> L2 gameplay durability and recovery planning
 -> L3 persistence contracts.
-NEXT: supply a production Raft/linearizable Control Plane client and operator-led
-reconciliation for ambiguous receipts. The Region ownership protocol installs and
-renews consensus grants in PostgreSQL; the database checks lease expiry and fencing
-proofs on each commit. The outbox relay provides leased, at-least-once delivery;
-consumers must deduplicate by event_id.
-TODO: the explicit PostgreSQL authoritative command transaction now exists in
-postgres_authoritative_commit.py: it serializes on the database ownership-fence row
-and atomically writes Region state, the COMPLETED receipt, domain events, and outbox.
-It requires a receipt already in EXECUTING state and current Owner plus Coordinator
-proofs installed by the trusted Control Plane path. The adapter is wired through
-Region bootstrap and the Scheduler command path. Autonomous system updates now use deterministic Region-state-version identities and the same atomic state/receipt/event/outbox
-commit. Startup restores pending command envelopes and blocks readiness on ambiguous
-command receipts and unresolved/failed autonomous executions. Such work is never
-replayed blindly; operator reconciliation is required. Assignment and checkpoint repository integration remains open.
+NEXT: complete authenticated remote Coordinator capability exchange and operator-led
+reconciliation for ambiguous receipts. etcd provides the Raft-backed Control Plane;
+PostgreSQL remains the authoritative gameplay transaction store and checks fencing
+and lease expiry at commit time. Remote Coordinator grants remain disabled until the
+Coordinator independently verifies and signs the exact grant. The outbox relay
+provides leased, at-least-once delivery; consumers must deduplicate by event_id.
+IMPLEMENTED: postgres_authoritative_commit.py serializes on the database ownership-
+fence row and atomically writes Region state, the COMPLETED receipt, domain events,
+and outbox. It requires a receipt already in EXECUTING state and verified Owner and
+Coordinator capabilities. The adapter is wired through Region bootstrap and the
+Scheduler command path. Autonomous system updates use deterministic Region-state-
+version identities and the same atomic commit. Startup restores pending command
+envelopes and blocks readiness on ambiguous command receipts and unresolved or
+failed autonomous executions; these are not replayed blindly.
+OPEN: authenticated remote Coordinator exchange; operator reconciliation workflow;
+durable assignment repository integration; checkpoint format, storage, and recovery
+integration.
 """
 
 from __future__ import annotations
@@ -91,7 +94,8 @@ class CommandReceipt:
 
 @dataclass(frozen=True, slots=True)
 class TaskAssignmentRecord:
-    # TODO: define Region/ownership scope, assignee identity, transitions, and version rules.
+    # OPEN: persist Region ownership scope and formalize assignee identity, allowed
+    # status transitions, and optimistic version rules before repository integration.
     assignment_id: str
     world_id: str
     base_id: str
@@ -110,7 +114,8 @@ class TaskAssignmentRecord:
 
 @dataclass(frozen=True, slots=True)
 class DomainEventRecord:
-    # TODO: define ordering guarantees, deduplication scope, and event schema evolution.
+    # OPEN: define cross-aggregate ordering and versioned event-schema evolution;
+    # aggregate_version/event_index provide the current per-aggregate ordering fields.
     event_id: str
     world_id: str
     ownership_unit_id: str
@@ -124,7 +129,8 @@ class DomainEventRecord:
 
 @dataclass(frozen=True, slots=True)
 class RuntimeCheckpoint:
-    # TODO: define compatibility, size limits, and exact-vs-resumable contents.
+    # OPEN: define schema compatibility, size limits, and which fields are required
+    # for exact recovery versus resumable reconstruction.
     world_id: str
     ownership_unit_id: str
     schema_version: int

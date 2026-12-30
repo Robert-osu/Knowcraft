@@ -114,6 +114,7 @@ class ServerSimulationScheduler:
         self._system_registry = SystemRegistry()
         self._resource_registry = ResourceRegistry()
         self._active_system_id: str | None = None
+        self._active_resource_token: object | None = None
         self._handlers: dict[str, list[Callable[[SimulationEvent], None]]] = {}
         self._events: deque[SimulationEvent] = deque()
         self._execution_lock = Lock()
@@ -145,9 +146,9 @@ class ServerSimulationScheduler:
             raise RuntimeError("scheduler execution is owned by another thread")
         self._execution_started = True
 
-    def _assert_system_resource_context(self, system_id: str) -> None:
+    def _assert_system_resource_context(self, system_id: str, access_token: object) -> None:
         self._assert_scheduler_context()
-        if self._active_system_id != system_id:
+        if self._active_system_id != system_id or self._active_resource_token is not access_token:
             raise RuntimeError(
                 f"resource capability for {system_id} is not active in this callback"
             )
@@ -453,11 +454,13 @@ class ServerSimulationScheduler:
                     if system.next_due is not None and now < system.next_due:
                         continue
                     elapsed = 0.0 if system.last_update is None else now - system.last_update
+                    access_token = object()
                     access = self._resource_registry.access_for(
                         descriptor,
                         read_value=self._resource_registry.read_value,
                         update_value=self._resource_registry.update_value,
                         assert_active=self._assert_system_resource_context,
+                        access_token=access_token,
                     )
                     system_context = SimulationContext(
                         self.world_id,
@@ -467,6 +470,7 @@ class ServerSimulationScheduler:
                         resources=MappingProxyType(access),
                     )
                     self._active_system_id = descriptor.system_id
+                    self._active_resource_token = access_token
                     try:
                         system.update(system_context)
                     except Exception:
@@ -474,6 +478,7 @@ class ServerSimulationScheduler:
                         raise
                     finally:
                         self._active_system_id = None
+                        self._active_resource_token = None
                     system.last_update = now
                     if system.next_due is None:
                         system.next_due = now + system.interval

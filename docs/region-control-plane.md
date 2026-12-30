@@ -75,6 +75,58 @@ not replace, per-server authentication and deployment-level authorization. This
 module does not start etcd, provision certificates, or silently fall back when
 etcd is unavailable.
 
+## Application lifespan configuration
+
+The FastAPI lifespan creates and starts the Region runtime only when the distributed
+gameplay configuration is present. If none of the required settings are present,
+the existing application starts without the distributed gameplay host. A partial
+configuration is a startup error; the application never silently starts a local
+gameplay fallback.
+
+Required environment:
+
+- `KNOWCRAFT_ETCD_ENDPOINT` — etcd v3 HTTP/JSON gateway URL.
+- `KNOWCRAFT_SERVER_ID` — this process's stable Owner identity.
+- `KNOWCRAFT_WORLD_ID` — world hosted by this process.
+- `KNOWCRAFT_GAMEPLAY_DATABASE_URL` — dedicated PostgreSQL URL using psycopg 3.
+
+Optional environment:
+
+- `KNOWCRAFT_COORDINATOR_SERVER_ID` — defaults to `KNOWCRAFT_SERVER_ID`.
+- `KNOWCRAFT_ALLOWED_COORDINATORS` — comma-separated remote Coordinator IDs
+  explicitly allowed by this server's etcd client.
+- `KNOWCRAFT_ETCD_TOKEN` and `KNOWCRAFT_ETCD_CA_FILE` — etcd authentication
+  token and CA bundle.
+- `KNOWCRAFT_OWNERSHIP_LEASE_TTL` (15), `KNOWCRAFT_ETCD_REQUEST_TIMEOUT` (2),
+  `KNOWCRAFT_OWNERSHIP_SAFETY_MARGIN` (3), and
+  `KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL` (5) — lease timing in seconds.
+- `KNOWCRAFT_REGIONS_JSON` — initial Region definitions, required when this
+  server has no persisted local Region placements.
+
+Example Region configuration:
+
+```json
+[
+  {
+    "region_id": "region-0-0",
+    "chunks": [[0, 0], [1, 0], [1, 1]]
+  }
+]
+```
+
+The application validates the JSON and registers each Region before starting the
+runtime. Existing local placements are restored from the application metadata
+database. Their configured Coordinator identity must match the runtime setting.
+The PostgreSQL gameplay schema must already be migrated before startup; the
+application lifespan does not run Alembic migrations.
+
+On shutdown, the lifespan first stops admission and joins every Region worker.
+Each Region stops its ownership-renewal worker, revokes its exact PostgreSQL fence,
+and only then releases the matching etcd grant. If PostgreSQL cannot confirm that
+exact fence revocation, the etcd grant is deliberately left unavailable until its
+lease expires. If etcd is unavailable, the Region stays stopped and the grant
+expires naturally; there is no unsafe local takeover.
+
 ## Safety and operations
 
 - Deploy a real etcd cluster with an odd member count (normally 3 or 5) across

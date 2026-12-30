@@ -73,6 +73,119 @@ class SystemResourceAccess:
         return self._update_value(self._resource_id, updater)
 
 
+class CommandResourceAccess:
+    """Transaction-scoped capability for one declared command resource."""
+
+    def __init__(
+        self, transaction: "CommandResourceTransaction", resource_id: str,
+        *, can_read: bool, can_write: bool,
+    ) -> None:
+        self._transaction = transaction
+        self._resource_id = resource_id
+        self._can_read = can_read
+        self._can_write = can_write
+
+    def read(self) -> Any:
+        if not self._can_read:
+            raise PermissionError(f"command has no read access to {self._resource_id}")
+        self._transaction.assert_active()
+        return self._transaction.read(self._resource_id)
+
+    def update(self, updater: Callable[[Any], Any]) -> Any:
+        if not self._can_write:
+            raise PermissionError(f"command has no write access to {self._resource_id}")
+        if not callable(updater):
+            raise TypeError("resource updater must be callable")
+        self._transaction.assert_active()
+        return self._transaction.update(self._resource_id, updater)
+
+
+class CommandResourceTransaction:
+    """Stages declared resource changes and publishes them as one registry update.
+
+    The transaction is valid only inside its owning Scheduler command callback.
+    It never exposes a mutable registry value; every read/update crosses a copy
+    boundary. All replacements are copied successfully before the registry is
+    changed, so preparation failures leave every resource untouched.
+    """
+
+    def __init__(
+        self, registry: "ResourceRegistry", *, owner_system_id: str,
+        read_resources: Iterable[str], write_resources: Iterable[str],
+        assert_active: Callable[[], None],
+    ) -> None:
+        self._registry = registry
+        self.owner_system_id = owner_system_id
+        self._read_resources = frozenset(read_resources) | frozenset(write_resources)
+        self._write_resources = frozenset(write_resources)
+        self._assert_active_callback = assert_active
+        self._staged: dict[str, Any] = {}
+        self._closed = False
+
+    def assert_active(self) -> None:
+        if self._closed:
+            raise RuntimeError("command resource transaction is closed")
+        self._assert_active_callback()
+
+    def access_map(self) -> dict[str, CommandResourceAccess]:
+        self.assert_active()
+        return {
+            resource_id: CommandResourceAccess(
+                self, resource_id,
+                can_read=resource_id in self._read_resources,
+                can_write=resource_id in self._write_resources,
+            )
+            for resource_id in sorted(self._read_resources | self._write_resources)
+        }
+
+    def read(self, resource_id: str) -> Any:
+        self.assert_active()
+        if resource_id not in self._read_resources:
+            raise PermissionError(f"command has no read access to {resource_id}")
+        value = self._staged.get(resource_id, self._registry.read_value(resource_id))
+        return deepcopy(value)
+
+    def update(self, resource_id: str, updater: Callable[[Any], Any]) -> Any:
+        self.assert_active()
+        if resource_id not in self._write_resources:
+            raise PermissionError(f"command has no write access to {resource_id}")
+        working = deepcopy(
+            self._staged[resource_id]
+            if resource_id in self._staged
+            else self._registry.read_value(resource_id)
+        )
+        replacement = updater(working)
+        if replacement is not None:
+            working = replacement
+        try:
+            staged_copy = deepcopy(working)
+            result = deepcopy(staged_copy)
+        except Exception as exc:
+            raise TypeError(
+                f"updated resource {resource_id} cannot be isolated by deepcopy"
+            ) from exc
+        self._staged[resource_id] = staged_copy
+        return result
+
+    def commit(self) -> None:
+        self.assert_active()
+        prepared: dict[str, Any] = {}
+        try:
+            for resource_id, value in self._staged.items():
+                prepared[resource_id] = deepcopy(value)
+        except Exception as exc:
+            raise TypeError("command transaction could not prepare resource commit") from exc
+        # One dict update publishes the prepared replacements only after every copy
+        # succeeds. Scheduler serialization is the single-writer guarantee here.
+        self._registry._commit_values(prepared)
+        self._closed = True
+        self._staged.clear()
+
+    def rollback(self) -> None:
+        self._staged.clear()
+        self._closed = True
+
+
 class ResourceRegistry:
     """Stores resources and grants declared read/owner-write capabilities.
 
@@ -163,6 +276,40 @@ class ResourceRegistry:
             )
         return access
 
+    def validate_command_access(
+        self, owner_system_id: str, read_resources: Iterable[str],
+        write_resources: Iterable[str],
+    ) -> None:
+        """Validate a command handler's declared principal and resource scope."""
+        if owner_system_id not in {
+            descriptor.owner_system_id for descriptor in self._descriptors.values()
+        } and not any(
+            descriptor.system_id == owner_system_id
+            for descriptor in ()
+        ):
+            # The owning system may own no resource itself, but must be registered;
+            # Scheduler validates that system identity before calling this method.
+            pass
+        for resource_id in (*tuple(read_resources), *tuple(write_resources)):
+            if resource_id not in self._descriptors:
+                raise ResourceRegistryError(
+                    f"command handler {owner_system_id} references missing resource {resource_id}"
+                )
+        for resource_id in write_resources:
+            descriptor = self._descriptors[resource_id]
+            if descriptor.owner_system_id != owner_system_id:
+                raise ResourceRegistryError(
+                    f"command handler {owner_system_id} cannot write {resource_id}; "
+                    f"owner is {descriptor.owner_system_id}"
+                )
+
+    def _commit_values(self, replacements: dict[str, Any]) -> None:
+        if not self._sealed:
+            raise ResourceRegistryError("resource registry must be sealed before commit")
+        if any(resource_id not in self._values for resource_id in replacements):
+            raise ResourceRegistryError("command transaction contains an unknown resource")
+        self._values.update(replacements)
+
     def read_value(self, resource_id: str) -> Any:
         try:
             return deepcopy(self._values[resource_id])
@@ -184,6 +331,20 @@ class ResourceRegistry:
             raise TypeError(f"updated resource {resource_id} cannot be isolated by deepcopy") from exc
         self._values[resource_id] = committed_copy
         return deepcopy(committed_copy)
+
+    def command_transaction(
+        self, *, owner_system_id: str, read_resources: Iterable[str],
+        write_resources: Iterable[str], assert_active: Callable[[], None],
+    ) -> CommandResourceTransaction:
+        if not self._sealed:
+            raise ResourceRegistryError("resource registry must be sealed before command execution")
+        reads = tuple(read_resources)
+        writes = tuple(write_resources)
+        self.validate_command_access(owner_system_id, reads, writes)
+        return CommandResourceTransaction(
+            self, owner_system_id=owner_system_id, read_resources=reads,
+            write_resources=writes, assert_active=assert_active,
+        )
 
     def diagnostics(self) -> dict[str, Any]:
         return {

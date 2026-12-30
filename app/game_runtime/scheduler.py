@@ -770,6 +770,10 @@ class ServerSimulationScheduler:
                 # capabilities yet; local execution is not durable idempotency.
                 self._process_commands(context)
                 for descriptor in ordered_systems:
+                    if self._postgres_committer is not None:
+                        # Autonomous mutations remain paused until they have their own
+                        # durable execution identity and atomic PostgreSQL commit.
+                        continue
                     system = self._systems[descriptor.system_id]
                     if system.next_due is not None and now < system.next_due:
                         continue

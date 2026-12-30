@@ -473,7 +473,8 @@ class ServerSimulationScheduler:
                 # TODO: enforce the Stage 2 cross-resource transaction boundary.
                 try:
                     handler(command, context)
-                    self._record_command_result(command, source_id, "completed")
+                    # Transitional observation only; Stage 2 transaction commit is not wired yet.
+                    self._record_command_result(command, source_id, "handler_returned")
                 except Exception as exc:
                     self._record_command_result(
                         command, source_id, "failed", f"{type(exc).__name__}: {exc}"

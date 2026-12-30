@@ -1,0 +1,208 @@
+# Server Runtime — Hierarchical Implementation Roadmap
+
+Status: **Working implementation map**  
+Scope: the Knowcraft server runtime scaffold and its evolution toward the accepted one-world, multi-Region architecture.
+
+This document is the navigation index between architecture decisions, subsystem contracts, source modules, and concrete implementation tasks. It is deliberately more actionable than the architecture baseline: it says what must be established first, what depends on it, and where the relevant code lives.
+
+## 1. How to read the levels
+
+Work proceeds from the broadest guarantee to the smallest code change. A lower level may implement a higher-level requirement, but must not silently redefine it.
+
+| Level | Name | Question it answers | Where it is recorded |
+|---|---|---|---|
+| L1 | World architecture | What must the whole server system guarantee? | `distributed-world-runtime-design.md` |
+| L2 | Subsystem contract | Which responsibility and invariants implement that guarantee? | This roadmap and focused design documents |
+| L3 | Module responsibility | Which module owns the contract and which boundaries must it preserve? | Module docstring: `ROLE / FLOW / LEVELS / NEXT / TODO` |
+| L4 | Mechanism | Which class/function enforces a specific part of the contract? | Short comments beside the relevant code |
+| L5 | Implementation task | What exact change remains, and how will we know it is complete? | TODO here and at the relevant source location |
+
+### Required module comment format
+
+- **ROLE:** the module's single responsibility.
+- **FLOW:** the normal path through the module.
+- **LEVELS:** links the module to its L1 architecture area and L2 subsystem.
+- **NEXT:** the next implementation task, or an explicit statement that the module is not currently on the active path.
+- **TODO:** remaining constraints or future work. Do not list every distant idea here; keep the detailed ordered work in this roadmap.
+- **Mechanism comments:** explain non-obvious local behavior, invariants, and failure boundaries. A mechanism TODO should identify the missing guarantee, not just say "improve this".
+
+A TODO is not permission to implement immediately. The roadmap order and dependency gates determine when it becomes active.
+
+## 2. L1 — World architecture
+
+The accepted top-level guarantees are defined in [distributed-world-runtime-design.md](distributed-world-runtime-design.md):
+
+1. One continuous persistent world, partitioned into connected Regions of 16×16-cell chunks.
+2. Independent Region schedulers; no requirement for one global simulation tick.
+3. One active Coordinator per Region; Workers may cooperate without gaining arbitrary write authority.
+4. Single-writer authority for each explicit ownership unit, protected by monotonically increasing fencing epochs.
+5. Fair admission and execution across players and internal producers.
+6. Bounded queues and work budgets, with explicit backpressure or rejection.
+7. Critical completed outcomes recover exactly; resumable progress is checkpointed; ephemeral presentation is rebuilt.
+8. Server/process boundaries communicate through explicit messages, not shared-memory assumptions.
+9. Failure handling must not allow a stale owner or Coordinator to commit after replacement.
+10. Distributed capabilities are introduced incrementally; the local scaffold remains the first implementation substrate.
+
+**L1 change rule:** if a proposed implementation conflicts with one of these guarantees, revise the architecture decision first. Do not hide the conflict in a local TODO.
+
+## 3. L2 — Subsystem map
+
+| Subsystem | Owns | Must not own | Main source modules |
+|---|---|---|---|
+| Runtime hosting and Region lifecycle | Region start/stop, readiness, drain, thread supervision | Domain rules or client visibility | `region_runtime.py`, `region_lifecycle.py`, `runtime.py`, `activity.py` |
+| Command ingress and protocol | Trusted sender identity, message validation, command envelope | Authoritative world mutation | `contracts.py`, future Network Gateway, `region_runtime.py` |
+| Scheduling and execution | Bounded fair admission, tick order, system execution | Durable storage or distributed leader election | `scheduler.py` |
+| World directory and authority | Chunk/Region mapping, placement metadata, ownership epochs | Gameplay command execution | `control_plane.py`, `persistence.py` |
+| Systems and resource access | Dependency order and scoped in-memory resource access | Unbounded cross-system mutation | `system_registry.py`, `resources.py` |
+| Gameplay durability and recovery | Receipts, assignments, event records, checkpoints, recovery plans | Scheduler thread lifecycle | `gameplay_persistence.py`, future providers |
+| Diagnostics and activity policy | Runtime state reporting and activity mode requests | Authority or command admission decisions | `activity.py`, diagnostics in runtime modules |
+
+Subsystem contracts are implemented across modules; a module can participate in more than one subsystem, but its write authority and lifecycle ownership must remain explicit.
+
+## 4. L3 — Module navigation
+
+| Module | L1 area → L2 subsystem | Current role | Next work |
+|---|---|---|---|
+| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Local multi-Region host and routing | Add lifecycle/readiness gate and require explicit trusted ownership epoch |
+| `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states and transition protocol only | Integrate an enforcing controller into Region host and scheduler admission |
+| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command and system execution | Enforce admission boundary, immutable commands, idempotency and handler atomicity |
+| `contracts.py` | Message boundaries → command protocol | Command/event envelope definitions | Freeze/copy payloads and define trusted source/protocol limits |
+| `control_plane.py` | Single-writer authority → directory/placement | Local Region directory and epoch metadata | Preserve explicit epoch checks; later replace local checks with distributed authority/fencing |
+| `persistence.py` | Durable metadata → directory persistence | Revisioned local placement snapshot adapter | Define migrations and replace SQLite/local assumptions before multi-server authority |
+| `gameplay_persistence.py` | Recovery guarantees → gameplay durability | Repository and recovery-plan contracts | Decide record semantics and transaction/idempotency guarantees before providers |
+| `system_registry.py` | Deterministic execution → system lifecycle | Dependency graph and system lifecycle | Add failure policy and execution budgets after scheduler error boundaries are defined |
+| `resources.py` | Single-writer state → in-process resources | Capability-scoped scheduler-owned values | Measure copy cost and define durable-vs-ephemeral resource policy |
+| `activity.py` | Runtime operations → activity policy | Activity modes and listeners | Add synchronization and listener exception isolation before concurrent use |
+| `runtime.py` | Runtime hosting → legacy host | Older single-Scheduler host | Keep compatibility; retire only after imports and callers are migrated |
+| `__init__.py` | Public API → package boundary | Exports runtime building blocks | Keep exports aligned with canonical host; do not start runtime on import |
+
+## 5. L4/L5 — Ordered implementation sequence
+
+Only the first unfinished gate is the active implementation target. Later work must not jump ahead unless a new architecture decision explicitly changes the dependency order.
+
+### Stage 0 — Preserve the architecture baseline
+
+**Goal:** keep the L1 guarantees and subsystem boundaries unambiguous.
+
+- [x] Record one-world, Region, Coordinator/Worker, ownership, fairness, bounded-work, and recovery decisions.
+- [x] Define Region lifecycle vocabulary and transition contract.
+- [x] Define gameplay persistence/recovery interfaces without prematurely selecting providers.
+- [x] Add static scaffold audit and source-level ROLE/FLOW/TODO comments.
+- [ ] Keep this roadmap synchronized when an accepted architecture decision changes.
+
+**Gate:** proposed implementation work can be mapped to an L1 guarantee, an L2 subsystem, and an owning module.
+
+### Stage 1 — Make Region command admission safe
+
+**L1 guarantees:** single-writer authority, bounded work, independent Region lifecycle.  
+**L2 owners:** runtime lifecycle, command ingress, world directory, scheduler.  
+**L3 modules:** `region_runtime.py`, `region_lifecycle.py`, `control_plane.py`, `scheduler.py`.
+
+Tasks:
+1. Define exactly which lifecycle states admit commands; only `RUNNING` should admit gameplay commands.
+2. Make the Region host own and enforce the lifecycle transition/admission boundary.
+3. Require the caller to provide a trusted, explicit ownership epoch. Do not silently substitute the current epoch for a missing one.
+4. Reject commands for unknown, non-local, not-ready, stopped, or stale-epoch Regions before queue admission.
+5. Define the source of trusted server identity. Client-supplied identity is not authority; a future Network Gateway must authenticate and stamp it.
+6. Ensure the same admission rule applies to every ingress path, including coordinate-based and Region-ID-based submission.
+
+**Completion evidence:** each ingress path has one documented validation sequence and cannot bypass lifecycle or epoch checks. This stage does not claim distributed fencing; that requires a later authority service enforced at commit.
+
+### Stage 2 — Define command identity and mutation semantics
+
+**L1 guarantees:** exact recovery of critical outcomes, bounded execution, safe retries.  
+**L2 owners:** command protocol, scheduling/execution, gameplay durability.  
+**L3 modules:** `contracts.py`, `scheduler.py`, `gameplay_persistence.py`.
+
+Tasks:
+1. Define immutable command payload semantics, including nested mappings/lists and accepted value types.
+2. Define command identity and deduplication scope: world, trusted source, command ID, and retention/expiry policy.
+3. Distinguish accepted, queued, executing, completed, and failed outcomes.
+4. Define handler atomicity: either handlers stage changes and commit, or use a transaction/undo boundary; an exception must not leave an undocumented partial mutation.
+5. Connect durable receipts only after the identity and transaction semantics are settled.
+6. Define event identity, ordering, immutability, and consumer deduplication.
+
+**Completion evidence:** retrying a command cannot duplicate a critical outcome, and a failed handler has a defined all-or-nothing or explicitly compensating result.
+
+### Stage 3 — Make scheduler failure boundaries explicit
+
+**L1 guarantees:** fair bounded work and Region failure isolation.  
+**L2 owners:** scheduling/execution, system lifecycle, activity policy.  
+**L3 modules:** `scheduler.py`, `system_registry.py`, `activity.py`.
+
+Tasks:
+1. Fix DRR behavior when a command cost exceeds the per-tick budget; impossible work must be rejected explicitly, not remain queued forever.
+2. Define isolation policy for event subscriber failures.
+3. Define isolation policy for system update failures and whether the Region continues, degrades, or stops.
+4. Bound event delivery and report overload/backpressure.
+5. Synchronize activity state/listeners and isolate listener exceptions.
+6. Add queue age, rejection, per-source fairness, scheduler lag, and failure diagnostics.
+
+**Completion evidence:** no single malformed/over-budget command or callback can silently stall a queue or kill a Region loop without an explicit policy and diagnostic.
+
+### Stage 4 — Integrate lifecycle supervision and application hosting
+
+**L1 guarantees:** continuous server-owned simulation independent of clients; safe start/stop and recovery boundaries.  
+**L2 owners:** runtime hosting/lifecycle.  
+**L3 modules:** `region_runtime.py`, `region_lifecycle.py`, `runtime.py`, application startup/lifespan.
+
+Tasks:
+1. Implement per-Region startup state transitions and readiness gates.
+2. Handle partial thread startup failure and make shutdown/drain deterministic.
+3. Define host ownership of Region runtime instances and prevent duplicate active hosts for the same local authority.
+4. Connect the canonical multi-Region host to FastAPI lifespan only after lifecycle behavior is enforceable.
+5. Keep the legacy single-Scheduler host until all callers/imports are migrated; then remove it deliberately.
+6. Keep browser bot execution and client state outside server internals; integrate through authenticated protocol messages.
+
+**Completion evidence:** application startup reports each Region's actual readiness, and shutdown drains/stops each owned Region through one lifecycle owner.
+
+### Stage 5 — Connect domain systems and gameplay persistence
+
+**L1 guarantees:** authoritative world state and exact critical recovery.  
+**L2 owners:** systems/resources and gameplay durability.  
+**L3 modules:** `system_registry.py`, `resources.py`, `gameplay_persistence.py`, domain systems.
+
+Tasks:
+1. Define ownership units and resource schemas for each authoritative domain.
+2. Classify each state item as exact durable, checkpointed, or ephemeral.
+3. Implement concrete providers only after receipt, event, assignment, checkpoint, and transaction semantics are stable.
+4. Add transactional outbox/inbox where durable cross-boundary delivery is required.
+5. Connect recovery planning to Region startup before allowing `RUNNING`.
+6. Preserve single-writer authority when Workers compute results.
+
+**Completion evidence:** a Region cannot become ready while required critical state and in-flight work remain unreconciled.
+
+### Stage 6 — Distributed authority and multi-server operation
+
+**L1 guarantees:** no stale owner/Coordinator may commit; safe operation across failures and partitions.  
+**L2 owners:** control plane, membership, placement, messaging, recovery.  
+**L3 modules:** future distributed control-plane and messaging services; current `control_plane.py` is only a local scaffold.
+
+Tasks:
+1. Select a consensus/lease-backed metadata authority and membership model.
+2. Define Coordinator election and monotonically increasing Coordinator epochs.
+3. Enforce fencing at every authoritative commit path, not only at ingress.
+4. Define Worker assignment leases/epochs and result validation.
+5. Implement ownership handoff, Region split/merge, and entity migration protocols.
+6. Add inter-server bounded messaging with stable IDs, ordering, deduplication, and durable delivery for critical messages.
+7. Add hybrid placement/balancing with hysteresis and capacity reserve.
+
+**Completion evidence:** partitioned or recovered stale processes cannot commit; ownership changes are auditable and preserve critical outcomes.
+
+## 6. How to update this roadmap
+
+For every new task:
+1. State the L1 guarantee it protects.
+2. Name the L2 subsystem responsible.
+3. Identify the L3 module(s) that own the change.
+4. Point to the L4 class/function and its invariant.
+5. Write an L5 TODO with an observable completion condition.
+6. Respect the stage gates above; do not implement a later stage just because its TODO is visible.
+
+When a task is completed, update its checkbox and the module's `NEXT` line in the same logical change. If a task is deferred, record why and what it depends on. Avoid copying the full roadmap into source comments.
+
+## 7. Current active target
+
+**Stage 1 — Region command admission safety.**
+
+This is the first unfinished correctness gate from the scaffold audit. Stage 2 and later work remain planned, not implicitly authorized or implemented by the presence of TODO comments.

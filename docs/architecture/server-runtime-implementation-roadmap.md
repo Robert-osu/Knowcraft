@@ -132,7 +132,7 @@ Tasks:
 3. [x] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
 4. [x] Specify the database serialization requirement: commits and fence installation contend on the same durable ownership-fence record; in-flight commits are ordered before installation or rejected after it. Include the requirement that acknowledged fence epochs survive database failover.
 5. [x] Record four mandatory acceptance gates: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics.
-6. [ ] Design and threat-model the trusted commit boundary: authenticated Owner process, Control Plane-signed scoped capability, gateway/database privilege separation, and bypass resistance.
+6. [x] Record the trusted commit-boundary design baseline and threat model: authenticated workload identity, workload-bound Control Plane capability, Gateway TCB, restricted database commit interface, privilege separation, replay/idempotency, and failure response. Independent review and provider-specific evidence remain outstanding.
 7. [ ] Specify provider-specific HA promotion guarantees and demonstrate preservation of acknowledged fencing epochs.
 8. [ ] Validate provider-specific commit/fence ordering, snapshot behavior, retries, and uncertain commit recovery.
 9. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.

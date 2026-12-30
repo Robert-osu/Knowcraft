@@ -120,9 +120,9 @@ Tasks:
 
 ### Stage 2A — Specify database-side fencing and ownership handoff
 
-**Status:** handoff state machine documented; four mandatory safety gates recorded; trusted commit boundary is the first active design task. No distributed fencing implementation or production guarantee is claimed.
+**Status:** handoff state machine and trusted commit-boundary baseline are documented; the Gateway trust-boundary audit is recorded. PostgreSQL is selected for the transactional gameplay database. PostgreSQL-specific capability verification, HA/failover, transaction semantics, independent review, and implementation remain open. No distributed fencing implementation or production guarantee is claimed.
 
-Accepted direction: separate consensus-backed Control Plane (Raft or equivalent) plus a transactional gameplay database. The database must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch. Coordinator and Worker roles do not grant commit authority. The new Owner becomes write-active only after its newer epoch is installed in the gameplay database and the Control Plane has durably finalized the handoff.
+Accepted direction: separate consensus-backed Control Plane (Raft or equivalent; concrete implementation/store still open) plus PostgreSQL as the transactional gameplay database. PostgreSQL must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch. Coordinator and Worker roles do not grant commit authority. The new Owner becomes write-active only after its newer epoch is installed in PostgreSQL and the Control Plane has durably finalized the handoff.
 
 Protocol specification: [Ownership handoff and database-side fencing, section 10.3](distributed-world-runtime-design.md#103-ownership-handoff-and-database-side-fencing-protocol). Mandatory review gates and the first trusted-boundary design are in [sections 10.4–10.5](distributed-world-runtime-design.md#104-mandatory-stage-2a-safety-gates).
 
@@ -134,15 +134,12 @@ Tasks:
 5. [x] Record four mandatory acceptance gates: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics.
 6. [x] Record the trusted commit-boundary design baseline and threat model: authenticated workload identity, workload-bound Control Plane capability, Gateway TCB, restricted database commit interface, privilege separation, replay/idempotency, and failure response.
 7. [x] Independently audit the Gateway-to-database trust boundary; identify that Gateway-only signature validation plus raw Owner/epoch claims is insufficient against Gateway compromise, and record database-side capability verification plus request proof-of-possession as required P0 hardening.
-8. [ ] Demonstrate provider-specific database-side capability and proof-of-possession verification inside the atomic commit path; prove Gateway credentials cannot bypass typed procedures or mutate tables/fence records.
-9. [ ] Specify provider-specific HA promotion guarantees and demonstrate preservation of acknowledged fencing epochs.
-10. [ ] Validate provider-specific commit/fence ordering, snapshot behavior, retries, and uncertain commit recovery.
+8. [ ] Specify and demonstrate PostgreSQL-side verification of the Control Plane capability and Owner proof-of-possession inside the atomic commit trust path; prove Gateway credentials cannot bypass typed procedures or mutate authoritative tables/fence records.
+9. [ ] Specify PostgreSQL HA topology and promotion guarantees; prove acknowledged commits and installed fencing epochs survive every permitted failover. Evaluate synchronous replication, strict-mode behavior, DCS quorum, former-primary fencing, and operator promotion paths.
+10. [ ] Validate PostgreSQL commit/fence ordering, row-lock behavior, transaction isolation/read consistency, snapshots, retries, and uncertain commit recovery.
 11. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.
-12. [ ] Only after all four gates pass independent review, choose concrete Control Plane/gameplay database providers and implement the fencing adapter.
-7. [ ] Specify provider-specific HA promotion guarantees and demonstrate preservation of acknowledged fencing epochs.
-8. [ ] Validate provider-specific commit/fence ordering, snapshot behavior, retries, and uncertain commit recovery.
-9. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.
-10. [ ] Only after all four gates pass independent review, choose concrete Control Plane/gameplay database providers and implement the fencing adapter.
+12. [ ] Complete independent review of all four safety gates and implement the PostgreSQL fencing/commit adapter only after every gate passes.
+13. [ ] Select and validate the concrete Raft Control Plane implementation and metadata store; keep this decision separate from the already selected PostgreSQL gameplay database.
 
 **Gate:** all four safety gates have concrete designs, provider-specific evidence, and observable verification plans. Lease expiry/election by itself must never make a new Owner database-write-authorized. The documented safety argument depends on a linearizable Control Plane, authenticated and restricted commit path, serialized database fence/commit operations, durable non-regressing fence state, and explicit multi-unit semantics.
 
@@ -250,6 +247,6 @@ When a task is completed, update its checkbox and the module's `NEXT` line in th
 
 ## 7. Current active target
 
-**Stage 2A — Database-side fencing and ownership handoff.**
+**Stage 2A — PostgreSQL-specific safety gates; active work is Gate B (database HA).**
 
-Stage 1's local admission and ownership-epoch gates are implemented. The separate Control Plane + transactional gameplay database direction and handoff state machine are documented. Four mandatory safety gates are now explicit: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics. The first active design task is the trusted commit boundary; all four gates still require review, provider-specific validation, and implementation. Stage 2's command identity and in-memory mutation contracts are partially defined; durable receipt integration remains blocked on the Stage 2A database commit/fencing implementation. Later stages remain planned, not implicitly implemented by the presence of TODO comments.
+Stage 1's local admission and ownership-epoch gates are implemented. The separate Raft-or-equivalent Control Plane + PostgreSQL gameplay database direction and ownership handoff state machine are documented. Gate A's trusted commit-boundary design baseline and independent audit correction are recorded, but provider-specific PostgreSQL verification and implementation remain open. We have moved to Gate B: prove preservation of acknowledged commits and fencing epochs across PostgreSQL failover, including safe promotion and fencing of the former Primary. Gate C (commit/fence serialization and read consistency) and Gate D (multi-unit transaction semantics) remain open. Stage 2 command identity and in-memory mutation contracts are partially defined; durable receipt integration remains blocked on the PostgreSQL authoritative commit/fencing boundary. The Raft implementation and Control Plane metadata store are not yet selected. Later stages remain planned, not implicitly implemented by TODO comments.

@@ -102,7 +102,9 @@ class ConsensusControlPlaneClient(Protocol):
 
     def renew_region(self, grant: RegionOwnershipGrant) -> RegionOwnershipGrant: ...
 
-    def release_region(self, grant: RegionOwnershipGrant) -> None: ...
+    def release_region(self, grant: RegionOwnershipGrant) -> None:
+        """Compare-and-release this exact grant_id/revision; never release a successor."""
+        ...
 
 
 class RegionOwnershipController:

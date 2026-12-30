@@ -552,7 +552,20 @@ class ServerSimulationScheduler:
                     handler(command, command_context)
                     if len(self._events) + len(staged_events) > self.event_queue_limit:
                         raise OverflowError("simulation event queue is full at command commit")
-                    transaction.prepare()
+                    prepared_resources = transaction.prepare()
+                    # TODO(authoritative PostgreSQL commit): replace this local-only
+                    # publication path with one DB transaction that validates the
+                    # Owner capability and current ownership_epoch under a locked
+                    # gameplay_ownership_fences row, checks command_id/fingerprint
+                    # and expected state_version, then writes Region state, COMPLETED
+                    # receipt, domain events, and outbox rows atomically. The DB
+                    # commit must succeed before publishing prepared_resources or
+                    # staged_events locally. A failed/stale commit must roll back
+                    # this resource transaction and must not emit success.
+                    #
+                    # Until that adapter is integrated, this is deliberately only
+                    # an in-memory commit; the local "completed" diagnostic below
+                    # is NOT a durable receipt or proof of Owner authority.
                     transaction.commit()
                     self._events.extend(staged_events)
                     # "completed" here means only that the in-memory transaction

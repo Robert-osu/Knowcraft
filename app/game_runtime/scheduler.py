@@ -1,15 +1,23 @@
-"""Authoritative per-Region simulation scheduler.
+"""Authoritative in-process Scheduler for one Region.
 
-ROLE: own tick execution, command fairness, event delivery, system ordering, and
-capability-scoped in-memory resource mutation.
-FLOW: validate handler scopes -> stage command resource/event changes -> commit
-them together -> update due systems in dependency order.
-TODO: closure-captured mutable state and external side effects remain outside
-the transaction and are forbidden by the handler contract. Add durable receipts
-only after the in-memory transaction boundary is stable.
-Distributed commit fencing remains a later authority-layer responsibility.
-LEVELS: L1 fairness and bounded execution → L2 per-Region scheduling and command execution. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — connect CommandIdentity to receipt-backed deduplication.
+L1 — Each Region advances independently; the world has no single global tick.
+L2 — This Scheduler owns one Region's command admission, tick loop, events,
+system ordering, and in-memory resource mutation.
+L3 — Commands use bounded per-source queues and DRR; systems execute serially
+in dependency order; command resource writes/events are staged before commit.
+L4 — DRR and per-tick limits provide local command fairness/bounds only. They
+are not cluster-wide capacity budgets or workload-class priority scheduling.
+System intervals control evaluation cadence, not the passage of logical world
+time. Systems must account for elapsed time and due work when evaluation is
+less frequent.
+L5 — Operation-specific result/event-driven, coarse, and detailed execution
+profiles are defined in simulation-execution-fidelity-design.md but are not
+implemented here. Distributed placement, remote Workers, durable receipts,
+and commit-time fencing are also outside this Scheduler.
+
+TRANSACTION LIMIT: the current resource/event boundary is in-process and
+Scheduler-local. Captured mutable state and external side effects remain outside
+it and are forbidden by the handler contract.
 """
 
 from __future__ import annotations

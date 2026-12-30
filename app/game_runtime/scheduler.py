@@ -48,6 +48,8 @@ class SimulationEvent:
 
 @dataclass(frozen=True, slots=True)
 class CommandResult:
+    """Bounded process-local diagnostic; never a durable command receipt."""
+
     command_id: str
     source_id: str
     status: str
@@ -548,6 +550,9 @@ class ServerSimulationScheduler:
                         raise OverflowError("simulation event queue is full at command commit")
                     transaction.commit()
                     self._events.extend(staged_events)
+                    # "completed" here means only that the in-memory transaction
+                    # committed. Durable completion requires the state, outcome,
+                    # events, receipt, and Owner fence to share one commit boundary.
                     self._record_command_result(command, source_id, "completed")
                 except Exception as exc:
                     if transaction is not None:

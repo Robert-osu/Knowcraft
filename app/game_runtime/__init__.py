@@ -10,6 +10,12 @@ from .control_plane import (
     WorldControlPlane,
 )
 from .region_runtime import ServerMultiRegionRuntime
+from .region_lifecycle import (
+    REGION_LIFECYCLE_TRANSITIONS,
+    RegionLifecycleController,
+    RegionLifecycleSnapshot,
+    RegionLifecycleState,
+)
 from .persistence import (
     ConcurrentControlPlaneUpdate,
     SQLAlchemyWorldControlPlaneRepository,
@@ -47,6 +53,10 @@ __all__ = [
     "ServerNode",
     "WorldControlPlane",
     "ServerMultiRegionRuntime",
+    "REGION_LIFECYCLE_TRANSITIONS",
+    "RegionLifecycleController",
+    "RegionLifecycleSnapshot",
+    "RegionLifecycleState",
     "ConcurrentControlPlaneUpdate",
     "SQLAlchemyWorldControlPlaneRepository",
     "WorldControlPlaneRecord",

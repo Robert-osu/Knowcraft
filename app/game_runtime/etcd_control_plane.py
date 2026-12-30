@@ -15,7 +15,7 @@ import ssl
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Iterable
+from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -51,10 +51,11 @@ class EtcdV3ControlPlaneClient:
     """Consensus-backed Region grants using etcd v3's linearizable KV and leases.
 
     Configure an etcd v3 gateway endpoint, this process's server_id, a lease
-    TTL, and a request timeout shorter than one third of that TTL. A remote
-    Coordinator identity must be allowlisted. Use per-server credentials, TLS,
-    and etcd authentication in production. The cluster must have quorum; this
-    client never falls back to local or PostgreSQL coordination.
+    TTL, and a request timeout shorter than one third of that TTL. Until an
+    authenticated Coordinator capability exchange exists, this client only
+    supports a Coordinator colocated with its Owner. Use per-server credentials,
+    TLS, and etcd authentication in production. The cluster must have quorum;
+    this client never falls back to local or PostgreSQL coordination.
     """
 
     def __init__(
@@ -62,7 +63,6 @@ class EtcdV3ControlPlaneClient:
         endpoint: str,
         *,
         server_id: str,
-        allowed_coordinator_server_ids: Iterable[str] = (),
         key_prefix: str = "/knowcraft/control-plane/v1",
         lease_ttl_seconds: int = 15,
         request_timeout_seconds: float = 2.0,
@@ -74,11 +74,6 @@ class EtcdV3ControlPlaneClient:
             raise ValueError("endpoint must be an http(s) etcd gateway URL")
         if not isinstance(server_id, str) or not server_id.strip():
             raise ValueError("server_id is required and binds this client to its Owner identity")
-        if isinstance(allowed_coordinator_server_ids, (str, bytes)):
-            raise ValueError("allowed_coordinator_server_ids must be an iterable of server IDs, not a string")
-        coordinator_allowlist = frozenset(allowed_coordinator_server_ids)
-        if any(not isinstance(value, str) or not value.strip() for value in coordinator_allowlist):
-            raise ValueError("allowed Coordinator server IDs must be non-empty strings")
         if not isinstance(key_prefix, str) or not key_prefix.startswith("/"):
             raise ValueError("key_prefix must be an absolute etcd key prefix")
         if (
@@ -103,7 +98,6 @@ class EtcdV3ControlPlaneClient:
             raise ValueError("lease safety margin must exceed request timeout and remain below half the lease")
         self.endpoint = endpoint.rstrip("/")
         self.server_id = server_id
-        self.allowed_coordinator_server_ids = coordinator_allowlist
         self.key_prefix = key_prefix.rstrip("/")
         self.lease_ttl_seconds = lease_ttl_seconds
         self.request_timeout_seconds = float(request_timeout_seconds)
@@ -221,11 +215,11 @@ class EtcdV3ControlPlaneClient:
         coordinator_id = owner_server_id if coordinator_server_id is None else coordinator_server_id
         if owner_server_id != self.server_id:
             raise EtcdControlPlaneError("caller cannot acquire a grant for a different Owner server identity")
-        if (
-            coordinator_id != self.server_id
-            and coordinator_id not in self.allowed_coordinator_server_ids
-        ):
-            raise EtcdControlPlaneError("Coordinator server identity is not in this client's allowlist")
+        if coordinator_id != self.server_id:
+            raise EtcdControlPlaneError(
+                "remote Coordinator is disabled until an authenticated Coordinator "
+                "capability exchange is implemented"
+            )
         for name, value in (
             ("world_id", world_id),
             ("ownership_unit_id", ownership_unit_id),

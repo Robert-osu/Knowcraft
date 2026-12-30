@@ -67,11 +67,13 @@ runtime = ServerMultiRegionRuntime(
 )
 ```
 
-The application must construct one etcd client per server identity from deployment
-secrets and inject it into the runtime. The client refuses to acquire a grant for
-an Owner identity other than its configured `server_id`; remote Coordinator
-identities must be explicitly allowlisted. This module does not start etcd,
-provision certificates, or silently fall back when etcd is unavailable.
+The application must construct one etcd client per server identity from
+server-scoped deployment secrets and inject it into the runtime. The client
+refuses accidental Owner identity mismatches; remote Coordinator identities
+must be explicitly allowlisted. This configuration check complements, but does
+not replace, per-server authentication and deployment-level authorization. This
+module does not start etcd, provision certificates, or silently fall back when
+etcd is unavailable.
 
 ## Safety and operations
 

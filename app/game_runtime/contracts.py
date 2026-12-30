@@ -3,14 +3,15 @@
 ROLE: validate detached immutable command data and define semantic command identity.
 FLOW: trusted ingress assigns source_id -> CommandEnvelope validates and freezes its
 JSON payload and computes a canonical digest -> CommandIdentity and fingerprint
-support routing, conflict detection, and future receipt-backed deduplication.
+support routing, conflict detection, and receipt-backed deduplication contracts.
 LEVELS: L1 explicit process boundaries and safe retries -> L2 command protocol ->
 L3 message contracts.
-NEXT: Stage 2 — connect identity/fingerprint to durable receipts and complete
-observable command lifecycle status retrieval.
+NEXT: Stage 2 — enforce atomic receipt claim/status transitions at the same durable
+commit boundary as authoritative state and current Owner fencing.
 TODO: immutable payloads and fingerprints do not themselves deduplicate commands.
 source_id must be assigned by trusted server ingress; a client-provided identity is
-not authentication. Durable receipt semantics remain unimplemented.
+not authentication. A standalone receipt write cannot make in-memory world state
+durable or provide exactly-once outcomes.
 """
 
 from __future__ import annotations
@@ -40,6 +41,25 @@ class CommandStatus(str, Enum):
     COMPLETED = "completed"
     REJECTED = "rejected"
     FAILED = "failed"
+
+
+# Repositories must enforce these transitions atomically with compare-and-set.
+# EXECUTING is deliberately non-terminal: after a crash its outcome is ambiguous
+# and requires reconciliation; it must never be blindly replayed.
+COMMAND_STATUS_TRANSITIONS = {
+    CommandStatus.RECEIVED: frozenset({
+        CommandStatus.QUEUED, CommandStatus.REJECTED,
+    }),
+    CommandStatus.QUEUED: frozenset({
+        CommandStatus.EXECUTING, CommandStatus.REJECTED,
+    }),
+    CommandStatus.EXECUTING: frozenset({
+        CommandStatus.COMPLETED, CommandStatus.FAILED,
+    }),
+    CommandStatus.COMPLETED: frozenset(),
+    CommandStatus.REJECTED: frozenset(),
+    CommandStatus.FAILED: frozenset(),
+}
 
 
 @dataclass(frozen=True, slots=True)

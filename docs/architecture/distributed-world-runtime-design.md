@@ -191,8 +191,8 @@ No one of these systems solves Knowcraft's combined requirements for spatial sim
 
 ## 12. Implementation stages
 
-1. **Architecture and contract baseline:** define identifiers, ownership units, epochs, control-plane metadata, messages, and lifecycle transitions.
-2. **Single-server multi-Region foundation:** run multiple independent Region Runtime/Scheduler instances in one process, with no distributed transport yet. This validates Region boundaries and routing without introducing network failure modes.
+1. **Architecture and contract baseline:** define identifiers, ownership units, epochs, control-plane metadata, messages, and lifecycle transitions. The baseline is recorded in this document.
+2. **Single-server multi-Region foundation:** run multiple independent Region Runtime/Scheduler instances in one process, with no distributed transport yet. The first host implementation now exists in `app/game_runtime/region_runtime.py`: it registers connected, non-overlapping chunk sets before startup, creates an independent scheduler/thread per Region, routes commands by Region ID, and exposes per-Region diagnostics. Region membership is static after startup in this stage; dynamic split/merge and ownership transfer are deliberately not implemented.
 3. **Durable ownership metadata:** persist chunk/Region mapping, assignments, epochs, command receipts, and recovery records.
 4. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and fencing.
 5. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
@@ -222,4 +222,4 @@ Its initial deployment scope (one world scheduler, no distributed simulation) is
 - Exact rules for splitting/merging Regions and repartitioning chunks.
 - Whether and where a third-party orchestration product is adopted.
 
-These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline.
+These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host is an execution scaffold only; it does not yet provide distributed ownership, remote Workers, persistence, automatic Coordinator election, or safe live repartitioning.

@@ -428,6 +428,9 @@ class ServerSimulationScheduler:
             ):
                 return False
             source = self._command_sources.get(source_id)
+            key = (source_id, command.command_id)
+            if self._postgres_committer is not None and key in self._durable_command_keys:
+                return True
             if self._pending_command_count >= self.command_queue_limit:
                 return False
             if source is not None and len(source.commands) >= self.command_queue_limit_per_source:
@@ -435,9 +438,6 @@ class ServerSimulationScheduler:
             if self._postgres_committer is not None:
                 assert self._receipt_repository is not None
                 assert self._ownership_unit_id is not None
-                key = (source_id, command.command_id)
-                if key in self._durable_command_keys:
-                    return True
                 receipt = CommandReceipt(
                     world_id=command.world_id,
                     source_id=source_id,

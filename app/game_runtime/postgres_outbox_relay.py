@@ -9,11 +9,11 @@ by event_id because a worker can crash after publish but before acknowledgement.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 import uuid
 from typing import Callable, Protocol
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import func, or_, select, update
 
 from .gameplay_database import gameplay_session
 from .gameplay_models import DomainEventRecordModel, OutboxRecord
@@ -85,7 +85,7 @@ class PostgresOutboxRelay:
         else:
             self._publisher.publish(event)
 
-    def _claim(self, batch_size: int, now: datetime) -> tuple[_ClaimedEvent, ...]:
+    def _claim(self, batch_size: int) -> tuple[_ClaimedEvent, ...]:
         claims: list[_ClaimedEvent] = []
         with gameplay_session() as session:
             rows = session.execute(
@@ -96,10 +96,10 @@ class PostgresOutboxRelay:
                 )
                 .where(
                     OutboxRecord.published_at.is_(None),
-                    OutboxRecord.available_at <= now,
+                    OutboxRecord.available_at <= func.now(),
                     or_(
                         OutboxRecord.claim_expires_at.is_(None),
-                        OutboxRecord.claim_expires_at <= now,
+                        OutboxRecord.claim_expires_at <= func.now(),
                     ),
                 )
                 .order_by(OutboxRecord.available_at, OutboxRecord.event_id)
@@ -109,7 +109,7 @@ class PostgresOutboxRelay:
             for outbox, domain_event in rows:
                 token = uuid.uuid4().hex
                 outbox.claim_token = token
-                outbox.claim_expires_at = now + timedelta(seconds=self._lease_seconds)
+                outbox.claim_expires_at = func.now() + timedelta(seconds=self._lease_seconds)
                 outbox.attempts += 1
                 claims.append(
                     _ClaimedEvent(
@@ -129,7 +129,7 @@ class PostgresOutboxRelay:
                 )
         return tuple(claims)
 
-    def _acknowledge(self, claim: _ClaimedEvent, now: datetime) -> bool:
+    def _acknowledge(self, claim: _ClaimedEvent) -> bool:
         with gameplay_session() as session:
             result = session.execute(
                 update(OutboxRecord)
@@ -139,7 +139,7 @@ class PostgresOutboxRelay:
                     OutboxRecord.claim_token == claim.token,
                 )
                 .values(
-                    published_at=now,
+                    published_at=func.now(),
                     claim_token=None,
                     claim_expires_at=None,
                     last_error=None,
@@ -147,7 +147,7 @@ class PostgresOutboxRelay:
             )
             return result.rowcount == 1
 
-    def _retry(self, claim: _ClaimedEvent, error: Exception, now: datetime) -> bool:
+    def _retry(self, claim: _ClaimedEvent, error: Exception) -> bool:
         exponent = min(max(claim.event.attempt - 1, 0), 30)
         delay = min(
             self._base_retry_seconds * (2 ** exponent),
@@ -163,7 +163,7 @@ class PostgresOutboxRelay:
                     OutboxRecord.claim_token == claim.token,
                 )
                 .values(
-                    available_at=now + timedelta(seconds=delay),
+                    available_at=func.now() + timedelta(seconds=delay),
                     claim_token=None,
                     claim_expires_at=None,
                     last_error=message,
@@ -180,19 +180,18 @@ class PostgresOutboxRelay:
         """
         if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer")
-        now = datetime.now(timezone.utc)
-        claims = self._claim(batch_size, now)
+        claims = self._claim(batch_size)
         published = failed = lease_lost = 0
         for claim in claims:
             try:
                 self._publish(claim.event)
             except Exception as exc:
-                if self._retry(claim, exc, datetime.now(timezone.utc)):
+                if self._retry(claim, exc):
                     failed += 1
                 else:
                     lease_lost += 1
                 continue
-            if self._acknowledge(claim, datetime.now(timezone.utc)):
+            if self._acknowledge(claim):
                 published += 1
             else:
                 # The lease expired/reassigned before acknowledgement. Do not

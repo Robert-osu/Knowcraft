@@ -1,14 +1,17 @@
 """SQLAlchemy adapter for durable local World Control Plane snapshots.
 
-ROLE: store one versioned placement snapshot per world with optimistic revision
-checks. This is not the gameplay persistence layer and not a consensus service.
-FLOW: Control Plane loads a snapshot at construction and saves a new revision
-when server/Region metadata changes.
-TODO: add an explicit migration strategy and replace local SQLite assumptions
-before multiple server processes share authoritative metadata.
-LEVELS: L1 durable placement metadata → L2 local Control Plane persistence. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 5/6 — define migrations and replace local SQLite assumptions before multi-server authority.
+ROLE: persist one versioned placement snapshot per world using optimistic revisions.
+FLOW: Control Plane loads a snapshot during construction -> metadata changes are
+saved with an expected revision -> stale local writers are rejected.
+LEVELS: L1 durable placement metadata -> L2 local Control Plane persistence -> L3
+SQLAlchemy snapshot adapter.
+NEXT: Stage 6 — select the distributed metadata authority and migration strategy
+before multiple servers share authoritative placement.
+TODO: this adapter provides local database durability and compare-and-swap only;
+it is not gameplay persistence, consensus, membership, lease management, or
+distributed fencing. Do not treat a shared SQLite snapshot as cluster authority.
 """
+
 from __future__ import annotations
 import json
 from datetime import datetime, timezone

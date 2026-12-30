@@ -184,7 +184,11 @@ class CommandResourceTransaction:
         """Freeze replacements and return a detached snapshot for a commit adapter.
 
         Preparation does not publish state or imply durable persistence. The
-        caller must complete any durable commit before calling commit().
+        caller must complete the authoritative PostgreSQL transaction first:
+        fence validation + Region state/version + COMPLETED receipt + domain events
+        + outbox must commit together before calling commit() to publish locally.
+        This object is only a staging buffer; do not turn it into a second
+        transaction manager or treat its commit() as a durable acknowledgement.
         """
         self.assert_active()
         if self._prepared is None:

@@ -90,9 +90,10 @@ class ConsensusControlPlaneClient(Protocol):
     """Adapter contract for a real Raft/linearizable Control Plane service.
 
     Implementations must persist ownership_epoch/coordinator_epoch monotonically
-    and return a grant only after the consensus write is committed. Network errors
-    are not proof of revocation; callers must fail closed and stop local execution
-    when they cannot renew before the lease deadline.
+    and return a grant only after the consensus write is committed. Every network
+    call must have a bounded deadline shorter than the remaining lease. Network
+    errors are not proof of revocation; callers fail closed when renewal cannot
+    complete before the lease deadline.
     """
 
     def acquire_region(
@@ -206,6 +207,8 @@ class RegionOwnershipController:
             self._state = OwnershipState.RENEWING
         try:
             renewed = self._client.renew_region(previous)
+            if previous.lease_expires_at <= datetime.now(timezone.utc):
+                raise RuntimeError("renewal response arrived after the previous lease expired")
             self._validate_scope(renewed)
             if (
                 renewed.grant_id != previous.grant_id

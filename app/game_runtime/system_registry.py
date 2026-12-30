@@ -259,5 +259,9 @@ class SystemRegistry:
     def ordered_systems(self) -> tuple[SystemDescriptor, ...]:
         return self.seal()
 
+    def registered_systems(self) -> tuple[SystemDescriptor, ...]:
+        """Return descriptors without sealing or validating the registry."""
+        return tuple(self._descriptors.values())
+
     def states(self) -> dict[str, str]:
         return {system_id: state.value for system_id, state in self._states.items()}

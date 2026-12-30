@@ -42,6 +42,7 @@ class _RegionEntry:
     state: str = "created"
     admission_token: object = field(default_factory=object)
     admission_lock: Lock = field(default_factory=Lock)
+    admission_lock: Lock = field(default_factory=Lock)
 
 class ServerMultiRegionRuntime:
     """Hosts independent Region schedulers and restores durable local placement."""
@@ -156,8 +157,8 @@ class ServerMultiRegionRuntime:
             if entry is None:
                 return False
             admission_lock = entry.admission_lock
-        # Serialize admission only within this Region. Database latency for one
-        # Region cannot hold the host-wide lock or stall unrelated Regions.
+        # Serialize admission only within this Region. PostgreSQL latency for one
+        # Region must not hold the host-wide lock or stall unrelated Regions.
         with admission_lock:
             with self._lock:
                 if (
@@ -306,6 +307,11 @@ class ServerMultiRegionRuntime:
                     entry.state = "stopping"
                 entry.stop.set()
         # Drain in-flight admissions before joining Region threads.
+        for entry in entries:
+            with entry.admission_lock:
+                pass
+        # Wait for any admission already linearized against this Region.
+        # New admissions observe _started=False and are rejected.
         for entry in entries:
             with entry.admission_lock:
                 pass

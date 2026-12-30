@@ -1,8 +1,12 @@
-"""Single-process host for independent Region schedulers.
+"""Single-process host for independent Region Scheduler instances.
 
-This host uses a durable local World Control Plane for chunk routing and
-ownership metadata. It does not implement remote servers, consensus, live
-ownership transfer, or distributed fencing.
+ROLE: restore local placement metadata, construct one Scheduler per locally
+owned Region, route chunk-targeted commands, and supervise Region threads.
+FLOW: load Control Plane -> build local Region shells -> register systems ->
+start one scheduler thread per Region. Placement is static after startup.
+TODO: enforce lifecycle/readiness before command admission, require an explicit
+fencing epoch from trusted ingress, supervise partial startup/failures, and add
+remote ownership handoff only after a distributed authority protocol exists.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field

@@ -222,6 +222,8 @@ class PostgresAuthoritativeCommitter:
             )
             if fence is None:
                 raise RuntimeError("ownership fence insert completed without a readable row")
+            previous_ownership_epoch = fence.ownership_epoch
+            previous_coordinator_epoch = fence.coordinator_epoch
 
             if capability.ownership_epoch < fence.ownership_epoch:
                 raise OwnershipFenceRejected("ownership_epoch cannot move backwards")
@@ -266,6 +268,19 @@ class PostgresAuthoritativeCommitter:
                 fence.coordinator_id = coordinator_capability.coordinator_id
                 fence.coordinator_epoch = coordinator_capability.coordinator_epoch
                 fence.coordinator_proof_hash = coordinator_hash
+
+            requested_expiry = coordinator_capability.lease_expires_at
+            if requested_expiry is not None:
+                if (
+                    fence.lease_expires_at is not None
+                    and requested_expiry < fence.lease_expires_at
+                    and capability.ownership_epoch == previous_ownership_epoch
+                    and coordinator_capability.coordinator_epoch == previous_coordinator_epoch
+                ):
+                    raise OwnershipFenceRejected(
+                        "ownership lease expiry cannot move backwards within one grant epoch"
+                    )
+                fence.lease_expires_at = requested_expiry
 
             session.execute(
                 pg_insert(RegionStateRecord)

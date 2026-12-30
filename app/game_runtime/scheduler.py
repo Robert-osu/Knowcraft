@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import deque
 from dataclasses import dataclass, field
 import math
-from threading import Event, Lock
+from threading import Event, Lock, get_ident
 import time
 from typing import Any, Callable
 
@@ -69,6 +69,7 @@ class ServerSimulationScheduler:
         background_hz: float = 5.0,
         command_queue_limit: int = 10000,
         command_queue_limit_per_source: int = 1000,
+        event_queue_limit: int = 10000,
         max_commands_per_tick: int = 256,
         command_quantum: int = 10,
         max_command_cost: int = 100,
@@ -82,6 +83,7 @@ class ServerSimulationScheduler:
         if min(
             command_queue_limit,
             command_queue_limit_per_source,
+            event_queue_limit,
             max_commands_per_tick,
             command_quantum,
             max_command_cost,
@@ -96,6 +98,7 @@ class ServerSimulationScheduler:
         self.background_hz = background_hz
         self.command_queue_limit = command_queue_limit
         self.command_queue_limit_per_source = command_queue_limit_per_source
+        self.event_queue_limit = event_queue_limit
         self.max_commands_per_tick = max_commands_per_tick
         self.command_quantum = command_quantum
         self.max_command_cost = max_command_cost
@@ -107,6 +110,11 @@ class ServerSimulationScheduler:
         self._system_registry = SystemRegistry()
         self._handlers: dict[str, list[Callable[[SimulationEvent], None]]] = {}
         self._events: deque[SimulationEvent] = deque()
+        self._execution_lock = Lock()
+        self._owner_thread_id: int | None = None
+        self._execution_started = False
+        self._pending_mode_lock = Lock()
+        self._pending_mode: str | None = None
         self._command_handlers: dict[
             str, tuple[Callable[[CommandEnvelope, SimulationContext], None], Callable[[CommandEnvelope], int]]
         ] = {}
@@ -118,6 +126,22 @@ class ServerSimulationScheduler:
         self._last_tick: float | None = None
         self._running = False
         self._stepping = False
+
+    def _assert_configuration_open(self) -> None:
+        if self._execution_started:
+            raise RuntimeError("scheduler configuration is sealed after execution starts")
+
+    def _claim_execution_thread(self) -> None:
+        thread_id = get_ident()
+        if self._owner_thread_id is None:
+            self._owner_thread_id = thread_id
+        elif self._owner_thread_id != thread_id:
+            raise RuntimeError("scheduler execution is owned by another thread")
+        self._execution_started = True
+
+    def _assert_scheduler_context(self) -> None:
+        if not self._stepping or self._owner_thread_id != get_ident():
+            raise RuntimeError("operation is only allowed inside the scheduler execution context")
 
     def register(
         self,
@@ -132,8 +156,7 @@ class ServerSimulationScheduler:
         initialize: Callable[[], None] | None = None,
         shutdown: Callable[[], None] | None = None,
     ) -> None:
-        if self._stepping:
-            raise RuntimeError("cannot change systems during a tick")
+        self._assert_configuration_open()
         if not system_id or system_id in self._systems:
             raise ValueError(f"invalid or duplicate simulation system: {system_id}")
         if not callable(update):
@@ -156,8 +179,7 @@ class ServerSimulationScheduler:
         self._systems[system_id] = _System(update, interval, order)
 
     def unregister(self, system_id: str) -> bool:
-        if self._stepping:
-            raise RuntimeError("cannot change systems during a tick")
+        self._assert_configuration_open()
         removed = self._system_registry.unregister(system_id)
         self._systems.pop(system_id, None)
         return removed
@@ -169,8 +191,7 @@ class ServerSimulationScheduler:
         *,
         cost: Callable[[CommandEnvelope], int],
     ) -> None:
-        if self._stepping:
-            raise RuntimeError("cannot change command handlers during a tick")
+        self._assert_configuration_open()
         if not command_type or not callable(handler) or not callable(cost):
             raise ValueError("command type, handler, and cost estimator are required")
         if command_type in self._command_handlers:
@@ -178,8 +199,7 @@ class ServerSimulationScheduler:
         self._command_handlers[command_type] = (handler, cost)
 
     def unregister_command_handler(self, command_type: str) -> bool:
-        if self._stepping:
-            raise RuntimeError("cannot change command handlers during a tick")
+        self._assert_configuration_open()
         return self._command_handlers.pop(command_type, None) is not None
 
     def submit_command(self, command: CommandEnvelope, *, source_id: str) -> bool:
@@ -211,26 +231,44 @@ class ServerSimulationScheduler:
             return True
 
     def subscribe(self, topic: str, handler: Callable[[SimulationEvent], None]) -> Callable[[], None]:
+        self._assert_configuration_open()
         if not topic or not callable(handler):
             raise ValueError("event topic and handler are required")
         handlers = self._handlers.setdefault(topic, [])
         handlers.append(handler)
 
         def unsubscribe() -> None:
+            self._assert_configuration_open()
             if handler in handlers:
                 handlers.remove(handler)
 
         return unsubscribe
 
     def publish(self, topic: str, payload: Any) -> None:
+        """Publish a domain fact from an active scheduler transition only."""
+        self._assert_scheduler_context()
         if not topic:
             raise ValueError("event topic is required")
+        if len(self._events) >= self.event_queue_limit:
+            raise OverflowError("simulation event queue is full")
         self._events.append(SimulationEvent(topic, payload))
 
-    def set_mode(self, mode: str) -> None:
+    def request_mode(self, mode: str) -> None:
+        """Thread-safe control-plane request, applied at the next tick boundary."""
         if mode not in self.MODES:
             raise ValueError(f"unknown server simulation mode: {mode}")
-        if mode == self.mode:
+        with self._pending_mode_lock:
+            self._pending_mode = mode
+
+    def set_mode(self, mode: str) -> None:
+        """Compatibility alias; mode changes are deferred to a tick boundary."""
+        self.request_mode(mode)
+
+    def _apply_pending_mode(self) -> None:
+        with self._pending_mode_lock:
+            mode = self._pending_mode
+            self._pending_mode = None
+        if mode is None or mode == self.mode:
             return
         self.mode = mode
         self._last_tick = None
@@ -356,54 +394,61 @@ class ServerSimulationScheduler:
                 break
 
     def step(self, timestamp: float | None = None) -> SimulationContext | None:
-        if self._stepping:
+        if not self._execution_lock.acquire(blocking=False):
             raise RuntimeError("simulation tick is already running")
-        if self.mode == "SUSPENDED":
-            return None
-        now = time.monotonic() if timestamp is None else float(timestamp)
-        if not math.isfinite(now) or (self._last_tick is not None and now < self._last_tick):
-            raise ValueError("simulation timestamp must be finite and monotonic")
-        delta = 0.0 if self._last_tick is None else now - self._last_tick
-        self._last_tick = now
-        context = SimulationContext(self.world_id, now, delta, self.mode)
-        self._system_registry.start()
-        self._stepping = True
         try:
-            # Events already queued at tick start are delivered before commands.
-            event_count = len(self._events)
-            for _ in range(event_count):
-                event = self._events.popleft()
-                for handler in tuple(self._handlers.get(event.topic, ())):
-                    handler(event)
-            # Commands are committed only here, on the simulation thread.
-            self._process_commands(context)
-            for descriptor in self._system_registry.ordered_systems():
-                system = self._systems[descriptor.system_id]
-                if system.next_due is not None and now < system.next_due:
-                    continue
-                elapsed = 0.0 if system.last_update is None else now - system.last_update
-                try:
-                    system.update(SimulationContext(self.world_id, now, elapsed, self.mode))
-                except Exception:
-                    self._system_registry.mark_failed(descriptor.system_id)
-                    raise
-                system.last_update = now
-                if system.next_due is None:
-                    system.next_due = now + system.interval
-                else:
-                    missed = math.floor((now - system.next_due) / system.interval) + 1
-                    system.next_due += missed * system.interval
+            self._claim_execution_thread()
+            self._stepping = True
+            try:
+                # Apply external control-plane requests only on the owner thread.
+                self._apply_pending_mode()
+                if self.mode == "SUSPENDED":
+                    return None
+                now = time.monotonic() if timestamp is None else float(timestamp)
+                if not math.isfinite(now) or (self._last_tick is not None and now < self._last_tick):
+                    raise ValueError("simulation timestamp must be finite and monotonic")
+                delta = 0.0 if self._last_tick is None else now - self._last_tick
+                self._last_tick = now
+                context = SimulationContext(self.world_id, now, delta, self.mode)
+                # The stepping guard is active before lifecycle callbacks run.
+                self._system_registry.start()
+                # Events already queued at tick start are delivered before commands.
+                event_count = len(self._events)
+                for _ in range(event_count):
+                    event = self._events.popleft()
+                    for handler in tuple(self._handlers.get(event.topic, ())):
+                        handler(event)
+                # Commands are committed only here, on the simulation thread.
+                self._process_commands(context)
+                for descriptor in self._system_registry.ordered_systems():
+                    system = self._systems[descriptor.system_id]
+                    if system.next_due is not None and now < system.next_due:
+                        continue
+                    elapsed = 0.0 if system.last_update is None else now - system.last_update
+                    try:
+                        system.update(SimulationContext(self.world_id, now, elapsed, self.mode))
+                    except Exception:
+                        self._system_registry.mark_failed(descriptor.system_id)
+                        raise
+                    system.last_update = now
+                    if system.next_due is None:
+                        system.next_due = now + system.interval
+                    else:
+                        missed = math.floor((now - system.next_due) / system.interval) + 1
+                        system.next_due += missed * system.interval
+                return context
+            finally:
+                self._stepping = False
         finally:
-            self._stepping = False
-        return context
+            self._execution_lock.release()
 
     def run(self, stop: Event) -> None:
         """Blocking host loop. Never started by client activity or construction."""
+        self._claim_execution_thread()
         if self._running:
             raise RuntimeError("scheduler is already running")
         self._running = True
         try:
-            self._system_registry.start()
             while not stop.is_set():
                 started = time.monotonic()
                 self.step(started)
@@ -416,7 +461,11 @@ class ServerSimulationScheduler:
                 self._running = False
 
     def shutdown_systems(self) -> None:
-        """Stop registered systems when the scheduler was driven manually."""
+        """Stop systems only from their owning scheduler thread."""
+        if self._owner_thread_id != get_ident():
+            raise RuntimeError("systems must be shut down by the scheduler owner thread")
+        if self._stepping:
+            raise RuntimeError("cannot shut down systems during a simulation tick")
         self._system_registry.shutdown()
 
     def diagnostics(self) -> dict:
@@ -460,6 +509,9 @@ class ServerSimulationScheduler:
             "system_registry_sealed": self._system_registry.sealed,
             "system_lifecycle": self._system_registry.states(),
             "pending_events": len(self._events),
+            "event_queue_limit": self.event_queue_limit,
+            "execution_started": self._execution_started,
+            "execution_owner_set": self._owner_thread_id is not None,
             "pending_commands": pending_commands,
             "active_command_sources": active_sources,
             "pending_commands_by_source": pending_by_source,

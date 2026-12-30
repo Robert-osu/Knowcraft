@@ -1,23 +1,19 @@
 """Authoritative in-process Scheduler for one Region.
 
-L1 — Each Region advances independently; the world has no single global tick.
-L2 — This Scheduler owns one Region's command admission, tick loop, events,
-system ordering, and in-memory resource mutation.
-L3 — Commands use bounded per-source queues and DRR; systems execute serially
-in dependency order; command resource writes/events are staged before commit.
-L4 — DRR and per-tick limits provide local command fairness/bounds only. They
-are not cluster-wide capacity budgets or workload-class priority scheduling.
-System intervals control evaluation cadence, not the passage of logical world
-time. Systems must account for elapsed time and due work when evaluation is
-less frequent.
-L5 — Operation-specific result/event-driven, coarse, and detailed execution
-profiles are defined in simulation-execution-fidelity-design.md but are not
-implemented here. Distributed placement, remote Workers, durable receipts,
-and commit-time fencing are also outside this Scheduler.
-
-TRANSACTION LIMIT: the current resource/event boundary is in-process and
-Scheduler-local. Captured mutable state and external side effects remain outside
-it and are forbidden by the handler contract.
+ROLE: own one Region's bounded command admission, tick execution, system ordering,
+event dispatch, and Scheduler-local state mutation.
+FLOW: accept trusted commands through bounded per-source queues -> select work using
+local DRR and per-tick budgets -> execute systems serially in dependency order ->
+stage declared resource replacements and command events -> publish the in-memory
+transaction after successful handler completion.
+LEVELS: L1 independent Region execution, fairness, and bounded work -> L2 scheduling
+and execution -> L3 per-Region Scheduler.
+NEXT: Stage 2 — review transaction use against domain handlers and add receipt-backed
+command deduplication; then proceed to explicit scheduler failure policies.
+TODO: transaction guarantees cover declared Scheduler resource capabilities and
+staged events only. They do not roll back captured mutable state or external effects,
+provide durable commit, or fence an Owner at commit. DRR and budgets are local, not
+cluster-wide. System evaluation cadence must preserve elapsed logical time.
 """
 
 from __future__ import annotations

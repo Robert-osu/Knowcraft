@@ -246,6 +246,28 @@ The browser game still owns bot execution and Headquarters task coordination.
 No client-side gameplay path is connected to these server contracts.
 
 
+
+### 10.2 Accepted architecture decision: separate Control Plane and gameplay database
+
+**Status: accepted architecture direction; implementation protocol and provider selection pending.**
+
+Knowcraft will use two separate authority/persistence boundaries:
+
+- **Control Plane:** a fault-tolerant consensus-backed service (Raft or an equivalent linearizable consensus mechanism) is authoritative for server membership and ownership assignment. It grants monotonically increasing Owner `ownership_epoch` values and coordinates ownership handoff. Coordinator authority and its epoch remain separate from Owner authority.
+- **Gameplay database:** a transactional database stores authoritative gameplay state. Its commit boundary independently enforces the currently installed fencing epoch for each authoritative ownership unit. The database is not allowed to infer or grant ownership from Coordinator placement or Worker assignment.
+- **Owner:** the current Owner is the only role allowed to request authoritative commits for its ownership unit. Every commit must validate the Owner identity and fencing epoch inside the same database transaction that writes the gameplay result.
+- **Coordinator and Workers:** the Coordinator plans and assigns work but cannot authorize gameplay commits. Workers compute and return results; the Owner validates and commits them.
+
+The durable gameplay transaction must atomically include all records required to make a command outcome authoritative: gameplay state changes, terminal command receipt/outcome, durable domain-event records and outbox entries, plus the database-side fencing check. A standalone receipt write or an outbox write outside this transaction is insufficient. Outbox delivery is at-least-once; consumers deduplicate by stable event identity.
+
+**Ownership-transfer safety rule:** a new Owner may be activated for authoritative gameplay writes only after its newer fencing epoch has been installed at the gameplay database commit boundary. Until that installation succeeds, the previous Owner remains the only database-authorized writer (or writes are paused); after it succeeds, every commit carrying the old epoch is rejected. Control Plane lease expiry or election alone is not sufficient to authorize the new Owner to write.
+
+This establishes a deliberate two-stage handoff between consensus authority and the gameplay database. The exact ordering, retries, crash recovery, and behavior during partitions must be specified by the ownership-transfer state machine before implementation.
+
+**Technology selection remains open.** PostgreSQL is a candidate for the transactional gameplay store; CockroachDB and YugabyteDB may be evaluated if distributed SQL placement/availability requirements justify them. No specific database is selected here. The Control Plane consensus implementation and its metadata store are also not selected. The existing SQLite/SQLAlchemy adapter remains a local scaffold and is not distributed consensus or a multi-server fencing mechanism.
+
+**Next contract:** define the fencing and ownership-transfer protocol as a deterministic state machine, including durable states, linearization points, retry rules, and crash/partition cases for the old Owner, new Owner, Control Plane, and gameplay database.
+
 ## 11. Runtime hierarchy
 
 Logical overview:

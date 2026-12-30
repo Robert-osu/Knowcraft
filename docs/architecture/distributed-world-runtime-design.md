@@ -1,15 +1,15 @@
 # Knowcraft Distributed World Runtime — Architecture Baseline
 
 Status: **Architecture direction — accepted decisions, implementation contracts pending**  
-Scope: one persistent world, multiple Regions, multiple physical servers, cooperative execution within a Region.
+Scope: one persistent world, multiple Regions, an initial single-Linux-server deployment, and a scale-out path to multiple physical servers with cooperative execution within a Region.
 
-This document extends the original single-process Server Runtime baseline. It does not claim that distributed execution is implemented.
+This document defines the long-term world/runtime architecture and its incremental deployment path. Knowcraft starts on one ordinary Linux server with PostgreSQL; multi-server capabilities are added only when required. This document does not claim that distributed execution is implemented.
 
 ## 1. Purpose
 
 Knowcraft operates one continuous persistent world. The world is divided into 16×16-cell chunks. Adjacent chunks are grouped into Regions. A Region is a logical simulation and coordination domain; it is not required to be rectangular or have a fixed size.
 
-The runtime must use available server capacity across the world and, when necessary, across multiple servers within one Region. It must preserve authoritative ownership, fairness, bounded work, and the previously accepted recovery guarantees.
+The runtime must use the available capacity of the initial server and later expand across additional servers or within one Region when required. Deployment size must not change authoritative ownership, fairness, bounded-work, or recovery guarantees.
 
 ## 2. Accepted architectural decisions
 
@@ -33,6 +33,16 @@ The runtime must use available server capacity across the world and, when necess
 18. **Local capacity veto.** A cluster placement planner may propose work placement, but the receiving server independently accepts or rejects new work against its projected safe capacity and protected reserve.
 19. **Execution fidelity is operation-defined.** Domain operations declare when result/event-driven, coarse, or detailed simulation is valid. Runtime optimization may skip irrelevant computation but may not change authoritative game rules or logical world time.
 20. **Presentation is not simulation authority.** Client animation/status is a projection of authoritative operation state; it cannot establish or commit a gameplay outcome.
+
+### 2.1 Initial deployment and scale-out decision
+
+The accepted starting topology is one ordinary Linux server running the Knowcraft server runtime and PostgreSQL. The runtime and database may share that host initially. This is a deliberate low-complexity starting point, not a claim of hardware high availability: loss of the host makes the service unavailable until recovery.
+
+The design must preserve explicit process/service boundaries so additional application servers and database nodes can be introduced without redesigning Region ownership, command identity, persistence contracts, or the authoritative commit boundary. Do not deploy a multi-node HA stack solely for the single-host phase.
+
+When PostgreSQL must become highly available across multiple machines, evaluate a ready-made HA solution; Patroni + etcd is the current preferred candidate, not an installed or production-approved configuration. A consensus-backed distributed Control Plane is also a scale-out capability, separate from PostgreSQL HA. The local Control Plane scaffold remains appropriate for the initial single-server phase.
+
+Backups and restore procedures are required from the beginning but are not substitutes for HA. Patroni, etcd, PostgreSQL replicas, automated promotion, and distributed Control Plane membership/ownership are explicitly deferred until multi-server deployment.
 
 ## 3. Spatial and execution model
 
@@ -88,7 +98,7 @@ This distinction allows parallel computation without allowing two servers to mut
 
 ## 5. Logical control-plane model
 
-The control plane is a logical responsibility, not necessarily a separate service/process in the first implementation.
+The control plane is a logical responsibility, not necessarily a separate service/process in the initial single-server implementation. A distributed consensus-backed Control Plane is introduced only when multi-server membership and ownership coordination are required.
 
 The local implementation exists in `app/game_runtime/control_plane.py` as `WorldControlPlane`. It maintains registered server-node identities, Region definitions, chunk-to-Region lookup, Region placement, and ownership/coordinator epoch metadata. `ServerMultiRegionRuntime` restores durable placement, creates local scheduler shells for Regions assigned to its server identity, seals placement at startup, and routes commands by Region ID or world chunk coordinate. A supplied stale ownership epoch is rejected before command admission.
 
@@ -253,11 +263,11 @@ No client-side gameplay path is connected to these server contracts.
 
 ### 10.2 Accepted architecture decision: separate Control Plane and gameplay database
 
-**Status: accepted architecture direction; implementation protocol and provider selection pending.**
+**Status: accepted long-term multi-server architecture direction; initial deployment is one Linux server with PostgreSQL. Distributed Control Plane implementation is deferred until scale-out.**
 
 Knowcraft will use two separate authority/persistence boundaries:
 
-- **Control Plane:** a fault-tolerant consensus-backed service (Raft or an equivalent linearizable consensus mechanism) is authoritative for server membership and ownership assignment. It grants monotonically increasing Owner `ownership_epoch` values and coordinates ownership handoff. Coordinator authority and its epoch remain separate from Owner authority.
+- **Control Plane:** in the initial single-server phase, the local Control Plane scaffold maintains local directory/placement metadata and is not distributed consensus. When multiple servers require shared membership and ownership decisions, replace/extend it with a fault-tolerant consensus-backed service (Raft or equivalent linearizable mechanism). That distributed service grants monotonically increasing Owner `ownership_epoch` values and coordinates ownership handoff. Coordinator authority and its epoch remain separate from Owner authority.
 - **Gameplay database:** a transactional database stores authoritative gameplay state. Its commit boundary independently enforces the currently installed fencing epoch for each authoritative ownership unit. The database is not allowed to infer or grant ownership from Coordinator placement or Worker assignment.
 - **Owner:** the current Owner is the only role allowed to request authoritative commits for its ownership unit. Every commit must validate the Owner identity and fencing epoch inside the same database transaction that writes the gameplay result. The validation must be serialized against fencing-epoch installation for the same ownership unit (for example, by locking the ownership-fence row or using an equivalent atomic conditional-write protocol). A check performed earlier in application code, or an unlocked read that can race with epoch installation, is not sufficient. The commit path must use a trusted Owner identity; a client or ordinary Worker must not be able to choose or assert the authority identity.
 - **Coordinator and Workers:** the Coordinator plans and assigns work but cannot authorize gameplay commits. Workers compute and return results; the Owner validates and commits them.
@@ -268,7 +278,7 @@ The durable gameplay transaction must atomically include all records required to
 
 This establishes a deliberate two-stage handoff between consensus authority and the gameplay database. The required ordering, retries, crash recovery, partition behavior, and serialization with in-flight commits are specified in section 10.3. Provider-specific behavior and implementation remain pending review and validation.
 
-**Technology selection:** PostgreSQL is selected for the transactional gameplay store; this decision is closed unless explicitly revisited. Its HA topology, replication/promotion configuration, and database-side cryptographic verification implementation remain open and must pass the Stage 2A safety gates. The Control Plane consensus implementation (Raft or equivalent) and its metadata store are not yet selected. The existing SQLite/SQLAlchemy adapter remains a local Control Plane metadata scaffold and is not distributed consensus or a multi-server fencing mechanism.
+**Technology and deployment selection:** PostgreSQL is selected as the transactional gameplay database from the initial single-server deployment. Patroni + etcd is the preferred candidate when multi-node PostgreSQL HA is introduced, but it is deferred and not yet approved as a production topology. The Control Plane consensus implementation (Raft or equivalent) and metadata store are also deferred until multi-server operation and are not yet selected. The existing SQLAlchemy local metadata adapter remains a local Control Plane scaffold; it is not distributed consensus or a multi-server fencing mechanism.
 
 **Next contract:** independently review section 10.3 against the selected database's transaction/HA guarantees and the trusted Owner capability boundary; then select providers and implement the protocol without weakening its invariants.
 
@@ -386,9 +396,9 @@ The commit gateway is part of the trusted computing base. Its credentials, deplo
 
 #### Gate B — Database HA fencing and durable promotion
 
-**Provider decision:** PostgreSQL is selected for gameplay transactions. The HA manager, DCS topology, replication mode, synchronous acknowledgement policy, watchdog/fencing mechanism, and failover routing are not yet selected or approved.
+**Status: deferred until multi-node PostgreSQL deployment.** PostgreSQL is selected for gameplay transactions. Patroni + etcd is the preferred ready-made candidate for that future phase; its topology, replication mode, synchronous acknowledgement policy, watchdog/fencing mechanism, and failover routing are not yet approved.
 
-The current investigation is evaluating synchronous replication managed by an HA controller such as Patroni, with strict behavior when no eligible synchronous replica is available. This is a candidate design direction, not an accepted production configuration. Strict synchronous mode alone is not a complete proof: cancellation/connection-loss behavior around commit acknowledgement, simultaneous loss of primary and synchronous replica, manual promotion, and old-primary isolation must be covered explicitly.
+No HA controller or replica is required for the initial single-server deployment. Before enabling multi-node PostgreSQL failover, the selected configuration must prove preservation of acknowledged commits and installed fencing epochs. Strict synchronous mode alone is not a complete proof: cancellation/connection-loss behavior around commit acknowledgement, simultaneous loss of primary and synchronous replica, manual promotion, and old-primary isolation must be covered explicitly.
 
 The database HA contract must preserve the fence as a monotonic safety record across primary failure and network partition:
 

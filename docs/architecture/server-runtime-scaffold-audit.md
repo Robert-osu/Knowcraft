@@ -49,15 +49,15 @@ The envelope validates JSON-compatible payload data, rejects unsupported/non-fin
 
 **Boundary:** immutability prevents post-construction payload mutation; it does not deduplicate command IDs or persist receipts.
 
-### P1 — Command IDs are not receipt-deduplicated
+### P1 — Receipt contract is defined but not integrated with authoritative commit
 
-**Where:** `contracts.py:CommandIdentity`, `CommandEnvelope.fingerprint`; `scheduler.py:submit_command`; `gameplay_persistence.py:CommandReceiptRepository`.
+**Where:** `contracts.py:CommandIdentity`, `CommandEnvelope.fingerprint`, `COMMAND_STATUS_TRANSITIONS`; `gameplay_persistence.py:CommandReceipt`, `CommandReceiptRepository`; `scheduler.py:submit_command`, `_process_commands`.
 
-The identity scope is defined as `(world_id, trusted source_id, command_id)`, and semantic fingerprinting can detect same-ID/different-content conflicts. However, the Scheduler does not yet consult a durable receipt repository or guarantee that a retry cannot execute a critical outcome twice.
+The receipt contract now defines the composite identity `(world_id, trusted source_id, command_id)`, a semantic fingerprint, atomic insert-if-absent claim, and compare-and-set status transitions. The Scheduler still does not consult a receipt repository; its bounded `CommandResult` history is process-local diagnostics only.
 
-**Risk:** retries can repeat a state-changing command, and callers cannot yet retrieve a durable lifecycle result.
+**Critical integration constraint:** the authoritative ResourceRegistry is in-memory. A separately durable receipt cannot atomically commit the world-state mutation. Writing `COMPLETED` before state commit risks losing an accepted outcome; writing it after state commit leaves a crash window in which the outcome may be repeated. A persisted `EXECUTING` receipt after restart is ambiguous and must be reconciled, not blindly replayed.
 
-**TODO:** implement receipt-backed idempotency and status retrieval only after the in-memory transaction boundary is reviewed against domain handlers. Keep `source_id` assigned by trusted server ingress.
+**TODO:** introduce receipt-backed execution only when authoritative state, outcome/events, receipt completion, and current Owner fencing share one durable commit boundary. Keep `source_id` assigned by trusted server ingress. Until then, do not claim exactly-once or crash-safe command completion.
 
 ### RESOLVED WITH EXPLICIT LIMITS — Declared command writes have an in-memory transaction boundary
 

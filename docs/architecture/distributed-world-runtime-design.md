@@ -157,20 +157,46 @@ PostgreSQL remains the current persistence candidate. Critical state transition,
 
 The database is not a simulation authority; ownership epochs and scheduler execution determine who may commit.
 
-### 9.1 Local durable gameplay implementation
+### 9.1 Durable gameplay contracts (architecture scaffold)
 
-The first local persistence slice is implemented in `app/game_runtime/gameplay_persistence.py`:
+The current stage defines only persistence and recovery boundaries in
+`app/game_runtime/gameplay_persistence.py`:
 
-- `game_command_receipts` stores a stable command identity, trusted source, payload hash, terminal outcome, and result. A durable scheduler handler runs with a SQLAlchemy Session; its authoritative database mutations, receipt, event journal entries, and outbox messages share one transaction. Repeating the same command returns the stored outcome; reusing its ID with a different source or payload is rejected.
-- Durable handlers are opt-in through `register_command_handler(..., durable=True)`. Such handlers receive `(command, simulation_context, session)` and must write their authoritative domain changes through that Session. Existing two-argument handlers remain process-local and are not silently treated as durable.
-- `game_task_assignments` stores base, bot, task type, payload, target, route, result, status, timestamps, and optimistic version. Only one assigned/running task may exist for a bot within a world/base. Transitions use expected-version compare-and-set and produce journal/outbox records. Task creation and transitions accept the active command Session, so a durable command can atomically commit its task mutation with its own receipt and events.
-- `game_event_journal` and `game_outbox_events` are written atomically. Outbox delivery uses bounded leases and explicit acknowledgement; delivery is at-least-once, so receivers must deduplicate.
-- `game_inbox_receipts` lets a consumer commit its effects with a deduplication receipt in one transaction.
-- `game_runtime_checkpoints` stores versioned snapshots per ownership unit. Checkpoint frequency and the choice of resumable state remain the caller's responsibility; positions and progress must not be written on every simulation tick.
+- `CommandReceiptRepository`: lookup and record the terminal outcome of a
+  command using a stable command identity and trusted source identity.
+- `TaskAssignmentRepository`: retrieve and version task assignments, including
+  the bot, base, target, route, status, and result.
+- `EventJournalRepository`: append and read ordered domain-event records.
+- `CheckpointRepository`: load and save versioned snapshots per ownership unit.
+- `GameplayPersistence`: composition boundary for the repositories.
+- `RecoveryPlanner`: describes a recovery plan from a checkpoint, later events,
+  and outstanding assignments. It does not execute recovery.
 
-All gameplay tables are registered before `initialize_database()` calls `Base.metadata.create_all()`. This is a local SQLAlchemy/SQLite implementation and is not a distributed lock, consensus service, or cross-server fencing mechanism.
+These are Python data contracts and Protocol interfaces only. There are no
+ORM models, concrete repositories, command-handler integration, transaction
+management, outbox/inbox delivery, or automatic recovery implementation.
 
-The current browser game still owns bot execution and Headquarters task coordination in client-side modules (including `BotManager` and `BaseCoordinationCenter`). Those modules are not yet connected to the server runtime. The persistence contracts and durable scheduler path are now available, but the live game has not yet switched bot assignment, task completion, or world mutations to server-authoritative handlers. That integration is a separate next step; until it is complete, browser-owned gameplay is not covered by these server recovery guarantees.
+Responsibility boundaries:
+
+- **Scheduler** owns fair command admission and execution order. It does not
+  know storage formats and does not perform durable writes.
+- **Region Runtime** owns Region lifecycle and coordinates when a Region may
+  enter recovery or resume normal execution. It does not implement repository
+  operations.
+- **Persistence** defines storage contracts and record shapes. It does not
+  own simulation threads, scheduling policy, or recovery timing.
+- **Recovery Planner** describes the work required to restore a unit. Applying
+  the plan remains a future Region Runtime responsibility.
+
+The contracts carry schema/state versions and ownership-unit identity so that
+future storage providers and remote workers can be introduced without changing
+the Scheduler's command-processing contract. Transaction boundaries, command
+idempotency policy, event ordering guarantees, retention, checkpoint cadence,
+and recovery admission policy remain explicitly undecided.
+
+The browser game still owns bot execution and Headquarters task coordination.
+No client-side gameplay path is connected to these server contracts.
+
 
 ## 10. Runtime hierarchy
 
@@ -216,7 +242,7 @@ No one of these systems solves Knowcraft's combined requirements for spatial sim
 2. **Single-server multi-Region foundation:** implemented as a local host in `app/game_runtime/region_runtime.py`. It creates an independent scheduler/thread per Region and exposes per-Region diagnostics.
 3. **Local World Control Plane and directory:** implemented as a process-local metadata registry in `app/game_runtime/control_plane.py`. It registers server identities and connected, non-overlapping Region chunk sets; stores Region placement and initial ownership/coordinator epochs; seals metadata at runtime startup; resolves chunk-to-Region routing; and validates a supplied ownership epoch before local command admission. Placement is static after startup. This stage does not provide distributed fencing or failover.
 4. **Durable local directory metadata:** implemented in `app/game_runtime/persistence.py`. The existing SQLAlchemy database stores server identities, chunk/Region mapping, owner and Coordinator placement, both epochs, and a revisioned atomic snapshot. `initialize_database()` creates the table. The runtime restores Region placements and local scheduler shells after restart; process-local systems/handlers are reconfigured by the host. This does not yet persist command receipts, task assignments/results, or recovery journals, and it is not multi-server coordination.
-5. **Durable gameplay recovery records:** local SQLAlchemy records, versioned task assignments, event journal/outbox/inbox, checkpoints, and opt-in transactional scheduler command handlers are implemented. Live browser bot coordination and gameplay mutation are not yet wired to these server-authoritative handlers.
+5. **Durable gameplay architecture scaffold:** data contracts, repository Protocols, and recovery-planning interfaces are defined. No concrete storage provider, scheduler integration, delivery mechanism, or automatic recovery is implemented.
 6. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and distributed fencing.
 7. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
 8. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.

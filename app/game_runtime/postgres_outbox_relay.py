@@ -103,7 +103,7 @@ class PostgresOutboxRelay:
                         (prior_event.aggregate_version < DomainEventRecordModel.aggregate_version)
                         | (
                             (prior_event.aggregate_version == DomainEventRecordModel.aggregate_version)
-                            & (prior_event.event_id < DomainEventRecordModel.event_id)
+                            & (prior_event.event_index < DomainEventRecordModel.event_index)
                         )
                     ),
                     prior_outbox.published_at.is_(None),

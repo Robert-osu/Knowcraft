@@ -99,7 +99,8 @@ class ConsensusControlPlaneClient(Protocol):
     """
 
     def acquire_region(
-        self, world_id: str, ownership_unit_id: str, *, owner_server_id: str
+        self, world_id: str, ownership_unit_id: str, *, owner_server_id: str,
+        coordinator_server_id: str | None = None,
     ) -> RegionOwnershipGrant: ...
 
     def renew_region(self, grant: RegionOwnershipGrant) -> RegionOwnershipGrant: ...
@@ -120,12 +121,14 @@ class RegionOwnershipController:
         world_id: str,
         ownership_unit_id: str,
         owner_server_id: str,
+        coordinator_server_id: str | None = None,
     ) -> None:
         self._client = client
         self._committer = committer
         self.world_id = world_id
         self.ownership_unit_id = ownership_unit_id
         self.owner_server_id = owner_server_id
+        self.coordinator_server_id = coordinator_server_id or owner_server_id
         self._state = OwnershipState.IDLE
         self._grant: RegionOwnershipGrant | None = None
         self._snapshot: RegionStateSnapshot | None = None
@@ -153,6 +156,7 @@ class RegionOwnershipController:
             grant.world_id != self.world_id
             or grant.ownership_unit_id != self.ownership_unit_id
             or grant.owner_server_id != self.owner_server_id
+            or grant.coordinator.coordinator_id != self.coordinator_server_id
         ):
             raise RuntimeError("Control Plane grant scope does not match this Region host")
         if grant.lease_expires_at <= datetime.now(timezone.utc):
@@ -169,6 +173,7 @@ class RegionOwnershipController:
             grant = self._client.acquire_region(
                 self.world_id, self.ownership_unit_id,
                 owner_server_id=self.owner_server_id,
+                coordinator_server_id=self.coordinator_server_id,
             )
             self._validate_scope(grant)
             with self._lock:

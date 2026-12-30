@@ -104,6 +104,7 @@ Logical shape:
 DomainEvent
   event_id
   world_id
+  ownership_unit_id
   event_type
   schema_version
   payload
@@ -119,6 +120,7 @@ DomainEvent
 
 - `event_id`: unique stable identifier; later used for deduplication across durable boundaries.
 - `world_id`: world in which the fact occurred.
+- `ownership_unit_id`: Region/ownership unit whose authoritative Scheduler committed the fact.
 - `event_type`: stable domain fact name, e.g. `ResourceDepleted`, `TaskCompleted`, `BotReportReceived`.
 - `schema_version`: version of the event payload contract, independent of the transport protocol version.
 - `payload`: immutable facts needed by consumers. It should carry identifiers and relevant values, not a mutable reference to live world objects.

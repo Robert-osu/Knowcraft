@@ -7,6 +7,8 @@ command batch -> update due systems in dependency order.
 TODO: integrate lifecycle admission/fencing, immutable payloads, durable receipts,
 handler atomicity, event-handler isolation, and queue-age/overload metrics. The
 host, not this class, owns the Scheduler thread.
+L1 fairness and bounded execution → L2 per-Region scheduling and command execution.
+NEXT: Stage 1/2 — enforce lifecycle admission, then settle immutable command identity and handler atomicity.
 """
 
 from __future__ import annotations

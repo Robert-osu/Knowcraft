@@ -53,6 +53,12 @@ from .gameplay_persistence import (
     TaskAssignmentRepository,
 )
 from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
+from .postgres_outbox_relay import (
+    OutboxDispatchResult,
+    OutboxEvent,
+    OutboxPublisher,
+    PostgresOutboxRelay,
+)
 from .postgres_authoritative_commit import (
     AuthoritativeCommitResult,
     AuthoritativeEvent,
@@ -95,6 +101,10 @@ __all__ = [
     "WorldControlPlaneRecord",
     "CheckpointRepository",
     "PostgresCommandReceiptRepository",
+    "OutboxDispatchResult",
+    "OutboxEvent",
+    "OutboxPublisher",
+    "PostgresOutboxRelay",
     "AuthoritativeCommitResult",
     "AuthoritativeEvent",
     "CommandReceiptConflict",

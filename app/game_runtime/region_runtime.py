@@ -1,14 +1,18 @@
 """Single-process host for independent Region Scheduler instances.
 
-ROLE: restore local placement metadata, construct one Scheduler per locally
-owned Region, route chunk-targeted commands, and supervise Region threads.
-FLOW: load Control Plane -> build local Region shells -> register systems ->
-start one scheduler thread per Region. Placement is static after startup.
-TODO: add authenticated network ingress, full lifecycle-controller integration,
-supervised restart/recovery, and remote ownership handoff only after a distributed
-authority protocol exists.
-LEVELS: L1 one-world multi-Region hosting → L2 lifecycle supervision and command ingress. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — define immutable command identity, deduplication, and handler mutation semantics.
+L1 — One persistent world is partitioned into independently scheduled Regions.
+L2 — This host restores local placement and supervises the Regions owned here.
+L3 — It creates one Scheduler/thread per locally owned Region and routes commands.
+L4 — Local readiness and epoch checks protect this scaffold's ingress boundary;
+they are not distributed lifecycle control or consensus-backed fencing.
+L5 — Authenticated network ingress, supervised recovery, remote ownership
+handoff, and distributed Worker assignment remain future stages.
+
+BOUNDARY: a Region is an ownership boundary, not the only possible unit of
+compute placement. Future bounded tasks/subsystem work may execute on another
+Worker without transferring Region ownership; the authoritative Owner must
+validate inputs and fencing before commit. This host currently has no remote
+Worker pool, capacity planner, or dynamic assignment handoff.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field

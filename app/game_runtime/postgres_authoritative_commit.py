@@ -1,0 +1,415 @@
+"""Concrete PostgreSQL transaction boundary for authoritative Region commands.
+
+This is deliberately a gameplay-specific adapter, not a generic transaction manager.
+All writes for one command share one PostgreSQL transaction and one locked ownership
+fence row. A Control Plane may authorize fence installation, but only this adapter
+decides whether an Owner may commit against the installed database fence.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timezone
+import hashlib
+import hmac
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+from .contracts import CommandEnvelope, CommandStatus
+from .gameplay_database import gameplay_session
+from .gameplay_models import (
+    CommandReceiptRecord,
+    DomainEventRecordModel,
+    OutboxRecord,
+    OwnershipFenceRecord,
+    RegionStateRecord,
+)
+from .postgres_gameplay_persistence import _plain_json
+
+
+class OwnershipFenceRejected(RuntimeError):
+    """The caller does not hold the currently installed Region Owner capability."""
+
+
+class RegionStateConflict(RuntimeError):
+    """The caller's expected Region state version is stale."""
+
+
+class CommandReceiptConflict(RuntimeError):
+    """A command identity was reused with different semantics or invalid status."""
+
+
+@dataclass(frozen=True, slots=True)
+class OwnerCommitCapability:
+    """Secret proof held by the trusted Region Owner process.
+
+    proof must be high entropy and must never be sent by an untrusted client. Only
+    its SHA-256 digest is stored in PostgreSQL. The Control Plane must authorize
+    installation/rotation before this capability is installed for an epoch.
+    """
+
+    owner_id: str
+    ownership_epoch: int
+    proof: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.owner_id, str) or not self.owner_id.strip():
+            raise ValueError("owner_id is required")
+        if (
+            isinstance(self.ownership_epoch, bool)
+            or not isinstance(self.ownership_epoch, int)
+            or self.ownership_epoch < 1
+        ):
+            raise ValueError("ownership_epoch must be a positive integer")
+        if not isinstance(self.proof, str) or len(self.proof.encode("utf-8")) < 32:
+            raise ValueError("Owner proof must contain at least 32 bytes of entropy")
+
+
+@dataclass(frozen=True, slots=True)
+class AuthoritativeEvent:
+    event_type: str
+    payload: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.event_type, str) or not self.event_type.strip():
+            raise ValueError("event_type is required")
+        if len(self.event_type) > 160:
+            raise ValueError("event_type exceeds 160 characters")
+        if not isinstance(self.payload, Mapping):
+            raise TypeError("event payload must be a mapping")
+
+
+@dataclass(frozen=True, slots=True)
+class RegionStateSnapshot:
+    world_id: str
+    ownership_unit_id: str
+    state_version: int
+    state: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class AuthoritativeCommitResult:
+    world_id: str
+    ownership_unit_id: str
+    command_id: str
+    state_version: int
+    result: Mapping[str, Any] | None
+    event_ids: tuple[str, ...]
+    replayed: bool = False
+
+
+def _required_id(name: str, value: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} is required")
+    return value
+
+
+def _proof_digest(proof: str) -> str:
+    return hashlib.sha256(proof.encode("utf-8")).hexdigest()
+
+
+def _event_id(
+    world_id: str, source_id: str, command_id: str, index: int
+) -> str:
+    identity = f"{world_id}\0{source_id}\0{command_id}\0{index}".encode("utf-8")
+    return hashlib.sha256(identity).hexdigest()
+
+
+class PostgresAuthoritativeCommitter:
+    """Commit Region state, receipt, domain events, and outbox as one PG transaction."""
+
+    def install_fence(
+        self,
+        world_id: str,
+        ownership_unit_id: str,
+        capability: OwnerCommitCapability,
+        *,
+        initial_state: Mapping[str, Any] | None = None,
+    ) -> RegionStateSnapshot:
+        """Install a Control-Plane-authorized Owner epoch and initialize Region state.
+
+        A repeated identical installation is idempotent. Replacing an installed
+        capability requires a strictly greater ownership_epoch. A legacy fence
+        without a proof digest may be bootstrapped once at its current epoch; it
+        cannot authorize commits until that proof is installed.
+        """
+        _required_id("world_id", world_id)
+        _required_id("ownership_unit_id", ownership_unit_id)
+        state = _plain_json({} if initial_state is None else initial_state)
+        if not isinstance(state, dict):
+            raise TypeError("initial Region state must be a JSON object")
+        proof_hash = _proof_digest(capability.proof)
+
+        with gameplay_session() as session:
+            session.execute(
+                pg_insert(OwnershipFenceRecord)
+                .values(
+                    world_id=world_id,
+                    ownership_unit_id=ownership_unit_id,
+                    owner_id=capability.owner_id,
+                    ownership_epoch=capability.ownership_epoch,
+                    owner_proof_hash=proof_hash,
+                )
+                .on_conflict_do_nothing(
+                    index_elements=[
+                        OwnershipFenceRecord.world_id,
+                        OwnershipFenceRecord.ownership_unit_id,
+                    ]
+                )
+            )
+            fence = session.scalar(
+                select(OwnershipFenceRecord)
+                .where(
+                    OwnershipFenceRecord.world_id == world_id,
+                    OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
+                )
+                .with_for_update()
+            )
+            if fence is None:
+                raise RuntimeError("ownership fence insert completed without a readable row")
+
+            current_hash = fence.owner_proof_hash
+            same_epoch = (
+                fence.owner_id == capability.owner_id
+                and fence.ownership_epoch == capability.ownership_epoch
+            )
+            if same_epoch and current_hash == proof_hash:
+                pass
+            elif same_epoch and current_hash is None:
+                # One-time bootstrap for rows created before proof hashes existed.
+                fence.owner_proof_hash = proof_hash
+                fence.installed_at = datetime.now(timezone.utc)
+            elif capability.ownership_epoch > fence.ownership_epoch:
+                fence.owner_id = capability.owner_id
+                fence.ownership_epoch = capability.ownership_epoch
+                fence.owner_proof_hash = proof_hash
+                fence.installed_at = datetime.now(timezone.utc)
+            else:
+                raise OwnershipFenceRejected(
+                    "fence installation must match the current capability or advance "
+                    "ownership_epoch monotonically"
+                )
+
+            session.execute(
+                pg_insert(RegionStateRecord)
+                .values(
+                    world_id=world_id,
+                    ownership_unit_id=ownership_unit_id,
+                    state_version=0,
+                    state=state,
+                )
+                .on_conflict_do_nothing(
+                    index_elements=[
+                        RegionStateRecord.world_id,
+                        RegionStateRecord.ownership_unit_id,
+                    ]
+                )
+            )
+            state_row = session.scalar(
+                select(RegionStateRecord).where(
+                    RegionStateRecord.world_id == world_id,
+                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
+                )
+            )
+            if state_row is None:
+                raise RuntimeError("Region state initialization produced no row")
+            snapshot = RegionStateSnapshot(
+                world_id=world_id,
+                ownership_unit_id=ownership_unit_id,
+                state_version=state_row.state_version,
+                state=_plain_json(state_row.state),
+            )
+        return snapshot
+
+    def load_region_state(
+        self, world_id: str, ownership_unit_id: str
+    ) -> RegionStateSnapshot:
+        """Read the latest committed Region snapshot for startup/recovery."""
+        _required_id("world_id", world_id)
+        _required_id("ownership_unit_id", ownership_unit_id)
+        with gameplay_session() as session:
+            row = session.get(RegionStateRecord, (world_id, ownership_unit_id))
+            if row is None:
+                raise KeyError(
+                    f"Region state is not initialized: {world_id}/{ownership_unit_id}"
+                )
+            return RegionStateSnapshot(
+                world_id=world_id,
+                ownership_unit_id=ownership_unit_id,
+                state_version=row.state_version,
+                state=_plain_json(row.state),
+            )
+
+    def commit_command(
+        self,
+        command: CommandEnvelope,
+        *,
+        source_id: str,
+        ownership_unit_id: str,
+        capability: OwnerCommitCapability,
+        expected_state_version: int,
+        state_patch: Mapping[str, Any],
+        result: Mapping[str, Any] | None = None,
+        events: Sequence[AuthoritativeEvent] = (),
+    ) -> AuthoritativeCommitResult:
+        """Atomically commit one executing command under the current DB Owner fence.
+
+        The command receipt must already exist in EXECUTING state. A completed
+        matching receipt is returned as a replay without reapplying state/events.
+        Fence installation and commits serialize on the same PostgreSQL row lock.
+        """
+        _required_id("source_id", source_id)
+        _required_id("ownership_unit_id", ownership_unit_id)
+        if command.world_id.strip() == "":
+            raise ValueError("command.world_id is required")
+        if (
+            isinstance(expected_state_version, bool)
+            or not isinstance(expected_state_version, int)
+            or expected_state_version < 0
+        ):
+            raise ValueError("expected_state_version must be a nonnegative integer")
+        if not isinstance(state_patch, Mapping):
+            raise TypeError("state_patch must be a mapping")
+        if result is not None and not isinstance(result, Mapping):
+            raise TypeError("command result must be a mapping or None")
+
+        patch = _plain_json(state_patch)
+        result_value = None if result is None else _plain_json(result)
+        event_values = tuple(events)
+        if any(not isinstance(event, AuthoritativeEvent) for event in event_values):
+            raise TypeError("events must contain AuthoritativeEvent values")
+        event_payloads = tuple(_plain_json(event.payload) for event in event_values)
+        proof_hash = _proof_digest(capability.proof)
+        fingerprint = command.fingerprint()
+        now = datetime.now(timezone.utc)
+        receipt_key = (command.world_id, source_id, command.command_id)
+
+        with gameplay_session() as session:
+            # This is the serialization point shared with install_fence(). An old
+            # Owner cannot pass a preflight check and then commit after handoff.
+            fence = session.scalar(
+                select(OwnershipFenceRecord)
+                .where(
+                    OwnershipFenceRecord.world_id == command.world_id,
+                    OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
+                )
+                .with_for_update()
+            )
+            if (
+                fence is None
+                or fence.owner_id != capability.owner_id
+                or fence.ownership_epoch != capability.ownership_epoch
+                or fence.owner_proof_hash is None
+                or not hmac.compare_digest(fence.owner_proof_hash, proof_hash)
+            ):
+                raise OwnershipFenceRejected(
+                    "Owner identity, proof, or ownership_epoch does not match "
+                    "the PostgreSQL fence"
+                )
+
+            state_row = session.scalar(
+                select(RegionStateRecord)
+                .where(
+                    RegionStateRecord.world_id == command.world_id,
+                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
+                )
+                .with_for_update()
+            )
+            if state_row is None:
+                raise KeyError("Region state is not initialized")
+            if state_row.state_version != expected_state_version:
+                raise RegionStateConflict(
+                    f"expected Region state_version {expected_state_version}, "
+                    f"found {state_row.state_version}"
+                )
+
+            receipt = session.scalar(
+                select(CommandReceiptRecord)
+                .where(
+                    CommandReceiptRecord.world_id == receipt_key[0],
+                    CommandReceiptRecord.source_id == receipt_key[1],
+                    CommandReceiptRecord.command_id == receipt_key[2],
+                )
+                .with_for_update()
+            )
+            if receipt is None:
+                raise CommandReceiptConflict(
+                    "command must have a durable receipt before authoritative execution"
+                )
+            if (
+                receipt.actor_id != command.actor_id
+                or receipt.command_type != command.command_type
+                or receipt.payload_version != command.protocol_version
+                or receipt.payload_digest != command.payload_digest
+                or receipt.semantic_fingerprint != fingerprint
+            ):
+                raise CommandReceiptConflict(
+                    "command identity was reused with different command semantics"
+                )
+            if receipt.status == CommandStatus.COMPLETED.value:
+                committed_version = receipt.committed_state_version
+                return AuthoritativeCommitResult(
+                    world_id=command.world_id,
+                    ownership_unit_id=ownership_unit_id,
+                    command_id=command.command_id,
+                    state_version=(
+                        state_row.state_version
+                        if committed_version is None else committed_version
+                    ),
+                    result=_plain_json(receipt.result) if receipt.result is not None else None,
+                    event_ids=(),
+                    replayed=True,
+                )
+            if receipt.status != CommandStatus.EXECUTING.value:
+                raise CommandReceiptConflict(
+                    f"receipt must be EXECUTING, found {receipt.status}"
+                )
+
+            next_version = state_row.state_version + 1
+            next_state = dict(state_row.state)
+            next_state.update(patch)
+            state_row.state = next_state
+            state_row.state_version = next_version
+            state_row.updated_at = now
+
+            receipt.status = CommandStatus.COMPLETED.value
+            receipt.result = result_value
+            receipt.error_code = None
+            receipt.completed_at = now
+            receipt.committed_state_version = next_version
+
+            event_ids: list[str] = []
+            for index, (event, payload) in enumerate(zip(event_values, event_payloads)):
+                event_id = _event_id(
+                    command.world_id, source_id, command.command_id, index
+                )
+                event_ids.append(event_id)
+                session.add(
+                    DomainEventRecordModel(
+                        event_id=event_id,
+                        world_id=command.world_id,
+                        ownership_unit_id=ownership_unit_id,
+                        aggregate_id=ownership_unit_id,
+                        aggregate_version=next_version,
+                        event_type=event.event_type,
+                        payload=payload,
+                        occurred_at=now,
+                    )
+                )
+                session.add(OutboxRecord(event_id=event_id, available_at=now))
+
+            session.flush()
+            committed = AuthoritativeCommitResult(
+                world_id=command.world_id,
+                ownership_unit_id=ownership_unit_id,
+                command_id=command.command_id,
+                state_version=next_version,
+                result=result_value,
+                event_ids=tuple(event_ids),
+            )
+        # gameplay_session exits (and PostgreSQL COMMIT succeeds) before success
+        # is returned to the Scheduler. A commit error propagates to the caller.
+        return committed

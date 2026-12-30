@@ -24,7 +24,7 @@ from typing import Any, Callable, Mapping
 
 from .contracts import CommandEnvelope
 from .system_registry import SystemRegistry
-from .resources import ResourceRegistry, SystemResourceAccess
+from .resources import ResourceRegistry, SystemResourceAccess, CommandResourceTransaction
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,7 +33,7 @@ class SimulationContext:
     timestamp: float
     delta_seconds: float
     mode: str
-    resources: Mapping[str, SystemResourceAccess] = field(default_factory=dict)
+    resources: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,6 +58,15 @@ class _System:
     order: int
     next_due: float | None = None
     last_update: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _CommandHandlerRegistration:
+    handler: Callable[[CommandEnvelope, SimulationContext], None]
+    cost: Callable[[CommandEnvelope], int]
+    owner_system_id: str
+    read_resources: tuple[str, ...]
+    write_resources: tuple[str, ...]
 
 
 @dataclass(slots=True)
@@ -127,6 +136,10 @@ class ServerSimulationScheduler:
         self._resource_registry = ResourceRegistry()
         self._active_system_id: str | None = None
         self._active_resource_token: object | None = None
+        self._active_command_owner: str | None = None
+        self._active_command_token: object | None = None
+        self._active_command_events: list[SimulationEvent] | None = None
+        self._command_handlers_validated = False
         self._handlers: dict[str, list[Callable[[SimulationEvent], None]]] = {}
         self._events: deque[SimulationEvent] = deque()
         self._execution_lock = Lock()
@@ -134,9 +147,7 @@ class ServerSimulationScheduler:
         self._execution_started = False
         self._pending_mode_lock = Lock()
         self._pending_mode: str | None = None
-        self._command_handlers: dict[
-            str, tuple[Callable[[CommandEnvelope, SimulationContext], None], Callable[[CommandEnvelope], int]]
-        ] = {}
+        self._command_handlers: dict[str, _CommandHandlerRegistration] = {}
         self._command_sources: dict[str, _CommandSourceQueue] = {}
         self._active_command_sources: deque[str] = deque()
         self._command_lock = Lock()
@@ -168,6 +179,16 @@ class ServerSimulationScheduler:
         if self._active_system_id != system_id or self._active_resource_token is not access_token:
             raise RuntimeError(
                 f"resource capability for {system_id} is not active in this callback"
+            )
+
+    def _assert_command_resource_context(self, owner_system_id: str, token: object) -> None:
+        self._assert_scheduler_context()
+        if (
+            self._active_command_owner != owner_system_id
+            or self._active_command_token is not token
+        ):
+            raise RuntimeError(
+                f"command resource capability for {owner_system_id} is not active"
             )
 
     def _assert_scheduler_context(self) -> None:
@@ -231,14 +252,36 @@ class ServerSimulationScheduler:
         command_type: str,
         handler: Callable[..., Any],
         *,
+        owner_system_id: str,
+        read_resources: tuple[str, ...] = (),
+        write_resources: tuple[str, ...] = (),
         cost: Callable[[CommandEnvelope], int],
     ) -> None:
         self._assert_configuration_open()
-        if not command_type or not callable(handler) or not callable(cost):
-            raise ValueError("command type, handler, and cost estimator are required")
+        if (
+            not command_type or not callable(handler) or not callable(cost)
+            or not isinstance(owner_system_id, str) or not owner_system_id.strip()
+        ):
+            raise ValueError("command type, handler, owner system, and cost estimator are required")
         if command_type in self._command_handlers:
             raise ValueError(f"duplicate command handler: {command_type}")
-        self._command_handlers[command_type] = (handler, cost)
+        normalized: dict[str, tuple[str, ...]] = {}
+        for name, values in (("read_resources", read_resources), ("write_resources", write_resources)):
+            if isinstance(values, str):
+                raise TypeError(f"{name} must be a sequence of resource IDs, not a string")
+            items = tuple(values)
+            if any(not isinstance(item, str) or not item.strip() for item in items):
+                raise ValueError(f"{name} contains an invalid resource ID")
+            if len(set(items)) != len(items):
+                raise ValueError(f"{name} contains duplicate resource IDs")
+            normalized[name] = items
+        if set(normalized["read_resources"]) & set(normalized["write_resources"]):
+            # Write access implies read access; avoid ambiguous duplicate declarations.
+            raise ValueError("resource IDs must not appear in both read_resources and write_resources")
+        self._command_handlers[command_type] = _CommandHandlerRegistration(
+            handler, cost, owner_system_id,
+            normalized["read_resources"], normalized["write_resources"],
+        )
 
     def unregister_command_handler(self, command_type: str) -> bool:
         self._assert_configuration_open()
@@ -311,13 +354,17 @@ class ServerSimulationScheduler:
         return unsubscribe
 
     def publish(self, topic: str, payload: Any) -> None:
-        """Publish a domain fact from an active scheduler transition only."""
+        """Stage command events until commit; other scheduler events enqueue directly."""
         self._assert_scheduler_context()
         if not topic:
             raise ValueError("event topic is required")
+        event = SimulationEvent(topic, payload)
+        if self._active_command_events is not None:
+            self._active_command_events.append(event)
+            return
         if len(self._events) >= self.event_queue_limit:
             raise OverflowError("simulation event queue is full")
-        self._events.append(SimulationEvent(topic, payload))
+        self._events.append(event)
 
     def request_mode(self, mode: str) -> None:
         """Request a mode change; suspension closes ingress immediately.
@@ -430,7 +477,8 @@ class ServerSimulationScheduler:
                     handler = None
                     cost_error = None
                 else:
-                    handler, cost_estimator = registration
+                    handler = registration.handler
+                    cost_estimator = registration.cost
                     try:
                         cost = cost_estimator(command)
                         if isinstance(cost, bool) or not isinstance(cost, int) or cost <= 0:
@@ -471,15 +519,42 @@ class ServerSimulationScheduler:
                     continue
                 # This status describes execution start, not a committed outcome.
                 self._record_command_result(command, source_id, "executing")
-                # TODO: enforce the Stage 2 cross-resource transaction boundary.
+                transaction: CommandResourceTransaction | None = None
+                staged_events: list[SimulationEvent] = []
+                token = object()
                 try:
-                    handler(command, context)
-                    # Transitional observation only; Stage 2 transaction commit is not wired yet.
-                    self._record_command_result(command, source_id, "handler_returned")
+                    assert registration is not None
+                    transaction = self._resource_registry.command_transaction(
+                        owner_system_id=registration.owner_system_id,
+                        read_resources=registration.read_resources,
+                        write_resources=registration.write_resources,
+                        assert_active=lambda owner=registration.owner_system_id, access_token=token:
+                            self._assert_command_resource_context(owner, access_token),
+                    )
+                    command_context = SimulationContext(
+                        context.world_id, context.timestamp, context.delta_seconds,
+                        context.mode,
+                        resources=MappingProxyType(transaction.access_map()),
+                    )
+                    self._active_command_owner = registration.owner_system_id
+                    self._active_command_token = token
+                    self._active_command_events = staged_events
+                    handler(command, command_context)
+                    if len(self._events) + len(staged_events) > self.event_queue_limit:
+                        raise OverflowError("simulation event queue is full at command commit")
+                    transaction.commit()
+                    self._events.extend(staged_events)
+                    self._record_command_result(command, source_id, "completed")
                 except Exception as exc:
+                    if transaction is not None:
+                        transaction.rollback()
                     self._record_command_result(
                         command, source_id, "failed", f"{type(exc).__name__}: {exc}"
                     )
+                finally:
+                    self._active_command_owner = None
+                    self._active_command_token = None
+                    self._active_command_events = None
 
             with self._command_lock:
                 current = self._command_sources.get(source_id)
@@ -519,6 +594,22 @@ class ServerSimulationScheduler:
                 # The stepping guard is active before lifecycle callbacks run.
                 ordered_systems = self._system_registry.ordered_systems()
                 self._resource_registry.seal(ordered_systems)
+                if not self._command_handlers_validated:
+                    registered_system_ids = {
+                        descriptor.system_id for descriptor in ordered_systems
+                    }
+                    for command_type, registration in self._command_handlers.items():
+                        if registration.owner_system_id not in registered_system_ids:
+                            raise RuntimeError(
+                                f"command handler {command_type} references unknown owner system "
+                                f"{registration.owner_system_id}"
+                            )
+                        self._resource_registry.validate_command_access(
+                            registration.owner_system_id,
+                            registration.read_resources,
+                            registration.write_resources,
+                        )
+                    self._command_handlers_validated = True
                 self._system_registry.start()
                 # Deliver only events that were already queued at tick start.
                 # TODO: isolate subscriber failures and define event identity/order guarantees.

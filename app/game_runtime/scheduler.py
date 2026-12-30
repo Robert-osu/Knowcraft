@@ -2,14 +2,14 @@
 
 ROLE: own tick execution, command fairness, event delivery, system ordering, and
 capability-scoped in-memory resource mutation.
-FLOW: apply control requests -> deliver prior events -> execute a bounded DRR
-command batch -> update due systems in dependency order.
-TODO: command handlers currently receive no resource capabilities; audit and
-replace closure-based mutations with declared transaction-scoped resource access
-before claiming all-or-nothing execution. Then connect CommandIdentity to receipts.
+FLOW: validate handler scopes -> stage command resource/event changes -> commit
+them together -> update due systems in dependency order.
+TODO: closure-captured mutable state and external side effects remain outside
+the transaction and are forbidden by the handler contract. Add durable receipts
+only after the in-memory transaction boundary is stable.
 Distributed commit fencing remains a later authority-layer responsibility.
 LEVELS: L1 fairness and bounded execution → L2 per-Region scheduling and command execution. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — define handler resource ownership/capabilities, then integrate cross-resource transactions and receipts.
+NEXT: Stage 2 — connect CommandIdentity to receipt-backed deduplication.
 """
 
 from __future__ import annotations
@@ -524,6 +524,9 @@ class ServerSimulationScheduler:
                 token = object()
                 try:
                     assert registration is not None
+                    self._active_command_owner = registration.owner_system_id
+                    self._active_command_token = token
+                    self._active_command_events = staged_events
                     transaction = self._resource_registry.command_transaction(
                         owner_system_id=registration.owner_system_id,
                         read_resources=registration.read_resources,
@@ -536,9 +539,6 @@ class ServerSimulationScheduler:
                         context.mode,
                         resources=MappingProxyType(transaction.access_map()),
                     )
-                    self._active_command_owner = registration.owner_system_id
-                    self._active_command_token = token
-                    self._active_command_events = staged_events
                     handler(command, command_context)
                     if len(self._events) + len(staged_events) > self.event_queue_limit:
                         raise OverflowError("simulation event queue is full at command commit")

@@ -143,7 +143,7 @@ Event identity is an opaque unique `event_id`. Ordering is guaranteed only withi
 - Subscriber registration belongs to runtime setup/control plane, not arbitrary concurrent mutation during a tick.
 - Subscribers execute in scheduler-controlled context. Subscriber failure policy (continue, retry, quarantine, stop) remains open and must be specified before critical consumers are migrated.
 - An event consumer that wants a new domain action schedules a command for a later command phase; it does not invoke another command handler directly.
-- In-process delivery guarantees are not yet crash-durable. Durable Outbox/Inbox and cross-process deduplication are later persistence work (Stage 5), after the Stage 2 transaction contract is implemented.
+- In-process delivery guarantees are not yet crash-durable. Durable Outbox/Inbox and cross-process deduplication are later persistence work (Stage 5), after the Stage 2 transaction contract is reviewed and stable.
 
 ## 9. System interaction contract
 
@@ -203,7 +203,7 @@ Existing `app/game_runtime/scheduler.py`:
 - issues transaction-scoped resource capabilities; command resource updates and published events are staged until handler success;
 - reports `completed` only after in-memory resource commit and event enqueue;
 - has source-specific FIFO queues and a preliminary DRR-like dispatcher;
-- has command handlers and bounded in-memory result history; `queued` and `executing` are exposed, while `handler_returned` is deliberately not treated as transactionally `completed`;
+- has command handlers and bounded in-memory result history; `queued`, `executing`, `completed`, `rejected`, and `failed` are recorded. `completed` now follows the in-memory resource/event commit, but durable receipts and `received` tracking are not implemented;
 - currently defines `SimulationEvent(topic, payload)` only, without event identity, schema version, causation, or ordering metadata;
 - restricts `publish()` to the active scheduler execution context and bounds the in-memory event queue; external producers must submit commands;
 - applies external activity-mode requests at the next scheduler tick boundary;

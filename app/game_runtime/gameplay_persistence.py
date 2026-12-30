@@ -15,6 +15,7 @@ from typing import Any, Mapping, Protocol, Sequence
 
 @dataclass(frozen=True, slots=True)
 class CommandReceipt:
+    # TODO: define uniqueness scope, trusted source identity, payload hash, and status enum.
     world_id: str
     command_id: str
     source_id: str
@@ -30,6 +31,7 @@ class CommandReceipt:
 
 @dataclass(frozen=True, slots=True)
 class TaskAssignmentRecord:
+    # TODO: define Region/ownership scope, assignee identity, transitions, and version rules.
     assignment_id: str
     world_id: str
     base_id: str
@@ -48,6 +50,7 @@ class TaskAssignmentRecord:
 
 @dataclass(frozen=True, slots=True)
 class DomainEventRecord:
+    # TODO: define ordering guarantees, deduplication scope, and event schema evolution.
     event_id: str
     world_id: str
     ownership_unit_id: str
@@ -60,6 +63,7 @@ class DomainEventRecord:
 
 @dataclass(frozen=True, slots=True)
 class RuntimeCheckpoint:
+    # TODO: define compatibility, size limits, and exact-vs-resumable contents.
     world_id: str
     ownership_unit_id: str
     schema_version: int

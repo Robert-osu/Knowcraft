@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from threading import Event, Lock, Thread, current_thread
-from typing import Any, Mapping
+from typing import Iterable, Mapping
 
 from .contracts import CommandEnvelope
 from .control_plane import ChunkCoordinate, RegionDefinition, WorldControlPlane
@@ -59,7 +59,7 @@ class ServerMultiRegionRuntime:
         return self._control_plane
 
     def register_region(
-        self, region_id: str, chunks: Any
+        self, region_id: str, chunks: Iterable[ChunkCoordinate]
     ) -> ServerSimulationScheduler:
         """Register a locally hosted Region before startup."""
         with self._lock:

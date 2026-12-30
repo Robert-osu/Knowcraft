@@ -120,14 +120,14 @@ Tasks:
 **L3 modules:** `contracts.py`, `scheduler.py`, `gameplay_persistence.py`.
 
 Tasks:
-1. Define immutable command payload semantics, including nested mappings/lists and accepted value types.
-2. Define command identity and deduplication scope: world, trusted source, command ID, and retention/expiry policy.
-3. Distinguish accepted, queued, executing, completed, and failed outcomes.
-4. Define handler atomicity: either handlers stage changes and commit, or use a transaction/undo boundary; an exception must not leave an undocumented partial mutation.
-5. Connect durable receipts only after the identity and transaction semantics are settled.
-6. Define event identity, ordering, immutability, and consumer deduplication.
+1. [x] Define detached immutable JSON payload semantics, recursive freezing, accepted value types, nesting limit, and canonical payload digest.
+2. [x] Fix command identity scope as `(world_id, trusted source_id, command_id)` and define semantic fingerprint conflict detection.
+3. [x] Define lifecycle statuses: `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`; queue admission is not completion.
+4. [x] Define all-or-nothing handler transaction semantics across state mutations and emitted events; external effects must occur after commit.
+5. [ ] Implement receipt-backed deduplication and connect durable receipts only after the transaction boundary is implemented.
+6. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
 
-**Completion evidence:** retrying a command cannot duplicate a critical outcome, and a failed handler has a defined all-or-nothing or explicitly compensating result.
+**Completion evidence:** not yet met. The command identity and transaction contracts are defined, but scheduler receipt deduplication and cross-resource atomic commit are still outstanding. A failed handler must not leave partial authoritative state, and retrying a command must not duplicate a critical outcome.
 
 ### Stage 3 — Make scheduler failure boundaries explicit
 

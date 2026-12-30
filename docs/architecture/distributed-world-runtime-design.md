@@ -280,7 +280,7 @@ This establishes a deliberate two-stage handoff between consensus authority and 
 
 **Technology and deployment selection:** PostgreSQL is selected as the transactional gameplay database from the initial single-server deployment. Patroni + etcd is the preferred candidate when multi-node PostgreSQL HA is introduced, but it is deferred and not yet approved as a production topology. The Control Plane consensus implementation (Raft or equivalent) and metadata store are also deferred until multi-server operation and are not yet selected. The existing SQLAlchemy local metadata adapter remains a local Control Plane scaffold; it is not distributed consensus or a multi-server fencing mechanism.
 
-**Next contract:** independently review section 10.3 against the selected database's transaction/HA guarantees and the trusted Owner capability boundary; then select providers and implement the protocol without weakening its invariants.
+**Next contract:** establish the trusted commit boundary and PostgreSQL transaction/fencing semantics for the single-server deployment first. Complete Gate B with a ready-made HA provider before enabling multi-node database failover. Validate the distributed handoff protocol against the consensus Control Plane when multi-server ownership is introduced.
 
 ## 10.3 Ownership handoff and database-side fencing protocol
 
@@ -369,7 +369,7 @@ Still open: exact ownership-unit granularity; database schema and SQL/transactio
 
 **Status: mandatory acceptance criteria; none is considered implemented merely because it is documented.**
 
-Stage 2A cannot pass architecture review or enter production implementation until all four gates below have a concrete design, provider-specific evidence, and an observable verification plan.
+For the initial single-server PostgreSQL commit boundary, Gates A, C, and D must have concrete designs, provider-specific evidence, and observable verification before authoritative commits are enabled. Gate B is a separate prerequisite for introducing multi-node PostgreSQL HA and automated promotion. All four gates must pass before the distributed HA/handoff architecture is treated as production-ready.
 
 #### Gate A — Trusted commit boundary
 

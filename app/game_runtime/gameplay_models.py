@@ -63,6 +63,9 @@ class OwnershipFenceRecord(GameplayBase):
     # SHA-256 of the high-entropy Owner proof; plaintext proof is never persisted.
     # Nullable only for one-time bootstrap of rows created before this field existed.
     owner_proof_hash: Mapped[str | None] = mapped_column(String(64))
+    coordinator_id: Mapped[str | None] = mapped_column(String(120))
+    coordinator_epoch: Mapped[int | None] = mapped_column(BigInteger)
+    coordinator_proof_hash: Mapped[str | None] = mapped_column(String(64))
     installed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )

@@ -128,7 +128,7 @@ Tasks:
 1. [ ] Define the ownership-transfer state machine and its durable states.
 2. [ ] Identify linearization points for Control Plane grant, database fencing installation, old-Owner rejection, and new-Owner activation.
 3. [ ] Specify crash, retry, timeout, and network-partition behavior for old Owner, new Owner, Control Plane, and gameplay database.
-4. [ ] Prove that no execution path allows overlapping commits by old and new Owners, including delayed requests and recovered processes.
+4. [ ] Prove that no execution path allows overlapping commits by old and new Owners, including delayed requests, recovered processes, and transactions racing with fence installation; define the database serialization primitive for commits versus epoch changes.
 5. [ ] Only after the protocol is reviewed, choose the concrete Control Plane and gameplay database providers and implement the fencing adapter.
 
 **Gate:** the protocol has an explicit safe outcome for every failure point. Lease expiry/election by itself must never make a new Owner database-write-authorized.

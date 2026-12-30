@@ -1,7 +1,7 @@
 # Knowcraft Server Runtime — Tick and System Interaction Model
 
 Status: **Stage 2 decision baseline**
-Scope: one continuously running authoritative world, one scheduler, one server process.
+Scope: one continuous persistent world with independent Region schedulers and explicit ownership-unit authority boundaries. No global simulation tick or single server process is required.
 
 This document defines the proposed execution contract for one simulation tick and the allowed interaction between systems. It is an architectural contract for the next implementation stage, not a claim that the current scaffold already enforces it.
 
@@ -16,6 +16,10 @@ This document defines the proposed execution contract for one simulation tick an
 7. Systems execute in a declared dependency order, with a stable tie-break order. Registration timing must not silently change gameplay order.
 8. Critical state transitions are not reported as successful or replicated as committed until their required durable transaction succeeds. Checkpointed movement/presentation progress may follow the separate checkpoint policy.
 9. Rendering and client activity are outside the server simulation tick. Replication consumes read-only committed projections; it cannot mutate world state.
+
+## Authority boundary
+
+Each Region advances independently. A System owns its declared domain resources inside the Scheduler, but does not thereby acquire Owner authority. Authoritative commits require the current Owner and ownership epoch at the commit boundary; Coordinator authority and its epoch govern assignments separately. Local in-memory commits do not replace durable fencing or the durable barrier for critical outcomes.
 
 ## 2. Tick phases
 

@@ -1,5 +1,6 @@
-// TODO(audit 2026-12-21): Согласовать сквозной контракт речевого акта и реализации:
-// не переносить диагностику в реплику; расширять GF/RGL-реализацию вместо длинных шаблонов.
+// INVARIANT: The response contract carries communicative intent into realization.
+// Diagnostics remain machine-readable and never become reply text; unsupported
+// content must be handled by explicit GF/RGL coverage, not growing fixed templates.
 
 (() => {
   "use strict";

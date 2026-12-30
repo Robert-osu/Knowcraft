@@ -121,9 +121,9 @@ Mode and listener collections are mutated without an internal lock. Listener cal
 
 **Where:** `scheduler.py:SimulationEvent`, `gameplay_persistence.py`.
 
-Event payloads are mutable and have no event ID or sequence. Gameplay records use free-form status strings; assignment ownership/Region scope, event ordering, checkpoint compatibility, and idempotency semantics are not yet fully specified.
+The Scheduler's in-memory `SimulationEvent` is a transient dispatch object: its payload is not detached/frozen and it has no durable event identity or sequence. Separately, `DomainEventRecord` already declares `event_id` and `aggregate_version`, but the complete per-ownership-unit ordering and consumer deduplication contract is not yet enforced. Assignment status remains free-form, and assignment ownership/Region scope plus checkpoint compatibility still need decisions.
 
-**TODO:** settle these meanings before creating ORM tables or delivery workers. Keep the current Protocol-only layer as contracts, not as a promise that recovery is implemented.
+**TODO:** distinguish transient notifications from durable domain events; finalize ordering, immutability, deduplication, assignment transitions, and checkpoint semantics before creating ORM tables or delivery workers. The Protocol-only layer remains contracts, not an implemented recovery system.
 
 ### P2 — Control Plane persistence is local metadata durability only
 

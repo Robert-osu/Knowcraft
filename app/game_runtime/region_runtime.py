@@ -53,6 +53,7 @@ class ServerMultiRegionRuntime:
     """Hosts independent Region schedulers and restores durable local placement."""
     def __init__(
         self, world_id: str, *, local_server_id: str = "local",
+        coordinator_server_id: str | None = None,
         scheduler_options: Mapping[str, Any] | None = None,
         repository: ControlPlaneRepository | None = None,
         postgres_committer: PostgresAuthoritativeCommitter | None = None,

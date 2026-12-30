@@ -102,6 +102,13 @@ class ControlPlaneCommitCapability:
             or self.lease_expires_at.utcoffset() is None
         ):
             raise ValueError("lease_expires_at must be timezone-aware")
+        grant_metadata = (
+            self.grant_id, self.control_plane_revision, self.lease_expires_at
+        )
+        if any(value is not None for value in grant_metadata) and not all(
+            value is not None for value in grant_metadata
+        ):
+            raise ValueError("grant_id, Control Plane revision, and lease expiry must be supplied together")
         if not isinstance(self.coordinator_id, str) or not self.coordinator_id.strip():
             raise ValueError("coordinator_id is required")
         if (

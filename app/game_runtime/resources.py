@@ -1,17 +1,17 @@
 """Capability-scoped access to Scheduler-owned in-memory state.
 
-L1 — Authoritative state has a single declared writer within the Region runtime.
-L2 — ResourceRegistry owns values and issues scoped system/command capabilities.
-L3 — SystemResourceAccess protects callback-scoped access; command transactions
-stage declared replacements and publish them together after successful handling.
-L4 — This is an in-memory, single-Scheduler transaction boundary. It does not
-provide durable commit, cross-server atomicity, or distributed fencing.
-L5 — Durable state classes and persistence adapters belong to later persistence
-work; remote Worker results must return to the Owner for validation and commit.
-
-BOUNDARY: all authoritative handler writes must use the supplied capabilities.
-Captured mutable references and external side effects cannot be rolled back by
-this registry and remain forbidden by the command-handler contract.
+ROLE: own Region-local resource values and enforce declared system/command access.
+FLOW: register each resource with one owning system -> issue scoped capabilities ->
+stage command replacements in a transaction -> publish declared writes together
+only after successful handler completion.
+LEVELS: L1 single-writer authoritative state -> L2 system/resource access and
+in-process mutation boundary -> L3 resource registry.
+NEXT: Stage 5 — classify domain state as exact-durable, checkpointed, or ephemeral
+before introducing concrete persistence providers.
+TODO: this is an in-memory Scheduler-local boundary, not durable or distributed
+atomicity. Captured mutable references and external side effects remain outside
+rollback and are forbidden in command handlers. Remote Worker results return to
+the authoritative Owner for validation and commit.
 """
 
 from __future__ import annotations

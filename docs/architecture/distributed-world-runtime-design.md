@@ -495,9 +495,17 @@ Database roles are separated:
 - **Owner, Coordinator, Worker, client, and ordinary application roles:** no direct authoritative-table writes and no fence-row writes.
 - **Administrative break-glass role:** separate from runtime identities, tightly controlled, time-bounded where possible, and fully audited.
 
-Preferred database shape is a restricted stored-procedure/commit API that owns the transaction and checks the installed fence. The Gateway validates the Control Plane signature and authenticated workload identity; the database independently enforces the installed Owner/epoch. The database must not trust arbitrary values merely because they arrived over a connection from an application server. If the selected provider cannot enforce the required procedure/privilege boundary, the design must document the equivalent trusted mechanism and its bypass analysis before provider approval.
+Preferred database shape is a restricted stored-procedure/commit API that owns the transaction and checks the installed fence. The initial design had the Gateway validate the Control Plane signature and pass derived Owner/epoch claims to the database. Independent review identifies that as insufficient against a compromised Gateway: the Gateway could fabricate the current Owner/epoch values and invoke an otherwise permitted procedure.
 
-The Gateway must not have permission to alter the ownership-fence record. Fence installation is a separate, narrowly scoped path. The Gateway's database credential is never distributed to Owner processes or Workers.
+**Required hardening:** the database commit interface must receive and independently verify the opaque Control Plane-signed capability, rather than trusting raw Owner/epoch claims supplied by the Gateway. It must derive the authoritative scope and epoch from the verified capability, then compare those values with the installed fence inside the serialized transaction. The Gateway may pre-validate the capability for early rejection, but that check is not the database trust anchor.
+
+The capability must also be bound to a workload key. Each commit request should carry a proof-of-possession signature from the Owner workload over a canonical digest of the capability ID, command identity/fingerprint, ownership scope, and exact mutation request. The database-side commit boundary (or a separately reviewed trusted verifier that is inside the commit transaction's trusted path) must validate this proof against the key bound by the signed capability. This prevents a compromised Gateway from silently changing the mutation or impersonating an Owner merely by supplying its identity. A compromised Owner with access to its own signing key remains a trusted-domain-code threat; domain invariants and operation-specific authorization must still be enforced.
+
+The exact cryptographic verifier mechanism is provider-dependent and remains open: native database verification, a narrowly scoped trusted extension, or an equivalent commit adapter may be considered. A Gateway-only signature check followed by caller-supplied claims is not an acceptable equivalent. If the selected database cannot validate the capability and request proof at the atomic commit boundary, the residual Gateway trust must be explicitly accepted as a documented security limitation rather than described as independently enforced DB authority.
+
+The database commit interface must accept typed operation intents, not arbitrary SQL or unrestricted mutation expressions. Stored procedures must use fixed, schema-qualified objects, avoid unsafe dynamic SQL, have a non-login owner, revoke default/public execution, and expose only the minimum required EXECUTE grants. Gateway credentials must not permit direct table DML, schema changes, fence installation, or access to privileged migration/admin paths. The Gateway must not have permission to alter the ownership-fence record. Fence installation is a separate, narrowly scoped path. The Gateway's database credential is never distributed to Owner processes or Workers.
+
+Database-side capability verification introduces its own key lifecycle: verifier keys are distributed from the trusted Control Plane through an authenticated, versioned channel; unknown/revoked keys fail closed; rotation and emergency revocation have a bounded propagation guarantee; and verifier key caches must not silently outlive revocation policy. If expiry is checked by the database, its clock-skew policy must be explicit; expiry remains exposure control, never fencing.
 
 #### 10.5.4 Authoritative commit sequence
 
@@ -526,14 +534,34 @@ The database interface should accept typed mutation intents, not arbitrary SQL. 
 | Gateway reads stale Control Plane cache | Cache cannot issue authority. Capability issuance requires linearizable ACTIVE; DB fencing remains final protection. |
 | Owner credential is stolen | Revoke/quarantine workload identity, stop issuance, and perform a forward ownership handoff to a higher epoch where needed; old epoch is rejected by DB after installation. |
 | Control Plane signing key is compromised | Stop issuance, revoke the key, rotate trust material, audit issued capabilities, and advance affected ownership epochs before resuming where exposure cannot be bounded. |
-| Commit Gateway is compromised | Treat as TCB compromise: isolate it, revoke its workload/DB credentials, rotate trust material, audit commits, and reconcile authoritative state. DB fencing still blocks stale epochs but does not make a fully compromised active Gateway trustworthy. |
+| Commit Gateway is compromised | With Gateway-only capability verification, the Gateway can fabricate current Owner/epoch claims and invoke permitted commit procedures; this is a P0 bypass. The required hardened path makes the database verify the signed capability and Owner proof-of-possession over the exact mutation. A Gateway compromise can then deny service or replay an unchanged signed request, but cannot forge a new Owner grant or alter the signed mutation. Isolate the Gateway and rotate credentials regardless. |
 | Direct SQL or alternate service attempts table writes | Database grants deny them; only the restricted commit interface is available to the Gateway. |
 | Gateway/database response is lost after commit | Resolve by durable command identity and receipt; never assume failure and replay with a new ID. |
 | Fence installation or DB primary state is uncertain | Fail closed; do not grant or restore write authority based only on lease expiry or a local cache. |
 
 The Gateway is a TCB component and therefore requires least privilege, private network exposure, authenticated service-to-service transport, controlled deployment, secret isolation, key/credential rotation, audit trails, bounded request sizes and rates, and explicit fail-closed behavior. Multiple Gateway instances may serve traffic only if they share the same verification and database enforcement rules; scaling the Gateway does not create additional Owner authority.
 
-#### 10.5.6 Review evidence still required
+#### 10.5.6 Independent audit findings and required corrections
+
+The first independent review found a P0 trust-boundary gap in the original Gateway-to-database contract:
+
+- The Gateway validated the Control Plane signature but sent the resulting `owner_id` and `ownership_epoch` as ordinary claims to the database.
+- The database compared those claims with its installed fence, but did not independently establish that the claims came from a valid Control Plane capability.
+- Therefore, a compromised Gateway could submit the currently installed Owner/epoch and call its permitted commit interface. Fencing would reject stale epochs but would not authenticate the caller's grant against a malicious Gateway.
+
+This is not a contradiction of the statement that the Gateway is in the TCB; it is a precise statement of the consequence: under the original design, a compromised Gateway could exercise broad write authority through the commit API. The original wording must not imply that DB-side fencing independently protects against a malicious Gateway.
+
+**P0 correction:** the database-side atomic commit boundary must verify the signed capability itself (or use an independently trusted verifier in the same atomic trust path), derive scope/Owner/epoch from that verified token, and compare the verified epoch with the installed fence. Raw claims from the Gateway are not an authority source.
+
+**P0 hardening:** bind the capability to a workload public key and require a per-request proof-of-possession signature over the exact canonical mutation and command identity. The database commit boundary verifies this proof against the key in the signed capability. This prevents a compromised Gateway from forging a new Owner request or modifying a signed mutation. It does not protect against compromise of the Owner process and its signing key, nor does it replace domain-invariant validation.
+
+**P1 database interface hardening:** Gateway DB credentials receive only EXECUTE on a narrow typed commit interface; no direct DML, schema, fence-installation, migration, or administrative permissions. Procedures must avoid unsafe dynamic SQL, use fixed schema-qualified objects, and have carefully restricted ownership and grants. A procedure that trusts Gateway-supplied Owner/epoch parameters does not satisfy this requirement.
+
+**Residual risks:** Gateway outage remains an availability risk, not a reason to bypass it. A compromised Gateway can still deny service, observe requests it handles, or replay an unchanged signed request; durable command identity/fingerprint deduplication must make replay safe. A compromised active Owner can sign invalid domain requests unless domain rules are independently enforced. A compromised Control Plane signing key can mint capabilities and requires key revocation plus forward ownership-epoch recovery.
+
+The capability verifier, proof-of-possession verification, key distribution/revocation, and transaction integration are provider-specific design questions. They must be demonstrated before Gate A passes. No concrete database provider or cryptographic algorithm is selected here.
+
+#### 10.5.7 Review evidence still required
 
 Before Gate A can pass, independent review must produce:
 
@@ -542,7 +570,9 @@ Before Gate A can pass, independent review must produce:
 - a bypass analysis covering alternate DB endpoints, connection pools, migration credentials, administrative paths, and direct SQL;
 - a key lifecycle and incident procedure for key compromise, workload credential theft, and Gateway compromise;
 - a replay/idempotency argument tied to the durable command receipt transaction;
-- a provider-specific demonstration that the restricted commit interface owns the fence lock and atomic write boundary.
+- a provider-specific demonstration that the restricted commit interface owns the fence lock and atomic write boundary;
+- proof that the database-side trust path verifies the Control Plane capability and workload proof-of-possession, and does not accept Gateway-supplied identity/epoch claims as authority;
+- a procedure privilege review covering dynamic SQL, object ownership, schema qualification, default grants, migration credentials, and direct-table bypass.
 
 This section is a design baseline, not evidence that authentication, capabilities, the Gateway, database procedures, fencing, or production security have been implemented.
 

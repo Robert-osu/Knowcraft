@@ -65,18 +65,20 @@ Subsystem contracts are implemented across modules; a module can participate in 
 
 | Module | L1 area → L2 subsystem | Current role | Next work |
 |---|---|---|---|
-| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Local multi-Region host and routing; local readiness and epoch admission gates | Integrate full lifecycle supervision, recovery and distributed fencing |
-| `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states and transition protocol only | Integrate an enforcing controller into Region host and scheduler admission |
-| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command and system execution; in-memory scoped handler transactions | Review transaction boundary against domain handlers; add receipt-backed deduplication |
-| `contracts.py` | Message boundaries → command protocol | Immutable command envelope and identity/fingerprint primitives | Integrate identity/fingerprint with scheduler receipts; define event envelope implementation |
-| `control_plane.py` | Single-writer authority → directory/placement | Local Region directory and epoch metadata | Preserve explicit epoch checks; later replace local checks with distributed authority/fencing |
-| `persistence.py` | Durable metadata → directory persistence | Revisioned local placement snapshot adapter | Define migrations and replace SQLite/local assumptions before multi-server authority |
-| `gameplay_persistence.py` | Recovery guarantees → gameplay durability | Repository and recovery-plan contracts | Decide record semantics and transaction/idempotency guarantees before providers |
-| `system_registry.py` | Deterministic execution → system lifecycle | Dependency graph and system lifecycle | Add failure policy and execution budgets after scheduler error boundaries are defined |
-| `resources.py` | Single-writer state → in-process resources | Capability-scoped scheduler-owned values | Measure copy cost and define durable-vs-ephemeral resource policy |
-| `activity.py` | Runtime operations → activity policy | Activity modes and listeners | Add synchronization and listener exception isolation before concurrent use |
-| `runtime.py` | Runtime hosting → legacy host | Older single-Scheduler host | Keep compatibility; retire only after imports and callers are migrated |
-| `__init__.py` | Public API → package boundary | Exports runtime building blocks | Keep exports aligned with canonical host; do not start runtime on import |
+| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Canonical local multi-Region host; owns Region schedulers, readiness, and local epoch-gated ingress | Stage 4: integrate lifecycle supervision, recovery, and application lifespan |
+| `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states, guarded transition vocabulary, and controller Protocol; no enforcing implementation | Stage 4: implement atomic generation-aware transitions and integrate admission/drain/recovery |
+| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command/system execution, local DRR, and in-memory declared-resource/event transaction | Stage 2: review handlers against transaction boundary and add receipt-backed deduplication; Stage 3 failure policies follow |
+| `contracts.py` | Message boundaries → command protocol | Validated immutable JSON command envelope, canonical payload digest, identity, and semantic fingerprint | Stage 2: connect identity/fingerprint to durable receipts and complete lifecycle status retrieval |
+| `control_plane.py` | Single-writer authority → directory/placement | Local chunk/Region directory and Owner/Coordinator epoch metadata | Stage 6: replace local checks with distributed authority and commit/assignment fencing |
+| `persistence.py` | Durable metadata → directory persistence | Revisioned local placement snapshot adapter; not gameplay persistence or consensus | Stage 6: select distributed metadata authority and migration strategy |
+| `gameplay_persistence.py` | Recovery guarantees → gameplay durability | Receipt, assignment, event, checkpoint, and recovery-plan contracts only | Stage 2: finalize receipt semantics; Stage 5: implement providers and recovery execution |
+| `system_registry.py` | Deterministic execution → system lifecycle | Validates dependency graph and owns process-local system lifecycle; Scheduler executes serially | Stage 3: define failure isolation and execution-budget policy |
+| `resources.py` | Single-writer state → in-process resources | Capability-scoped resource access and Scheduler-local staged command writes | Stage 5: classify state as exact-durable, checkpointed, or ephemeral |
+| `activity.py` | Runtime operations → activity policy | Publishes explicit activity mode requests; not capacity management or a world clock | Stage 3: define synchronization and listener exception isolation |
+| `runtime.py` | Runtime hosting → legacy host | Compatibility single-Scheduler host; not the canonical multi-Region host | Stage 4: retire only after imports and callers migrate |
+| `__init__.py` | Public API → package boundary | Side-effect-free exports of runtime building blocks and contracts | Stage 4: keep exports aligned with canonical host; never start runtime on import |
+
+Subsystem contracts span modules, but each module's write authority and lifecycle ownership remain explicit. In particular, system resource ownership is not Region Owner authority; Region ownership is not compute placement; Owner and Coordinator epochs protect different boundaries.
 
 ## 5. L4/L5 — Ordered implementation sequence
 
@@ -90,7 +92,7 @@ Only the first unfinished gate is the active implementation target. Later work m
 - [x] Define Region lifecycle vocabulary and transition contract.
 - [x] Define gameplay persistence/recovery interfaces without prematurely selecting providers.
 - [x] Add static scaffold audit and source-level ROLE/FLOW/TODO comments.
-- [ ] Keep this roadmap synchronized when an accepted architecture decision changes.
+- [x] Keep this roadmap synchronized when an accepted architecture decision changes.
 
 **Gate:** proposed implementation work can be mapped to an L1 guarantee, an L2 subsystem, and an owning module.
 

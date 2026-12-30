@@ -178,6 +178,7 @@ class ServerSimulationScheduler:
         self._suspended_command_rejections = 0
         self._pending_command_count = 0
         self._durable_command_keys: set[tuple[str, str]] = set()
+        self._durable_command_fingerprints: dict[tuple[str, str], str] = {}
         self._command_results: deque[CommandResult] = deque(maxlen=200)
         self._last_tick: float | None = None
         self._running = False
@@ -302,7 +303,9 @@ class ServerSimulationScheduler:
                     )
                 source.commands.append(command)
                 self._pending_command_count += 1
-                self._durable_command_keys.add((source_id, command.command_id))
+                key = (source_id, command.command_id)
+                self._durable_command_keys.add(key)
+                self._durable_command_fingerprints[key] = command.fingerprint()
         self._postgres_committer = committer
         self._receipt_repository = receipt_repository
         self._ownership_unit_id = ownership_unit_id
@@ -454,6 +457,10 @@ class ServerSimulationScheduler:
                         return False
                     key = (source_id, command.command_id)
                     if key in self._durable_command_keys:
+                        if self._durable_command_fingerprints.get(key) != command.fingerprint():
+                            raise RuntimeError(
+                                "durable command identity was reused with different semantics"
+                            )
                         return True
                     source = self._command_sources.get(source_id)
                     if (
@@ -521,6 +528,9 @@ class ServerSimulationScheduler:
                     source.commands.append(command)
                     self._pending_command_count += 1
                     self._durable_command_keys.add((source_id, command.command_id))
+                    self._durable_command_fingerprints[
+                        (source_id, command.command_id)
+                    ] = command.fingerprint()
                     self._command_results.append(
                         CommandResult(command.command_id, source_id, "queued")
                     )
@@ -640,7 +650,9 @@ class ServerSimulationScheduler:
                 CommandResult(command.command_id, source_id, status, error, replayed)
             )
             if status in ("completed", "rejected", "failed"):
-                self._durable_command_keys.discard((source_id, command.command_id))
+                key = (source_id, command.command_id)
+                self._durable_command_keys.discard(key)
+                self._durable_command_fingerprints.pop(key, None)
 
     def _reject_durable_command(
         self, command: CommandEnvelope, source_id: str, error: str

@@ -10,7 +10,8 @@ multi-server scale-out path -> L2 runtime hosting, lifecycle, and command ingres
 -> L3 canonical local multi-Region host.
 NEXT: replace the capability-provider seam with the consensus-backed
 Control Plane client and integrate application lifespan ownership.
-TODO: PostgreSQL bootstrap/command commits are opt-in. The capability provider
+TODO: PostgreSQL bootstrap, durable command ingress, and autonomous-system commits
+are opt-in. The capability provider
 must return proofs from a trusted linearizable Control Plane; the local
 WorldControlPlane is not that service. Local readiness still does not provide
 authenticated network ingress or remote Worker assignment.

@@ -203,15 +203,15 @@ The previously accepted hybrid recovery model remains:
 
 PostgreSQL remains the current persistence candidate. Critical state transition, event journal, command receipt, and outbox record must be committed atomically where the operation crosses a durable boundary. At-least-once delivery plus idempotent consumers is preferred over assuming exactly-once transport.
 
-The database is not a simulation authority; ownership epochs and scheduler execution determine who may commit.
+The gameplay database is not the simulation or ownership authority: the consensus-backed Control Plane grants Owner authority, and the Owner executes authoritative simulation decisions. The database is nevertheless the final commit gate: it independently enforces the installed Owner identity and fencing epoch on every authoritative write.
 
 ### 10.1 Durable gameplay contracts (architecture scaffold)
 
 The current stage defines only persistence and recovery boundaries in
 `app/game_runtime/gameplay_persistence.py`:
 
-- `CommandReceiptRepository`: lookup and record the terminal outcome of a
-  command using a stable command identity and trusted source identity.
+- `CommandReceiptRepository`: retrieve, atomically claim, and compare-and-set
+  command lifecycle receipts using the composite identity and trusted source identity.
 - `TaskAssignmentRepository`: retrieve and version task assignments, including
   the bot, base, target, route, status, and result.
 - `EventJournalRepository`: append and read ordered domain-event records.
@@ -222,7 +222,10 @@ The current stage defines only persistence and recovery boundaries in
 
 These are Python data contracts and Protocol interfaces only. There are no
 ORM models, concrete repositories, command-handler integration, transaction
-management, outbox/inbox delivery, or automatic recovery implementation.
+management, outbox/inbox delivery, or automatic recovery implementation. The
+accepted transaction and authority boundaries are specified in section 10.2;
+the database provider, concrete transaction adapter, and detailed recovery
+policies remain open.
 
 Responsibility boundaries:
 
@@ -238,9 +241,10 @@ Responsibility boundaries:
 
 The contracts carry schema/state versions and ownership-unit identity so that
 future storage providers and remote workers can be introduced without changing
-the Scheduler's command-processing contract. Transaction boundaries, command
-idempotency policy, event ordering guarantees, retention, checkpoint cadence,
-and recovery admission policy remain explicitly undecided.
+the Scheduler's command-processing contract. Section 10.2 fixes the required
+atomic gameplay commit boundary and command receipt identity/lifecycle semantics.
+Concrete storage implementation, event retention, checkpoint cadence, detailed
+recovery admission policy, and operational retry limits remain undecided.
 
 The browser game still owns bot execution and Headquarters task coordination.
 No client-side gameplay path is connected to these server contracts.

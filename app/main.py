@@ -90,6 +90,15 @@ def _build_gameplay_runtime():
             os.getenv("KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL", "5")
         ),
     )
+    for placement in runtime.control_plane.placements():
+        if (
+            placement.owner_server_id == server_id
+            and placement.coordinator_server_id != coordinator_id
+        ):
+            raise RuntimeError(
+                f"Persisted Region {placement.region_id!r} uses Coordinator "
+                f"{placement.coordinator_server_id!r}, not configured {coordinator_id!r}"
+            )
 
     regions_json = os.getenv("KNOWCRAFT_REGIONS_JSON", "").strip()
     if regions_json:

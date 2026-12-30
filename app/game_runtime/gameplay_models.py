@@ -1,8 +1,9 @@
 """PostgreSQL schema models for durable authoritative gameplay records.
 
-These models describe the persistence schema only. They do not authorize writes.
-Before authoritative gameplay writes are enabled, implement one explicit
-PostgreSQL transaction with these invariants:
+These models describe the persistence schema only and do not authorize writes.
+The concrete write boundary is PostgresAuthoritativeCommitter in
+postgres_authoritative_commit.py. All authoritative command writes must go through
+that adapter; do not write these tables independently. Its transaction enforces:
 
 1. Lock gameplay_ownership_fences for (world_id, ownership_unit_id) using
    SELECT ... FOR UPDATE; validate owner_id, ownership_epoch, and the trusted

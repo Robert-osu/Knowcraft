@@ -18,6 +18,7 @@ still does not provide authenticated network ingress or remote Worker assignment
 
 from __future__ import annotations
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from threading import Event, Lock, Thread, current_thread
 from typing import Any, Callable, Iterable, Mapping
 from .contracts import CommandEnvelope
@@ -373,9 +374,7 @@ class ServerMultiRegionRuntime:
             if grant is None:
                 entry.stop.set()
                 return
-            remaining = (grant.lease_expires_at - __import__("datetime").datetime.now(
-                __import__("datetime").timezone.utc
-            )).total_seconds()
+            remaining = (grant.lease_expires_at - datetime.now(timezone.utc)).total_seconds()
             if remaining <= 0:
                 with self._lock:
                     entry.error = "ownership lease expired before renewal"

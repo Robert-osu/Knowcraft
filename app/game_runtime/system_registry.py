@@ -1,4 +1,11 @@
-"""Validated, immutable registry for scheduler-owned simulation systems."""
+"""Registry and lifecycle for Scheduler-owned simulation systems.
+
+ROLE: validate declarations and compute deterministic initialization/update order.
+FLOW: register dependencies -> seal graphs -> initialize in dependency order
+-> mark running -> shut down initialized systems in reverse order.
+TODO: define hot-reload, per-system execution budgets, and recovery after a
+system failure; current lifecycle state is process-local to one Scheduler.
+"""
 
 from __future__ import annotations
 

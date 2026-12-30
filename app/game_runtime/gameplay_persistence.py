@@ -12,7 +12,7 @@ import json
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable
+from typing import Any, Callable
 
 from sqlalchemy import Index, Integer, String, Text, or_, text, update
 from sqlalchemy.exc import IntegrityError
@@ -233,6 +233,7 @@ class SQLAlchemyGameplayRepository:
                 try:
                     raw_outcome = handler(session, command)
                     outcome = raw_outcome if isinstance(raw_outcome, DurableCommandOutcome) else DurableCommandOutcome(result=raw_outcome)
+                    serialized_result = _dump(outcome.result)
                     for event in outcome.events:
                         if not isinstance(event, DomainEvent):
                             raise TypeError("durable command events must be DomainEvent instances")
@@ -255,7 +256,7 @@ class SQLAlchemyGameplayRepository:
                         ))
                     nested.commit()
                     receipt.status = "completed"
-                    receipt.result_json = _dump(outcome.result)
+                    receipt.result_json = serialized_result
                     receipt.completed_at = _stamp()
                     return CommandExecution(status="completed", result=outcome.result)
                 except Exception as exc:
@@ -458,7 +459,7 @@ class SQLAlchemyGameplayRepository:
     def lease_outbox(
         self, *, worker_id: str, limit: int = 100, lease_seconds: int = 30,
     ) -> list[OutboxMessage]:
-        if not worker_id or limit <= 0 or lease_seconds <= 0:
+        if not isinstance(worker_id, str) or not worker_id.strip() or limit <= 0 or lease_seconds <= 0:
             raise ValueError("worker_id, positive limit, and positive lease duration are required")
         now = _now()
         now_text = _stamp(now)
@@ -510,6 +511,8 @@ class SQLAlchemyGameplayRepository:
         handler: Callable[[Any], None],
     ) -> bool:
         """Deduplicate an at-least-once event and commit its effects atomically."""
+        if not isinstance(consumer_id, str) or not consumer_id.strip() or not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("consumer_id and event_id are required")
         try:
             with SessionLocal.begin() as session:
                 receipt = GameInboxReceipt(

@@ -1,5 +1,6 @@
-// TODO(audit 2026-12-21): Расширять прагматическую модель за пределы лексических
-// маркеров; verified/mayPresentAsFact не означают абсолютную истинность.
+// TODO: Extend pragmatic interpretation beyond lexical cues by using the structured
+// discourse, dialogue-act, and social-context signals. Verification status and
+// mayPresentAsFact are bounded model permissions, not claims of absolute truth.
 
 (() => {
   "use strict";

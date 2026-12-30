@@ -1,4 +1,12 @@
-"""SQLAlchemy storage for durable world control-plane metadata."""
+"""SQLAlchemy adapter for durable local World Control Plane snapshots.
+
+ROLE: store one versioned placement snapshot per world with optimistic revision
+checks. This is not the gameplay persistence layer and not a consensus service.
+FLOW: Control Plane loads a snapshot at construction and saves a new revision
+when server/Region metadata changes.
+TODO: add an explicit migration strategy and replace local SQLite assumptions
+before multiple server processes share authoritative metadata.
+"""
 from __future__ import annotations
 import json
 from datetime import datetime, timezone

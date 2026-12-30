@@ -32,13 +32,125 @@ BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _build_gameplay_runtime():
+    """Build the optional PostgreSQL + etcd Region host from explicit deployment config."""
+    names = (
+        "KNOWCRAFT_ETCD_ENDPOINT",
+        "KNOWCRAFT_SERVER_ID",
+        "KNOWCRAFT_WORLD_ID",
+        "KNOWCRAFT_GAMEPLAY_DATABASE_URL",
+    )
+    configured = {name: os.getenv(name, "").strip() for name in names}
+    if not any(configured.values()):
+        return None
+    missing = [name for name, value in configured.items() if not value]
+    if missing:
+        raise RuntimeError(
+            "Incomplete distributed gameplay configuration; missing: " + ", ".join(missing)
+        )
+
+    from .game_runtime import (
+        EtcdV3ControlPlaneClient,
+        PostgresAuthoritativeCommitter,
+        ServerMultiRegionRuntime,
+    )
+    from .game_runtime.gameplay_database import get_gameplay_engine
+
+    server_id = configured["KNOWCRAFT_SERVER_ID"]
+    world_id = configured["KNOWCRAFT_WORLD_ID"]
+    coordinator_id = os.getenv("KNOWCRAFT_COORDINATOR_SERVER_ID", "").strip() or server_id
+    allowed_coordinators = {
+        item.strip()
+        for item in os.getenv("KNOWCRAFT_ALLOWED_COORDINATORS", "").split(",")
+        if item.strip()
+    }
+    allowed_coordinators.add(coordinator_id)
+
+    endpoint = configured["KNOWCRAFT_ETCD_ENDPOINT"]
+    control_plane = EtcdV3ControlPlaneClient(
+        endpoint=endpoint,
+        server_id=server_id,
+        allowed_coordinator_server_ids=allowed_coordinators,
+        bearer_token=os.getenv("KNOWCRAFT_ETCD_TOKEN", "").strip() or None,
+        ca_file=os.getenv("KNOWCRAFT_ETCD_CA_FILE", "").strip() or None,
+        lease_ttl_seconds=int(os.getenv("KNOWCRAFT_OWNERSHIP_LEASE_TTL", "15")),
+        request_timeout_seconds=float(os.getenv("KNOWCRAFT_ETCD_REQUEST_TIMEOUT", "2")),
+        lease_safety_margin_seconds=float(os.getenv("KNOWCRAFT_OWNERSHIP_SAFETY_MARGIN", "3")),
+    )
+    # Force URL/driver validation during startup, before any Region is admitted.
+    get_gameplay_engine()
+
+    runtime = ServerMultiRegionRuntime(
+        world_id,
+        local_server_id=server_id,
+        coordinator_server_id=coordinator_id,
+        postgres_committer=PostgresAuthoritativeCommitter(),
+        consensus_control_plane=control_plane,
+        ownership_renew_interval_seconds=float(
+            os.getenv("KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL", "5")
+        ),
+    )
+
+    regions_json = os.getenv("KNOWCRAFT_REGIONS_JSON", "").strip()
+    if regions_json:
+        try:
+            definitions = json.loads(regions_json)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError("KNOWCRAFT_REGIONS_JSON must contain a JSON array") from exc
+        if not isinstance(definitions, list):
+            raise RuntimeError("KNOWCRAFT_REGIONS_JSON must contain a JSON array")
+        for item in definitions:
+            if not isinstance(item, dict):
+                raise RuntimeError("each configured Region must be a JSON object")
+            region_id = item.get("region_id")
+            chunks = item.get("chunks")
+            if not isinstance(chunks, list):
+                raise RuntimeError(f"Region {region_id!r} must define chunks as [[x, y], ...]")
+            normalized_chunks = []
+            for coordinate in chunks:
+                if (
+                    not isinstance(coordinate, list)
+                    or len(coordinate) != 2
+                    or any(isinstance(value, bool) or not isinstance(value, int) for value in coordinate)
+                ):
+                    raise RuntimeError(
+                        f"Region {region_id!r} contains an invalid chunk coordinate"
+                    )
+                normalized_chunks.append(tuple(coordinate))
+            runtime.register_region(region_id, normalized_chunks)
+
+    if runtime.diagnostics()["region_count"] == 0:
+        raise RuntimeError(
+            "No local Regions are configured; define KNOWCRAFT_REGIONS_JSON "
+            "or persist Region placement before enabling distributed gameplay"
+        )
+    return runtime
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
     worker = asyncio.create_task(run_thought_scheduler())
+    runtime = None
+    app.state.game_runtime = None
     try:
+        runtime = _build_gameplay_runtime()
+        if runtime is not None:
+            await asyncio.to_thread(runtime.start)
+            app.state.game_runtime = runtime
+            logging.getLogger(__name__).info(
+                "Distributed gameplay runtime started: %s", runtime.diagnostics()
+            )
         yield
     finally:
+        if runtime is not None:
+            try:
+                await asyncio.to_thread(runtime.destroy)
+            except Exception:
+                logging.getLogger(__name__).exception(
+                    "Failed to stop distributed gameplay runtime cleanly"
+                )
+            app.state.game_runtime = None
         worker.cancel()
         try:
             await worker

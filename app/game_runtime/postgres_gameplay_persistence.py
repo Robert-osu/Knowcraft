@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timezone
+import math
 from typing import Any
 
 from sqlalchemy import update
@@ -23,7 +24,11 @@ from .gameplay_persistence import CommandReceipt, CommandReceiptRepository
 
 def _plain_json(value: Any) -> Any:
     """Detach immutable command results into JSON-compatible containers."""
-    if value is None or isinstance(value, (str, bool, int, float)):
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("receipt result numbers must be finite")
         return value
     if isinstance(value, Mapping):
         if not all(isinstance(key, str) for key in value):
@@ -32,6 +37,14 @@ def _plain_json(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_plain_json(item) for item in value]
     raise TypeError(f"receipt result contains unsupported type {type(value).__name__}")
+
+
+def _utc_datetime(value: datetime | None) -> datetime:
+    if value is None:
+        return datetime.now(timezone.utc)
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
 
 
 def _to_receipt(record: CommandReceiptRecord) -> CommandReceipt:
@@ -85,7 +98,7 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
             "status": CommandStatus.RECEIVED.value,
             "result": None if receipt.result is None else _plain_json(receipt.result),
             "error_code": receipt.error_code,
-            "created_at": receipt.created_at or datetime.now(timezone.utc),
+            "created_at": _utc_datetime(receipt.created_at),
             "completed_at": None,
         }
         with gameplay_session() as session:

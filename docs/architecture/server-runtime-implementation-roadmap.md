@@ -56,6 +56,8 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 | Systems and resource access | Dependency order and scoped in-memory resource access | Unbounded cross-system mutation | `system_registry.py`, `resources.py` |
 | Gameplay durability and recovery | Receipts, assignments, event records, checkpoints, recovery plans | Scheduler thread lifecycle | `gameplay_persistence.py`, future providers |
 | Diagnostics and activity policy | Runtime state reporting and activity mode requests | Authority or command admission decisions | `activity.py`, diagnostics in runtime modules |
+| Capacity and work placement | Per-server safe capacity, workload-class budgets, local admission veto, Worker assignment placement | State ownership, forced placement, gameplay rules | future server capacity agent, placement planner, Worker assignment service |
+| Simulation execution fidelity | Operation execution profiles, logical-time guarantees, fidelity selection and promotion | Client presentation authority or permission to change domain outcomes | `scheduler.py`, future operation/task contracts, domain systems |
 
 Subsystem contracts are implemented across modules; a module can participate in more than one subsystem, but its write authority and lifecycle ownership must remain explicit.
 
@@ -174,6 +176,9 @@ Tasks:
 4. Add transactional outbox/inbox where durable cross-boundary delivery is required.
 5. Connect recovery planning to Region startup before allowing `RUNNING`.
 6. Preserve single-writer authority when Workers compute results.
+7. Define operation execution profiles: allowed fidelity levels, completion conditions, interruption/cancellation semantics, progress durability, and promotion triggers. Begin with mining, production, movement, and player-involved combat.
+8. Keep client presentation states (for example, `MINING`) as projections of authoritative operation state; never treat animation completion as a gameplay result.
+9. Preserve logical world time when systems reduce evaluation frequency or use due-event execution; define bounded catch-up for elapsed time and due transitions.
 
 **Completion evidence:** a Region cannot become ready while required critical state and in-flight work remain unreconciled.
 
@@ -191,6 +196,11 @@ Tasks:
 5. Implement ownership handoff, Region split/merge, and entity migration protocols.
 6. Add inter-server bounded messaging with stable IDs, ordering, deduplication, and durable delivery for critical messages.
 7. Add hybrid placement/balancing with hysteresis and capacity reserve.
+8. Define multidimensional server capacity reports and workload cost estimates for player-facing, critical world, bot, and background/infrastructure work.
+9. Implement local receiver-side capacity admission with protected reserve; the placement planner may propose but cannot force an over-capacity assignment.
+10. Define capacity states (NORMAL/CONSTRAINED/SATURATED/CRITICAL), sustained observation windows, hysteresis, and explicit overload degradation; tune numeric thresholds only from measured workloads.
+11. Distribute bounded tasks and subsystem work independently of Region ownership; transfer Region ownership only through its separate fenced handoff protocol.
+12. Protect player responsiveness without starving critical commits or violating per-source fairness; guarantee bounded service for lower-priority work where required.
 
 **Completion evidence:** partitioned or recovered stale processes cannot commit; ownership changes are auditable and preserve critical outcomes.
 

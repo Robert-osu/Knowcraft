@@ -201,7 +201,7 @@ The previously accepted hybrid recovery model remains:
 - **Checkpointed state:** player/bot positions, movement progress, and resumable execution progress.
 - **Ephemeral state:** animation, render queues, caches, and transient presentation.
 
-PostgreSQL remains the current persistence candidate. Critical state transition, event journal, command receipt, and outbox record must be committed atomically where the operation crosses a durable boundary. At-least-once delivery plus idempotent consumers is preferred over assuming exactly-once transport.
+PostgreSQL is the selected transactional gameplay database. Critical state transition, event journal, command receipt, and outbox record must be committed atomically where the operation crosses a durable boundary. At-least-once delivery plus idempotent consumers is preferred over assuming exactly-once transport.
 
 The gameplay database is not the simulation or ownership authority: the consensus-backed Control Plane grants Owner authority, and the Owner executes authoritative simulation decisions. The database is nevertheless the final commit gate: it independently enforces the installed Owner identity and fencing epoch on every authoritative write.
 
@@ -268,7 +268,7 @@ The durable gameplay transaction must atomically include all records required to
 
 This establishes a deliberate two-stage handoff between consensus authority and the gameplay database. The required ordering, retries, crash recovery, partition behavior, and serialization with in-flight commits are specified in section 10.3. Provider-specific behavior and implementation remain pending review and validation.
 
-**Technology selection remains open.** PostgreSQL is a candidate for the transactional gameplay store; CockroachDB and YugabyteDB may be evaluated if distributed SQL placement/availability requirements justify them. No specific database is selected here. The Control Plane consensus implementation and its metadata store are also not selected. The existing SQLite/SQLAlchemy adapter remains a local scaffold and is not distributed consensus or a multi-server fencing mechanism.
+**Technology selection:** PostgreSQL is selected for the transactional gameplay store; this decision is closed unless explicitly revisited. Its HA topology, replication/promotion configuration, and database-side cryptographic verification implementation remain open and must pass the Stage 2A safety gates. The Control Plane consensus implementation (Raft or equivalent) and its metadata store are not yet selected. The existing SQLite/SQLAlchemy adapter remains a local Control Plane metadata scaffold and is not distributed consensus or a multi-server fencing mechanism.
 
 **Next contract:** independently review section 10.3 against the selected database's transaction/HA guarantees and the trusted Owner capability boundary; then select providers and implement the protocol without weakening its invariants.
 
@@ -509,15 +509,20 @@ Database-side capability verification introduces its own key lifecycle: verifier
 
 #### 10.5.4 Authoritative commit sequence
 
-For one ownership unit, the approved commit interface performs one database transaction in this order:
+For one ownership unit, the PostgreSQL commit boundary must perform one transaction. The exact implementation is still open, but the trust and ordering requirements are:
 
-1. Begin transaction.
-2. Acquire the durable serialization lock for the ownership-fence row.
-3. Compare the authority claims supplied by the trusted Gateway with the installed `owner_id` and `ownership_epoch`; reject if either differs.
-4. Read the authoritative aggregate/resource state and versions only after acquiring the fence lock, using provider semantics that cannot make a stale pre-fence snapshot authoritative.
-5. Validate expected versions, command identity/fingerprint, and domain constraints.
-6. Apply authoritative state changes and persist the terminal command receipt/outcome, durable domain events, and outbox records in the same transaction.
-7. Commit; only then release the fence serialization point.
+1. Begin the transaction and receive the opaque Control Plane capability, Owner proof-of-possession, command identity, and typed mutation request.
+2. Independently verify the Control Plane signature and Owner proof inside the database's atomic trusted commit path. Derive world, ownership unit, Owner, epoch, and Owner public key from the verified capability; never accept Gateway-supplied raw `owner_id` or `ownership_epoch` as authority.
+3. Acquire the PostgreSQL ownership-fence row lock (`SELECT ... FOR UPDATE`, or an independently reviewed equivalent). Reconcile capability key/revocation state with the commit so revocation cannot race authorization.
+4. Compare the verified capability scope and epoch with the installed fence; reject if Owner or epoch differs.
+5. Read authoritative aggregate/resource state and versions only after acquiring the fence lock, using a PostgreSQL isolation/read strategy that cannot make a stale pre-fence snapshot authoritative.
+6. Validate expected versions, command identity/fingerprint, typed operation constraints, and domain invariants.
+7. Apply authoritative state changes and persist the terminal command receipt/outcome, durable domain events, and outbox records in the same transaction.
+8. Commit; only then release the fence serialization point and allow the Gateway to acknowledge success.
+
+The fence installer must acquire the same PostgreSQL serialization point and conditionally advance the epoch. Thus, a commit holding the lock completes before fence installation; a transaction that acquires it after installation observes the new epoch and rejects the old capability. The Gateway must not acknowledge durable success before PostgreSQL confirms commit. On an uncertain commit response, reconcile by the same command identity; do not invent a new identity or blindly execute a second mutation.
+
+The exact lock/isolation interaction, including transaction snapshots and key-revocation serialization, remains Gate C/Gate A implementation evidence—not an assumed PostgreSQL guarantee.
 
 The fence installer uses the same serialization point. Thus, a commit holding the lock completes before fence installation; a transaction that acquires it after installation observes the new epoch and rejects the old capability. The Gateway must not acknowledge durable success before the database confirms commit. On an uncertain commit response, it queries/reconciles by the same command identity; it must not invent a new identity or blindly execute a second mutation.
 
@@ -559,7 +564,7 @@ This is not a contradiction of the statement that the Gateway is in the TCB; it 
 
 **Residual risks:** Gateway outage remains an availability risk, not a reason to bypass it. A compromised Gateway can still deny service, observe requests it handles, or replay an unchanged signed request; durable command identity/fingerprint deduplication must make replay safe. A compromised active Owner can sign invalid domain requests unless domain rules are independently enforced. A compromised Control Plane signing key can mint capabilities and requires key revocation plus forward ownership-epoch recovery.
 
-The capability verifier, proof-of-possession verification, key distribution/revocation, and transaction integration are provider-specific design questions. They must be demonstrated before Gate A passes. No concrete database provider or cryptographic algorithm is selected here.
+The capability verifier, proof-of-possession verification, key distribution/revocation, and transaction integration must be demonstrated specifically for PostgreSQL before Gate A passes. PostgreSQL is selected; the cryptographic algorithm and concrete verifier implementation remain open.
 
 #### 10.5.7 Review evidence still required
 
@@ -643,7 +648,7 @@ Its initial deployment scope (one world scheduler, no distributed simulation) is
 
 - Programming language/runtime for remote workers.
 - Consensus implementation and membership protocol.
-- Whether control-plane metadata uses PostgreSQL, a consensus KV store, or another durable mechanism.
+- Which consensus-backed Control Plane implementation and metadata store to use (separate decision from the selected PostgreSQL gameplay database).
 - Exact authority ownership-unit granularity.
 - Exact Region Coordinator election policy and quorum size.
 - Network transport and message serialization.

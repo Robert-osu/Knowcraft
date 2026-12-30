@@ -3,11 +3,11 @@
 ROLE: own Region-local resource values and enforce declared system/command access.
 FLOW: register each resource with one owning system -> issue scoped capabilities ->
 stage command replacements in a transaction -> publish declared writes together
-only after successful handler completion.
+only after the authoritative PostgreSQL commit succeeds.
 LEVELS: L1 single-writer authoritative state from the single-server phase onward
 -> L2 system/resource access and in-process mutation boundary -> L3 resource
 registry.
-NEXT: classify domain state as exact-durable, checkpointed, or ephemeral, then
+NEXT: classify domain state as exact-durable, checkpointed, or ephemeral.
 The PostgreSQL Region bootstrap restores exact resource snapshots before Scheduler
 readiness. Multi-server HA is a later deployment concern.
 TODO: this is an in-memory Scheduler-local boundary, not durable or distributed

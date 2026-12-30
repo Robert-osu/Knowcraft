@@ -202,6 +202,8 @@ class SQLAlchemyGameplayRepository:
         receipt, journal events, and outbox messages commit or roll back together.
         """
         command.validate()
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("trusted source_id is required")
         payload_hash = self._command_hash(command)
         try:
             with SessionLocal.begin() as session:
@@ -315,6 +317,16 @@ class SQLAlchemyGameplayRepository:
                 if not same:
                     raise GameplayPersistenceConflict("assignment_id already exists with different contents")
                 return self._task_snapshot(existing)
+            active_assignment = db.query(GameTaskAssignment).filter(
+                GameTaskAssignment.world_id == world_id,
+                GameTaskAssignment.base_id == base_id,
+                GameTaskAssignment.actor_id == actor_id,
+                GameTaskAssignment.status.in_(("assigned", "running")),
+            ).first()
+            if active_assignment is not None:
+                raise GameplayPersistenceConflict(
+                    f"bot {actor_id} already has active assignment {active_assignment.assignment_id}"
+                )
             assignment = GameTaskAssignment(
                 assignment_id=assignment_id, world_id=world_id, base_id=base_id,
                 actor_id=actor_id, task_type=task_type, payload_json=_dump(payload),

@@ -1,7 +1,7 @@
 # Knowcraft Server Runtime — System Lifecycle and Registry
 
 Status: **Stage 2 decision baseline**
-Scope: lifecycle, registration, dependency validation, scheduling and failure boundaries for systems in one continuously running authoritative world.
+Scope: lifecycle, registration, dependency validation, scheduling and failure boundaries for systems within independently scheduled Regions of one continuous persistent world.
 
 This document defines the system lifecycle contract. It does not claim that the current scheduler scaffold enforces the contract.
 
@@ -141,7 +141,7 @@ The cadence must be bounded and validated at registration. A system cannot choos
 
 ## 6. State and resource ownership
 
-Each system declares the authoritative state it owns and the read-only interfaces it consumes. The initial registry should reject overlapping exclusive ownership of the same state responsibility.
+Each system declares the authoritative state it owns and the read-only interfaces it consumes. System ownership is a resource-level mutation capability inside the Scheduler, not distributed Owner authority. Only the current Owner may commit through the fenced authority boundary; a system cannot acquire that authority by owning a resource. The initial registry should reject overlapping exclusive ownership of the same state responsibility.
 
 - The owner system performs the authoritative mutation.
 - Other systems read through a narrow query/interface or consume published observations/events.

@@ -9,9 +9,10 @@ recovery reconciles ambiguous EXECUTING receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes from the initial single-server
 deployment through later scale-out -> L2 gameplay durability and recovery planning
 -> L3 persistence contracts.
-NEXT: implement the single-server PostgreSQL authoritative commit and receipt
-integration after the trusted commit, serialization, and transaction-scope gates
-are satisfied; introduce HA only when multi-node deployment is required.
+NEXT: wire the implemented PostgreSQL commit adapter and receipt lifecycle
+into Scheduler/Region Runtime, restore durable Region snapshots before readiness,
+and define durable execution identities for autonomous systems. Introduce HA only
+when multi-node deployment is required.
 TODO: the explicit PostgreSQL authoritative command transaction now exists in
 postgres_authoritative_commit.py: it serializes on the database ownership-fence row
 and atomically writes Region state, the COMPLETED receipt, domain events, and outbox.

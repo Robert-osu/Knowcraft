@@ -9,16 +9,14 @@ systems -> publish the in-memory transaction after successful callback completio
 LEVELS: L1 single-server Region execution, fairness, bounded work, and future
 multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
 Scheduler.
-NEXT: connect PostgresCommandReceiptRepository and PostgresAuthoritativeCommitter
-to this command path; provision consensus-authorized Owner/Coordinator capabilities
-and restore the persisted Region resource snapshot before readiness. Autonomous
-system updates also need durable execution identities before they can be published
-as authoritative state.
-TODO: the PostgreSQL transaction adapter now exists, but Scheduler is not wired to
-it yet. This Scheduler still publishes command and system changes in memory only;
-its local diagnostics are not durable receipts. Transaction guarantees cover
-declared resource capabilities and staged events only. They do not roll back
-captured mutable state or external effects.
+NEXT: autonomous system updates still need durable execution identities
+before they can be published as authoritative state. The optional PostgreSQL
+authority path restores Region resources before readiness and commits command
+state, receipt, events, and outbox before local publication.
+TODO: PostgreSQL authority is opt-in and requires capabilities issued by the
+trusted Control Plane. Without it this Scheduler remains process-local. The
+transaction boundary covers declared resources and staged events only; captured
+mutable state and external effects remain outside rollback.
 DRR and budgets are local, not cluster-wide. System evaluation cadence must preserve
 elapsed logical time.
 """
@@ -26,6 +24,7 @@ elapsed logical time.
 from __future__ import annotations
 
 from collections import deque
+from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from types import MappingProxyType
 import math
@@ -33,7 +32,13 @@ from threading import Event, Lock, get_ident
 import time
 from typing import Any, Callable, Mapping
 
-from .contracts import CommandEnvelope
+from .contracts import CommandEnvelope, CommandStatus
+from .gameplay_persistence import CommandReceipt
+from .postgres_authoritative_commit import (
+    AuthoritativeEvent, ControlPlaneCommitCapability, OwnerCommitCapability,
+    PostgresAuthoritativeCommitter, RegionStateSnapshot,
+)
+from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 from .system_registry import SystemRegistry
 from .resources import ResourceRegistry, CommandResourceTransaction
 
@@ -174,6 +179,12 @@ class ServerSimulationScheduler:
         self._last_tick: float | None = None
         self._running = False
         self._stepping = False
+        self._postgres_committer: PostgresAuthoritativeCommitter | None = None
+        self._receipt_repository: PostgresCommandReceiptRepository | None = None
+        self._ownership_unit_id: str | None = None
+        self._owner_capability: OwnerCommitCapability | None = None
+        self._coordinator_capability: ControlPlaneCommitCapability | None = None
+        self._durable_state_version: int | None = None
 
     def _assert_configuration_open(self) -> None:
         if self._execution_started:
@@ -207,6 +218,36 @@ class ServerSimulationScheduler:
     def _assert_scheduler_context(self) -> None:
         if not self._stepping or self._owner_thread_id != get_ident():
             raise RuntimeError("operation is only allowed inside the scheduler execution context")
+
+    def configure_postgres_authority(
+        self,
+        *,
+        ownership_unit_id: str,
+        committer: PostgresAuthoritativeCommitter,
+        receipt_repository: PostgresCommandReceiptRepository,
+        owner_capability: OwnerCommitCapability,
+        coordinator_capability: ControlPlaneCommitCapability,
+        initial_snapshot: RegionStateSnapshot,
+    ) -> None:
+        """Attach trusted Region authority and restore resources before first tick.
+
+        The host must obtain both capabilities from its trusted Control Plane and
+        install the matching PostgreSQL fence before calling this method.
+        """
+        self._assert_configuration_open()
+        if self._postgres_committer is not None:
+            raise RuntimeError("PostgreSQL authority is already configured")
+        if not ownership_unit_id or initial_snapshot.world_id != self.world_id:
+            raise ValueError("Region authority snapshot does not match this world")
+        if initial_snapshot.ownership_unit_id != ownership_unit_id:
+            raise ValueError("Region authority snapshot does not match ownership unit")
+        self._resource_registry.restore_values(initial_snapshot.state)
+        self._postgres_committer = committer
+        self._receipt_repository = receipt_repository
+        self._ownership_unit_id = ownership_unit_id
+        self._owner_capability = owner_capability
+        self._coordinator_capability = coordinator_capability
+        self._durable_state_version = initial_snapshot.state_version
 
     def register(
         self,
@@ -552,28 +593,101 @@ class ServerSimulationScheduler:
                         context.mode,
                         resources=MappingProxyType(transaction.access_map()),
                     )
-                    handler(command, command_context)
+                    handler_result = handler(command, command_context)
                     if len(self._events) + len(staged_events) > self.event_queue_limit:
                         raise OverflowError("simulation event queue is full at command commit")
                     prepared_resources = transaction.prepare()
-                    # TODO(authoritative PostgreSQL commit): replace this local-only
-                    # publication path with one DB transaction that validates the
-                    # Owner capability and current ownership_epoch under a locked
-                    # gameplay_ownership_fences row, checks command_id/fingerprint
-                    # and expected state_version, then writes Region state, COMPLETED
-                    # receipt, domain events, and outbox rows atomically. The DB
-                    # commit must succeed before publishing prepared_resources or
-                    # staged_events locally. A failed/stale commit must roll back
-                    # this resource transaction and must not emit success.
-                    #
-                    # Until that adapter is integrated, this is deliberately only
-                    # an in-memory commit; the local "completed" diagnostic below
-                    # is NOT a durable receipt or proof of Owner authority.
-                    transaction.commit()
+                    if self._postgres_committer is not None:
+                        assert self._receipt_repository is not None
+                        assert self._ownership_unit_id is not None
+                        assert self._owner_capability is not None
+                        assert self._coordinator_capability is not None
+                        assert self._durable_state_version is not None
+                        receipt = CommandReceipt(
+                            world_id=command.world_id,
+                            source_id=source_id,
+                            command_id=command.command_id,
+                            actor_id=command.actor_id,
+                            command_type=command.command_type,
+                            payload_version=command.protocol_version,
+                            payload_digest=command.payload_digest,
+                            semantic_fingerprint=command.fingerprint(),
+                            status=CommandStatus.RECEIVED,
+                            created_at=datetime.now(timezone.utc),
+                        )
+                        inserted, stored = self._receipt_repository.claim(receipt)
+                        if stored.semantic_fingerprint != command.fingerprint():
+                            raise RuntimeError("command receipt identity conflict")
+                        if stored.status is CommandStatus.COMPLETED:
+                            transaction.rollback()
+                            self._record_command_result(
+                                command, source_id, "completed", replayed=True
+                            )
+                            continue
+                        if not inserted and stored.status is CommandStatus.EXECUTING:
+                            transaction.rollback()
+                            self._record_command_result(
+                                command, source_id, "ambiguous",
+                                "durable receipt is EXECUTING; outcome requires reconciliation",
+                            )
+                            continue
+                        if stored.status is CommandStatus.RECEIVED:
+                            queued = CommandReceipt(
+                                **{**stored.__dict__, "status": CommandStatus.QUEUED}
+                            )
+                            if not self._receipt_repository.transition(
+                                queued, expected_status=CommandStatus.RECEIVED
+                            ):
+                                raise RuntimeError("could not advance durable receipt to QUEUED")
+                            stored = queued
+                        if stored.status is not CommandStatus.QUEUED:
+                            raise RuntimeError(
+                                f"durable receipt is terminal or unrecoverable: {stored.status.value}"
+                            )
+                        executing = CommandReceipt(
+                            **{**stored.__dict__, "status": CommandStatus.EXECUTING}
+                        )
+                        if not self._receipt_repository.transition(
+                            executing, expected_status=CommandStatus.QUEUED
+                        ):
+                            raise RuntimeError("could not claim durable receipt for execution")
+                        authoritative_events = []
+                        for event in staged_events:
+                            if not isinstance(event.payload, Mapping):
+                                raise TypeError(
+                                    f"durable event {event.topic} payload must be a mapping"
+                                )
+                            authoritative_events.append(
+                                AuthoritativeEvent(event.topic, event.payload)
+                            )
+                        durable_result = (
+                            handler_result if isinstance(handler_result, Mapping) else None
+                        )
+                        committed = self._postgres_committer.commit_command(
+                            command,
+                            source_id=source_id,
+                            ownership_unit_id=self._ownership_unit_id,
+                            capability=self._owner_capability,
+                            coordinator_capability=self._coordinator_capability,
+                            expected_state_version=self._durable_state_version,
+                            state_patch=prepared_resources,
+                            result=durable_result,
+                            events=tuple(authoritative_events),
+                        )
+                        if committed.replayed:
+                            transaction.rollback()
+                            self._record_command_result(
+                                command, source_id, "completed", replayed=True
+                            )
+                            continue
+                        # PostgreSQL COMMIT is the durable success point. Only now
+                        # publish the prepared values and events to this process.
+                        transaction.commit()
+                        self._durable_state_version = committed.state_version
+                    else:
+                        # Explicit process-local mode for development/scaffold use.
+                        transaction.commit()
                     self._events.extend(staged_events)
-                    # "completed" here means only that the in-memory transaction
-                    # committed. Durable completion requires the state, outcome,
-                    # events, receipt, and Owner fence to share one commit boundary.
                     self._record_command_result(command, source_id, "completed")
                 except Exception as exc:
                     if transaction is not None:

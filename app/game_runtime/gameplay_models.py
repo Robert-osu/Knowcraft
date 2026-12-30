@@ -60,6 +60,9 @@ class OwnershipFenceRecord(GameplayBase):
     ownership_unit_id: Mapped[str] = mapped_column(String(160), primary_key=True)
     owner_id: Mapped[str] = mapped_column(String(120), nullable=False)
     ownership_epoch: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    # SHA-256 of the high-entropy Owner proof; plaintext proof is never persisted.
+    # Nullable only for one-time bootstrap of rows created before this field existed.
+    owner_proof_hash: Mapped[str | None] = mapped_column(String(64))
     installed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -114,6 +117,8 @@ class CommandReceiptRecord(GameplayBase):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # State version produced by the same transaction as this COMPLETED receipt.
+    committed_state_version: Mapped[int | None] = mapped_column(BigInteger)
 
 
 class DomainEventRecordModel(GameplayBase):

@@ -102,6 +102,7 @@ class ResourceRegistry:
         self._values[resource_id] = stored_value
         self._descriptors[resource_id] = ResourceDescriptor(resource_id, owner_system_id)
 
+    # Validate that every resource has exactly one declared writer: its owner system.
     def seal(self, systems: Iterable[Any]) -> None:
         if self._sealed:
             return
@@ -165,6 +166,8 @@ class ResourceRegistry:
         except KeyError as exc:
             raise ResourceRegistryError(f"unknown resource: {resource_id}") from exc
 
+    # Update a detached copy and publish it only after the replacement can be copied.
+    # TODO: benchmark deep-copy cost and define serializable schemas for durable resources.
     def update_value(self, resource_id: str, updater: Callable[[Any], Any]) -> Any:
         if resource_id not in self._values:
             raise ResourceRegistryError(f"unknown resource: {resource_id}")

@@ -24,6 +24,7 @@ class ServerWorldRuntime:
         self._stop = Event()
         self._thread: Thread | None = None
         self._destroyed = False
+        self._ever_started = False
         self._error: str | None = None
 
     def start(self) -> None:
@@ -31,12 +32,15 @@ class ServerWorldRuntime:
         with self._lock:
             if self._destroyed:
                 raise RuntimeError("world runtime is destroyed")
+            if self._ever_started:
+                raise RuntimeError("world runtime cannot be restarted; create a new runtime")
             if self._thread is not None and self._thread.is_alive():
                 raise RuntimeError("world runtime is already running or stopping")
             self._stop.clear()
             self._error = None
             self._thread = Thread(target=self._run, name=f"world-{self.world_id}", daemon=False)
             self._thread.start()
+            self._ever_started = True
 
     def _run(self) -> None:
         try:

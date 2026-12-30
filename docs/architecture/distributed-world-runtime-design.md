@@ -29,6 +29,10 @@ The runtime must use available server capacity across the world and, when necess
 14. **Bounded work.** Queues and execution budgets remain bounded. Overload results in explicit backpressure, rejection, or controlled degradation, not unbounded buffering.
 15. **Recovery guarantees remain data-specific.** Critical state and completed outcomes recover exactly; movement and resumable progress may recover from checkpoints; ephemeral presentation state is rebuilt.
 16. **Incremental implementation.** The existing single-process runtime is retained as the initial implementation substrate for one Region. Distributed capabilities are added behind explicit contracts; old and new authoritative writers must never run concurrently for the same state.
+17. **Workload-class capacity policy.** Server capacity is budgeted across player-facing work, critical world work, bot work, and background/infrastructure work. Player responsiveness is the first optimization target among safely deferrable work, while critical commits and invariants retain protected service.
+18. **Local capacity veto.** A cluster placement planner may propose work placement, but the receiving server independently accepts or rejects new work against its projected safe capacity and protected reserve.
+19. **Execution fidelity is operation-defined.** Domain operations declare when result/event-driven, coarse, or detailed simulation is valid. Runtime optimization may skip irrelevant computation but may not change authoritative game rules or logical world time.
+20. **Presentation is not simulation authority.** Client animation/status is a projection of authoritative operation state; it cannot establish or commit a gameplay outcome.
 
 ## 3. Spatial and execution model
 
@@ -120,6 +124,24 @@ The accepted policy is hybrid:
 7. Retain reserve capacity for recovery and temporary load concentration.
 
 Chunk count is not a sufficient load metric. A small Region with many active bots may cost more than a large quiet Region.
+
+### 6.1 Capacity admission and overload protection
+
+Capacity is multidimensional and workload-aware; it is not inferred from Region count or a single utilization percentage. Each server protects a reserve for runtime overhead, critical state transitions, recovery, and short spikes. The cluster placement planner proposes candidate work and destinations, but the receiving server has a local veto based on projected load and its safe operating envelope.
+
+Workload classes initially distinguish player-facing work, critical world work, bot work, and background/infrastructure work. Player-facing responsiveness receives the strongest service priority among work that may safely be delayed or degraded. Critical commits and invariant-preserving work retain protected capacity and must never be starved or discarded. Per-source fairness remains in force within priority classes.
+
+The conceptual capacity states are NORMAL, CONSTRAINED, SATURATED, and CRITICAL. Thresholds, resource weights, reserve sizes, and observation windows remain deferred until representative measurements exist. Transitions require hysteresis. Under insufficient cluster capacity, the system degrades eligible work rather than overloading surviving servers.
+
+Work placement is independent of state ownership: a bounded task or subsystem assignment may move to another Worker without moving its Region or ownership unit. Only an explicit ownership handoff changes the Owner. Worker results remain subject to input-version validation and commit-time fencing by the Owner.
+
+### 6.2 Simulation execution fidelity
+
+The world clock continues at the same logical pace regardless of player presence. Resource savings come from avoiding unnecessary evaluations, not slowing the world. Domain operations declare which execution fidelity levels preserve their rules: result/event-driven, coarse, or detailed simulation.
+
+An operation such as uncontested mining may be represented by authoritative operation state, a due completion, and a client-facing MINING presentation status without simulating every tool movement. The presentation animation is not evidence of completion. Combat with a player and other interactions whose intermediate steps affect gameplay require detailed simulation. Operation-specific rules govern interruption, cancellation, progress preservation, and promotion to detailed execution.
+
+Detailed contracts are maintained in [server-capacity-and-work-placement-design.md](server-capacity-and-work-placement-design.md) and [simulation-execution-fidelity-design.md](simulation-execution-fidelity-design.md).
 
 ## 7. Implementation hierarchy and roadmap
 

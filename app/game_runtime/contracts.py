@@ -1,12 +1,16 @@
-"""Versioned command/message contracts for the authoritative runtime.
+"""Versioned command/message contracts and stable command identity primitives.
 
-ROLE: define immutable command data and stable identity primitives.
-FLOW: trusted ingress resolves source_id -> validates CommandEnvelope -> derives
-CommandIdentity -> routes the immutable envelope to the owning Region Scheduler.
-TODO: implement receipt-backed deduplication and transactional command execution;
-these require the Stage 2 transaction boundary and later durable repository.
-LEVELS: L1 explicit message boundaries and safe retries -> L2 command protocol.
-NEXT: Stage 2 — connect identity/fingerprint to scheduler receipts and transactions.
+ROLE: validate detached immutable command data and define semantic command identity.
+FLOW: trusted ingress assigns source_id -> CommandEnvelope validates and freezes its
+JSON payload and computes a canonical digest -> CommandIdentity and fingerprint
+support routing, conflict detection, and future receipt-backed deduplication.
+LEVELS: L1 explicit process boundaries and safe retries -> L2 command protocol ->
+L3 message contracts.
+NEXT: Stage 2 — connect identity/fingerprint to durable receipts and complete
+observable command lifecycle status retrieval.
+TODO: immutable payloads and fingerprints do not themselves deduplicate commands.
+source_id must be assigned by trusted server ingress; a client-provided identity is
+not authentication. Durable receipt semantics remain unimplemented.
 """
 
 from __future__ import annotations

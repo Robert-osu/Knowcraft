@@ -6,9 +6,10 @@ postgres_authoritative_commit.py. All authoritative command writes must go throu
 that adapter; do not write these tables independently. Its transaction enforces:
 
 1. Lock gameplay_ownership_fences for (world_id, ownership_unit_id) using
-   SELECT ... FOR UPDATE; validate owner_id, ownership_epoch, coordinator_id,
-   coordinator_epoch, and both trusted Owner/Coordinator proofs in the SQL fence
-   predicate. A lease or local ControlPlane lookup is not sufficient.
+   SELECT ... FOR UPDATE; compare Owner/Coordinator identities, epochs, and proof
+   digests in the fence predicate, then check lease_expires_at against PostgreSQL's
+   wall clock while still holding the row lock. Epoch fencing remains mandatory;
+   a lease or local ControlPlane lookup alone is not sufficient.
 2. Check the expected Region state_version and update the Region state using
    that version and the validated fence. Stale Owner epochs and stale state
    versions must fail closed.

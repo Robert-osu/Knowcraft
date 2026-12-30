@@ -287,6 +287,11 @@ class PostgresAuthoritativeCommitter:
                     raise OwnershipFenceRejected(
                         "ownership lease expiry cannot move backwards within one grant epoch"
                     )
+                database_now = session.scalar(select(func.now()))
+                if database_now is None or requested_expiry <= database_now:
+                    raise OwnershipFenceRejected(
+                        "consensus ownership grant is already expired according to PostgreSQL"
+                    )
                 fence.lease_expires_at = requested_expiry
 
             session.execute(

@@ -1,6 +1,6 @@
 // INVARIANT: Response planning selects concise, relevant content rather than
 // exposing internal reasoning traces. Verification status is bounded model metadata,
- // not absolute truth; preserve provenance and the limits of each source.
+// not absolute truth; preserve provenance and the limits of each source.
 
 (() => {
   "use strict";

@@ -110,6 +110,9 @@ Chunk count is not a sufficient load metric. A small Region with many active bot
 
 ## 7. Region lifecycle
 
+A source-level audit of the current scaffold, including prioritized correctness gaps and comparison with Orleans, Akka, BigWorld, and Nakama, is maintained in [server-runtime-scaffold-audit.md](server-runtime-scaffold-audit.md). The Python modules also carry short ROLE/FLOW/TODO notes at the point of implementation.
+
+
 The per-Region startup, readiness, command-admission, failure, and shutdown contract is defined in [region-runtime-lifecycle-design.md](region-runtime-lifecycle-design.md). The lifecycle is independent per Region: a Region may remain unavailable while other ready Regions continue running.
 
 The current `ServerMultiRegionRuntime.start()` implementation still starts scheduler threads directly. The lifecycle document and `region_lifecycle.py` currently define architecture contracts only; they do not imply that recovery gates, readiness supervision, drain, or distributed fencing are implemented.

@@ -9,6 +9,18 @@ Knowcraft starts on **one ordinary Linux server**. The initial deployment uses P
 
 The architecture must support adding servers later without redesigning Region ownership, command contracts, persistence interfaces, or the authoritative commit boundary.
 
+## PostgreSQL gameplay database configuration
+
+The gameplay persistence connection is configured independently from the existing application database:
+
+- Set `KNOWCRAFT_GAMEPLAY_DATABASE_URL` to a PostgreSQL URL (for example, `postgresql+psycopg://USER:PASSWORD@HOST:5432/knowcraft_gameplay`).
+- Install dependencies from `requirements.txt`; the gameplay adapter uses psycopg 3.
+- Apply the dedicated schema with `alembic -c gameplay_alembic.ini upgrade head`.
+- The gameplay engine is created lazily and has no SQLite fallback. Missing or non-PostgreSQL configuration fails when gameplay persistence is first used.
+- The existing `app/database.py` connection remains separate; this change does not migrate learning data or local Control Plane metadata.
+
+The initial schema is persistence groundwork only. It does not enable authoritative gameplay commits until the database-side capability/proof checks, fence-serialized transaction, and Scheduler integration are implemented and verified.
+
 ## Initial single-server deployment
 
 - One Linux host runs the Knowcraft server runtime and PostgreSQL.

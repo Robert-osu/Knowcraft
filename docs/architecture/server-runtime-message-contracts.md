@@ -191,9 +191,13 @@ Existing `app/game_runtime/scheduler.py`:
 - has source-specific FIFO queues and a preliminary DRR-like dispatcher;
 - has command handlers and bounded in-memory result history;
 - currently defines `SimulationEvent(topic, payload)` only, without event identity, schema version, causation, or ordering metadata;
-- exposes `publish()` to any caller, while the event deque is not protected for cross-thread use;
+- restricts `publish()` to the active scheduler execution context and bounds the in-memory event queue; external producers must submit commands;
+- applies external activity-mode requests at the next scheduler tick boundary;
+- binds execution to the first scheduler thread and rejects concurrent/re-entrant ticks;
+- seals system, command-handler, and subscriber registration when execution starts;
 - subscriber exceptions can escape the tick; no explicit failure isolation policy exists;
-- subscriber and command-handler registration still lack complete lifecycle/thread-ownership enforcement; the initial SystemRegistry now seals system registration and manages dependency ordering/lifecycle, but does not mechanically enforce state ownership;
+- event subscriber and command-handler registration are now configuration-only and become immutable when execution starts; this is a lifecycle boundary, not a full ownership system;
+- scheduler execution is thread-affine after its first run/step; event publication requires the active scheduler context; event queue overflow raises an explicit error;
 - command result `processed` means handler returned normally, not durable commit or client-visible confirmation;
 - command handlers are synchronous and must remain short/non-blocking.
 

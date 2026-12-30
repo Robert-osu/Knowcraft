@@ -521,17 +521,18 @@ class ServerSimulationScheduler:
         if mode == "SUSPENDED":
             with self._command_lock:
                 self._command_admission_suspended = True
-                rejected = self._pending_command_count
-                for source_id, source in self._command_sources.items():
-                    for command in source.commands:
-                        self._command_results.append(CommandResult(
-                            command.command_id, source_id, "rejected",
-                            "command discarded because Region entered SUSPENDED",
-                        ))
-                self._command_sources.clear()
-                self._active_command_sources.clear()
-                self._pending_command_count = 0
-                self._suspended_command_rejections += rejected
+                if self._postgres_committer is None:
+                    rejected = self._pending_command_count
+                    for source_id, source in self._command_sources.items():
+                        for command in source.commands:
+                            self._command_results.append(CommandResult(
+                                command.command_id, source_id, "rejected",
+                                "command discarded because Region entered SUSPENDED",
+                            ))
+                    self._command_sources.clear()
+                    self._active_command_sources.clear()
+                    self._pending_command_count = 0
+                    self._suspended_command_rejections += rejected
 
     @property
     def command_admission_open(self) -> bool:
@@ -568,6 +569,23 @@ class ServerSimulationScheduler:
             self._command_results.append(
                 CommandResult(command.command_id, source_id, status, error, replayed)
             )
+            if status in ("completed", "rejected"):
+                self._durable_command_keys.discard((source_id, command.command_id))
+
+    def _reject_durable_command(
+        self, command: CommandEnvelope, source_id: str, error: str
+    ) -> None:
+        if self._postgres_committer is None or self._receipt_repository is None:
+            return
+        stored = self._receipt_repository.get(self.world_id, source_id, command.command_id)
+        if stored is None or stored.semantic_fingerprint != command.fingerprint():
+            return
+        if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
+            return
+        rejected = replace(
+            stored, status=CommandStatus.REJECTED, error_code=error[:160]
+        )
+        self._receipt_repository.transition(rejected, expected_status=stored.status)
 
     def _begin_durable_system_execution(
         self, system_id: str, *, scheduled_at: float, elapsed: float
@@ -709,16 +727,17 @@ class ServerSimulationScheduler:
 
                 processed += 1
                 if cost_error is not None:
+                    self._reject_durable_command(command, source_id, cost_error)
                     self._record_command_result(command, source_id, "rejected", cost_error)
                     continue
                 if cost > self.max_command_cost:
-                    self._record_command_result(
-                        command, source_id, "rejected",
-                        f"command cost {cost} exceeds maximum {self.max_command_cost}",
-                    )
+                    reason = f"command cost {cost} exceeds maximum {self.max_command_cost}"
+                    self._reject_durable_command(command, source_id, reason)
+                    self._record_command_result(command, source_id, "rejected", reason)
                     continue
                 consumed_cost += cost
                 if handler is None:
+                    self._reject_durable_command(command, source_id, "unknown command type")
                     self._record_command_result(command, source_id, "rejected", "unknown command type")
                     continue
                 # This status describes execution start, not a committed outcome.

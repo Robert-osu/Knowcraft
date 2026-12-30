@@ -243,6 +243,12 @@ class RegionOwnershipController:
             grant = self._grant
             self._state = OwnershipState.RELEASING
         try:
+            # Revoke the DB capability first. Only then may the consensus service
+            # make this ownership slot available to another server.
+            self._committer.revoke_fence(
+                self.world_id, self.ownership_unit_id,
+                grant.owner, grant.coordinator,
+            )
             self._client.release_region(grant)
         except Exception:
             with self._lock:

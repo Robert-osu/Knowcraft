@@ -891,7 +891,11 @@ class ServerSimulationScheduler:
                                 command, source_id, "ambiguous",
                                 "durable receipt is EXECUTING; outcome requires reconciliation",
                             )
-                            continue
+                            durable_commit_started = True
+                            raise RuntimeError(
+                                "encountered an already executing receipt; Region must stop "
+                                "until the ambiguous outcome is reconciled"
+                            )
                         if stored.status is CommandStatus.RECEIVED:
                             queued = replace(stored, status=CommandStatus.QUEUED)
                             if not self._receipt_repository.transition(

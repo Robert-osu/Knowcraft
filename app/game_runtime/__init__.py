@@ -10,6 +10,11 @@ from .control_plane import (
     WorldControlPlane,
 )
 from .region_runtime import ServerMultiRegionRuntime
+from .persistence import (
+    ConcurrentControlPlaneUpdate,
+    SQLAlchemyWorldControlPlaneRepository,
+    WorldControlPlaneRecord,
+)
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
@@ -28,6 +33,9 @@ __all__ = [
     "ServerNode",
     "WorldControlPlane",
     "ServerMultiRegionRuntime",
+    "ConcurrentControlPlaneUpdate",
+    "SQLAlchemyWorldControlPlaneRepository",
+    "WorldControlPlaneRecord",
     "ServerSimulationScheduler",
     "ResourceDescriptor",
     "ResourceRegistry",

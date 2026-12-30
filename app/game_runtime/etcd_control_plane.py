@@ -170,7 +170,7 @@ class EtcdV3ControlPlaneClient:
             and record.get("coordinator_epoch") == grant.coordinator.coordinator_epoch
             and record.get("owner_proof_hash") == _proof_hash(grant.owner.proof)
             and record.get("coordinator_proof_hash") == _proof_hash(grant.coordinator.proof)
-            and str(record.get("lease_id")) == str(record.get("lease_id"))
+            and str(record.get("lease_id")) == grant.lease_id
         )
 
     def _lease_expiry(self, request_started: float, ttl: int) -> datetime:
@@ -290,6 +290,7 @@ class EtcdV3ControlPlaneClient:
                         ownership_unit_id=ownership_unit_id,
                         owner_server_id=owner_server_id,
                         grant_id=grant_id,
+                        lease_id=lease_id,
                         control_plane_revision=revision,
                         owner=OwnerCommitCapability(
                             owner_id=owner_server_id,
@@ -322,9 +323,9 @@ class EtcdV3ControlPlaneClient:
         record = self._decode_record(current)
         if not self._grant_matches(grant, record):
             raise EtcdControlPlaneError("Region grant was superseded in etcd")
-        if str(record.get("lease_id")) != str(record.get("lease_id")):
+        lease_id = grant.lease_id
+        if str(record.get("lease_id")) != lease_id:
             raise EtcdControlPlaneError("Region grant lease identity is invalid")
-        lease_id = str(record.get("lease_id", ""))
         if not lease_id:
             raise EtcdControlPlaneError("Region grant has no lease")
         started = time.time()
@@ -348,6 +349,7 @@ class EtcdV3ControlPlaneClient:
             ownership_unit_id=grant.ownership_unit_id,
             owner_server_id=grant.owner_server_id,
             grant_id=grant.grant_id,
+            lease_id=grant.lease_id,
             control_plane_revision=grant.control_plane_revision,
             owner=grant.owner,
             coordinator=ControlPlaneCommitCapability(

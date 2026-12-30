@@ -167,6 +167,7 @@ class RegionOwnershipController:
             )
             self._validate_scope(grant)
             with self._lock:
+                self._grant = grant
                 self._state = OwnershipState.FENCING
             snapshot = self._committer.install_fence(
                 self.world_id,
@@ -184,7 +185,17 @@ class RegionOwnershipController:
             return snapshot
         except Exception:
             with self._lock:
-                self._state = OwnershipState.FAILED
+                has_grant = self._grant is not None
+            if has_grant:
+                try:
+                    self.release()
+                except Exception:
+                    # The Region remains non-active. A DB fence that could not
+                    # be revoked is still bounded by its persisted lease expiry.
+                    pass
+            with self._lock:
+                if self._state not in (OwnershipState.RELEASED, OwnershipState.LOST):
+                    self._state = OwnershipState.FAILED
             raise
 
     def renew(self) -> RegionOwnershipGrant:

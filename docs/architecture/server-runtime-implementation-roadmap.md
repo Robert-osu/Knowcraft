@@ -122,7 +122,7 @@ Tasks:
 Tasks:
 1. [x] Define detached immutable JSON payload semantics, recursive freezing, accepted value types, nesting limit, and canonical payload digest.
 2. [x] Fix command identity scope as `(world_id, trusted source_id, command_id)` and define semantic fingerprint conflict detection.
-3. [x] Define lifecycle statuses: `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`; queue admission is not completion.
+3. [ ] Implement lifecycle status transitions: `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`; queue admission is not completion. Current diagnostics expose `queued` and `executing`, but `handler_returned` remains transitional until atomic commit exists.
 4. [x] Define all-or-nothing handler transaction semantics across state mutations and emitted events; external effects must occur after commit.
 5. [ ] Implement receipt-backed deduplication and connect durable receipts only after the transaction boundary is implemented.
 6. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.

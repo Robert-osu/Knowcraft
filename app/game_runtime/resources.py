@@ -231,6 +231,33 @@ class ResourceRegistry:
     def sealed(self) -> bool:
         return self._sealed
 
+    def snapshot_values(self) -> dict[str, Any]:
+        """Return a detached JSON-ready view of all registered resources."""
+        try:
+            return deepcopy(self._values)
+        except Exception as exc:
+            raise TypeError("resource registry snapshot cannot be isolated") from exc
+
+    def restore_values(self, values: dict[str, Any]) -> None:
+        """Restore an exact resource snapshot before the registry is sealed."""
+        if self._sealed:
+            raise ResourceRegistryError("cannot restore a sealed resource registry")
+        if not isinstance(values, dict):
+            raise TypeError("persisted Region state must be a resource mapping")
+        registered = set(self._descriptors)
+        persisted = set(values)
+        if registered != persisted:
+            missing = sorted(registered - persisted)
+            unknown = sorted(persisted - registered)
+            raise ResourceRegistryError(
+                f"persisted Region resource schema mismatch; missing={missing}, unknown={unknown}"
+            )
+        try:
+            restored = deepcopy(values)
+        except Exception as exc:
+            raise TypeError("persisted Region state cannot be isolated") from exc
+        self._values = restored
+
     def register(self, resource_id: str, initial_value: Any, *, owner_system_id: str) -> None:
         if self._sealed:
             raise ResourceRegistryError("resource registry is sealed")

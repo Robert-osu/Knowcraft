@@ -2,17 +2,16 @@
 
 ROLE: own one Region's bounded command admission, tick execution, system ordering,
 event dispatch, and Scheduler-local state mutation.
-FLOW: accept trusted commands through bounded per-source queues -> select work using
-local DRR and per-tick budgets -> execute systems serially in dependency order ->
-stage declared resource replacements and events for commands and autonomous
-systems -> publish the in-memory transaction after successful callback completion.
+FLOW: persist command envelopes before bounded queue admission -> select work using
+local DRR and per-tick budgets -> execute commands and autonomous systems serially ->
+atomically commit Region state, execution receipt, events, and outbox in PostgreSQL ->
+publish prepared in-memory replacements only after COMMIT.
 LEVELS: L1 single-server Region execution, fairness, bounded work, and future
 multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
 Scheduler.
-NEXT: autonomous system updates still need durable execution identities
-before they can be published as authoritative state. The optional PostgreSQL
-authority path restores Region resources before readiness and commits command
-state, receipt, events, and outbox before local publication.
+NEXT: add a retry-safe outbox relay and integrate the trusted consensus Control
+Plane client. PostgreSQL mode restores pending commands before readiness and
+uses Region state versions for deterministic autonomous execution identities.
 TODO: PostgreSQL authority is opt-in and requires capabilities issued by the
 trusted Control Plane. Without it this Scheduler remains process-local. The
 transaction boundary covers declared resources and staged events only; captured

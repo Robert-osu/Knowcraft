@@ -52,6 +52,7 @@ from .gameplay_persistence import (
     TaskAssignmentRecord,
     TaskAssignmentRepository,
 )
+from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
@@ -82,6 +83,7 @@ __all__ = [
     "SQLAlchemyWorldControlPlaneRepository",
     "WorldControlPlaneRecord",
     "CheckpointRepository",
+    "PostgresCommandReceiptRepository",
     "CommandReceipt",
     "CommandReceiptRepository",
     "DomainEventRecord",

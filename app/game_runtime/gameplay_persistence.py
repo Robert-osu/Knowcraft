@@ -1,14 +1,20 @@
-"""Data contracts for critical gameplay records and recovery planning.
+"""Contracts for critical gameplay records and Region recovery planning.
 
-ROLE: define record shapes and Repository/Planner boundaries only.
-FLOW: future Region recovery asks a planner for a plan; repositories provide
-receipts, assignments, events, and checkpoints to that planner.
-TODO: implement durable receipt transactions and schema/retention policy after
-the Stage 2 in-memory identity and handler transaction contracts are complete.
-No concrete persistence provider is implemented.
-LEVELS: L1 exact critical recovery → L2 gameplay durability and recovery planning. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — implement receipt-backed deduplication after the scheduler transaction boundary is stable; Stage 5 owns concrete providers.
+ROLE: define durable record shapes and Repository/Planner interfaces without
+implementing storage or recovery execution.
+FLOW: future Region recovery requests a plan -> repositories supply command
+receipts, task assignments, domain events, and checkpoints -> a planner describes
+the reconciliation/replay work required before the Region becomes ready.
+LEVELS: L1 exact recovery of critical outcomes -> L2 gameplay durability and
+recovery planning -> L3 persistence contracts.
+NEXT: Stage 2 — finalize receipt status, idempotency, and transaction semantics;
+Stage 5 owns concrete providers and recovery integration.
+TODO: no concrete gameplay persistence provider or recovery executor exists.
+Assignment ownership/version transitions, event schema evolution, and checkpoint
+compatibility/contents still require explicit contracts. Record definitions alone
+do not guarantee durable delivery or recovery.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass

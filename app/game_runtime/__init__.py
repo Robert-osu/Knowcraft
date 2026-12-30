@@ -15,6 +15,13 @@ from .persistence import (
     SQLAlchemyWorldControlPlaneRepository,
     WorldControlPlaneRecord,
 )
+from .gameplay_persistence import (
+    CommandExecution,
+    DomainEvent,
+    DurableCommandOutcome,
+    GameplayPersistenceConflict,
+    SQLAlchemyGameplayRepository,
+)
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
 from .system_registry import (
@@ -36,6 +43,11 @@ __all__ = [
     "ConcurrentControlPlaneUpdate",
     "SQLAlchemyWorldControlPlaneRepository",
     "WorldControlPlaneRecord",
+    "CommandExecution",
+    "DomainEvent",
+    "DurableCommandOutcome",
+    "GameplayPersistenceConflict",
+    "SQLAlchemyGameplayRepository",
     "ServerSimulationScheduler",
     "ResourceDescriptor",
     "ResourceRegistry",

@@ -69,6 +69,27 @@ class OwnerCommitCapability:
 
 
 @dataclass(frozen=True, slots=True)
+class ControlPlaneCommitCapability:
+    """Proof that the current Coordinator grant is held by the trusted caller."""
+
+    coordinator_id: str
+    coordinator_epoch: int
+    proof: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.coordinator_id, str) or not self.coordinator_id.strip():
+            raise ValueError("coordinator_id is required")
+        if (
+            isinstance(self.coordinator_epoch, bool)
+            or not isinstance(self.coordinator_epoch, int)
+            or self.coordinator_epoch < 1
+        ):
+            raise ValueError("coordinator_epoch must be a positive integer")
+        if not isinstance(self.proof, str) or len(self.proof.encode("utf-8")) < 32:
+            raise ValueError("Coordinator proof must contain at least 32 bytes of entropy")
+
+
+@dataclass(frozen=True, slots=True)
 class AuthoritativeEvent:
     event_type: str
     payload: Mapping[str, Any]
@@ -126,6 +147,7 @@ class PostgresAuthoritativeCommitter:
         world_id: str,
         ownership_unit_id: str,
         capability: OwnerCommitCapability,
+        coordinator_capability: ControlPlaneCommitCapability,
         *,
         initial_state: Mapping[str, Any] | None = None,
     ) -> RegionStateSnapshot:
@@ -152,6 +174,9 @@ class PostgresAuthoritativeCommitter:
                     owner_id=capability.owner_id,
                     ownership_epoch=capability.ownership_epoch,
                     owner_proof_hash=proof_hash,
+                    coordinator_id=coordinator_capability.coordinator_id,
+                    coordinator_epoch=coordinator_capability.coordinator_epoch,
+                    coordinator_proof_hash=_proof_digest(coordinator_capability.proof),
                 )
                 .on_conflict_do_nothing(
                     index_elements=[
@@ -171,27 +196,49 @@ class PostgresAuthoritativeCommitter:
             if fence is None:
                 raise RuntimeError("ownership fence insert completed without a readable row")
 
-            current_hash = fence.owner_proof_hash
-            same_epoch = (
-                fence.owner_id == capability.owner_id
-                and fence.ownership_epoch == capability.ownership_epoch
-            )
-            if same_epoch and current_hash == proof_hash:
-                pass
-            elif same_epoch and current_hash is None:
-                # One-time bootstrap for rows created before proof hashes existed.
-                fence.owner_proof_hash = proof_hash
-                fence.installed_at = datetime.now(timezone.utc)
-            elif capability.ownership_epoch > fence.ownership_epoch:
+            if capability.ownership_epoch < fence.ownership_epoch:
+                raise OwnershipFenceRejected("ownership_epoch cannot move backwards")
+            if capability.ownership_epoch == fence.ownership_epoch:
+                if fence.owner_id != capability.owner_id:
+                    raise OwnershipFenceRejected(
+                        "owner identity cannot change without advancing ownership_epoch"
+                    )
+                if fence.owner_proof_hash is None:
+                    # One-time bootstrap for rows created before proof hashes existed.
+                    fence.owner_proof_hash = proof_hash
+                elif not hmac.compare_digest(fence.owner_proof_hash, proof_hash):
+                    raise OwnershipFenceRejected(
+                        "Owner proof cannot rotate without advancing ownership_epoch"
+                    )
+            else:
                 fence.owner_id = capability.owner_id
                 fence.ownership_epoch = capability.ownership_epoch
                 fence.owner_proof_hash = proof_hash
                 fence.installed_at = datetime.now(timezone.utc)
+
+            coordinator_hash = _proof_digest(coordinator_capability.proof)
+            if fence.coordinator_epoch is None:
+                fence.coordinator_id = coordinator_capability.coordinator_id
+                fence.coordinator_epoch = coordinator_capability.coordinator_epoch
+                fence.coordinator_proof_hash = coordinator_hash
+            elif coordinator_capability.coordinator_epoch < fence.coordinator_epoch:
+                raise OwnershipFenceRejected("coordinator_epoch cannot move backwards")
+            elif coordinator_capability.coordinator_epoch == fence.coordinator_epoch:
+                if (
+                    fence.coordinator_id != coordinator_capability.coordinator_id
+                    or fence.coordinator_proof_hash is None
+                    or not hmac.compare_digest(
+                        fence.coordinator_proof_hash, coordinator_hash
+                    )
+                ):
+                    raise OwnershipFenceRejected(
+                        "Coordinator identity/proof cannot change without advancing "
+                        "coordinator_epoch"
+                    )
             else:
-                raise OwnershipFenceRejected(
-                    "fence installation must match the current capability or advance "
-                    "ownership_epoch monotonically"
-                )
+                fence.coordinator_id = coordinator_capability.coordinator_id
+                fence.coordinator_epoch = coordinator_capability.coordinator_epoch
+                fence.coordinator_proof_hash = coordinator_hash
 
             session.execute(
                 pg_insert(RegionStateRecord)
@@ -250,6 +297,7 @@ class PostgresAuthoritativeCommitter:
         source_id: str,
         ownership_unit_id: str,
         capability: OwnerCommitCapability,
+        coordinator_capability: ControlPlaneCommitCapability,
         expected_state_version: int,
         state_patch: Mapping[str, Any],
         result: Mapping[str, Any] | None = None,
@@ -283,6 +331,7 @@ class PostgresAuthoritativeCommitter:
             raise TypeError("events must contain AuthoritativeEvent values")
         event_payloads = tuple(_plain_json(event.payload) for event in event_values)
         proof_hash = _proof_digest(capability.proof)
+        coordinator_proof_hash = _proof_digest(coordinator_capability.proof)
         fingerprint = command.fingerprint()
         now = datetime.now(timezone.utc)
         receipt_key = (command.world_id, source_id, command.command_id)
@@ -304,6 +353,12 @@ class PostgresAuthoritativeCommitter:
                 or fence.ownership_epoch != capability.ownership_epoch
                 or fence.owner_proof_hash is None
                 or not hmac.compare_digest(fence.owner_proof_hash, proof_hash)
+                or fence.coordinator_id != coordinator_capability.coordinator_id
+                or fence.coordinator_epoch != coordinator_capability.coordinator_epoch
+                or fence.coordinator_proof_hash is None
+                or not hmac.compare_digest(
+                    fence.coordinator_proof_hash, coordinator_proof_hash
+                )
             ):
                 raise OwnershipFenceRejected(
                     "Owner identity, proof, or ownership_epoch does not match "

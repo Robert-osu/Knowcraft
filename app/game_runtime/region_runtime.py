@@ -4,11 +4,11 @@ ROLE: restore local placement metadata, construct one Scheduler per locally
 owned Region, route chunk-targeted commands, and supervise Region threads.
 FLOW: load Control Plane -> build local Region shells -> register systems ->
 start one scheduler thread per Region. Placement is static after startup.
-TODO: enforce lifecycle/readiness before command admission, require an explicit
-fencing epoch from trusted ingress, supervise partial startup/failures, and add
-remote ownership handoff only after a distributed authority protocol exists.
+TODO: add authenticated network ingress, full lifecycle-controller integration,
+supervised restart/recovery, and remote ownership handoff only after a distributed
+authority protocol exists.
 LEVELS: L1 one-world multi-Region hosting → L2 lifecycle supervision and command ingress. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 1 — enforce RUNNING admission and require an explicit trusted ownership epoch on every ingress path.
+NEXT: Stage 2 — define immutable command identity, deduplication, and handler mutation semantics.
 """
 from __future__ import annotations
 from dataclasses import dataclass, field

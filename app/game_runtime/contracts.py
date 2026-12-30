@@ -6,8 +6,9 @@ JSON payload and computes a canonical digest -> CommandIdentity and fingerprint
 support routing, conflict detection, and receipt-backed deduplication contracts.
 LEVELS: L1 explicit process boundaries and safe retries -> L2 command protocol ->
 L3 message contracts.
-NEXT: Stage 2A — specify database-side Owner fencing and ownership handoff before
-wiring receipt transitions into the durable authoritative-state commit boundary.
+NEXT: Stage 2A — independently review and implement database-side Owner fencing
+and ownership handoff before wiring receipt transitions into the durable
+authoritative-state commit boundary.
 TODO: immutable payloads and fingerprints do not themselves deduplicate commands.
 source_id must be assigned by trusted server ingress; a client-provided identity is
 not authentication. A standalone receipt write cannot make in-memory world state

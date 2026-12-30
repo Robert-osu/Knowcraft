@@ -1,4 +1,11 @@
-"""Versioned network contracts shared conceptually with the browser client."""
+"""Versioned command/message envelope shared conceptually with the client.
+
+ROLE: define the protocol-level identity and shape of an incoming command.
+FLOW: gateway validates/authenticates sender -> creates envelope -> runtime
+routes it to the owning Region Scheduler.
+TODO: freeze/copy nested payload data; add trusted-source metadata, size limits,
+capability checks, and an explicit protocol evolution policy.
+"""
 
 from dataclasses import dataclass
 from typing import Any

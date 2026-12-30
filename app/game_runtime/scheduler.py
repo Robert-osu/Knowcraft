@@ -6,11 +6,12 @@ FLOW: accept trusted commands through bounded per-source queues -> select work u
 local DRR and per-tick budgets -> execute systems serially in dependency order ->
 stage declared resource replacements and command events -> publish the in-memory
 transaction after successful handler completion.
-LEVELS: L1 independent Region execution, fairness, and bounded work -> L2 scheduling
-and execution -> L3 per-Region Scheduler.
-NEXT: Stage 2A — complete PostgreSQL Trusted Commit Boundary and HA safety gates
-before integrating durable receipts; Stage 2 handler review and Stage 3 failure
-policies remain downstream work.
+LEVELS: L1 single-server Region execution, fairness, bounded work, and future
+multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
+Scheduler.
+NEXT: review Stage 2 command handlers and Stage 3 failure policies; integrate
+durable receipts only after the single-server PostgreSQL authoritative commit
+boundary (atomic state/outcome/events/outbox plus DB-side fencing) is implemented.
 TODO: transaction guarantees cover declared Scheduler resource capabilities and
 staged events only. They do not roll back captured mutable state or external effects,
 provide durable commit, or fence an Owner at commit. PostgreSQL is the selected

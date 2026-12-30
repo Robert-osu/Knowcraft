@@ -211,3 +211,35 @@ No runtime verification or tests are implied by this document.
 5. Whether event-driven handlers share the same lifecycle descriptor as recurring systems.
 6. Hot reload/system replacement, explicitly excluded from the initial implementation.
 7. Parallel read-only execution, explicitly excluded from the initial implementation.
+
+
+## 12. Initial implementation status
+
+The first implementation slice is now present in `app/game_runtime/system_registry.py` and integrated with `ServerSimulationScheduler`.
+
+Implemented in this slice:
+
+- `SystemRegistry` accepts registrations before the first scheduler start/step and becomes immutable after graph sealing.
+- `requires` expresses both initialization availability and update ordering: the dependency initializes and updates before its dependent.
+- `before` and `after` add explicit update-order edges.
+- The registry validates missing references and rejects cycles before initialization.
+- A stable topological sort uses the declared integer priority and then `system_id` as tie-breakers.
+- Optional one-time `initialize` and `shutdown` callbacks are invoked in dependency order and reverse dependency order respectively.
+- Runtime update failures mark the system FAILED and propagate out of the scheduler; the runtime loop then stops and performs bounded reverse-order cleanup.
+- Diagnostics expose registration order/constraints and lifecycle state without implicitly sealing the registry.
+- A runtime instance is one-shot; restart requires construction of a new runtime instance.
+
+Compatibility note: the existing scheduler's public `register(..., hz=..., order=...)` shape remains available. `order` now acts as a stable priority among systems that are simultaneously eligible in the topological sort; it cannot override dependency edges. The initial implementation retains frequency-based cadence from the existing scheduler. Tick-count cadence, fixed timestep, and catch-up policy remain deferred until the global simulation clock is finalized.
+
+Not yet implemented by this slice:
+
+- mechanically enforced state ownership/read-vs-write declarations;
+- separate named execution phases per system;
+- optional-system degraded operation;
+- runtime hot replacement;
+- parallel execution;
+- asynchronous initialization/readiness;
+- durable task cancellation/recovery semantics;
+- comprehensive runtime diagnostics and health integration.
+
+The registry establishes lifecycle and ordering boundaries; it does not make arbitrary Python callbacks pure or prevent a callback from reaching mutable globals. State access enforcement remains a separate implementation task.

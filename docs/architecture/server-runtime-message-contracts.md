@@ -83,7 +83,8 @@ The scheduler executes commands serially in its authoritative context. Handlers 
 - Canonical JSON (sorted mapping keys, compact separators, UTF-8, finite numbers only) produces `payload_digest`; the command fingerprint includes protocol version, world, actor, command type, and that digest.
 - Handler execution uses one command transaction. All authoritative mutations and events are staged; the scheduler publishes them together only after the handler succeeds. An exception discards the staged state and events. A handler may not perform external side effects or mutate world state through captured references; such effects must be represented as post-commit/outbox work.
 - A command is **Completed** only after the transaction commit. Returning normally without a committed transaction is not success.
-- This transaction contract is the target invariant. The current ResourceRegistry has atomic replacement for one resource update, but it does not yet provide a transaction spanning all mutations made by a command handler.
+- This transaction contract is the target invariant, not a current guarantee. `ResourceRegistry` can atomically replace one resource, but has no multi-resource transaction. More importantly, command handlers currently receive a `SimulationContext` with no resource capabilities, while system callbacks receive owner-scoped resource access. A handler can still mutate an object captured by its closure; the Scheduler cannot stage or roll back that mutation.
+- Therefore a registry-only transaction helper would not make command execution atomic. Before wiring commit, handler registration must declare the owning system/principal and its readable/writable resources; the Scheduler must issue transaction-scoped capabilities limited to those declarations. All world mutations must pass through those capabilities. Captured mutable world state and external effects are outside the transaction and must be removed from handlers or deferred until after commit.
 
 ## 6. Source queues and ordering
 
@@ -226,7 +227,7 @@ Decisions now fixed:
 Still to implement or decide:
 
 1. Scheduler receipt ledger and duplicate/conflict handling, including in-flight duplicate behavior and bounded retention.
-2. A cross-resource command transaction integrated with handler mutation APIs. Current ResourceRegistry updates are atomic per resource only.
+2. Audit all command-handler registrations and mutation paths. Then define owner-scoped read/write declarations for handlers and integrate a transaction that stages every declared resource replacement plus emitted events. Do not claim atomicity for captured mutable objects or external effects. Current ResourceRegistry updates are atomic per resource only, and command handlers currently receive no resource capabilities.
 3. Durable receipt storage and transactionally coupled receipts/outbox. Do this only after the in-memory transaction boundary is stable; no concrete provider is selected here.
 4. Exact event ID allocation/replay behavior and integration with the Region's tick/ordinal source.
 5. Event subscriber failure policy and whether critical event classes require retry/dead-letter handling.

@@ -72,6 +72,9 @@ class ServerMultiRegionRuntime:
             repository = SQLAlchemyWorldControlPlaneRepository()
         self.world_id = world_id
         self.local_server_id = local_server_id
+        if coordinator_server_id is not None and (not isinstance(coordinator_server_id, str) or not coordinator_server_id.strip()):
+            raise ValueError("coordinator_server_id must be a non-empty string when provided")
+        self.coordinator_server_id = coordinator_server_id or local_server_id
         self._scheduler_options = dict(scheduler_options or {})
         if (
             not isinstance(ownership_renew_interval_seconds, (int, float))
@@ -251,6 +254,7 @@ class ServerMultiRegionRuntime:
                                 world_id=self.world_id,
                                 ownership_unit_id=entry.definition.region_id,
                                 owner_server_id=self.local_server_id,
+                                coordinator_server_id=self.coordinator_server_id,
                             )
                             snapshot = controller.acquire_and_fence(
                                 initial_state=entry.scheduler.initial_resource_snapshot(),

@@ -5,6 +5,8 @@ FLOW: future Region recovery asks a planner for a plan; repositories provide
 receipts, assignments, events, and checkpoints to that planner.
 TODO: settle identity/scope, status enums, schema evolution, ordering, retention,
 transaction guarantees, and concrete providers. No persistence is implemented.
+L1 exact critical recovery → L2 gameplay durability and recovery planning.
+NEXT: Stage 2/5 — settle identity, status, ordering, and transaction semantics before concrete providers.
 """
 from __future__ import annotations
 

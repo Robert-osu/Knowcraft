@@ -30,6 +30,8 @@ class SystemDescriptor:
     after: tuple[str, ...] = ()
     initialize: Callable[[], None] | None = None
     shutdown: Callable[[], None] | None = None
+    read_resources: tuple[str, ...] = ()
+    write_resources: tuple[str, ...] = ()
 
 
 class SystemRegistryError(RuntimeError):
@@ -76,6 +78,8 @@ class SystemRegistry:
         after: tuple[str, ...] = (),
         initialize: Callable[[], None] | None = None,
         shutdown: Callable[[], None] | None = None,
+        read_resources: tuple[str, ...] = (),
+        write_resources: tuple[str, ...] = (),
     ) -> None:
         if self.sealed:
             raise SystemRegistryError("system registry is sealed")
@@ -104,6 +108,17 @@ class SystemRegistry:
                 raise ValueError(f"system {system_id} cannot depend on or order itself")
             normalized[name] = items
 
+        resource_access: dict[str, tuple[str, ...]] = {}
+        for name, values in (("read_resources", read_resources), ("write_resources", write_resources)):
+            if isinstance(values, str):
+                raise TypeError(f"{name} must be a sequence of resource IDs, not a string")
+            items = tuple(values)
+            if any(not isinstance(item, str) or not item.strip() for item in items):
+                raise ValueError(f"{name} contains an invalid resource ID")
+            if len(set(items)) != len(items):
+                raise ValueError(f"{name} contains duplicate resource IDs")
+            resource_access[name] = items
+
         self._descriptors[system_id] = SystemDescriptor(
             system_id=system_id,
             update=update,
@@ -114,6 +129,8 @@ class SystemRegistry:
             after=normalized["after"],
             initialize=initialize,
             shutdown=shutdown,
+            read_resources=resource_access["read_resources"],
+            write_resources=resource_access["write_resources"],
         )
         self._states[system_id] = SystemLifecycle.REGISTERED
 

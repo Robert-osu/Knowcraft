@@ -18,7 +18,7 @@ class ServerWorldRuntime:
         self.activity = ServerWorldActivityManager()
         self.simulation = ServerSimulationScheduler(world_id)
         self._unsubscribe_activity = self.activity.subscribe(
-            lambda change: self.simulation.set_mode(change.mode)
+            lambda change: self.simulation.request_mode(change.mode)
         )
         self._lock = Lock()
         self._stop = Event()
@@ -86,5 +86,5 @@ class ServerWorldRuntime:
             self._destroyed = True
             self._stop.set()
         self.stop()
-        self.activity.set_mode("SUSPENDED", reason="runtime-destroyed")
         self._unsubscribe_activity()
+        self.activity.set_mode("SUSPENDED", reason="runtime-destroyed")

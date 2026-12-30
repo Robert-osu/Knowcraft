@@ -266,11 +266,11 @@ The durable gameplay transaction must atomically include all records required to
 
 **Ownership-transfer safety rule:** a new Owner may be activated for authoritative gameplay writes only after its newer fencing epoch has been installed at the gameplay database commit boundary. Until that installation succeeds, the previous Owner remains the only database-authorized writer (or writes are paused); after it succeeds, every commit carrying the old epoch is rejected. Control Plane lease expiry or election alone is not sufficient to authorize the new Owner to write.
 
-This establishes a deliberate two-stage handoff between consensus authority and the gameplay database. The exact ordering, retries, crash recovery, and behavior during partitions must be specified by the ownership-transfer state machine before implementation. The state machine must also define how epoch installation serializes with in-flight commits, including transactions that began before the fence changed but attempt to commit afterward.
+This establishes a deliberate two-stage handoff between consensus authority and the gameplay database. The required ordering, retries, crash recovery, partition behavior, and serialization with in-flight commits are specified in section 10.3. Provider-specific behavior and implementation remain pending review and validation.
 
 **Technology selection remains open.** PostgreSQL is a candidate for the transactional gameplay store; CockroachDB and YugabyteDB may be evaluated if distributed SQL placement/availability requirements justify them. No specific database is selected here. The Control Plane consensus implementation and its metadata store are also not selected. The existing SQLite/SQLAlchemy adapter remains a local scaffold and is not distributed consensus or a multi-server fencing mechanism.
 
-**Next contract:** define the fencing and ownership-transfer protocol as a deterministic state machine, including durable states, linearization points, retry rules, and crash/partition cases for the old Owner, new Owner, Control Plane, and gameplay database.
+**Next contract:** independently review section 10.3 against the selected database's transaction/HA guarantees and the trusted Owner capability boundary; then select providers and implement the protocol without weakening its invariants.
 
 ## 10.3 Ownership handoff and database-side fencing protocol
 

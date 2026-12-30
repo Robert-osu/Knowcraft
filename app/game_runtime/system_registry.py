@@ -260,6 +260,7 @@ class SystemRegistry:
                         f"{initialized_id}: {type(cleanup_exc).__name__}: {cleanup_exc}"
                     )
             self._initialized.clear()
+            self._shutdown = True
             detail = f"{type(exc).__name__}: {exc}"
             if cleanup_errors:
                 detail += "; rollback cleanup errors: " + "; ".join(cleanup_errors)

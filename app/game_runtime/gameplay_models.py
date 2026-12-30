@@ -1,9 +1,28 @@
 """PostgreSQL schema models for durable authoritative gameplay records.
 
-These models describe the persistence schema only. They do not authorize writes:
-the trusted commit boundary, database-side capability/proof verification, and
-fence-serialized commit procedure must be implemented before authoritative commits
-are enabled. Apply schema changes through the dedicated Alembic environment.
+These models describe the persistence schema only. They do not authorize writes.
+Before authoritative gameplay writes are enabled, implement one explicit
+PostgreSQL transaction with these invariants:
+
+1. Lock gameplay_ownership_fences for (world_id, ownership_unit_id) using
+   SELECT ... FOR UPDATE; validate owner_id, ownership_epoch, and the trusted
+   Owner capability/proof in the trusted commit boundary. A lease or local
+   ControlPlane lookup is not sufficient.
+2. Check the expected Region state_version and update the Region state using
+   that version and the validated fence. Stale Owner epochs and stale state
+   versions must fail closed.
+3. In the same transaction, deduplicate by the receipt primary key
+   (world_id, source_id, command_id), verify semantic_fingerprint/payload identity,
+   and write the terminal COMPLETED receipt, domain events, and matching outbox
+   rows together with the new state.
+4. COMMIT is the only durable success point. On any validation, constraint, or
+   write failure, roll back every write. Publish prepared in-memory state/events
+   only after COMMIT; relay outbox rows only after commit with retry-safe delivery.
+
+Use PostgreSQL transactions, row locks, constraints, unique keys, and conditional
+updates directly. Do not introduce a generic transaction-manager abstraction.
+The schema alone does not provide these guarantees. Apply schema changes through
+the dedicated Alembic environment.
 """
 
 from __future__ import annotations

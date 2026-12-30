@@ -111,6 +111,8 @@ class ServerMultiRegionRuntime:
         self._authority_provider = authority_provider
         self._control_plane = WorldControlPlane(world_id, repository=repository)
         self._control_plane.register_server(local_server_id)
+        if self.coordinator_server_id != local_server_id:
+            self._control_plane.register_server(self.coordinator_server_id)
         self._regions: dict[str, _RegionEntry] = {}
         self._lock = Lock()
         self._started = False
@@ -144,7 +146,8 @@ class ServerMultiRegionRuntime:
                 raise RuntimeError("Regions cannot be registered after runtime start")
             definition = RegionDefinition.create(region_id, chunks)
             placement = self._control_plane.register_region(
-                definition, owner_server_id=self.local_server_id
+                definition, owner_server_id=self.local_server_id,
+                coordinator_server_id=self.coordinator_server_id,
             )
             if placement.owner_server_id != self.local_server_id:
                 raise RuntimeError(

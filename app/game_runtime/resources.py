@@ -7,11 +7,12 @@ only after successful handler completion.
 LEVELS: L1 single-writer authoritative state -> L2 system/resource access and
 in-process mutation boundary -> L3 resource registry.
 NEXT: Stage 5 — classify domain state as exact-durable, checkpointed, or ephemeral
-before introducing concrete persistence providers.
+and connect it only after the PostgreSQL fenced commit boundary is available.
 TODO: this is an in-memory Scheduler-local boundary, not durable or distributed
-atomicity. Captured mutable references and external side effects remain outside
-rollback and are forbidden in command handlers. Remote Worker results return to
-the authoritative Owner for validation and commit.
+atomicity. PostgreSQL is selected for gameplay durability but is not integrated here.
+Captured mutable references and external side effects remain outside rollback and
+are forbidden in command handlers. Remote Worker results return to the authoritative
+Owner for validation and commit.
 """
 
 from __future__ import annotations

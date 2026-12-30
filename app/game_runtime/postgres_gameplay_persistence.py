@@ -118,6 +118,7 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
                         CommandStatus.RECEIVED.value,
                         CommandStatus.QUEUED.value,
                         CommandStatus.EXECUTING.value,
+                        CommandStatus.FAILED.value,
                     ]),
                 )
                 .order_by(CommandReceiptRecord.created_at)

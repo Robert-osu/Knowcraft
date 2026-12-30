@@ -1,19 +1,19 @@
-"""Single-process host for independent Region Scheduler instances.
+"""Local host and ingress boundary for independently scheduled Regions.
 
-L1 — One persistent world is partitioned into independently scheduled Regions.
-L2 — This host restores local placement and supervises the Regions owned here.
-L3 — It creates one Scheduler/thread per locally owned Region and routes commands.
-L4 — Local readiness and epoch checks protect this scaffold's ingress boundary;
-they are not distributed lifecycle control or consensus-backed fencing.
-L5 — Authenticated network ingress, supervised recovery, remote ownership
-handoff, and distributed Worker assignment remain future stages.
-
-BOUNDARY: a Region is an ownership boundary, not the only possible unit of
-compute placement. Future bounded tasks/subsystem work may execute on another
-Worker without transferring Region ownership; the authoritative Owner must
-validate inputs and fencing before commit. This host currently has no remote
-Worker pool, capacity planner, or dynamic assignment handoff.
+ROLE: own locally placed Region schedulers, their threads, readiness, and command routing.
+FLOW: restore local placements -> create one Scheduler per hosted Region -> initialize
+on its first successful tick -> admit commands only while local readiness and epoch
+checks pass -> stop and join every owned Region thread.
+LEVELS: L1 independent persistent Regions and single-writer authority -> L2 runtime
+hosting, lifecycle, and command ingress -> L3 canonical local multi-Region host.
+NEXT: Stage 4 — integrate an enforcing lifecycle supervisor, recovery, and application
+lifespan ownership.
+TODO: local readiness and Control Plane epoch comparison are scaffold gates only;
+they do not provide recovery, distributed fencing, authenticated network ingress,
+remote Worker assignment, or commit-time authority validation. Region ownership
+must remain separate from compute/task placement.
 """
+
 from __future__ import annotations
 from dataclasses import dataclass, field
 from threading import Event, Lock, Thread, current_thread

@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 import math
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 
 from .contracts import COMMAND_STATUS_TRANSITIONS, CommandStatus
@@ -79,6 +79,8 @@ def _to_receipt(record: CommandReceiptRecord) -> CommandReceipt:
         error_code=record.error_code,
         created_at=record.created_at,
         completed_at=record.completed_at,
+        ownership_unit_id=record.ownership_unit_id,
+        payload=record.command_payload,
     )
 
 
@@ -100,6 +102,30 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
             )
             return None if record is None else _to_receipt(record)
 
+    def list_pending(
+        self, world_id: str, ownership_unit_id: str, *, limit: int = 1000
+    ) -> tuple[CommandReceipt, ...]:
+        if not isinstance(limit, int) or isinstance(limit, bool) or limit < 1:
+            raise ValueError("limit must be a positive integer")
+        with gameplay_session() as session:
+            records = session.scalars(
+                select(CommandReceiptRecord)
+                .where(
+                    CommandReceiptRecord.world_id == world_id,
+                    CommandReceiptRecord.ownership_unit_id == ownership_unit_id,
+                    CommandReceiptRecord.status.in_([
+                        CommandStatus.RECEIVED.value, CommandStatus.QUEUED.value,
+                    ]),
+                )
+                .order_by(
+                    CommandReceiptRecord.created_at,
+                    CommandReceiptRecord.source_id,
+                    CommandReceiptRecord.command_id,
+                )
+                .limit(limit)
+            ).all()
+            return tuple(_to_receipt(record) for record in records)
+
     def claim(self, receipt: CommandReceipt) -> tuple[bool, CommandReceipt]:
         if receipt.status is not CommandStatus.RECEIVED:
             raise ValueError("a new command receipt must start in RECEIVED")
@@ -107,6 +133,10 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
             "world_id": receipt.world_id,
             "source_id": receipt.source_id,
             "command_id": receipt.command_id,
+            "ownership_unit_id": receipt.ownership_unit_id,
+            "command_payload": (
+                None if receipt.payload is None else _plain_json(receipt.payload)
+            ),
             "actor_id": receipt.actor_id,
             "command_type": receipt.command_type,
             "payload_version": receipt.payload_version,

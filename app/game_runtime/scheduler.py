@@ -175,6 +175,7 @@ class ServerSimulationScheduler:
         self._command_admission_suspended = False
         self._suspended_command_rejections = 0
         self._pending_command_count = 0
+        self._durable_command_keys: set[tuple[str, str]] = set()
         self._command_results: deque[CommandResult] = deque(maxlen=200)
         self._last_tick: float | None = None
         self._running = False
@@ -409,37 +410,6 @@ class ServerSimulationScheduler:
         if not isinstance(source_id, str) or not source_id.strip():
             raise ValueError("trusted source_id is required")
 
-        if self._postgres_committer is not None:
-            assert self._receipt_repository is not None
-            assert self._ownership_unit_id is not None
-            receipt = CommandReceipt(
-                world_id=command.world_id,
-                source_id=source_id,
-                command_id=command.command_id,
-                actor_id=command.actor_id,
-                command_type=command.command_type,
-                payload_version=command.protocol_version,
-                payload_digest=command.payload_digest,
-                semantic_fingerprint=command.fingerprint(),
-                status=CommandStatus.RECEIVED,
-                created_at=datetime.now(timezone.utc),
-                ownership_unit_id=self._ownership_unit_id,
-                payload=command.payload,
-            )
-            inserted, stored = self._receipt_repository.claim(receipt)
-            if stored.semantic_fingerprint != command.fingerprint():
-                raise RuntimeError("durable command identity conflicts with stored receipt")
-            if stored.status in (CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED):
-                self._record_command_result(
-                    command, source_id, stored.status.value, replayed=True
-                )
-                return True
-            if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
-                self._record_command_result(
-                    command, source_id, "ambiguous",
-                    "durable command is already executing and requires reconciliation",
-                )
-                return False
         with self._command_lock:
             if self._command_admission_suspended:
                 return False
@@ -453,6 +423,43 @@ class ServerSimulationScheduler:
                 return False
             if source is not None and len(source.commands) >= self.command_queue_limit_per_source:
                 return False
+            if self._postgres_committer is not None:
+                assert self._receipt_repository is not None
+                assert self._ownership_unit_id is not None
+                key = (source_id, command.command_id)
+                if key in self._durable_command_keys:
+                    return True
+                receipt = CommandReceipt(
+                    world_id=command.world_id,
+                    source_id=source_id,
+                    command_id=command.command_id,
+                    actor_id=command.actor_id,
+                    command_type=command.command_type,
+                    payload_version=command.protocol_version,
+                    payload_digest=command.payload_digest,
+                    semantic_fingerprint=command.fingerprint(),
+                    status=CommandStatus.RECEIVED,
+                    created_at=datetime.now(timezone.utc),
+                    ownership_unit_id=self._ownership_unit_id,
+                    payload=command.payload,
+                )
+                _, stored = self._receipt_repository.claim(receipt)
+                if stored.semantic_fingerprint != command.fingerprint():
+                    raise RuntimeError("durable command identity conflicts with stored receipt")
+                if stored.status in (
+                    CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED
+                ):
+                    self._record_command_result(
+                        command, source_id, stored.status.value, replayed=True
+                    )
+                    return True
+                if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
+                    self._record_command_result(
+                        command, source_id, "ambiguous",
+                        "durable command is already executing and requires reconciliation",
+                    )
+                    return False
+                self._durable_command_keys.add(key)
             if source is None:
                 source = _CommandSourceQueue()
                 self._command_sources[source_id] = source

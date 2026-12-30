@@ -1,12 +1,20 @@
-"""Registry and lifecycle for Scheduler-owned simulation systems.
+"""Dependency ordering and process-local lifecycle for Region systems.
 
-ROLE: validate declarations and compute deterministic initialization/update order.
-FLOW: register dependencies -> seal graphs -> initialize in dependency order
--> mark running -> shut down initialized systems in reverse order.
-TODO: define hot-reload, per-system execution budgets, and recovery after a
-system failure; current lifecycle state is process-local to one Scheduler.
-LEVELS: L1 deterministic Region execution → L2 system dependency and lifecycle management. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 3/5 — define failure policy and execution budgets after scheduler failure boundaries are explicit.
+L1 — A Region Scheduler owns its system execution lifecycle.
+L2 — This registry validates system declarations and builds deterministic
+initialization and recurring-update orders.
+L3 — Dependencies constrain order; interval_seconds controls when a system is
+due; lifecycle callbacks initialize and shut down systems.
+L4 — The registry currently orders systems; it does not execute them in
+parallel, enforce server-wide capacity budgets, or choose an operation's
+simulation fidelity.
+L5 — Per-system execution budgets, failure recovery, and hot reload remain
+future work and must align with server-capacity-and-work-placement-design.md
+and simulation-execution-fidelity-design.md.
+
+BOUNDARY: a system's update cadence is not a separate world clock. Systems
+must account for elapsed Region logical time and process due transitions when
+they are next evaluated.
 """
 
 from __future__ import annotations

@@ -59,21 +59,17 @@ def _build_gameplay_runtime():
     server_id = configured["KNOWCRAFT_SERVER_ID"]
     world_id = configured["KNOWCRAFT_WORLD_ID"]
     coordinator_id = os.getenv("KNOWCRAFT_COORDINATOR_SERVER_ID", "").strip() or server_id
-    allowed_coordinators = {
-        item.strip()
-        for item in os.getenv("KNOWCRAFT_ALLOWED_COORDINATORS", "").split(",")
-        if item.strip()
-    }
-    if coordinator_id != server_id and coordinator_id not in allowed_coordinators:
+    if coordinator_id != server_id:
         raise RuntimeError(
-            "A remote Coordinator must be listed in KNOWCRAFT_ALLOWED_COORDINATORS"
+            "Remote Coordinator is disabled until an authenticated Coordinator "
+            "capability exchange is implemented; set KNOWCRAFT_COORDINATOR_SERVER_ID "
+            "to KNOWCRAFT_SERVER_ID"
         )
 
     endpoint = configured["KNOWCRAFT_ETCD_ENDPOINT"]
     control_plane = EtcdV3ControlPlaneClient(
         endpoint=endpoint,
         server_id=server_id,
-        allowed_coordinator_server_ids=allowed_coordinators,
         bearer_token=os.getenv("KNOWCRAFT_ETCD_TOKEN", "").strip() or None,
         ca_file=os.getenv("KNOWCRAFT_ETCD_CA_FILE", "").strip() or None,
         lease_ttl_seconds=int(os.getenv("KNOWCRAFT_OWNERSHIP_LEASE_TTL", "15")),

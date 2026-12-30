@@ -73,9 +73,11 @@ This distinction allows parallel computation without allowing two servers to mut
 
 The control plane is a logical responsibility, not necessarily a separate service/process in the first implementation.
 
-The first local implementation now exists in `app/game_runtime/control_plane.py` as `WorldControlPlane`. It maintains registered server-node identities, Region definitions, chunk-to-Region lookup, Region placement, and ownership/coordinator epoch metadata. `ServerMultiRegionRuntime` registers its local server, registers local Regions in the directory, seals placement at startup, and routes commands either by Region ID or by world chunk coordinate. A supplied stale ownership epoch is rejected before command admission.
+The local implementation exists in `app/game_runtime/control_plane.py` as `WorldControlPlane`. It maintains registered server-node identities, Region definitions, chunk-to-Region lookup, Region placement, and ownership/coordinator epoch metadata. `ServerMultiRegionRuntime` restores durable placement, creates local scheduler shells for Regions assigned to its server identity, seals placement at startup, and routes commands by Region ID or world chunk coordinate. A supplied stale ownership epoch is rejected before command admission.
 
-This implementation is deliberately process-local. Its epoch check is a local admission guard, not a distributed fencing guarantee: it cannot prevent a partitioned or recovered remote process from writing. Metadata is immutable after `seal()`; live reassignment, server health transitions, consensus, durable metadata, and Coordinator election are not implemented. The current multi-Region host runs only Regions assigned to its own local server identity.
+Metadata snapshots are stored atomically in the existing SQLAlchemy database through `app/game_runtime/persistence.py` (`game_world_control_plane`). Writes use a monotonically increasing snapshot revision and optimistic concurrency checks. The model is registered during `initialize_database()`. On restart, server identities are restored with liveness `UNKNOWN`; a server becomes locally `ACTIVE` only when that process registers itself. Region placement and ownership/coordinator epochs survive restart, while scheduler systems and handlers must be configured again.
+
+This remains a local persistence boundary, not distributed consensus or fencing. The current project database is SQLite; using this repository across multiple server processes is not a substitute for a consensus-backed metadata store. Metadata is immutable after `seal()`; live reassignment, server health transitions, consensus, durable leases, and Coordinator election are not implemented. The current multi-Region host executes only Regions assigned to its own local server identity.
 
 It maintains and coordinates:
 
@@ -198,13 +200,14 @@ No one of these systems solves Knowcraft's combined requirements for spatial sim
 1. **Architecture and contract baseline:** define identifiers, ownership units, epochs, control-plane metadata, messages, and lifecycle transitions. The baseline is recorded in this document.
 2. **Single-server multi-Region foundation:** implemented as a local host in `app/game_runtime/region_runtime.py`. It creates an independent scheduler/thread per Region and exposes per-Region diagnostics.
 3. **Local World Control Plane and directory:** implemented as a process-local metadata registry in `app/game_runtime/control_plane.py`. It registers server identities and connected, non-overlapping Region chunk sets; stores Region placement and initial ownership/coordinator epochs; seals metadata at runtime startup; resolves chunk-to-Region routing; and validates a supplied ownership epoch before local command admission. Placement is static after startup. This stage does not provide distributed fencing or failover.
-4. **Durable ownership metadata:** persist chunk/Region mapping, assignments, epochs, command receipts, and recovery records.
-5. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and distributed fencing.
-6. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
-7. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.
-8. **Cooperative Region execution:** remote Workers, versioned inputs/results, authority validation, and mixed spatial/subsystem scheduling.
-9. **Adaptive balancing and repartitioning:** hybrid placement, hysteresis, split/merge, and load-aware chunk movement.
-10. **Operational hardening:** network partitions, crash recovery, rolling upgrades, observability, and capacity testing.
+4. **Durable local directory metadata:** implemented in `app/game_runtime/persistence.py`. The existing SQLAlchemy database stores server identities, chunk/Region mapping, owner and Coordinator placement, both epochs, and a revisioned atomic snapshot. `initialize_database()` creates the table. The runtime restores Region placements and local scheduler shells after restart; process-local systems/handlers are reconfigured by the host. This does not yet persist command receipts, task assignments/results, or recovery journals, and it is not multi-server coordination.
+5. **Durable gameplay recovery records:** persist critical command receipts, task assignments/results, event journal/outbox records, and checkpoint metadata under the previously accepted hybrid recovery model.
+6. **Multi-server control plane:** server membership, heartbeats/health, capacity reports, Coordinator election, and distributed fencing.
+7. **Region placement and migration:** transfer Region/Chunk ownership safely between servers.
+8. **Inter-Region messaging:** bounded, deduplicated, durable messaging for critical cross-boundary operations.
+9. **Cooperative Region execution:** remote Workers, versioned inputs/results, authority validation, and mixed spatial/subsystem scheduling.
+10. **Adaptive balancing and repartitioning:** hybrid placement, hysteresis, split/merge, and load-aware chunk movement.
+11. **Operational hardening:** network partitions, crash recovery, rolling upgrades, observability, and capacity testing.
 
 Implementation must not skip the ownership and fencing contracts in order to reach multi-server execution sooner.
 
@@ -227,4 +230,4 @@ Its initial deployment scope (one world scheduler, no distributed simulation) is
 - Exact rules for splitting/merging Regions and repartitioning chunks.
 - Whether and where a third-party orchestration product is adopted.
 
-These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host and local directory are execution/metadata scaffolds only; they do not yet provide durable ownership, distributed fencing, remote Workers, persistence, automatic Coordinator election, server health management, or safe live repartitioning.
+These are implementation decisions to resolve from the contracts and operational constraints, not reasons to postpone the architecture baseline. The local multi-Region host and durable local directory are execution/metadata scaffolds only; they do not yet provide distributed fencing, remote Workers, durable gameplay command receipts or recovery journals, automatic Coordinator election, server health management, or safe live repartitioning.

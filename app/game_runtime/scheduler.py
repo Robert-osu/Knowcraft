@@ -4,11 +4,11 @@ ROLE: own tick execution, command fairness, event delivery, system ordering, and
 capability-scoped in-memory resource mutation.
 FLOW: apply control requests -> deliver prior events -> execute a bounded DRR
 command batch -> update due systems in dependency order.
-TODO: integrate lifecycle admission/fencing, immutable payloads, durable receipts,
-handler atomicity, event-handler isolation, and queue-age/overload metrics. The
-host, not this class, owns the Scheduler thread.
+TODO: define durable command identity/receipts, handler atomicity, event-handler
+isolation, and queue-age/overload metrics. Distributed commit fencing remains a
+later authority-layer responsibility; the host owns the Scheduler thread.
 LEVELS: L1 fairness and bounded execution → L2 per-Region scheduling and command execution. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 1/2 — enforce lifecycle admission, then settle immutable command identity and handler atomicity.
+NEXT: Stage 2 — settle immutable command identity and handler atomicity.
 """
 
 from __future__ import annotations
@@ -140,6 +140,10 @@ class ServerSimulationScheduler:
         self._active_command_sources: deque[str] = deque()
         self._command_lock = Lock()
         self._command_admission_token: object | None = None
+        # Suspension closes ingress synchronously, before the mode change is applied
+        # by the scheduler thread at its next tick boundary.
+        self._command_admission_suspended = False
+        self._suspended_command_rejections = 0
         self._pending_command_count = 0
         self._command_results: deque[CommandResult] = deque(maxlen=200)
         self._last_tick: float | None = None
@@ -268,6 +272,8 @@ class ServerSimulationScheduler:
             raise ValueError("trusted source_id is required")
 
         with self._command_lock:
+            if self._command_admission_suspended:
+                return False
             if (
                 self._command_admission_token is not None
                 and _admission_token is not self._command_admission_token
@@ -310,11 +316,36 @@ class ServerSimulationScheduler:
         self._events.append(SimulationEvent(topic, payload))
 
     def request_mode(self, mode: str) -> None:
-        """Thread-safe control-plane request, applied at the next tick boundary."""
+        """Request a mode change; suspension closes ingress immediately.
+
+        The current tick may finish, but no later command can enter the queue.
+        Commands still queued at the suspension boundary are explicitly rejected
+        rather than replayed blindly after resume.
+        """
         if mode not in self.MODES:
             raise ValueError(f"unknown server simulation mode: {mode}")
         with self._pending_mode_lock:
             self._pending_mode = mode
+        if mode == "SUSPENDED":
+            with self._command_lock:
+                self._command_admission_suspended = True
+                rejected = self._pending_command_count
+                for source_id, source in self._command_sources.items():
+                    for command in source.commands:
+                        self._command_results.append(CommandResult(
+                            command.command_id, source_id, "rejected",
+                            "command discarded because Region entered SUSPENDED",
+                        ))
+                self._command_sources.clear()
+                self._active_command_sources.clear()
+                self._pending_command_count = 0
+                self._suspended_command_rejections += rejected
+
+    @property
+    def command_admission_open(self) -> bool:
+        """Whether producers may currently enqueue commands."""
+        with self._command_lock:
+            return not self._command_admission_suspended
 
     def set_mode(self, mode: str) -> None:
         """Compatibility alias; mode changes are deferred to a tick boundary."""
@@ -324,13 +355,18 @@ class ServerSimulationScheduler:
         with self._pending_mode_lock:
             mode = self._pending_mode
             self._pending_mode = None
-        if mode is None or mode == self.mode:
+        if mode is None:
             return
-        self.mode = mode
-        self._last_tick = None
-        for system in self._systems.values():
-            system.next_due = None
-            system.last_update = None
+        if mode != self.mode:
+            self.mode = mode
+            self._last_tick = None
+            for system in self._systems.values():
+                system.next_due = None
+                system.last_update = None
+        # Reopen ingress only on the scheduler thread, at the tick boundary
+        # that actually applies a non-suspended mode.
+        with self._command_lock:
+            self._command_admission_suspended = mode == "SUSPENDED"
 
     def _record_command_result(
         self, command: CommandEnvelope, source_id: str, status: str,
@@ -604,6 +640,8 @@ class ServerSimulationScheduler:
             "execution_owner_set": self._owner_thread_id is not None,
             "pending_commands": pending_commands,
             "active_command_sources": active_sources,
+            "command_admission_open": self.command_admission_open,
+            "suspended_command_rejections": self._suspended_command_rejections,
             "pending_commands_by_source": pending_by_source,
             "command_results": command_results,
         }

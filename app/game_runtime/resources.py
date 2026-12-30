@@ -127,6 +127,7 @@ class CommandResourceTransaction:
         self._assert_active_callback = assert_active
         self._staged: dict[str, Any] = {}
         self._closed = False
+        self._prepared: dict[str, Any] | None = None
 
     def assert_active(self) -> None:
         if self._closed:
@@ -157,6 +158,8 @@ class CommandResourceTransaction:
 
     def update(self, resource_id: str, updater: Callable[[Any], Any]) -> Any:
         self.assert_active()
+        if self._prepared is not None:
+            raise RuntimeError("command resource transaction is already prepared")
         if resource_id not in self._write_resources:
             raise PermissionError(f"command has no write access to {resource_id}")
         working = deepcopy(
@@ -177,22 +180,34 @@ class CommandResourceTransaction:
         self._staged[resource_id] = staged_copy
         return result
 
-    def commit(self) -> None:
+    def prepare(self) -> dict[str, Any]:
+        """Freeze replacements and return a detached snapshot for a commit adapter.
+
+        Preparation does not publish state or imply durable persistence. The
+        caller must complete any durable commit before calling commit().
+        """
         self.assert_active()
-        prepared: dict[str, Any] = {}
-        try:
-            for resource_id, value in self._staged.items():
-                prepared[resource_id] = deepcopy(value)
-        except Exception as exc:
-            raise TypeError("command transaction could not prepare resource commit") from exc
-        # One dict update publishes the prepared replacements only after every copy
-        # succeeds. Scheduler serialization is the single-writer guarantee here.
-        self._registry._commit_values(prepared)
+        if self._prepared is None:
+            try:
+                self._prepared = deepcopy(self._staged)
+            except Exception as exc:
+                raise TypeError("command transaction could not prepare resource commit") from exc
+        return deepcopy(self._prepared)
+
+    def commit(self) -> None:
+        """Publish prepared replacements to the local registry only."""
+        self.assert_active()
+        if self._prepared is None:
+            self.prepare()
+        assert self._prepared is not None
+        self._registry._commit_values(self._prepared)
         self._closed = True
         self._staged.clear()
+        self._prepared = None
 
     def rollback(self) -> None:
         self._staged.clear()
+        self._prepared = None
         self._closed = True
 
 

@@ -52,20 +52,33 @@ A physical server is a failure and capacity domain. It can host several runtime 
 
 ### 3.4 Region Coordinator and Workers
 
-The Coordinator owns Region-level coordination: work planning, assignment, membership view for the Region, overload policy, and coordination of ownership changes. It must not become a mandatory executor for all simulation work.
+Each Region has exactly one active logical Coordinator. A physical server may host multiple Region Coordinator instances, one for each Region it coordinates. The Coordinator owns Region-level coordination: work planning, assignment, membership view for the Region, overload policy, and coordination of ownership changes. It must not become a mandatory executor for all simulation work.
 
-Workers execute assigned bounded work. They may process spatial partitions, subsystem workloads, or mixed assignments. A Worker does not gain authority to commit arbitrary Region state merely because it computed a result.
+Workers execute assigned bounded work. They may process spatial partitions, subsystem workloads, or mixed assignments. A Worker does not gain authority to commit authoritative state merely because it computed a result.
+
+### 3.5 Owner and Coordinator are separate roles
+
+**Owner** and **Coordinator** represent different logical permissions and responsibilities:
+
+- An **Owner** is the current authority for a specific authoritative ownership unit. It validates and commits state changes for that unit, and enforces the current ownership epoch/fencing token at the commit boundary. The exact granularity of ownership units remains an explicit design decision; it must not be assumed that one Owner necessarily owns an entire Region.
+- A **Coordinator** organizes work for one Region: it plans and assigns tasks, manages the Region's Worker assignments, monitors load and progress, and coordinates handoff/recovery procedures. It does not gain commit authority merely by coordinating the Region.
+- A **Worker** performs assigned computation and returns a result. It cannot commit authoritative state unless it separately holds the Owner role for the exact ownership unit and current epoch; ordinary Worker assignments do not grant that authority.
+
+These roles are logically separate even when co-located in one process or on one physical server. A server may host several Region Coordinators, multiple Owner instances for disjoint ownership units, and Worker assignments, subject to capacity. The Coordinator for a Region may therefore be moved or replaced without automatically transferring ownership of the Region's authoritative state. Conversely, changing an ownership unit's Owner does not by itself require replacing the Region Coordinator.
+
+The key invariant is that coordination authority never implies state-commit authority. Every authoritative commit must be fenced against the current Owner and epoch, regardless of which server computed the result or coordinated the task.
 
 ## 4. Authority and state ownership
 
 The single-writer rule applies to an explicit **authoritative ownership unit**, not indiscriminately to the whole Region.
 
-- Each ownership unit has one active owner identified by a monotonically increasing ownership epoch/fencing token.
-- Only the current owner may commit authoritative changes for that unit.
+- Each ownership unit has one active Owner identified by a monotonically increasing ownership epoch/fencing token.
+- Only the current Owner may commit authoritative changes for that unit; the current Owner and epoch must be checked at the commit boundary, not only when a command enters a queue.
 - A Worker may perform read-only or isolated computation against a versioned input snapshot and return a result.
-- The authoritative owner validates the result against the relevant version/epoch and commits it, or rejects it as stale.
+- The Owner validates the result against the relevant version/epoch and commits it, or rejects it as stale.
 - If a workload needs independent authoritative writes on multiple servers, its state must first be divided into disjoint ownership units with explicit cross-unit message/transaction semantics.
-- A Region Coordinator coordinates these assignments but is not automatically the state owner for every domain.
+- A Region Coordinator organizes work and ownership transitions but does not automatically own the state of the Region or any ownership unit.
+- Owner and Coordinator may be co-located, but their permissions remain distinct. Coordinator replacement must not implicitly grant or transfer commit authority.
 
 This distinction allows parallel computation without allowing two servers to mutate the same authoritative state.
 

@@ -7,6 +7,19 @@
 - **Shared contracts** define protocol envelopes and validation only. They do not grant the client authority to calculate or commit game outcomes.
 - A runtime instance belongs to one world. Client visibility/activity must never determine whether the server simulates that world.
 
+## Authoritative mutation rule
+
+Only the server simulation scheduler may commit changes to authoritative world state. A single simulation thread executes the registered systems in a defined order. Systems may mutate world state only during their scheduled update (or an explicitly scheduled command-processing phase); the scheduler owns the ordering, not the domain rules.
+
+- Network handlers, UI, client runtime, and external timers must not mutate world state. They submit intent-bearing commands to server ingress; the simulation validates and applies them on its own thread.
+- Players, Комплекс, Штаб and bots use the same authoritative execution boundary. A command is a request, not permission to change state. Штаб receives bot reports through the physical Терминал; this rule does not grant direct remote access to bots or world state.
+- Event handlers may request work or process it inside the scheduler's defined phase; publishing an event does not itself commit a world change. Events and commands are distinct.
+- Client snapshots and events are read-only projections. Client animation and interpolation must never be used as authoritative simulation state.
+- External threads must not call world mutation APIs directly. A thread-safe ingress queue and an explicit command-processing phase are required before network integration; neither is implemented by this scaffold.
+- No legacy update path may run alongside the scheduler for the same authoritative system. Migrate one system at a time and disable its previous writer.
+
+This is an architectural invariant, not a claim that the existing game already enforces it. The current scaffold has no authoritative world-state store or command ingress; enforce the boundary when those are introduced.
+
 ## Activity modes
 
 Client: `ACTIVE`, `BACKGROUND`, `SUSPENDED`. Client background mode suppresses rendering; it does not control server activity.

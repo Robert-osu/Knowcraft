@@ -1,20 +1,19 @@
-"""Local world directory and startup placement metadata.
+"""Local world directory and placement metadata for Region ownership.
 
-L1 — Region state has one authoritative Owner; Coordinator is a separate role.
-L2 — This Control Plane records chunk-to-Region mapping and intended
-Owner/Coordinator identities and epochs.
-L3 — WorldControlPlane validates and persists a local placement snapshot.
-L4 — Local epoch comparison is only a scaffold check, not consensus, leases,
-or commit-time fencing.
-L5 — Multi-server ownership changes require the consensus-backed protocol
-defined in distributed-world-runtime-design.md.
-
-BOUNDARY: placement metadata is not a compute-capacity scheduler. Worker/task
-assignments may move independently of Region ownership; they must not change
-Owner or ownership_epoch. Receiver-side capacity admission and cluster
-placement planning are specified in server-capacity-and-work-placement-design.md
-but are not implemented by this module.
+ROLE: map chunks to Regions and retain intended Owner/Coordinator identities and
+their independent epochs in the local Control Plane.
+FLOW: validate connected Region definitions -> register server and Region placement
+-> resolve chunks -> validate the supplied local ownership epoch -> persist a
+revisioned placement snapshot.
+LEVELS: L1 single-writer authority and separate Owner/Coordinator roles -> L2 world
+directory and placement -> L3 local Control Plane scaffold.
+NEXT: Stage 6 — replace local metadata checks with consensus-backed authority,
+leases, and fencing at authoritative commit and Coordinator assignment boundaries.
+TODO: local epoch comparison and optimistic snapshot persistence are not distributed
+consensus, lease validation, or commit-time fencing. Worker/task placement is
+independent of Region ownership and must not mutate Owner or ownership_epoch.
 """
+
 from __future__ import annotations
 from dataclasses import dataclass
 from threading import RLock

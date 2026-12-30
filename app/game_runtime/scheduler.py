@@ -8,7 +8,7 @@ TODO: connect CommandIdentity to a receipt ledger; enforce all-or-nothing
 handler transactions; add event-handler isolation and queue-age/overload metrics.
 Distributed commit fencing remains a later authority-layer responsibility.
 LEVELS: L1 fairness and bounded execution → L2 per-Region scheduling and command execution. (see docs/architecture/server-runtime-implementation-roadmap.md).
-NEXT: Stage 2 — settle immutable command identity and handler atomicity.
+NEXT: Stage 2 — implement receipt-backed deduplication and cross-resource command transactions.
 """
 
 from __future__ import annotations

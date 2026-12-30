@@ -410,10 +410,12 @@ class ServerSimulationScheduler:
                 delta = 0.0 if self._last_tick is None else now - self._last_tick
                 self._last_tick = now
                 context = SimulationContext(self.world_id, now, delta, self.mode)
+                # Snapshot events before initialization so events emitted by
+                # lifecycle callbacks are deferred to the following tick.
+                event_count = len(self._events)
                 # The stepping guard is active before lifecycle callbacks run.
                 self._system_registry.start()
-                # Events already queued at tick start are delivered before commands.
-                event_count = len(self._events)
+                # Deliver only events that were already queued at tick start.
                 for _ in range(event_count):
                     event = self._events.popleft()
                     for handler in tuple(self._handlers.get(event.topic, ())):

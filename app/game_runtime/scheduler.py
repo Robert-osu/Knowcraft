@@ -292,6 +292,7 @@ class ServerSimulationScheduler:
                     )
                 source.commands.append(command)
                 self._pending_command_count += 1
+                self._durable_command_keys.add((source_id, command.command_id))
         self._postgres_committer = committer
         self._receipt_repository = receipt_repository
         self._ownership_unit_id = ownership_unit_id
@@ -458,15 +459,15 @@ class ServerSimulationScheduler:
                 if stored.status in (
                     CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED
                 ):
-                    self._record_command_result(
-                        command, source_id, stored.status.value, replayed=True
-                    )
+                    self._command_results.append(CommandResult(
+                        command.command_id, source_id, stored.status.value, replayed=True
+                    ))
                     return True
                 if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
-                    self._record_command_result(
-                        command, source_id, "ambiguous",
+                    self._command_results.append(CommandResult(
+                        command.command_id, source_id, "ambiguous",
                         "durable command is already executing and requires reconciliation",
-                    )
+                    ))
                     return False
                 self._durable_command_keys.add(key)
             if source is None:

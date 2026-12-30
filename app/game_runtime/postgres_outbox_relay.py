@@ -3,8 +3,9 @@
 The authoritative commit inserts OutboxRecord in the same transaction as Region
 state, receipt, and DomainEventRecordModel. This relay claims rows briefly in
 PostgreSQL, releases the transaction before network I/O, and acknowledges only
-with the matching lease token. Delivery is at-least-once: consumers must dedupe
-by event_id because a worker can crash after publish but before acknowledgement.
+with the matching lease token. It preserves per-aggregate event order. Delivery
+is at-least-once: consumers must dedupe by event_id because a worker can crash
+after publish but before acknowledgement.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import uuid
 from typing import Callable, Protocol
 
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.orm import aliased
 
 from .gameplay_database import gameplay_session
 from .gameplay_models import DomainEventRecordModel, OutboxRecord
@@ -88,6 +90,26 @@ class PostgresOutboxRelay:
     def _claim(self, batch_size: int) -> tuple[_ClaimedEvent, ...]:
         claims: list[_ClaimedEvent] = []
         with gameplay_session() as session:
+            prior_outbox = aliased(OutboxRecord)
+            prior_event = aliased(DomainEventRecordModel)
+            earlier_unpublished = (
+                select(prior_outbox.event_id)
+                .join(prior_event, prior_event.event_id == prior_outbox.event_id)
+                .where(
+                    prior_event.world_id == DomainEventRecordModel.world_id,
+                    prior_event.ownership_unit_id == DomainEventRecordModel.ownership_unit_id,
+                    prior_event.aggregate_id == DomainEventRecordModel.aggregate_id,
+                    (
+                        (prior_event.aggregate_version < DomainEventRecordModel.aggregate_version)
+                        | (
+                            (prior_event.aggregate_version == DomainEventRecordModel.aggregate_version)
+                            & (prior_event.event_id < DomainEventRecordModel.event_id)
+                        )
+                    ),
+                    prior_outbox.published_at.is_(None),
+                )
+                .exists()
+            )
             rows = session.execute(
                 select(OutboxRecord, DomainEventRecordModel)
                 .join(
@@ -96,6 +118,7 @@ class PostgresOutboxRelay:
                 )
                 .where(
                     OutboxRecord.published_at.is_(None),
+                    ~earlier_unpublished,
                     OutboxRecord.available_at <= func.now(),
                     or_(
                         OutboxRecord.claim_expires_at.is_(None),

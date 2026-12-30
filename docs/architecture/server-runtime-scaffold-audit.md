@@ -3,7 +3,7 @@
 > Implementation navigation: [Hierarchical implementation roadmap](server-runtime-implementation-roadmap.md). The roadmap maps each finding to L1 architecture, L2 subsystem, L3 module, and ordered L4/L5 work stages.
 
 **Branch:** `feature/assistant-tts-improvements`  
-**Review:** updated after the Stage 2 command-envelope and in-memory transaction-boundary work; source inspection only.  
+**Review:** updated after the Stage 2 command-envelope, in-memory transaction-boundary, and atomic receipt-contract work; source inspection only.  
 **Scope:** `app/game_runtime/`, current architecture documents, and startup registration.  
 **Method:** source inspection only. No tests, CI, workflows, or runtime were executed.
 

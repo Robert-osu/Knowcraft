@@ -8,13 +8,12 @@ checks pass -> stop and join every owned Region thread.
 LEVELS: L1 one Linux server initially, independent persistent Regions, and a
 multi-server scale-out path -> L2 runtime hosting, lifecycle, and command ingress
 -> L3 canonical local multi-Region host.
-NEXT: replace the capability-provider seam with the consensus-backed
-Control Plane client and integrate application lifespan ownership.
-TODO: PostgreSQL bootstrap, durable command ingress, and autonomous-system commits
-are opt-in. The capability provider
-must return proofs from a trusted linearizable Control Plane; the local
-WorldControlPlane is not that service. Local readiness still does not provide
-authenticated network ingress or remote Worker assignment.
+NEXT: integrate application lifespan ownership and a production Raft client.
+The consensus ownership path acquires and renews grants, installs PostgreSQL
+lease/epoch fences, and stops the Region when renewal fails.
+TODO: the consensus client is an adapter contract, not a bundled Raft service.
+The local WorldControlPlane remains placement metadata only. Local readiness
+still does not provide authenticated network ingress or remote Worker assignment.
 """
 
 from __future__ import annotations
@@ -30,6 +29,9 @@ from .postgres_authoritative_commit import (
     ControlPlaneCommitCapability, OwnerCommitCapability, PostgresAuthoritativeCommitter,
 )
 from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
+from .ownership_protocol import (
+    ConsensusControlPlaneClient, RegionOwnershipController,
+)
 
 @dataclass(slots=True)
 class _RegionEntry:
@@ -42,6 +44,9 @@ class _RegionEntry:
     state: str = "created"
     admission_token: object = field(default_factory=object)
     admission_lock: Lock = field(default_factory=Lock)
+    ownership_controller: RegionOwnershipController | None = None
+    ownership_renew_stop: Event = field(default_factory=Event)
+    ownership_thread: Thread | None = None
 
 class ServerMultiRegionRuntime:
     """Hosts independent Region schedulers and restores durable local placement."""
@@ -54,6 +59,8 @@ class ServerMultiRegionRuntime:
         authority_provider: Callable[
             [str], tuple[OwnerCommitCapability, ControlPlaneCommitCapability]
         ] | None = None,
+        consensus_control_plane: ConsensusControlPlaneClient | None = None,
+        ownership_renew_interval_seconds: float = 5.0,
     ) -> None:
         if not isinstance(world_id, str) or not world_id.strip():
             raise ValueError("world_id is required")
@@ -65,14 +72,29 @@ class ServerMultiRegionRuntime:
         self.world_id = world_id
         self.local_server_id = local_server_id
         self._scheduler_options = dict(scheduler_options or {})
-        if any(value is not None for value in (
-            postgres_committer, receipt_repository, authority_provider
-        )) and not all(value is not None for value in (
-            postgres_committer, authority_provider
-        )):
-            raise ValueError(
-                "PostgreSQL Region hosting requires both a committer and trusted authority_provider"
+        if (
+            not isinstance(ownership_renew_interval_seconds, (int, float))
+            or isinstance(ownership_renew_interval_seconds, bool)
+            or ownership_renew_interval_seconds <= 0
+        ):
+            raise ValueError("ownership_renew_interval_seconds must be positive")
+        if authority_provider is not None and consensus_control_plane is not None:
+            raise ValueError("choose authority_provider or consensus_control_plane, not both")
+        if (
+            any(value is not None for value in (
+                postgres_committer, receipt_repository, authority_provider,
+                consensus_control_plane,
+            ))
+            and (
+                postgres_committer is None
+                or (authority_provider is None and consensus_control_plane is None)
             )
+        ):
+            raise ValueError(
+                "PostgreSQL Region hosting requires a committer and one trusted Control Plane adapter"
+            )
+        self._ownership_renew_interval_seconds = float(ownership_renew_interval_seconds)
+        self._consensus_control_plane = consensus_control_plane
         self._postgres_committer = postgres_committer
         self._receipt_repository = (
             receipt_repository if receipt_repository is not None
@@ -174,6 +196,11 @@ class ServerMultiRegionRuntime:
                     ownership_epoch=ownership_epoch,
                 ):
                     return False
+            if entry.ownership_controller is not None:
+                try:
+                    entry.ownership_controller.assert_commit_allowed()
+                except RuntimeError:
+                    return False
             return entry.scheduler.submit_command(
                 command, source_id=source_id,
                 _admission_token=entry.admission_token,
@@ -207,18 +234,36 @@ class ServerMultiRegionRuntime:
             try:
                 for entry in entries:
                     if self._postgres_committer is not None:
-                        assert self._authority_provider is not None
                         assert self._receipt_repository is not None
-                        owner_capability, coordinator_capability = self._authority_provider(
-                            entry.definition.region_id
-                        )
-                        snapshot = self._postgres_committer.install_fence(
-                            self.world_id,
-                            entry.definition.region_id,
-                            owner_capability,
-                            coordinator_capability,
-                            initial_state=entry.scheduler.initial_resource_snapshot(),
-                        )
+                        if self._consensus_control_plane is not None:
+                            controller = RegionOwnershipController(
+                                self._consensus_control_plane,
+                                self._postgres_committer,
+                                world_id=self.world_id,
+                                ownership_unit_id=entry.definition.region_id,
+                                owner_server_id=self.local_server_id,
+                            )
+                            snapshot = controller.acquire_and_fence(
+                                initial_state=entry.scheduler.initial_resource_snapshot(),
+                            )
+                            grant = controller.grant
+                            if grant is None:
+                                raise RuntimeError("ownership controller activated without a grant")
+                            owner_capability = grant.owner
+                            coordinator_capability = grant.coordinator
+                            entry.ownership_controller = controller
+                        else:
+                            assert self._authority_provider is not None
+                            owner_capability, coordinator_capability = self._authority_provider(
+                                entry.definition.region_id
+                            )
+                            snapshot = self._postgres_committer.install_fence(
+                                self.world_id,
+                                entry.definition.region_id,
+                                owner_capability,
+                                coordinator_capability,
+                                initial_state=entry.scheduler.initial_resource_snapshot(),
+                            )
                         entry.scheduler.configure_postgres_authority(
                             ownership_unit_id=entry.definition.region_id,
                             committer=self._postgres_committer,
@@ -278,6 +323,15 @@ class ServerMultiRegionRuntime:
                 entry.stop.wait(1.0 / entry.scheduler.background_hz)
             if entry.stop.is_set():
                 return
+            if entry.ownership_controller is not None:
+                entry.ownership_renew_stop.clear()
+                entry.ownership_thread = Thread(
+                    target=self._renew_region_ownership,
+                    args=(entry,),
+                    name=f"region-ownership-renew-{entry.definition.region_id}",
+                    daemon=True,
+                )
+                entry.ownership_thread.start()
             with self._lock:
                 if self._destroyed or not self._started or entry.stop.is_set():
                     return
@@ -291,10 +345,32 @@ class ServerMultiRegionRuntime:
                 entry.state = "failed"
             entry.stop.set()
         finally:
+            entry.ownership_renew_stop.set()
+            if (
+                entry.ownership_thread is not None
+                and entry.ownership_thread is not current_thread()
+            ):
+                entry.ownership_thread.join()
             with self._lock:
                 entry.ready = False
                 if entry.state != "failed":
                     entry.state = "stopped"
+
+    def _renew_region_ownership(self, entry: _RegionEntry) -> None:
+        """Renew before expiry; any uncertainty closes this Region fail-closed."""
+        controller = entry.ownership_controller
+        if controller is None:
+            return
+        while not entry.ownership_renew_stop.wait(self._ownership_renew_interval_seconds):
+            try:
+                controller.renew()
+            except Exception as exc:
+                with self._lock:
+                    entry.error = f"ownership renewal failed: {type(exc).__name__}: {exc}"
+                    entry.ready = False
+                    entry.state = "failed"
+                entry.stop.set()
+                return
 
     def stop(self) -> None:
         with self._lock:

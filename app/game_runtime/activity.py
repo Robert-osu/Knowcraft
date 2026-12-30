@@ -31,6 +31,7 @@ class ServerWorldActivityManager:
     def mode(self) -> str:
         return self._mode
 
+    # TODO: protect mode/listener mutation if callers may invoke this concurrently.
     def set_mode(self, mode: str, *, reason: str = "unspecified") -> bool:
         if mode not in self.MODES:
             raise ValueError(f"unknown server activity mode: {mode}")
@@ -38,6 +39,7 @@ class ServerWorldActivityManager:
             return False
         change = ActivityChange(self._mode, mode, str(reason))
         self._mode = mode
+        # TODO: isolate listener exceptions so one observer cannot block others.
         for listener in tuple(self._listeners):
             listener(change)
         return True

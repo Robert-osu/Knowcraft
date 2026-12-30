@@ -1,4 +1,10 @@
-"""Server-side world activity policy, independent from client visibility."""
+"""Server-side simulation activity policy, independent from client visibility.
+
+ROLE: represent ACTIVE/LOW_ACTIVITY/SUSPENDED and notify the runtime host.
+FLOW: host changes policy -> listeners request a scheduler mode change -> the
+scheduler applies it at a tick boundary.
+TODO: define thread-safety and listener-failure isolation before external use.
+"""
 
 from __future__ import annotations
 from dataclasses import dataclass

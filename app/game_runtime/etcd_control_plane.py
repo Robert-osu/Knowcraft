@@ -161,7 +161,14 @@ class EtcdV3ControlPlaneClient:
             raise EtcdControlPlaneError("etcd ownership record must be a JSON object")
         return value
 
-    def _grant_matches(self, grant: RegionOwnershipGrant, record: dict[str, Any]) -> bool:
+    def _grant_matches(
+        self,
+        grant: RegionOwnershipGrant,
+        record: dict[str, Any],
+        kv: dict[str, Any] | None = None,
+    ) -> bool:
+        if kv is not None and str(kv.get("mod_revision")) != str(grant.control_plane_revision):
+            return False
         return bool(
             record.get("grant_id") == grant.grant_id
             and record.get("owner_server_id") == grant.owner_server_id
@@ -199,11 +206,12 @@ class EtcdV3ControlPlaneClient:
         self, world_id: str, ownership_unit_id: str, *, owner_server_id: str,
         coordinator_server_id: str | None = None,
     ) -> RegionOwnershipGrant:
+        coordinator_id = owner_server_id if coordinator_server_id is None else coordinator_server_id
         for name, value in (
             ("world_id", world_id),
             ("ownership_unit_id", ownership_unit_id),
             ("owner_server_id", owner_server_id),
-            ("coordinator_server_id", coordinator_server_id or owner_server_id),
+            ("coordinator_server_id", coordinator_id),
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")
@@ -215,7 +223,6 @@ class EtcdV3ControlPlaneClient:
         coordinator_proof = secrets.token_urlsafe(48)
         # The first implementation colocates the Coordinator identity with the
         # Region Owner, while retaining independent capability and epoch fields.
-        coordinator_id = coordinator_server_id or owner_server_id
         try:
             for _ in range(16):
                 current = self._range(grant_key)
@@ -323,7 +330,7 @@ class EtcdV3ControlPlaneClient:
         if current is None:
             raise EtcdControlPlaneError("Region grant no longer exists in etcd")
         record = self._decode_record(current)
-        if not self._grant_matches(grant, record):
+        if not self._grant_matches(grant, record, current):
             raise EtcdControlPlaneError("Region grant was superseded in etcd")
         lease_id = grant.lease_id
         if str(record.get("lease_id")) != lease_id:
@@ -343,7 +350,7 @@ class EtcdV3ControlPlaneClient:
         # Recheck the key after keepalive: a concurrent exact release may have
         # removed the grant while the lease operation was in flight.
         current_after = self._range(grant_key)
-        if current_after is None or not self._grant_matches(grant, self._decode_record(current_after)):
+        if current_after is None or not self._grant_matches(grant, self._decode_record(current_after), current_after):
             raise EtcdControlPlaneError("Region grant was released while renewal was in flight")
         expiry = self._lease_expiry(started, ttl)
         return RegionOwnershipGrant(
@@ -373,14 +380,20 @@ class EtcdV3ControlPlaneClient:
         record = self._decode_record(current)
         if not self._grant_matches(grant, record):
             return
-        lease_id = str(record.get("lease_id", ""))
+        lease_id = grant.lease_id
         if not lease_id:
             raise EtcdControlPlaneError("Region grant has no lease to release")
         txn = self._request("/v3/kv/txn", {
-            "compare": [{
-                "key": _b64(grant_key), "target": "VALUE", "result": "EQUAL",
-                "value": _b64(_unb64(current["value"])),
-            }],
+            "compare": [
+                {
+                    "key": _b64(grant_key), "target": "VALUE", "result": "EQUAL",
+                    "value": _b64(_unb64(current["value"])),
+                },
+                {
+                    "key": _b64(grant_key), "target": "MOD", "result": "EQUAL",
+                    "mod_revision": str(grant.control_plane_revision),
+                },
+            ],
             "success": [{"request_delete_range": {"key": _b64(grant_key)}}],
             "failure": [],
         })

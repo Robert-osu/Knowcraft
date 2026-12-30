@@ -5,6 +5,8 @@ FLOW: restore snapshot -> register servers/Regions -> validate placement -> seal
 TODO: replace local admission checks with a consensus/lease-backed authority
 source and enforce fencing on every authoritative commit. SQLite persistence
 is durable metadata storage, not distributed consensus.
+L1 single-writer authority → L2 world directory and placement.
+NEXT: Stage 1 — preserve explicit ownership epochs at ingress; distributed fencing remains Stage 6.
 """
 from __future__ import annotations
 from dataclasses import dataclass

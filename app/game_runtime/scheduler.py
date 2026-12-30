@@ -236,6 +236,7 @@ class ServerSimulationScheduler:
         self._assert_configuration_open()
         return self._command_handlers.pop(command_type, None) is not None
 
+    # TODO: host lifecycle must gate this queue; today it accepts before start/after stop.
     def submit_command(self, command: CommandEnvelope, *, source_id: str) -> bool:
         """Thread-safe ingress; source_id must come from trusted server context.
 
@@ -324,6 +325,7 @@ class ServerSimulationScheduler:
         processed = 0
         consumed_cost = 0
 
+        # DRR gives each active source a bounded visit; cost is an estimated work unit.
         # One DRR visit per source per tick. Deficits carry over when the next
         # command costs more than the current quantum, as in the original DRR.
         with self._command_lock:
@@ -406,6 +408,7 @@ class ServerSimulationScheduler:
                 if handler is None:
                     self._record_command_result(command, source_id, "rejected", "unknown command type")
                     continue
+                # TODO: define rollback/atomicity if a handler mutates state and then raises.
                 try:
                     handler(command, context)
                     self._record_command_result(command, source_id, "processed")
@@ -454,11 +457,13 @@ class ServerSimulationScheduler:
                 self._resource_registry.seal(ordered_systems)
                 self._system_registry.start()
                 # Deliver only events that were already queued at tick start.
+                # TODO: isolate subscriber failures and define event identity/order guarantees.
                 for _ in range(event_count):
                     event = self._events.popleft()
                     for handler in tuple(self._handlers.get(event.topic, ())):
                         handler(event)
                 # Commands are committed only here, on the simulation thread.
+                # TODO: check command deduplication and authority fencing before dispatch.
                 self._process_commands(context)
                 for descriptor in ordered_systems:
                     system = self._systems[descriptor.system_id]

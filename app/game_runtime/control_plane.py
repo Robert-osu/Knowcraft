@@ -118,7 +118,14 @@ class WorldControlPlane:
             self._assert_open()
             if not isinstance(definition, RegionDefinition):
                 raise TypeError("definition must be a RegionDefinition")
-            coordinator_id = coordinator_server_id or owner_server_id
+            definition = RegionDefinition.create(definition.region_id, definition.chunks)
+            if not isinstance(owner_server_id, str) or not owner_server_id.strip():
+                raise ValueError("owner_server_id is required")
+            coordinator_id = (
+                owner_server_id if coordinator_server_id is None else coordinator_server_id
+            )
+            if not isinstance(coordinator_id, str) or not coordinator_id.strip():
+                raise ValueError("coordinator_server_id is required")
             if owner_server_id not in self._servers:
                 raise KeyError(f"unknown owner server: {owner_server_id}")
             if coordinator_id not in self._servers:
@@ -157,6 +164,8 @@ class WorldControlPlane:
     def validate_ownership(
         self, region_id: str, *, server_id: str, ownership_epoch: int
     ) -> bool:
+        if isinstance(ownership_epoch, bool) or not isinstance(ownership_epoch, int):
+            return False
         with self._lock:
             placement = self._regions.get(region_id)
             return bool(

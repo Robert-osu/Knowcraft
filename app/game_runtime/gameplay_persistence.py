@@ -12,11 +12,13 @@ deployment through later scale-out -> L2 gameplay durability and recovery planni
 NEXT: implement the single-server PostgreSQL authoritative commit and receipt
 integration after the trusted commit, serialization, and transaction-scope gates
 are satisfied; introduce HA only when multi-node deployment is required.
-TODO: PostgreSQL is the selected transactional gameplay database, but no concrete
-gameplay persistence adapter or recovery executor exists. The current resource
-registry is in-memory, so a standalone receipt adapter cannot provide exactly-once
-outcomes. EXECUTING after a crash is ambiguous and must be reconciled, not retried
-blindly. Assignment and checkpoint contracts remain open.
+TODO: PostgreSQL schema models, an initial Alembic migration, and a durable
+command receipt lifecycle adapter now exist. They do not yet provide the trusted
+authoritative commit transaction: Region state, COMPLETED receipt, domain events,
+and outbox are not committed atomically, and DB-side capability/proof verification
+plus fence serialization are not implemented. The current resource registry remains
+in-memory. EXECUTING after a crash is ambiguous and must be reconciled, not retried
+blindly. Assignment and checkpoint repository integration remains open.
 """
 
 from __future__ import annotations

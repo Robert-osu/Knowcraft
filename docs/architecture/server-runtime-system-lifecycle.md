@@ -268,11 +268,11 @@ Static source review only; tests and runtime execution were not performed.
 The scheduler now supports registered resources with one declared owner system:
 
 - ServerSimulationScheduler.register_resource(resource_id, initial_value, owner_system_id=...) registers the initial value before the first tick.
-- A system declares read_resources and write_resources at registration. A write declaration is valid only for the resource's owner; every registered resource must have exactly one writer, its owner.
+- A system declares read_resources and write_resources at registration. A write declaration is valid only for the resource's owner; every registered resource must have exactly one writer, its owner. Write access also permits reading that resource.
 - The scheduler validates resource references and ownership before running system initialization.
 - During a system update, SimulationContext.resources contains only that system's declared capabilities. The mapping is read-only.
 - read() returns a deep copy. update(updater) is available only to the owning system during its own active scheduler callback; the updater receives an isolated copy and the registry stores a second copy only after the updater completes successfully.
-- A capability retained and used outside its owning callback is rejected. Values returned from reads/updates do not expose the registry's stored object by reference.
+- Each callback receives a fresh invocation token. A capability retained from an earlier callback, or used by another system, is rejected. Values returned from reads/updates do not expose the registry's stored object by reference.
 
 This is a concrete boundary for resources explicitly registered through this API, not a Python sandbox. A callback can still mutate unrelated objects captured in a closure or obtained through a legacy global/import. Such state is not protected until it is moved behind a registered resource or a domain-specific interface. Deep-copy isolation is an initial correctness mechanism; its cost and suitability for large world graphs must be measured before large resources are migrated.
 

@@ -113,7 +113,7 @@ Tasks:
 10. [x] Treat startup in `SUSPENDED` as a suspended, non-ready Region; wait for explicit resume and a successful initialization tick instead of marking the Region failed.
 11. [x] Expose suspension admission state and the number of commands rejected by suspension in Scheduler/Region diagnostics.
 
-**Completion evidence:** local Region readiness and ownership-epoch checks are enforced on both ingress paths; direct access to a hosted Scheduler cannot bypass the host admission token. Suspension immediately closes ingress and discards queued commands with explicit rejection results. Resume reopens ingress only at a Scheduler tick boundary. A Region starting suspended remains non-ready until its first successful tick. The first successful Scheduler tick is the local readiness boundary. `source_id` is an internal trusted-caller contract, not network authentication. Full lifecycle coordination, crash recovery, Network Gateway authentication, and distributed fencing remain later work.
+**Completion evidence:** local Region readiness and ownership-epoch checks are enforced on both ingress paths; direct access to a hosted Scheduler cannot bypass the host admission token. Suspension immediately closes ingress and discards queued commands with explicit rejection results. Resume reopens ingress only at a Scheduler tick boundary. A Region starting suspended remains non-ready until its first successful tick. The first successful Scheduler tick is the provisional local readiness boundary of the scaffold, not the final Lifecycle Controller readiness contract. `source_id` is an internal trusted-caller contract, not network authentication. Full lifecycle coordination, crash recovery, Network Gateway authentication, and distributed fencing remain later work.
 
 ### Stage 2 — Define command identity and mutation semantics
 
@@ -129,7 +129,7 @@ Tasks:
 5. [ ] Implement receipt-backed deduplication and connect durable receipts only after the in-memory transaction boundary has been reviewed and stabilized.
 6. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
 
-**Completion evidence:** partial. The in-process command transaction and declared resource capabilities are implemented. Stage 2 remains open until transaction behavior is reviewed against actual domain handlers and receipt-backed deduplication is implemented. The API cannot prevent closure-captured mutations or external effects; handlers must keep all authoritative changes inside the supplied capabilities. A failed handler must not leave partial declared-resource state, and retrying a command must not duplicate a critical outcome.
+**Completion evidence:** partial. The in-process command transaction and declared resource capabilities are implemented. For critical outcomes, in-memory commit is provisional: Completed requires the durable barrier and current Owner fencing at the authoritative commit boundary. System resource ownership does not grant Owner authority. Stage 2 remains open until transaction behavior is reviewed against actual domain handlers and receipt-backed deduplication is implemented. The API cannot prevent closure-captured mutations or external effects; handlers must keep all authoritative changes inside the supplied capabilities. A failed handler must not leave partial declared-resource state, and retrying a command must not duplicate a critical outcome.
 
 ### Stage 3 — Make scheduler failure boundaries explicit
 

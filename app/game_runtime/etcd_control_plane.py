@@ -332,41 +332,69 @@ class EtcdV3ControlPlaneClient:
         record = self._decode_record(current)
         if not self._grant_matches(grant, record, current):
             raise EtcdControlPlaneError("Region grant was superseded in etcd")
-        lease_id = grant.lease_id
-        if str(record.get("lease_id")) != lease_id:
-            raise EtcdControlPlaneError("Region grant lease identity is invalid")
-        if not lease_id:
-            raise EtcdControlPlaneError("Region grant has no lease")
-        started = time.time()
-        response = self._request("/v3/lease/keepalive", {"ID": lease_id})
-        keepalive = response.get("result", response)
+
+        new_lease_id, ttl, lease_started = self._lease_grant()
+        old_lease_id = grant.lease_id
+        renewed_record = dict(record)
+        renewed_record["lease_id"] = new_lease_id
         try:
-            returned_id = str(keepalive.get("ID"))
-            ttl = int(keepalive.get("TTL"))
-        except (AttributeError, TypeError, ValueError) as exc:
-            raise EtcdControlPlaneError("etcd lease keepalive response is incomplete") from exc
-        if returned_id != lease_id or ttl <= 0:
-            raise EtcdControlPlaneError("etcd lease is no longer active")
-        # Recheck the key after keepalive: a concurrent exact release may have
-        # removed the grant while the lease operation was in flight.
-        current_after = self._range(grant_key)
-        if current_after is None or not self._grant_matches(grant, self._decode_record(current_after), current_after):
-            raise EtcdControlPlaneError("Region grant was released while renewal was in flight")
-        expiry = self._lease_expiry(started, ttl)
+            # Replace the lease on the same grant with one compare-and-swap.
+            # The grant identity/proofs/epochs remain stable; the etcd key
+            # revision advances and the old lease can no longer delete this key.
+            txn = self._request("/v3/kv/txn", {
+                "compare": [
+                    {
+                        "key": _b64(grant_key), "target": "VALUE", "result": "EQUAL",
+                        "value": _b64(_unb64(current["value"])),
+                    },
+                    {
+                        "key": _b64(grant_key), "target": "MOD", "result": "EQUAL",
+                        "mod_revision": str(grant.control_plane_revision),
+                    },
+                ],
+                "success": [{
+                    "request_put": {
+                        "key": _b64(grant_key),
+                        "value": _b64(json.dumps(renewed_record, separators=(",", ":")).encode("utf-8")),
+                        "lease": new_lease_id,
+                    }
+                }],
+                "failure": [],
+            })
+            if txn.get("succeeded") is not True:
+                raise EtcdControlPlaneError("Region grant changed before its lease could be renewed")
+            try:
+                revision = int(txn["header"]["revision"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise EtcdControlPlaneError("etcd renewal transaction omitted its commit revision") from exc
+            expiry = self._lease_expiry(lease_started, ttl)
+        except Exception:
+            try:
+                self._lease_revoke(new_lease_id)
+            except Exception:
+                pass
+            raise
+
+        # The key now belongs to the new lease. Failure to clean up the old
+        # lease is harmless: it no longer owns a key and expires on its own.
+        try:
+            self._lease_revoke(old_lease_id)
+        except Exception:
+            pass
         return RegionOwnershipGrant(
             world_id=grant.world_id,
             ownership_unit_id=grant.ownership_unit_id,
             owner_server_id=grant.owner_server_id,
             grant_id=grant.grant_id,
-            lease_id=grant.lease_id,
-            control_plane_revision=grant.control_plane_revision,
+            lease_id=new_lease_id,
+            control_plane_revision=revision,
             owner=grant.owner,
             coordinator=ControlPlaneCommitCapability(
                 coordinator_id=grant.coordinator.coordinator_id,
                 coordinator_epoch=grant.coordinator.coordinator_epoch,
                 proof=grant.coordinator.proof,
                 grant_id=grant.grant_id,
-                control_plane_revision=grant.control_plane_revision,
+                control_plane_revision=revision,
                 lease_expires_at=expiry,
             ),
             lease_expires_at=expiry,

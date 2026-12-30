@@ -9,17 +9,17 @@ recovery reconciles ambiguous EXECUTING receipts before Region readiness.
 LEVELS: L1 exact recovery of critical outcomes from the initial single-server
 deployment through later scale-out -> L2 gameplay durability and recovery planning
 -> L3 persistence contracts.
-NEXT: wire the implemented PostgreSQL commit adapter and receipt lifecycle
-into Scheduler/Region Runtime, restore durable Region snapshots before readiness,
-and define durable execution identities for autonomous systems. Introduce HA only
+NEXT: define durable execution identities for autonomous system updates, add an
+outbox relay with retry-safe delivery, and integrate the trusted consensus Control
+Plane client. Introduce HA only
 when multi-node deployment is required.
 TODO: the explicit PostgreSQL authoritative command transaction now exists in
 postgres_authoritative_commit.py: it serializes on the database ownership-fence row
 and atomically writes Region state, the COMPLETED receipt, domain events, and outbox.
 It requires a receipt already in EXECUTING state and current Owner plus Coordinator
-proofs installed by the trusted Control Plane path. The adapter is not yet wired
-into Scheduler/Region Runtime, and durable Region restoration plus autonomous-system
-execution identities remain open. EXECUTING after a crash is ambiguous and must be
+proofs installed by the trusted Control Plane path. The adapter is wired through Region bootstrap and the Scheduler command path.
+Autonomous-system execution identities remain open; PostgreSQL Regions pause
+those updates rather than publish non-durable mutations. EXECUTING after a crash is ambiguous and must be
 reconciled, not replayed blindly. Assignment and checkpoint repository integration
 remains open.
 """

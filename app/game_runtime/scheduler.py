@@ -246,7 +246,42 @@ class ServerSimulationScheduler:
             raise ValueError("Region authority snapshot does not match this world")
         if initial_snapshot.ownership_unit_id != ownership_unit_id:
             raise ValueError("Region authority snapshot does not match ownership unit")
+        pending = receipt_repository.list_pending(
+            self.world_id, ownership_unit_id, limit=self.command_queue_limit
+        )
+        if len(pending) > self.command_queue_limit:
+            raise RuntimeError("durable pending command backlog exceeds Region queue capacity")
+        restored_commands: list[tuple[str, CommandEnvelope]] = []
+        for receipt in pending:
+            if receipt.payload is None or receipt.ownership_unit_id != ownership_unit_id:
+                raise RuntimeError(
+                    "pending durable receipt lacks its Region identity or command payload"
+                )
+            restored_commands.append((
+                receipt.source_id,
+                CommandEnvelope(
+                    world_id=receipt.world_id,
+                    command_id=receipt.command_id,
+                    actor_id=receipt.actor_id,
+                    command_type=receipt.command_type,
+                    payload=receipt.payload,
+                    protocol_version=receipt.payload_version,
+                ),
+            ))
         self._resource_registry.restore_values(initial_snapshot.state)
+        with self._command_lock:
+            for source_id, command in restored_commands:
+                source = self._command_sources.get(source_id)
+                if source is None:
+                    source = _CommandSourceQueue()
+                    self._command_sources[source_id] = source
+                    self._active_command_sources.append(source_id)
+                if len(source.commands) >= self.command_queue_limit_per_source:
+                    raise RuntimeError(
+                        "durable pending command backlog exceeds per-source queue capacity"
+                    )
+                source.commands.append(command)
+                self._pending_command_count += 1
         self._postgres_committer = committer
         self._receipt_repository = receipt_repository
         self._ownership_unit_id = ownership_unit_id
@@ -374,6 +409,37 @@ class ServerSimulationScheduler:
         if not isinstance(source_id, str) or not source_id.strip():
             raise ValueError("trusted source_id is required")
 
+        if self._postgres_committer is not None:
+            assert self._receipt_repository is not None
+            assert self._ownership_unit_id is not None
+            receipt = CommandReceipt(
+                world_id=command.world_id,
+                source_id=source_id,
+                command_id=command.command_id,
+                actor_id=command.actor_id,
+                command_type=command.command_type,
+                payload_version=command.protocol_version,
+                payload_digest=command.payload_digest,
+                semantic_fingerprint=command.fingerprint(),
+                status=CommandStatus.RECEIVED,
+                created_at=datetime.now(timezone.utc),
+                ownership_unit_id=self._ownership_unit_id,
+                payload=command.payload,
+            )
+            inserted, stored = self._receipt_repository.claim(receipt)
+            if stored.semantic_fingerprint != command.fingerprint():
+                raise RuntimeError("durable command identity conflicts with stored receipt")
+            if stored.status in (CommandStatus.COMPLETED, CommandStatus.REJECTED, CommandStatus.FAILED):
+                self._record_command_result(
+                    command, source_id, stored.status.value, replayed=True
+                )
+                return True
+            if stored.status not in (CommandStatus.RECEIVED, CommandStatus.QUEUED):
+                self._record_command_result(
+                    command, source_id, "ambiguous",
+                    "durable command is already executing and requires reconciliation",
+                )
+                return False
         with self._command_lock:
             if self._command_admission_suspended:
                 return False

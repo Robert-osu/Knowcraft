@@ -641,30 +641,42 @@ class ServerSimulationScheduler:
                         continue
                     elapsed = 0.0 if system.last_update is None else now - system.last_update
                     access_token = object()
-                    access = self._resource_registry.access_for(
-                        descriptor,
-                        read_value=self._resource_registry.read_value,
-                        update_value=self._resource_registry.update_value,
-                        assert_active=self._assert_system_resource_context,
-                        access_token=access_token,
+                    # Autonomous systems use the same staged resource boundary as
+                    # commands. A failed update must not publish partial writes.
+                    transaction = self._resource_registry.command_transaction(
+                        owner_system_id=descriptor.system_id,
+                        read_resources=descriptor.read_resources,
+                        write_resources=descriptor.write_resources,
+                        assert_active=lambda system_id=descriptor.system_id, token=access_token:
+                            self._assert_system_resource_context(system_id, token),
                     )
+                    staged_events: list[SimulationEvent] = []
                     system_context = SimulationContext(
-                        self.world_id,
-                        now,
-                        elapsed,
-                        self.mode,
-                        resources=MappingProxyType(access),
+                        context.world_id, now, elapsed, self.mode,
+                        resources=MappingProxyType({}),
                     )
                     self._active_system_id = descriptor.system_id
                     self._active_resource_token = access_token
+                    self._active_command_events = staged_events
                     try:
+                        system_context = SimulationContext(
+                            context.world_id, now, elapsed, self.mode,
+                            resources=MappingProxyType(transaction.access_map()),
+                        )
                         system.update(system_context)
+                        if len(self._events) + len(staged_events) > self.event_queue_limit:
+                            raise OverflowError("simulation event queue is full at system commit")
+                        transaction.prepare()
+                        transaction.commit()
+                        self._events.extend(staged_events)
                     except Exception:
+                        transaction.rollback()
                         self._system_registry.mark_failed(descriptor.system_id)
                         raise
                     finally:
                         self._active_system_id = None
                         self._active_resource_token = None
+                        self._active_command_events = None
                     system.last_update = now
                     if system.next_due is None:
                         system.next_due = now + system.interval

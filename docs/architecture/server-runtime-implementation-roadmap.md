@@ -201,15 +201,16 @@ Tasks:
 Tasks:
 1. Define ownership units and resource schemas for each authoritative domain.
 2. Classify each state item as exact durable, checkpointed, or ephemeral.
-3. Implement concrete providers only after receipt, event, assignment, checkpoint, and transaction semantics are stable.
-4. Add transactional outbox/inbox where durable cross-boundary delivery is required.
-5. Connect recovery planning to Region startup before allowing `RUNNING`.
-6. Preserve single-writer authority when Workers compute results.
-7. Define operation execution profiles: allowed fidelity levels, completion conditions, interruption/cancellation semantics, progress durability, and promotion triggers. Begin with mining, production, movement, and player-involved combat.
-8. Keep client presentation states (for example, `MINING`) as projections of authoritative operation state; never treat animation completion as a gameplay result.
-9. Preserve logical world time when systems reduce evaluation frequency or use due-event execution; define bounded catch-up for elapsed time and due transitions.
+3. Complete the open persistence contracts: assignment ownership scope/assignee identity/transitions/version rules; durable event ordering/deduplication/schema evolution; checkpoint compatibility/size limits and exact-versus-resumable contents.
+4. Implement PostgreSQL-backed repositories only after receipt, event, assignment, checkpoint, and transaction semantics are stable. PostgreSQL is selected; concrete schemas/adapters and recovery execution are not implemented.
+5. Add transactional outbox/inbox where durable cross-boundary delivery is required.
+6. Connect recovery planning to Region startup before allowing `RUNNING`.
+7. Preserve single-writer authority when Workers compute results.
+8. Define operation execution profiles: allowed fidelity levels, completion conditions, interruption/cancellation semantics, progress durability, and promotion triggers. Begin with mining, production, movement, and player-involved combat.
+9. Keep client presentation states (for example, `MINING`) as projections of authoritative operation state; never treat animation completion as a gameplay result.
+10. Preserve logical world time when systems reduce evaluation frequency or use due-event execution; define bounded catch-up for elapsed time and due transitions.
 
-**Completion evidence:** a Region cannot become ready while required critical state and in-flight work remain unreconciled.
+**Completion evidence:** every authoritative state category has an explicit durability policy; required PostgreSQL records and in-flight work are reconciled before a Region can become ready. The current code provides contracts and in-memory resource staging only; no PostgreSQL gameplay repository or recovery executor is implemented.
 
 ### Stage 6 — Distributed authority and multi-server operation
 

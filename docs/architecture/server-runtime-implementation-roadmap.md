@@ -40,7 +40,7 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 6. Bounded queues and work budgets, with explicit backpressure or rejection.
 7. Critical completed outcomes recover exactly; resumable progress is checkpointed; ephemeral presentation is rebuilt.
 8. Server/process boundaries communicate through explicit messages, not shared-memory assumptions.
-9. Failure handling must not allow a stale owner or Coordinator to commit after replacement.
+9. Failure handling must fence stale Owners at authoritative commit and stale Coordinators at assignment boundaries. Their epochs and permissions are separate.
 10. Distributed capabilities are introduced incrementally; the local scaffold remains the first implementation substrate.
 
 **L1 change rule:** if a proposed implementation conflicts with one of these guarantees, revise the architecture decision first. Do not hide the conflict in a local TODO.
@@ -65,9 +65,9 @@ Subsystem contracts are implemented across modules; a module can participate in 
 
 | Module | L1 area → L2 subsystem | Current role | Next work |
 |---|---|---|---|
-| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Local multi-Region host and routing | Add lifecycle/readiness gate and require explicit trusted ownership epoch |
+| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Local multi-Region host and routing; local readiness and epoch admission gates | Integrate full lifecycle supervision, recovery and distributed fencing |
 | `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states and transition protocol only | Integrate an enforcing controller into Region host and scheduler admission |
-| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command and system execution | Connect command identity to receipts and enforce cross-resource handler transactions |
+| `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command and system execution; in-memory scoped handler transactions | Review transaction boundary against domain handlers; add receipt-backed deduplication |
 | `contracts.py` | Message boundaries → command protocol | Immutable command envelope and identity/fingerprint primitives | Integrate identity/fingerprint with scheduler receipts; define event envelope implementation |
 | `control_plane.py` | Single-writer authority → directory/placement | Local Region directory and epoch metadata | Preserve explicit epoch checks; later replace local checks with distributed authority/fencing |
 | `persistence.py` | Durable metadata → directory persistence | Revisioned local placement snapshot adapter | Define migrations and replace SQLite/local assumptions before multi-server authority |
@@ -184,7 +184,7 @@ Tasks:
 
 ### Stage 6 — Distributed authority and multi-server operation
 
-**L1 guarantees:** no stale owner/Coordinator may commit; safe operation across failures and partitions.  
+**L1 guarantees:** stale Owners cannot commit; stale Coordinators cannot issue valid assignments. Safe operation across failures and partitions.  
 **L2 owners:** control plane, membership, placement, messaging, recovery.  
 **L3 modules:** future distributed control-plane and messaging services; current `control_plane.py` is only a local scaffold.
 

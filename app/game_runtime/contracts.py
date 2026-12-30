@@ -23,6 +23,7 @@ class CommandEnvelope:
     command_id: str
     actor_id: str
     command_type: str
+    # TODO: frozen=True is shallow; copy/freeze nested payloads at ingress.
     payload: dict[str, Any]
     protocol_version: int = PROTOCOL_VERSION
 

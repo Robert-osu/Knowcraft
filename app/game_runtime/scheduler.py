@@ -238,12 +238,25 @@ class ServerSimulationScheduler:
         self._assert_configuration_open()
         return self._command_handlers.pop(command_type, None) is not None
 
-    # TODO: host lifecycle must gate this queue; today it accepts before start/after stop.
-    def submit_command(self, command: CommandEnvelope, *, source_id: str) -> bool:
-        """Thread-safe ingress; source_id must come from trusted server context.
+    def bind_command_admission(self, token: object) -> None:
+        """Bind a host-owned capability; direct queue ingress is then disabled."""
+        if token is None:
+            raise ValueError("command admission token is required")
+        with self._command_lock:
+            if self._command_admission_token is not None:
+                raise RuntimeError("command admission is already bound to a host")
+            if self._pending_command_count:
+                raise RuntimeError("cannot bind command admission with queued commands")
+            self._command_admission_token = token
 
-        Returns False when either the global or per-source queue is full.
-        The envelope's actor_id is data, not proof of the sender's identity.
+    def submit_command(
+        self, command: CommandEnvelope, *, source_id: str,
+        _admission_token: object | None = None,
+    ) -> bool:
+        """Thread-safe ingress; hosted schedulers require their host's private token.
+
+        Returns False when host admission is not authorized or a queue is full.
+        source_id must be assigned by trusted server context; actor_id is only data.
         """
         if not isinstance(command, CommandEnvelope):
             raise TypeError("command must be a CommandEnvelope")
@@ -254,6 +267,11 @@ class ServerSimulationScheduler:
             raise ValueError("trusted source_id is required")
 
         with self._command_lock:
+            if (
+                self._command_admission_token is not None
+                and _admission_token is not self._command_admission_token
+            ):
+                return False
             source = self._command_sources.get(source_id)
             if self._pending_command_count >= self.command_queue_limit:
                 return False

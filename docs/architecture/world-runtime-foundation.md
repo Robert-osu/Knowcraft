@@ -35,18 +35,26 @@ The runtime provides protocol constants, client activity/render management and a
 - One world, one scheduler. The host owns a single simulation thread and calls `run(stop_event)` or drives `step()` itself, never both concurrently.
 - Register systems with `register(id, update, hz=..., order=...)`. Lower order runs first; equal orders retain registration order. Each system receives elapsed time since its own previous update. Missed intervals are skipped rather than replayed in an unbounded loop.
 - `publish(topic, payload)` queues an event. `subscribe(topic, handler)` registers a handler. At the beginning of each tick, the queued batch is delivered in FIFO order; events produced during delivery or system updates wait for the next tick. Handlers run before systems, on the simulation thread.
-- `submit_command(envelope)` is the thread-safe external ingress. It validates the envelope and world ID, then places it in a bounded queue. A full queue returns `False`; callers must apply backpressure or report overload rather than silently retrying forever. Commands are processed on the simulation thread before systems update, up to `max_commands_per_tick`. Registered handlers are the only intended command-to-world mutation boundary. Handler failures are recorded as failed command results and do not stop the tick. Results are diagnostic and retained only in a bounded in-memory window.
+- `submit_command(envelope, source_id=...)` is the thread-safe external ingress. `source_id` must be assigned by trusted server code, not copied from an untrusted client field. The envelope's `actor_id` is descriptive data and is not authentication.
+- Commands are separated into per-source FIFO queues. Each player and each trusted internal producer (for example, Комплекс, Штаб or a bot service) receives its own source queue. Do not collapse all internal producers into one shared source if they must receive independent service.
+- The command scheduler uses Deficit Round Robin (DRR), based on Shreedhar and Varghese (1995): each active source receives a quantum; the estimated cost of each command is deducted from that source's deficit; unused deficit carries over while its queue remains active. Sources are visited in round-robin order. A source whose next command costs more than its current deficit waits for a later visit, rather than blocking other sources.
+- Command cost is a positive integer supplied by a server-registered cost estimator for each command type. It must represent a bounded, normalized estimate of work, not a client-provided value or an arbitrary payload field. The scheduler rejects invalid estimates and commands whose estimated cost exceeds `max_command_cost`.
+- The scheduler applies per-source and global queue limits, a per-tick command-count limit, a per-tick estimated-cost limit, and a soft wall-clock processing budget. A command handler is indivisible: the wall-clock budget is checked between commands, so a single slow handler can still overrun it. Handlers must remain bounded and avoid blocking I/O.
+- Equal quantum means equal service in normalized estimated-work units, not equal command counts and not guaranteed equal wall-clock CPU time. Weighted shares are not enabled yet; weights should be introduced only with an explicit policy for players and internal services.
+- The DRR adaptation is not a claim that Linux CAKE schedules application CPU time. The original algorithm schedules packet lengths; Knowcraft substitutes trusted command-work estimates for packet lengths. This adaptation must be calibrated against measured handler costs before production use.
+- Queue saturation returns `False`; callers must apply backpressure or return an overload response rather than silently retrying forever.
+- Unknown command types are rejected; handler exceptions produce a failed command result without aborting the remaining command batch. Results are diagnostic and retained only in a bounded in-memory window.
 - `ACTIVE` and `LOW_ACTIVITY` set the host loop rate; `SUSPENDED` stops simulation updates. Server mode changes are explicit, not driven by client visibility. Systems retain their configured frequencies, limited by the host tick rate.
-- Event-handler and system exceptions still propagate to the host; event delivery does not yet have an isolation/retry policy. Command-handler exceptions are isolated per command and recorded. The host owns shutdown and error handling; no automatic restart or retry is implemented.
+- Event-handler and system exceptions still propagate to the host; event delivery does not yet have an isolation/retry policy. The host owns shutdown and error handling; no automatic restart or retry is implemented.
 
 ## Command ingress boundary
 
 - Only the scheduler thread may commit authoritative world-state changes.
-- External callers submit intent-bearing `CommandEnvelope` values with `submit_command`; they must not call domain mutation handlers directly.
+- External callers submit intent-bearing `CommandEnvelope` values with a trusted server-assigned source ID; they must not call domain mutation handlers directly.
 - Command handlers are registered by command type and execute in the scheduler's command phase. They receive the envelope and current tick context.
-- The ingress queue is bounded and thread-safe. Queue saturation is explicit (`False`), so the caller must apply backpressure or return an overload response.
+- The ingress queues are thread-safe. Queue saturation is explicit (`False`), so the caller must apply backpressure or return an overload response.
 - Unknown command types are rejected; handler exceptions produce a failed command result without aborting the remaining tick.
-- This is an internal foundation only. Authentication/authorization, actor identity binding from a trusted connection, command-ID deduplication/idempotency, durable results, and a network gateway are not implemented. Until authentication exists, only trusted server-side code may submit commands; never trust a client-supplied `actor_id` as proof of identity.
+- Authentication/authorization, trusted connection-to-actor binding, command-ID deduplication/idempotency, durable results, and a network gateway are not implemented. Until authentication exists, only trusted server-side code may submit commands; never trust a client-supplied `actor_id` as proof of identity.
 
 ## Migration rules
 
@@ -58,4 +66,10 @@ The runtime provides protocol constants, client activity/render management and a
 
 ## Explicitly deferred
 
-Authentication/authorization, persistence, WebSocket transport, snapshot/event replication, idempotency storage, server worker lifecycle, authoritative bot migration, and removal of legacy client-side game logic. These require separate design and implementation stages.
+Authentication/authorization, persistence, WebSocket transport, snapshot/event replication, idempotency storage, server worker lifecycle, authoritative bot migration, and removal of legacy client-side game logic. These require separate design stages.
+
+## Reference implementations
+
+- Nakama authoritative matches: the server buffers client messages and supplies the messages received between ticks to a single match loop. The match loop is periodically invoked even without input. See https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/ and https://github.com/heroiclabs/nakama/blob/master/server/match_handler.go.
+- Deficit Round Robin: M. Shreedhar and G. Varghese, "Efficient Fair Queuing using Deficit Round Robin" (SIGCOMM 1995). The original algorithm keeps a deficit counter per active flow, adds a quantum on each round, deducts packet length, and carries unused deficit forward. See https://conferences.sigcomm.org/sigcomm/1995/papers/shreedhar.pdf.
+- Linux CAKE is a production implementation of weighted DRR and flow isolation, but it schedules network traffic, not arbitrary application CPU time. See https://linux.googlesource.com/linux/kernel/git/torvalds/linux/%2B/267594792a71018788af69e836c52e34bb8054af/net/sched/sch_cake.c.

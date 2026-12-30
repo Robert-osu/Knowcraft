@@ -5,6 +5,8 @@ FLOW: construct without starting -> start one Scheduler loop -> request stop
 and join -> detach activity notifications on destroy.
 TODO: clarify/deprecate this single-Region host in favor of
 ServerMultiRegionRuntime; avoid maintaining two competing lifecycle owners.
+L1 continuous server-owned simulation → L2 legacy single-Scheduler hosting.
+NEXT: keep compatibility during Stage 4; retire only after all imports/callers migrate to the canonical multi-Region host.
 """
 
 from __future__ import annotations

@@ -95,9 +95,9 @@ class ServerMultiRegionRuntime:
                 raise RuntimeError("multi-Region runtime is destroyed")
             if self._started:
                 raise RuntimeError("Regions cannot be registered after runtime start")
-            if region_id in self._regions:
-                raise ValueError(f"duplicate Region: {region_id}")
             definition = RegionDefinition.create(region_id, chunks)
+            if definition.region_id in self._regions:
+                raise ValueError(f"duplicate Region: {definition.region_id}")
             overlaps = {
                 coordinate: self._chunk_owners[coordinate]
                 for coordinate in definition.chunks
@@ -109,9 +109,9 @@ class ServerMultiRegionRuntime:
                     f"chunk {coordinate} already belongs to Region {owner}"
                 )
             scheduler = ServerSimulationScheduler(self.world_id, **self._scheduler_options)
-            self._regions[region_id] = _RegionEntry(definition, scheduler)
+            self._regions[definition.region_id] = _RegionEntry(definition, scheduler)
             for coordinate in definition.chunks:
-                self._chunk_owners[coordinate] = region_id
+                self._chunk_owners[coordinate] = definition.region_id
             return scheduler
 
     def scheduler(self, region_id: str) -> ServerSimulationScheduler:
@@ -154,6 +154,9 @@ class ServerMultiRegionRuntime:
             except Exception:
                 for entry in entries:
                     entry.stop.set()
+                for entry in entries:
+                    if entry.thread is not None and entry.thread is not current_thread():
+                        entry.thread.join()
                 raise
 
     @staticmethod

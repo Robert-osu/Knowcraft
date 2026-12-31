@@ -1,9 +1,18 @@
 """Concrete PostgreSQL transaction boundary for authoritative Region commands.
 
-This is deliberately a gameplay-specific adapter, not a generic transaction manager.
-All writes for one command share one PostgreSQL transaction and one locked ownership
-fence row. A Control Plane may authorize fence installation, but only this adapter
-decides whether an Owner may commit against the installed database fence.
+ROLE: atomically commit authoritative Region state and its durable command outcome.
+FLOW: lock the ownership-fence row -> validate Owner/Coordinator identity, epochs,
+proof, and lease -> check expected Region state_version -> write new state, COMPLETED
+receipt, domain events, and outbox rows in one transaction -> publish only after COMMIT.
+LEVELS: L1 = authoritative single-writer commit architecture; L2 = transactional
+gameplay persistence and fencing; L3 = PostgresAuthoritativeCommitter.
+STATUS: IMPLEMENTED — command and autonomous Region commits share the PostgreSQL
+fence, state-version, receipt, event, and outbox transaction boundary.
+NEXT: preserve this as the only authoritative write path and evolve it with explicit
+schema migrations and the remaining authenticated Coordinator workflow.
+LIMITS: this is a gameplay-specific adapter, not a generic transaction manager.
+Coordinator attestation verification occurs in the trusted application boundary;
+PostgreSQL checks the installed proof and lease under the fence-row lock.
 """
 
 from __future__ import annotations

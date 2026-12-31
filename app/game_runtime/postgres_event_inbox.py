@@ -137,3 +137,22 @@ class PostgresInboxConsumer:
             if updated != 1:
                 raise RuntimeError("Inbox processing state changed unexpectedly")
         return InboxConsumeResult(self.consumer_id, event.event_id, True)
+
+
+
+class PostgresInboxPublisher:
+    """Local Outbox publisher that commits into a PostgreSQL Inbox consumer.
+
+    This adapter is suitable for the initial single-server deployment when the
+    consumer is in the same application process. The relay acknowledges its
+    Outbox lease only after consume() commits; a crash before acknowledgement is
+    safe because the consumer deduplicates the repeated event_id.
+    """
+
+    def __init__(self, consumer: PostgresInboxConsumer) -> None:
+        if not isinstance(consumer, PostgresInboxConsumer):
+            raise TypeError("consumer must be a PostgresInboxConsumer")
+        self._consumer = consumer
+
+    def publish(self, event: OutboxEvent) -> None:
+        self._consumer.consume(event)

@@ -1,8 +1,15 @@
 """Dedicated PostgreSQL connection boundary for authoritative gameplay data.
 
-The existing application database remains separate and continues to serve learning
-content and local Control Plane metadata. Gameplay storage has no SQLite fallback:
-the selected PostgreSQL URL must be configured explicitly before the store is used.
+ROLE: provide the configured PostgreSQL engine and sessions for gameplay persistence.
+FLOW: read the dedicated gameplay database URL -> validate PostgreSQL configuration ->
+create/reuse the engine and session factory -> provide scoped transactional sessions.
+LEVELS: L1 = authoritative gameplay storage architecture; L2 = database connection
+boundary; L3 = gameplay engine, URL validation, and session factory.
+STATUS: IMPLEMENTED — dedicated PostgreSQL configuration and session boundary exist.
+NEXT: maintain schema migration and operational configuration alongside gameplay
+schema changes.
+LIMITS: application learning-content and local Control Plane metadata storage remain
+separate. No SQLite fallback is provided for authoritative gameplay storage.
 """
 
 from __future__ import annotations

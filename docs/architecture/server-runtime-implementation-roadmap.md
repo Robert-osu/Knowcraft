@@ -12,7 +12,7 @@ This document is the navigation index between architecture decisions, subsystem 
 The application composition contract is defined in [Module System Architecture](module-system-architecture.md).
 
 Implemented in source:
-- `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
+- `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, enforcement of declared capabilities, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
 - `app/application_modules.py` adapts the dialogue scheduler and optional gameplay Region runtime.
 - `app/main.py` registers both adapters through `ApplicationModuleHost`; the existing `app.state.game_runtime` access remains available.
 

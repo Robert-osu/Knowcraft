@@ -1,13 +1,14 @@
 """Coordinator-issued, versioned Ed25519 attestations for Region ownership grants.
 
-ROLE: define and verify cryptographic proof that a trusted Coordinator authorized
+ROLE: define the signed cryptographic proof that a trusted Coordinator authorized
 a specific Region ownership grant.
-FLOW: Coordinator signs a versioned grant payload -> Owner verifies using a pinned
-public key -> PostgreSQL commit adapter checks the attestation and installed fence.
+FLOW: Coordinator signs a versioned grant payload -> PostgreSQL verifies it with
+pgsodium and a database-pinned public key -> the commit adapter checks the installed fence.
 LEVELS: L1 = Coordinator/Owner trust architecture; L2 = grant attestation and proof
 validation; L3 = Ed25519 payload, signing, and verification primitives.
-STATUS: PARTIAL — signing and verification primitives are implemented; authenticated
-remote Coordinator exchange and independent grant authorization workflow are not.
+STATUS: PARTIAL — Ed25519 signing and local verification primitives are implemented;
+PostgreSQL performs authoritative verification through pgsodium. Authenticated
+remote Coordinator exchange and independent grant authorization workflow remain open.
 NEXT: implement authenticated Coordinator-to-Owner capability exchange and key
 provisioning/rotation before allowing remote grants.
 LIMITS: signing keys remain Coordinator-only and public keys are pinned out-of-band.
@@ -181,7 +182,7 @@ def verify_coordinator_attestation(
     *,
     trusted_public_keys: Mapping[str, bytes],
 ) -> None:
-    """Verify using a pinned key registry; never trust a key from the envelope."""
+    """Optional application-side preflight; PostgreSQL remains the commit authority."""
     if not isinstance(attestation, CoordinatorAttestation):
         raise TypeError("attestation must be CoordinatorAttestation")
     if not isinstance(trusted_public_keys, Mapping):

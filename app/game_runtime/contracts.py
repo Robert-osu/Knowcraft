@@ -2,18 +2,18 @@
 
 ROLE: validate detached immutable command data and define semantic command identity.
 FLOW: trusted ingress assigns source_id -> CommandEnvelope validates and freezes its
-JSON payload and computes a canonical digest -> CommandIdentity and fingerprint
-support routing, conflict detection, and future receipt-backed deduplication.
-LEVELS: L1 explicit process boundaries, safe retries, and exact recovery from the
-single-server phase through scale-out -> L2 command protocol -> L3 message contracts.
-NEXT: connect identity/fingerprint to durable PostgreSQL receipts and complete
-lifecycle status retrieval through the atomic authoritative commit boundary.
-TODO: immutable payloads and fingerprints do not themselves deduplicate commands.
-source_id must be assigned by trusted server ingress; a client-provided identity is
-not authentication. A standalone receipt write cannot make in-memory world state
-durable or provide exactly-once outcomes.
-""
-
+JSON payload and computes a canonical digest -> CommandIdentity/fingerprint support
+routing, conflict detection, and durable receipt-backed deduplication.
+LEVELS: L1 = server ingress and command identity architecture; L2 = command protocol;
+L3 = CommandEnvelope, CommandIdentity, status vocabulary, and message contracts.
+STATUS: PARTIAL — immutable envelopes, canonical identity, fingerprints, and status
+transitions are implemented; authenticated remote ingress is still outstanding.
+NEXT: complete authenticated remote ingress and expose durable lifecycle status
+retrieval through the PostgreSQL receipt boundary.
+LIMITS: fingerprints do not authenticate callers. source_id must be assigned by
+trusted server ingress; client-provided identity is not proof of identity. Exactly-once
+effects require the authoritative PostgreSQL transaction and idempotent consumers.
+"""
 from __future__ import annotations
 
 from collections.abc import Mapping

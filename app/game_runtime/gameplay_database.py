@@ -1,6 +1,6 @@
 """Dedicated PostgreSQL connection and privilege boundaries for gameplay data.
 
-ROLE: isolate runtime, fencing, and migration database credentials.
+ROLE: isolate runtime, fencing, event-consumer, and migration database credentials.
 FLOW: load the dedicated PostgreSQL URL -> create a role-bound engine/session ->
 apply startup privilege checks to the runtime and fencer identities.
 LEVELS: L1 = database-enforced single-writer authority; L2 = trusted commit and

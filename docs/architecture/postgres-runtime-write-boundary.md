@@ -14,7 +14,7 @@ Use three separate PostgreSQL login identities:
 | `KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL` | Alembic schema changes only | owner of the gameplay tables |
 
 The application explicitly executes `SET ROLE` to the corresponding NOLOGIN role
-when each connection is opened. Startup checks reject superusers, logins with direct
+when each connection is opened. Startup checks reject superusers, CREATEROLE/BYPASSRLS logins, logins with direct
 authoritative DML grants, and logins that own or inherit ownership of the protected
 tables. Each login must be a member of only its designated component role. Do not
 give the ordinary runtime login membership in the fencer role or any other role.

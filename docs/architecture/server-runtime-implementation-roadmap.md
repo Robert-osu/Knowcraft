@@ -15,7 +15,7 @@ Work proceeds from the broadest guarantee to the smallest code change. A lower l
 |---|---|---|---|
 | L1 | World architecture | What must the whole server system guarantee? | `distributed-world-runtime-design.md` |
 | L2 | Subsystem contract | Which responsibility and invariants implement that guarantee? | This roadmap and focused design documents |
-| L3 | Module responsibility | Which module owns the contract and which boundaries must it preserve? | Module docstring: `ROLE / FLOW / LEVELS / NEXT / TODO` |
+| L3 | Module responsibility | Which module owns the contract and which boundaries must it preserve? | Module docstring: `ROLE / FLOW / LEVELS / STATUS / NEXT / LIMITS` |
 | L4 | Mechanism | Which class/function enforces a specific part of the contract? | Short comments beside the relevant code |
 | L5 | Implementation task | What exact change remains, and how will we know it is complete? | TODO here and at the relevant source location |
 
@@ -24,8 +24,9 @@ Work proceeds from the broadest guarantee to the smallest code change. A lower l
 - **ROLE:** the module's single responsibility.
 - **FLOW:** the normal path through the module.
 - **LEVELS:** links the module to its L1 architecture area and L2 subsystem.
-- **NEXT:** the next implementation task, or an explicit statement that the module is not currently on the active path.
-- **TODO:** remaining constraints or future work. Do not list every distant idea here; keep the detailed ordered work in this roadmap.
+- **STATUS:** distinguish `IMPLEMENTED`, `PARTIAL`, and `PLANNED` based on the code that exists, not the intended architecture.
+- **NEXT:** the next concrete task, or an explicit statement that the module is not currently on the active path.
+- **LIMITS:** guarantees not provided by this module, integration/deployment gaps, and important trust boundaries. Keep ordered implementation tasks in this roadmap.
 - **Mechanism comments:** explain non-obvious local behavior, invariants, and failure boundaries. A mechanism TODO should identify the missing guarantee, not just say "improve this".
 
 A TODO is not permission to implement immediately. The roadmap order and dependency gates determine when it becomes active.
@@ -55,10 +56,10 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 | Runtime hosting and Region lifecycle | Region start/stop, readiness, drain, thread supervision | Domain rules or client visibility | `region_runtime.py`, `region_lifecycle.py`, `runtime.py`, `activity.py` |
 | Command ingress and protocol | Trusted sender identity, message validation, command envelope | Authoritative world mutation | `contracts.py`, future Network Gateway, `region_runtime.py` |
 | Scheduling and execution | Bounded fair admission, tick order, system execution | Durable storage or distributed leader election | `scheduler.py` |
-| World directory and authority | Chunk/Region mapping, placement metadata, ownership epochs | Gameplay command execution | `control_plane.py`, `persistence.py` |
+| World directory and authority | Chunk/Region mapping, placement metadata, local ownership metadata | Gameplay command execution and distributed consensus | `control_plane.py`, `persistence.py`; distributed adapter/protocol: `etcd_control_plane.py`, `ownership_protocol.py` |
 | Systems and resource access | Dependency order and scoped in-memory resource access | Unbounded cross-system mutation | `system_registry.py`, `resources.py` |
-| Gameplay durability and recovery | Receipts, assignments, event records, checkpoints, recovery plans | Scheduler thread lifecycle | `gameplay_persistence.py`, future providers |
-| Diagnostics and activity policy | Runtime state reporting and activity mode requests | Authority or command admission decisions | `activity.py`, diagnostics in runtime modules |
+| Gameplay durability and recovery | Receipts, assignments, event records, checkpoints, recovery plans | Scheduler thread lifecycle | `gameplay_persistence.py`, `gameplay_models.py`, `gameplay_database.py`, `postgres_gameplay_persistence.py`, `postgres_authoritative_commit.py`, `postgres_recovery_reads.py`, `postgres_outbox_relay.py` |
+| Diagnostics and activity policy | Runtime state reporting and activity mode requests | Authority or command admission decisions | `activity.py`, diagnostics in runtime modules; legacy `ServerWorldRuntime` currently consumes activity notifications |
 | Capacity and work placement | Per-server safe capacity, workload-class budgets, local admission veto, Worker assignment placement | State ownership, forced placement, gameplay rules | future server capacity agent, placement planner, Worker assignment service |
 | Simulation execution fidelity | Operation execution profiles, logical-time guarantees, fidelity selection and promotion | Client presentation authority or permission to change domain outcomes | `scheduler.py`, future operation/task contracts, domain systems |
 
@@ -73,13 +74,22 @@ Subsystem contracts are implemented across modules; a module can participate in 
 | `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command/system execution, local DRR, staged resource transactions and PostgreSQL receipt-backed commits | Stage 2 handler review and status retrieval; Stage 3 system failure policy |
 | `contracts.py` | Message boundaries → command protocol | Validated immutable JSON command envelope, canonical payload digest, identity, and semantic fingerprint; durable receipt integration exists | Stage 2: complete lifecycle status retrieval |
 | `control_plane.py` | Single-writer authority → directory/placement | Local chunk/Region directory and Owner/Coordinator epoch metadata for the initial single-server deployment | Keep local scaffold for now; introduce a ready-made consensus-backed Control Plane only at multi-server scale-out; database commit fencing remains a separate PostgreSQL boundary |
-| `persistence.py` | Durable metadata → directory persistence | Revisioned local placement snapshot adapter; not gameplay persistence or consensus | Retain for local metadata; select the distributed Control Plane metadata store only when multi-server coordination is introduced |
-| `gameplay_persistence.py` | Recovery guarantees → gameplay durability | Receipt, assignment, event, checkpoint and recovery-plan contracts; PostgreSQL commit and receipt adapters exist | Complete recovery execution and reconciliation in Stage 5 |
+| `persistence.py` | Durable metadata → directory persistence | SQLAlchemy placement snapshot repository backed by the application's local SQLite engine; not gameplay persistence or consensus | Retain for the initial local metadata scaffold; select and validate the distributed metadata store for multi-server deployment |
+| `gameplay_database.py` | Gameplay durability → database security boundary | Separate PostgreSQL runtime, fencer, and migration connection boundaries plus runtime privilege checks | Stage 2A: provision and independently verify deployed roles, credentials, and privileges |
+| `gameplay_models.py` | Gameplay durability → relational schema | SQLAlchemy models for PostgreSQL gameplay records | Stage 5: evolve schema only with explicit compatibility and migration decisions |
+| `postgres_authoritative_commit.py` | Single-writer authority → authoritative commit | PostgreSQL commit adapter for state, receipt, events, outbox, and installed Owner/Coordinator fence | Stage 2A: complete deployed trust-boundary and provider-specific safety verification |
+| `postgres_gameplay_persistence.py` | Recovery guarantees → receipt/event persistence | PostgreSQL receipt repository and event-journal persistence adapters | Stage 2: durable status retrieval and ambiguous-receipt reconciliation |
+| `postgres_recovery_reads.py` | Recovery guarantees → recovery read path | Read-only checkpoint/event adapters; they provide inputs to a future recovery coordinator but do not execute recovery | Stage 5: integrate with enforcing recovery/lifecycle orchestration |
+| `postgres_outbox_relay.py` | Durable delivery → outbox dispatch | Standalone leased PostgreSQL outbox relay abstraction; not yet application-lifecycle integrated | Stage 5: connect relay lifecycle and a production publisher |
+| `coordinator_capability.py` | Distributed authority → Coordinator attestation | Versioned Ed25519 grant payload, signing and local verification; PostgreSQL verifies remote signatures at commit boundary | Stage 6: authenticated remote Coordinator-to-Owner exchange and key lifecycle |
+| `etcd_control_plane.py` | Distributed authority → consensus Control Plane adapter | etcd v3 lease/transaction client implementing the consensus Control Plane protocol | Stage 6: provision and validate a production etcd cluster, security, quorum, and failure behavior |
+| `ownership_protocol.py` | Distributed authority → Region ownership lifecycle | Acquire/install-fence/activate, renew, and revoke-before-release protocol | Stage 6: integrate with production Control Plane deployment and exercise handoff/recovery failure cases |
+| `gameplay_persistence.py` | Recovery guarantees → gameplay durability | Receipt, assignment, event, checkpoint and recovery-plan contracts; PostgreSQL adapters are implemented in separate modules | Complete recovery execution, assignment/checkpoint persistence, and reconciliation in Stage 5 |
 | `system_registry.py` | Deterministic execution → system lifecycle | Validates dependency graph and owns process-local system lifecycle; Scheduler executes serially | Stage 3: define failure isolation and execution-budget policy |
 | `resources.py` | Single-writer state → in-process resources | Capability-scoped resource access, staged writes and PostgreSQL fenced commit integration | Stage 5: classify state as exact-durable, checkpointed, or ephemeral |
-| `activity.py` | Runtime operations → activity policy | Publishes explicit activity mode requests; not capacity management or a world clock | Stage 3: synchronization and listener exception isolation remain open |
+| `activity.py` | Runtime operations → activity policy | Publishes explicit activity mode requests; currently consumed by the legacy single-Scheduler `ServerWorldRuntime`, not by the canonical multi-Region host | Stage 3: synchronization and listener exception isolation remain open; define multi-Region policy integration during lifecycle work |
 | `runtime.py` | Runtime hosting → legacy host | Compatibility single-Scheduler host; not the canonical multi-Region host | Stage 4: retire only after imports and callers migrate |
-| `__init__.py` | Public API → package boundary | Side-effect-free exports of runtime building blocks and contracts | Stage 4: keep exports aligned with canonical host; never start runtime on import |
+| `__init__.py` | Public API → package boundary | Side-effect-free exports of runtime building blocks and contracts; exporting the canonical host does not mean the application lifespan is wired | Stage 4: keep exports aligned with canonical host; connect actual application lifespan before claiming application hosting is implemented |
 
 Subsystem contracts span modules, but each module's write authority and lifecycle ownership remain explicit. In particular, system resource ownership is not Region Owner authority; Region ownership is not compute placement; Owner and Coordinator epochs protect different boundaries.
 
@@ -211,6 +221,7 @@ Tasks:
 8. Define operation execution profiles: allowed fidelity levels, completion conditions, interruption/cancellation semantics, progress durability, and promotion triggers. Begin with mining, production, movement, and player-involved combat.
 9. Keep client presentation states (for example, `MINING`) as projections of authoritative operation state; never treat animation completion as a gameplay result.
 10. Preserve logical world time when systems reduce evaluation frequency or use due-event execution; define bounded catch-up for elapsed time and due transitions.
+11. Benchmark resource `deepcopy` cost under representative workloads before optimizing it; retain isolation semantics unless a measured, safe replacement is designed.
 
 **Completion evidence:** initial PostgreSQL authoritative state/receipt/event/outbox commits, receipt lifecycle storage, outbox delivery leases, and recovery read adapters exist. Full state classification, checkpoint writes/format, assignment repository, recovery executor, and operator reconciliation are not implemented; Region readiness must not be treated as proof of complete recovery.
 
@@ -218,14 +229,14 @@ Tasks:
 
 **L1 guarantees:** stale Owners cannot commit; stale Coordinators cannot issue valid assignments. Safe operation across failures and partitions.  
 **L2 owners:** control plane, membership, placement, messaging, recovery.  
-**L3 modules:** future distributed control-plane and messaging services; current `control_plane.py` is only a local scaffold.
+**L3 modules:** local directory `control_plane.py`; distributed adapter/protocol source already exists in `etcd_control_plane.py`, `ownership_protocol.py`, and `coordinator_capability.py`. PostgreSQL enforcement is in `postgres_authoritative_commit.py`. These source implementations are not a deployed or independently validated multi-server service.
 
 Tasks:
-1. Select a consensus/lease-backed metadata authority and membership model.
-2. Define Coordinator election and monotonically increasing Coordinator epochs.
-3. Enforce fencing at every authoritative commit path, not only at ingress.
+1. [x] Implement the etcd v3 Control Plane adapter contract for lease-backed Region grants and revision-checked ownership changes. **Open:** provision and validate the production etcd cluster, membership/security configuration, quorum behavior, and operational recovery before multi-server use.
+2. [x] Define Coordinator grant identity/epochs and versioned Ed25519 attestation primitives; PostgreSQL verifies remote Coordinator signatures against its pinned public-key registry. **Open:** authenticated remote Coordinator-to-Owner exchange, independent authorization workflow, and key provisioning/rotation.
+3. [x] Implement PostgreSQL commit-time Owner/Coordinator fencing and serialize commits with fence installation. **Open:** deployed Gate A verification is tracked in Stage 2A; stale Coordinator rejection at assignment boundaries still needs the assignment service.
 4. Define Worker assignment leases/epochs and result validation.
-5. Implement ownership handoff, Region split/merge, and entity migration protocols.
+5. [x] Implement the Region ownership acquire -> DB fence -> activate, renew, and revoke-before-release protocol in source. **Open:** production integration and failure-case verification; Region split/merge and entity migration remain separate future protocols.
 6. Add inter-server bounded messaging with stable IDs, ordering, deduplication, and durable delivery for critical messages.
 7. Add hybrid placement/balancing with hysteresis and capacity reserve.
 8. Define multidimensional server capacity reports and workload cost estimates for player-facing, critical world, bot, and background/infrastructure work.
@@ -257,4 +268,4 @@ This is a hardening increment, not a completed trusted boundary. Migration 0010 
 
 Stage 2 receipt-backed commit is implemented, while durable status API, handler review, and ambiguous-outcome operator reconciliation remain open. Stage 3 DRR and subscriber isolation items 1–2 are complete; system failure policy remains open. PostgreSQL HA failover (Gate B) remains deferred until multi-node deployment.
 
-Stage 1's local admission and ownership-epoch gates are implemented. The accepted initial deployment uses one Linux server with PostgreSQL; the local Control Plane remains a placement scaffold, while the etcd-backed consensus adapter and ownership protocol are present as code for the later distributed deployment path. The next work is deployment provisioning and independent verification of Gate A, followed by the remaining Gate C (commit/fence serialization and read consistency) and Gate D (multi-unit transaction semantics) evidence. Gate B (HA promotion, replica durability, DCS quorum, and former-primary fencing) is explicitly deferred until multi-node PostgreSQL deployment; Patroni + etcd is the preferred candidate, not an approved or deployed stack. Stage 2 command identity, durable receipt integration, and the atomic state/receipt/event/outbox commit are implemented; durable status API, operator reconciliation, and domain-handler boundary review remain open. Later stages remain planned, not implicitly implemented by TODO comments.
+Stage 1's local admission and ownership-epoch gates are implemented. The accepted initial deployment uses one Linux server with PostgreSQL; the local Control Plane remains a placement scaffold. The etcd-backed consensus adapter, Region ownership protocol, and Coordinator attestation primitives are present as source for the later distributed deployment path, but are not deployed or independently validated as a multi-server service. The next work is deployment provisioning and independent verification of Gate A, followed by the remaining Gate C (commit/fence serialization and read consistency) and Gate D (multi-unit transaction semantics) evidence. Gate B (HA promotion, replica durability, DCS quorum, and former-primary fencing) is explicitly deferred until multi-node PostgreSQL deployment; Patroni + etcd is the preferred candidate, not an approved or deployed stack. Stage 2 command identity, durable receipt integration, and the atomic state/receipt/event/outbox commit are implemented; durable status API, operator reconciliation, and domain-handler boundary review remain open. Later stages remain planned, not implicitly implemented by TODO comments.

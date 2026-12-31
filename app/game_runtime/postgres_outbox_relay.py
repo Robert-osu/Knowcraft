@@ -42,7 +42,7 @@ class OutboxEvent:
 
 
 class OutboxPublisher(Protocol):
-    """A transport adapter; successful return means accepted by its durable broker."""
+    """A transport adapter; success means durable acceptance. publish() must use a finite I/O timeout so host shutdown can join the relay worker."""
 
     def publish(self, event: OutboxEvent) -> None: ...
 

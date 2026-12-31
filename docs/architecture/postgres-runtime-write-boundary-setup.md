@@ -44,7 +44,9 @@ Do not grant the runtime login membership in the fencer role.
 ## Migration identity
 
 Run Alembic with `KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL` using the non-superuser
-owner of all authoritative gameplay tables. Runtime uses
+owner of all authoritative gameplay tables; that migration identity also needs
+`CREATE` on the `public` schema. Runtime and fencer logins must not have `CREATE`
+there. Runtime uses
 `KNOWCRAFT_GAMEPLAY_DATABASE_URL`; fence lifecycle uses
 `KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL`. Never reuse the migration URL for either
 application connection.

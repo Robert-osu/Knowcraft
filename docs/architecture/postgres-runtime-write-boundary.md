@@ -66,3 +66,23 @@ This permission model does not make a compromised trusted Owner or fencer proces
 harmless: those components legitimately possess capabilities to commit or install
 ownership. Ed25519 Coordinator attestation verification remains in the trusted
 application layer; PostgreSQL validates the installed Coordinator proof and grant.
+
+
+## Coordinator Ed25519 verification
+
+Migration `0011_coordinator_ed25519_db` uses the PostgreSQL `pgsodium`
+extension's `crypto_sign_verify_detached` (libsodium Ed25519) function. Trusted
+public keys are pinned in `gameplay_coordinator_signing_keys`, keyed by
+Coordinator ID and immutable key ID. The SECURITY DEFINER wrappers validate the
+signed canonical payload against the exact world, ownership unit, Owner identity
+and epoch, Coordinator identity and epoch, grant ID, Control Plane revision, and
+lease expiry passed to the operation, then verify the detached signature using
+the pinned public key. Missing, revoked, malformed, mismatched, or invalid
+attestations fail closed. Runtime/fencer roles cannot read or modify the key
+registry and cannot call the unverified underlying procedures.
+
+The one-server self-Coordinator case (Coordinator ID equals Owner ID) remains a
+local trusted mode and does not require a detached signature. It is not a
+cross-server authorization path. This source implementation does not prove that
+the deployed database has pgsodium installed, that public keys are provisioned,
+or that the effective deployed grants match the intended role boundary.

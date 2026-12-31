@@ -62,6 +62,14 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                         (SELECT rolsuper FROM pg_roles WHERE rolname = session_user),
                         true
                     ),
+                    COALESCE(
+                        (SELECT rolcreaterole FROM pg_roles WHERE rolname = session_user),
+                        true
+                    ),
+                    COALESCE(
+                        (SELECT rolbypassrls FROM pg_roles WHERE rolname = session_user),
+                        true
+                    ),
                     COALESCE(has_schema_privilege(session_user, 'public', 'CREATE'), true),
                     pg_has_role(session_user, %s, 'MEMBER'),
                     EXISTS (
@@ -132,22 +140,22 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                 (role_name, role_name, role_name),
             )
             (
-                role_is_set, login_is_superuser, login_can_create_public,
-                login_has_role, login_owns_tables, login_has_direct_write_privileges,
-                login_has_extra_roles,
+                role_is_set, login_is_superuser, login_can_create_role,
+                login_bypasses_rls, login_can_create_public, login_has_role,
+                login_owns_tables, login_has_direct_write_privileges, login_has_extra_roles,
             ) = cursor.fetchone()
         finally:
             cursor.close()
         if (
-            not role_is_set or login_is_superuser or login_can_create_public
-            or not login_has_role
+            not role_is_set or login_is_superuser or login_can_create_role
+            or login_bypasses_rls or login_can_create_public or not login_has_role
             or login_owns_tables or login_has_direct_write_privileges
             or login_has_extra_roles
         ):
             raise RuntimeError(
-                f"{environment_name} must use a non-superuser login with no CREATE "
-                f"privilege on public, not an owner/member of an authoritative table "
-                f"owner, and with no direct "
+                f"{environment_name} must use a non-superuser login without "
+                f"CREATEROLE or BYPASSRLS, with no CREATE privilege on public, not an "
+                f"owner/member of an authoritative table owner, and with no direct "
                 f"authoritative DML grants or extra role memberships; it must be a "
                 f"member only of {role_name!r}"
             )

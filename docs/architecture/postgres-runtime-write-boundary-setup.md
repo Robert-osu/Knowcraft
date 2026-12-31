@@ -116,7 +116,7 @@ Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` for the gameplay Post
 startup connection guard rejects extra role memberships and authoritative-table
 write privileges. The Inbox role can insert/read Inbox rows and update only
 `status` and `processed_at`; it cannot modify event identity/digest fields.
-Runtime/fencer/reconciler roles and PUBLIC have no Inbox access. The consumer role/login also has no access to authoritative gameplay tables, Coordinator signing keys, or operator reconciliation records.
+Runtime/fencer/reconciler roles, runtime/fencer logins, and PUBLIC have no Inbox access. The consumer role/login also has no access to authoritative gameplay tables, Coordinator signing keys, or operator reconciliation records.
 
 A consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
 further external effect it writes a consumer-owned outbox record. Direct network,

@@ -85,7 +85,7 @@ checks AS (
              ) = '0012_operator_command_reconciliation' THEN 'PASS'
         ELSE 'FAIL' END,
       'migration_head',
-      'Alembic head is exactly 0012_operator_command_reconciliation'
+      'Alembic head is exactly 0013_event_consumer_inbox'
 
     UNION ALL
     SELECT
@@ -352,6 +352,67 @@ checks AS (
       THEN 'PASS' ELSE 'FAIL' END,
       'operator_reconciliation_boundary',
       'audited reconciliation procedure is callable only by the dedicated NOLOGIN operator role; runtime/fencer cannot read or write the audit table'
+
+    UNION ALL
+    SELECT
+      CASE WHEN
+        EXISTS (SELECT 1 FROM pg_roles
+                 WHERE rolname='knowcraft_gameplay_event_consumer'
+                   AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls)
+        AND EXISTS (SELECT 1 FROM pg_roles
+                     WHERE rolname='knowcraft_gameplay_event_consumer_login'
+                       AND rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls)
+        AND pg_has_role('knowcraft_gameplay_event_consumer_login',
+                        'knowcraft_gameplay_event_consumer','MEMBER')
+        AND (SELECT count(*) FROM pg_auth_members
+              WHERE member=(SELECT oid FROM pg_roles
+                             WHERE rolname='knowcraft_gameplay_event_consumer_login'))=1
+        AND NOT pg_has_role('knowcraft_gameplay_event_consumer_login',
+                            'knowcraft_gameplay_runtime','MEMBER')
+        AND NOT pg_has_role('knowcraft_gameplay_event_consumer_login',
+                            'knowcraft_gameplay_fencer','MEMBER')
+        AND NOT pg_has_role('knowcraft_gameplay_event_consumer_login',
+                            'knowcraft_gameplay_reconciler','MEMBER')
+        AND NOT has_schema_privilege('knowcraft_gameplay_event_consumer','public','CREATE')
+        AND to_regclass('public.gameplay_event_inbox') IS NOT NULL
+        AND NOT pg_has_role('knowcraft_gameplay_event_consumer',
+            (SELECT relowner FROM pg_class
+              WHERE oid=to_regclass('public.gameplay_event_inbox')),'MEMBER')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer',
+            'public.gameplay_event_inbox','SELECT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer',
+            'public.gameplay_event_inbox','INSERT')
+        AND has_column_privilege('knowcraft_gameplay_event_consumer',
+            'public.gameplay_event_inbox','status','UPDATE')
+        AND has_column_privilege('knowcraft_gameplay_event_consumer',
+            'public.gameplay_event_inbox','processed_at','UPDATE')
+        AND NOT EXISTS (
+          SELECT 1 FROM information_schema.columns col
+           WHERE col.table_schema='public' AND col.table_name='gameplay_event_inbox'
+             AND col.column_name NOT IN ('status','processed_at')
+             AND has_column_privilege('knowcraft_gameplay_event_consumer',
+                 'public.gameplay_event_inbox',col.column_name,'UPDATE')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_roles r
+           WHERE r.rolname IN ('knowcraft_gameplay_runtime','knowcraft_gameplay_fencer',
+                               'knowcraft_gameplay_reconciler')
+             AND (
+               has_table_privilege(r.oid,'public.gameplay_event_inbox','SELECT')
+               OR has_table_privilege(r.oid,'public.gameplay_event_inbox','INSERT')
+               OR has_table_privilege(r.oid,'public.gameplay_event_inbox','UPDATE')
+               OR has_table_privilege(r.oid,'public.gameplay_event_inbox','DELETE')
+               OR has_table_privilege(r.oid,'public.gameplay_event_inbox','TRUNCATE')
+             )
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM aclexplode((SELECT relacl FROM pg_class
+                                     WHERE oid=to_regclass('public.gameplay_event_inbox'))) a
+           WHERE a.grantee=0
+        )
+      THEN 'PASS' ELSE 'FAIL' END,
+      'event_consumer_inbox_boundary',
+      'dedicated consumer login can insert/read Inbox and update only processing columns; gameplay runtime/fencer/reconciler cannot access it'
 
     UNION ALL
     SELECT

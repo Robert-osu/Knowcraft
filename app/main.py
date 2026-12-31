@@ -33,15 +33,23 @@ BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+_GAMEPLAY_RUNTIME_REQUIRED_ENV = (
+    "KNOWCRAFT_ETCD_ENDPOINT",
+    "KNOWCRAFT_SERVER_ID",
+    "KNOWCRAFT_WORLD_ID",
+    "KNOWCRAFT_GAMEPLAY_DATABASE_URL",
+)
+
+
+def _gameplay_runtime_requested() -> bool:
+    return any(os.getenv(name, "").strip() for name in _GAMEPLAY_RUNTIME_REQUIRED_ENV)
+
+
 def _build_gameplay_runtime():
     """Build the optional PostgreSQL + etcd Region host from explicit deployment config."""
-    names = (
-        "KNOWCRAFT_ETCD_ENDPOINT",
-        "KNOWCRAFT_SERVER_ID",
-        "KNOWCRAFT_WORLD_ID",
-        "KNOWCRAFT_GAMEPLAY_DATABASE_URL",
-    )
-    configured = {name: os.getenv(name, "").strip() for name in names}
+    configured = {
+        name: os.getenv(name, "").strip() for name in _GAMEPLAY_RUNTIME_REQUIRED_ENV
+    }
     if not any(configured.values()):
         return None
     missing = [name for name, value in configured.items() if not value]
@@ -143,11 +151,12 @@ async def lifespan(app: FastAPI):
     app.state.game_runtime = None
     module_host = ApplicationModuleHost()
     module_host.add(DialogueSchedulerModule(run_thought_scheduler))
-    module_host.add(GameplayRuntimeModule(_build_gameplay_runtime))
+    if _gameplay_runtime_requested():
+        module_host.add(GameplayRuntimeModule(_build_gameplay_runtime))
     app.state.module_host = module_host
     try:
         await module_host.start()
-        runtime = module_host.context.require("game.runtime")
+        runtime = module_host.context.get("game.runtime")
         app.state.game_runtime = runtime
         if runtime is not None:
             logging.getLogger(__name__).info(

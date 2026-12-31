@@ -121,6 +121,10 @@ The creation coordinator must not mark READY based solely on successful in-memor
 
 ## 5. Connection to existing modules
 
+World creation will be composed as a domain module through the [Module System Architecture](module-system-architecture.md). Its public manifest, generation, placement, bootstrap, and read capabilities must be declared explicitly; it must not bypass the existing Region Scheduler, Control Plane, PostgreSQL fencing, or Outbox/Inbox boundaries.
+
+
+
 | Existing module | Keep responsibility | New integration |
 |---|---|---|
 | `new-world.js` | Canvas, player presentation, render loop, input and local presentation session | Replace per-load random session as world identity; request/select server World and consume manifest/snapshots |

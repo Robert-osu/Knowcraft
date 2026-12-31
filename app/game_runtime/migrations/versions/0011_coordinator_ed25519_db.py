@@ -30,6 +30,19 @@ def upgrade() -> None:
             RAISE EXCEPTION
                 'migration/procedure owner requires EXECUTE on pgsodium.crypto_sign_verify_detached';
         END IF;
+        IF EXISTS (
+            SELECT 1
+              FROM pg_proc p
+             WHERE p.oid IN (
+                 to_regprocedure('public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb)'),
+                 to_regprocedure('public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint)'),
+                 to_regprocedure('public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb)')
+             )
+               AND pg_get_userbyid(p.proowner) <> current_user
+        ) THEN
+            RAISE EXCEPTION
+                'migration 0011 must run as the owner of the migration 0010 SECURITY DEFINER procedures';
+        END IF;
     END
     $$;
 

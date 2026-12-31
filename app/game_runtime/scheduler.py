@@ -33,7 +33,7 @@ import time
 from typing import Any, Callable, Mapping
 
 from .contracts import CommandEnvelope, CommandStatus
-from .gameplay_persistence import CommandReceipt
+from .gameplay_persistence import CommandReceipt, CommandStatusSnapshot
 from .postgres_authoritative_commit import (
     AuthoritativeEvent, ControlPlaneCommitCapability, OwnerCommitCapability,
     PostgresAuthoritativeCommitter, RegionStateSnapshot,
@@ -476,6 +476,41 @@ class ServerSimulationScheduler:
     def unregister_command_handler(self, command_type: str) -> bool:
         self._assert_configuration_open()
         return self._command_handlers.pop(command_type, None) is not None
+
+    def get_command_status(
+        self, *, source_id: str, command_id: str,
+    ) -> CommandStatusSnapshot | None:
+        """Read a durable receipt without exposing its stored command payload.
+
+        This is an internal trusted-service query, not an authentication boundary.
+        The caller must authorize access to source_id before exposing the result.
+        """
+        if not isinstance(source_id, str) or not source_id.strip():
+            raise ValueError("trusted source_id is required")
+        if not isinstance(command_id, str) or not command_id.strip():
+            raise ValueError("command_id is required")
+        repository = self._receipt_repository
+        if repository is None:
+            return None
+        receipt = repository.get(self.world_id, source_id, command_id)
+        if receipt is None:
+            return None
+        if (
+            self._ownership_unit_id is not None
+            and receipt.ownership_unit_id != self._ownership_unit_id
+        ):
+            return None
+        return CommandStatusSnapshot(
+            world_id=receipt.world_id,
+            source_id=receipt.source_id,
+            command_id=receipt.command_id,
+            ownership_unit_id=receipt.ownership_unit_id,
+            status=receipt.status,
+            result=receipt.result,
+            error_code=receipt.error_code,
+            created_at=receipt.created_at,
+            completed_at=receipt.completed_at,
+        )
 
     def bind_command_admission(self, token: object) -> None:
         """Bind a host-owned capability; direct queue ingress is then disabled."""

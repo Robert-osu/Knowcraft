@@ -20,13 +20,18 @@ def upgrade() -> None:
             RAISE EXCEPTION
                 'DBA must pre-create NOLOGIN roles knowcraft_gameplay_runtime and knowcraft_gameplay_fencer';
         END IF;
+        IF COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), true) THEN
+            RAISE EXCEPTION
+                'run this migration as a non-superuser owner of the authoritative gameplay tables';
+        END IF;
         IF EXISTS (
             SELECT 1 FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public'
               AND c.relname IN (
                 'gameplay_ownership_fences', 'gameplay_region_states',
-                'gameplay_command_receipts', 'gameplay_domain_events', 'gameplay_outbox'
+                'gameplay_command_receipts', 'gameplay_domain_events', 'gameplay_outbox',
+                'gameplay_ownership_transitions'
               )
               AND pg_get_userbyid(c.relowner) <> current_user
         ) THEN
@@ -458,6 +463,10 @@ def upgrade() -> None:
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gameplay_ownership_fences,
         gameplay_region_states, gameplay_command_receipts, gameplay_domain_events,
         gameplay_outbox, gameplay_ownership_transitions
+        FROM PUBLIC, knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
+    REVOKE TRIGGER ON gameplay_ownership_fences, gameplay_region_states,
+        gameplay_command_receipts, gameplay_domain_events, gameplay_outbox,
+        gameplay_ownership_transitions
         FROM PUBLIC, knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
 
     GRANT EXECUTE ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) TO knowcraft_gameplay_fencer;

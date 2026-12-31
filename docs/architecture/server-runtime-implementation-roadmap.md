@@ -7,6 +7,24 @@ This document is the navigation index between architecture decisions, subsystem 
 
 **Deployment baseline:** Knowcraft starts on one ordinary Linux server with PostgreSQL. Patroni + etcd and the distributed consensus-backed Control Plane are deferred until multi-server expansion. See [Server Deployment Baseline](server-deployment-baseline.md). This changes the initial deployment topology, not the authoritative ownership, atomic-commit, or database-fencing invariants.
 
+## 0. Application composition and module system
+
+The application composition contract is defined in [Module System Architecture](module-system-architecture.md).
+
+Implemented in source:
+- `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
+- `app/application_modules.py` adapts the dialogue scheduler and optional gameplay Region runtime.
+- `app/main.py` registers both adapters through `ApplicationModuleHost`; the existing `app.state.game_runtime` access remains available.
+
+This is the first integration slice, not a completed decomposition of the application. API routers, world creation, gameplay domains, assistant/semantic services, and client systems have not yet migrated.
+
+Next:
+1. Add contract tests for duplicate providers, missing capabilities, dependency cycles, startup rollback, and reverse shutdown.
+2. Migrate the next subsystem only after identifying its owned state, public operations, and complete lifecycle.
+3. Add optional-module policy and configuration validation when a real module needs it; do not add speculative plugin machinery.
+4. Keep durable cross-module effects on the existing Outbox/Inbox path and preserve PostgreSQL fencing/authority boundaries.
+
+
 ## 1. How to read the levels
 
 Work proceeds from the broadest guarantee to the smallest code change. A lower level may implement a higher-level requirement, but must not silently redefine it.
@@ -52,6 +70,7 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 ## 3. L2 — Subsystem map
 
 | Subsystem | Owns | Must not own | Main source modules |
+| Application composition and module lifecycle | Module registration, capability graph, application startup/shutdown | Domain rules, gameplay authority, persistence policy | `module_system.py`, `application_modules.py`, `main.py` |
 |---|---|---|---|
 | Runtime hosting and Region lifecycle | Region start/stop, readiness, drain, thread supervision | Domain rules or client visibility | `region_runtime.py`, `region_lifecycle.py`, `runtime.py`, `activity.py` |
 | Command ingress and protocol | Trusted sender identity, message validation, command envelope | Authoritative world mutation | `contracts.py`, future Network Gateway, `region_runtime.py` |
@@ -68,6 +87,9 @@ Subsystem contracts are implemented across modules; a module can participate in 
 ## 4. L3 — Module navigation
 
 | Module | L1 area → L2 subsystem | Current role | Next work |
+| `module_system.py` | Application architecture → composition/lifecycle | Capability registry, dependency resolver, startup rollback, reverse shutdown | Add contract tests; extend only for concrete lifecycle requirements |
+| `application_modules.py` | Application architecture → module adapters | Wraps dialogue worker and optional gameplay runtime | Migrate additional subsystems incrementally |
+| `main.py` | Application architecture → composition root | Registers module adapters and exposes compatibility app state | Keep composition-only; move new subsystem lifecycle into module adapters |
 |---|---|---|---|
 | `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Canonical local multi-Region host; owns Region schedulers, readiness, and local epoch-gated ingress | Stage 4: integrate lifecycle supervision, recovery, and application lifespan |
 | `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states, guarded transition vocabulary, and controller Protocol; local host readiness/admission gates exist separately | Stage 4: implement atomic generation-aware transitions and integrate admission/drain/recovery |

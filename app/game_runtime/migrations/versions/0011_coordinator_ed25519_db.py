@@ -88,12 +88,12 @@ def upgrade() -> None:
         END IF;
         SELECT count(*) INTO v_field_count FROM jsonb_object_keys(v_payload);
         IF v_field_count <> 11
-           OR jsonb_typeof(v_payload->'protocol_version') <> 'number'
-           OR jsonb_typeof(v_payload->'owner_epoch') <> 'number'
-           OR jsonb_typeof(v_payload->'coordinator_epoch') <> 'number'
-           OR jsonb_typeof(v_payload->'control_plane_revision') <> 'number'
-           OR jsonb_typeof(v_payload->'lease_expires_at') <> 'string'
-           OR v_payload->>'protocol_version' <> '1'
+           OR jsonb_typeof(v_payload->'protocol_version') IS DISTINCT FROM 'number'
+           OR jsonb_typeof(v_payload->'owner_epoch') IS DISTINCT FROM 'number'
+           OR jsonb_typeof(v_payload->'coordinator_epoch') IS DISTINCT FROM 'number'
+           OR jsonb_typeof(v_payload->'control_plane_revision') IS DISTINCT FROM 'number'
+           OR jsonb_typeof(v_payload->'lease_expires_at') IS DISTINCT FROM 'string'
+           OR v_payload->>'protocol_version' IS DISTINCT FROM '1'
            OR v_payload->>'world_id' IS DISTINCT FROM p_world_id
            OR v_payload->>'ownership_unit_id' IS DISTINCT FROM p_unit_id
            OR v_payload->>'owner_server_id' IS DISTINCT FROM p_owner_id

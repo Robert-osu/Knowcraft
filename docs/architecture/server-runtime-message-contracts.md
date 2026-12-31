@@ -2,7 +2,7 @@
 
 Status: **Stage 2 — minimum interaction contract**  
 Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
-This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits, but authenticated network transport and real domain-consumer registration remain open; a local PostgresInboxPublisher bridge and the isolated consumer Inbox are implemented in source, while migrations 0012–0013 and the operator/consumer credentials are not deployed.
+This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits, but authenticated network transport, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
 
 ## 1. Design goals
 
@@ -232,7 +232,7 @@ Existing `app/game_runtime/postgres_authoritative_commit.py` and migrations:
 Existing `app/game_runtime/postgres_outbox_relay.py` and `app/game_runtime/postgres_event_inbox.py`:
 - provide leased at-least-once delivery, a host-owned polling worker, a transactional consumer Inbox keyed by `(consumer_id, event_id)`, and a local `PostgresInboxPublisher` bridge;
 - the Inbox validates event-content identity and commits the processed marker atomically with consumer-side PostgreSQL writes;
-- consumer login provisioning and real domain consumer registrations remain open; a remote broker transport is deferred until remote consumers are required.
+- consumer login provisioning, application lifespan injection, and authoritative bot assignment event emission remain open; the first domain consumer factory is registered in source. A remote broker transport is deferred until remote consumers are required.
 
 No production domain command-handler registrations currently live in `app/game_runtime`. The Scheduler has the capability/transaction boundary, but application/domain integrations must be audited before their handlers are enabled. These are static source findings, not runtime verification.
 
@@ -254,7 +254,7 @@ Still to implement or decide:
 3. Operator-led reconciliation for ambiguous `EXECUTING` receipts is implemented in migration 0012. The dedicated NOLOGIN `knowcraft_gameplay_reconciler` role can call one SECURITY DEFINER procedure to make an explicit `REQUEUE` or `FAIL` decision. The procedure locks the receipt, checks the exact semantic fingerprint and current status, and writes an append-only audit record in the same transaction as the decision. Runtime/fencer roles cannot call it or mutate/read the audit table. Deployment, operator-login provisioning, and per-handler side-effect review remain required. Never blindly replay a receipt.
 4. Durable callback admission now requires `effect_policy=outbox_only` for every command handler and autonomous system update before the Region starts. This is an explicit fail-closed declaration and diagnostics surface, not a sandbox; Python code/dependencies still require review for captured state and direct I/O. `subscribe` is explicitly best-effort local-only; guaranteed external delivery must use Outbox consumers.
 5. Expose command status through authenticated ingress/API. The internal Region-scoped status projection exists and omits the original command payload; `source_id` is a lookup key, not caller authentication.
-6. Complete event-consumer delivery policy: define retry/dead-letter semantics for critical consumers and consumer-specific retention/archival for Inbox rows. The host lifecycle worker and PostgreSQL Inbox/deduplication adapter are implemented in source; a production publisher, consumer login provisioning, and actual consumer registrations remain open.
+6. Complete event-consumer delivery policy: define retry/dead-letter semantics for critical consumers and consumer-specific retention/archival for Inbox rows. The host lifecycle worker, PostgreSQL Inbox/deduplication adapter, and first Headquarters assignment-report consumer are implemented in source; application lifespan injection, consumer login provisioning, and authoritative event emission remain open.
 7. Define authorization principals and independent fairness sources for internal producers; prevent source-ID creation from bypassing per-source quotas.
 8. Classify immediate commands versus durable long-running tasks and define their interruption, cancellation, and progress semantics.
 

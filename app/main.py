@@ -18,6 +18,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from .database import get_db
 from .dialogue_scheduler import router as dialogue_router, run_thought_scheduler
+from .application_modules import DialogueSchedulerModule, GameplayRuntimeModule
+from .module_system import ApplicationModuleHost
 from .flashcards import router as flashcards_router
 from .knowledge_graph import router as knowledge_graph_router
 from .knowledge_graph_curation import router as knowledge_graph_curation_router
@@ -138,40 +140,30 @@ def _build_gameplay_runtime():
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     initialize_database()
-    worker = asyncio.create_task(run_thought_scheduler())
-    runtime = None
     app.state.game_runtime = None
+    module_host = ApplicationModuleHost()
+    module_host.add(DialogueSchedulerModule(run_thought_scheduler))
+    module_host.add(GameplayRuntimeModule(_build_gameplay_runtime))
+    app.state.module_host = module_host
     try:
-        runtime = _build_gameplay_runtime()
+        await module_host.start()
+        runtime = module_host.context.require("game.runtime")
+        app.state.game_runtime = runtime
         if runtime is not None:
-            await asyncio.to_thread(runtime.start)
-            app.state.game_runtime = runtime
             logging.getLogger(__name__).info(
                 "Distributed gameplay runtime started: %s", runtime.diagnostics()
             )
         yield
     finally:
-        if runtime is not None:
-            try:
-                await asyncio.to_thread(runtime.destroy)
-            except Exception:
-                logging.getLogger(__name__).exception(
-                    "Failed to stop distributed gameplay runtime cleanly"
-                )
-            try:
-                from .game_runtime.gameplay_database import get_gameplay_engine
-                get_gameplay_engine().dispose()
-            except Exception:
-                logging.getLogger(__name__).exception(
-                    "Failed to dispose PostgreSQL gameplay connection pool"
-                )
-            app.state.game_runtime = None
-        worker.cancel()
         try:
-            await worker
-        except asyncio.CancelledError:
-            pass
-
+            await module_host.stop()
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Application module host failed to stop cleanly: %s",
+                module_host.diagnostics(),
+            )
+        app.state.game_runtime = None
+        app.state.module_host = None
 
 app = FastAPI(
     title="DevRoadmap API",

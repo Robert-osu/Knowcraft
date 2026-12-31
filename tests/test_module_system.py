@@ -162,6 +162,7 @@ def test_module_cannot_publish_capabilities_during_shutdown():
         await host.start()
         with pytest.raises(RuntimeError, match="during module startup"):
             await host.stop()
+        assert host.state == "failed"
 
     asyncio.run(scenario())
 

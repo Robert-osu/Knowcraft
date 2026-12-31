@@ -13,9 +13,10 @@ pending-command restoration, and ambiguous-execution readiness gates are impleme
 NEXT: implement operator-led reconciliation, durable assignment repository
 integration, and checkpoint format/storage/recovery integration. Complete authenticated
 remote Coordinator capability exchange before enabling remote grants.
-LIMITS: PostgreSQL checks installed fencing proof and lease under the row lock; the
-application verifies Coordinator attestations. This is not database-native signature
-verification. Outbox delivery is at-least-once; consumers deduplicate by event_id.
+LIMITS: PostgreSQL computes Owner/Coordinator proof digests and matches exact grant
+metadata/lease under the fence-row lock; Ed25519 Coordinator attestation verification
+remains in the application. Typed restricted procedures/roles are not yet installed.
+Outbox delivery is at-least-once; consumers deduplicate by event_id.
 """
 
 from __future__ import annotations

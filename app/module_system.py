@@ -6,7 +6,7 @@ stable dependency order -> start modules -> roll back partial startup or stop in
 LEVELS: L1 = application composition and subsystem isolation; L2 = module registration,
 capability contracts, dependency graph, and lifecycle; L3 = ApplicationModuleHost.
 STATUS: IMPLEMENTED IN SOURCE — generic host and capability registry are present.
-NEXT: migrate additional subsystems incrementally and add focused contract tests.
+NEXT: run the focused contract suite when verification is authorized; migrate additional subsystems incrementally.
 LIMITS: this host manages in-process modules only; it is not a plugin sandbox, process
 supervisor, distributed service registry, or permission boundary.
 """

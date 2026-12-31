@@ -11,8 +11,8 @@ STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness
 ownership grant renewal, PostgreSQL fence revocation, and internal durable command-status
 retrieval are wired. The host can own an injected Outbox relay worker, and the
 PostgreSQL Inbox adapter provides transactional event_id deduplication.
-NEXT: connect a production publisher, provision the consumer DB identity, and expose
-relay/consumer health through the application host.
+NEXT: register real domain consumers, wire PostgresInboxPublisher into the host,
+provision its restricted login, and expose consumer health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
 consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure
 and release its grant only after exact DB-fence revocation.

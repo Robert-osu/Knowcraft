@@ -164,3 +164,18 @@ def test_module_cannot_publish_capabilities_during_shutdown():
             await host.stop()
 
     asyncio.run(scenario())
+
+
+
+def test_module_must_publish_every_declared_capability():
+    class IncompleteModule(FakeModule):
+        async def start(self, context):
+            self.events.append(f"start:{self.module_id}")
+
+    async def scenario():
+        host = ApplicationModuleHost()
+        host.add(IncompleteModule("incomplete", provides=("world.snapshot",)))
+        with pytest.raises(RuntimeError, match="did not publish declared capabilities"):
+            await host.start()
+
+    asyncio.run(scenario())

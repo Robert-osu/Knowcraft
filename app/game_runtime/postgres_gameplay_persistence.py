@@ -19,11 +19,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import datetime, timezone
+import json
 import math
 from typing import Any
 
-from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import select, text
 
 from .contracts import COMMAND_STATUS_TRANSITIONS, CommandStatus
 from .gameplay_database import gameplay_session
@@ -210,19 +210,17 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
             "completed_at": None,
         }
         with gameplay_session() as session:
-            inserted_id = session.execute(
-                insert(CommandReceiptRecord)
-                .values(**values)
-                .on_conflict_do_nothing(index_elements=self._IDENTITY_COLUMNS)
-                .returning(CommandReceiptRecord.command_id)
-            ).scalar_one_or_none()
+            outcome = session.execute(
+                text("SELECT gameplay_receipt_claim(CAST(:payload AS jsonb))"),
+                {"payload": json.dumps(values, separators=(",", ":"), default=lambda value: value.isoformat())},
+            ).scalar_one()
             stored = session.get(
                 CommandReceiptRecord,
                 (receipt.world_id, receipt.source_id, receipt.command_id),
             )
             if stored is None:
-                raise RuntimeError("receipt insert completed without a readable stored row")
-            return inserted_id is not None, _to_receipt(stored)
+                raise RuntimeError("receipt claim procedure returned without a readable row")
+            return bool(outcome["inserted"]), _to_receipt(stored)
 
     def transition(
         self, receipt: CommandReceipt, *, expected_status: CommandStatus
@@ -245,15 +243,22 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
         if target_status in (CommandStatus.REJECTED, CommandStatus.FAILED):
             values["completed_at"] = datetime.now(timezone.utc)
         with gameplay_session() as session:
-            result = session.execute(
-                update(CommandReceiptRecord)
-                .where(
-                    CommandReceiptRecord.world_id == receipt.world_id,
-                    CommandReceiptRecord.source_id == receipt.source_id,
-                    CommandReceiptRecord.command_id == receipt.command_id,
-                    CommandReceiptRecord.semantic_fingerprint == receipt.semantic_fingerprint,
-                    CommandReceiptRecord.status == expected_status.value,
-                )
-                .values(**values)
-            )
-            return result.rowcount == 1
+            return bool(session.execute(
+                text("""
+                    SELECT gameplay_receipt_transition(
+                        :world_id, :source_id, :command_id, :fingerprint,
+                        :expected_status, :target_status, CAST(:result AS jsonb), :error_code
+                    )
+                """),
+                {
+                    "world_id": receipt.world_id,
+                    "source_id": receipt.source_id,
+                    "command_id": receipt.command_id,
+                    "fingerprint": receipt.semantic_fingerprint,
+                    "expected_status": expected_status.value,
+                    "target_status": target_status.value,
+                    "result": None if receipt.result is None else json.dumps(_plain_json(receipt.result), separators=(",", ":")),
+                    "error_code": receipt.error_code,
+                },
+            ).scalar_one())
+

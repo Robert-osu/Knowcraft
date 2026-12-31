@@ -1,8 +1,9 @@
 """First durable Headquarters domain consumer: bot assignment terminal reports.
 
 The report ledger is a consumer-owned projection, not the authoritative assignment
-registry. Inbox deduplication and the append-only report insert share one PostgreSQL
-transaction under the restricted event-consumer identity.
+registry. Inbox deduplication, the append-only report insert (or conflict-audit insert),
+and the processed marker share one PostgreSQL transaction under the restricted
+consumer identity.
 """
 from __future__ import annotations
 

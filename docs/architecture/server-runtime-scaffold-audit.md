@@ -3,13 +3,13 @@
 > Implementation navigation: [Hierarchical implementation roadmap](server-runtime-implementation-roadmap.md). The roadmap maps each finding to L1 architecture, L2 subsystem, L3 module, and ordered L4/L5 work stages.
 
 **Branch:** `feature/assistant-tts-improvements`  
-**Review:** 2026-12-31 static re-audit after PostgreSQL authoritative commit, receipt integration, outbox, fencing hardening, and scheduler fixes; source inspection only.  
+**Review:** 2026-12-31 static re-audit after PostgreSQL authoritative commit, receipt integration, Outbox relay host lifecycle, transactional Inbox, Headquarters report consumer, fencing hardening, and scheduler fixes; source inspection only.  
 **Scope:** `app/game_runtime/`, current architecture documents, and startup registration.  
 **Method:** source inspection only. No tests, CI, workflows, or runtime were executed.
 
 ## 1. Executive summary
 
-The repository contains a useful architectural skeleton: a per-Region Scheduler, bounded per-source command queues with DRR, system dependency ordering, capability-scoped in-memory resources, a chunk-to-Region directory, local durable placement snapshots, and explicit gameplay-persistence/lifecycle contracts.
+The repository contains a substantial server foundation: a per-Region Scheduler, bounded per-source command queues with DRR, system dependency ordering, capability-scoped in-memory resources, a chunk-to-Region directory, local durable placement snapshots, PostgreSQL authoritative commit/receipt/event/outbox adapters, a host-owned optional Outbox relay, a restricted transactional Inbox, an append-only Headquarters assignment-report consumer, and explicit gameplay-persistence/lifecycle contracts.
 
 It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now closes the local command-admission gaps, but the remaining work is still concentrated at enforcement and integration boundaries:
 
@@ -17,8 +17,8 @@ It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now c
 - network sender identity is not established by a server gateway;
 - durable command identity, receipt deduplication, PostgreSQL atomic commit, and DB fence-row serialization now exist; migrations 0010–0011 implement typed SECURITY DEFINER write procedures, runtime/fencer privilege separation, and pgsodium-backed database verification of remote Coordinator Ed25519 attestations; deployment and independent verification of those controls remain outstanding;
 - in-memory resource staging still does not roll back captured mutable references or external side effects; domain handlers require review against that boundary;
-- Region startup/failure supervision is not yet lifecycle-aware;
-- PostgreSQL commit, receipt, event/outbox, and recovery-read adapters exist; assignment/checkpoint repositories and the recovery executor remain missing;
+- Region hosting has a provisional first-successful-tick readiness/admission gate, but full generation-aware lifecycle supervision, recovery, drain, and checkpoint orchestration are not implemented;
+- PostgreSQL commit, receipt, event/outbox, Inbox, Headquarters report/conflict projections, and recovery-read adapters exist in source; the authoritative assignment repository, checkpoint lifecycle, and recovery executor remain missing;
 - the server runtime is not yet connected to the FastAPI application lifecycle or browser gameplay.
 
 **Overall assessment:** good architecture scaffold, but do not treat it as production multiplayer authority yet.
@@ -135,7 +135,7 @@ The SQLAlchemy repository persists placement snapshots through the application's
 
 **Where:** `app/game_runtime/`, application startup, `postgres_outbox_relay.py`.
 
-The Region runtime is not yet started through the FastAPI lifespan with a defined world/Region configuration. Browser-side bot coordination and world mutations are not connected to these server contracts. The outbox relay exists as a standalone leased PostgreSQL adapter and is not yet host-lifecycle integrated. Exporting `ServerMultiRegionRuntime` from the package does not wire or start it.
+The Region runtime is not yet started through the FastAPI lifespan with a defined world/Region configuration. Browser-side bot coordination and world mutations are not connected to these server contracts. The Outbox relay worker is integrated into the canonical host lifecycle when a publisher is injected; the local PostgresInboxPublisher bridge and Headquarters assignment-report consumer factory exist in source, but application lifespan injection, consumer credential provisioning, and authoritative bot assignment event production remain open. Exporting `ServerMultiRegionRuntime` from the package does not wire or start it.
 
 **TODO:** first define configuration and application lifecycle ownership; then wire exactly one authoritative host and the outbox relay. Do not connect the browser's current BotManager directly to server internals.
 
@@ -181,4 +181,4 @@ This order closes correctness gaps before adding more distributed infrastructure
 
 ## 6. Scope intentionally not implemented
 
-This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The repository contains the PostgreSQL authoritative commit foundation and source implementation of the restricted write boundary, including database-side remote Coordinator signature verification. It also contains an etcd v3 Control Plane adapter, Region ownership protocol, and Coordinator attestation primitives; these are source implementations, not evidence of a provisioned or operational multi-server deployment. The target database has not been provisioned or independently verified here; production lifecycle integration and recovery orchestration also remain incomplete.
+This audit does not claim completed gameplay recovery, distributed consensus deployment, remote workers, entity migration, browser integration, or a production network gateway. The repository now contains ORM/schema and adapter source for gameplay recovery, outbox/inbox delivery, and the Headquarters report projection, but their operational lifecycle and domain producer wiring remain incomplete. It also contains the PostgreSQL authoritative commit foundation and source implementation of the restricted write boundary, including database-side remote Coordinator signature verification. It also contains an etcd v3 Control Plane adapter, Region ownership protocol, and Coordinator attestation primitives; these are source implementations, not evidence of a provisioned or operational multi-server deployment. The target database has not been provisioned or independently verified here; production lifecycle integration and recovery orchestration also remain incomplete.

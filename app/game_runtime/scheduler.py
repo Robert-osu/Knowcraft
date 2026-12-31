@@ -9,8 +9,9 @@ publish prepared in-memory replacements only after COMMIT.
 LEVELS: L1 = authoritative Region execution architecture; L2 = scheduling, command
 admission, tick execution, and commit coordination; L3 = ServerSimulationScheduler.
 STATUS: PARTIAL — bounded fair scheduling, PostgreSQL command/autonomous commits,
-pending-command restoration, and local event dispatch are implemented.
-NEXT: integrate outbox delivery into host lifecycle and complete authenticated remote
+pending-command restoration, durable status projection, and local event dispatch are implemented.
+NEXT: expose status projection through authenticated ingress and integrate outbox delivery
+into host lifecycle; complete authenticated remote
 Coordinator exchange before enabling remote ownership.
 LIMITS: PostgreSQL authority is opt-in and requires trusted Control Plane capabilities.
 Without it this Scheduler is process-local. Transactions cover declared resources

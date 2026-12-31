@@ -1,11 +1,11 @@
 """Install privileged PostgreSQL write procedures and runtime read-only grants.
 
-Revision ID: 0010_authoritative_write_boundary
+Revision ID: 0010_auth_write_boundary
 Revises: 0009_owner_transition_fencing
 """
 from alembic import op
 
-revision = "0010_authoritative_write_boundary"
+revision = "0010_auth_write_boundary"
 down_revision = "0009_owner_transition_fencing"
 branch_labels = None
 depends_on = None
@@ -490,14 +490,14 @@ def downgrade() -> None:
     REVOKE ALL ON FUNCTION public.gameplay_outbox_claim(integer,integer) FROM knowcraft_gameplay_runtime;
     REVOKE ALL ON FUNCTION public.gameplay_outbox_ack(text,text) FROM knowcraft_gameplay_runtime;
     REVOKE ALL ON FUNCTION public.gameplay_outbox_retry(text,text,integer,text) FROM knowcraft_gameplay_runtime;
-    DROP FUNCTION IF EXISTS gameplay_outbox_retry(text,text,integer,text);
-    DROP FUNCTION IF EXISTS gameplay_outbox_ack(text,text);
-    DROP FUNCTION IF EXISTS gameplay_outbox_claim(integer,integer);
-    DROP FUNCTION IF EXISTS gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb);
-    DROP FUNCTION IF EXISTS gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text);
-    DROP FUNCTION IF EXISTS gameplay_receipt_claim(jsonb);
-    DROP FUNCTION IF EXISTS gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint);
-    DROP FUNCTION IF EXISTS gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb);
+    DROP FUNCTION IF EXISTS public.gameplay_outbox_retry(text,text,integer,text);
+    DROP FUNCTION IF EXISTS public.gameplay_outbox_ack(text,text);
+    DROP FUNCTION IF EXISTS public.gameplay_outbox_claim(integer,integer);
+    DROP FUNCTION IF EXISTS public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb);
+    DROP FUNCTION IF EXISTS public.gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text);
+    DROP FUNCTION IF EXISTS public.gameplay_receipt_claim(jsonb);
+    DROP FUNCTION IF EXISTS public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint);
+    DROP FUNCTION IF EXISTS public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb);
     REVOKE SELECT ON gameplay_ownership_fences, gameplay_region_states,
         gameplay_command_receipts, gameplay_domain_events, gameplay_outbox,
         gameplay_ownership_transitions FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;

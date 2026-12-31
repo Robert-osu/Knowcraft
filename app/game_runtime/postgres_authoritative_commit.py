@@ -20,13 +20,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 import hashlib
 import hmac
+import json
 from typing import Any
 
-from sqlalchemy import func, select, update
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import func, select, text
 
 from .contracts import CommandEnvelope, CommandStatus
 from .coordinator_capability import (
@@ -37,9 +37,6 @@ from .coordinator_capability import (
 from .gameplay_database import gameplay_session
 from .gameplay_models import (
     CommandReceiptRecord,
-    DomainEventRecordModel,
-    OutboxRecord,
-    OwnershipFenceRecord,
     RegionStateRecord,
 )
 from .postgres_gameplay_persistence import _plain_json
@@ -292,189 +289,39 @@ class PostgresAuthoritativeCommitter:
         proof_hash = _proof_digest(capability.proof)
 
         with gameplay_session() as session:
-            inserted = session.execute(
-                pg_insert(OwnershipFenceRecord)
-                .values(
-                    world_id=world_id,
-                    ownership_unit_id=ownership_unit_id,
-                    owner_id=capability.owner_id,
-                    ownership_epoch=capability.ownership_epoch,
-                    owner_proof_hash=proof_hash,
-                    ownership_transition_id=transition_id,
-                    coordinator_id=coordinator_capability.coordinator_id,
-                    coordinator_epoch=coordinator_capability.coordinator_epoch,
-                    coordinator_proof_hash=_proof_digest(coordinator_capability.proof),
-                    grant_id=coordinator_capability.grant_id,
-                    control_plane_revision=coordinator_capability.control_plane_revision,
-                )
-                .on_conflict_do_nothing(
-                    index_elements=[
-                        OwnershipFenceRecord.world_id,
-                        OwnershipFenceRecord.ownership_unit_id,
-                    ]
-                )
-                .returning(OwnershipFenceRecord.world_id)
-            ).scalar_one_or_none()
-            is_new_fence = inserted is not None
-            fence = session.scalar(
-                select(OwnershipFenceRecord)
-                .where(
-                    OwnershipFenceRecord.world_id == world_id,
-                    OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
-                )
-                .with_for_update()
-            )
-            if fence is None:
-                raise RuntimeError("ownership fence insert completed without a readable row")
-            previous_ownership_epoch = 0 if is_new_fence else fence.ownership_epoch
-            previous_coordinator_epoch = fence.coordinator_epoch
-
-            if is_new_fence:
-                if expected_previous_ownership_epoch != 0 or capability.ownership_epoch != 1:
-                    raise OwnershipFenceRejected(
-                        "initial Owner installation must transition from epoch 0 to epoch 1"
+            row = session.execute(
+                text("""
+                    SELECT gameplay_install_fence(
+                        :world_id, :unit_id, :owner_id, :owner_epoch, :owner_proof,
+                        :transition_id, :expected_previous_epoch, :coordinator_id,
+                        :coordinator_epoch, :coordinator_proof, :grant_id,
+                        :control_plane_revision, :lease_expires_at,
+                        CAST(:initial_state AS jsonb)
                     )
-                fence.ownership_transition_id = transition_id
-            elif expected_previous_ownership_epoch == fence.ownership_epoch - 1:
-                if capability.ownership_epoch != fence.ownership_epoch:
-                    raise OwnershipFenceRejected(
-                        "expected previous epoch does not match installed Owner epoch"
-                    )
-                if fence.ownership_transition_id is None:
-                    fence.ownership_transition_id = transition_id
-                elif fence.ownership_transition_id != transition_id:
-                    raise OwnershipFenceRejected(
-                        "transition ID does not match the installed Owner epoch"
-                    )
-            elif expected_previous_ownership_epoch == fence.ownership_epoch:
-                if capability.ownership_epoch != fence.ownership_epoch + 1:
-                    raise OwnershipFenceRejected(
-                        "Owner handoff must advance ownership_epoch by exactly one"
-                    )
-                if fence.ownership_transition_id == transition_id:
-                    raise OwnershipFenceRejected(
-                        "a transition ID cannot be reused for a different Owner epoch"
-                    )
-                fence.owner_id = capability.owner_id
-                fence.ownership_epoch = capability.ownership_epoch
-                fence.owner_proof_hash = proof_hash
-                fence.ownership_transition_id = transition_id
-                fence.installed_at = datetime.now(timezone.utc)
-            else:
-                raise OwnershipFenceRejected(
-                    "expected previous ownership epoch does not match PostgreSQL fence"
-                )
-
-            if not is_new_fence and capability.ownership_epoch == previous_ownership_epoch + 1:
-                pass
-            elif fence.owner_id != capability.owner_id:
-                raise OwnershipFenceRejected(
-                    "owner identity cannot change without an exact epoch transition"
-                )
-            elif fence.owner_proof_hash is None:
-                fence.owner_proof_hash = proof_hash
-            elif not hmac.compare_digest(fence.owner_proof_hash, proof_hash):
-                raise OwnershipFenceRejected(
-                    "Owner proof cannot rotate without advancing ownership_epoch"
-                )
-
-            coordinator_hash = _proof_digest(coordinator_capability.proof)
-            if fence.coordinator_epoch is None:
-                fence.coordinator_id = coordinator_capability.coordinator_id
-                fence.coordinator_epoch = coordinator_capability.coordinator_epoch
-                fence.coordinator_proof_hash = coordinator_hash
-            elif coordinator_capability.coordinator_epoch < fence.coordinator_epoch:
-                raise OwnershipFenceRejected("coordinator_epoch cannot move backwards")
-            elif coordinator_capability.coordinator_epoch == fence.coordinator_epoch:
-                if (
-                    fence.coordinator_id != coordinator_capability.coordinator_id
-                    or fence.coordinator_proof_hash is None
-                    or not hmac.compare_digest(
-                        fence.coordinator_proof_hash, coordinator_hash
-                    )
-                ):
-                    raise OwnershipFenceRejected(
-                        "Coordinator identity/proof cannot change without advancing "
-                        "coordinator_epoch"
-                    )
-            else:
-                fence.coordinator_id = coordinator_capability.coordinator_id
-                fence.coordinator_epoch = coordinator_capability.coordinator_epoch
-                fence.coordinator_proof_hash = coordinator_hash
-
-            requested_grant_id = coordinator_capability.grant_id
-            requested_revision = coordinator_capability.control_plane_revision
-            if requested_grant_id is not None:
-                if (
-                    fence.control_plane_revision is not None
-                    and requested_revision < fence.control_plane_revision
-                ):
-                    raise OwnershipFenceRejected(
-                        "Control Plane revision cannot move backwards"
-                    )
-                if (
-                    fence.grant_id is not None
-                    and coordinator_capability.coordinator_epoch == previous_coordinator_epoch
-                    and fence.grant_id != requested_grant_id
-                ):
-                    raise OwnershipFenceRejected(
-                        "Control Plane grant identity cannot change within one Coordinator epoch"
-                    )
-                fence.grant_id = requested_grant_id
-                fence.control_plane_revision = requested_revision
-            elif fence.grant_id is not None or fence.control_plane_revision is not None:
-                raise OwnershipFenceRejected(
-                    "installed consensus grant metadata cannot be downgraded"
-                )
-
-            requested_expiry = coordinator_capability.lease_expires_at
-            if requested_expiry is not None:
-                if (
-                    fence.lease_expires_at is not None
-                    and requested_expiry < fence.lease_expires_at
-                    and capability.ownership_epoch == previous_ownership_epoch
-                    and coordinator_capability.coordinator_epoch == previous_coordinator_epoch
-                ):
-                    raise OwnershipFenceRejected(
-                        "ownership lease expiry cannot move backwards within one grant epoch"
-                    )
-                database_now = session.scalar(select(func.clock_timestamp()))
-                if database_now is None or requested_expiry <= database_now:
-                    raise OwnershipFenceRejected(
-                        "consensus ownership grant is already expired according to PostgreSQL"
-                    )
-                fence.lease_expires_at = requested_expiry
-
-            session.execute(
-                pg_insert(RegionStateRecord)
-                .values(
-                    world_id=world_id,
-                    ownership_unit_id=ownership_unit_id,
-                    state_version=0,
-                    state=state,
-                )
-                .on_conflict_do_nothing(
-                    index_elements=[
-                        RegionStateRecord.world_id,
-                        RegionStateRecord.ownership_unit_id,
-                    ]
-                )
-            )
-            state_row = session.scalar(
-                select(RegionStateRecord).where(
-                    RegionStateRecord.world_id == world_id,
-                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
-                )
-            )
-            if state_row is None:
-                raise RuntimeError("Region state initialization produced no row")
-            snapshot = RegionStateSnapshot(
-                world_id=world_id,
-                ownership_unit_id=ownership_unit_id,
-                state_version=state_row.state_version,
-                state=_plain_json(state_row.state),
-            )
-        return snapshot
+                """),
+                {
+                    "world_id": world_id,
+                    "unit_id": ownership_unit_id,
+                    "owner_id": capability.owner_id,
+                    "owner_epoch": capability.ownership_epoch,
+                    "owner_proof": capability.proof,
+                    "transition_id": transition_id,
+                    "expected_previous_epoch": expected_previous_ownership_epoch,
+                    "coordinator_id": coordinator_capability.coordinator_id,
+                    "coordinator_epoch": coordinator_capability.coordinator_epoch,
+                    "coordinator_proof": coordinator_capability.proof,
+                    "grant_id": coordinator_capability.grant_id,
+                    "control_plane_revision": coordinator_capability.control_plane_revision,
+                    "lease_expires_at": coordinator_capability.lease_expires_at,
+                    "initial_state": json.dumps(state, separators=(",", ":")),
+                },
+            ).scalar_one()
+        return RegionStateSnapshot(
+            world_id=row["world_id"],
+            ownership_unit_id=row["ownership_unit_id"],
+            state_version=row["state_version"],
+            state=_plain_json(row["state"]),
+        )
 
     def revoke_fence(
         self,
@@ -494,32 +341,27 @@ class PostgresAuthoritativeCommitter:
             world_id, ownership_unit_id, capability, coordinator_capability
         )
         with gameplay_session() as session:
-            fence = session.scalar(
-                select(OwnershipFenceRecord)
-                .where(
-                    OwnershipFenceRecord.world_id == world_id,
-                    OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
-                    OwnershipFenceRecord.owner_id == capability.owner_id,
-                    OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
-                    func.encode(func.digest(func.convert_to(capability.proof, "UTF8"), "sha256"), "hex")
-                    == OwnershipFenceRecord.owner_proof_hash,
-                    OwnershipFenceRecord.coordinator_id
-                    == coordinator_capability.coordinator_id,
-                    OwnershipFenceRecord.coordinator_epoch
-                    == coordinator_capability.coordinator_epoch,
-                    func.encode(func.digest(func.convert_to(coordinator_capability.proof, "UTF8"), "sha256"), "hex")
-                    == OwnershipFenceRecord.coordinator_proof_hash,
-                    OwnershipFenceRecord.grant_id == coordinator_capability.grant_id,
-                    OwnershipFenceRecord.control_plane_revision
-                    == coordinator_capability.control_plane_revision,
-                )
-                .with_for_update()
-            )
-            if fence is None:
-                return False
-            fence.lease_expires_at = func.clock_timestamp()
-            session.flush()
-            return True
+            return bool(session.execute(
+                text("""
+                    SELECT gameplay_revoke_fence(
+                        :world_id, :unit_id, :owner_id, :owner_epoch, :owner_proof,
+                        :coordinator_id, :coordinator_epoch, :coordinator_proof,
+                        :grant_id, :revision
+                    )
+                """),
+                {
+                    "world_id": world_id,
+                    "unit_id": ownership_unit_id,
+                    "owner_id": capability.owner_id,
+                    "owner_epoch": capability.ownership_epoch,
+                    "owner_proof": capability.proof,
+                    "coordinator_id": coordinator_capability.coordinator_id,
+                    "coordinator_epoch": coordinator_capability.coordinator_epoch,
+                    "coordinator_proof": coordinator_capability.proof,
+                    "grant_id": coordinator_capability.grant_id,
+                    "revision": coordinator_capability.control_plane_revision,
+                },
+            ).scalar_one())
 
     def load_region_state(
         self, world_id: str, ownership_unit_id: str
@@ -587,174 +429,61 @@ class PostgresAuthoritativeCommitter:
         now = datetime.now(timezone.utc)
         receipt_key = (command.world_id, source_id, command.command_id)
 
+        event_rows = [
+            {
+                "event_id": _event_id(command.world_id, source_id, command.command_id, index),
+                "event_index": index,
+                "event_type": event.event_type,
+                "payload": payload,
+            }
+            for index, (event, payload) in enumerate(zip(event_values, event_payloads))
+        ]
         with gameplay_session() as session:
-            # This is the serialization point shared with install_fence(). An old
-            # Owner cannot pass a preflight check and then commit after handoff.
-            # Credential comparisons are part of the SQL predicate itself. The
-            # matching row is then locked until COMMIT, serializing this write with
-            # every fence installation/ownership handoff for the Region.
-            fence = session.scalar(
-                select(OwnershipFenceRecord)
-                .where(
-                    OwnershipFenceRecord.world_id == command.world_id,
-                    OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
-                    OwnershipFenceRecord.owner_id == capability.owner_id,
-                    OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
-                    func.encode(func.digest(func.convert_to(capability.proof, "UTF8"), "sha256"), "hex")
-                    == OwnershipFenceRecord.owner_proof_hash,
-                    OwnershipFenceRecord.coordinator_id
-                    == coordinator_capability.coordinator_id,
-                    OwnershipFenceRecord.coordinator_epoch
-                    == coordinator_capability.coordinator_epoch,
-                    func.encode(func.digest(func.convert_to(coordinator_capability.proof, "UTF8"), "sha256"), "hex")
-                    == OwnershipFenceRecord.coordinator_proof_hash,
-                    OwnershipFenceRecord.grant_id == coordinator_capability.grant_id,
-                    OwnershipFenceRecord.control_plane_revision
-                    == coordinator_capability.control_plane_revision,
-                )
-                .with_for_update()
-            )
-            if fence is None:
-                raise OwnershipFenceRejected(
-                    "Owner or Coordinator identity, proof, or epoch does not match "
-                    "the PostgreSQL fence"
-                )
-            # Check expiry only after acquiring the fence row lock. PostgreSQL
-            # now() is transaction-start time and can be stale after lock waits;
-            # clock_timestamp() observes the actual DB clock at this point.
-            database_now = session.scalar(select(func.clock_timestamp()))
-            if (
-                fence.lease_expires_at is not None
-                and (database_now is None or fence.lease_expires_at <= database_now)
-            ):
-                raise OwnershipFenceRejected("PostgreSQL ownership lease has expired")
-
-            receipt = session.scalar(
-                select(CommandReceiptRecord)
-                .where(
-                    CommandReceiptRecord.world_id == receipt_key[0],
-                    CommandReceiptRecord.source_id == receipt_key[1],
-                    CommandReceiptRecord.command_id == receipt_key[2],
-                )
-                .with_for_update()
-            )
-            if receipt is None:
-                raise CommandReceiptConflict(
-                    "command must have a durable receipt before authoritative execution"
-                )
-            if (
-                receipt.ownership_unit_id != ownership_unit_id
-                or receipt.actor_id != command.actor_id
-                or receipt.command_type != command.command_type
-                or receipt.payload_version != command.protocol_version
-                or receipt.payload_digest != command.payload_digest
-                or receipt.semantic_fingerprint != fingerprint
-            ):
-                raise CommandReceiptConflict(
-                    "command identity was reused with different command semantics"
-                )
-            if receipt.status == CommandStatus.COMPLETED.value:
-                committed_version = receipt.committed_state_version
-                if committed_version is None:
-                    # Compatibility for receipts completed before this column existed.
-                    current_state = session.get(
-                        RegionStateRecord, (command.world_id, ownership_unit_id)
+            committed_row = session.execute(
+                text("""
+                    SELECT gameplay_authoritative_commit(
+                        :world_id, :unit_id, :source_id, :command_id, :actor_id,
+                        :command_type, :protocol_version, :payload_digest, :fingerprint,
+                        :owner_id, :owner_epoch, :owner_proof, :coordinator_id,
+                        :coordinator_epoch, :coordinator_proof, :grant_id, :revision,
+                        :expected_state_version, CAST(:state_patch AS jsonb),
+                        CAST(:result AS jsonb), CAST(:events AS jsonb)
                     )
-                    committed_version = (
-                        expected_state_version
-                        if current_state is None else current_state.state_version
-                    )
-                return AuthoritativeCommitResult(
-                    world_id=command.world_id,
-                    ownership_unit_id=ownership_unit_id,
-                    command_id=command.command_id,
-                    state_version=committed_version,
-                    result=_plain_json(receipt.result) if receipt.result is not None else None,
-                    event_ids=(),
-                    replayed=True,
-                )
-            if receipt.status != CommandStatus.EXECUTING.value:
-                raise CommandReceiptConflict(
-                    f"receipt must be EXECUTING, found {receipt.status}"
-                )
+                """),
+                {
+                    "world_id": command.world_id,
+                    "unit_id": ownership_unit_id,
+                    "source_id": source_id,
+                    "command_id": command.command_id,
+                    "actor_id": command.actor_id,
+                    "command_type": command.command_type,
+                    "protocol_version": command.protocol_version,
+                    "payload_digest": command.payload_digest,
+                    "fingerprint": fingerprint,
+                    "owner_id": capability.owner_id,
+                    "owner_epoch": capability.ownership_epoch,
+                    "owner_proof": capability.proof,
+                    "coordinator_id": coordinator_capability.coordinator_id,
+                    "coordinator_epoch": coordinator_capability.coordinator_epoch,
+                    "coordinator_proof": coordinator_capability.proof,
+                    "grant_id": coordinator_capability.grant_id,
+                    "revision": coordinator_capability.control_plane_revision,
+                    "expected_state_version": expected_state_version,
+                    "state_patch": json.dumps(patch, separators=(",", ":")),
+                    "result": None if result_value is None else json.dumps(result_value, separators=(",", ":")),
+                    "events": json.dumps(event_rows, separators=(",", ":")),
+                },
+            ).scalar_one()
+        return AuthoritativeCommitResult(
+            world_id=committed_row["world_id"],
+            ownership_unit_id=committed_row["ownership_unit_id"],
+            command_id=committed_row["command_id"],
+            state_version=committed_row["state_version"],
+            result=committed_row["result"],
+            event_ids=tuple(committed_row["event_ids"]),
+            replayed=committed_row.get("replayed", False),
+        )
 
-            # Check the version only after the completed-receipt replay path. A
-            # legitimate retry may arrive after later commands advanced the Region.
-            state_row = session.scalar(
-                select(RegionStateRecord)
-                .where(
-                    RegionStateRecord.world_id == command.world_id,
-                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
-                )
-                .with_for_update()
-            )
-            if state_row is None:
-                raise KeyError("Region state is not initialized")
-            if state_row.state_version != expected_state_version:
-                raise RegionStateConflict(
-                    f"expected Region state_version {expected_state_version}, "
-                    f"found {state_row.state_version}"
-                )
-
-            next_version = state_row.state_version + 1
-            next_state = dict(state_row.state)
-            next_state.update(patch)
-            updated_version = session.execute(
-                update(RegionStateRecord)
-                .where(
-                    RegionStateRecord.world_id == command.world_id,
-                    RegionStateRecord.ownership_unit_id == ownership_unit_id,
-                    RegionStateRecord.state_version == expected_state_version,
-                )
-                .values(
-                    state=next_state,
-                    state_version=next_version,
-                    updated_at=now,
-                )
-                .returning(RegionStateRecord.state_version)
-            ).scalar_one_or_none()
-            if updated_version is None:
-                raise RegionStateConflict(
-                    "Region state_version changed before the conditional update"
-                )
-            next_version = updated_version
-
-            receipt.status = CommandStatus.COMPLETED.value
-            receipt.result = result_value
-            receipt.error_code = None
-            receipt.completed_at = now
-            receipt.committed_state_version = next_version
-
-            event_ids: list[str] = []
-            for index, (event, payload) in enumerate(zip(event_values, event_payloads)):
-                event_id = _event_id(
-                    command.world_id, source_id, command.command_id, index
-                )
-                event_ids.append(event_id)
-                session.add(
-                    DomainEventRecordModel(
-                        event_id=event_id,
-                        world_id=command.world_id,
-                        ownership_unit_id=ownership_unit_id,
-                        aggregate_id=ownership_unit_id,
-                        aggregate_version=next_version,
-                        event_index=index,
-                        event_type=event.event_type,
-                        payload=payload,
-                        occurred_at=now,
-                    )
-                )
-                session.add(OutboxRecord(event_id=event_id, available_at=now))
-
-            session.flush()
-            committed = AuthoritativeCommitResult(
-                world_id=command.world_id,
-                ownership_unit_id=ownership_unit_id,
-                command_id=command.command_id,
-                state_version=next_version,
-                result=result_value,
-                event_ids=tuple(event_ids),
-            )
         # gameplay_session exits (and PostgreSQL COMMIT succeeds) before success
         # is returned to the Scheduler. A commit error propagates to the caller.
         return committed

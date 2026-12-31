@@ -26,6 +26,33 @@ schema privileges, and current Alembic revision. It is strictly read-only:
 it does not install packages, create roles/extensions, alter grants, or run
 migrations. Review its output before proceeding with the DBA steps below.
 
+## Independent Gate A verification
+
+After migrations 0009–0011 and the component/login roles have been provisioned,
+run the catalog-level verifier using a DBA or read-only audit connection:
+
+```bash
+read -rsp "PostgreSQL audit URL: " KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
+export KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
+echo
+bash scripts/postgres_gameplay_gate_a_verify.sh
+unset KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
+```
+
+The verifier is read-only. It checks the exact Alembic head, pgsodium verifier,
+role attributes and memberships, effective schema/table privileges, table-owner
+membership, SECURITY DEFINER/search_path properties, verified and legacy function
+ACLs, the Coordinator key registry boundary, and the verifier procedure owner's
+pgsodium EXECUTE privilege. It exits non-zero when a required check fails or the
+catalog state is incomplete. It does not print the connection URL.
+
+A catalog-level PASS is necessary but not sufficient for production approval:
+the deployment still needs an independent review of the migration owner and
+role provisioning, key provisioning/revocation evidence, and controlled negative
+credential tests proving that runtime/fencer logins cannot write authoritative
+tables or invoke unverified entry points. Do not treat the script as a substitute
+for those checks.
+
 
 Run these DBA steps before deploying the runtime configured for migration
 `0010_authoritative_write_boundary`.

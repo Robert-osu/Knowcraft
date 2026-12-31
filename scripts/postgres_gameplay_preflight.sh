@@ -81,7 +81,8 @@ psql "$DB_URL" -X -v ON_ERROR_STOP=1 -AtF ' | ' -c "
   SELECT rolname, rolcanlogin, rolsuper, rolcreaterole, rolbypassrls
     FROM pg_roles
    WHERE rolname IN ('knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer',
-                     'knowcraft_gameplay_runtime_login', 'knowcraft_gameplay_fencer_login')
+                     'knowcraft_gameplay_runtime_login', 'knowcraft_gameplay_fencer_login',
+                     'knowcraft_gameplay_event_consumer', 'knowcraft_gameplay_event_consumer_login')
    ORDER BY rolname;
 "
 

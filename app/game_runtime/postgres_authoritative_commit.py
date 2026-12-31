@@ -14,8 +14,7 @@ LIMITS: this is a gameplay-specific adapter, not a generic transaction manager.
 PostgreSQL SECURITY DEFINER procedures own every authoritative write. Runtime and
 fencer connections are forced into separate NOLOGIN roles with SELECT-only table
 grants; Owner/Coordinator proofs, installed grant metadata, lease, receipt identity,
-and Region state version are checked inside PostgreSQL. Ed25519 Coordinator
-attestation verification remains in the trusted application layer.
+and Region state version are checked inside PostgreSQL. Remote Coordinator Ed25519 attestations are verified inside PostgreSQL by pgsodium against a restricted key registry.
 """
 
 from __future__ import annotations
@@ -79,9 +78,9 @@ class ControlPlaneCommitCapability:
     """Proof derived from the current linearizable Control Plane grant.
 
     The grant must be issued by the trusted consensus-backed Control Plane. This
-    adapter does not implement Raft or mint grants; it checks that the supplied
-    Coordinator identity, epoch, and proof match the fence installed by that
-    trusted Control Plane path.
+    adapter does not implement Raft or mint grants; PostgreSQL verifies remote
+    Coordinator signatures against its pinned public-key registry and checks the
+    signed grant against the installed fence.
     """
 
     coordinator_id: str

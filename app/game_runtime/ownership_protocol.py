@@ -55,6 +55,7 @@ class RegionOwnershipGrant:
     owner: OwnerCommitCapability
     coordinator: ControlPlaneCommitCapability
     lease_expires_at: datetime
+    ownership_transition_id: str
 
     def __post_init__(self) -> None:
         for name, value in (
@@ -63,6 +64,7 @@ class RegionOwnershipGrant:
             ("owner_server_id", self.owner_server_id),
             ("grant_id", self.grant_id),
             ("lease_id", self.lease_id),
+            ("ownership_transition_id", self.ownership_transition_id),
         ):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")
@@ -197,6 +199,8 @@ class RegionOwnershipController:
                 self.ownership_unit_id,
                 grant.owner,
                 grant.coordinator,
+                expected_previous_ownership_epoch=0,
+                transition_id=grant.ownership_transition_id,
                 initial_state=initial_state,
             )
             # This is the only activation point: consensus grant exists AND the
@@ -234,6 +238,7 @@ class RegionOwnershipController:
             self._validate_scope(renewed)
             if (
                 renewed.grant_id != previous.grant_id
+                or renewed.ownership_transition_id != previous.ownership_transition_id
                 or renewed.owner != previous.owner
                 or renewed.coordinator.coordinator_id != previous.coordinator.coordinator_id
                 or renewed.coordinator.coordinator_epoch != previous.coordinator.coordinator_epoch
@@ -247,6 +252,8 @@ class RegionOwnershipController:
             self._committer.install_fence(
                 self.world_id, self.ownership_unit_id,
                 renewed.owner, renewed.coordinator,
+                expected_previous_ownership_epoch=renewed.owner.ownership_epoch - 1,
+                transition_id=renewed.ownership_transition_id,
             )
             with self._lock:
                 self._grant = renewed

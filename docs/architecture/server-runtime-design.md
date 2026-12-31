@@ -1,6 +1,6 @@
 # Knowcraft Server Runtime — Architecture Model
 
-Status: **Stage 1 architecture baseline**  
+Status: **Accepted architecture baseline; implementation progress is tracked in the hierarchical roadmap**  
 Scope: one persistent shared world, one authoritative server process.  
 This document defines component boundaries and responsibilities. It does not prescribe implementation details for networking, persistence, or scheduling algorithms beyond already accepted invariants.
 

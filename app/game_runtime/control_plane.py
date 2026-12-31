@@ -1,19 +1,17 @@
 """Local world directory and placement metadata for Region ownership.
 
 ROLE: map chunks to Regions and retain intended Owner/Coordinator identities and
-their independent epochs in the single-server Control Plane scaffold.
-FLOW: validate connected Region definitions -> register the local server and Region
-placement -> resolve chunks -> validate the supplied local ownership epoch ->
-persist a revisioned placement snapshot.
-LEVELS: L1 single-server start with a scale-out path; single-writer authority and
-separate Owner/Coordinator roles -> L2 world directory and placement -> L3 local
-Control Plane scaffold.
-NEXT: keep this local world directory and placement metadata aligned with runtime
-registration. Distributed Region ownership is provided separately by the etcd-backed
-consensus Control Plane; PostgreSQL enforces gameplay fencing at the commit boundary.
-This module remains local metadata only: its epoch comparison is not a distributed
-lease, ownership grant, or database commit fence. Worker/task placement is separate
-from Region ownership and must not mutate Owner or ownership_epoch.
+their independent epochs in the single-server Control Plane metadata layer.
+FLOW: validate Region definitions -> register local server and placement -> resolve
+chunks -> validate local metadata epoch -> persist a revisioned placement snapshot.
+LEVELS: L1 = world/Region placement and authority architecture; L2 = local Control
+Plane directory; L3 = WorldControlPlane, RegionDefinition, and placement records.
+STATUS: PARTIAL — local directory, placement, and revisioned metadata are implemented;
+distributed ownership grants are handled separately by the etcd-backed adapter.
+NEXT: keep local placement metadata synchronized with runtime registration.
+LIMITS: local epoch comparison is not a distributed lease, ownership grant, or
+database commit fence. PostgreSQL enforces gameplay fencing. Worker/task placement
+must remain separate from Region ownership and must not mutate Owner or ownership_epoch.
 """
 
 from __future__ import annotations

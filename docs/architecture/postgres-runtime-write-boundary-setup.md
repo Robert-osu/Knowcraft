@@ -28,7 +28,7 @@ migrations. Review its output before proceeding with the DBA steps below.
 
 ## Independent Gate A verification
 
-After migrations 0009–0013 and the component/login/operator/event-consumer roles have been provisioned,
+After migrations 0009–0014 and the component/login/operator/event-consumer roles have been provisioned,
 run the catalog-level verifier using a DBA or read-only audit connection:
 
 ```bash
@@ -39,7 +39,7 @@ bash scripts/postgres_gameplay_gate_a_verify.sh
 unset KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
 ```
 
-The verifier is read-only. It checks the exact Alembic head 0013, pgsodium verifier,
+The verifier is read-only. It checks the exact Alembic head 0014, pgsodium verifier,
 role attributes and memberships, effective schema/table privileges, table-owner
 membership, SECURITY DEFINER/search_path properties, verified and legacy function
 ACLs, the Coordinator key registry boundary, the isolated Inbox consumer's narrow
@@ -118,7 +118,7 @@ write privileges. The Inbox role can insert/read Inbox rows and update only
 `status` and `processed_at`; it cannot modify event identity/digest fields.
 Runtime/fencer/reconciler roles, runtime/fencer logins, and PUBLIC have no Inbox access. The consumer role/login also has no access to authoritative gameplay tables, Coordinator signing keys, or operator reconciliation records.
 
-A consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
+The first registered domain consumer handles `headquarters.assignment.completed.v1` and `headquarters.assignment.failed.v1`. It writes one terminal bot-assignment report per `(world_id, assignment_id)`; a second distinct terminal event for the same assignment is rejected. This table is a report projection, not the authoritative assignment registry.\n\nA consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
 further external effect it writes a consumer-owned outbox record. Direct network,
 filesystem, broker, or detached work from the handler is not idempotent and is
 forbidden. This provides exactly-once database application per
@@ -237,3 +237,37 @@ matching, non-revoked public key is provisioned in PostgreSQL. Migration 0011
 routes fence install, fence revoke, and authoritative commit through verified
 wrappers; the previous procedures are no longer executable by runtime/fencer
 roles directly.
+
+
+## First domain consumer — Headquarters assignment reports
+
+The application constructs the local Outbox-to-Inbox publisher explicitly:
+
+```python
+from app.game_runtime import (
+    ServerMultiRegionRuntime,
+    create_headquarters_assignment_report_publisher,
+)
+
+publisher = create_headquarters_assignment_report_publisher()
+runtime = ServerMultiRegionRuntime(
+    world_id="...",
+    postgres_committer=committer,
+    authority_provider=authority_provider,
+    outbox_publisher=publisher,
+)
+```
+
+Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` with the restricted
+consumer login before constructing the publisher. The relay publishes outside the
+Owner transaction. The consumer transaction inserts the Inbox identity, validates
+the immutable event, inserts the append-only report row, and marks the Inbox row
+processed before commit. A failure at any point rolls back both Inbox and report
+writes. Relay acknowledgement occurs only after the consumer transaction commits.
+
+The event aggregate_id must equal payload.assignment_id. The payload contains
+`assignment_id`, `base_id`, `bot_id`, `task_type`, `status`, and optional
+object `result`; failed reports additionally require `error_code`. The producer
+must emit the matching versioned event type. No real producer is wired yet; the
+consumer is registered and injectable, while assignment-event emission from the
+authoritative bot/Headquarters workflow remains a separate integration task.

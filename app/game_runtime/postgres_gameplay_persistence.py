@@ -1,26 +1,18 @@
 """PostgreSQL-backed command receipt lifecycle storage.
 
-This adapter persists ingress/execution lifecycle states. It deliberately refuses
-to mark a command COMPLETED: that transition belongs only inside the trusted
-authoritative PostgreSQL commit transaction.
-
-AUTHORITATIVE COMMIT CONTRACT (implement here or in a dedicated adapter):
-- Use one PostgreSQL transaction for the Region state/version, COMPLETED receipt,
-  domain events, and outbox rows. Any failure rolls all of them back.
-- Serialize commits for one ownership unit by locking its ownership-fence row
-  (SELECT ... FOR UPDATE) before validating owner_id and ownership_epoch.
-- Validate the trusted Owner capability/proof inside that same commit boundary;
-  a process-local ControlPlane check or a lease alone is not a fence.
-- Apply the state update with an expected state_version and the validated fence;
-  reject stale versions/epochs. Use the receipt's unique command identity for
-  idempotency and verify the payload fingerprint on conflicts.
-- Only report durable completion after PostgreSQL COMMIT succeeds. Publish the
-  prepared in-memory snapshot/events afterwards; never publish first and persist
-  second. Outbox delivery happens after commit and is retryable.
-
-Keep claim()/nonterminal transitions separate if useful, but COMPLETED must never
-be written through this lifecycle repository. Do not build a generic transaction
-manager: use an explicit SQLAlchemy/PostgreSQL transaction and row-level locking.
+ROLE: persist ingress and execution lifecycle states while reserving COMPLETED for
+the atomic authoritative commit transaction.
+FLOW: claim command identity -> apply guarded nonterminal status transitions ->
+authoritative committer atomically writes Region state and terminal receipt with
+events/outbox -> recovery reads pending and ambiguous receipts.
+LEVELS: L1 = durable command/retry architecture; L2 = PostgreSQL receipt lifecycle;
+L3 = PostgresCommandReceiptRepository.
+STATUS: IMPLEMENTED — durable claims and nonterminal transitions are provided;
+COMPLETED is deliberately rejected outside PostgresAuthoritativeCommitter.
+NEXT: keep lifecycle status retrieval and recovery behavior aligned with command
+ingress and operator reconciliation.
+LIMITS: this adapter must never mark a command COMPLETED independently. Durable
+success is reported only after the authoritative PostgreSQL transaction commits.
 """
 
 from __future__ import annotations

@@ -42,7 +42,8 @@ unset KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
 The verifier is read-only. It checks the exact Alembic head 0013, pgsodium verifier,
 role attributes and memberships, effective schema/table privileges, table-owner
 membership, SECURITY DEFINER/search_path properties, verified and legacy function
-ACLs, the Coordinator key registry boundary, and the verifier procedure owner's
+ACLs, the Coordinator key registry boundary, the isolated Inbox consumer's narrow
+grants and lack of authoritative-table access, and the verifier procedure owner's
 pgsodium EXECUTE privilege. It exits non-zero when a required check fails or the
 catalog state is incomplete. It does not print the connection URL.
 

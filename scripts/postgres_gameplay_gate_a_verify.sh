@@ -549,7 +549,11 @@ checks AS (
             ('knowcraft_gameplay_runtime_login'),
             ('knowcraft_gameplay_fencer_login')
           ) AS principals(role_name)
-          WHERE has_table_privilege(principals.role_name,
+          WHERE pg_has_role(principals.role_name,
+              (SELECT relowner FROM pg_class
+                WHERE oid=to_regclass('public.gameplay_headquarters_assignment_reports')),
+              'MEMBER')
+             OR has_table_privilege(principals.role_name,
               'public.gameplay_headquarters_assignment_reports','SELECT')
              OR has_table_privilege(principals.role_name,
               'public.gameplay_headquarters_assignment_reports','INSERT')

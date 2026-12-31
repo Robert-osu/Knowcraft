@@ -91,7 +91,8 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                                'gameplay_ownership_fences', 'gameplay_region_states',
                                'gameplay_command_receipts', 'gameplay_domain_events',
                                'gameplay_outbox', 'gameplay_ownership_transitions',
-                               'gameplay_headquarters_assignment_reports'
+                               'gameplay_headquarters_assignment_reports',
+                               'gameplay_headquarters_assignment_report_conflicts'
                            )
                            AND pg_has_role(session_user, c.relowner, 'MEMBER')
                     ),
@@ -242,45 +243,56 @@ def get_gameplay_event_consumer_engine() -> Engine:
             cursor.execute(
                 """
                 SELECT
-                    to_regclass('public.gameplay_headquarters_assignment_reports') IS NOT NULL,
-                    has_table_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'SELECT'),
-                    has_table_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'INSERT'),
-                    has_table_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'UPDATE'),
-                    has_table_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'DELETE'),
-                    has_table_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'TRUNCATE'),
-                    has_table_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'TRIGGER'),
-                    has_any_column_privilege(session_user,
-                        'public.gameplay_headquarters_assignment_reports', 'UPDATE'),
-                    pg_has_role(
+                    bool_and(to_regclass('public.' || projection.table_name) IS NOT NULL),
+                    bool_and(has_table_privilege(
+                        session_user, 'public.' || projection.table_name, 'SELECT'
+                    )),
+                    bool_and(has_table_privilege(
+                        session_user, 'public.' || projection.table_name, 'INSERT'
+                    )),
+                    bool_or(has_table_privilege(
+                        session_user, 'public.' || projection.table_name, 'UPDATE'
+                    )),
+                    bool_or(has_table_privilege(
+                        session_user, 'public.' || projection.table_name, 'DELETE'
+                    )),
+                    bool_or(has_table_privilege(
+                        session_user, 'public.' || projection.table_name, 'TRUNCATE'
+                    )),
+                    bool_or(has_table_privilege(
+                        session_user, 'public.' || projection.table_name, 'TRIGGER'
+                    )),
+                    bool_or(has_any_column_privilege(
+                        session_user, 'public.' || projection.table_name, 'UPDATE'
+                    )),
+                    bool_or(pg_has_role(
                         session_user,
                         (SELECT relowner FROM pg_class
-                          WHERE oid=to_regclass('public.gameplay_headquarters_assignment_reports')),
+                          WHERE oid=to_regclass('public.' || projection.table_name)),
                         'MEMBER'
-                    )
+                    ))
+                  FROM (VALUES
+                    ('gameplay_headquarters_assignment_reports'),
+                    ('gameplay_headquarters_assignment_report_conflicts')
+                  ) AS projection(table_name)
                 """
             )
             (
-                projection_exists, can_select, can_insert, can_update,
+                projection_tables_exist, can_select, can_insert, can_update,
                 can_delete, can_truncate, can_trigger, has_column_update,
                 is_projection_owner,
             ) = cursor.fetchone()
         finally:
             cursor.close()
         if (
-            not projection_exists or not can_select or not can_insert
+            not projection_tables_exist or not can_select or not can_insert
             or can_update or can_delete or can_truncate or can_trigger
             or has_column_update or is_projection_owner
         ):
             raise RuntimeError(
                 f"{GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV} must have only "
                 "SELECT/INSERT access to the append-only Headquarters assignment "
-                "report projection and must not own it"
+                "report projections and must not own them"
             )
 
     return engine

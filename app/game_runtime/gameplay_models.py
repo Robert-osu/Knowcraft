@@ -84,6 +84,8 @@ class OwnershipFenceRecord(GameplayBase):
     # SHA-256 of the high-entropy Owner proof; plaintext proof is never persisted.
     # Nullable only for one-time bootstrap of rows created before this field existed.
     owner_proof_hash: Mapped[str | None] = mapped_column(String(64))
+    # Control Plane transition that installed this Owner epoch.
+    ownership_transition_id: Mapped[str | None] = mapped_column(String(160))
     coordinator_id: Mapped[str | None] = mapped_column(String(120))
     coordinator_epoch: Mapped[int | None] = mapped_column(BigInteger)
     coordinator_proof_hash: Mapped[str | None] = mapped_column(String(64))

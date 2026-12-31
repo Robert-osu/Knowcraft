@@ -112,15 +112,13 @@ GRANT knowcraft_gameplay_event_consumer
     TO knowcraft_gameplay_event_consumer_login;
 ```
 
-Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` with that login.
-It is not the gameplay runtime, fencer, migration, or operator credential. The
+Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` for the gameplay PostgreSQL database using that login. This is a separate credential/role, not a separate database, and it is not the gameplay runtime, fencer, migration, or operator credential. The
 startup connection guard rejects extra role memberships and authoritative-table
 write privileges. The Inbox role can insert/read Inbox rows and update only
 `status` and `processed_at`; it cannot modify event identity/digest fields.
 Runtime/fencer/reconciler roles and PUBLIC have no Inbox access.
 
-A consumer handler and its Inbox marker execute in one transaction on the consumer
-database. The handler must write only to that same database transaction; for any
+A consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
 further external effect it writes a consumer-owned outbox record. Direct network,
 filesystem, broker, or detached work from the handler is not idempotent and is
 forbidden. This provides exactly-once database application per

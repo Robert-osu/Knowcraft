@@ -212,7 +212,7 @@ Tasks:
 9. Keep client presentation states (for example, `MINING`) as projections of authoritative operation state; never treat animation completion as a gameplay result.
 10. Preserve logical world time when systems reduce evaluation frequency or use due-event execution; define bounded catch-up for elapsed time and due transitions.
 
-**Completion evidence:** every authoritative state category has an explicit durability policy; required PostgreSQL records and in-flight work are reconciled before a Region can become ready. The current code provides contracts and in-memory resource staging only; no PostgreSQL gameplay repository or recovery executor is implemented.
+**Completion evidence:** initial PostgreSQL authoritative state/receipt/event/outbox commits, receipt lifecycle storage, outbox delivery leases, and recovery read adapters exist. Full state classification, checkpoint writes/format, assignment repository, recovery executor, and operator reconciliation are not implemented; Region readiness must not be treated as proof of complete recovery.
 
 ### Stage 6 — Distributed authority and multi-server operation
 

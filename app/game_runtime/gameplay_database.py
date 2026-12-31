@@ -1,17 +1,9 @@
-"""Dedicated PostgreSQL connection boundary for authoritative gameplay data.
+"""Dedicated PostgreSQL connection boundaries for authoritative gameplay data.
 
-ROLE: provide the configured PostgreSQL engine and sessions for gameplay persistence.
-FLOW: read the dedicated gameplay database URL -> validate PostgreSQL configuration ->
-create/reuse the engine and session factory -> provide scoped transactional sessions.
-LEVELS: L1 = authoritative gameplay storage architecture; L2 = database connection
-boundary; L3 = gameplay engine, URL validation, and session factory.
-STATUS: IMPLEMENTED — dedicated PostgreSQL configuration and session boundary exist.
-NEXT: maintain schema migration and operational configuration alongside gameplay
-schema changes.
-LIMITS: application learning-content and local Control Plane metadata storage remain
-separate. No SQLite fallback is provided for authoritative gameplay storage.
+The ordinary runtime connection is forced into the read-mostly runtime role. A
+separate fencing credential is required for Control Plane grant installation and
+revocation. Neither role receives direct DML on authoritative tables.
 """
-
 from __future__ import annotations
 
 from contextlib import contextmanager
@@ -25,39 +17,53 @@ from sqlalchemy.orm import Session, sessionmaker
 
 
 GAMEPLAY_DATABASE_URL_ENV = "KNOWCRAFT_GAMEPLAY_DATABASE_URL"
+GAMEPLAY_FENCER_DATABASE_URL_ENV = "KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL"
 
 
-def _configured_url() -> URL:
-    raw_url = os.getenv(GAMEPLAY_DATABASE_URL_ENV, "").strip()
+def _configured_url(environment_name: str) -> URL:
+    raw_url = os.getenv(environment_name, "").strip()
     if not raw_url:
         raise RuntimeError(
-            f"{GAMEPLAY_DATABASE_URL_ENV} must point to the PostgreSQL gameplay database"
+            f"{environment_name} must point to the PostgreSQL gameplay database"
         )
     try:
         url = make_url(raw_url)
     except Exception as exc:
-        raise RuntimeError(f"{GAMEPLAY_DATABASE_URL_ENV} is not a valid SQLAlchemy URL") from exc
+        raise RuntimeError(f"{environment_name} is not a valid SQLAlchemy URL") from exc
 
     if url.drivername == "postgresql":
         url = url.set(drivername="postgresql+psycopg")
     if url.drivername != "postgresql+psycopg":
         raise RuntimeError(
-            f"{GAMEPLAY_DATABASE_URL_ENV} must use PostgreSQL with the psycopg 3 driver"
+            f"{environment_name} must use PostgreSQL with the psycopg 3 driver"
         )
     return url
 
 
-@lru_cache(maxsize=1)
-def get_gameplay_engine() -> Engine:
-    """Create the dedicated PostgreSQL engine lazily; never fall back to SQLite."""
+def _create_role_engine(environment_name: str, role_name: str) -> Engine:
     return create_engine(
-        _configured_url(),
+        _configured_url(environment_name),
         pool_pre_ping=True,
         isolation_level="READ COMMITTED",
-        # Force every application connection into the restricted role. The login
-        # named in the URL must be a member of this NOLOGIN role; it must not be a
-        # schema/table owner or superuser.
-        connect_args={"options": "-c role=knowcraft_gameplay_runtime"},
+        # SET ROLE at connection startup ensures the login's other inherited
+        # privileges cannot silently widen this component's database authority.
+        connect_args={"options": f"-c role={role_name}"},
+    )
+
+
+@lru_cache(maxsize=1)
+def get_gameplay_engine() -> Engine:
+    """Engine for receipt lifecycle, authoritative commits, reads, and outbox."""
+    return _create_role_engine(
+        GAMEPLAY_DATABASE_URL_ENV, "knowcraft_gameplay_runtime"
+    )
+
+
+@lru_cache(maxsize=1)
+def get_gameplay_fencer_engine() -> Engine:
+    """Separate engine for trusted Control Plane fence install/revoke operations."""
+    return _create_role_engine(
+        GAMEPLAY_FENCER_DATABASE_URL_ENV, "knowcraft_gameplay_fencer"
     )
 
 
@@ -70,10 +76,30 @@ def get_gameplay_session_factory() -> sessionmaker[Session]:
     )
 
 
+@lru_cache(maxsize=1)
+def get_gameplay_fencer_session_factory() -> sessionmaker[Session]:
+    return sessionmaker(
+        bind=get_gameplay_fencer_engine(),
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+
 @contextmanager
 def gameplay_session() -> Iterator[Session]:
-    """Yield one transaction-scoped gameplay session and always close it."""
+    """Yield one transaction-scoped runtime session and always close it."""
     session = get_gameplay_session_factory()()
+    try:
+        with session.begin():
+            yield session
+    finally:
+        session.close()
+
+
+@contextmanager
+def gameplay_fencer_session() -> Iterator[Session]:
+    """Yield one transaction-scoped Control Plane fencing session."""
+    session = get_gameplay_fencer_session_factory()()
     try:
         with session.begin():
             yield session

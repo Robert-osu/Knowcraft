@@ -5,13 +5,14 @@ FLOW: register each resource with one owning system -> issue scoped capabilities
 stage command replacements -> publish declared writes only after authoritative commit.
 LEVELS: L1 = single-writer Region state architecture; L2 = system/resource access and
 in-process mutation boundary; L3 = ResourceRegistry and scoped access capabilities.
-STATUS: PARTIAL — scoped access and post-commit publication are implemented; durable
-classification and enforcement of external side-effect restrictions remain incomplete.
+STATUS: PARTIAL — scoped access and post-commit publication are implemented; Scheduler
+requires explicit Outbox-only policy declarations for durable callbacks.
 NEXT: classify domain state as exact-durable, checkpointed, or ephemeral and define
 serializable resource schemas for durable state.
 LIMITS: registry is an in-memory publication boundary, not durable storage. Captured
-mutable references and external side effects remain outside rollback. Remote Worker
-results must return to the authoritative Owner for validation and commit.
+mutable references and external side effects remain outside rollback; policy declarations
+are not a Python sandbox and require callback/dependency review. Remote Worker results
+must return to the authoritative Owner for validation and commit.
 """
 
 from __future__ import annotations

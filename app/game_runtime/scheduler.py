@@ -1,5 +1,11 @@
 """Authoritative in-process Scheduler for one Region.
 
+Durable callback policy: in PostgreSQL mode every command handler and autonomous
+system update must declare ``effect_policy='outbox_only'``. This is a fail-closed
+registration contract, not a Python sandbox: callback code must still be reviewed
+for captured mutable state and direct external I/O. Guaranteed external effects
+must be represented as committed domain events and delivered by an Outbox consumer.
+
 ROLE: own one Region's bounded command admission, tick execution, system ordering,
 event dispatch, and Scheduler-local state mutation.
 FLOW: persist command envelopes before bounded queue admission -> select work using
@@ -44,6 +50,11 @@ from .system_registry import SystemRegistry
 from .resources import ResourceRegistry, CommandResourceTransaction
 
 
+EFFECT_POLICY_LOCAL_ONLY = "local_only"
+EFFECT_POLICY_OUTBOX_ONLY = "outbox_only"
+_EFFECT_POLICIES = frozenset({EFFECT_POLICY_LOCAL_ONLY, EFFECT_POLICY_OUTBOX_ONLY})
+
+
 @dataclass(frozen=True, slots=True)
 class SimulationContext:
     world_id: str
@@ -75,6 +86,7 @@ class _System:
     update: Callable[[SimulationContext], None]
     interval: float
     order: int
+    effect_policy: str = EFFECT_POLICY_LOCAL_ONLY
     next_due: float | None = None
     last_update: float | None = None
 
@@ -86,6 +98,7 @@ class _CommandHandlerRegistration:
     owner_system_id: str
     read_resources: tuple[str, ...]
     write_resources: tuple[str, ...]
+    effect_policy: str = EFFECT_POLICY_LOCAL_ONLY
 
 
 @dataclass(slots=True)
@@ -400,8 +413,13 @@ class ServerSimulationScheduler:
         shutdown: Callable[[], None] | None = None,
         read_resources: tuple[str, ...] = (),
         write_resources: tuple[str, ...] = (),
+        effect_policy: str = EFFECT_POLICY_LOCAL_ONLY,
     ) -> None:
         self._assert_configuration_open()
+        if effect_policy not in _EFFECT_POLICIES:
+            raise ValueError(
+                f"effect_policy must be one of {sorted(_EFFECT_POLICIES)}"
+            )
         if not system_id or system_id in self._systems:
             raise ValueError(f"invalid or duplicate simulation system: {system_id}")
         if not callable(update):
@@ -423,7 +441,9 @@ class ServerSimulationScheduler:
             read_resources=read_resources,
             write_resources=write_resources,
         )
-        self._systems[system_id] = _System(update, interval, order)
+        self._systems[system_id] = _System(
+            update, interval, order, effect_policy=effect_policy
+        )
 
     def register_resource(self, resource_id: str, initial_value: Any, *, owner_system_id: str) -> None:
         """Register an isolated state value before the first simulation tick."""
@@ -447,8 +467,13 @@ class ServerSimulationScheduler:
         read_resources: tuple[str, ...] = (),
         write_resources: tuple[str, ...] = (),
         cost: Callable[[CommandEnvelope], int],
+        effect_policy: str = EFFECT_POLICY_LOCAL_ONLY,
     ) -> None:
         self._assert_configuration_open()
+        if effect_policy not in _EFFECT_POLICIES:
+            raise ValueError(
+                f"effect_policy must be one of {sorted(_EFFECT_POLICIES)}"
+            )
         if (
             not command_type or not callable(handler) or not callable(cost)
             or not isinstance(owner_system_id, str) or not owner_system_id.strip()
@@ -472,6 +497,7 @@ class ServerSimulationScheduler:
         self._command_handlers[command_type] = _CommandHandlerRegistration(
             handler, cost, owner_system_id,
             normalized["read_resources"], normalized["write_resources"],
+            effect_policy,
         )
 
     def unregister_command_handler(self, command_type: str) -> bool:
@@ -687,6 +713,12 @@ class ServerSimulationScheduler:
             return True
 
     def subscribe(self, topic: str, handler: Callable[[SimulationEvent], None]) -> Callable[[], None]:
+        """Register a process-local best-effort observer, never a durable consumer.
+
+        Subscribers run outside the producer's PostgreSQL transaction. They must
+        not perform irreversible external effects. Use the committed Outbox for
+        guaranteed delivery and make remote consumers idempotent by event_id.
+        """
         self._assert_configuration_open()
         if not topic or not callable(handler):
             raise ValueError("event topic and handler are required")
@@ -701,7 +733,12 @@ class ServerSimulationScheduler:
         return unsubscribe
 
     def publish(self, topic: str, payload: Any) -> None:
-        """Stage command events until commit; other scheduler events enqueue directly."""
+        """Stage callback events for commit; outside callbacks this is local-only.
+
+        In PostgreSQL mode, events emitted from a command/system callback are
+        included in the authoritative transaction and Outbox. Calls outside an
+        active callback only enqueue process-local notifications and are not durable.
+        """
         self._assert_scheduler_context()
         if not topic:
             raise ValueError("event topic is required")
@@ -1156,6 +1193,27 @@ class ServerSimulationScheduler:
                 ordered_systems = self._system_registry.ordered_systems()
                 self._resource_registry.seal(ordered_systems)
                 if not self._command_handlers_validated:
+                    if self._postgres_committer is not None:
+                        unsafe_systems = sorted(
+                            system_id for system_id, system in self._systems.items()
+                            if system.effect_policy != EFFECT_POLICY_OUTBOX_ONLY
+                        )
+                        unsafe_handlers = sorted(
+                            command_type for command_type, registration
+                            in self._command_handlers.items()
+                            if registration.effect_policy != EFFECT_POLICY_OUTBOX_ONLY
+                        )
+                        if unsafe_systems or unsafe_handlers:
+                            details = []
+                            if unsafe_systems:
+                                details.append("systems=" + ",".join(unsafe_systems))
+                            if unsafe_handlers:
+                                details.append("handlers=" + ",".join(unsafe_handlers))
+                            raise RuntimeError(
+                                "PostgreSQL-authoritative execution requires effect_policy="
+                                "'outbox_only' for every system update and command handler; "
+                                "unapproved registrations: " + "; ".join(details)
+                            )
                     registered_system_ids = {
                         descriptor.system_id for descriptor in ordered_systems
                     }

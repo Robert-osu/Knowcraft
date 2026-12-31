@@ -280,6 +280,21 @@ checks AS (
       )
       AND to_regclass('public.gameplay_command_reconciliations') IS NOT NULL
       AND to_regprocedure('public.gameplay_reconcile_command(text,text,text,text,text,text)') IS NOT NULL
+      AND EXISTS (
+          SELECT 1 FROM pg_auth_members m
+          JOIN pg_roles member_role ON member_role.oid=m.member
+          WHERE m.roleid=(SELECT oid FROM pg_roles WHERE rolname='knowcraft_gameplay_reconciler')
+            AND member_role.rolcanlogin
+            AND NOT member_role.rolsuper
+            AND NOT member_role.rolcreaterole
+            AND NOT member_role.rolbypassrls
+            AND NOT pg_has_role(member_role.oid,'knowcraft_gameplay_runtime','MEMBER')
+            AND NOT pg_has_role(member_role.oid,'knowcraft_gameplay_fencer','MEMBER')
+      )
+      AND NOT pg_has_role('knowcraft_gameplay_runtime_login',
+          'knowcraft_gameplay_reconciler','MEMBER')
+      AND NOT pg_has_role('knowcraft_gameplay_fencer_login',
+          'knowcraft_gameplay_reconciler','MEMBER')
       AND NOT EXISTS (
           SELECT 1 FROM pg_proc p,
                LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a

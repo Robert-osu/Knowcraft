@@ -106,24 +106,47 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                         OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_outbox', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRIGGER')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_ownership_fences', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_ownership_fences', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_region_states', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_region_states', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_command_receipts', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_command_receipts', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_domain_events', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_domain_events', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_outbox', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_outbox', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_ownership_transitions', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_ownership_transitions', 'UPDATE')
+                    ),
+                    EXISTS (
+                        SELECT 1
+                          FROM pg_auth_members m
+                          JOIN pg_roles member_role ON member_role.oid = m.member
+                          JOIN pg_roles granted_role ON granted_role.oid = m.roleid
+                         WHERE member_role.rolname = session_user
+                           AND granted_role.rolname <> %s
                     )
                 """,
-                (role_name, role_name),
+                (role_name, role_name, role_name),
             )
             (
                 role_is_set, login_is_superuser, login_has_role,
                 login_owns_tables, login_has_direct_write_privileges,
+                login_has_extra_roles,
             ) = cursor.fetchone()
         finally:
             cursor.close()
         if (
             not role_is_set or login_is_superuser or not login_has_role
             or login_owns_tables or login_has_direct_write_privileges
+            or login_has_extra_roles
         ):
             raise RuntimeError(
                 f"{environment_name} must use a non-superuser login that is not an "
                 f"owner/member of an authoritative table owner and has no direct "
-                f"authoritative DML grants; it must be a member of {role_name!r}"
+                f"authoritative DML grants or extra role memberships; it must be a "
+                f"member only of {role_name!r}"
             )
 
     return engine

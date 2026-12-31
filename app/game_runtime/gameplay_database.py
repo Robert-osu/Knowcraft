@@ -71,20 +71,53 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                            AND c.relname IN (
                                'gameplay_ownership_fences', 'gameplay_region_states',
                                'gameplay_command_receipts', 'gameplay_domain_events',
-                               'gameplay_outbox'
+                               'gameplay_outbox', 'gameplay_ownership_transitions'
                            )
                            AND pg_has_role(session_user, c.relowner, 'MEMBER')
+                    ),
+                    (
+                        has_table_privilege(session_user, 'public.gameplay_ownership_fences', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_fences', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_fences', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_fences', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_region_states', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_region_states', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_region_states', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_region_states', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_command_receipts', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_command_receipts', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_command_receipts', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_command_receipts', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_outbox', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_outbox', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_outbox', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_outbox', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRUNCATE')
                     )
                 """,
                 (role_name, role_name),
             )
-            role_is_set, login_is_superuser, login_has_role, login_owns_tables = cursor.fetchone()
+            (
+                role_is_set, login_is_superuser, login_has_role,
+                login_owns_tables, login_has_direct_write_privileges,
+            ) = cursor.fetchone()
         finally:
             cursor.close()
-        if not role_is_set or login_is_superuser or not login_has_role or login_owns_tables:
+        if (
+            not role_is_set or login_is_superuser or not login_has_role
+            or login_owns_tables or login_has_direct_write_privileges
+        ):
             raise RuntimeError(
-                f"{environment_name} must use a non-superuser, non-owner login "
-                f"that is a member of {role_name!r}; the connection must SET ROLE to it"
+                f"{environment_name} must use a non-superuser login that is not an "
+                f"owner/member of an authoritative table owner and has no direct "
+                f"authoritative DML grants; it must be a member of {role_name!r}"
             )
 
     return engine

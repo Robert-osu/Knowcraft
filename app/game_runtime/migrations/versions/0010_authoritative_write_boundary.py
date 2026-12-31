@@ -49,7 +49,7 @@ def upgrade() -> None:
         p_initial_state jsonb
     ) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE
         f gameplay_ownership_fences%ROWTYPE;
@@ -188,7 +188,7 @@ def upgrade() -> None:
         p_coordinator_proof text, p_grant_id text, p_revision bigint
     ) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     BEGIN
         UPDATE gameplay_ownership_fences
@@ -207,7 +207,7 @@ def upgrade() -> None:
     CREATE OR REPLACE FUNCTION public.gameplay_receipt_claim(p_row jsonb)
     RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE
         inserted boolean;
@@ -240,7 +240,7 @@ def upgrade() -> None:
         p_expected_status text, p_target_status text, p_result jsonb, p_error_code text
     ) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE
         allowed boolean := false;
@@ -275,7 +275,7 @@ def upgrade() -> None:
         p_expected_state_version bigint, p_state_patch jsonb, p_result jsonb, p_events jsonb
     ) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE
         f gameplay_ownership_fences%ROWTYPE;
@@ -369,7 +369,7 @@ def upgrade() -> None:
     CREATE OR REPLACE FUNCTION public.gameplay_outbox_claim(p_batch_size integer, p_lease_seconds integer)
     RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE claimed jsonb;
     BEGIN
@@ -422,7 +422,7 @@ def upgrade() -> None:
     CREATE OR REPLACE FUNCTION public.gameplay_outbox_ack(p_event_id text, p_token text)
     RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     BEGIN
         UPDATE gameplay_outbox
@@ -437,7 +437,7 @@ def upgrade() -> None:
         p_event_id text, p_token text, p_delay_seconds integer, p_error text
     ) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path = pg_catalog, public
+    SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     BEGIN
         UPDATE gameplay_outbox

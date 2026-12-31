@@ -70,8 +70,10 @@ checks AS (
     UNION ALL
     SELECT
       CASE WHEN to_regclass('public.alembic_version') IS NOT NULL
-             AND (SELECT count(*)=1 AND min(version_num)='0011_coordinator_ed25519_db'
-                    FROM public.alembic_version)
+             AND xpath('/table/row/version_num/text()',
+                       query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
+                                    false, true, '')) =
+                 ARRAY['0011_coordinator_ed25519_db']::text[]
            THEN 'PASS' ELSE 'FAIL' END,
       'migration_head',
       'Alembic head is exactly 0011_coordinator_ed25519_db'
@@ -172,7 +174,11 @@ checks AS (
                       THEN 'knowcraft_gameplay_fencer'
                       ELSE 'knowcraft_gameplay_runtime' END,
                  p.oid, 'EXECUTE')
-            OR has_function_privilege('PUBLIC', p.oid, 'EXECUTE')
+            OR EXISTS (
+                 SELECT 1
+                   FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+                  WHERE a.grantee=0 AND a.privilege_type='EXECUTE'
+            )
       ) THEN 'PASS' ELSE 'FAIL' END,
       'verified_function_acl',
       'only the intended component role can execute each verified/runtime procedure; PUBLIC cannot'
@@ -188,7 +194,11 @@ checks AS (
             ('public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)')
           ) AS legacy(signature)
           JOIN pg_proc p ON p.oid=to_regprocedure(legacy.signature)
-         WHERE has_function_privilege('PUBLIC',p.oid,'EXECUTE')
+         WHERE EXISTS (
+                 SELECT 1
+                   FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+                  WHERE a.grantee=0 AND a.privilege_type='EXECUTE'
+               )
             OR has_function_privilege('knowcraft_gameplay_runtime',p.oid,'EXECUTE')
             OR has_function_privilege('knowcraft_gameplay_fencer',p.oid,'EXECUTE')
       ) THEN 'PASS' ELSE 'FAIL' END,
@@ -200,21 +210,31 @@ checks AS (
       CASE WHEN to_regclass('public.gameplay_coordinator_signing_keys') IS NOT NULL
              AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','SELECT')
              AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','INSERT')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','UPDATE')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','DELETE')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','TRUNCATE')
              AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','SELECT')
              AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','INSERT')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','UPDATE')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','DELETE')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','TRUNCATE')
            THEN 'PASS' ELSE 'FAIL' END,
       'coordinator_key_registry',
       'key registry exists and is not readable/writable by runtime or fencer roles'
 
     UNION ALL
     SELECT
-      CASE WHEN NOT EXISTS (
-        SELECT 1 FROM pg_proc p
-         WHERE p.oid=to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)')
-           AND NOT has_function_privilege('knowcraft_gameplay_migration_owner',p.oid,'EXECUTE')
-      ) THEN 'PASS' ELSE 'WARN' END,
-      'migration_owner_crypto_privilege',
-      'if role knowcraft_gameplay_migration_owner is used, it must have pgsodium verifier EXECUTE'
+      CASE WHEN EXISTS (
+        SELECT 1
+          FROM pg_proc verifier
+          JOIN pg_proc crypto
+            ON crypto.oid=to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)')
+         WHERE verifier.oid=to_regprocedure(
+           'public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)')
+           AND has_function_privilege(pg_get_userbyid(verifier.proowner), crypto.oid, 'EXECUTE')
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'procedure_owner_crypto_privilege',
+      'SECURITY DEFINER verifier owner has EXECUTE on pgsodium detached-signature verification'
 )
 SELECT status, check_name, detail FROM checks ORDER BY
   CASE status WHEN 'FAIL' THEN 0 WHEN 'WARN' THEN 1 ELSE 2 END,

@@ -1,11 +1,19 @@
 """Retry-safe, leased delivery for committed gameplay domain events.
 
-The authoritative commit inserts OutboxRecord in the same transaction as Region
-state, receipt, and DomainEventRecordModel. This relay claims rows briefly in
-PostgreSQL, releases the transaction before network I/O, and acknowledges only
-with the matching lease token. It preserves per-aggregate event order. Delivery
-is at-least-once: consumers must dedupe by event_id because a worker can crash
-after publish but before acknowledgement.
+ROLE: deliver committed outbox events to downstream consumers without coupling
+network I/O to the authoritative gameplay transaction.
+FLOW: claim eligible rows with short PostgreSQL transactions and leases -> publish
+outside the transaction -> acknowledge using the matching lease token -> retry
+failures while preserving per-aggregate event order.
+LEVELS: L1 = durable event delivery architecture; L2 = outbox dispatch and retry;
+L3 = PostgresOutboxRelay, OutboxEvent, and publisher protocol.
+STATUS: IMPLEMENTED — leased at-least-once relay, retry, ordering, and lease-token
+acknowledgement are implemented as a standalone component.
+NEXT: integrate relay startup, shutdown, health, and backpressure into the application
+host lifecycle and connect a production publisher.
+LIMITS: delivery is at-least-once. Consumers must deduplicate by event_id because a
+worker may crash after publish but before acknowledgement. This relay is not yet
+owned by the Region host lifecycle.
 """
 from __future__ import annotations
 

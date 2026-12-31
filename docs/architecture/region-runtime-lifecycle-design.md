@@ -1,8 +1,8 @@
 # Region Runtime Lifecycle
 
-Status: **Architecture contract / scaffold only**  
+Status: **Architecture contract with partial host-level readiness implementation**  
 Scope: lifecycle of one authoritative Region inside the persistent shared world.  
-This document defines states, ordering, readiness, and responsibility boundaries. It does not implement startup orchestration, recovery, distributed leases, or graceful draining.
+This document defines states, ordering, readiness, and responsibility boundaries. The host currently implements a provisional first-successful-tick readiness/admission gate and ownership renewal/revocation; this is not the complete lifecycle controller. Recovery orchestration, generation-aware transitions, and graceful draining/checkpointing remain incomplete.
 
 ## 1. Core invariant
 
@@ -180,6 +180,8 @@ Reference:
 - https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/
 
 ## 10. Current implementation status
+
+`ServerMultiRegionRuntime` owns Region threads, waits for the first successful Scheduler initialization tick before opening local readiness/admission, closes admission before stop, renews installed ownership capabilities, and revokes the exact PostgreSQL fence during release. These are real host-level lifecycle safeguards, but they do not implement the full state machine in this document. `RegionLifecycleController` remains a transition vocabulary/Protocol rather than an enforcing coordinator. Recovery-before-readiness, generation-aware failure supervision, drain/checkpoint orchestration, and lifecycle integration with FastAPI remain open.
 
 The contract scaffold is in `app/game_runtime/region_lifecycle.py`:
 

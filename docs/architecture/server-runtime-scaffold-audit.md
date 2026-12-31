@@ -105,13 +105,13 @@ The former owns one world Scheduler thread; the latter owns multiple Region Sche
 
 ### P2 — Activity listeners are not isolated or synchronized
 
-**Where:** `activity.py:ServerWorldActivityManager`.
+**Where:** `activity.py:ServerWorldActivityManager`; current consumer: `runtime.py:ServerWorldRuntime`.
 
-Mode and listener collections are mutated without an internal lock. Listener callbacks execute inline; an exception interrupts notification of later listeners.
+Mode and listener collections are mutated without an internal lock. Listener callbacks execute inline; an exception interrupts notification of later listeners. The legacy single-Scheduler host subscribes and forwards mode requests to its Scheduler. The canonical `ServerMultiRegionRuntime` does not currently subscribe to this manager, so this is not yet a multi-Region activity policy.
 
-**Risk:** concurrent control requests may race, and one listener can prevent others from receiving a mode change.
+**Risk:** concurrent control requests may race, and one listener can prevent others from receiving a mode change. Do not assume activity changes currently propagate to every hosted Region.
 
-**TODO:** decide whether activity policy is scheduler-thread-owned or thread-safe. If cross-thread calls remain supported, protect state and isolate callback failures.
+**TODO:** decide whether activity policy is scheduler-thread-owned or thread-safe. If cross-thread calls remain supported, protect state and isolate callback failures; define explicit multi-Region mode propagation as part of lifecycle integration.
 
 ### P2 — Event and gameplay record contracts still need semantic decisions
 
@@ -123,21 +123,21 @@ The Scheduler's in-memory `SimulationEvent` is a transient dispatch object: its 
 
 ### P2 — Control Plane persistence is local metadata durability only
 
-**Where:** `persistence.py:SQLAlchemyWorldControlPlaneRepository`, `control_plane.py:WorldControlPlane`.
+**Where:** `persistence.py:SQLAlchemyWorldControlPlaneRepository`, `control_plane.py:WorldControlPlane`, `app/database.py`.
 
-Optimistic revision checks protect the local snapshot against stale writers sharing the same database. They do not provide membership, leader election, quorum, lease expiry, or fencing across isolated servers.
+The SQLAlchemy repository persists placement snapshots through the application's current SQLite engine. Optimistic revision checks protect the local snapshot against stale writers sharing that database. They do not provide membership, leader election, quorum, lease expiry, or fencing across isolated servers. The repository is a persistence adapter; SQLite is the current backend configuration.
 
 **Risk:** it would be unsafe to interpret `validate_ownership()` as proof of exclusive distributed authority.
 
-**TODO:** choose a fault-tolerant authority/metadata mechanism only when implementing multi-server ownership. Keep the current SQLite adapter as a local scaffold.
+**TODO:** retain this SQLite-backed repository as the initial single-server placement scaffold. The etcd v3 Control Plane adapter and Region ownership protocol now exist in source, but production etcd provisioning, security, quorum, and failure behavior must be validated before multi-server use.
 
 ### P2 — Scheduler tick and world host are not application-wired
 
-**Where:** `app/game_runtime/`, application startup.
+**Where:** `app/game_runtime/`, application startup, `postgres_outbox_relay.py`.
 
-The Region runtime is not yet started through the FastAPI lifespan with a defined world/Region configuration. Browser-side bot coordination and world mutations are not connected to these server contracts. The outbox relay also exists as a standalone adapter and is not yet host-lifecycle integrated.
+The Region runtime is not yet started through the FastAPI lifespan with a defined world/Region configuration. Browser-side bot coordination and world mutations are not connected to these server contracts. The outbox relay exists as a standalone leased PostgreSQL adapter and is not yet host-lifecycle integrated. Exporting `ServerMultiRegionRuntime` from the package does not wire or start it.
 
-**TODO:** first define configuration and application lifecycle ownership; then wire one authoritative host. Do not connect the browser's current BotManager directly to server internals.
+**TODO:** first define configuration and application lifecycle ownership; then wire exactly one authoritative host and the outbox relay. Do not connect the browser's current BotManager directly to server internals.
 
 ## 3. What is already structurally sound
 
@@ -181,4 +181,4 @@ This order closes correctness gaps before adding more distributed infrastructure
 
 ## 6. Scope intentionally not implemented
 
-This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The repository contains the PostgreSQL authoritative commit foundation and source implementation of the restricted write boundary, including database-side remote Coordinator signature verification. The target database has not been provisioned or independently verified here; production lifecycle integration and recovery orchestration also remain incomplete.
+This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The repository contains the PostgreSQL authoritative commit foundation and source implementation of the restricted write boundary, including database-side remote Coordinator signature verification. It also contains an etcd v3 Control Plane adapter, Region ownership protocol, and Coordinator attestation primitives; these are source implementations, not evidence of a provisioned or operational multi-server deployment. The target database has not been provisioned or independently verified here; production lifecycle integration and recovery orchestration also remain incomplete.

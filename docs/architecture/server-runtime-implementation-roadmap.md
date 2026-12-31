@@ -160,7 +160,7 @@ Tasks:
 6. [x] Integrate receipt-backed deduplication with the PostgreSQL authoritative transaction: state, result, COMPLETED receipt, domain events, outbox, and current Owner/Coordinator fence are committed under one transaction and fence-row lock.
 7. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
 
-**Completion evidence:** partial. Command identity, immutable payloads, declared-resource staging, and the receipt lifecycle contract are defined. The Scheduler's current commit is process-local and provisional. The resource registry is in-memory, and no durable authoritative-state transaction exists; therefore the receipt protocol is not yet integrated and no exactly-once or crash-safe completion guarantee is claimed. An `EXECUTING` receipt found after restart is ambiguous and must be reconciled, never blindly replayed. Stage 2 remains open until domain handlers are reviewed against the capability boundary and receipt completion can share an atomic durable commit with authoritative state and Owner fencing.
+**Completion evidence:** partial. PostgreSQL atomically commits state, result, COMPLETED receipt, domain events, and outbox under the current fence; retries are receipt-deduplicated and unresolved EXECUTING receipts block readiness pending reconciliation. The in-memory ResourceRegistry remains a staging/projection boundary, not an independently durable object store. Durable status retrieval, operator reconciliation, and domain-handler review remain open. An EXECUTING receipt after restart is ambiguous and must never be blindly replayed.
 
 ### Stage 3 — Make scheduler failure boundaries explicit
 

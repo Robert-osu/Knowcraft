@@ -77,6 +77,9 @@ class OwnershipFenceRecord(GameplayBase):
     coordinator_id: Mapped[str | None] = mapped_column(String(120))
     coordinator_epoch: Mapped[int | None] = mapped_column(BigInteger)
     coordinator_proof_hash: Mapped[str | None] = mapped_column(String(64))
+    # Exact consensus grant identity; nullable only for legacy/local single-server grants.
+    grant_id: Mapped[str | None] = mapped_column(String(160))
+    control_plane_revision: Mapped[int | None] = mapped_column(BigInteger)
     # NULL is retained only for legacy single-server capabilities. Consensus
     # grants always install an expiry that PostgreSQL checks on every commit.
     lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

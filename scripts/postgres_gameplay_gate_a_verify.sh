@@ -290,7 +290,15 @@ checks AS (
             AND NOT member_role.rolbypassrls
             AND NOT pg_has_role(member_role.oid,'knowcraft_gameplay_runtime','MEMBER')
             AND NOT pg_has_role(member_role.oid,'knowcraft_gameplay_fencer','MEMBER')
+            AND NOT pg_has_role(member_role.oid,
+                (SELECT relowner FROM pg_class
+                  WHERE oid=to_regclass('public.gameplay_command_reconciliations')),
+                'MEMBER')
       )
+      AND NOT pg_has_role('knowcraft_gameplay_reconciler',
+          (SELECT relowner FROM pg_class
+            WHERE oid=to_regclass('public.gameplay_command_reconciliations')),
+          'MEMBER')
       AND NOT pg_has_role('knowcraft_gameplay_runtime_login',
           'knowcraft_gameplay_reconciler','MEMBER')
       AND NOT pg_has_role('knowcraft_gameplay_fencer_login',

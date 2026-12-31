@@ -18,6 +18,22 @@ def upgrade() -> None:
         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knowcraft_gameplay_runtime') THEN
             CREATE ROLE knowcraft_gameplay_runtime NOLOGIN;
         END IF;
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knowcraft_gameplay_fencer') THEN
+            CREATE ROLE knowcraft_gameplay_fencer NOLOGIN;
+        END IF;
+        IF EXISTS (
+            SELECT 1 FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public'
+              AND c.relname IN (
+                'gameplay_ownership_fences', 'gameplay_region_states',
+                'gameplay_command_receipts', 'gameplay_domain_events', 'gameplay_outbox'
+              )
+              AND pg_get_userbyid(c.relowner) <> current_user
+        ) THEN
+            RAISE EXCEPTION
+                'run this migration as the owner of the authoritative gameplay tables';
+        END IF;
     END
     $$;
 
@@ -431,15 +447,17 @@ def upgrade() -> None:
     REVOKE ALL ON FUNCTION gameplay_outbox_ack(text,text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION gameplay_outbox_retry(text,text,integer,text) FROM PUBLIC;
 
+    GRANT USAGE ON SCHEMA public TO knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
     GRANT SELECT ON gameplay_ownership_fences, gameplay_region_states,
         gameplay_command_receipts, gameplay_domain_events, gameplay_outbox,
-        gameplay_ownership_transitions TO knowcraft_gameplay_runtime;
+        gameplay_ownership_transitions TO knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gameplay_ownership_fences,
         gameplay_region_states, gameplay_command_receipts, gameplay_domain_events,
-        gameplay_outbox, gameplay_ownership_transitions FROM PUBLIC, knowcraft_gameplay_runtime;
+        gameplay_outbox, gameplay_ownership_transitions
+        FROM PUBLIC, knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
 
-    GRANT EXECUTE ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) TO knowcraft_gameplay_runtime;
-    GRANT EXECUTE ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) TO knowcraft_gameplay_fencer;
+    GRANT EXECUTE ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) TO knowcraft_gameplay_fencer;
     GRANT EXECUTE ON FUNCTION gameplay_receipt_claim(jsonb) TO knowcraft_gameplay_runtime;
     GRANT EXECUTE ON FUNCTION gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) TO knowcraft_gameplay_runtime;
     GRANT EXECUTE ON FUNCTION gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) TO knowcraft_gameplay_runtime;
@@ -451,8 +469,8 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("""
-    REVOKE ALL ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) FROM knowcraft_gameplay_runtime;
-    REVOKE ALL ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
+    REVOKE ALL ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
     REVOKE ALL ON FUNCTION gameplay_receipt_claim(jsonb) FROM knowcraft_gameplay_runtime;
     REVOKE ALL ON FUNCTION gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) FROM knowcraft_gameplay_runtime;
     REVOKE ALL ON FUNCTION gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) FROM knowcraft_gameplay_runtime;
@@ -469,6 +487,5 @@ def downgrade() -> None:
     DROP FUNCTION IF EXISTS gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb);
     REVOKE SELECT ON gameplay_ownership_fences, gameplay_region_states,
         gameplay_command_receipts, gameplay_domain_events, gameplay_outbox,
-        gameplay_ownership_transitions FROM knowcraft_gameplay_runtime;
-    DROP ROLE IF EXISTS knowcraft_gameplay_runtime;
+        gameplay_ownership_transitions FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
     """)

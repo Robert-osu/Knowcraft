@@ -217,7 +217,7 @@ class ApplicationModuleHost:
                 self.context._deactivate()
                 self.context._unpublish(module.module_id)
         if errors and not suppress_errors:
-            raise errors[0][1]
+            raise errors[0]
 
     async def stop(self) -> None:
         if self._state == "stopped":

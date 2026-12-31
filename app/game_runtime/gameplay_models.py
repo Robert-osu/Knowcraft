@@ -65,6 +65,15 @@ class OwnershipFenceRecord(GameplayBase):
             "coordinator_proof_hash IS NULL OR length(coordinator_proof_hash) = 64",
             name="ck_gameplay_fence_coordinator_proof_hash_length",
         ),
+        CheckConstraint(
+            "control_plane_revision IS NULL OR control_plane_revision >= 1",
+            name="ck_gameplay_fence_control_plane_revision_positive",
+        ),
+        CheckConstraint(
+            "(grant_id IS NULL AND control_plane_revision IS NULL) OR "
+            "(grant_id IS NOT NULL AND control_plane_revision IS NOT NULL)",
+            name="ck_gameplay_fence_grant_metadata_complete",
+        ),
     )
 
     world_id: Mapped[str] = mapped_column(String(120), primary_key=True)

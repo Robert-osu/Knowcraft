@@ -1,15 +1,16 @@
-"""Legacy single-Scheduler host for one server world.
+"""Legacy single-Scheduler host retained for compatibility.
 
 ROLE: preserve the compatibility host that owns one Scheduler thread and activity
 policy while callers migrate to the canonical multi-Region host.
 FLOW: construct without starting -> start one Scheduler loop -> request stop and
 join -> detach activity notifications on destroy.
-LEVELS: L1 continuous server-owned simulation -> L2 legacy single-Scheduler hosting
--> L3 compatibility runtime.
-NEXT: Stage 4 — retain compatibility until imports and callers use
-ServerMultiRegionRuntime, then retire deliberately.
-TODO: do not instantiate this alongside the canonical multi-Region host for the
-same world; competing lifecycle owners would make simulation authority ambiguous.
+LEVELS: L1 = server runtime hosting architecture; L2 = legacy single-world hosting;
+L3 = ServerWorldRuntime compatibility adapter.
+STATUS: IMPLEMENTED — compatibility host remains available; canonical hosting is
+provided by ServerMultiRegionRuntime.
+NEXT: retire this adapter only after all imports and callers use the multi-Region host.
+LIMITS: never instantiate this alongside the canonical host for the same world;
+competing lifecycle owners would make simulation authority ambiguous.
 """
 
 from __future__ import annotations

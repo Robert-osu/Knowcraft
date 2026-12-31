@@ -138,6 +138,7 @@ def _build_gameplay_runtime():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Compose lifecycle-managed subsystems; keep domain wiring out of the host."""
     initialize_database()
     app.state.game_runtime = None
     module_host = ApplicationModuleHost()

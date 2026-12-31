@@ -18,6 +18,24 @@ def upgrade() -> None:
         sa.Column("ownership_transition_id", sa.String(160), nullable=True),
     )
 
+    op.execute(
+        """
+        CREATE TABLE gameplay_ownership_transitions (
+            transition_id varchar(160) PRIMARY KEY,
+            world_id varchar(120) NOT NULL,
+            ownership_unit_id varchar(160) NOT NULL,
+            previous_ownership_epoch bigint NOT NULL,
+            ownership_epoch bigint NOT NULL,
+            owner_id varchar(120) NOT NULL,
+            installed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+            CONSTRAINT ck_gameplay_transition_epoch_step
+                CHECK (ownership_epoch = previous_ownership_epoch + 1),
+            CONSTRAINT uq_gameplay_transition_region_epoch
+                UNIQUE (world_id, ownership_unit_id, ownership_epoch)
+        )
+        """
+    )
+
     # New fence rows must start at epoch 1 with a transition identity. Existing
     # rows remain nullable until their current grant is next renewed/reinstalled.
     op.execute(
@@ -34,6 +52,13 @@ def upgrade() -> None:
                     RAISE EXCEPTION
                         'initial ownership fence must install epoch 1 with transition_id';
                 END IF;
+                INSERT INTO gameplay_ownership_transitions (
+                    transition_id, world_id, ownership_unit_id,
+                    previous_ownership_epoch, ownership_epoch, owner_id
+                ) VALUES (
+                    NEW.ownership_transition_id, NEW.world_id, NEW.ownership_unit_id,
+                    0, NEW.ownership_epoch, NEW.owner_id
+                );
                 RETURN NEW;
             END IF;
 
@@ -52,6 +77,16 @@ def upgrade() -> None:
                     RAISE EXCEPTION
                         'ownership transition identity is immutable within an epoch';
                 END IF;
+                IF OLD.ownership_transition_id IS NULL
+                   AND NEW.ownership_transition_id IS NOT NULL THEN
+                    INSERT INTO gameplay_ownership_transitions (
+                        transition_id, world_id, ownership_unit_id,
+                        previous_ownership_epoch, ownership_epoch, owner_id
+                    ) VALUES (
+                        NEW.ownership_transition_id, NEW.world_id, NEW.ownership_unit_id,
+                        NEW.ownership_epoch - 1, NEW.ownership_epoch, NEW.owner_id
+                    );
+                END IF;
                 RETURN NEW;
             END IF;
 
@@ -65,6 +100,13 @@ def upgrade() -> None:
                 RAISE EXCEPTION
                     'Owner handoff requires a new non-empty transition_id';
             END IF;
+            INSERT INTO gameplay_ownership_transitions (
+                transition_id, world_id, ownership_unit_id,
+                previous_ownership_epoch, ownership_epoch, owner_id
+            ) VALUES (
+                NEW.ownership_transition_id, NEW.world_id, NEW.ownership_unit_id,
+                OLD.ownership_epoch, NEW.ownership_epoch, NEW.owner_id
+            );
             RETURN NEW;
         END;
         $$;
@@ -85,4 +127,5 @@ def downgrade() -> None:
         "ON gameplay_ownership_fences"
     )
     op.execute("DROP FUNCTION IF EXISTS gameplay_enforce_owner_transition()")
+    op.execute("DROP TABLE IF EXISTS gameplay_ownership_transitions")
     op.drop_column("gameplay_ownership_fences", "ownership_transition_id")

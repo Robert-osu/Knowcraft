@@ -1,12 +1,19 @@
 """Transactional Inbox boundary for idempotent PostgreSQL event consumers.
 
-ROLE: make consumer-side database effects atomic with event_id deduplication.
+ROLE: make consumer-side PostgreSQL writes atomic with event_id deduplication.
 FLOW: insert (consumer_id, event_id) -> lock/validate existing identity -> run a
-database-only handler -> mark processed in the same transaction.
+database-only handler -> mark processed in the same transaction; publisher bridge
+adapts the local Outbox relay to this consumer boundary.
+LEVELS: L1 = durable event delivery architecture; L2 = consumer idempotency/Inbox;
+L3 = PostgresInboxConsumer and PostgresInboxPublisher.
+STATUS: IMPLEMENTED — transactional Inbox deduplication and local publisher bridge
+exist in source; consumer credential provisioning and application wiring remain open.
+NEXT: provision the restricted consumer identity, wire the publisher from application
+lifespan, and define retention/dead-letter operations.
 LIMITS: this does not make arbitrary network/file effects exactly-once. Handlers may
-write only to the active PostgreSQL transaction under the consumer-only identity; further external effects must be
-written to that consumer's own outbox. The gameplay Owner/runtime credentials are
-not used by this consumer boundary.
+write only to the active PostgreSQL transaction under the consumer-only identity;
+further external effects must use that consumer's own outbox. Gameplay Owner/runtime
+credentials are not used by this consumer boundary.
 """
 from __future__ import annotations
 

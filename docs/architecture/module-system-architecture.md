@@ -35,7 +35,7 @@ A module declares:
 - `start(context)`: acquire resources and publish capabilities;
 - `stop(context)`: release owned resources.
 
-Capabilities are interfaces/services, not arbitrary access to another module's private objects. A module must not publish undeclared capabilities. Duplicate providers, missing requirements, self-dependencies, and dependency cycles fail before module startup.
+Capabilities are interfaces/services, not arbitrary access to another module's private objects. A module must not publish undeclared capabilities and must publish every declared capability before startup completes. Duplicate providers, missing requirements, self-dependencies, and dependency cycles fail before module startup.
 
 ## 3. Dependency and lifecycle rules
 

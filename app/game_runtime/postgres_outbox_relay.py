@@ -9,11 +9,12 @@ LEVELS: L1 = durable event delivery architecture; L2 = outbox dispatch and retry
 L3 = PostgresOutboxRelay, OutboxEvent, and publisher protocol.
 STATUS: IMPLEMENTED — leased at-least-once relay, retry, ordering, and lease-token
 acknowledgement are implemented as a standalone component.
-NEXT: integrate relay startup, shutdown, health, and backpressure into the application
-host lifecycle and connect a production publisher.
+NEXT: connect a production publisher and monitor durable consumer lag.
+LIFECYCLE: OutboxRelayWorker owns a bounded polling thread; the host starts it after
+Region threads and stops it after Regions have drained.
 LIMITS: delivery is at-least-once. Consumers must deduplicate by event_id because a
-worker may crash after publish but before acknowledgement. This relay is not yet
-owned by the Region host lifecycle.
+worker may crash after publish but before acknowledgement. The host lifecycle owns
+the worker, but a concrete production publisher and remote consumer deployment remain open.
 """
 from __future__ import annotations
 
@@ -179,3 +180,98 @@ class PostgresOutboxRelay:
             failed=failed,
             lease_lost=lease_lost,
         )
+
+
+class OutboxRelayWorker:
+    """Single-host lifecycle owner for bounded, retrying relay dispatch."""
+
+    def __init__(
+        self,
+        relay: PostgresOutboxRelay,
+        *,
+        batch_size: int = 100,
+        poll_interval_seconds: float = 0.5,
+        error_backoff_seconds: float = 1.0,
+    ) -> None:
+        from threading import Event, Lock, Thread
+
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
+            raise ValueError("batch_size must be a positive integer")
+        for name, value in (
+            ("poll_interval_seconds", poll_interval_seconds),
+            ("error_backoff_seconds", error_backoff_seconds),
+        ):
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                raise ValueError(f"{name} must be positive")
+        self._relay = relay
+        self._batch_size = batch_size
+        self._poll_interval_seconds = float(poll_interval_seconds)
+        self._error_backoff_seconds = float(error_backoff_seconds)
+        self._stop = Event()
+        self._lock = Lock()
+        self._thread: Thread | None = None
+        self._started = False
+        self._last_result: OutboxDispatchResult | None = None
+        self._last_error: str | None = None
+        self._dispatch_errors = 0
+        self._totals = {"claimed": 0, "published": 0, "failed": 0, "lease_lost": 0}
+
+    def start(self) -> None:
+        from threading import Thread
+
+        with self._lock:
+            if self._started:
+                raise RuntimeError("Outbox relay worker can only be started once")
+            self._started = True
+            self._thread = Thread(
+                target=self._run, name="gameplay-outbox-relay", daemon=False
+            )
+            self._thread.start()
+
+    def _run(self) -> None:
+        while not self._stop.is_set():
+            try:
+                result = self._relay.dispatch_once(batch_size=self._batch_size)
+                with self._lock:
+                    self._last_result = result
+                    self._last_error = None
+                    for key in self._totals:
+                        self._totals[key] += getattr(result, key)
+                if result.claimed == 0:
+                    self._stop.wait(self._poll_interval_seconds)
+            except Exception as exc:
+                with self._lock:
+                    self._dispatch_errors += 1
+                    self._last_error = f"{type(exc).__name__}: {exc}"[:2000]
+                self._stop.wait(self._error_backoff_seconds)
+
+    def stop(self) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None and thread.ident is not None:
+            from threading import current_thread
+            if thread is current_thread():
+                raise RuntimeError("cannot stop Outbox relay worker from its own thread")
+            thread.join()
+
+    def diagnostics(self) -> dict:
+        with self._lock:
+            return {
+                "enabled": True,
+                "started": self._started,
+                "running": self._thread is not None and self._thread.is_alive(),
+                "stopping": self._stop.is_set(),
+                "batch_size": self._batch_size,
+                "poll_interval_seconds": self._poll_interval_seconds,
+                "dispatch_errors": self._dispatch_errors,
+                "last_error": self._last_error,
+                "last_result": (
+                    None if self._last_result is None else {
+                        "claimed": self._last_result.claimed,
+                        "published": self._last_result.published,
+                        "failed": self._last_result.failed,
+                        "lease_lost": self._last_result.lease_lost,
+                    }
+                ),
+                "totals": dict(self._totals),
+            }

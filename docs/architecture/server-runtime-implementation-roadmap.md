@@ -19,7 +19,7 @@ Implemented in source:
 This is the first integration slice, not a completed decomposition of the application. API routers, world creation, gameplay domains, assistant/semantic services, and client systems have not yet migrated.
 
 Next:
-1. Add contract tests for duplicate providers, missing capabilities, dependency cycles, startup rollback, and reverse shutdown.
+1. Run `tests/test_module_system.py` when verification is authorized; the contract cases are now present but unexecuted.
 2. Migrate the next subsystem only after identifying its owned state, public operations, and complete lifecycle.
 3. Add optional-module policy and configuration validation when a real module needs it; do not add speculative plugin machinery.
 4. Keep durable cross-module effects on the existing Outbox/Inbox path and preserve PostgreSQL fencing/authority boundaries.

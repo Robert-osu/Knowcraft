@@ -66,7 +66,7 @@ class PostgresAggregateJournalReader:
                 )
                 .order_by(
                     DomainEventRecordModel.aggregate_version,
-                    DomainEventRecordModel.event_id,
+                    DomainEventRecordModel.event_index,
                 )
                 .limit(limit)
             ).all()

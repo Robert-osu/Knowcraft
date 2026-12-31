@@ -195,6 +195,15 @@ class ApplicationModuleHost:
                 self._started.append(module)
                 try:
                     await module.start(self.context)
+                    missing = [
+                        capability for capability in module.provides
+                        if capability not in self.context._services
+                    ]
+                    if missing:
+                        raise RuntimeError(
+                            f"module {module.module_id!r} did not publish declared "
+                            f"capabilities: {', '.join(missing)}"
+                        )
                 finally:
                     self.context._deactivate()
             self._state = "running"

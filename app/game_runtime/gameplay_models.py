@@ -71,7 +71,8 @@ class OwnershipFenceRecord(GameplayBase):
         ),
         CheckConstraint(
             "(grant_id IS NULL AND control_plane_revision IS NULL) OR "
-            "(grant_id IS NOT NULL AND control_plane_revision IS NOT NULL)",
+            "(grant_id IS NOT NULL AND control_plane_revision IS NOT NULL "
+            "AND lease_expires_at IS NOT NULL)",
             name="ck_gameplay_fence_grant_metadata_complete",
         ),
     )

@@ -100,6 +100,12 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'UPDATE')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'DELETE')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_fences', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_region_states', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_command_receipts', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_outbox', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRIGGER')
                     )
                 """,
                 (role_name, role_name),

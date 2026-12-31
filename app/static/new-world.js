@@ -1,3 +1,13 @@
+/**
+ * ROLE: compose the existing browser game presentation, input, local actors, and render loop.
+ * FLOW: load client systems -> WorldBootstrap builds local tile/render state -> frame loop presents it.
+ * LEVELS: L1 = client presentation boundary; L2 = game entry/bootstrap; L3 = this browser entry point.
+ * STATUS: PARTIAL — this is a client-local world reconstruction, not a persistent World creation path.
+ * NEXT: select a stable server World ID, consume its manifest/snapshots, and route mutations as commands.
+ * LIMITS: WORLD_SESSION_ID is a transient client session identifier. It is not world_id; localStorage
+ * here stores presentation preferences, not authoritative world state. Never treat this module as
+ * the authority for world identity, initial domain state, resource generation, or gameplay outcomes.
+ */
 (() => {
   "use strict";
 

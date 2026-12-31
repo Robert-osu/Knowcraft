@@ -455,13 +455,13 @@ class PostgresAuthoritativeCommitter:
                     OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
                     OwnershipFenceRecord.owner_id == capability.owner_id,
                     OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
-                    func.encode(func.digest(capability.proof, "sha256"), "hex")
+                    func.encode(func.digest(func.convert_to(capability.proof, "UTF8"), "sha256"), "hex")
                     == OwnershipFenceRecord.owner_proof_hash,
                     OwnershipFenceRecord.coordinator_id
                     == coordinator_capability.coordinator_id,
                     OwnershipFenceRecord.coordinator_epoch
                     == coordinator_capability.coordinator_epoch,
-                    func.encode(func.digest(coordinator_capability.proof, "sha256"), "hex")
+                    func.encode(func.digest(func.convert_to(coordinator_capability.proof, "UTF8"), "sha256"), "hex")
                     == OwnershipFenceRecord.coordinator_proof_hash,
                     OwnershipFenceRecord.grant_id == coordinator_capability.grant_id,
                     OwnershipFenceRecord.control_plane_revision
@@ -554,13 +554,13 @@ class PostgresAuthoritativeCommitter:
                     OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
                     OwnershipFenceRecord.owner_id == capability.owner_id,
                     OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
-                    func.encode(func.digest(capability.proof, "sha256"), "hex")
+                    func.encode(func.digest(func.convert_to(capability.proof, "UTF8"), "sha256"), "hex")
                     == OwnershipFenceRecord.owner_proof_hash,
                     OwnershipFenceRecord.coordinator_id
                     == coordinator_capability.coordinator_id,
                     OwnershipFenceRecord.coordinator_epoch
                     == coordinator_capability.coordinator_epoch,
-                    func.encode(func.digest(coordinator_capability.proof, "sha256"), "hex")
+                    func.encode(func.digest(func.convert_to(coordinator_capability.proof, "UTF8"), "sha256"), "hex")
                     == OwnershipFenceRecord.coordinator_proof_hash,
                     OwnershipFenceRecord.grant_id == coordinator_capability.grant_id,
                     OwnershipFenceRecord.control_plane_revision

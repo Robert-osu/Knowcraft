@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from threading import Event, Lock, Thread, current_thread
 from typing import Any, Callable, Iterable, Mapping
 from .contracts import CommandEnvelope
+from .gameplay_persistence import CommandStatusSnapshot
 from .control_plane import (
     ChunkCoordinate, ControlPlaneRepository, RegionDefinition, WorldControlPlane,
 )
@@ -224,6 +225,24 @@ class ServerMultiRegionRuntime:
                 command, source_id=source_id,
                 _admission_token=entry.admission_token,
             )
+
+    def get_command_status(
+        self, region_id: str, *, source_id: str, command_id: str,
+    ) -> CommandStatusSnapshot | None:
+        """Read a Region-scoped durable receipt through the trusted host boundary.
+
+        Authentication/authorization of source_id belongs to the caller (future
+        Network Gateway); this method deliberately does not treat it as proof.
+        Status reads remain available while a Region is stopped or recovering.
+        """
+        with self._lock:
+            entry = self._regions.get(region_id)
+            if entry is None or self._destroyed:
+                return None
+            scheduler = entry.scheduler
+        return scheduler.get_command_status(
+            source_id=source_id, command_id=command_id,
+        )
 
     def submit_command_at(
         self, coordinate: ChunkCoordinate, command: CommandEnvelope, *,

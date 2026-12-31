@@ -21,10 +21,6 @@ ASSIGNMENT_COMPLETED_EVENT = "headquarters.assignment.completed.v1"
 ASSIGNMENT_FAILED_EVENT = "headquarters.assignment.failed.v1"
 
 
-class AssignmentReportConflict(RuntimeError):
-    """A second, distinct terminal report attempted to close one assignment."""
-
-
 def _required_text(payload: Mapping[str, Any], name: str, *, maximum: int) -> str:
     value = payload.get(name)
     if not isinstance(value, str) or not value.strip() or len(value) > maximum:
@@ -105,9 +101,30 @@ def _handle_assignment_report(session: Session, event: OutboxEvent) -> None:
             """),
             {"world_id": event.world_id, "assignment_id": assignment_id},
         ).scalar_one_or_none()
-        raise AssignmentReportConflict(
-            f"assignment {assignment_id!r} already has terminal report "
-            f"from event {existing_event_id!r}"
+        if existing_event_id is None:
+            raise RuntimeError(
+                "assignment report conflict row disappeared during locked lookup"
+            )
+        session.execute(
+            text("""
+                INSERT INTO public.gameplay_headquarters_assignment_report_conflicts (
+                    world_id, ownership_unit_id, assignment_id, existing_event_id,
+                    conflict_event_id, conflict_event_type, reason, occurred_at
+                ) VALUES (
+                    :world_id, :ownership_unit_id, :assignment_id, :existing_event_id,
+                    :conflict_event_id, :conflict_event_type, :reason, :occurred_at
+                )
+            """),
+            {
+                "world_id": event.world_id,
+                "ownership_unit_id": event.ownership_unit_id,
+                "assignment_id": assignment_id,
+                "existing_event_id": existing_event_id,
+                "conflict_event_id": event.event_id,
+                "conflict_event_type": event.event_type,
+                "reason": "assignment_already_has_terminal_report",
+                "occurred_at": event.occurred_at,
+            },
         )
 
 

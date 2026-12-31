@@ -14,7 +14,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 import hashlib
 import json
-from typing import Any
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -62,8 +61,8 @@ class PostgresInboxConsumer:
     """Deduplicate and apply one event in a single consumer-database transaction.
 
     The handler receives the active SQLAlchemy Session and must perform only
-    transactional writes in that same database. Do not call remote services,
-    publish directly, or launch detached work from the handler.
+    transactional writes in that same database. It must not commit/rollback the
+    Session itself, call remote services, publish directly, or launch detached work.
     """
 
     def __init__(

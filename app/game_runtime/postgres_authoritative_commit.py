@@ -360,19 +360,19 @@ class PostgresAuthoritativeCommitter:
             requested_revision = coordinator_capability.control_plane_revision
             if requested_grant_id is not None:
                 if (
-                    fence.grant_id is not None
-                    and coordinator_capability.coordinator_epoch == previous_coordinator_epoch
-                    and (
-                        fence.grant_id != requested_grant_id
-                        or (
-                            fence.control_plane_revision is not None
-                            and requested_revision < fence.control_plane_revision
-                        )
-                    )
+                    fence.control_plane_revision is not None
+                    and requested_revision < fence.control_plane_revision
                 ):
                     raise OwnershipFenceRejected(
-                        "Control Plane grant identity cannot change or move backwards "
-                        "within one Coordinator epoch"
+                        "Control Plane revision cannot move backwards"
+                    )
+                if (
+                    fence.grant_id is not None
+                    and coordinator_capability.coordinator_epoch == previous_coordinator_epoch
+                    and fence.grant_id != requested_grant_id
+                ):
+                    raise OwnershipFenceRejected(
+                        "Control Plane grant identity cannot change within one Coordinator epoch"
                     )
                 fence.grant_id = requested_grant_id
                 fence.control_plane_revision = requested_revision

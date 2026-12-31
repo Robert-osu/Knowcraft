@@ -64,8 +64,9 @@ process.
 
 This permission model does not make a compromised trusted Owner or fencer process
 harmless: those components legitimately possess capabilities to commit or install
-ownership. Ed25519 Coordinator attestation verification remains in the trusted
-application layer; PostgreSQL validates the installed Coordinator proof and grant.
+ownership. Remote Ed25519 Coordinator attestations are verified by pgsodium inside
+PostgreSQL against a restricted public-key registry. The one-server self-Coordinator
+mode remains unsigned.
 
 
 ## Coordinator Ed25519 verification

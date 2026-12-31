@@ -80,6 +80,7 @@ from .postgres_event_inbox import (
     InboxIdentityConflict,
     InboxIncompleteDelivery,
     PostgresInboxConsumer,
+    PostgresInboxPublisher,
 )
 from .postgres_outbox_relay import (
     OutboxDispatchResult,
@@ -151,6 +152,7 @@ __all__ = [
     "InboxIdentityConflict",
     "InboxIncompleteDelivery",
     "PostgresInboxConsumer",
+    "PostgresInboxPublisher",
     "AuthoritativeCommitResult",
     "AuthoritativeEvent",
     "CommandReceiptConflict",

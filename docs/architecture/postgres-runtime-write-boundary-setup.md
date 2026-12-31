@@ -118,7 +118,9 @@ write privileges. The consumer role can insert/read Inbox rows and update only
 `status` and `processed_at`; it cannot modify event identity/digest fields. It can also SELECT/INSERT the append-only `gameplay_headquarters_assignment_reports` projection, but cannot update/delete/truncate it or own it. Runtime, fencer, and operator roles have no access to that projection.
 Runtime/fencer/reconciler roles, runtime/fencer logins, and PUBLIC have no Inbox access. The consumer role/login also has no access to authoritative gameplay tables, Coordinator signing keys, or operator reconciliation records.
 
-The first registered domain consumer handles `headquarters.assignment.completed.v1` and `headquarters.assignment.failed.v1`. It writes one terminal bot-assignment report per `(world_id, assignment_id)`; a second distinct terminal event for the same assignment is rejected. This table is a report projection, not the authoritative assignment registry.\n\nA consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
+The first registered domain consumer handles `headquarters.assignment.completed.v1` and `headquarters.assignment.failed.v1`. It writes one terminal bot-assignment report per `(world_id, assignment_id)`; a second distinct terminal event for the same assignment is rejected. This table is a report projection, not the authoritative assignment registry.
+
+A consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
 further external effect it writes a consumer-owned outbox record. Direct network,
 filesystem, broker, or detached work from the handler is not idempotent and is
 forbidden. This provides exactly-once database application per

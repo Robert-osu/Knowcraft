@@ -33,7 +33,7 @@ from .coordinator_capability import (
     CoordinatorAttestationRejected,
     verify_coordinator_attestation,
 )
-from .gameplay_database import gameplay_session
+from .gameplay_database import gameplay_fencer_session, gameplay_session
 from .gameplay_models import CommandReceiptRecord, RegionStateRecord
 from .postgres_gameplay_persistence import _plain_json
 
@@ -284,7 +284,7 @@ class PostgresAuthoritativeCommitter:
         )
         proof_hash = _proof_digest(capability.proof)
 
-        with gameplay_session() as session:
+        with gameplay_fencer_session() as session:
             row = session.execute(
                 text("""
                     SELECT gameplay_install_fence(
@@ -336,7 +336,7 @@ class PostgresAuthoritativeCommitter:
         self._validate_coordinator_attestation(
             world_id, ownership_unit_id, capability, coordinator_capability
         )
-        with gameplay_session() as session:
+        with gameplay_fencer_session() as session:
             return bool(session.execute(
                 text("""
                     SELECT gameplay_revoke_fence(

@@ -9,7 +9,8 @@ LEVELS: L1 = durable event delivery architecture; L2 = outbox dispatch and retry
 L3 = PostgresOutboxRelay, OutboxEvent, and publisher protocol.
 STATUS: IMPLEMENTED — leased at-least-once relay, retry, ordering, and lease-token
 acknowledgement are implemented as a standalone component.
-NEXT: wire a local PostgresInboxPublisher or production transport and monitor durable consumer lag.
+NEXT: inject the configured domain publisher from application lifespan, provision the
+restricted consumer login, and expose durable consumer lag/health. Remote transport remains deferred.
 LIFECYCLE: OutboxRelayWorker owns a bounded polling thread; the host starts it after
 Region threads and stops it after Regions have drained.
 LIMITS: delivery is at-least-once. Consumers must deduplicate by event_id because a

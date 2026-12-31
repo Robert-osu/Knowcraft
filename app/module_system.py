@@ -38,19 +38,24 @@ class ModuleContext:
     _services: dict[str, Any] = field(default_factory=dict)
     _active_module: str | None = None
     _active_capabilities: frozenset[str] = frozenset()
+    _publishing_enabled: bool = False
 
-    def _activate(self, module_id: str, capabilities: Iterable[str]) -> None:
+    def _activate(
+        self, module_id: str, capabilities: Iterable[str], *, allow_publish: bool = True
+    ) -> None:
         self._active_module = module_id
         self._active_capabilities = frozenset(capabilities)
+        self._publishing_enabled = allow_publish
 
     def _deactivate(self) -> None:
         self._active_module = None
         self._active_capabilities = frozenset()
+        self._publishing_enabled = False
 
     def publish(self, capability: str, service: Any) -> None:
         """Publish a service owned by the module whose lifecycle is currently running."""
-        if self._active_module is None:
-            raise RuntimeError("capabilities can only be published during module lifecycle")
+        if self._active_module is None or not self._publishing_enabled:
+            raise RuntimeError("capabilities can only be published during module startup")
         if capability not in self._active_capabilities:
             raise RuntimeError(
                 f"module {self._active_module!r} did not declare {capability!r}"
@@ -200,14 +205,14 @@ class ApplicationModuleHost:
             raise
 
     async def _stop_started(self, *, suppress_errors: bool) -> None:
-        errors: list[tuple[str, BaseException]] = []
+        errors: list[BaseException] = []
         while self._started:
             module = self._started.pop()
-            self.context._activate(module.module_id, module.provides)
+            self.context._activate(module.module_id, module.provides, allow_publish=False)
             try:
                 await module.stop(self.context)
             except BaseException as error:
-                errors.append((module.module_id, error))
+                errors.append(error)
             finally:
                 self.context._deactivate()
                 self.context._unpublish(module.module_id)

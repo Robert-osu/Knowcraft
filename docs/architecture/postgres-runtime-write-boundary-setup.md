@@ -58,8 +58,7 @@ Coordinator signatures are verified by the ready-made `pgsodium` extension
 keeps the cryptographic primitive out of application code while preserving the
 existing Python canonical-payload format.
 
-Install a `pgsodium` package built for the exact PostgreSQL major version and
-ensure its libsodium dependency is available. As a DBA, install the extension in
+Install a `pgsodium` package built for the exact PostgreSQL major version (pgsodium 3.x requires PostgreSQL 14+) and ensure its libsodium dependency is available. As a DBA, install the extension in
 the gameplay database before running migration 0011:
 
 ```sql

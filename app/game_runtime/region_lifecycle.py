@@ -5,10 +5,11 @@ FLOW: lifecycle coordinator snapshots one Region generation -> validates expecte
 state, generation, Owner epoch, and Coordinator epoch -> applies a guarded transition.
 LEVELS: L1 = Region lifecycle and single-writer authority; L2 = runtime lifecycle
 coordination; L3 = lifecycle states, transition table, snapshots, and controller API.
-STATUS: PLANNED — state vocabulary and transition specification exist; no enforcing
-controller implementation is wired into Region hosting.
-NEXT: implement and integrate an atomic lifecycle controller with readiness, command
-admission, drain, checkpoint, failure supervision, and ownership fencing.
+STATUS: PARTIAL — lifecycle states, transition table, snapshots, and controller Protocol
+exist; Region host implements a separate first-tick readiness/admission gate, but the
+lifecycle controller is not wired into Region hosting.
+NEXT: implement and integrate an atomic lifecycle controller with generation-aware
+readiness, recovery, command admission, drain, checkpoint, failure supervision, and fencing.
 LIMITS: the transition table and Protocol do not perform recovery, checkpointing,
 admission control, or fencing. Worker/task reassignment must not implicitly change
 Region lifecycle or ownership.

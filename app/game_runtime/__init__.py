@@ -1,13 +1,15 @@
 """Public API for the Knowcraft server runtime package.
 
 ROLE: expose runtime building blocks without starting a world or Region.
-FLOW: application lifespan owns the canonical multi-Region host -> host owns Region
-Schedulers -> Schedulers execute systems and commands through explicit persistence,
-ownership, and recovery boundaries.
+FLOW: intended application path: FastAPI lifespan owns the canonical multi-Region
+host -> host owns Region Schedulers -> Schedulers execute systems and commands
+through explicit persistence, ownership, and recovery boundaries. Application
+lifespan wiring is not implemented by this package export module.
 LEVELS: L1 = server/Region/Owner/Coordinator/Worker architecture; L2 = runtime
 subsystems (hosting, scheduling, ownership, persistence, recovery); L3 = concrete
 Python modules, classes, adapters, and protocols.
-STATUS: IMPLEMENTED — public exports are defined and package import is side-effect free.
+STATUS: IMPLEMENTED — public exports are defined and package import is side-effect
+free; runtime startup and lifespan integration remain open.
 NEXT: keep exports aligned with the canonical host; retire the legacy single-Scheduler
 host only after all compatibility callers have migrated.
 LIMITS: exported interfaces do not imply that every distributed workflow is complete.

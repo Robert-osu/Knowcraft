@@ -1,9 +1,17 @@
-"""etcd v3 (Raft-backed) implementation of the Region ownership Control Plane.
+"""etcd v3 adapter for the Raft-backed Region ownership Control Plane.
 
-The etcd HTTP/JSON gateway is used directly so the runtime has no extra client
-dependency. All ownership mutations use linearizable etcd transactions. Region
-leases are attached to grant keys; persistent epoch counters survive lease expiry.
-This module is an adapter, not a Raft implementation: deploy a real etcd cluster.
+ROLE: provide linearizable distributed ownership grants, leases, and monotonic epochs.
+FLOW: use etcd transactions to acquire/renew/release Region grants -> attach lease to
+grant keys -> retain persistent epoch counters across lease expiry -> return grants
+to the Region ownership protocol.
+LEVELS: L1 = distributed Coordinator/Owner authority architecture; L2 = consensus
+Control Plane adapter; L3 = EtcdV3ControlPlaneClient and its protocol errors.
+STATUS: IMPLEMENTED — etcd v3 transaction and lease adapter is present.
+NEXT: complete authenticated Coordinator capability exchange and production key/
+cluster configuration before enabling remote ownership.
+LIMITS: this is an adapter, not a Raft implementation; deploy a real etcd cluster.
+A valid etcd grant alone does not authorize gameplay writes: PostgreSQL independently
+enforces the installed fence and lease expiry at commit time.
 """
 from __future__ import annotations
 

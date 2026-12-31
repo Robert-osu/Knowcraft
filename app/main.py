@@ -1,4 +1,3 @@
-import asyncio
 from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timedelta, timezone
 import math
@@ -162,8 +161,9 @@ async def lifespan(app: FastAPI):
                 "Application module host failed to stop cleanly: %s",
                 module_host.diagnostics(),
             )
-        app.state.game_runtime = None
-        app.state.module_host = None
+        finally:
+            app.state.game_runtime = None
+            app.state.module_host = None
 
 app = FastAPI(
     title="DevRoadmap API",

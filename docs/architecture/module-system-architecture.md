@@ -95,6 +95,6 @@ Not yet migrated:
 
 ## 7. Verification and limitations
 
-Static source integration only. No unit tests, application startup, worker lifecycle, PostgreSQL, etcd, migration, or deployment checks were run.
+Static source integration only. `tests/test_module_system.py` now covers capability ordering, duplicate/missing providers, dependency cycles, startup rollback, reverse shutdown, undeclared publication, and host restart policy. The tests were added but not executed. No application startup, worker lifecycle, PostgreSQL, etcd, migration, or deployment checks were run.
 
 The first implementation intentionally wraps existing workers rather than refactoring their internals. The module graph currently has two independent modules and demonstrates lifecycle ownership, not the final domain decomposition.

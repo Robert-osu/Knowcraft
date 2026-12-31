@@ -106,11 +106,6 @@ applying migration 0013; the migration verifies that the login is the sole membe
 ```sql
 CREATE ROLE knowcraft_gameplay_event_consumer NOLOGIN
     NOSUPERUSER NOCREATEROLE NOBYPASSRLS;
-```
-
-After migration 0013, create one dedicated login and grant only that component role:
-
-```sql
 CREATE ROLE knowcraft_gameplay_event_consumer_login LOGIN PASSWORD '...';
 GRANT knowcraft_gameplay_event_consumer
     TO knowcraft_gameplay_event_consumer_login;

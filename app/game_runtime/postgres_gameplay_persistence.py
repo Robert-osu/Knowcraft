@@ -240,8 +240,6 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
             "result": None if receipt.result is None else _plain_json(receipt.result),
             "error_code": receipt.error_code,
         }
-        if target_status in (CommandStatus.REJECTED, CommandStatus.FAILED):
-            values["completed_at"] = datetime.now(timezone.utc)
         with gameplay_session() as session:
             return bool(session.execute(
                 text("""

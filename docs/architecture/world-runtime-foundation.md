@@ -1,75 +1,125 @@
 # Knowcraft World Runtime Foundation
 
-## Target boundary
+Status: **Architecture baseline with partial server implementation**  
+Scope: the authoritative model of the persistent shared world and the boundary between server simulation, PostgreSQL durability, and client presentation.
 
-- **Server runtime is authoritative** for world state, actors, bots, tasks, resources, base coordination and terminal communication.
-- **Client runtime is presentation and command input**: rendering, animation, camera, UI and transport of user commands.
-- **Shared contracts** define protocol envelopes and validation only. They do not grant the client authority to calculate or commit game outcomes.
-- A runtime instance belongs to one world. Client visibility/activity must never determine whether the server simulates that world.
+This document describes the current foundation and the target domain model. The implementation map and ordered work are maintained in [the Server Runtime roadmap](server-runtime-implementation-roadmap.md). A design statement is not evidence that its behavior is deployed or runtime-verified.
 
-## Authoritative mutation rule
+## 1. Authority boundary
 
-Only the server simulation scheduler may commit changes to authoritative world state. A single simulation thread executes the registered systems in a defined order. Systems may mutate world state only during their scheduled update (or an explicitly scheduled command-processing phase); the scheduler owns the ordering, not the domain rules.
+- **Server runtime** is the intended authority for world state, actors, bots, tasks, resources, buildings, base coordination, and terminal communication.
+- **Client runtime** handles rendering, animation, camera, UI, input, and transport of intent-bearing commands. It may interpolate presentation but may not decide authoritative outcomes.
+- **PostgreSQL** is the selected transactional gameplay database. Authoritative commits atomically persist Region state, command outcome/receipt, domain events, and outbox while checking the installed Owner fencing epoch.
+- **Control Plane** assigns Region placement and Owner/Coordinator authority. Control Plane authority and PostgreSQL commit authority are separate; a lease alone never authorizes a gameplay write.
+- **Shared contracts** validate command/event envelopes. They do not grant a client permission to mutate the world.
 
-- Network handlers, UI, client runtime, and external timers must not mutate world state. They submit intent-bearing commands to server ingress; the simulation validates and applies them on its own thread.
-- Players, Комплекс, Штаб and bots use the same authoritative execution boundary. A command is a request, not permission to change state. Штаб receives bot reports through the physical Терминал; this rule does not grant direct remote access to bots or world state.
-- Event handlers may request work or process it inside the scheduler's defined phase; publishing an event does not itself commit a world change. Events and commands are distinct.
-- Client snapshots and events are read-only projections. Client animation and interpolation must never be used as authoritative simulation state.
-- External threads must not call world mutation APIs directly. A thread-safe ingress queue and an explicit command-processing phase are required before network integration; neither is implemented by this scaffold.
-- No legacy update path may run alongside the scheduler for the same authoritative system. Migrate one system at a time and disable its previous writer.
+Client visibility, tab activity, or player disconnection must never determine whether the persistent server world advances.
 
-This is an architectural invariant, not a claim that the existing game already enforces it. The current scaffold has no authoritative world-state store or command ingress; enforce the boundary when those are introduced.
+## 2. Authoritative mutation path
 
-## Activity modes
+The intended path for a world-changing action is:
 
-Client: `ACTIVE`, `BACKGROUND`, `SUSPENDED`. Client background mode suppresses rendering; it does not control server activity.
+`client or internal producer -> trusted ingress -> Region Scheduler -> domain validation and transition -> PostgreSQL authoritative commit -> durable event/outbox -> consumer projections -> client replication`
 
-Server: `ACTIVE`, `LOW_ACTIVITY`, `SUSPENDED`. Server mode is a world policy, never inferred from browser visibility or player disconnection.
+Rules:
 
-## Current scaffold status
+- Commands express requests; events report completed facts.
+- The Scheduler owns execution order and the authoritative command/system boundary.
+- Domain handlers validate current state and stage declared resource changes and events.
+- In PostgreSQL-authoritative mode, a successful transition is committed through the fenced PostgreSQL boundary. State, result, terminal receipt, events, and outbox share one transaction.
+- External effects do not run inside the authoritative transaction. They are delivered after commit through Outbox consumers and must be idempotent.
+- A client snapshot or animation is a read-only projection, never a source of truth.
+- A legacy writer must be disabled before the corresponding responsibility is enabled in the new server path. Two authoritative writers must never run for the same state.
 
-The runtime provides protocol constants, client activity/render management and a server simulation scheduler. It is not connected to existing gameplay and has no registered game systems. The host must explicitly start the server scheduler; construction does not start a worker.
+This is the target boundary. The current repository contains substantial parts of the command, scheduling, commit, and delivery infrastructure, but it does not yet contain production domain command handlers or a complete client/server gameplay integration.
 
-## Server scheduler
+## 3. World model
 
-- One world, one scheduler. The host owns a single simulation thread and calls `run(stop_event)` or drives `step()` itself, never both concurrently.
-- Register systems with `register(id, update, hz=..., order=...)`. Lower order runs first; equal orders retain registration order. Each system receives elapsed time since its own previous update. Missed intervals are skipped rather than replayed in an unbounded loop.
-- `publish(topic, payload)` queues an event. `subscribe(topic, handler)` registers a handler. At the beginning of each tick, the queued batch is delivered in FIFO order; events produced during delivery or system updates wait for the next tick. Handlers run before systems, on the simulation thread.
-- `submit_command(envelope, source_id=...)` is the thread-safe external ingress. `source_id` must be assigned by trusted server code, not copied from an untrusted client field. The envelope's `actor_id` is descriptive data and is not authentication.
-- Commands are separated into per-source FIFO queues. Each player and each trusted internal producer (for example, Комплекс, Штаб or a bot service) receives its own source queue. Do not collapse all internal producers into one shared source if they must receive independent service.
-- The command scheduler uses Deficit Round Robin (DRR), based on Shreedhar and Varghese (1995): each active source receives a quantum; the estimated cost of each command is deducted from that source's deficit; unused deficit carries over while its queue remains active. Sources are visited in round-robin order. A source whose next command costs more than its current deficit waits for a later visit, rather than blocking other sources.
-- Command cost is a positive integer supplied by a server-registered cost estimator for each command type. It must represent a bounded, normalized estimate of work, not a client-provided value or an arbitrary payload field. The scheduler rejects invalid estimates and commands whose estimated cost exceeds `max_command_cost`.
-- The scheduler applies per-source and global queue limits, a per-tick command-count limit, a per-tick estimated-cost limit, and a soft wall-clock processing budget. A command handler is indivisible: the wall-clock budget is checked between commands, so a single slow handler can still overrun it. Handlers must remain bounded and avoid blocking I/O.
-- Equal quantum means equal service in normalized estimated-work units, not equal command counts and not guaranteed equal wall-clock CPU time. Weighted shares are not enabled yet; weights should be introduced only with an explicit policy for players and internal services.
-- The DRR adaptation is not a claim that Linux CAKE schedules application CPU time. The original algorithm schedules packet lengths; Knowcraft substitutes trusted command-work estimates for packet lengths. This adaptation must be calibrated against measured handler costs before production use.
-- Queue saturation returns `False`; callers must apply backpressure or return an overload response rather than silently retrying forever.
-- Unknown command types are rejected; handler exceptions produce a failed command result without aborting the remaining command batch. Results are diagnostic and retained only in a bounded in-memory window.
-- `ACTIVE` and `LOW_ACTIVITY` set the host loop rate; `SUSPENDED` stops simulation updates. Server mode changes are explicit, not driven by client visibility. Systems retain their configured frequencies, limited by the host tick rate.
-- Event-handler and system exceptions still propagate to the host; event delivery does not yet have an isolation/retry policy. The host owns shutdown and error handling; no automatic restart or retry is implemented.
+The accepted spatial and ownership model is one persistent world divided into 16×16-cell Chunks. Adjacent Chunks are grouped into connected Regions. A Region is a logical simulation and ownership unit; it is not required to be rectangular or fixed-size.
 
-## Command ingress boundary
+### 3.1 World
 
-- Only the scheduler thread may commit authoritative world-state changes.
-- External callers submit intent-bearing `CommandEnvelope` values with a trusted server-assigned source ID; they must not call domain mutation handlers directly.
-- Command handlers are registered by command type and execute in the scheduler's command phase. They receive the envelope and current tick context.
-- The ingress queues are thread-safe. Queue saturation is explicit (`False`), so the caller must apply backpressure or return an overload response.
-- Unknown command types are rejected; handler exceptions produce a failed command result without aborting the remaining tick.
-- Authentication/authorization, trusted connection-to-actor binding, command-ID deduplication/idempotency, durable results, and a network gateway are not implemented. Until authentication exists, only trusted server-side code may submit commands; never trust a client-supplied `actor_id` as proof of identity.
+A World has a stable `world_id` and owns the configuration and identity boundary for all spatial and gameplay data.
 
-## Migration rules
+**Current implementation:** `world_id` is already carried by runtime, placement metadata, PostgreSQL state, receipts, events, and checkpoints. `WorldControlPlane` persists local placement snapshots per world.
 
-1. Do not register an existing system until its old update path is removed or disabled for that system.
-2. Never run the same bot/task/resource update from both the legacy world loop and the new scheduler.
-3. Clients submit intent-bearing commands with unique command IDs; the server authenticates the actor, authorizes the action, validates world state, and commits results.
-4. Snapshots/events sent to clients are read-only projections of server-owned state.
-5. Client rendering frequency and visibility never change authoritative simulation time.
+**Still required:** a domain-level World definition/configuration contract that makes world identity, world rules/configuration version, and lifecycle explicit. Existing `world_id` usage is not yet a complete World aggregate.
 
-## Explicitly deferred
+### 3.2 Chunk
 
-Authentication/authorization, persistence, WebSocket transport, snapshot/event replication, idempotency storage, server worker lifecycle, authoritative bot migration, and removal of legacy client-side game logic. These require separate design stages.
+A Chunk is a stable spatial unit containing exactly 16×16 cells. Its identity is expressed in world chunk coordinates and must not change when Region grouping or physical server placement changes.
 
-## Reference implementations
+**Current implementation:** `control_plane.py` defines `ChunkCoordinate` and maps chunk coordinates to `RegionDefinition`; Region definitions contain connected sets of chunk coordinates.
 
-- Nakama authoritative matches: the server buffers client messages and supplies the messages received between ticks to a single match loop. The match loop is periodically invoked even without input. See https://heroiclabs.com/docs/nakama/concepts/multiplayer/authoritative/ and https://github.com/heroiclabs/nakama/blob/master/server/match_handler.go.
-- Deficit Round Robin: M. Shreedhar and G. Varghese, "Efficient Fair Queuing using Deficit Round Robin" (SIGCOMM 1995). The original algorithm keeps a deficit counter per active flow, adds a quantum on each round, deducts packet length, and carries unused deficit forward. See https://conferences.sigcomm.org/sigcomm/1995/papers/shreedhar.pdf.
-- Linux CAKE is a production implementation of weighted DRR and flow isolation, but it schedules network traffic, not arbitrary application CPU time. See https://linux.googlesource.com/linux/kernel/git/torvalds/linux/%2B/267594792a71018788af69e836c52e34bb8054af/net/sched/sch_cake.c.
+**Still required:** authoritative Chunk contents/terrain representation, persistence and loading rules, cell/entity indexing, and boundary behavior between adjacent Chunks. The coordinate mapping is not a complete Chunk domain model.
+
+### 3.3 Region
+
+A Region is a connected set of Chunks with an independent Scheduler and one active Coordinator. Region ownership is protected by a monotonically increasing Owner epoch and a PostgreSQL fence. Different Regions may progress independently; there is no global simulation tick.
+
+**Current implementation:** `RegionDefinition`, local chunk-to-Region placement, `ServerMultiRegionRuntime`, per-Region Scheduler threads, local readiness/admission gates, ownership grant lifecycle, PostgreSQL fence installation/revocation, and fenced authoritative commit adapters exist in source.
+
+**Still required:** enforcing generation-aware lifecycle orchestration, complete recovery before readiness, checkpoint/recovery execution, production domain-system registration, and deployment/independent verification of the PostgreSQL trust boundary. The local readiness gate is not the complete lifecycle contract.
+
+### 3.4 Entity
+
+Entities are the domain objects that exist in the world: players, bots, resources, buildings, and other interactive objects. Each entity needs a stable identity, type/schema version, owning Region or other explicit ownership scope, authoritative state, and domain-specific behavior.
+
+**Current implementation:** gameplay record contracts include task assignments and Region state; existing client gameplay contains legacy representations of game objects. There is not yet one unified authoritative Entity model/repository connected to the Region Scheduler.
+
+**Still required:** define the Entity identity and lifecycle contract, spatial ownership/indexing, domain-specific state schemas, and migration adapters from existing gameplay objects. Do not create a generic entity abstraction that erases meaningful differences between resources, bots, players, and buildings.
+
+## 4. World State and recovery classes
+
+Every authoritative state item must be assigned to one recovery class before it is integrated:
+
+| Class | Guarantee | Examples | Storage direction |
+|---|---|---|---|
+| Exact durable | Acknowledged outcome must survive restart without being repeated or lost | inventory/resource changes, completed task outcomes, building state, command receipts | PostgreSQL authoritative transaction and durable event records |
+| Checkpointed/resumable | Restore from a compatible checkpoint and replay/reconcile eligible progress | movement position, long-running operation progress, bot route progress | PostgreSQL checkpoints plus committed events, with explicit recovery policy |
+| Ephemeral/rebuilt | Not required to survive restart; reconstruct from authoritative data | animation phase, interpolation, particles, transient UI state | process/client memory and presentation reconstruction |
+
+**Current implementation:** `ResourceRegistry` provides scoped in-memory Region resources and staged publication after commit. PostgreSQL models and adapters provide Region state, ownership fences, receipts, events, outbox, task-assignment record shape, and checkpoint record shape. Read-only recovery adapters can load checkpoints/events.
+
+**Still required:** domain resource schemas, assignment repository integration, checkpoint save/recovery orchestration, exact-versus-resumable field classification, and production domain systems. The in-memory ResourceRegistry is not the durable world store; the existence of checkpoint models/readers is not proof that recovery is implemented.
+
+## 5. Execution and activity modes
+
+Client modes: `ACTIVE`, `BACKGROUND`, `SUSPENDED`. Client background mode suppresses presentation work; it does not pause the server world.
+
+Server modes: `ACTIVE`, `LOW_ACTIVITY`, `SUSPENDED`. These are explicit world/Region policies and must not be inferred from browser visibility. Reduced evaluation frequency must preserve logical world time and due transitions.
+
+The Scheduler currently provides bounded per-source command queues, DRR admission, command/system execution, declared resource access, and PostgreSQL commit integration. Its local fairness and execution budgets are not cluster-wide capacity guarantees. Operation-specific fidelity and due-event execution still require domain contracts.
+
+## 6. Current implementation map
+
+| Area | Source present | Actual boundary / remaining work |
+|---|---|---|
+| World identity and placement | `world_id`, `WorldControlPlane`, placement persistence | No complete World aggregate/configuration contract |
+| Chunk geometry and directory | 16×16 Chunk architecture, `ChunkCoordinate`, chunk-to-Region mapping | No complete authoritative Chunk contents/cell model |
+| Region runtime | `RegionDefinition`, `ServerMultiRegionRuntime`, per-Region Scheduler | Lifecycle/recovery orchestration and production systems remain incomplete |
+| Entity domain | Legacy client objects and partial gameplay record contracts | No unified authoritative Entity model/repository |
+| Scheduler and command boundary | DRR, command envelopes, scoped resources, receipt lifecycle | Authenticated network ingress and production handlers remain open |
+| PostgreSQL authority | Fenced commit, receipt, event/outbox, Inbox adapters and migrations in source | Migrations, credentials, pgsodium, and privilege boundary are not verified on the target server |
+| Domain event consumer | Headquarters assignment report/conflict consumer and publisher factory | Application lifespan injection and authoritative bot event production remain open |
+| Recovery | Checkpoint/event schemas and read adapters | Enforcing recovery coordinator, checkpoint lifecycle, and assignment repository remain open |
+| Client integration | Existing client game and presentation | Authoritative server gameplay integration and replication remain open |
+
+## 7. Migration rules
+
+1. Inventory the existing client/gameplay model before designing a replacement.
+2. Reuse content, identifiers, rules, assets, and behavior where their semantics remain valid; adapt their authority and persistence boundaries rather than copying client mutation code into the server.
+3. Define World, Chunk, Region, Entity, and World State contracts against the real existing gameplay objects and current Scheduler/PostgreSQL interfaces.
+4. Migrate one domain responsibility at a time: command -> authoritative validation -> commit -> event -> projection/replication.
+5. Disable the old writer for that responsibility before enabling the new authoritative writer.
+6. Preserve presentation assets and client behavior as projections unless a gameplay rule is explicitly moved to the server.
+7. Record implementation status separately from design status and deployment verification.
+
+## 8. Explicitly deferred
+
+- Multi-server deployment, distributed Control Plane activation, Worker execution, and PostgreSQL HA until scale-out is required.
+- Remote broker transport until a remote consumer boundary is required.
+- A global simulation tick.
+- A universal Entity base class that forces unrelated domain objects into one state shape.
+
+See [the distributed-world architecture](distributed-world-runtime-design.md), [PostgreSQL write boundary](postgres-runtime-write-boundary.md), and [the implementation roadmap](server-runtime-implementation-roadmap.md) for detailed invariants and ordered work.

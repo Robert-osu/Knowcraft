@@ -18,15 +18,12 @@ owned by the Region host lifecycle.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
-import uuid
+from datetime import datetime
 from typing import Callable, Protocol
 
-from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import aliased
+from sqlalchemy import text
 
 from .gameplay_database import gameplay_session
-from .gameplay_models import DomainEventRecordModel, OutboxRecord
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,88 +94,36 @@ class PostgresOutboxRelay:
             self._publisher.publish(event)
 
     def _claim(self, batch_size: int) -> tuple[_ClaimedEvent, ...]:
-        claims: list[_ClaimedEvent] = []
         with gameplay_session() as session:
-            prior_outbox = aliased(OutboxRecord)
-            prior_event = aliased(DomainEventRecordModel)
-            earlier_unpublished = (
-                select(prior_outbox.event_id)
-                .join(prior_event, prior_event.event_id == prior_outbox.event_id)
-                .where(
-                    prior_event.world_id == DomainEventRecordModel.world_id,
-                    prior_event.ownership_unit_id == DomainEventRecordModel.ownership_unit_id,
-                    prior_event.aggregate_id == DomainEventRecordModel.aggregate_id,
-                    (
-                        (prior_event.aggregate_version < DomainEventRecordModel.aggregate_version)
-                        | (
-                            (prior_event.aggregate_version == DomainEventRecordModel.aggregate_version)
-                            & (prior_event.event_index < DomainEventRecordModel.event_index)
-                        )
-                    ),
-                    prior_outbox.published_at.is_(None),
-                )
-                .exists()
-            )
             rows = session.execute(
-                select(OutboxRecord, DomainEventRecordModel)
-                .join(
-                    DomainEventRecordModel,
-                    DomainEventRecordModel.event_id == OutboxRecord.event_id,
-                )
-                .where(
-                    OutboxRecord.published_at.is_(None),
-                    ~earlier_unpublished,
-                    OutboxRecord.available_at <= func.clock_timestamp(),
-                    or_(
-                        OutboxRecord.claim_expires_at.is_(None),
-                        OutboxRecord.claim_expires_at <= func.clock_timestamp(),
-                    ),
-                )
-                .order_by(OutboxRecord.available_at, OutboxRecord.event_id)
-                .limit(batch_size)
-                .with_for_update(of=OutboxRecord, skip_locked=True)
-            ).all()
-            for outbox, domain_event in rows:
-                token = uuid.uuid4().hex
-                outbox.claim_token = token
-                outbox.claim_expires_at = func.clock_timestamp() + timedelta(seconds=self._lease_seconds)
-                outbox.attempts += 1
-                claims.append(
-                    _ClaimedEvent(
-                        event=OutboxEvent(
-                            event_id=domain_event.event_id,
-                            world_id=domain_event.world_id,
-                            ownership_unit_id=domain_event.ownership_unit_id,
-                            aggregate_id=domain_event.aggregate_id,
-                            aggregate_version=domain_event.aggregate_version,
-                            event_index=domain_event.event_index,
-                            event_type=domain_event.event_type,
-                            payload=dict(domain_event.payload),
-                            occurred_at=domain_event.occurred_at,
-                            attempt=outbox.attempts,
-                        ),
-                        token=token,
-                    )
-                )
-        return tuple(claims)
+                text("SELECT gameplay_outbox_claim(:batch_size, :lease_seconds)"),
+                {"batch_size": batch_size, "lease_seconds": self._lease_seconds},
+            ).scalar_one()
+        return tuple(
+            _ClaimedEvent(
+                event=OutboxEvent(
+                    event_id=row["event_id"],
+                    world_id=row["world_id"],
+                    ownership_unit_id=row["ownership_unit_id"],
+                    aggregate_id=row["aggregate_id"],
+                    aggregate_version=row["aggregate_version"],
+                    event_index=row["event_index"],
+                    event_type=row["event_type"],
+                    payload=dict(row["payload"]),
+                    occurred_at=datetime.fromisoformat(row["occurred_at"]),
+                    attempt=row["attempt"],
+                ),
+                token=row["token"],
+            )
+            for row in rows
+        )
 
     def _acknowledge(self, claim: _ClaimedEvent) -> bool:
         with gameplay_session() as session:
-            result = session.execute(
-                update(OutboxRecord)
-                .where(
-                    OutboxRecord.event_id == claim.event.event_id,
-                    OutboxRecord.published_at.is_(None),
-                    OutboxRecord.claim_token == claim.token,
-                )
-                .values(
-                    published_at=func.clock_timestamp(),
-                    claim_token=None,
-                    claim_expires_at=None,
-                    last_error=None,
-                )
-            )
-            return result.rowcount == 1
+            return bool(session.execute(
+                text("SELECT gameplay_outbox_ack(:event_id, :token)"),
+                {"event_id": claim.event.event_id, "token": claim.token},
+            ).scalar_one())
 
     def _retry(self, claim: _ClaimedEvent, error: Exception) -> bool:
         exponent = min(max(claim.event.attempt - 1, 0), 30)
@@ -188,21 +133,19 @@ class PostgresOutboxRelay:
         )
         message = f"{type(error).__name__}: {error}"[:2000]
         with gameplay_session() as session:
-            result = session.execute(
-                update(OutboxRecord)
-                .where(
-                    OutboxRecord.event_id == claim.event.event_id,
-                    OutboxRecord.published_at.is_(None),
-                    OutboxRecord.claim_token == claim.token,
-                )
-                .values(
-                    available_at=func.clock_timestamp() + timedelta(seconds=delay),
-                    claim_token=None,
-                    claim_expires_at=None,
-                    last_error=message,
-                )
-            )
-            return result.rowcount == 1
+            return bool(session.execute(
+                text("""
+                    SELECT gameplay_outbox_retry(
+                        :event_id, :token, :delay_seconds, :error_message
+                    )
+                """),
+                {
+                    "event_id": claim.event.event_id,
+                    "token": claim.token,
+                    "delay_seconds": delay,
+                    "error_message": message,
+                },
+            ).scalar_one())
 
     def dispatch_once(self, *, batch_size: int = 100) -> OutboxDispatchResult:
         """Claim a bounded batch and attempt each delivery once.

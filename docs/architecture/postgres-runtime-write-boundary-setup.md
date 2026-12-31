@@ -114,8 +114,8 @@ GRANT knowcraft_gameplay_event_consumer
 
 Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` for the gameplay PostgreSQL database using that login. This is a separate credential/role, not a separate database, and it is not the gameplay runtime, fencer, migration, or operator credential. The
 startup connection guard rejects extra role memberships and authoritative-table
-write privileges. The Inbox role can insert/read Inbox rows and update only
-`status` and `processed_at`; it cannot modify event identity/digest fields.
+write privileges. The consumer role can insert/read Inbox rows and update only
+`status` and `processed_at`; it cannot modify event identity/digest fields. It can also SELECT/INSERT the append-only `gameplay_headquarters_assignment_reports` projection, but cannot update/delete/truncate it or own it. Runtime, fencer, and operator roles have no access to that projection.
 Runtime/fencer/reconciler roles, runtime/fencer logins, and PUBLIC have no Inbox access. The consumer role/login also has no access to authoritative gameplay tables, Coordinator signing keys, or operator reconciliation records.
 
 The first registered domain consumer handles `headquarters.assignment.completed.v1` and `headquarters.assignment.failed.v1`. It writes one terminal bot-assignment report per `(world_id, assignment_id)`; a second distinct terminal event for the same assignment is rejected. This table is a report projection, not the authoritative assignment registry.\n\nA consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any

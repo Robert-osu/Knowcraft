@@ -175,6 +175,19 @@ def upgrade() -> None:
             RAISE EXCEPTION 'Coordinator attestation rejected during fence revocation'
                 USING ERRCODE = '28000';
         END IF;
+        -- A valid old signature must not revoke a renewed lease in the same grant.
+        PERFORM 1 FROM public.gameplay_ownership_fences
+         WHERE world_id = p_world_id AND ownership_unit_id = p_unit_id
+           AND owner_id = p_owner_id AND ownership_epoch = p_owner_epoch
+           AND coordinator_id = p_coordinator_id
+           AND coordinator_epoch = p_coordinator_epoch
+           AND grant_id IS NOT DISTINCT FROM p_grant_id
+           AND control_plane_revision IS NOT DISTINCT FROM p_revision
+           AND lease_expires_at IS NOT DISTINCT FROM p_lease_expires_at
+         FOR UPDATE;
+        IF NOT FOUND THEN
+            RETURN false;
+        END IF;
         RETURN public.gameplay_revoke_fence(
             p_world_id, p_unit_id, p_owner_id, p_owner_epoch, p_owner_proof,
             p_coordinator_id, p_coordinator_epoch, p_coordinator_proof,
@@ -203,6 +216,21 @@ def upgrade() -> None:
             p_attestation_key_id, p_attestation_payload, p_attestation_signature
         ) THEN
             RAISE EXCEPTION 'Coordinator attestation rejected during authoritative commit'
+                USING ERRCODE = '28000';
+        END IF;
+        -- Bind the signed lease expiry to the currently installed fence while
+        -- holding the same row lock used by the underlying authoritative commit.
+        PERFORM 1 FROM public.gameplay_ownership_fences
+         WHERE world_id = p_world_id AND ownership_unit_id = p_unit_id
+           AND owner_id = p_owner_id AND ownership_epoch = p_owner_epoch
+           AND coordinator_id = p_coordinator_id
+           AND coordinator_epoch = p_coordinator_epoch
+           AND grant_id IS NOT DISTINCT FROM p_grant_id
+           AND control_plane_revision IS NOT DISTINCT FROM p_revision
+           AND lease_expires_at IS NOT DISTINCT FROM p_lease_expires_at
+         FOR UPDATE;
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'signed Coordinator lease does not match installed fence'
                 USING ERRCODE = '28000';
         END IF;
         RETURN public.gameplay_authoritative_commit(

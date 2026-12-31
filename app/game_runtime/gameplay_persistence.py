@@ -9,8 +9,10 @@ on ambiguous executions pending reconciliation.
 LEVELS: L1 = authoritative gameplay durability and recovery architecture; L2 =
 receipt, event, checkpoint, and recovery subsystems; L3 = persistence contracts.
 STATUS: PARTIAL — PostgreSQL command commit, receipt lifecycle, event/outbox storage,
-pending-command restoration, and ambiguous-execution readiness gates are implemented.
-NEXT: implement operator-led reconciliation, durable assignment repository
+pending-command restoration, internal durable status projection, and ambiguous-execution
+readiness gates are implemented.
+NEXT: expose status projection through authenticated ingress; implement operator-led
+reconciliation, durable assignment repository
 integration, and checkpoint format/storage/recovery integration. Complete authenticated
 remote Coordinator capability exchange before enabling remote grants.
 LIMITS: PostgreSQL verifies Owner proof digests, exact installed grant metadata/lease,

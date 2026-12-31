@@ -1,9 +1,19 @@
 """First durable Headquarters domain consumer: bot assignment terminal reports.
 
-The report ledger is a consumer-owned projection, not the authoritative assignment
-registry. Inbox deduplication, the append-only report insert (or conflict-audit insert),
-and the processed marker share one PostgreSQL transaction under the restricted
-consumer identity.
+ROLE: validate terminal assignment events and maintain the append-only Headquarters
+report and conflict projections.
+FLOW: Outbox delivers a committed terminal event -> transactional Inbox deduplicates
+it -> consumer validates identity/status -> report or conflict row and processed marker
+commit together under the restricted consumer identity.
+LEVELS: L1 = authoritative task outcome and durable event architecture; L2 = domain
+event consumption and Headquarters reporting; L3 = assignment report consumer/factory.
+STATUS: PARTIAL — consumer, publisher factory, Inbox transaction, and append-only
+projections exist in source; producer wiring and deployment remain open.
+NEXT: emit terminal events from the authoritative bot assignment workflow, inject the
+publisher from application lifespan, and provision the restricted consumer login.
+LIMITS: this report ledger is a consumer-owned projection, not the authoritative
+assignment registry. It cannot establish that a bot task completed unless the
+authoritative producer committed that event. Handlers perform database-only writes.
 """
 from __future__ import annotations
 

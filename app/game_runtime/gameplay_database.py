@@ -11,7 +11,7 @@ from functools import lru_cache
 import os
 from typing import Iterator
 
-from sqlalchemy import Engine, create_engine
+from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -41,7 +41,7 @@ def _configured_url(environment_name: str) -> URL:
 
 
 def _create_role_engine(environment_name: str, role_name: str) -> Engine:
-    return create_engine(
+    engine = create_engine(
         _configured_url(environment_name),
         pool_pre_ping=True,
         isolation_level="READ COMMITTED",
@@ -49,6 +49,45 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
         # privileges cannot silently widen this component's database authority.
         connect_args={"options": f"-c role={role_name}"},
     )
+
+    @event.listens_for(engine, "connect")
+    def verify_database_principal(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute(
+                """
+                SELECT
+                    current_user = %s,
+                    COALESCE(
+                        (SELECT rolsuper FROM pg_roles WHERE rolname = session_user),
+                        true
+                    ),
+                    pg_has_role(session_user, %s, 'MEMBER'),
+                    EXISTS (
+                        SELECT 1
+                          FROM pg_class c
+                          JOIN pg_namespace n ON n.oid = c.relnamespace
+                         WHERE n.nspname = 'public'
+                           AND c.relname IN (
+                               'gameplay_ownership_fences', 'gameplay_region_states',
+                               'gameplay_command_receipts', 'gameplay_domain_events',
+                               'gameplay_outbox'
+                           )
+                           AND pg_get_userbyid(c.relowner) = session_user
+                    )
+                """,
+                (role_name, role_name),
+            )
+            role_is_set, login_is_superuser, login_has_role, login_owns_tables = cursor.fetchone()
+        finally:
+            cursor.close()
+        if not role_is_set or login_is_superuser or not login_has_role or login_owns_tables:
+            raise RuntimeError(
+                f"{environment_name} must use a non-superuser, non-owner login "
+                f"that is a member of {role_name!r}; the connection must SET ROLE to it"
+            )
+
+    return engine
 
 
 @lru_cache(maxsize=1)

@@ -1,30 +1,19 @@
 """PostgreSQL schema models for durable authoritative gameplay records.
 
-These models describe the persistence schema only and do not authorize writes.
-The concrete write boundary is PostgresAuthoritativeCommitter in
-postgres_authoritative_commit.py. All authoritative command writes must go through
-that adapter; do not write these tables independently. Its transaction enforces:
-
-1. Lock gameplay_ownership_fences for (world_id, ownership_unit_id) using
-   SELECT ... FOR UPDATE; compare Owner/Coordinator identities, epochs, and proof
-   digests in the fence predicate, then check lease_expires_at against PostgreSQL's
-   wall clock while still holding the row lock. Epoch fencing remains mandatory;
-   a lease or local ControlPlane lookup alone is not sufficient.
-2. Check the expected Region state_version and update the Region state using
-   that version and the validated fence. Stale Owner epochs and stale state
-   versions must fail closed.
-3. In the same transaction, deduplicate by the receipt primary key
-   (world_id, source_id, command_id), verify semantic_fingerprint/payload identity,
-   and write the terminal COMPLETED receipt, domain events, and matching outbox
-   rows together with the new state.
-4. COMMIT is the only durable success point. On any validation, constraint, or
-   write failure, roll back every write. Publish prepared in-memory state/events
-   only after COMMIT; relay outbox rows only after commit with retry-safe delivery.
-
-Use PostgreSQL transactions, row locks, constraints, unique keys, and conditional
-updates directly. Do not introduce a generic transaction-manager abstraction.
-The schema alone does not provide these guarantees. Apply schema changes through
-the dedicated Alembic environment.
+ROLE: define relational records for Region state, ownership fences, receipts, events,
+outbox, and recovery metadata.
+FLOW: schema models are accessed through dedicated adapters -> authoritative writes
+go only through PostgresAuthoritativeCommitter -> one PostgreSQL transaction locks
+and validates the fence, checks state_version, and commits state/receipt/events/outbox.
+LEVELS: L1 = authoritative gameplay durability architecture; L2 = PostgreSQL schema;
+L3 = SQLAlchemy gameplay record models and constraints.
+STATUS: IMPLEMENTED — schema models and constraints support the authoritative
+transaction boundary; models themselves do not authorize writes.
+NEXT: evolve schema only through the dedicated Alembic environment and keep migrations
+aligned with the authoritative commit and recovery adapters.
+LIMITS: never write authoritative tables independently. PostgreSQL row locks,
+constraints, unique keys, and conditional updates enforce the transaction invariants;
+the schema alone does not provide those guarantees.
 """
 
 from __future__ import annotations

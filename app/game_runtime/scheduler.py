@@ -6,18 +6,16 @@ FLOW: persist command envelopes before bounded queue admission -> select work us
 local DRR and per-tick budgets -> execute commands and autonomous systems serially ->
 atomically commit Region state, execution receipt, events, and outbox in PostgreSQL ->
 publish prepared in-memory replacements only after COMMIT.
-LEVELS: L1 single-server Region execution, fairness, bounded work, and future
-multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
-Scheduler.
-NEXT: wire outbox delivery into the host lifecycle and complete remote Coordinator
-exchange before enabling remote ownership. The etcd client and PostgreSQL fence
-are already wired. PostgreSQL mode restores pending commands before readiness
-and uses Region state versions for deterministic autonomous execution identities.
-TODO: PostgreSQL authority is opt-in and requires capabilities issued by the
-trusted Control Plane. Without it this Scheduler remains process-local. The
-transaction boundary covers declared resources and staged events only; captured
-mutable state and external effects remain outside rollback.
-DRR and budgets are local, not cluster-wide. System evaluation cadence must preserve
+LEVELS: L1 = authoritative Region execution architecture; L2 = scheduling, command
+admission, tick execution, and commit coordination; L3 = ServerSimulationScheduler.
+STATUS: PARTIAL — bounded fair scheduling, PostgreSQL command/autonomous commits,
+pending-command restoration, and local event dispatch are implemented.
+NEXT: integrate outbox delivery into host lifecycle and complete authenticated remote
+Coordinator exchange before enabling remote ownership.
+LIMITS: PostgreSQL authority is opt-in and requires trusted Control Plane capabilities.
+Without it this Scheduler is process-local. Transactions cover declared resources
+and staged events only; captured mutable state and external effects remain outside
+rollback. DRR/budgets are local, not cluster-wide. System cadence must preserve
 elapsed logical time.
 """
 

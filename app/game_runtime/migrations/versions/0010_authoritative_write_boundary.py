@@ -15,11 +15,10 @@ def upgrade() -> None:
     op.execute("""
     DO $$
     BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knowcraft_gameplay_runtime') THEN
-            CREATE ROLE knowcraft_gameplay_runtime NOLOGIN;
-        END IF;
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knowcraft_gameplay_fencer') THEN
-            CREATE ROLE knowcraft_gameplay_fencer NOLOGIN;
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knowcraft_gameplay_runtime')
+           OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'knowcraft_gameplay_fencer') THEN
+            RAISE EXCEPTION
+                'DBA must pre-create NOLOGIN roles knowcraft_gameplay_runtime and knowcraft_gameplay_fencer';
         END IF;
         IF EXISTS (
             SELECT 1 FROM pg_class c

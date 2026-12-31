@@ -122,7 +122,7 @@ Tasks:
 
 ### Stage 2A — Specify database-side fencing and ownership handoff
 
-**Status:** Knowcraft starts with one Linux server and PostgreSQL. The ownership handoff state machine and trusted commit-boundary baseline are documented, but no production fencing/commit implementation is claimed. The initial implementation must establish the PostgreSQL authoritative commit boundary and its fencing/atomicity guarantees without requiring a multi-node HA deployment. PostgreSQL HA (Patroni + etcd candidate) and distributed Control Plane consensus are deferred until multi-server scale-out.
+**Status:** PostgreSQL authoritative state/receipt/event/outbox commit and fence-row serialization are implemented. The trusted commit boundary remains PARTIAL: PostgreSQL hashes Owner/Coordinator proofs inside the fence predicate and matches exact grant metadata, but Ed25519 attestation verification remains in the application and Gateway database-role separation/typed-procedure enforcement is not installed. PostgreSQL HA and distributed Control Plane consensus remain deferred until multi-server scale-out.
 
 Accepted deployment direction: one Linux server with PostgreSQL initially; add ready-made PostgreSQL HA and a separate consensus-backed Control Plane only when expanding to multiple servers. PostgreSQL must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch from the initial authoritative commit implementation. Coordinator and Worker roles do not grant commit authority. During distributed handoff, the new Owner becomes write-active only after its newer epoch is installed in PostgreSQL and the Control Plane has durably finalized the handoff.
 
@@ -136,11 +136,11 @@ Tasks:
 5. [x] Record four mandatory acceptance gates: trusted commit boundary, database HA fencing/durable promotion, commit serialization/read consistency, and multi-unit transaction semantics.
 6. [x] Record the trusted commit-boundary design baseline and threat model: authenticated workload identity, workload-bound Control Plane capability, Gateway TCB, restricted database commit interface, privilege separation, replay/idempotency, and failure response.
 7. [x] Independently audit the Gateway-to-database trust boundary; identify that Gateway-only signature validation plus raw Owner/epoch claims is insufficient against Gateway compromise, and record database-side capability verification plus request proof-of-possession as required P0 hardening.
-8. [ ] Specify and demonstrate PostgreSQL-side verification of the Control Plane capability and Owner proof-of-possession inside the atomic commit trust path; prove Gateway credentials cannot bypass typed procedures or mutate authoritative tables/fence records.
+8. [ ] Complete the trusted database boundary. Partial implementation: migration 0008_database_proof_checks.py enables pgcrypto; commit/revoke SQL predicates hash Owner and Coordinator proofs inside PostgreSQL and match exact grant_id/control_plane_revision. Remaining: database-side verification of the Ed25519 Coordinator attestation (or an explicitly accepted equivalent), typed SECURITY DEFINER commit/fence procedures, least-privilege runtime roles, and proof that Gateway credentials cannot directly mutate authoritative tables or fence rows. This task remains OPEN.
 9. [ ] **Deferred until multi-node PostgreSQL deployment:** select a ready-made HA topology (Patroni + etcd is the preferred candidate) and prove acknowledged commits and installed fencing epochs survive every permitted failover. Evaluate synchronous replication, strict-mode behavior, DCS quorum, former-primary fencing, and operator promotion paths before enabling automatic failover.
 10. [ ] Validate PostgreSQL commit/fence ordering, row-lock behavior, transaction isolation/read consistency, snapshots, retries, and uncertain commit recovery.
 11. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.
-12. [ ] Complete independent review of all four safety gates and implement the PostgreSQL fencing/commit adapter only after every gate passes.
+12. [ ] Complete independent review of all four safety gates. The current adapter is a partial implementation, not evidence that Gate A is closed; do not enable production authority until trust, serialization, durability, and multi-unit guarantees have provider-specific evidence.
 13. [ ] **Deferred until multi-server operation:** select and validate a ready-made consensus-backed Control Plane implementation and metadata store; keep this decision separate from the already selected PostgreSQL gameplay database.
 
 **Gate:** all four safety gates have concrete designs, provider-specific evidence, and observable verification plans. Lease expiry/election by itself must never make a new Owner database-write-authorized. The documented safety argument depends on a linearizable Control Plane, authenticated and restricted commit path, serialized database fence/commit operations, durable non-regressing fence state, and explicit multi-unit semantics.
@@ -154,10 +154,10 @@ Tasks:
 Tasks:
 1. [x] Define detached immutable JSON payload semantics, recursive freezing, accepted value types, nesting limit, and canonical payload digest.
 2. [x] Fix command identity scope as `(world_id, trusted source_id, command_id)` and define semantic fingerprint conflict detection.
-3. [ ] Complete lifecycle status tracking for `received`, `queued`, `executing`, `completed`, `rejected`, and `failed`. Scheduler results remain a bounded process-local diagnostic; trusted ingress and durable receipt-backed status retrieval are not wired.
+3. [ ] Complete lifecycle status tracking and retrieval. RECEIVED → QUEUED is now persisted at admission and when restoring pending commands; QUEUED → EXECUTING is persisted before handler execution, and COMPLETED is part of the atomic commit. Durable status query/API and trusted network ingress remain unwired.
 4. [x] Define the declared-resource in-memory transaction boundary for state replacements and emitted events. It does not cover captured mutable state, external effects, durable state, or Owner fencing.
 5. [x] Define atomic receipt contract: unique composite identity, insert-if-absent claim, semantic fingerprint conflict detection, and compare-and-set status transitions.
-6. [ ] Integrate receipt-backed deduplication only with a durable authoritative-state transaction that commits state, outcome/events, receipt completion, and current Owner fencing together. A standalone receipt database is insufficient.
+6. [x] Integrate receipt-backed deduplication with the PostgreSQL authoritative transaction: state, result, COMPLETED receipt, domain events, outbox, and current Owner/Coordinator fence are committed under one transaction and fence-row lock.
 7. [x] Define event identity, per-Region ordering `(ownership_unit_id, tick, ordinal)`, immutable payloads, and consumer deduplication by `event_id`.
 
 **Completion evidence:** partial. Command identity, immutable payloads, declared-resource staging, and the receipt lifecycle contract are defined. The Scheduler's current commit is process-local and provisional. The resource registry is in-memory, and no durable authoritative-state transaction exists; therefore the receipt protocol is not yet integrated and no exactly-once or crash-safe completion guarantee is claimed. An `EXECUTING` receipt found after restart is ambiguous and must be reconciled, never blindly replayed. Stage 2 remains open until domain handlers are reviewed against the capability boundary and receipt completion can share an atomic durable commit with authoritative state and Owner fencing.
@@ -169,9 +169,9 @@ Tasks:
 **L3 modules:** `scheduler.py`, `system_registry.py`, `activity.py`.
 
 Tasks:
-1. Fix DRR behavior when a command cost exceeds the per-tick budget; impossible work must be rejected explicitly, not remain queued forever.
-2. Define isolation policy for event subscriber failures.
-3. Define isolation policy for system update failures and whether the Region continues, degrades, or stops.
+1. [x] Validate compatible DRR cost limits and reject impossible command costs.
+2. [x] Isolate local event subscriber exceptions so one observer cannot abort delivery to later subscribers.
+3. Define isolation policy for system update failures and whether each system is critical, degradable, or non-critical.
 4. Bound event delivery and report overload/backpressure.
 5. Synchronize activity state/listeners and isolate listener exceptions.
 6. Add queue age, rejection, per-source fairness, scheduler lag, and failure diagnostics.
@@ -204,8 +204,8 @@ Tasks:
 1. Define ownership units and resource schemas for each authoritative domain.
 2. Classify each state item as exact durable, checkpointed, or ephemeral.
 3. Complete the open persistence contracts: assignment ownership scope/assignee identity/transitions/version rules; durable event ordering/deduplication/schema evolution; checkpoint compatibility/size limits and exact-versus-resumable contents.
-4. Implement PostgreSQL-backed repositories only after receipt, event, assignment, checkpoint, and transaction semantics are stable. PostgreSQL is selected; concrete schemas/adapters and recovery execution are not implemented.
-5. Add transactional outbox/inbox where durable cross-boundary delivery is required.
+4. [x] Implement the initial PostgreSQL authoritative schema, commit adapter, receipt repository, event journal reader, and outbox delivery lease adapter. Recovery execution, assignment repository integration, and checkpoint persistence/reconciliation remain open.
+5. [x] Add a transactional PostgreSQL outbox for committed domain events; integrate relay lifecycle and production publisher, and add inbox/deduplication where a remote consumer boundary is introduced.
 6. Connect recovery planning to Region startup before allowing `RUNNING`.
 7. Preserve single-writer authority when Workers compute results.
 8. Define operation execution profiles: allowed fidelity levels, completion conditions, interruption/cancellation semantics, progress durability, and promotion triggers. Begin with mining, production, movement, and player-involved combat.
@@ -250,7 +250,11 @@ When a task is completed, update its checkbox and the module's `NEXT` line in th
 
 ## 7. Current active target
 
-**Active target: single-server PostgreSQL authoritative commit boundary.**
-The dedicated PostgreSQL gameplay connection, schema models, initial Alembic migration, and durable command receipt adapter are now present. This is persistence groundwork only: Region state/receipt completion/domain events/outbox are not yet committed atomically, and database-side capability plus Owner proof-of-possession verification is not implemented. The Scheduler still publishes only its in-memory resource transaction.
+**Active target: close Stage 2A Gate A — the trusted PostgreSQL commit boundary.**
+The authoritative transaction adapter commits Region state, command result/receipt, domain events, and outbox rows together. Fence installation and commit serialize on the same PostgreSQL row. Migration 0008_database_proof_checks.py adds exact Control Plane grant metadata and pgcrypto; commit/revoke predicates compute Owner and Coordinator proof digests inside PostgreSQL and compare them to the installed fence.
+
+This is a hardening increment, not a completed trusted boundary. The Coordinator Ed25519 attestation is still verified in Python, and the runtime database role can still reach ORM-backed table operations; typed SECURITY DEFINER procedures and least-privilege role separation are not yet in place. Stage 2A task 8 remains OPEN until those controls and an independent verification plan are complete. Next: select/validate a PostgreSQL-side Ed25519 verification mechanism or an accepted workload-bound capability alternative, then move authoritative writes behind restricted typed procedures. Do not mark Gate A complete from proof hashing alone.
+
+Stage 2 receipt-backed commit is implemented, while durable status API, handler review, and ambiguous-outcome operator reconciliation remain open. Stage 3 DRR and subscriber isolation items 1–2 are complete; system failure policy remains open. PostgreSQL HA failover (Gate B) remains deferred until multi-node deployment.
 
 Stage 1's local admission and ownership-epoch gates are implemented. The accepted deployment starts on one Linux server with PostgreSQL; the local Control Plane remains a scaffold. The next work is to implement and verify the PostgreSQL commit boundary for authoritative state, receipts/outcomes, durable events/outbox, and database-side fencing. Gate A (trusted commit boundary), Gate C (commit/fence serialization and read consistency), and Gate D (multi-unit semantics) must be satisfied for the commit design. Gate B (HA promotion, replica durability, DCS quorum, and former-primary fencing) is explicitly deferred until multi-node PostgreSQL deployment; Patroni + etcd is the preferred candidate, not an approved or deployed stack. The distributed consensus-backed Control Plane is likewise deferred until multi-server operation. Stage 2 command identity and in-memory mutation contracts remain partially defined; durable receipt integration is not yet implemented. Later stages remain planned, not implicitly implemented by TODO comments.

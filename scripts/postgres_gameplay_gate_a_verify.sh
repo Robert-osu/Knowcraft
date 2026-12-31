@@ -22,7 +22,8 @@ required_tables(name) AS (
       ('gameplay_command_receipts'),
       ('gameplay_domain_events'),
       ('gameplay_outbox'),
-      ('gameplay_ownership_transitions')
+      ('gameplay_ownership_transitions'),
+      ('gameplay_command_reconciliations')
 ),
 component_roles(name) AS (
     VALUES ('knowcraft_gameplay_runtime'), ('knowcraft_gameplay_fencer')
@@ -81,10 +82,10 @@ checks AS (
                      query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
                                   false, true, '')),
                ','
-             ) = '0011_coordinator_ed25519_db' THEN 'PASS'
+             ) = '0012_operator_command_reconciliation' THEN 'PASS'
         ELSE 'FAIL' END,
       'migration_head',
-      'Alembic head is exactly 0011_coordinator_ed25519_db'
+      'Alembic head is exactly 0012_operator_command_reconciliation'
 
     UNION ALL
     SELECT
@@ -269,6 +270,39 @@ checks AS (
            THEN 'PASS' ELSE 'FAIL' END,
       'coordinator_key_registry',
       'key registry exists and is not readable/writable by runtime or fencer roles'
+
+    UNION ALL
+    SELECT
+      CASE WHEN EXISTS (
+        SELECT 1 FROM pg_roles
+         WHERE rolname='knowcraft_gameplay_reconciler'
+           AND NOT rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls
+      )
+      AND to_regclass('public.gameplay_command_reconciliations') IS NOT NULL
+      AND to_regprocedure('public.gameplay_reconcile_command(text,text,text,text,text,text)') IS NOT NULL
+      AND NOT has_function_privilege('PUBLIC',
+          'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
+      AND has_function_privilege('knowcraft_gameplay_reconciler',
+          'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
+      AND NOT has_function_privilege('knowcraft_gameplay_runtime',
+          'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
+      AND NOT has_function_privilege('knowcraft_gameplay_fencer',
+          'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
+      AND NOT has_table_privilege('knowcraft_gameplay_runtime',
+          'public.gameplay_command_reconciliations','SELECT')
+      AND NOT has_table_privilege('knowcraft_gameplay_runtime',
+          'public.gameplay_command_reconciliations','INSERT')
+      AND NOT has_table_privilege('knowcraft_gameplay_fencer',
+          'public.gameplay_command_reconciliations','SELECT')
+      AND NOT has_table_privilege('knowcraft_gameplay_fencer',
+          'public.gameplay_command_reconciliations','INSERT')
+      AND has_table_privilege('knowcraft_gameplay_reconciler',
+          'public.gameplay_command_reconciliations','SELECT')
+      AND NOT has_table_privilege('knowcraft_gameplay_reconciler',
+          'public.gameplay_command_reconciliations','INSERT')
+      THEN 'PASS' ELSE 'FAIL' END,
+      'operator_reconciliation_boundary',
+      'audited reconciliation procedure is callable only by the dedicated NOLOGIN operator role; runtime/fencer cannot read or write the audit table'
 
     UNION ALL
     SELECT

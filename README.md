@@ -41,6 +41,16 @@ bash dev.sh
 - Фоновый планировщик проверяет активные подтверждённые правила каждые 10 секунд, применяет их в ограниченных раундах и сохраняет новые выводы вместе с зависимостями от правила и исходных фактов. Вывод возможен только из подтверждённых предпосылок и подтверждённых правил.
 
 
+## Документация разработки
+
+Правило синхронизации архитектуры, контрактов, модульных комментариев, дорожных карт и проверок действует для всего проекта: [Стандарт документации разработки](docs/development-documentation-standard.md).
+
+Серверная архитектура и текущие этапы реализации:
+- [World Runtime Foundation](docs/architecture/world-runtime-foundation.md)
+- [Distributed World Runtime Design](docs/architecture/distributed-world-runtime-design.md)
+- [Server Runtime Implementation Roadmap](docs/architecture/server-runtime-implementation-roadmap.md)
+- [Server Runtime Static Audit](docs/architecture/server-runtime-scaffold-audit.md)
+
 ## Механики
 
 В приложении есть и вспомогательные инструменты, которые делают обучение более разнообразным и помогают поддерживать вовлечённость:

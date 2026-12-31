@@ -64,8 +64,10 @@ GRANT knowcraft_gameplay_runtime TO knowcraft_gameplay_runtime_login;
 GRANT knowcraft_gameplay_fencer TO knowcraft_gameplay_fencer_login;
 ```
 
-Do not grant either login superuser, CREATEROLE, table ownership, membership in
-another role, or direct DML/TRIGGER privileges on authoritative gameplay tables.
+Do not grant either login superuser, CREATEROLE, BYPASSRLS, table ownership,
+membership in another role, or direct DML/TRIGGER privileges on authoritative
+gameplay tables. Startup rejects logins with superuser, CREATEROLE, or BYPASSRLS
+attributes, and also checks effective schema/table privileges and role memberships.
 Do not grant the runtime login membership in the fencer role.
 
 ## Migration identity

@@ -51,7 +51,7 @@ def upgrade() -> None:
         p_payload bytea,
         p_signature bytea
     ) RETURNS boolean
-    LANGUAGE plpgsql SECURITY DEFINER STABLE
+    LANGUAGE plpgsql SECURITY DEFINER VOLATILE
     SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE
@@ -99,7 +99,8 @@ def upgrade() -> None:
           FROM public.gameplay_coordinator_signing_keys AS k
          WHERE k.coordinator_id = p_coordinator_id
            AND k.key_id = p_key_id
-           AND k.revoked_at IS NULL;
+           AND k.revoked_at IS NULL
+         FOR SHARE;
         IF NOT FOUND THEN
             RETURN false;
         END IF;

@@ -22,6 +22,14 @@ def upgrade() -> None:
         IF to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)') IS NULL THEN
             RAISE EXCEPTION 'pgsodium Ed25519 verification function is unavailable';
         END IF;
+        IF NOT has_function_privilege(
+            current_user,
+            'pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)',
+            'EXECUTE'
+        ) THEN
+            RAISE EXCEPTION
+                'migration/procedure owner requires EXECUTE on pgsodium.crypto_sign_verify_detached';
+        END IF;
     END
     $$;
 
@@ -236,6 +244,13 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.execute("""
+    GRANT EXECUTE ON FUNCTION public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb)
+        TO knowcraft_gameplay_fencer;
+    GRANT EXECUTE ON FUNCTION public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint)
+        TO knowcraft_gameplay_fencer;
+    GRANT EXECUTE ON FUNCTION public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb)
+        TO knowcraft_gameplay_runtime;
+
     REVOKE ALL ON FUNCTION public.gameplay_install_fence_verified(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb,text,bytea,bytea)
         FROM knowcraft_gameplay_fencer;
     REVOKE ALL ON FUNCTION public.gameplay_revoke_fence_verified(text,text,text,bigint,text,text,bigint,text,text,bigint,timestamptz,text,bytea,bytea)

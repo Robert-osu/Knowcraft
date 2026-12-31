@@ -28,7 +28,7 @@ migrations. Review its output before proceeding with the DBA steps below.
 
 ## Independent Gate A verification
 
-After migrations 0009–0012 and the component/login/operator roles have been provisioned,
+After migrations 0009–0013 and the component/login/operator/event-consumer roles have been provisioned,
 run the catalog-level verifier using a DBA or read-only audit connection:
 
 ```bash
@@ -39,7 +39,7 @@ bash scripts/postgres_gameplay_gate_a_verify.sh
 unset KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
 ```
 
-The verifier is read-only. It checks the exact Alembic head 0012, pgsodium verifier,
+The verifier is read-only. It checks the exact Alembic head 0013, pgsodium verifier,
 role attributes and memberships, effective schema/table privileges, table-owner
 membership, SECURITY DEFINER/search_path properties, verified and legacy function
 ACLs, the Coordinator key registry boundary, and the verifier procedure owner's
@@ -96,6 +96,38 @@ membership in another role, or direct DML/TRIGGER privileges on authoritative
 gameplay tables. Startup rejects logins with superuser, CREATEROLE, or BYPASSRLS
 attributes, and also checks effective schema/table privileges and role memberships.
 Do not grant the runtime login membership in the fencer role.
+
+## Idempotent event-consumer identity
+
+Migration 0013 adds `gameplay_event_inbox` and a separate NOLOGIN role for
+downstream consumers. Create the component role before applying migration 0013:
+
+```sql
+CREATE ROLE knowcraft_gameplay_event_consumer NOLOGIN
+    NOSUPERUSER NOCREATEROLE NOBYPASSRLS;
+```
+
+After migration 0013, create one dedicated login and grant only that component role:
+
+```sql
+CREATE ROLE knowcraft_gameplay_event_consumer_login LOGIN PASSWORD '...';
+GRANT knowcraft_gameplay_event_consumer
+    TO knowcraft_gameplay_event_consumer_login;
+```
+
+Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` with that login.
+It is not the gameplay runtime, fencer, migration, or operator credential. The
+startup connection guard rejects extra role memberships and authoritative-table
+write privileges. The Inbox role can insert/read Inbox rows and update only
+`status` and `processed_at`; it cannot modify event identity/digest fields.
+Runtime/fencer/reconciler roles and PUBLIC have no Inbox access.
+
+A consumer handler and its Inbox marker execute in one transaction on the consumer
+database. The handler must write only to that same database transaction; for any
+further external effect it writes a consumer-owned outbox record. Direct network,
+filesystem, broker, or detached work from the handler is not idempotent and is
+forbidden. This provides exactly-once database application per
+`(consumer_id, event_id)`, not exactly-once arbitrary external side effects.
 
 ## Migration identity
 

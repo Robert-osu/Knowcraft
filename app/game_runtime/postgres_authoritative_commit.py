@@ -22,7 +22,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 import hashlib
-import hmac
 import json
 from typing import Any
 
@@ -35,10 +34,7 @@ from .coordinator_capability import (
     verify_coordinator_attestation,
 )
 from .gameplay_database import gameplay_session
-from .gameplay_models import (
-    CommandReceiptRecord,
-    RegionStateRecord,
-)
+from .gameplay_models import CommandReceiptRecord, RegionStateRecord
 from .postgres_gameplay_persistence import _plain_json
 
 
@@ -426,8 +422,6 @@ class PostgresAuthoritativeCommitter:
             raise TypeError("events must contain AuthoritativeEvent values")
         event_payloads = tuple(_plain_json(event.payload) for event in event_values)
         fingerprint = command.fingerprint()
-        now = datetime.now(timezone.utc)
-        receipt_key = (command.world_id, source_id, command.command_id)
 
         event_rows = [
             {
@@ -484,6 +478,3 @@ class PostgresAuthoritativeCommitter:
             replayed=committed_row.get("replayed", False),
         )
 
-        # gameplay_session exits (and PostgreSQL COMMIT succeeds) before success
-        # is returned to the Scheduler. A commit error propagates to the caller.
-        return committed

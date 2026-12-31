@@ -280,9 +280,10 @@ An optional `result` must be a JSON object.
 The consumer writes an append-only row to
 `gameplay_headquarters_assignment_reports`, keyed by
 `(world_id, assignment_id)`. A second, distinct terminal event for the same
-assignment is a domain conflict and rolls back the Inbox insert. This is a
-consumer-owned report projection, not the canonical assignment registry and not
-a substitute for the future durable assignment repository.
+assignment is recorded in the append-only conflict ledger without overwriting the
+first report. The conflict row and Inbox processed marker commit in one transaction.
+These are consumer-owned projections, not the canonical assignment registry and
+not a substitute for the future durable assignment repository.
 
 The application builds `PostgresInboxPublisher` with
 `create_headquarters_assignment_report_publisher()` and injects it as
@@ -294,7 +295,8 @@ fails, both Inbox and report writes roll back; if the process crashes after cons
 commit but before relay acknowledgement, redelivery is deduplicated by
 `(consumer_id, event_id)`.
 
-The consumer credential has SELECT/INSERT only on the report projection; it
-cannot update/delete it. Runtime, fencer, operator, and PUBLIC have no access.
+The consumer credential has SELECT/INSERT only on the report and conflict
+projections; it cannot update/delete either. Runtime, fencer, operator, and PUBLIC
+have no access.
 No authoritative bot/Headquarters event producer or application lifespan wiring
 is registered yet; those remain explicit integration steps.

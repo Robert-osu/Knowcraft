@@ -85,7 +85,7 @@ checks AS (
              ) = '0013_event_consumer_inbox' THEN 'PASS'
         ELSE 'FAIL' END,
       'migration_head',
-      'Alembic head is exactly 0013_event_consumer_inbox'
+      'Alembic head is exactly 0014_headquarters_assignment_reports'
 
     UNION ALL
     SELECT
@@ -509,6 +509,61 @@ checks AS (
       THEN 'PASS' ELSE 'FAIL' END,
       'event_consumer_inbox_boundary',
       'dedicated consumer login can insert/read Inbox and update only processing columns; gameplay runtime/fencer/reconciler cannot access it'
+
+    UNION ALL
+    SELECT
+      CASE WHEN
+        to_regclass('public.gameplay_headquarters_assignment_reports') IS NOT NULL
+        AND NOT pg_has_role('knowcraft_gameplay_event_consumer',
+          (SELECT relowner FROM pg_class
+            WHERE oid=to_regclass('public.gameplay_headquarters_assignment_reports')),'MEMBER')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer',
+          'public.gameplay_headquarters_assignment_reports','SELECT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer',
+          'public.gameplay_headquarters_assignment_reports','INSERT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer_login',
+          'public.gameplay_headquarters_assignment_reports','SELECT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer_login',
+          'public.gameplay_headquarters_assignment_reports','INSERT')
+        AND NOT EXISTS (
+          SELECT 1 FROM (VALUES
+            ('knowcraft_gameplay_event_consumer'),
+            ('knowcraft_gameplay_event_consumer_login')
+          ) AS principals(role_name)
+          WHERE has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','UPDATE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','DELETE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','TRUNCATE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','TRIGGER')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM (VALUES
+            ('knowcraft_gameplay_runtime'),
+            ('knowcraft_gameplay_fencer'),
+            ('knowcraft_gameplay_reconciler'),
+            ('knowcraft_gameplay_runtime_login'),
+            ('knowcraft_gameplay_fencer_login')
+          ) AS principals(role_name)
+          WHERE has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','SELECT')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','INSERT')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','UPDATE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','DELETE')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM aclexplode((SELECT relacl FROM pg_class
+              WHERE oid=to_regclass('public.gameplay_headquarters_assignment_reports'))) a
+          WHERE a.grantee=0
+        )
+      THEN 'PASS' ELSE 'FAIL' END,
+      'headquarters_assignment_report_projection',
+      'consumer can append/read reports only; runtime/fencer/operator and PUBLIC have no access'
 
     UNION ALL
     SELECT

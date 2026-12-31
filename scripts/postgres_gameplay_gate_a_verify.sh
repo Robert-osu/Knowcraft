@@ -280,8 +280,13 @@ checks AS (
       )
       AND to_regclass('public.gameplay_command_reconciliations') IS NOT NULL
       AND to_regprocedure('public.gameplay_reconcile_command(text,text,text,text,text,text)') IS NOT NULL
-      AND NOT has_function_privilege('PUBLIC',
-          'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
+      AND NOT EXISTS (
+          SELECT 1 FROM pg_proc p,
+               LATERAL aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
+           WHERE p.oid=to_regprocedure(
+               'public.gameplay_reconcile_command(text,text,text,text,text,text)')
+             AND a.grantee=0 AND a.privilege_type='EXECUTE'
+      )
       AND has_function_privilege('knowcraft_gameplay_reconciler',
           'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
       AND NOT has_function_privilege('knowcraft_gameplay_runtime',

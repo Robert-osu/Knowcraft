@@ -538,6 +538,8 @@ checks AS (
               'public.gameplay_headquarters_assignment_reports','TRUNCATE')
              OR has_table_privilege(principals.role_name,
               'public.gameplay_headquarters_assignment_reports','TRIGGER')
+             OR has_any_column_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_reports','UPDATE')
         )
         AND NOT EXISTS (
           SELECT 1 FROM (VALUES

@@ -308,18 +308,32 @@ checks AS (
           'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
       AND NOT has_function_privilege('knowcraft_gameplay_fencer',
           'public.gameplay_reconcile_command(text,text,text,text,text,text)','EXECUTE')
-      AND NOT has_table_privilege('knowcraft_gameplay_runtime',
-          'public.gameplay_command_reconciliations','SELECT')
-      AND NOT has_table_privilege('knowcraft_gameplay_runtime',
-          'public.gameplay_command_reconciliations','INSERT')
-      AND NOT has_table_privilege('knowcraft_gameplay_fencer',
-          'public.gameplay_command_reconciliations','SELECT')
-      AND NOT has_table_privilege('knowcraft_gameplay_fencer',
-          'public.gameplay_command_reconciliations','INSERT')
+      AND NOT EXISTS (
+          SELECT 1 FROM pg_class c,
+               LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a
+           WHERE c.oid=to_regclass('public.gameplay_command_reconciliations')
+             AND a.grantee=0
+      )
       AND has_table_privilege('knowcraft_gameplay_reconciler',
           'public.gameplay_command_reconciliations','SELECT')
-      AND NOT has_table_privilege('knowcraft_gameplay_reconciler',
-          'public.gameplay_command_reconciliations','INSERT')
+      AND NOT EXISTS (
+          SELECT 1
+            FROM (VALUES
+              ('knowcraft_gameplay_runtime'),
+              ('knowcraft_gameplay_fencer'),
+              ('knowcraft_gameplay_reconciler')
+            ) AS roles(role_name)
+           WHERE has_table_privilege(roles.role_name,
+                     'public.gameplay_command_reconciliations','INSERT')
+              OR has_table_privilege(roles.role_name,
+                     'public.gameplay_command_reconciliations','UPDATE')
+              OR has_table_privilege(roles.role_name,
+                     'public.gameplay_command_reconciliations','DELETE')
+              OR has_table_privilege(roles.role_name,
+                     'public.gameplay_command_reconciliations','TRUNCATE')
+              OR has_table_privilege(roles.role_name,
+                     'public.gameplay_command_reconciliations','TRIGGER')
+      )
       THEN 'PASS' ELSE 'FAIL' END,
       'operator_reconciliation_boundary',
       'audited reconciliation procedure is callable only by the dedicated NOLOGIN operator role; runtime/fencer cannot read or write the audit table'

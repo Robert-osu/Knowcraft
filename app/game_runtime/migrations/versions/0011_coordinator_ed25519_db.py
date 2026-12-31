@@ -57,6 +57,7 @@ def upgrade() -> None:
     DECLARE
         v_payload jsonb;
         v_public_key bytea;
+        v_field_count integer;
     BEGIN
         -- A single local process may act as both Owner and Coordinator. Remote
         -- Coordinators must always provide a signed, database-verifiable grant.
@@ -74,8 +75,11 @@ def upgrade() -> None:
         END IF;
 
         v_payload := convert_from(p_payload, 'UTF8')::jsonb;
-        IF jsonb_typeof(v_payload) IS DISTINCT FROM 'object'
-           OR jsonb_object_length(v_payload) <> 11
+        IF jsonb_typeof(v_payload) IS DISTINCT FROM 'object' THEN
+            RETURN false;
+        END IF;
+        SELECT count(*) INTO v_field_count FROM jsonb_object_keys(v_payload);
+        IF v_field_count <> 11
            OR jsonb_typeof(v_payload->'protocol_version') <> 'number'
            OR jsonb_typeof(v_payload->'owner_epoch') <> 'number'
            OR jsonb_typeof(v_payload->'coordinator_epoch') <> 'number'

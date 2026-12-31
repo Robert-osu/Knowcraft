@@ -573,6 +573,67 @@ checks AS (
 
     UNION ALL
     SELECT
+      CASE WHEN
+        to_regclass('public.gameplay_headquarters_assignment_report_conflicts') IS NOT NULL
+        AND NOT pg_has_role('knowcraft_gameplay_event_consumer',
+          (SELECT relowner FROM pg_class
+            WHERE oid=to_regclass('public.gameplay_headquarters_assignment_report_conflicts')),'MEMBER')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer',
+          'public.gameplay_headquarters_assignment_report_conflicts','SELECT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer',
+          'public.gameplay_headquarters_assignment_report_conflicts','INSERT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer_login',
+          'public.gameplay_headquarters_assignment_report_conflicts','SELECT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer_login',
+          'public.gameplay_headquarters_assignment_report_conflicts','INSERT')
+        AND NOT EXISTS (
+          SELECT 1 FROM (VALUES
+            ('knowcraft_gameplay_event_consumer'),
+            ('knowcraft_gameplay_event_consumer_login')
+          ) AS principals(role_name)
+          WHERE has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','UPDATE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','DELETE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','TRUNCATE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','TRIGGER')
+             OR has_any_column_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','UPDATE')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM (VALUES
+            ('knowcraft_gameplay_runtime'),
+            ('knowcraft_gameplay_fencer'),
+            ('knowcraft_gameplay_reconciler'),
+            ('knowcraft_gameplay_runtime_login'),
+            ('knowcraft_gameplay_fencer_login')
+          ) AS principals(role_name)
+          WHERE pg_has_role(principals.role_name,
+              (SELECT relowner FROM pg_class
+                WHERE oid=to_regclass('public.gameplay_headquarters_assignment_report_conflicts')),
+              'MEMBER')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','SELECT')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','INSERT')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','UPDATE')
+             OR has_table_privilege(principals.role_name,
+              'public.gameplay_headquarters_assignment_report_conflicts','DELETE')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM aclexplode((SELECT relacl FROM pg_class
+              WHERE oid=to_regclass('public.gameplay_headquarters_assignment_report_conflicts'))) a
+          WHERE a.grantee=0
+        )
+      THEN 'PASS' ELSE 'FAIL' END,
+      'headquarters_assignment_report_conflicts',
+      'consumer can append/read conflict audit rows only; runtime/fencer/operator and PUBLIC have no access'
+
+    UNION ALL
+    SELECT
       CASE WHEN EXISTS (
         SELECT 1
           FROM pg_proc verifier

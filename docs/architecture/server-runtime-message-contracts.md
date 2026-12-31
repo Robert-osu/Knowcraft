@@ -2,7 +2,7 @@
 
 Status: **Stage 2 — minimum interaction contract**  
 Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
-This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits, but authenticated network transport, operator reconciliation, and production delivery integration remain open.
+This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits, but authenticated network transport and production delivery integration remain open; the operator reconciliation procedure is defined in migration 0012 but is not yet deployed.
 
 ## 1. Design goals
 

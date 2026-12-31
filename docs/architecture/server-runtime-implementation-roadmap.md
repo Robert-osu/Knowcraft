@@ -217,15 +217,18 @@ Tasks:
 **L3 modules:** `control_plane.py`, `region_runtime.py`, `system_registry.py`, `resources.py`, `gameplay_models.py`, `gameplay_persistence.py`, and domain systems.
 
 Tasks:
-9. Implement the server-authoritative World Creation Pipeline from [World Creation Architecture](world-creation-architecture.md): immutable manifest, lifecycle/idempotency, deterministic seed/version, Chunk/Region placement, Region bootstrap, resumable creation, and READY gating.
-2. 1. Define the World identity/configuration contract around the existing `world_id`; do not introduce a parallel world identity or configuration source.
-2. Define Chunk identity and 16×16 cell geometry. Reuse the existing `ChunkCoordinate` and chunk-to-Region directory; specify authoritative terrain/cell contents, boundary rules, and persistence that are not yet modeled.
-3. Define Region as a connected set of Chunks with independent Scheduler/ownership. Reuse `RegionDefinition`, `WorldControlPlane`, and `ServerMultiRegionRuntime`; keep Region lifecycle generation, Owner epoch, and Coordinator epoch distinct.
-4. Define the Entity contract against actual existing game objects: stable identity/type/schema version, spatial index, Region ownership, domain state, and lifecycle. Do not force players, bots, resources, and buildings into an over-generalized state shape.
-5. Inventory legacy client/gameplay objects and classify each field as exact durable, checkpointed/resumable, or ephemeral/rebuilt before migrating its writer.
-6. Define ownership units and serializable resource schemas for each authoritative domain.
-7. Complete the open persistence contracts: assignment ownership scope/assignee identity/transitions/version rules; durable event ordering/deduplication/schema evolution; checkpoint compatibility/size limits and exact-versus-resumable contents.
-8. Implement one domain slice end-to-end before migrating the remaining gameplay: command -> validation -> Scheduler -> fenced PostgreSQL commit -> durable event/outbox -> consumer/projection -> client update.
+1. Implement the server-authoritative World Creation Pipeline from [World Creation Architecture](world-creation-architecture.md): immutable manifest, lifecycle/idempotency, deterministic seed/version, Chunk/Region placement, Region bootstrap, resumable creation, and READY gating.
+2. Define the World identity/configuration contract around the existing `world_id`; do not introduce a parallel world identity or configuration source.
+3. Define Chunk identity and 16×16 cell geometry. Reuse the existing `ChunkCoordinate` and chunk-to-Region directory; specify authoritative terrain/cell contents, boundary rules, and persistence that are not yet modeled.
+4. Define Region as a connected set of Chunks with independent Scheduler/ownership. Reuse `RegionDefinition`, `WorldControlPlane`, and `ServerMultiRegionRuntime`; keep Region lifecycle generation, Owner epoch, and Coordinator epoch distinct.
+5. Define the Entity contract against actual existing game objects: stable identity/type/schema version, spatial index, Region ownership, domain state, and lifecycle. Do not force players, bots, resources, and buildings into an over-generalized state shape.
+6. Inventory legacy client/gameplay objects and classify each field as exact durable, checkpointed/resumable, or ephemeral/rebuilt before migrating its writer.
+7. Define ownership units and serializable resource schemas for each authoritative domain.
+8. Complete the open persistence contracts: assignment ownership scope/assignee identity/transitions/version rules; durable event ordering/deduplication/schema evolution; checkpoint compatibility/size limits and exact-versus-resumable contents.
+9. Implement one domain slice end-to-end before migrating the remaining gameplay: command -> validation -> Scheduler -> fenced PostgreSQL commit -> durable event/outbox -> consumer/projection -> client update.
+10. Keep all world-creation and gameplay migration work restartable, idempotent, and synchronized with module contracts and the project-wide documentation standard.
+
+**Existing Stage 5 implementation progress:**
 4. [x] Implement the initial PostgreSQL authoritative schema, commit adapter, receipt repository, event journal reader, and outbox delivery lease adapter. Recovery execution, assignment repository integration, and checkpoint persistence/reconciliation remain open.
 5. [x] Add a transactional PostgreSQL outbox for committed domain events and delivery leases. [x] Integrate a bounded relay worker with ServerMultiRegionRuntime start/stop and diagnostics. [x] Add a restricted PostgreSQL Inbox keyed by (consumer_id, event_id), with consumer handler writes and processed marker in one transaction. [x] Register the first domain consumer factory for Headquarters bot assignment terminal reports; migration 0014 adds its append-only report projection with consumer-only SELECT/INSERT. [ ] Inject the publisher from application lifespan and emit the matching assignment terminal events from the authoritative bot workflow. [ ] Provision migration 0014 and the consumer login; define Inbox retention/dead-letter policy. A remote broker transport remains deferred until a remote consumer boundary is required.
 6. Connect recovery planning to Region startup before allowing `RUNNING`.

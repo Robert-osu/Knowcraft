@@ -115,10 +115,10 @@ GRANT knowcraft_gameplay_event_consumer
 Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` for the gameplay PostgreSQL database using that login. This is a separate credential/role, not a separate database, and it is not the gameplay runtime, fencer, migration, or operator credential. The
 startup connection guard rejects extra role memberships and authoritative-table
 write privileges. The consumer role can insert/read Inbox rows and update only
-`status` and `processed_at`; it cannot modify event identity/digest fields. It can also SELECT/INSERT the append-only `gameplay_headquarters_assignment_reports` projection, but cannot update/delete/truncate it or own it. Runtime, fencer, and operator roles have no access to that projection.
+`status` and `processed_at`; it cannot modify event identity/digest fields. It can also SELECT/INSERT the append-only `gameplay_headquarters_assignment_reports` projection and its `gameplay_headquarters_assignment_report_conflicts` audit ledger, but cannot update/delete/truncate either table or own them. Runtime, fencer, and operator roles have no access to either table.
 Runtime/fencer/reconciler roles, runtime/fencer logins, and PUBLIC have no Inbox access. The consumer role/login also has no access to authoritative gameplay tables, Coordinator signing keys, or operator reconciliation records.
 
-The first registered domain consumer handles `headquarters.assignment.completed.v1` and `headquarters.assignment.failed.v1`. It writes one terminal bot-assignment report per `(world_id, assignment_id)`; a second distinct terminal event for the same assignment is rejected. This table is a report projection, not the authoritative assignment registry.
+The first registered domain consumer handles `headquarters.assignment.completed.v1` and `headquarters.assignment.failed.v1`. It writes one terminal bot-assignment report per `(world_id, assignment_id)`; a second distinct terminal event for the same assignment is recorded in the append-only conflict ledger without overwriting the first report. These tables are consumer projections, not the authoritative assignment registry.
 
 A consumer handler and its Inbox marker execute in one transaction on PostgreSQL under the consumer-only role. The handler must write only to that same database transaction; for any
 further external effect it writes a consumer-owned outbox record. Direct network,
@@ -263,9 +263,9 @@ runtime = ServerMultiRegionRuntime(
 Configure `KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL` with the restricted
 consumer login before constructing the publisher. The relay publishes outside the
 Owner transaction. The consumer transaction inserts the Inbox identity, validates
-the immutable event, inserts the append-only report row, and marks the Inbox row
-processed before commit. A failure at any point rolls back both Inbox and report
-writes. Relay acknowledgement occurs only after the consumer transaction commits.
+the immutable event, inserts the append-only report row (or a conflict-audit row
+if a terminal report already exists), and marks the Inbox row processed before
+commit. A failure at any point rolls back the Inbox and projection writes together. Relay acknowledgement occurs only after the consumer transaction commits.
 
 The event aggregate_id must equal payload.assignment_id. The payload contains
 `assignment_id`, `base_id`, `bot_id`, `task_type`, `status`, and optional

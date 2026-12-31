@@ -90,7 +90,8 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                            AND c.relname IN (
                                'gameplay_ownership_fences', 'gameplay_region_states',
                                'gameplay_command_receipts', 'gameplay_domain_events',
-                               'gameplay_outbox', 'gameplay_ownership_transitions'
+                               'gameplay_outbox', 'gameplay_ownership_transitions',
+                               'gameplay_headquarters_assignment_reports'
                            )
                            AND pg_has_role(session_user, c.relowner, 'MEMBER')
                     ),

@@ -13,9 +13,10 @@ readiness. Multi-server HA is a later deployment concern.
 TODO: this registry remains an in-memory publication boundary, not the durable
 store. In PostgreSQL mode, command and autonomous-system replacements are published
 only after their state/receipt/event/outbox transaction commits.
-Captured mutable references and external side effects remain outside rollback and
-are forbidden in command handlers. Remote Worker results return to the authoritative
-Owner for validation and commit.
+Captured mutable references and external side effects remain outside rollback.
+Handlers must not use them to mutate authoritative state or perform irreversible
+work; this is a handler contract, not an enforcement mechanism of the registry.
+Remote Worker results must return to the authoritative Owner for validation and commit.
 """
 
 from __future__ import annotations

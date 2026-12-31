@@ -1,7 +1,16 @@
-"""Read-only PostgreSQL recovery queries.
+"""Read-only PostgreSQL queries used to build a consistent Region recovery plan.
 
-These adapters do not execute recovery or authorize authoritative writes.
-A caller must coordinate recovery against a consistent state before readiness.
+ROLE: load durable checkpoints and committed domain events for recovery orchestration.
+FLOW: recovery coordinator establishes a consistent recovery boundary -> readers load
+checkpoint/event records -> planner reconstructs the required Region state -> runtime
+must complete reconciliation before admitting commands.
+LEVELS: L1 = Region durability and recovery architecture; L2 = PostgreSQL recovery
+read path; L3 = checkpoint and event reader adapters.
+STATUS: IMPLEMENTED — read-only PostgreSQL checkpoint and event queries are available.
+NEXT: connect these readers to the enforcing lifecycle/recovery coordinator and
+complete checkpoint format, consistency boundary, and operator reconciliation.
+LIMITS: these adapters do not execute recovery, mutate authoritative state, or
+authorize writes. A caller must coordinate a consistent recovery before readiness.
 """
 
 from __future__ import annotations

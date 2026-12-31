@@ -330,6 +330,59 @@ class ServerSimulationScheduler:
         self._coordinator_capability = coordinator_capability
         self._durable_state_version = initial_snapshot.state_version
 
+    def renew_postgres_authority(
+        self,
+        renew: Callable[
+            [], tuple[OwnerCommitCapability, ControlPlaneCommitCapability]
+        ],
+    ) -> None:
+        """Renew the DB fence and publish its capabilities between scheduler ticks.
+
+        The callback must complete the Control Plane renewal and PostgreSQL fence
+        installation before returning the refreshed capabilities. Holding the
+        execution lock across both operations prevents a tick from committing with
+        the previous grant after PostgreSQL has installed the renewed grant.
+        """
+        if self._postgres_committer is None:
+            raise RuntimeError("PostgreSQL authority is not configured")
+        with self._execution_lock:
+            previous_owner = self._owner_capability
+            previous_coordinator = self._coordinator_capability
+            if previous_owner is None or previous_coordinator is None:
+                raise RuntimeError("PostgreSQL authority capabilities are unavailable")
+
+            owner, coordinator = renew()
+            if not isinstance(owner, OwnerCommitCapability):
+                raise TypeError("authority renewal must return an OwnerCommitCapability")
+            if not isinstance(coordinator, ControlPlaneCommitCapability):
+                raise TypeError(
+                    "authority renewal must return a ControlPlaneCommitCapability"
+                )
+            if (
+                owner.owner_id != previous_owner.owner_id
+                or owner.ownership_epoch != previous_owner.ownership_epoch
+                or owner.proof != previous_owner.proof
+            ):
+                raise RuntimeError("lease renewal changed Owner identity or epoch")
+            if (
+                coordinator.coordinator_id != previous_coordinator.coordinator_id
+                or coordinator.coordinator_epoch != previous_coordinator.coordinator_epoch
+                or coordinator.proof != previous_coordinator.proof
+                or coordinator.grant_id != previous_coordinator.grant_id
+                or coordinator.control_plane_revision
+                < previous_coordinator.control_plane_revision
+                or coordinator.lease_expires_at is None
+                or previous_coordinator.lease_expires_at is None
+                or coordinator.lease_expires_at <= previous_coordinator.lease_expires_at
+            ):
+                raise RuntimeError(
+                    "lease renewal changed authority identity or did not advance "
+                    "the same grant's revision and expiry"
+                )
+
+            self._owner_capability = owner
+            self._coordinator_capability = coordinator
+
     def register(
         self,
         system_id: str,

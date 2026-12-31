@@ -4,7 +4,7 @@ ROLE: make consumer-side database effects atomic with event_id deduplication.
 FLOW: insert (consumer_id, event_id) -> lock/validate existing identity -> run a
 database-only handler -> mark processed in the same transaction.
 LIMITS: this does not make arbitrary network/file effects exactly-once. Handlers may
-write only to the consumer database transaction; further external effects must be
+write only to the active PostgreSQL transaction under the consumer-only identity; further external effects must be
 written to that consumer's own outbox. The gameplay Owner/runtime credentials are
 not used by this consumer boundary.
 """
@@ -61,7 +61,7 @@ class PostgresInboxConsumer:
     """Deduplicate and apply one event in a single consumer-database transaction.
 
     The handler receives the active SQLAlchemy Session and must perform only
-    transactional writes in that same database. It must not commit/rollback the
+    transactional writes in that same PostgreSQL database. It must not commit/rollback the
     Session itself, call remote services, publish directly, or launch detached work.
     """
 

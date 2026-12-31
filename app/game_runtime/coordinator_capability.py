@@ -147,6 +147,10 @@ class CoordinatorAttestation:
             "signature": self.signature,
         }
 
+    def signature_bytes(self) -> bytes:
+        """Return the detached Ed25519 signature as raw bytes for PostgreSQL."""
+        return _b64url_decode(self.signature)
+
 
 def sign_coordinator_attestation(
     payload: CoordinatorAttestationPayload,

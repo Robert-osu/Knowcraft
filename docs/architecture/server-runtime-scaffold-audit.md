@@ -3,7 +3,7 @@
 > Implementation navigation: [Hierarchical implementation roadmap](server-runtime-implementation-roadmap.md). The roadmap maps each finding to L1 architecture, L2 subsystem, L3 module, and ordered L4/L5 work stages.
 
 **Branch:** `feature/assistant-tts-improvements`  
-**Review:** updated after the Stage 2 command-envelope, in-memory transaction-boundary, and atomic receipt-contract work; source inspection only.  
+**Review:** 2026-12-31 static re-audit after PostgreSQL authoritative commit, receipt integration, outbox, fencing hardening, and scheduler fixes; source inspection only.  
 **Scope:** `app/game_runtime/`, current architecture documents, and startup registration.  
 **Method:** source inspection only. No tests, CI, workflows, or runtime were executed.
 
@@ -15,8 +15,8 @@ It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now c
 
 - full lifecycle orchestration, recovery, and generation-aware supervision are not implemented;
 - network sender identity is not established by a server gateway;
-- command IDs are not yet receipt-deduplicated, so retries can still repeat a critical outcome;
-- the in-memory transaction covers declared resource writes and staged events, but not captured mutable state, external effects, durable commit, or commit-time Owner fencing;
+- durable command identity, receipt deduplication, PostgreSQL atomic commit, and DB fence-row serialization now exist; the remaining trusted-boundary gap is database-side Ed25519 attestation verification plus restricted typed procedures/least-privilege roles;
+- in-memory resource staging still does not roll back captured mutable references or external side effects; domain handlers require review against that boundary;
 - Region startup/failure supervision is not yet lifecycle-aware;
 - gameplay persistence contracts have no provider or recovery executor;
 - the server runtime is not yet connected to the FastAPI application lifecycle or browser gameplay.
@@ -49,15 +49,15 @@ The envelope validates JSON-compatible payload data, rejects unsupported/non-fin
 
 **Boundary:** immutability prevents post-construction payload mutation; it does not deduplicate command IDs or persist receipts.
 
-### P1 — Receipt contract is defined but not integrated with authoritative commit
+### PARTIAL — Receipt-backed authoritative commit is integrated; status API/reconciliation remain open
 
 **Where:** `contracts.py:CommandIdentity`, `CommandEnvelope.fingerprint`, `COMMAND_STATUS_TRANSITIONS`; `gameplay_persistence.py:CommandReceipt`, `CommandReceiptRepository`; `scheduler.py:submit_command`, `_process_commands`.
 
-The receipt contract now defines the composite identity `(world_id, trusted source_id, command_id)`, a semantic fingerprint, atomic insert-if-absent claim, and compare-and-set status transitions. The Scheduler still does not consult a receipt repository; its bounded `CommandResult` history is process-local diagnostics only.
+The receipt contract defines the composite identity `(world_id, trusted source_id, command_id)`, semantic fingerprint, insert-if-absent claim, and compare-and-set transitions. Scheduler admission persists RECEIVED then QUEUED; restored pending commands are advanced to QUEUED; execution persists EXECUTING; COMPLETED is written only by the atomic PostgreSQL commit. CommandResult remains process-local diagnostics.
 
-**Critical integration constraint:** the authoritative ResourceRegistry is in-memory. A separately durable receipt cannot atomically commit the world-state mutation. Writing `COMPLETED` before state commit risks losing an accepted outcome; writing it after state commit leaves a crash window in which the outcome may be repeated. A persisted `EXECUTING` receipt after restart is ambiguous and must be reconciled, not blindly replayed.
+**Current guarantee:** PostgreSQL commits Region state, command result, COMPLETED receipt, domain events, and outbox rows in one transaction under the current Owner/Coordinator fence. A persisted EXECUTING receipt after restart remains ambiguous and blocks readiness until reconciliation. The in-memory ResourceRegistry is staged and published only after COMMIT; it is not an independently durable object store.
 
-**TODO:** introduce receipt-backed execution only when authoritative state, outcome/events, receipt completion, and current Owner fencing share one durable commit boundary. Keep `source_id` assigned by trusted server ingress. Until then, do not claim exactly-once or crash-safe command completion.
+**Remaining TODO:** expose trusted durable status retrieval, complete operator reconciliation for ambiguous outcomes, and review every domain handler for captured mutable references/external side effects. Keep `source_id` assigned by trusted server ingress.
 
 ### RESOLVED WITH EXPLICIT LIMITS — Declared command writes have an in-memory transaction boundary
 
@@ -77,25 +77,21 @@ The host still starts one thread per local Region directly and does not use the 
 
 **TODO:** add a per-Region lifecycle coordinator and supervisor. Track startup outcome for each Region separately. Define retry as a new lifecycle generation, not reuse of an arbitrary half-started scheduler.
 
-### P2 — DRR cost configuration can make commands permanently ineligible
+### RESOLVED — DRR cost configuration cannot make commands permanently ineligible
 
 **Where:** `scheduler.py:ServerSimulationScheduler.__init__`, `_process_commands`.
 
-The configuration validates that limits are positive, but does not require `max_command_cost <= max_command_cost_per_tick`. If a handler returns a cost above the per-tick budget but below `max_command_cost`, the command is never selected for execution and is not rejected.
+The Scheduler validates `max_command_cost <= max_command_cost_per_tick` and rejects handler-estimated costs above the configured maximum before execution.
 
-**Risk:** a source queue can remain blocked behind a command that can never fit into any tick.
+**Status:** this configuration deadlock was corrected; no tests were run as part of this static review.
 
-**TODO:** validate compatible limits at construction or explicitly reject a command whose cost exceeds the per-tick budget.
-
-### P2 — Event subscriber failures can fail the whole Region tick
+### PARTIAL — Local event subscriber failures are isolated; system failures still stop the Region
 
 **Where:** `scheduler.py:ServerSimulationScheduler.step`.
 
-Event handlers are called inline without per-subscriber isolation. An exception escapes the tick and terminates the Region loop through the host's outer exception handler. System update exceptions similarly stop the Region loop.
+Local event handlers are now isolated individually: an exception is logged and later subscribers still run. An exception from `system.update()` still fails the Region tick and stops that Region.
 
-**Risk:** a non-critical observer can stop authoritative simulation.
-
-**TODO:** classify subscribers/systems by criticality and define isolation policy. Critical state-transition failures may fail the Region; telemetry/notification consumers should not.
+**Remaining risk/TODO:** system criticality is not classified. Define explicit per-system failure policy (stop, degrade, or isolate) and ensure critical state-transition failures cannot be silently ignored.
 
 ### P2 — Two runtime hosts overlap
 
@@ -121,7 +117,7 @@ Mode and listener collections are mutated without an internal lock. Listener cal
 
 **Where:** `scheduler.py:SimulationEvent`, `gameplay_persistence.py`.
 
-The Scheduler's in-memory `SimulationEvent` is a transient dispatch object: its payload is not detached/frozen and it has no durable event identity or sequence. Separately, `DomainEventRecord` already declares `event_id` and `aggregate_version`, but the complete per-ownership-unit ordering and consumer deduplication contract is not yet enforced. Assignment status remains free-form, and assignment ownership/Region scope plus checkpoint compatibility still need decisions.
+The Scheduler's in-memory `SimulationEvent` is a transient dispatch object: its payload is not detached/frozen and it has no durable event identity or sequence. Separately, `DomainEventRecord` declares `event_id`, `aggregate_version`, and `event_index`; recovery reads now preserve the explicit `event_index` order within each aggregate version. Cross-aggregate/Region-wide ordering and consumer deduplication remain separate contracts. Assignment status remains free-form, and assignment ownership/Region scope plus checkpoint compatibility still need decisions.
 
 **TODO:** distinguish transient notifications from durable domain events; finalize ordering, immutability, deduplication, assignment transitions, and checkpoint semantics before creating ORM tables or delivery workers. The Protocol-only layer remains contracts, not an implemented recovery system.
 
@@ -139,7 +135,7 @@ Optimistic revision checks protect the local snapshot against stale writers shar
 
 **Where:** `app/game_runtime/`, application startup.
 
-The current Region runtime is not started through the FastAPI lifespan with a defined world/Region configuration. Browser-side bot coordination and world mutations are not connected to these server contracts.
+The Region runtime is not yet started through the FastAPI lifespan with a defined world/Region configuration. Browser-side bot coordination and world mutations are not connected to these server contracts. The outbox relay also exists as a standalone adapter and is not yet host-lifecycle integrated.
 
 **TODO:** first define configuration and application lifecycle ownership; then wire one authoritative host. Do not connect the browser's current BotManager directly to server internals.
 
@@ -185,4 +181,4 @@ This order closes correctness gaps before adding more distributed infrastructure
 
 ## 6. Scope intentionally not implemented
 
-This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The current stage remains an architecture scaffold.
+This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The current stage has a real PostgreSQL commit/persistence foundation, but the trusted DB boundary and production lifecycle integration remain incomplete.

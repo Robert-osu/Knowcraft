@@ -15,7 +15,7 @@ It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now c
 
 - full lifecycle orchestration, recovery, and generation-aware supervision are not implemented;
 - network sender identity is not established by a server gateway;
-- durable command identity, receipt deduplication, PostgreSQL atomic commit, and DB fence-row serialization now exist; the remaining trusted-boundary gap is database-side Ed25519 attestation verification plus restricted typed procedures/least-privilege roles;
+- durable command identity, receipt deduplication, PostgreSQL atomic commit, and DB fence-row serialization now exist; migrations 0010–0011 implement typed SECURITY DEFINER write procedures, runtime/fencer privilege separation, and pgsodium-backed database verification of remote Coordinator Ed25519 attestations; deployment and independent verification of those controls remain outstanding;
 - in-memory resource staging still does not roll back captured mutable references or external side effects; domain handlers require review against that boundary;
 - Region startup/failure supervision is not yet lifecycle-aware;
 - PostgreSQL commit, receipt, event/outbox, and recovery-read adapters exist; assignment/checkpoint repositories and the recovery executor remain missing;
@@ -39,7 +39,7 @@ The Region host now opens admission only after the first Scheduler tick complete
 
 Both ingress methods now require an explicit integer `ownership_epoch`; missing, boolean, or stale values are rejected. The current owner server ID is checked against the local Control Plane placement before queue admission.
 
-**Remaining boundary:** this is a local metadata comparison, not distributed fencing. It does not validate Coordinator epoch, lease ownership, or authority at commit time. A Network Gateway must attach the server-validated epoch; callers must not derive it from client data.
+**Remaining boundary:** this is a local ingress metadata check, not proof of distributed ownership. The authoritative PostgreSQL commit separately validates the installed Owner fence, Coordinator grant metadata, lease, and proof under the database fence-row lock. A Network Gateway must attach trusted server-side identity and epoch; callers must not derive them from client data.
 
 ### RESOLVED — Command envelopes are detached and immutable
 
@@ -170,15 +170,15 @@ References:
 ## 5. Recommended order of future work
 
 1. [x] **Close local command admission:** readiness gate, explicit ownership epoch, one validation path, and protection against direct hosted-Scheduler ingress.
-2. **Current stage — close Stage 2A trusted DB boundary:** DB-side attestation verification (or accepted workload-bound equivalent), typed procedures, and least-privilege roles.
+2. **Current stage — deploy and independently verify Stage 2A Gate A:** install pgsodium, apply migrations 0009–0011, provision Coordinator public keys and separate database logins, then verify effective privileges and Gateway credential isolation. The source implementation of typed procedures and database-side attestation verification is present; deployment evidence is not.
 3. **Complete Region lifecycle orchestration:** ownership validation -> recovery plan -> system initialization -> READY -> RUNNING; independent failure supervision per Region.
 4. **Define system update failure policy;** DRR cost invariants and local subscriber isolation are implemented.
 5. **Define authenticated Network Gateway and application hosting:** trusted source identity, FastAPI lifespan, world/Region configuration, clean shutdown.
 6. **Only then connect domain systems and gameplay persistence providers.**
-7. **Later:** multi-server leases/consensus, fencing, ownership transfer, replication, and remote Workers.
+7. **Later:** multi-server consensus-backed placement, cluster-wide ownership transfer, replication, and remote Workers. PostgreSQL commit-time fencing is already implemented in source; production deployment and multi-node durability evidence remain separate gates.
 
 This order closes correctness gaps before adding more distributed infrastructure. Local rejection currently returns `False`; structured rejection reasons are a diagnostics/API improvement, not a claim of the current implementation.
 
 ## 6. Scope intentionally not implemented
 
-This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The current stage has a real PostgreSQL commit/persistence foundation, but the trusted DB boundary and production lifecycle integration remain incomplete.
+This audit does not add ORM tables for gameplay recovery, outbox/inbox delivery, distributed consensus, remote workers, entity migration, browser integration, or a production network gateway. The repository contains the PostgreSQL authoritative commit foundation and source implementation of the restricted write boundary, including database-side remote Coordinator signature verification. The target database has not been provisioned or independently verified here; production lifecycle integration and recovery orchestration also remain incomplete.

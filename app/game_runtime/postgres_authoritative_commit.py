@@ -25,7 +25,7 @@ import hashlib
 import json
 from typing import Any
 
-from sqlalchemy import func, select, text
+from sqlalchemy import select, text
 
 from .contracts import CommandEnvelope, CommandStatus
 from .coordinator_capability import (

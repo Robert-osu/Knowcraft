@@ -248,13 +248,15 @@ checks AS (
              AND NOT EXISTS (
                SELECT 1
                  FROM pg_roles r
-                WHERE r.rolname IN ('knowcraft_gameplay_runtime','knowcraft_gameplay_fencer')
+                WHERE r.rolname IN ('knowcraft_gameplay_runtime','knowcraft_gameplay_fencer',
+                                    'knowcraft_gameplay_runtime_login','knowcraft_gameplay_fencer_login')
                   AND (
                     has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'SELECT')
                     OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'INSERT')
                     OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'UPDATE')
                     OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'DELETE')
                     OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'TRUNCATE')
+                    OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'TRIGGER')
                   )
              )
              AND NOT EXISTS (

@@ -193,27 +193,26 @@ class ApplicationModuleHost:
                 finally:
                     self.context._deactivate()
             self._state = "running"
-        except Exception:
+        except BaseException:
             self._state = "rolling_back"
             await self._stop_started(suppress_errors=True)
             self._state = "failed"
             raise
 
     async def _stop_started(self, *, suppress_errors: bool) -> None:
-        errors: list[tuple[str, Exception]] = []
+        errors: list[tuple[str, BaseException]] = []
         while self._started:
             module = self._started.pop()
             self.context._activate(module.module_id, module.provides)
             try:
                 await module.stop(self.context)
-            except Exception as error:
+            except BaseException as error:
                 errors.append((module.module_id, error))
             finally:
                 self.context._deactivate()
                 self.context._unpublish(module.module_id)
         if errors and not suppress_errors:
-            details = "; ".join(f"{module_id}: {error}" for module_id, error in errors)
-            raise RuntimeError("one or more modules failed to stop: " + details) from errors[0][1]
+            raise errors[0][1]
 
     async def stop(self) -> None:
         if self._state == "stopped":

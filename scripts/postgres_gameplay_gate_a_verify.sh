@@ -82,7 +82,7 @@ checks AS (
                      query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
                                   false, true, '')),
                ','
-             ) = '0012_operator_command_reconciliation' THEN 'PASS'
+             ) = '0013_event_consumer_inbox' THEN 'PASS'
         ELSE 'FAIL' END,
       'migration_head',
       'Alembic head is exactly 0013_event_consumer_inbox'

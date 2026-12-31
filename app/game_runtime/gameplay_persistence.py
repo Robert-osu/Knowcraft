@@ -30,9 +30,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
+from typing import Any, Mapping, Protocol, Sequence
 
 from .contracts import CommandStatus
-from typing import Any, Mapping, Protocol, Sequence
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,7 +93,9 @@ class CommandReceipt:
 def _freeze_status_value(value: Any) -> Any:
     """Detach and recursively freeze JSON-shaped status results."""
     if isinstance(value, Mapping):
-        return MappingProxyType({key: _freeze_status_value(item) for key, item in value.items()})
+        return MappingProxyType({
+            key: _freeze_status_value(item) for key, item in value.items()
+        })
     if isinstance(value, (list, tuple)):
         return tuple(_freeze_status_value(item) for item in value)
     return value

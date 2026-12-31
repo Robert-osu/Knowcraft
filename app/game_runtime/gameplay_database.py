@@ -274,7 +274,7 @@ def get_gameplay_event_consumer_engine() -> Engine:
         if (
             not projection_exists or not can_select or not can_insert
             or can_update or can_delete or can_truncate or can_trigger
-            or is_projection_owner
+            or has_column_update or is_projection_owner
         ):
             raise RuntimeError(
                 f"{GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV} must have only "

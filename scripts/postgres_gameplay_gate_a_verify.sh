@@ -127,10 +127,13 @@ checks AS (
     
     UNION ALL
     SELECT
-      CASE WHEN NOT has_schema_privilege('knowcraft_gameplay_runtime','public','CREATE')
-             AND NOT has_schema_privilege('knowcraft_gameplay_fencer','public','CREATE')
-             AND NOT has_schema_privilege('knowcraft_gameplay_runtime_login','public','CREATE')
-             AND NOT has_schema_privilege('knowcraft_gameplay_fencer_login','public','CREATE')
+      CASE WHEN (SELECT count(*) FROM pg_roles
+                         WHERE rolname IN (SELECT name FROM principal_roles))=4
+             AND NOT EXISTS (
+               SELECT 1 FROM pg_roles r
+                WHERE r.rolname IN (SELECT name FROM principal_roles)
+                  AND has_schema_privilege(r.oid,'public','CREATE')
+             )
            THEN 'PASS' ELSE 'FAIL' END,
       'trusted_schema',
       'neither component role nor login can CREATE in public'
@@ -141,13 +144,15 @@ checks AS (
         (SELECT count(*) FROM required_tables t
           WHERE to_regclass('public.'||t.name) IS NOT NULL)=6
         AND NOT EXISTS (
-          SELECT 1 FROM principal_roles r CROSS JOIN required_tables t
+          SELECT 1 FROM principal_roles r
+           JOIN pg_roles pr ON pr.rolname=r.name
+           CROSS JOIN required_tables t
            JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
-          WHERE has_table_privilege(r.name, c.oid, 'INSERT')
-             OR has_table_privilege(r.name, c.oid, 'UPDATE')
-             OR has_table_privilege(r.name, c.oid, 'DELETE')
-             OR has_table_privilege(r.name, c.oid, 'TRUNCATE')
-             OR has_table_privilege(r.name, c.oid, 'TRIGGER')
+          WHERE has_table_privilege(pr.oid, c.oid, 'INSERT')
+             OR has_table_privilege(pr.oid, c.oid, 'UPDATE')
+             OR has_table_privilege(pr.oid, c.oid, 'DELETE')
+             OR has_table_privilege(pr.oid, c.oid, 'TRUNCATE')
+             OR has_table_privilege(pr.oid, c.oid, 'TRIGGER')
         ) THEN 'PASS' ELSE 'FAIL' END,
       'table_write_privileges',
       'component roles have no direct/effective DML, TRUNCATE, or TRIGGER on authoritative tables'
@@ -158,9 +163,11 @@ checks AS (
         (SELECT count(*) FROM required_tables t
           WHERE to_regclass('public.'||t.name) IS NOT NULL)=6
         AND NOT EXISTS (
-          SELECT 1 FROM principal_roles r CROSS JOIN required_tables t
+          SELECT 1 FROM principal_roles r
+          JOIN pg_roles pr ON pr.rolname=r.name
+          CROSS JOIN required_tables t
           JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
-           WHERE pg_has_role(r.name, c.relowner, 'MEMBER')
+           WHERE pg_has_role(pr.oid, c.relowner, 'MEMBER')
         ) THEN 'PASS' ELSE 'FAIL' END,
       'table_ownership',
       'component roles are not members of authoritative table owners'
@@ -182,12 +189,13 @@ checks AS (
         SELECT 1
           FROM required_functions f
           JOIN pg_proc p ON p.oid=to_regprocedure(f.signature)
-         WHERE NOT has_function_privilege(f.allowed_role, p.oid, 'EXECUTE')
-            OR has_function_privilege(
+          JOIN pg_roles allowed ON allowed.rolname=f.allowed_role
+          JOIN pg_roles other_role ON other_role.rolname=
                  CASE WHEN f.allowed_role='knowcraft_gameplay_runtime'
                       THEN 'knowcraft_gameplay_fencer'
-                      ELSE 'knowcraft_gameplay_runtime' END,
-                 p.oid, 'EXECUTE')
+                      ELSE 'knowcraft_gameplay_runtime' END
+         WHERE NOT has_function_privilege(allowed.oid, p.oid, 'EXECUTE')
+            OR has_function_privilege(other_role.oid, p.oid, 'EXECUTE')
             OR EXISTS (
                  SELECT 1
                    FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
@@ -208,13 +216,17 @@ checks AS (
             ('public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)')
           ) AS legacy(signature)
           JOIN pg_proc p ON p.oid=to_regprocedure(legacy.signature)
-         WHERE EXISTS (
+          CROSS JOIN pg_roles runtime_role
+          CROSS JOIN pg_roles fencer_role
+         WHERE runtime_role.rolname='knowcraft_gameplay_runtime'
+           AND fencer_role.rolname='knowcraft_gameplay_fencer'
+           AND (EXISTS (
                  SELECT 1
                    FROM aclexplode(COALESCE(p.proacl, acldefault('f', p.proowner))) a
                   WHERE a.grantee=0 AND a.privilege_type='EXECUTE'
                )
-            OR has_function_privilege('knowcraft_gameplay_runtime',p.oid,'EXECUTE')
-            OR has_function_privilege('knowcraft_gameplay_fencer',p.oid,'EXECUTE')
+            OR has_function_privilege(runtime_role.oid,p.oid,'EXECUTE')
+            OR has_function_privilege(fencer_role.oid,p.oid,'EXECUTE'))
       ) THEN 'PASS' ELSE 'FAIL' END,
       'legacy_function_acl',
       'unverified fence/commit and attestation helper are not executable by PUBLIC/runtime/fencer'

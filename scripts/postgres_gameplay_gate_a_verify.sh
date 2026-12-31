@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# Independent, read-only Gate A verification for the PostgreSQL gameplay boundary.
+# Requires a DBA/read-only audit connection able to inspect catalog metadata.
+set -euo pipefail
+
+DB_URL="${KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL:-}"
+if [[ -z "$DB_URL" ]]; then
+  printf '[FAIL] Set KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL to the target database URL.\n' >&2
+  exit 2
+fi
+if ! command -v psql >/dev/null 2>&1; then
+  printf '[FAIL] psql is not installed or not on PATH.\n' >&2
+  exit 2
+fi
+
+SQL=$(cat <<'SQL'
+WITH
+required_tables(name) AS (
+    VALUES
+      ('gameplay_ownership_fences'),
+      ('gameplay_region_states'),
+      ('gameplay_command_receipts'),
+      ('gameplay_domain_events'),
+      ('gameplay_outbox'),
+      ('gameplay_ownership_transitions')
+),
+component_roles(name) AS (
+    VALUES ('knowcraft_gameplay_runtime'), ('knowcraft_gameplay_fencer')
+),
+login_roles(login_name, component_name) AS (
+    VALUES
+      ('knowcraft_gameplay_runtime_login', 'knowcraft_gameplay_runtime'),
+      ('knowcraft_gameplay_fencer_login', 'knowcraft_gameplay_fencer')
+),
+required_functions(name, signature, allowed_role) AS (
+    VALUES
+      ('install_fence_verified',
+       'public.gameplay_install_fence_verified(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb,text,bytea,bytea)',
+       'knowcraft_gameplay_fencer'),
+      ('revoke_fence_verified',
+       'public.gameplay_revoke_fence_verified(text,text,text,bigint,text,text,bigint,text,text,bigint,timestamptz,text,bytea,bytea)',
+       'knowcraft_gameplay_fencer'),
+      ('authoritative_commit_verified',
+       'public.gameplay_authoritative_commit_verified(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb,timestamptz,text,bytea,bytea)',
+       'knowcraft_gameplay_runtime'),
+      ('receipt_claim',
+       'public.gameplay_receipt_claim(jsonb)',
+       'knowcraft_gameplay_runtime'),
+      ('receipt_transition',
+       'public.gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text)',
+       'knowcraft_gameplay_runtime'),
+      ('outbox_claim',
+       'public.gameplay_outbox_claim(integer,integer)',
+       'knowcraft_gameplay_runtime'),
+      ('outbox_ack',
+       'public.gameplay_outbox_ack(text,text)',
+       'knowcraft_gameplay_runtime'),
+      ('outbox_retry',
+       'public.gameplay_outbox_retry(text,text,integer,text)',
+       'knowcraft_gameplay_runtime')
+),
+checks AS (
+    SELECT
+      CASE WHEN EXISTS (SELECT 1 FROM pg_extension WHERE extname='pgsodium')
+             AND to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)') IS NOT NULL
+           THEN 'PASS' ELSE 'FAIL' END AS status,
+      'pgsodium' AS check_name,
+      'extension and detached Ed25519 verifier are installed' AS detail
+
+    UNION ALL
+    SELECT
+      CASE WHEN to_regclass('public.alembic_version') IS NOT NULL
+             AND (SELECT count(*)=1 AND min(version_num)='0011_coordinator_ed25519_db'
+                    FROM public.alembic_version)
+           THEN 'PASS' ELSE 'FAIL' END,
+      'migration_head',
+      'Alembic head is exactly 0011_coordinator_ed25519_db'
+
+    UNION ALL
+    SELECT
+      CASE WHEN count(*)=2
+             AND bool_and(NOT rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls)
+           THEN 'PASS' ELSE 'FAIL' END,
+      'component_roles',
+      'runtime and fencer roles exist as NOLOGIN, non-superuser, non-CREATEROLE, non-BYPASSRLS roles'
+    FROM pg_roles
+    WHERE rolname IN (SELECT name FROM component_roles)
+
+    UNION ALL
+    SELECT
+      CASE WHEN count(*)=2
+             AND bool_and(rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls)
+           THEN 'PASS' ELSE 'FAIL' END,
+      'login_roles',
+      'separate runtime/fencer login roles exist with restricted role attributes'
+    FROM pg_roles
+    WHERE rolname IN (SELECT login_name FROM login_roles)
+
+    UNION ALL
+    SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1
+          FROM login_roles l
+          LEFT JOIN pg_roles login ON login.rolname=l.login_name
+          LEFT JOIN pg_roles component ON component.rolname=l.component_name
+         WHERE login.oid IS NULL OR component.oid IS NULL
+            OR NOT pg_has_role(login.oid, component.oid, 'MEMBER')
+            OR (SELECT count(*)
+                  FROM pg_auth_members m
+                 WHERE m.member=login.oid) <> 1
+            OR EXISTS (
+                SELECT 1 FROM pg_auth_members m
+                 WHERE m.member=login.oid AND m.roleid<>component.oid
+            )
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'login_membership',
+      'each login inherits exactly its own component role and no other direct role'
+    
+    UNION ALL
+    SELECT
+      CASE WHEN NOT has_schema_privilege('knowcraft_gameplay_runtime','public','CREATE')
+             AND NOT has_schema_privilege('knowcraft_gameplay_fencer','public','CREATE')
+             AND NOT has_schema_privilege('knowcraft_gameplay_runtime_login','public','CREATE')
+             AND NOT has_schema_privilege('knowcraft_gameplay_fencer_login','public','CREATE')
+           THEN 'PASS' ELSE 'FAIL' END,
+      'trusted_schema',
+      'neither component role nor login can CREATE in public'
+
+    UNION ALL
+    SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1 FROM component_roles r CROSS JOIN required_tables t
+         WHERE has_table_privilege(r.name, 'public.'||t.name, 'INSERT')
+            OR has_table_privilege(r.name, 'public.'||t.name, 'UPDATE')
+            OR has_table_privilege(r.name, 'public.'||t.name, 'DELETE')
+            OR has_table_privilege(r.name, 'public.'||t.name, 'TRUNCATE')
+            OR has_table_privilege(r.name, 'public.'||t.name, 'TRIGGER')
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'table_write_privileges',
+      'component roles have no direct/effective DML, TRUNCATE, or TRIGGER on authoritative tables'
+
+    UNION ALL
+    SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1 FROM component_roles r CROSS JOIN required_tables t
+        JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
+         WHERE pg_has_role(r.name, c.relowner, 'MEMBER')
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'table_ownership',
+      'component roles are not members of authoritative table owners'
+
+    UNION ALL
+    SELECT
+      CASE WHEN count(*)=8
+             AND bool_and(p.prosecdef)
+             AND bool_and(p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp'])
+           THEN 'PASS' ELSE 'FAIL' END,
+      'security_definer_functions',
+      'all verified and receipt/outbox entry points exist as SECURITY DEFINER with pinned search_path'
+    FROM required_functions f
+    JOIN pg_proc p ON p.oid=to_regprocedure(f.signature)
+
+    UNION ALL
+    SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1
+          FROM required_functions f
+          JOIN pg_proc p ON p.oid=to_regprocedure(f.signature)
+         WHERE NOT has_function_privilege(f.allowed_role, p.oid, 'EXECUTE')
+            OR has_function_privilege(
+                 CASE WHEN f.allowed_role='knowcraft_gameplay_runtime'
+                      THEN 'knowcraft_gameplay_fencer'
+                      ELSE 'knowcraft_gameplay_runtime' END,
+                 p.oid, 'EXECUTE')
+            OR has_function_privilege('PUBLIC', p.oid, 'EXECUTE')
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'verified_function_acl',
+      'only the intended component role can execute each verified/runtime procedure; PUBLIC cannot'
+
+    UNION ALL
+    SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1
+          FROM (VALUES
+            ('public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb)'),
+            ('public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint)'),
+            ('public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb)'),
+            ('public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)')
+          ) AS legacy(signature)
+          JOIN pg_proc p ON p.oid=to_regprocedure(legacy.signature)
+         WHERE has_function_privilege('PUBLIC',p.oid,'EXECUTE')
+            OR has_function_privilege('knowcraft_gameplay_runtime',p.oid,'EXECUTE')
+            OR has_function_privilege('knowcraft_gameplay_fencer',p.oid,'EXECUTE')
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'legacy_function_acl',
+      'unverified fence/commit and attestation helper are not executable by PUBLIC/runtime/fencer'
+
+    UNION ALL
+    SELECT
+      CASE WHEN to_regclass('public.gameplay_coordinator_signing_keys') IS NOT NULL
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','SELECT')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','INSERT')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','SELECT')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','INSERT')
+           THEN 'PASS' ELSE 'FAIL' END,
+      'coordinator_key_registry',
+      'key registry exists and is not readable/writable by runtime or fencer roles'
+
+    UNION ALL
+    SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1 FROM pg_proc p
+         WHERE p.oid=to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)')
+           AND NOT has_function_privilege('knowcraft_gameplay_migration_owner',p.oid,'EXECUTE')
+      ) THEN 'PASS' ELSE 'WARN' END,
+      'migration_owner_crypto_privilege',
+      'if role knowcraft_gameplay_migration_owner is used, it must have pgsodium verifier EXECUTE'
+)
+SELECT status, check_name, detail FROM checks ORDER BY
+  CASE status WHEN 'FAIL' THEN 0 WHEN 'WARN' THEN 1 ELSE 2 END,
+  check_name;
+SQL
+)
+
+printf 'Knowcraft PostgreSQL Gate A verification\n'
+REPORT=$(psql "$DB_URL" -X -v ON_ERROR_STOP=1 -P pager=off -At -F $'\t' -c "$SQL")
+printf '%s\n' "$REPORT" | while IFS=$'\t' read -r status name detail; do
+  printf '[%s] %s — %s\n' "$status" "$name" "$detail"
+done
+
+if grep -q '^FAIL' <<<"$REPORT"; then
+  printf '\nGate A: FAIL — resolve every failed check before enabling the runtime.\n'
+  exit 1
+fi
+if grep -q '^WARN' <<<"$REPORT"; then
+  printf '\nGate A: INCOMPLETE — review warnings and confirm the migration principal configuration.\n'
+  exit 3
+fi
+printf '\nGate A: PASS — catalog-level checks succeeded. This does not replace a controlled negative test of credentials or an independent security review.\n'

@@ -1,3 +1,13 @@
+/**
+ * ROLE: prepare the browser-side tile registry, textures, navigation, buildings, and initial presentation.
+ * FLOW: load client definitions/assets -> build local TileMap/renderers -> place local preview actors.
+ * LEVELS: L1 = client projection of World; L2 = client asset/world presentation bootstrap; L3 = WorldBootstrap.
+ * STATUS: PARTIAL — initializes a local client world from hard-coded starting configuration; it does not
+ * create or persist a server World, Chunk, Region, Entity, or authoritative spawn reservation.
+ * NEXT: accept a validated server WorldManifest and initial snapshots; use shared versioned generation
+ * inputs for deterministic client presentation and keep server-owned state read-only.
+ * LIMITS: this module must not become the world-creation authority or write gameplay state.
+ */
 (() => {
   "use strict";
   function create(options = {}) {

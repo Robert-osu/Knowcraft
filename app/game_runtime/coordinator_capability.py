@@ -1,10 +1,17 @@
 """Coordinator-issued, versioned Ed25519 attestations for Region ownership grants.
 
-The signing key belongs only to the Coordinator process. Owner processes receive
-pinned public keys out-of-band and must never accept a key from the attestation.
-This module contains the cryptographic primitives. The PostgreSQL committer
-validates these attestations when installing/revoking a fence and on each
-authoritative command commit; the network exchange is still a separate step.
+ROLE: define and verify cryptographic proof that a trusted Coordinator authorized
+a specific Region ownership grant.
+FLOW: Coordinator signs a versioned grant payload -> Owner verifies using a pinned
+public key -> PostgreSQL commit adapter checks the attestation and installed fence.
+LEVELS: L1 = Coordinator/Owner trust architecture; L2 = grant attestation and proof
+validation; L3 = Ed25519 payload, signing, and verification primitives.
+STATUS: PARTIAL — signing and verification primitives are implemented; authenticated
+remote Coordinator exchange and independent grant authorization workflow are not.
+NEXT: implement authenticated Coordinator-to-Owner capability exchange and key
+provisioning/rotation before allowing remote grants.
+LIMITS: signing keys remain Coordinator-only and public keys are pinned out-of-band.
+This module does not implement Raft, transport authentication, or network exchange.
 """
 from __future__ import annotations
 

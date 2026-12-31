@@ -74,14 +74,15 @@ checks AS (
 
     UNION ALL
     SELECT
-      CASE WHEN to_regclass('public.alembic_version') IS NOT NULL
-             AND array_to_string(
-                   xpath('/table/row/version_num/text()',
-                         query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
-                                      false, true, '')),
-                   ','
-                 ) = '0011_coordinator_ed25519_db'
-           THEN 'PASS' ELSE 'FAIL' END,
+      CASE
+        WHEN to_regclass('public.alembic_version') IS NULL THEN 'FAIL'
+        WHEN array_to_string(
+               xpath('/table/row/version_num/text()',
+                     query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
+                                  false, true, '')),
+               ','
+             ) = '0011_coordinator_ed25519_db' THEN 'PASS'
+        ELSE 'FAIL' END,
       'migration_head',
       'Alembic head is exactly 0011_coordinator_ed25519_db'
 

@@ -495,6 +495,24 @@ class ServerSimulationScheduler:
                         payload=command.payload,
                     )
                     _, stored = self._receipt_repository.claim(receipt)
+                    # QUEUED records durable admission, not execution start. This
+                    # transition is CAS-protected so a retry racing another ingress
+                    # process observes the winning status rather than overwriting it.
+                    if stored.status is CommandStatus.RECEIVED:
+                        queued = replace(stored, status=CommandStatus.QUEUED)
+                        if self._receipt_repository.transition(
+                            queued, expected_status=CommandStatus.RECEIVED
+                        ):
+                            stored = queued
+                        else:
+                            latest = self._receipt_repository.get(
+                                command.world_id, source_id, command.command_id
+                            )
+                            if latest is None:
+                                raise RuntimeError(
+                                    "durable receipt disappeared during QUEUED transition"
+                                )
+                            stored = latest
                 except Exception:
                     with self._command_lock:
                         self._admission_reserved_total -= 1

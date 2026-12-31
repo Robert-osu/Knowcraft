@@ -30,11 +30,7 @@ from typing import Any
 from sqlalchemy import select, text
 
 from .contracts import CommandEnvelope, CommandStatus
-from .coordinator_capability import (
-    CoordinatorAttestation,
-    CoordinatorAttestationRejected,
-    verify_coordinator_attestation,
-)
+from .coordinator_capability import CoordinatorAttestation
 from .gameplay_database import gameplay_fencer_session, gameplay_session
 from .gameplay_models import CommandReceiptRecord, RegionStateRecord
 from .postgres_gameplay_persistence import _plain_json
@@ -182,20 +178,31 @@ def _event_id(
     return hashlib.sha256(identity).hexdigest()
 
 
+def _attestation_db_parameters(
+    coordinator: ControlPlaneCommitCapability,
+) -> dict[str, Any]:
+    attestation = coordinator.attestation
+    if attestation is None:
+        return {
+            "attestation_key_id": None,
+            "attestation_payload": None,
+            "attestation_signature": None,
+        }
+    return {
+        "attestation_key_id": attestation.key_id,
+        "attestation_payload": attestation.payload.canonical_bytes(),
+        "attestation_signature": attestation.signature_bytes(),
+    }
+
+
 class PostgresAuthoritativeCommitter:
     """Commit Region state, receipt, domain events, and outbox as one PG transaction."""
 
-    def __init__(
-        self,
-        *,
-        trusted_coordinator_keys: Mapping[str, Mapping[str, bytes]] | None = None,
-    ) -> None:
-        # Trust is keyed by Coordinator server ID, then immutable deployment key ID.
-        # Never accept public keys carried by an attestation or supplied by an Owner.
-        self._trusted_coordinator_keys = {
-            coordinator_id: dict(keys)
-            for coordinator_id, keys in (trusted_coordinator_keys or {}).items()
-        }
+    def __init__(self) -> None:
+        # Coordinator public keys are provisioned in PostgreSQL's restricted
+        # gameplay_coordinator_signing_keys registry. The database verifies every
+        # remote attestation at the SECURITY DEFINER commit/fence entry points.
+        pass
 
     def _validate_coordinator_attestation(
         self,
@@ -228,17 +235,8 @@ class PostgresAuthoritativeCommitter:
             raise OwnershipFenceRejected(
                 "Coordinator attestation does not bind the exact Owner/Region grant"
             )
-        trusted_keys = self._trusted_coordinator_keys.get(coordinator.coordinator_id)
-        if not trusted_keys:
-            raise OwnershipFenceRejected(
-                f"no trusted signing keys configured for Coordinator {coordinator.coordinator_id!r}"
-            )
-        try:
-            verify_coordinator_attestation(
-                attestation, trusted_public_keys=trusted_keys
-            )
-        except CoordinatorAttestationRejected as exc:
-            raise OwnershipFenceRejected(str(exc)) from exc
+        # Cryptographic verification is intentionally performed by PostgreSQL
+        # against its own pinned key registry, not by this application process.
 
     def install_fence(
         self,
@@ -284,12 +282,13 @@ class PostgresAuthoritativeCommitter:
         with gameplay_fencer_session() as session:
             row = session.execute(
                 text("""
-                    SELECT public.gameplay_install_fence(
+                    SELECT public.gameplay_install_fence_verified(
                         :world_id, :unit_id, :owner_id, :owner_epoch, :owner_proof,
                         :transition_id, :expected_previous_epoch, :coordinator_id,
                         :coordinator_epoch, :coordinator_proof, :grant_id,
                         :control_plane_revision, :lease_expires_at,
-                        CAST(:initial_state AS jsonb)
+                        CAST(:initial_state AS jsonb), :attestation_key_id,
+                        :attestation_payload, :attestation_signature
                     )
                 """),
                 {
@@ -307,6 +306,7 @@ class PostgresAuthoritativeCommitter:
                     "control_plane_revision": coordinator_capability.control_plane_revision,
                     "lease_expires_at": coordinator_capability.lease_expires_at,
                     "initial_state": json.dumps(state, separators=(",", ":")),
+                    **_attestation_db_parameters(coordinator_capability),
                 },
             ).scalar_one()
         return RegionStateSnapshot(
@@ -336,10 +336,11 @@ class PostgresAuthoritativeCommitter:
         with gameplay_fencer_session() as session:
             return bool(session.execute(
                 text("""
-                    SELECT public.gameplay_revoke_fence(
+                    SELECT public.gameplay_revoke_fence_verified(
                         :world_id, :unit_id, :owner_id, :owner_epoch, :owner_proof,
                         :coordinator_id, :coordinator_epoch, :coordinator_proof,
-                        :grant_id, :revision
+                        :grant_id, :revision, :lease_expires_at, :attestation_key_id,
+                        :attestation_payload, :attestation_signature
                     )
                 """),
                 {
@@ -353,6 +354,8 @@ class PostgresAuthoritativeCommitter:
                     "coordinator_proof": coordinator_capability.proof,
                     "grant_id": coordinator_capability.grant_id,
                     "revision": coordinator_capability.control_plane_revision,
+                    "lease_expires_at": coordinator_capability.lease_expires_at,
+                    **_attestation_db_parameters(coordinator_capability),
                 },
             ).scalar_one())
 
@@ -432,13 +435,15 @@ class PostgresAuthoritativeCommitter:
         with gameplay_session() as session:
             committed_row = session.execute(
                 text("""
-                    SELECT public.gameplay_authoritative_commit(
+                    SELECT public.gameplay_authoritative_commit_verified(
                         :world_id, :unit_id, :source_id, :command_id, :actor_id,
                         :command_type, :protocol_version, :payload_digest, :fingerprint,
                         :owner_id, :owner_epoch, :owner_proof, :coordinator_id,
                         :coordinator_epoch, :coordinator_proof, :grant_id, :revision,
                         :expected_state_version, CAST(:state_patch AS jsonb),
-                        CAST(:result AS jsonb), CAST(:events AS jsonb)
+                        CAST(:result AS jsonb), CAST(:events AS jsonb),
+                        :lease_expires_at, :attestation_key_id, :attestation_payload,
+                        :attestation_signature
                     )
                 """),
                 {
@@ -463,6 +468,8 @@ class PostgresAuthoritativeCommitter:
                     "state_patch": json.dumps(patch, separators=(",", ":")),
                     "result": None if result_value is None else json.dumps(result_value, separators=(",", ":")),
                     "events": json.dumps(event_rows, separators=(",", ":")),
+                    "lease_expires_at": coordinator_capability.lease_expires_at,
+                    **_attestation_db_parameters(coordinator_capability),
                 },
             ).scalar_one()
         return AuthoritativeCommitResult(

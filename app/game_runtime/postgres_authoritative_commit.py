@@ -282,7 +282,7 @@ class PostgresAuthoritativeCommitter:
         with gameplay_fencer_session() as session:
             row = session.execute(
                 text("""
-                    SELECT gameplay_install_fence(
+                    SELECT public.gameplay_install_fence(
                         :world_id, :unit_id, :owner_id, :owner_epoch, :owner_proof,
                         :transition_id, :expected_previous_epoch, :coordinator_id,
                         :coordinator_epoch, :coordinator_proof, :grant_id,
@@ -334,7 +334,7 @@ class PostgresAuthoritativeCommitter:
         with gameplay_fencer_session() as session:
             return bool(session.execute(
                 text("""
-                    SELECT gameplay_revoke_fence(
+                    SELECT public.gameplay_revoke_fence(
                         :world_id, :unit_id, :owner_id, :owner_epoch, :owner_proof,
                         :coordinator_id, :coordinator_epoch, :coordinator_proof,
                         :grant_id, :revision
@@ -430,7 +430,7 @@ class PostgresAuthoritativeCommitter:
         with gameplay_session() as session:
             committed_row = session.execute(
                 text("""
-                    SELECT gameplay_authoritative_commit(
+                    SELECT public.gameplay_authoritative_commit(
                         :world_id, :unit_id, :source_id, :command_id, :actor_id,
                         :command_type, :protocol_version, :payload_digest, :fingerprint,
                         :owner_id, :owner_epoch, :owner_proof, :coordinator_id,

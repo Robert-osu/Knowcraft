@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from threading import Event, Lock, Thread, current_thread
 from typing import Callable, Protocol
 
 from sqlalchemy import text
@@ -193,8 +194,6 @@ class OutboxRelayWorker:
         poll_interval_seconds: float = 0.5,
         error_backoff_seconds: float = 1.0,
     ) -> None:
-        from threading import Event, Lock, Thread
-
         if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size < 1:
             raise ValueError("batch_size must be a positive integer")
         for name, value in (
@@ -217,8 +216,6 @@ class OutboxRelayWorker:
         self._totals = {"claimed": 0, "published": 0, "failed": 0, "lease_lost": 0}
 
     def start(self) -> None:
-        from threading import Thread
-
         with self._lock:
             if self._started:
                 raise RuntimeError("Outbox relay worker can only be started once")
@@ -249,7 +246,6 @@ class OutboxRelayWorker:
         self._stop.set()
         thread = self._thread
         if thread is not None and thread.ident is not None:
-            from threading import current_thread
             if thread is current_thread():
                 raise RuntimeError("cannot stop Outbox relay worker from its own thread")
             thread.join()

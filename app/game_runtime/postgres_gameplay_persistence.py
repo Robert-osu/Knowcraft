@@ -211,7 +211,7 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
         }
         with gameplay_session() as session:
             outcome = session.execute(
-                text("SELECT gameplay_receipt_claim(CAST(:payload AS jsonb))"),
+                text("SELECT public.gameplay_receipt_claim(CAST(:payload AS jsonb))"),
                 {"payload": json.dumps(values, separators=(",", ":"), default=lambda value: value.isoformat())},
             ).scalar_one()
             stored = session.get(
@@ -243,7 +243,7 @@ class PostgresCommandReceiptRepository(CommandReceiptRepository):
         with gameplay_session() as session:
             return bool(session.execute(
                 text("""
-                    SELECT gameplay_receipt_transition(
+                    SELECT public.gameplay_receipt_transition(
                         :world_id, :source_id, :command_id, :fingerprint,
                         :expected_status, :target_status, CAST(:result AS jsonb), :error_code
                     )

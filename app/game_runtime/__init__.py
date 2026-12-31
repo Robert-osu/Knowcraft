@@ -75,10 +75,17 @@ from .ownership_protocol import (
     RegionOwnershipGrant,
 )
 from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
+from .postgres_event_inbox import (
+    InboxConsumeResult,
+    InboxIdentityConflict,
+    InboxIncompleteDelivery,
+    PostgresInboxConsumer,
+)
 from .postgres_outbox_relay import (
     OutboxDispatchResult,
     OutboxEvent,
     OutboxPublisher,
+    OutboxRelayWorker,
     PostgresOutboxRelay,
 )
 from .postgres_authoritative_commit import (
@@ -138,7 +145,12 @@ __all__ = [
     "OutboxDispatchResult",
     "OutboxEvent",
     "OutboxPublisher",
+    "OutboxRelayWorker",
     "PostgresOutboxRelay",
+    "InboxConsumeResult",
+    "InboxIdentityConflict",
+    "InboxIncompleteDelivery",
+    "PostgresInboxConsumer",
     "AuthoritativeCommitResult",
     "AuthoritativeEvent",
     "CommandReceiptConflict",

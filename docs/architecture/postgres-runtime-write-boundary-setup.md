@@ -1,5 +1,32 @@
 # PostgreSQL gameplay write-boundary setup
 
+## Read-only preflight
+
+Before installing packages or changing the database, run the repository preflight
+on the PostgreSQL host (or a host with the matching PostgreSQL client tools):
+
+```bash
+bash scripts/postgres_gameplay_preflight.sh
+```
+
+To inspect the target database as a DBA, provide a connection URL through the
+environment. The script does not print the URL or password:
+
+```bash
+read -rsp "PostgreSQL URL: " KNOWCRAFT_GAMEPLAY_PREFLIGHT_DATABASE_URL
+export KNOWCRAFT_GAMEPLAY_PREFLIGHT_DATABASE_URL
+echo
+bash scripts/postgres_gameplay_preflight.sh
+unset KNOWCRAFT_GAMEPLAY_PREFLIGHT_DATABASE_URL
+```
+
+The preflight reports OS/package-manager details, PostgreSQL client/server
+versions, pgsodium package and extension availability, required roles, trusted
+schema privileges, and current Alembic revision. It is strictly read-only:
+it does not install packages, create roles/extensions, alter grants, or run
+migrations. Review its output before proceeding with the DBA steps below.
+
+
 Run these DBA steps before deploying the runtime configured for migration
 `0010_authoritative_write_boundary`.
 

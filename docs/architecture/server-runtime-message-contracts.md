@@ -141,9 +141,9 @@ Event identity is an opaque unique `event_id`. Ordering is guaranteed only withi
 - Event delivery is FIFO in the order events are enqueued by the scheduler.
 - Events emitted while a dispatch phase is running are deferred to a later dispatch phase; no recursive/re-entrant event dispatch.
 - Subscriber registration belongs to runtime setup/control plane, not arbitrary concurrent mutation during a tick.
-- Subscribers execute in scheduler-controlled context. Subscriber failure policy (continue, retry, quarantine, stop) remains open and must be specified before critical consumers are migrated.
+- Subscribers execute in scheduler-controlled context. Subscriber exceptions are isolated so one observer cannot abort delivery to later subscribers. Retry/dead-letter policy for critical consumers remains open.
 - An event consumer that wants a new domain action schedules a command for a later command phase; it does not invoke another command handler directly.
-- In-process delivery guarantees are not yet crash-durable. Durable Outbox/Inbox and cross-process deduplication are later persistence work (Stage 5), after the Stage 2 transaction contract is reviewed and stable.
+- PostgreSQL outbox rows and delivery leases are durable and commit with the authoritative state transition. The relay adapter exists, but application-lifecycle integration and a production publisher remain open. A remote Inbox/deduplication boundary is deferred until remote consumers exist.
 
 ## 9. System interaction contract
 
@@ -194,28 +194,36 @@ For direct synchronous queries, a later read-only query interface may be defined
 ## 11. Current implementation mapping and gaps
 
 Existing `app/game_runtime/contracts.py`:
-- has `world_id`, `command_id`, `actor_id`, `command_type`, `payload`, `protocol_version`;
-- lacks trusted `source_id`, `correlation_id`, server receive metadata, and explicit ingress-vs-execution result contracts;
-- currently places `actor_id` directly in the envelope constructor, so the future Gateway must be the only trusted constructor for client-originated commands.
+- defines `world_id`, `command_id`, `actor_id`, `command_type`, `payload`, and `protocol_version`;
+- validates detached immutable JSON payloads and computes canonical payload digests and semantic fingerprints;
+- defines the six command lifecycle states and allowed transitions;
+- keeps `source_id` outside the client-controlled envelope; trusted ingress supplies it to identity and Scheduler APIs. A future Network Gateway must authenticate the sender and stamp this value.
 
 Existing `app/game_runtime/scheduler.py`:
-- command handler registration requires `owner_system_id`, `read_resources`, and `write_resources`; scopes are validated at first Scheduler tick;
-- issues transaction-scoped resource capabilities; command resource updates and published events are staged until handler success;
-- reports `completed` only after in-memory resource commit and event enqueue;
-- has source-specific FIFO queues and a preliminary DRR-like dispatcher;
-- has command handlers and bounded in-memory result history; `queued`, `executing`, `completed`, `rejected`, and `failed` are recorded. `completed` now follows the in-memory resource/event commit, but durable receipts and `received` tracking are not implemented;
-- currently defines `SimulationEvent(topic, payload)` only, without event identity, schema version, causation, or ordering metadata;
-- restricts `publish()` to the active scheduler execution context and bounds the in-memory event queue; external producers must submit commands;
-- applies external activity-mode requests at the next scheduler tick boundary;
-- binds execution to the first scheduler thread and rejects concurrent/re-entrant ticks;
-- seals system, command-handler, and subscriber registration when execution starts;
-- subscriber exceptions are isolated; durable retry/dead-letter behavior for critical event consumers remains open;
-- event subscriber and command-handler registration are configuration-only and become immutable when execution starts; this is a lifecycle boundary, not a full ownership system;
-- scheduler execution is thread-affine after its first run/step; event publication requires the active scheduler context; event queue overflow raises an explicit error;
-- durable `completed` is reported only after the fenced PostgreSQL commit; process-local diagnostic history is not the durable receipt;
-- command handlers are synchronous and must remain short/non-blocking.
+- command handler registration requires `owner_system_id`, `read_resources`, and `write_resources`; scopes are validated before execution;
+- issues callback-scoped resource capabilities; command resource updates and emitted events are staged;
+- persists `RECEIVED`/`QUEUED`/ `EXECUTING` lifecycle transitions through the PostgreSQL receipt repository;
+- commits authoritative state, result, terminal `COMPLETED` receipt, domain events, and outbox through one fenced PostgreSQL transaction;
+- publishes prepared in-memory resource replacements only after the durable commit succeeds;
+- restores pending commands and blocks Region readiness on unresolved command/system executions;
+- uses bounded per-source queues and local DRR with command-count, cost, and processing-time budgets;
+- exposes an internal durable command-status projection without returning the stored command payload. This is not an authenticated external API;
+- retains only a bounded process-local diagnostic history in addition to durable receipts;
+- isolates event subscriber exceptions; durable retry/dead-letter semantics for critical consumers remain open.
 
-These are findings from static source inspection, not runtime test results.
+Existing `app/game_runtime/postgres_gameplay_persistence.py`:
+- provides durable receipt lookup, insert-if-absent claims, compare-and-set transitions, pending/executing queries, and explicit unresolved-system queries;
+- refuses to mark `COMPLETED` outside the authoritative commit boundary.
+
+Existing `app/game_runtime/postgres_authoritative_commit.py` and migrations:
+- atomically commit Region state, command result/receipt, domain events, and outbox under the installed Owner/Coordinator fence;
+- serialize authoritative commit with fence installation at the PostgreSQL ownership-fence row;
+- define restricted database procedures and PostgreSQL-side verification in migrations 0010–0011; deployment and independent privilege/trust-boundary verification remain open.
+
+Existing `app/game_runtime/postgres_outbox_relay.py`:
+- provides leased outbox delivery primitives; host lifecycle and a production publisher are not yet integrated.
+
+No production domain command-handler registrations currently live in `app/game_runtime`. The Scheduler has the capability/transaction boundary, but application/domain integrations must be audited before their handlers are enabled. These are static source findings, not runtime verification.
 
 ## 12. Stage 2 decisions and remaining work
 

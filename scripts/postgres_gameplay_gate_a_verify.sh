@@ -426,6 +426,10 @@ checks AS (
             'public.gameplay_event_inbox','TRUNCATE')
         AND NOT has_table_privilege('knowcraft_gameplay_event_consumer_login',
             'public.gameplay_event_inbox','TRIGGER')
+        AND has_column_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','status','UPDATE')
+        AND has_column_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','processed_at','UPDATE')
         AND has_column_privilege('knowcraft_gameplay_event_consumer',
             'public.gameplay_event_inbox','status','UPDATE')
         AND has_column_privilege('knowcraft_gameplay_event_consumer',
@@ -481,6 +485,13 @@ checks AS (
                      'public.gameplay_command_reconciliations','INSERT')
               OR has_any_column_privilege(principals.role_name,
                      'public.gameplay_command_reconciliations','UPDATE')
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM information_schema.columns col
+           WHERE col.table_schema='public' AND col.table_name='gameplay_event_inbox'
+             AND col.column_name NOT IN ('status','processed_at')
+             AND has_column_privilege('knowcraft_gameplay_event_consumer_login',
+                 'public.gameplay_event_inbox',col.column_name,'UPDATE')
         )
         AND NOT EXISTS (
           SELECT 1 FROM pg_roles r

@@ -148,3 +148,19 @@ def test_context_does_not_publish_outside_a_module_lifecycle():
     context = ModuleContext()
     with pytest.raises(RuntimeError, match="only be published"):
         context.publish("service", object())
+
+
+
+def test_module_cannot_publish_capabilities_during_shutdown():
+    class InvalidStopModule(FakeModule):
+        async def stop(self, context):
+            context.publish("late.service", object())
+
+    async def scenario():
+        host = ApplicationModuleHost()
+        host.add(InvalidStopModule("invalid-stop", provides=("late.service",)))
+        await host.start()
+        with pytest.raises(RuntimeError, match="during module startup"):
+            await host.stop()
+
+    asyncio.run(scenario())

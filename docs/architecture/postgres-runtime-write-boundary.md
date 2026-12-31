@@ -16,7 +16,8 @@ Use three separate PostgreSQL login identities:
 The application explicitly executes `SET ROLE` to the corresponding NOLOGIN role
 when each connection is opened. Startup checks reject superusers, logins with direct
 authoritative DML grants, and logins that own or inherit ownership of the protected
-tables. Do not give the ordinary runtime login membership in the fencer role.
+tables. Each login must be a member of only its designated component role. Do not
+give the ordinary runtime login membership in the fencer role or any other role.
 
 ## Provisioning
 

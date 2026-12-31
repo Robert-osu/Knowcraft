@@ -414,6 +414,16 @@ checks AS (
             'public.gameplay_event_inbox','TRUNCATE')
         AND NOT has_table_privilege('knowcraft_gameplay_event_consumer',
             'public.gameplay_event_inbox','TRIGGER')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','SELECT')
+        AND has_table_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','INSERT')
+        AND NOT has_table_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','DELETE')
+        AND NOT has_table_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','TRUNCATE')
+        AND NOT has_table_privilege('knowcraft_gameplay_event_consumer_login',
+            'public.gameplay_event_inbox','TRIGGER')
         AND has_column_privilege('knowcraft_gameplay_event_consumer',
             'public.gameplay_event_inbox','status','UPDATE')
         AND has_column_privilege('knowcraft_gameplay_event_consumer',

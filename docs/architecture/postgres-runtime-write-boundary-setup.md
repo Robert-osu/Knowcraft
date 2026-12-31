@@ -28,7 +28,7 @@ migrations. Review its output before proceeding with the DBA steps below.
 
 ## Independent Gate A verification
 
-After migrations 0009–0011 and the component/login roles have been provisioned,
+After migrations 0009–0012 and the component/login/operator roles have been provisioned,
 run the catalog-level verifier using a DBA or read-only audit connection:
 
 ```bash
@@ -39,7 +39,7 @@ bash scripts/postgres_gameplay_gate_a_verify.sh
 unset KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
 ```
 
-The verifier is read-only. It checks the exact Alembic head, pgsodium verifier,
+The verifier is read-only. It checks the exact Alembic head 0012, pgsodium verifier,
 role attributes and memberships, effective schema/table privileges, table-owner
 membership, SECURITY DEFINER/search_path properties, verified and legacy function
 ACLs, the Coordinator key registry boundary, and the verifier procedure owner's
@@ -106,6 +106,62 @@ there. Runtime uses
 `KNOWCRAFT_GAMEPLAY_DATABASE_URL`; fence lifecycle uses
 `KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL`. Never reuse the migration URL for either
 application connection.
+
+## Ambiguous command reconciliation
+
+Migration 0012 adds an audited, operator-only resolution procedure for durable
+command receipts left in `EXECUTING`. It deliberately does not run during Region
+startup and does not replay commands automatically.
+
+Before applying migration 0012, the DBA must create a dedicated NOLOGIN group role
+and grant it only to a designated operator login (never to runtime or fencer):
+
+```sql
+CREATE ROLE knowcraft_gameplay_reconciler NOLOGIN
+    NOSUPERUSER NOCREATEROLE NOBYPASSRLS;
+GRANT knowcraft_gameplay_reconciler TO <dedicated_operator_login>;
+```
+
+Apply migration 0012 using the migration identity. The migration fails closed if
+the role is missing or has login/superuser/CREATEROLE/BYPASSRLS privileges.
+The operator login must use a separate credential and must not be a member of
+the runtime or fencer roles.
+
+First inspect the ambiguous receipt and its fingerprint using an authorized
+read-only DBA query. A visible `EXECUTING` receipt proves that the atomic
+PostgreSQL state/receipt/event/outbox transaction did not commit: if it had
+committed, the receipt would be `COMPLETED` in that same transaction. It does
+**not** prove that a handler performed no external side effect outside the
+transaction. Such effects are forbidden by the command contract, but each
+handler must be audited before retry is approved.
+
+Only after that review, invoke the operator script with the dedicated operator
+connection. It records the database login, decision, reason, identity, and
+fingerprint in `gameplay_command_reconciliations` in the same transaction as
+the status change:
+
+```bash
+read -rsp "Operator PostgreSQL URL: " KNOWCRAFT_GAMEPLAY_RECONCILER_DATABASE_URL
+export KNOWCRAFT_GAMEPLAY_RECONCILER_DATABASE_URL
+echo
+bash scripts/postgres_reconcile_command.sh \
+  <world_id> <source_id> <command_id> <semantic_fingerprint> REQUEUE \
+  "Reviewed handler boundary and confirmed no external effects can be repeated"
+unset KNOWCRAFT_GAMEPLAY_RECONCILER_DATABASE_URL
+```
+
+Use `FAIL` instead of `REQUEUE` when the command must not run again. A
+`REQUEUE` decision changes only the durable receipt to `QUEUED`; normal Region
+startup then restores it through the bounded Scheduler queue. A `FAIL` decision
+makes it terminal. The procedure accepts only a matching `EXECUTING` receipt
+and uses a row lock plus fingerprint compare, so duplicate or stale decisions
+fail closed.
+
+The runtime and fencer roles cannot execute the reconciliation procedure or read
+the audit table. The dedicated operator role can read the audit table but cannot
+insert/update/delete audit rows directly; audit writes happen only inside the
+SECURITY DEFINER procedure. Keep the operator credential outside application
+configuration and secret stores used by runtime workloads.
 
 ## PostgreSQL-side Ed25519 verification
 

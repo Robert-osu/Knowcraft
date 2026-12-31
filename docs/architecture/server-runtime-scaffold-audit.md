@@ -18,7 +18,7 @@ It is not yet a complete server-authoritative multiplayer runtime. Stage 1 now c
 - durable command identity, receipt deduplication, PostgreSQL atomic commit, and DB fence-row serialization now exist; the remaining trusted-boundary gap is database-side Ed25519 attestation verification plus restricted typed procedures/least-privilege roles;
 - in-memory resource staging still does not roll back captured mutable references or external side effects; domain handlers require review against that boundary;
 - Region startup/failure supervision is not yet lifecycle-aware;
-- gameplay persistence contracts have no provider or recovery executor;
+- PostgreSQL commit, receipt, event/outbox, and recovery-read adapters exist; assignment/checkpoint repositories and the recovery executor remain missing;
 - the server runtime is not yet connected to the FastAPI application lifecycle or browser gameplay.
 
 **Overall assessment:** good architecture scaffold, but do not treat it as production multiplayer authority yet.
@@ -47,7 +47,7 @@ Both ingress methods now require an explicit integer `ownership_epoch`; missing,
 
 The envelope validates JSON-compatible payload data, rejects unsupported/non-finite values and excessive nesting, detaches nested values, freezes mappings/sequences, and computes a canonical SHA-256 payload digest. The semantic fingerprint includes command meaning independently of transport identity.
 
-**Boundary:** immutability prevents post-construction payload mutation; it does not deduplicate command IDs or persist receipts.
+**Boundary:** immutability prevents post-construction payload mutation. Durable deduplication is implemented in PostgreSQL; durable status query/API and trusted network ingress remain missing.
 
 ### PARTIAL — Receipt-backed authoritative commit is integrated; status API/reconciliation remain open
 
@@ -65,7 +65,7 @@ The receipt contract defines the composite identity `(world_id, trusted source_i
 
 Command handlers receive declared resource capabilities. Resource replacements and emitted command events are staged and published together only after successful handler completion; handler failure discards the staged transaction.
 
-**Boundary:** this is not a general rollback mechanism. Mutations through captured references and external side effects are outside the transaction and forbidden by the handler contract. It is not durable commit, receipt-backed completion, or commit-time Owner fencing. Domain handlers still need review against this boundary before critical gameplay work is connected.
+**Boundary:** this is not a general rollback mechanism. Mutations through captured references and external side effects are outside the transaction and forbidden by the handler contract. Durable commit is provided separately by PostgreSQL after resource staging; the local resource transaction itself is not durable. Domain handlers still need review against this boundary before critical gameplay work is connected.
 
 ### P2 — Region startup is not supervised by the lifecycle contract
 
@@ -119,7 +119,7 @@ Mode and listener collections are mutated without an internal lock. Listener cal
 
 The Scheduler's in-memory `SimulationEvent` is a transient dispatch object: its payload is not detached/frozen and it has no durable event identity or sequence. Separately, `DomainEventRecord` declares `event_id`, `aggregate_version`, and `event_index`; recovery reads now preserve the explicit `event_index` order within each aggregate version. Cross-aggregate/Region-wide ordering and consumer deduplication remain separate contracts. Assignment status remains free-form, and assignment ownership/Region scope plus checkpoint compatibility still need decisions.
 
-**TODO:** distinguish transient notifications from durable domain events; finalize ordering, immutability, deduplication, assignment transitions, and checkpoint semantics before creating ORM tables or delivery workers. The Protocol-only layer remains contracts, not an implemented recovery system.
+**TODO:** finalize cross-aggregate ordering, event schema evolution, consumer inbox/deduplication, assignment semantics, and checkpoint compatibility. PostgreSQL domain-event/outbox tables and the standalone delivery-lease adapter already exist; host lifecycle integration and recovery execution remain open.
 
 ### P2 — Control Plane persistence is local metadata durability only
 
@@ -170,9 +170,9 @@ References:
 ## 5. Recommended order of future work
 
 1. [x] **Close local command admission:** readiness gate, explicit ownership epoch, one validation path, and protection against direct hosted-Scheduler ingress.
-2. **Current stage — define command semantics:** immutable payload, duplicate command ID policy, handler mutation/commit boundary.
+2. **Current stage — close Stage 2A trusted DB boundary:** DB-side attestation verification (or accepted workload-bound equivalent), typed procedures, and least-privilege roles.
 3. **Complete Region lifecycle orchestration:** ownership validation -> recovery plan -> system initialization -> READY -> RUNNING; independent failure supervision per Region.
-4. **Define event failure policy and DRR cost invariants.**
+4. **Define system update failure policy;** DRR cost invariants and local subscriber isolation are implemented.
 5. **Define authenticated Network Gateway and application hosting:** trusted source identity, FastAPI lifespan, world/Region configuration, clean shutdown.
 6. **Only then connect domain systems and gameplay persistence providers.**
 7. **Later:** multi-server leases/consensus, fencing, ownership transfer, replication, and remote Workers.

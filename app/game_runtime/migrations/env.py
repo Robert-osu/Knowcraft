@@ -13,10 +13,11 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-raw_url = os.getenv("KNOWCRAFT_GAMEPLAY_DATABASE_URL", "").strip()
+raw_url = os.getenv("KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL", "").strip()
 if not raw_url:
     raise RuntimeError(
-        "KNOWCRAFT_GAMEPLAY_DATABASE_URL must point to the PostgreSQL gameplay database"
+        "KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL must use a PostgreSQL migration/owner account; "
+        "the runtime URL is intentionally not accepted for schema changes"
     )
 url = make_url(raw_url)
 if url.drivername == "postgresql":

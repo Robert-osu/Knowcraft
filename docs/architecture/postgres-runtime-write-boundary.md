@@ -21,8 +21,15 @@ give the ordinary runtime login membership in the fencer role or any other role.
 
 ## Provisioning
 
-A DBA can create the component logins and grant the roles after migration 0010 has
-created the NOLOGIN roles:
+Before migration 0010, a DBA creates the two NOLOGIN group roles. This keeps
+CREATEROLE out of the migration account:
+
+```sql
+CREATE ROLE knowcraft_gameplay_runtime NOLOGIN;
+CREATE ROLE knowcraft_gameplay_fencer NOLOGIN;
+```
+
+After migration 0010, create the component logins and grant each one only its role:
 
 ```sql
 CREATE ROLE knowcraft_gameplay_runtime_login LOGIN PASSWORD '...';
@@ -36,10 +43,8 @@ Supply those logins in the two runtime URLs. Keep the migration URL separate and
 available only to deployment/migration operations. Prefer a secret manager over
 literal passwords in shell history or committed configuration.
 
-The migration must run as the owner of the authoritative gameplay tables. If the
-NOLOGIN roles do not yet exist, the migration account also needs CREATEROLE; a DBA
-may create both NOLOGIN roles before running Alembic to avoid granting that
-privilege to the migration account.
+The migration must run as the non-superuser owner of all authoritative gameplay
+tables. The NOLOGIN roles must already exist before Alembic runs.
 
 ## Permission boundary
 

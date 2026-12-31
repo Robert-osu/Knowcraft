@@ -369,6 +369,8 @@ class ServerSimulationScheduler:
                 or coordinator.coordinator_epoch != previous_coordinator.coordinator_epoch
                 or coordinator.proof != previous_coordinator.proof
                 or coordinator.grant_id != previous_coordinator.grant_id
+                or coordinator.control_plane_revision is None
+                or previous_coordinator.control_plane_revision is None
                 or coordinator.control_plane_revision
                 < previous_coordinator.control_plane_revision
                 or coordinator.lease_expires_at is None

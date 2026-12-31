@@ -256,19 +256,33 @@ class PostgresAuthoritativeCommitter:
         capability: OwnerCommitCapability,
         coordinator_capability: ControlPlaneCommitCapability,
         *,
+        expected_previous_ownership_epoch: int,
+        transition_id: str,
         initial_state: Mapping[str, Any] | None = None,
     ) -> RegionStateSnapshot:
         """Install a consensus-authorized Owner/Coordinator grant and Region state.
 
         Call only after the trusted Control Plane has authorized this exact grant.
-        This method persists the grant; it does not implement consensus or decide
-        ownership. A repeated identical installation is idempotent. Owner and
-        Coordinator epochs may only advance, never move backwards. Legacy rows
-        without proof digests can be bootstrapped once but cannot authorize commits
-        until both proofs are installed.
+        Owner epoch changes require an exact compare-and-swap from the expected
+        previous epoch to previous+1 and persist the Control Plane transition ID.
+        Replays of the same epoch/transition are idempotent; renewals cannot change
+        the transition identity.
         """
         _required_id("world_id", world_id)
         _required_id("ownership_unit_id", ownership_unit_id)
+        _required_id("transition_id", transition_id)
+        if len(transition_id) > 160:
+            raise ValueError("transition_id exceeds 160 characters")
+        if (
+            isinstance(expected_previous_ownership_epoch, bool)
+            or not isinstance(expected_previous_ownership_epoch, int)
+            or expected_previous_ownership_epoch < 0
+        ):
+            raise ValueError("expected_previous_ownership_epoch must be nonnegative")
+        if capability.ownership_epoch != expected_previous_ownership_epoch + 1:
+            raise OwnershipFenceRejected(
+                "new Owner epoch must equal expected previous epoch plus one"
+            )
         state = _plain_json({} if initial_state is None else initial_state)
         if not isinstance(state, dict):
             raise TypeError("initial Region state must be a JSON object")
@@ -278,7 +292,7 @@ class PostgresAuthoritativeCommitter:
         proof_hash = _proof_digest(capability.proof)
 
         with gameplay_session() as session:
-            session.execute(
+            inserted = session.execute(
                 pg_insert(OwnershipFenceRecord)
                 .values(
                     world_id=world_id,
@@ -286,6 +300,7 @@ class PostgresAuthoritativeCommitter:
                     owner_id=capability.owner_id,
                     ownership_epoch=capability.ownership_epoch,
                     owner_proof_hash=proof_hash,
+                    ownership_transition_id=transition_id,
                     coordinator_id=coordinator_capability.coordinator_id,
                     coordinator_epoch=coordinator_capability.coordinator_epoch,
                     coordinator_proof_hash=_proof_digest(coordinator_capability.proof),
@@ -298,7 +313,9 @@ class PostgresAuthoritativeCommitter:
                         OwnershipFenceRecord.ownership_unit_id,
                     ]
                 )
-            )
+                .returning(OwnershipFenceRecord.world_id)
+            ).scalar_one_or_none()
+            is_new_fence = inserted is not None
             fence = session.scalar(
                 select(OwnershipFenceRecord)
                 .where(
@@ -309,28 +326,57 @@ class PostgresAuthoritativeCommitter:
             )
             if fence is None:
                 raise RuntimeError("ownership fence insert completed without a readable row")
-            previous_ownership_epoch = fence.ownership_epoch
+            previous_ownership_epoch = 0 if is_new_fence else fence.ownership_epoch
             previous_coordinator_epoch = fence.coordinator_epoch
 
-            if capability.ownership_epoch < fence.ownership_epoch:
-                raise OwnershipFenceRejected("ownership_epoch cannot move backwards")
-            if capability.ownership_epoch == fence.ownership_epoch:
-                if fence.owner_id != capability.owner_id:
+            if is_new_fence:
+                if expected_previous_ownership_epoch != 0 or capability.ownership_epoch != 1:
                     raise OwnershipFenceRejected(
-                        "owner identity cannot change without advancing ownership_epoch"
+                        "initial Owner installation must transition from epoch 0 to epoch 1"
                     )
-                if fence.owner_proof_hash is None:
-                    # One-time bootstrap for rows created before proof hashes existed.
-                    fence.owner_proof_hash = proof_hash
-                elif not hmac.compare_digest(fence.owner_proof_hash, proof_hash):
+                fence.ownership_transition_id = transition_id
+            elif expected_previous_ownership_epoch == fence.ownership_epoch - 1:
+                if capability.ownership_epoch != fence.ownership_epoch:
                     raise OwnershipFenceRejected(
-                        "Owner proof cannot rotate without advancing ownership_epoch"
+                        "expected previous epoch does not match installed Owner epoch"
                     )
-            else:
+                if fence.ownership_transition_id is None:
+                    fence.ownership_transition_id = transition_id
+                elif fence.ownership_transition_id != transition_id:
+                    raise OwnershipFenceRejected(
+                        "transition ID does not match the installed Owner epoch"
+                    )
+            elif expected_previous_ownership_epoch == fence.ownership_epoch:
+                if capability.ownership_epoch != fence.ownership_epoch + 1:
+                    raise OwnershipFenceRejected(
+                        "Owner handoff must advance ownership_epoch by exactly one"
+                    )
+                if fence.ownership_transition_id == transition_id:
+                    raise OwnershipFenceRejected(
+                        "a transition ID cannot be reused for a different Owner epoch"
+                    )
                 fence.owner_id = capability.owner_id
                 fence.ownership_epoch = capability.ownership_epoch
                 fence.owner_proof_hash = proof_hash
+                fence.ownership_transition_id = transition_id
                 fence.installed_at = datetime.now(timezone.utc)
+            else:
+                raise OwnershipFenceRejected(
+                    "expected previous ownership epoch does not match PostgreSQL fence"
+                )
+
+            if not is_new_fence and capability.ownership_epoch == previous_ownership_epoch + 1:
+                pass
+            elif fence.owner_id != capability.owner_id:
+                raise OwnershipFenceRejected(
+                    "owner identity cannot change without an exact epoch transition"
+                )
+            elif fence.owner_proof_hash is None:
+                fence.owner_proof_hash = proof_hash
+            elif not hmac.compare_digest(fence.owner_proof_hash, proof_hash):
+                raise OwnershipFenceRejected(
+                    "Owner proof cannot rotate without advancing ownership_epoch"
+                )
 
             coordinator_hash = _proof_digest(coordinator_capability.proof)
             if fence.coordinator_epoch is None:

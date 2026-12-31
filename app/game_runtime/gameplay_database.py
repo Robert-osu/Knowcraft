@@ -54,6 +54,10 @@ def get_gameplay_engine() -> Engine:
         _configured_url(),
         pool_pre_ping=True,
         isolation_level="READ COMMITTED",
+        # Force every application connection into the restricted role. The login
+        # named in the URL must be a member of this NOLOGIN role; it must not be a
+        # schema/table owner or superuser.
+        connect_args={"options": "-c role=knowcraft_gameplay_runtime"},
     )
 
 

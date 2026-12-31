@@ -426,6 +426,28 @@ checks AS (
                  'public.gameplay_event_inbox',col.column_name,'UPDATE')
         )
         AND NOT EXISTS (
+          SELECT 1 FROM (VALUES
+            ('knowcraft_gameplay_event_consumer'),
+            ('knowcraft_gameplay_event_consumer_login')
+          ) AS principals(role_name)
+           WHERE has_table_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','SELECT')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','INSERT')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','UPDATE')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','DELETE')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','SELECT')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','INSERT')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','UPDATE')
+              OR has_table_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','DELETE')
+        )
+        AND NOT EXISTS (
           SELECT 1 FROM pg_roles r
            WHERE r.rolname IN ('knowcraft_gameplay_runtime','knowcraft_gameplay_fencer',
                                'knowcraft_gameplay_reconciler')

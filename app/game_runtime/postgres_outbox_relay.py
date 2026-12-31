@@ -96,7 +96,7 @@ class PostgresOutboxRelay:
     def _claim(self, batch_size: int) -> tuple[_ClaimedEvent, ...]:
         with gameplay_session() as session:
             rows = session.execute(
-                text("SELECT gameplay_outbox_claim(:batch_size, :lease_seconds)"),
+                text("SELECT public.gameplay_outbox_claim(:batch_size, :lease_seconds)"),
                 {"batch_size": batch_size, "lease_seconds": self._lease_seconds},
             ).scalar_one()
         return tuple(
@@ -121,7 +121,7 @@ class PostgresOutboxRelay:
     def _acknowledge(self, claim: _ClaimedEvent) -> bool:
         with gameplay_session() as session:
             return bool(session.execute(
-                text("SELECT gameplay_outbox_ack(:event_id, :token)"),
+                text("SELECT public.gameplay_outbox_ack(:event_id, :token)"),
                 {"event_id": claim.event.event_id, "token": claim.token},
             ).scalar_one())
 
@@ -135,7 +135,7 @@ class PostgresOutboxRelay:
         with gameplay_session() as session:
             return bool(session.execute(
                 text("""
-                    SELECT gameplay_outbox_retry(
+                    SELECT public.gameplay_outbox_retry(
                         :event_id, :token, :delay_seconds, :error_message
                     )
                 """),

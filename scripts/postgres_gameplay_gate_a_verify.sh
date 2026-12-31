@@ -364,6 +364,11 @@ checks AS (
                        AND rolcanlogin AND NOT rolsuper AND NOT rolcreaterole AND NOT rolbypassrls)
         AND pg_has_role('knowcraft_gameplay_event_consumer_login',
                         'knowcraft_gameplay_event_consumer','MEMBER')
+        AND NOT EXISTS (
+          SELECT 1 FROM pg_auth_members
+           WHERE member=(SELECT oid FROM pg_roles
+                          WHERE rolname='knowcraft_gameplay_event_consumer')
+        )
         AND (SELECT count(*) FROM pg_auth_members
               WHERE roleid=(SELECT oid FROM pg_roles
                              WHERE rolname='knowcraft_gameplay_event_consumer'))=1

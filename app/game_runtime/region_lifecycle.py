@@ -1,17 +1,17 @@
 """Lifecycle vocabulary and transition contract for one authoritative Region.
 
 ROLE: define Region lifecycle states, legal transitions, and the controller protocol.
-FLOW: a future controller snapshots one Region generation and performs guarded
-transitions using expected state, generation, Owner epoch, and Coordinator epoch.
-LEVELS: L1 independent Region lifecycle and single-writer authority in both the
-single-server phase and later scale-out -> L2 runtime lifecycle coordination -> L3
-lifecycle contract.
-NEXT: implement and integrate an enforcing controller with Region hosting,
-readiness, admission, drain, and failure supervision on the single-server runtime.
-TODO: the transition table and Protocol do not enforce atomicity or perform recovery,
-checkpointing, admission control, or fencing. Worker/task reassignment must not
-implicitly change Region lifecycle or ownership. Distributed handoff remains a
-later scale-out capability.
+FLOW: lifecycle coordinator snapshots one Region generation -> validates expected
+state, generation, Owner epoch, and Coordinator epoch -> applies a guarded transition.
+LEVELS: L1 = Region lifecycle and single-writer authority; L2 = runtime lifecycle
+coordination; L3 = lifecycle states, transition table, snapshots, and controller API.
+STATUS: PLANNED — state vocabulary and transition specification exist; no enforcing
+controller implementation is wired into Region hosting.
+NEXT: implement and integrate an atomic lifecycle controller with readiness, command
+admission, drain, checkpoint, failure supervision, and ownership fencing.
+LIMITS: the transition table and Protocol do not perform recovery, checkpointing,
+admission control, or fencing. Worker/task reassignment must not implicitly change
+Region lifecycle or ownership.
 """
 
 from __future__ import annotations

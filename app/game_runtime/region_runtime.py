@@ -8,8 +8,10 @@ stop and join every owned Region thread.
 LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime hosting,
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
 STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
-ownership grant renewal, and PostgreSQL fence revocation are wired.
-NEXT: add authenticated remote ingress and remote Worker assignment; integrate the
+ownership grant renewal, PostgreSQL fence revocation, and internal durable command-status
+retrieval are wired.
+NEXT: expose command-status reads through authenticated ingress; add remote Worker
+assignment; integrate the
 outbox relay and enforcing lifecycle controller into host startup/shutdown.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
 consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure

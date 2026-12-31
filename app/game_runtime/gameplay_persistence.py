@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
+from types import MappingProxyType
 
 from .contracts import CommandStatus
 from typing import Any, Mapping, Protocol, Sequence
@@ -89,6 +90,15 @@ class CommandReceipt:
             raise TypeError("durable command payload must be a mapping")
 
 
+def _freeze_status_value(value: Any) -> Any:
+    """Detach and recursively freeze JSON-shaped status results."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_status_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_status_value(item) for item in value)
+    return value
+
+
 @dataclass(frozen=True, slots=True)
 class CommandStatusSnapshot:
     """Read-only command status projection; excludes the original command payload."""
@@ -102,6 +112,14 @@ class CommandStatusSnapshot:
     error_code: str | None = None
     created_at: datetime | None = None
     completed_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.status, CommandStatus):
+            raise TypeError("status must be a CommandStatus")
+        if self.result is not None:
+            if not isinstance(self.result, Mapping):
+                raise TypeError("status result must be a mapping")
+            object.__setattr__(self, "result", _freeze_status_value(self.result))
 
 
 @dataclass(frozen=True, slots=True)

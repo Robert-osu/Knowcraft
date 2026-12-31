@@ -25,6 +25,18 @@ def upgrade() -> None:
                 'run this migration as a non-superuser owner of the authoritative gameplay tables';
         END IF;
         IF EXISTS (
+            SELECT 1 FROM pg_roles
+             WHERE rolname IN ('knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer')
+               AND (rolcanlogin OR rolsuper OR rolcreaterole OR rolbypassrls)
+        ) OR EXISTS (
+            SELECT 1 FROM pg_auth_members m
+            JOIN pg_roles r ON r.oid = m.member
+            WHERE r.rolname IN ('knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer')
+        ) THEN
+            RAISE EXCEPTION
+                'runtime/fencer group roles must be NOLOGIN, unprivileged, and members of no other roles';
+        END IF;
+        IF EXISTS (
             SELECT 1 FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
             WHERE n.nspname = 'public'

@@ -11,8 +11,9 @@ fence, state-version, receipt, event, and outbox transaction boundary.
 NEXT: preserve this as the only authoritative write path and evolve it with explicit
 schema migrations and the remaining authenticated Coordinator workflow.
 LIMITS: this is a gameplay-specific adapter, not a generic transaction manager.
-Coordinator attestation verification occurs in the trusted application boundary;
-PostgreSQL checks the installed proof and lease under the fence-row lock.
+PostgreSQL hashes presented Owner/Coordinator proofs and matches the installed grant
+identity/revision and lease under the fence-row lock. Ed25519 attestation verification
+still occurs in the application; restricted database procedures/roles remain open.
 """
 
 from __future__ import annotations

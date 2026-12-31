@@ -30,11 +30,15 @@ def upgrade() -> None:
         END IF;
         IF EXISTS (
             SELECT 1 FROM pg_auth_members m
+            WHERE m.member = (SELECT oid FROM pg_roles
+                               WHERE rolname = 'knowcraft_gameplay_event_consumer')
+        ) OR EXISTS (
+            SELECT 1 FROM pg_auth_members m
             JOIN pg_roles member_role ON member_role.oid = m.member
-            JOIN pg_roles granted_role ON granted_role.oid = m.roleid
-            WHERE member_role.rolname = 'knowcraft_gameplay_event_consumer'
-              AND granted_role.rolname IN (
-                  'knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer',
+            WHERE m.roleid = (SELECT oid FROM pg_roles
+                               WHERE rolname = 'knowcraft_gameplay_event_consumer')
+              AND member_role.rolname IN (
+                  'knowcraft_gameplay_runtime_login', 'knowcraft_gameplay_fencer_login',
                   'knowcraft_gameplay_reconciler'
               )
         ) THEN
@@ -67,7 +71,9 @@ def upgrade() -> None:
     REVOKE ALL ON TABLE public.gameplay_event_inbox
         FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer,
              knowcraft_gameplay_reconciler;
-    GRANT SELECT, INSERT, UPDATE ON TABLE public.gameplay_event_inbox
+    GRANT SELECT, INSERT ON TABLE public.gameplay_event_inbox
+        TO knowcraft_gameplay_event_consumer;
+    GRANT UPDATE (status, processed_at) ON TABLE public.gameplay_event_inbox
         TO knowcraft_gameplay_event_consumer;
     """)
 

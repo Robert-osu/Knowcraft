@@ -199,7 +199,7 @@ class RegionOwnershipController:
                 self.ownership_unit_id,
                 grant.owner,
                 grant.coordinator,
-                expected_previous_ownership_epoch=0,
+                expected_previous_ownership_epoch=grant.owner.ownership_epoch - 1,
                 transition_id=grant.ownership_transition_id,
                 initial_state=initial_state,
             )

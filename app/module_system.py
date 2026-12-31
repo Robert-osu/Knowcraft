@@ -237,8 +237,10 @@ class ApplicationModuleHost:
         self._state = "stopping"
         try:
             await self._stop_started(suppress_errors=False)
-        finally:
-            self._state = "stopped"
+        except BaseException:
+            self._state = "failed"
+            raise
+        self._state = "stopped"
 
     def diagnostics(self) -> dict[str, Any]:
         return {

@@ -41,7 +41,7 @@ def upgrade() -> None:
     END
     $$;
 
-    CREATE OR REPLACE FUNCTION gameplay_install_fence(
+    CREATE OR REPLACE FUNCTION public.gameplay_install_fence(
         p_world_id text, p_unit_id text, p_owner_id text, p_owner_epoch bigint,
         p_owner_proof text, p_transition_id text, p_expected_previous_epoch bigint,
         p_coordinator_id text, p_coordinator_epoch bigint, p_coordinator_proof text,
@@ -182,7 +182,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_revoke_fence(
+    CREATE OR REPLACE FUNCTION public.gameplay_revoke_fence(
         p_world_id text, p_unit_id text, p_owner_id text, p_owner_epoch bigint,
         p_owner_proof text, p_coordinator_id text, p_coordinator_epoch bigint,
         p_coordinator_proof text, p_grant_id text, p_revision bigint
@@ -204,7 +204,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_receipt_claim(p_row jsonb)
+    CREATE OR REPLACE FUNCTION public.gameplay_receipt_claim(p_row jsonb)
     RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
@@ -235,7 +235,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_receipt_transition(
+    CREATE OR REPLACE FUNCTION public.gameplay_receipt_transition(
         p_world_id text, p_source_id text, p_command_id text, p_fingerprint text,
         p_expected_status text, p_target_status text, p_result jsonb, p_error_code text
     ) RETURNS boolean
@@ -266,7 +266,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_authoritative_commit(
+    CREATE OR REPLACE FUNCTION public.gameplay_authoritative_commit(
         p_world_id text, p_unit_id text, p_source_id text, p_command_id text,
         p_actor_id text, p_command_type text, p_protocol_version integer,
         p_payload_digest text, p_fingerprint text, p_owner_id text, p_owner_epoch bigint,
@@ -366,7 +366,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_outbox_claim(p_batch_size integer, p_lease_seconds integer)
+    CREATE OR REPLACE FUNCTION public.gameplay_outbox_claim(p_batch_size integer, p_lease_seconds integer)
     RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
@@ -419,7 +419,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_outbox_ack(p_event_id text, p_token text)
+    CREATE OR REPLACE FUNCTION public.gameplay_outbox_ack(p_event_id text, p_token text)
     RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path = pg_catalog, public
@@ -433,7 +433,7 @@ def upgrade() -> None:
     END
     $fn$;
 
-    CREATE OR REPLACE FUNCTION gameplay_outbox_retry(
+    CREATE OR REPLACE FUNCTION public.gameplay_outbox_retry(
         p_event_id text, p_token text, p_delay_seconds integer, p_error text
     ) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
@@ -448,14 +448,14 @@ def upgrade() -> None:
     END
     $fn$;
 
-    REVOKE ALL ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_receipt_claim(jsonb) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_outbox_claim(integer,integer) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_outbox_ack(text,text) FROM PUBLIC;
-    REVOKE ALL ON FUNCTION gameplay_outbox_retry(text,text,integer,text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_receipt_claim(jsonb) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_outbox_claim(integer,integer) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_outbox_ack(text,text) FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.gameplay_outbox_retry(text,text,integer,text) FROM PUBLIC;
 
     GRANT SELECT ON gameplay_ownership_fences, gameplay_region_states,
         gameplay_command_receipts, gameplay_domain_events, gameplay_outbox,
@@ -469,27 +469,27 @@ def upgrade() -> None:
         gameplay_ownership_transitions
         FROM PUBLIC, knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
 
-    GRANT EXECUTE ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) TO knowcraft_gameplay_fencer;
-    GRANT EXECUTE ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) TO knowcraft_gameplay_fencer;
-    GRANT EXECUTE ON FUNCTION gameplay_receipt_claim(jsonb) TO knowcraft_gameplay_runtime;
-    GRANT EXECUTE ON FUNCTION gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) TO knowcraft_gameplay_runtime;
-    GRANT EXECUTE ON FUNCTION gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) TO knowcraft_gameplay_runtime;
-    GRANT EXECUTE ON FUNCTION gameplay_outbox_claim(integer,integer) TO knowcraft_gameplay_runtime;
-    GRANT EXECUTE ON FUNCTION gameplay_outbox_ack(text,text) TO knowcraft_gameplay_runtime;
-    GRANT EXECUTE ON FUNCTION gameplay_outbox_retry(text,text,integer,text) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) TO knowcraft_gameplay_fencer;
+    GRANT EXECUTE ON FUNCTION public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) TO knowcraft_gameplay_fencer;
+    GRANT EXECUTE ON FUNCTION public.gameplay_receipt_claim(jsonb) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION public.gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION public.gameplay_outbox_claim(integer,integer) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION public.gameplay_outbox_ack(text,text) TO knowcraft_gameplay_runtime;
+    GRANT EXECUTE ON FUNCTION public.gameplay_outbox_retry(text,text,integer,text) TO knowcraft_gameplay_runtime;
     """)
 
 
 def downgrade() -> None:
     op.execute("""
-    REVOKE ALL ON FUNCTION gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
-    REVOKE ALL ON FUNCTION gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
-    REVOKE ALL ON FUNCTION gameplay_receipt_claim(jsonb) FROM knowcraft_gameplay_runtime;
-    REVOKE ALL ON FUNCTION gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) FROM knowcraft_gameplay_runtime;
-    REVOKE ALL ON FUNCTION gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) FROM knowcraft_gameplay_runtime;
-    REVOKE ALL ON FUNCTION gameplay_outbox_claim(integer,integer) FROM knowcraft_gameplay_runtime;
-    REVOKE ALL ON FUNCTION gameplay_outbox_ack(text,text) FROM knowcraft_gameplay_runtime;
-    REVOKE ALL ON FUNCTION gameplay_outbox_retry(text,text,integer,text) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb) FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
+    REVOKE ALL ON FUNCTION public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint) FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
+    REVOKE ALL ON FUNCTION public.gameplay_receipt_claim(jsonb) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION public.gameplay_receipt_transition(text,text,text,text,text,text,jsonb,text) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION public.gameplay_outbox_claim(integer,integer) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION public.gameplay_outbox_ack(text,text) FROM knowcraft_gameplay_runtime;
+    REVOKE ALL ON FUNCTION public.gameplay_outbox_retry(text,text,integer,text) FROM knowcraft_gameplay_runtime;
     DROP FUNCTION IF EXISTS gameplay_outbox_retry(text,text,integer,text);
     DROP FUNCTION IF EXISTS gameplay_outbox_ack(text,text);
     DROP FUNCTION IF EXISTS gameplay_outbox_claim(integer,integer);

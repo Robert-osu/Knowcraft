@@ -1408,6 +1408,7 @@ class ServerSimulationScheduler:
                     "after": list(descriptor.after),
                     "read_resources": list(descriptor.read_resources),
                     "write_resources": list(descriptor.write_resources),
+                    "effect_policy": self._systems[descriptor.system_id].effect_policy,
                 }
                 for descriptor in (
                     self._system_registry.ordered_systems()
@@ -1430,5 +1431,9 @@ class ServerSimulationScheduler:
             "command_admission_open": self.command_admission_open,
             "suspended_command_rejections": self._suspended_command_rejections,
             "pending_commands_by_source": pending_by_source,
+            "command_handler_effect_policies": {
+                command_type: registration.effect_policy
+                for command_type, registration in sorted(self._command_handlers.items())
+            },
             "command_results": command_results,
         }

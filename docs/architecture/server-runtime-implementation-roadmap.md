@@ -14,7 +14,7 @@ The application composition contract is defined in [Module System Architecture](
 Implemented in source:
 - `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, enforcement of declared capabilities, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
 - `app/application_modules.py` adapts the dialogue scheduler and optional gameplay Region runtime.
-- `app/main.py` registers both adapters through `ApplicationModuleHost`; the existing `app.state.game_runtime` access remains available.
+- `app/main.py` registers the dialogue adapter and conditionally registers the gameplay adapter through `ApplicationModuleHost`; the existing `app.state.game_runtime` access remains available.
 
 This is the first integration slice, not a completed decomposition of the application. API routers, world creation, gameplay domains, assistant/semantic services, and client systems have not yet migrated.
 

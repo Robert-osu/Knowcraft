@@ -46,6 +46,7 @@ bash dev.sh
 Правило синхронизации архитектуры, контрактов, модульных комментариев, дорожных карт и проверок действует для всего проекта: [Стандарт документации разработки](docs/development-documentation-standard.md).
 
 Серверная архитектура и текущие этапы реализации:
+- [Module System Architecture](docs/architecture/module-system-architecture.md)
 - [World Runtime Foundation](docs/architecture/world-runtime-foundation.md)
 - [World Creation Architecture](docs/architecture/world-creation-architecture.md)
 - [Distributed World Runtime Design](docs/architecture/distributed-world-runtime-design.md)

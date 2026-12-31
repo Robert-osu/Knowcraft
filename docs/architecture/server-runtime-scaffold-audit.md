@@ -170,7 +170,7 @@ References:
 ## 5. Recommended order of future work
 
 1. [x] **Close local command admission:** readiness gate, explicit ownership epoch, one validation path, and protection against direct hosted-Scheduler ingress.
-2. **Current stage — deploy and independently verify Stage 2A Gate A:** install pgsodium, apply migrations 0009–0011, provision Coordinator public keys and separate database logins, then verify effective privileges and Gateway credential isolation. The source implementation of typed procedures and database-side attestation verification is present; deployment evidence is not.
+2. **Current stage — deploy and independently verify Stage 2A Gate A:** install pgsodium, apply migrations 0009–0011, provision Coordinator public keys and separate database logins, then verify effective privileges and Gateway credential isolation. The read-only catalog verifier is available at `scripts/postgres_gameplay_gate_a_verify.sh`; it checks migration head, role attributes/memberships, table and function ACLs, SECURITY DEFINER/search_path, and the pgsodium verifier owner. The source implementation is present; deployment evidence and controlled negative credential tests are not.
 3. **Complete Region lifecycle orchestration:** ownership validation -> recovery plan -> system initialization -> READY -> RUNNING; independent failure supervision per Region.
 4. **Define system update failure policy;** DRR cost invariants and local subscriber isolation are implemented.
 5. **Define authenticated Network Gateway and application hosting:** trusted source identity, FastAPI lifespan, world/Region configuration, clean shutdown.

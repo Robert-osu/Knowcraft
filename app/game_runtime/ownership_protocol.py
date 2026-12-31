@@ -1,10 +1,18 @@
 """Consensus-backed Region ownership lifecycle and PostgreSQL fencing handoff.
 
-This module deliberately contains no Raft implementation. A trusted client for a
-linearizable consensus Control Plane supplies grants. The Region is not ACTIVE
-until PostgreSQL has installed the grant's monotonically increasing epochs and
-proofs. PostgreSQL independently checks the lease expiry and fencing credentials
-inside every authoritative commit.
+ROLE: coordinate acquisition, installation, renewal, and revocation of Region grants.
+FLOW: obtain grant from a linearizable Control Plane -> verify Coordinator attestation
+-> install monotonically increasing epochs/proofs in PostgreSQL -> permit Region
+activation only after the DB fence is installed -> revoke exact fence before release.
+LEVELS: L1 = single-writer Region authority architecture; L2 = ownership lifecycle
+and DB fencing handoff; L3 = RegionOwnershipController, grant, and protocol interfaces.
+STATUS: PARTIAL — ownership lifecycle and PostgreSQL fence handoff are implemented;
+authenticated remote Coordinator grant issuance remains gated.
+NEXT: complete independent Coordinator authorization, authenticated exchange, and
+operational key provisioning before enabling remote Coordinator grants.
+LIMITS: this module does not implement Raft. A trusted linearizable Control Plane
+client supplies grants. PostgreSQL independently checks lease expiry and fencing
+credentials inside every authoritative commit.
 """
 from __future__ import annotations
 

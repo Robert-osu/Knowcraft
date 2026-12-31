@@ -26,7 +26,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 
 GAMEPLAY_DATABASE_URL_ENV = "KNOWCRAFT_GAMEPLAY_DATABASE_URL"
-GAMEPLAY_FENCER_DATABASE_URL_ENV = "KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL"
+GAMEPLAY_FENCER_DATABASE_URL_ENV = "KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL"\nGAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV = "KNOWCRAFT_GAMEPLAY_EVENT_CONSUMER_DATABASE_URL"
 
 
 def _configured_url(environment_name: str) -> URL:
@@ -221,6 +221,18 @@ def gameplay_session() -> Iterator[Session]:
 def gameplay_fencer_session() -> Iterator[Session]:
     """Yield one transaction-scoped Control Plane fencing session."""
     session = get_gameplay_fencer_session_factory()()
+    try:
+        with session.begin():
+            yield session
+    finally:
+        session.close()
+
+
+
+@contextmanager
+def gameplay_event_consumer_session() -> Iterator[Session]:
+    """Yield one consumer transaction shared by Inbox dedupe and projection writes."""
+    session = get_gameplay_event_consumer_session_factory()()
     try:
         with session.begin():
             yield session

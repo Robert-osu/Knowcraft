@@ -24,6 +24,10 @@ def upgrade() -> None:
             RAISE EXCEPTION
                 'run this migration as a non-superuser owner of the authoritative gameplay tables';
         END IF;
+        IF NOT has_schema_privilege(current_user, 'public', 'CREATE') THEN
+            RAISE EXCEPTION
+                'migration owner requires CREATE on public to own the SECURITY DEFINER procedures';
+        END IF;
         IF EXISTS (
             SELECT 1 FROM pg_roles
              WHERE rolname IN ('knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer')

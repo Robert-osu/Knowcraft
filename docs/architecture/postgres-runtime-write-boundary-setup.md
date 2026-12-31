@@ -100,7 +100,8 @@ Do not grant the runtime login membership in the fencer role.
 ## Idempotent event-consumer identity
 
 Migration 0013 adds `gameplay_event_inbox` and a separate NOLOGIN role for
-downstream consumers. Create the component role before applying migration 0013:
+downstream consumers. Create both the component role and its dedicated login before
+applying migration 0013; the migration verifies that the login is the sole member:
 
 ```sql
 CREATE ROLE knowcraft_gameplay_event_consumer NOLOGIN

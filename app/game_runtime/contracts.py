@@ -14,6 +14,7 @@ LIMITS: fingerprints do not authenticate callers. source_id must be assigned by
 trusted server ingress; client-provided identity is not proof of identity. Exactly-once
 effects require the authoritative PostgreSQL transaction and idempotent consumers.
 """
+
 from __future__ import annotations
 
 from collections.abc import Mapping

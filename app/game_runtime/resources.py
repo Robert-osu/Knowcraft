@@ -1,22 +1,17 @@
-"""Capability-scoped access to Scheduler-owned in-memory state.
+"""Capability-scoped access to Scheduler-owned in-memory Region state.
 
 ROLE: own Region-local resource values and enforce declared system/command access.
 FLOW: register each resource with one owning system -> issue scoped capabilities ->
-stage command replacements in a transaction -> publish declared writes together
-only after the authoritative PostgreSQL commit succeeds.
-LEVELS: L1 single-writer authoritative state from the single-server phase onward
--> L2 system/resource access and in-process mutation boundary -> L3 resource
-registry.
-NEXT: classify domain state as exact-durable, checkpointed, or ephemeral.
-The PostgreSQL Region bootstrap restores exact resource snapshots before Scheduler
-readiness. Multi-server HA is a later deployment concern.
-TODO: this registry remains an in-memory publication boundary, not the durable
-store. In PostgreSQL mode, command and autonomous-system replacements are published
-only after their state/receipt/event/outbox transaction commits.
-Captured mutable references and external side effects remain outside rollback.
-Handlers must not use them to mutate authoritative state or perform irreversible
-work; this is a handler contract, not an enforcement mechanism of the registry.
-Remote Worker results must return to the authoritative Owner for validation and commit.
+stage command replacements -> publish declared writes only after authoritative commit.
+LEVELS: L1 = single-writer Region state architecture; L2 = system/resource access and
+in-process mutation boundary; L3 = ResourceRegistry and scoped access capabilities.
+STATUS: PARTIAL — scoped access and post-commit publication are implemented; durable
+classification and enforcement of external side-effect restrictions remain incomplete.
+NEXT: classify domain state as exact-durable, checkpointed, or ephemeral and define
+serializable resource schemas for durable state.
+LIMITS: registry is an in-memory publication boundary, not durable storage. Captured
+mutable references and external side effects remain outside rollback. Remote Worker
+results must return to the authoritative Owner for validation and commit.
 """
 
 from __future__ import annotations

@@ -395,7 +395,8 @@ def upgrade() -> None:
              WHERE o.event_id = c.event_id AND e.event_id = o.event_id
              RETURNING o.event_id, o.claim_token, o.attempts, e.world_id,
                        e.ownership_unit_id, e.aggregate_id, e.aggregate_version,
-                       e.event_index, e.event_type, e.payload, e.occurred_at
+                       e.event_index, e.event_type, e.payload, e.occurred_at,
+                       o.available_at
         )
         SELECT COALESCE(jsonb_agg(jsonb_build_object(
             'event_id', event_id, 'token', claim_token, 'attempt', attempts,
@@ -403,7 +404,7 @@ def upgrade() -> None:
             'aggregate_id', aggregate_id, 'aggregate_version', aggregate_version,
             'event_index', event_index, 'event_type', event_type,
             'payload', payload, 'occurred_at', occurred_at
-        )), '[]'::jsonb) INTO claimed FROM claimed_rows;
+        ) ORDER BY available_at, event_id), '[]'::jsonb) INTO claimed FROM claimed_rows;
         RETURN claimed;
     END
     $fn$;
@@ -446,7 +447,6 @@ def upgrade() -> None:
     REVOKE ALL ON FUNCTION gameplay_outbox_ack(text,text) FROM PUBLIC;
     REVOKE ALL ON FUNCTION gameplay_outbox_retry(text,text,integer,text) FROM PUBLIC;
 
-    GRANT USAGE ON SCHEMA public TO knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
     GRANT SELECT ON gameplay_ownership_fences, gameplay_region_states,
         gameplay_command_receipts, gameplay_domain_events, gameplay_outbox,
         gameplay_ownership_transitions TO knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;

@@ -336,6 +336,8 @@ checks AS (
             FROM (VALUES
               ('knowcraft_gameplay_runtime'),
               ('knowcraft_gameplay_fencer'),
+              ('knowcraft_gameplay_runtime_login'),
+              ('knowcraft_gameplay_fencer_login'),
               ('knowcraft_gameplay_reconciler')
             ) AS roles(role_name)
            WHERE has_table_privilege(roles.role_name,

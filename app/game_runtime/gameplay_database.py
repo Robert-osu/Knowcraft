@@ -6,7 +6,7 @@ apply startup privilege checks to the runtime and fencer identities.
 LEVELS: L1 = database-enforced single-writer authority; L2 = trusted commit and
 fencing boundary; L3 = connection factories, role checks, and session scopes.
 STATUS: PARTIAL — separate runtime/fencer connection paths and startup privilege
-checks exist; deployment provisioning and independent verification remain open.
+checks exist; deployment provisioning and independent verification remain open. Event consumers use a separate restricted login and Inbox-only authority.
 NEXT: verify provisioned login/component roles, effective privileges, and credential
 isolation against the target PostgreSQL instance.
 LIMITS: this module does not provision PostgreSQL roles, install migrations, or prove
@@ -192,10 +192,52 @@ def get_gameplay_fencer_engine() -> Engine:
 @lru_cache(maxsize=1)
 def get_gameplay_event_consumer_engine() -> Engine:
     """Separate, non-authoritative DB identity for transactional Inbox consumers."""
-    return _create_role_engine(
+    engine = _create_role_engine(
         GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV,
         "knowcraft_gameplay_event_consumer",
     )
+
+    @event.listens_for(engine, "connect")
+    def verify_no_authoritative_gameplay_access(dbapi_connection, _connection_record) -> None:
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                      FROM pg_class c
+                      JOIN pg_namespace n ON n.oid = c.relnamespace
+                     WHERE n.nspname = 'public'
+                       AND c.relname IN (
+                           'gameplay_ownership_fences', 'gameplay_region_states',
+                           'gameplay_command_receipts', 'gameplay_domain_events',
+                           'gameplay_outbox', 'gameplay_ownership_transitions',
+                           'gameplay_command_reconciliations'
+                       )
+                       AND (
+                           has_table_privilege(session_user, c.oid, 'SELECT')
+                           OR has_table_privilege(session_user, c.oid, 'INSERT')
+                           OR has_table_privilege(session_user, c.oid, 'UPDATE')
+                           OR has_table_privilege(session_user, c.oid, 'DELETE')
+                           OR has_table_privilege(session_user, c.oid, 'TRUNCATE')
+                           OR has_table_privilege(session_user, c.oid, 'TRIGGER')
+                           OR has_any_column_privilege(session_user, c.oid, 'SELECT')
+                           OR has_any_column_privilege(session_user, c.oid, 'INSERT')
+                           OR has_any_column_privilege(session_user, c.oid, 'UPDATE')
+                       )
+                )
+                """
+            )
+            has_authoritative_access = bool(cursor.fetchone()[0])
+        finally:
+            cursor.close()
+        if has_authoritative_access:
+            raise RuntimeError(
+                f"{GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV} must not access "
+                "authoritative gameplay tables"
+            )
+
+    return engine
 
 
 @lru_cache(maxsize=1)

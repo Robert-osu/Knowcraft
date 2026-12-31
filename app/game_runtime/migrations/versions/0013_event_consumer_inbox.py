@@ -16,6 +16,9 @@ def upgrade() -> None:
     DO $$
     DECLARE
         r record;
+        login_role record;
+        consumer_role_oid oid;
+        login_role_oid oid;
     BEGIN
         SELECT * INTO r FROM pg_roles
          WHERE rolname = 'knowcraft_gameplay_event_consumer';
@@ -28,22 +31,32 @@ def upgrade() -> None:
                 'knowcraft_gameplay_event_consumer must be NOLOGIN, non-superuser, '
                 'without CREATEROLE or BYPASSRLS';
         END IF;
-        IF EXISTS (
-            SELECT 1 FROM pg_auth_members m
-            WHERE m.member = (SELECT oid FROM pg_roles
-                               WHERE rolname = 'knowcraft_gameplay_event_consumer')
-        ) OR EXISTS (
-            SELECT 1 FROM pg_auth_members m
-            JOIN pg_roles member_role ON member_role.oid = m.member
-            WHERE m.roleid = (SELECT oid FROM pg_roles
-                               WHERE rolname = 'knowcraft_gameplay_event_consumer')
-              AND member_role.rolname IN (
-                  'knowcraft_gameplay_runtime_login', 'knowcraft_gameplay_fencer_login',
-                  'knowcraft_gameplay_reconciler'
-              )
-        ) THEN
+        SELECT oid INTO consumer_role_oid FROM pg_roles
+         WHERE rolname = 'knowcraft_gameplay_event_consumer';
+        SELECT * INTO login_role FROM pg_roles
+         WHERE rolname = 'knowcraft_gameplay_event_consumer_login';
+        IF NOT FOUND OR NOT login_role.rolcanlogin OR login_role.rolsuper
+           OR login_role.rolcreaterole OR login_role.rolbypassrls THEN
             RAISE EXCEPTION
-                'event consumer role must not inherit gameplay runtime/fencer/reconciler authority';
+                'DBA must pre-create a restricted LOGIN role knowcraft_gameplay_event_consumer_login';
+        END IF;
+        login_role_oid := login_role.oid;
+        IF EXISTS (
+            SELECT 1 FROM pg_auth_members m WHERE m.member = consumer_role_oid
+        ) OR (SELECT count(*) FROM pg_auth_members
+               WHERE roleid = consumer_role_oid) <> 1
+           OR NOT pg_has_role(login_role_oid, consumer_role_oid, 'MEMBER')
+           OR (SELECT count(*) FROM pg_auth_members
+                WHERE member = login_role_oid) <> 1
+           OR NOT EXISTS (
+                SELECT 1 FROM pg_auth_members
+                 WHERE member = login_role_oid AND roleid = consumer_role_oid
+           )
+           OR pg_has_role(login_role_oid, 'knowcraft_gameplay_runtime', 'MEMBER')
+           OR pg_has_role(login_role_oid, 'knowcraft_gameplay_fencer', 'MEMBER')
+           OR pg_has_role(login_role_oid, 'knowcraft_gameplay_reconciler', 'MEMBER') THEN
+            RAISE EXCEPTION
+                'event consumer login must be the sole member of its component role and have no gameplay/operator memberships';
         END IF;
     END
     $$;

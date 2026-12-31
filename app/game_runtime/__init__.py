@@ -79,7 +79,6 @@ from .headquarters_assignment_consumer import (
     ASSIGNMENT_COMPLETED_EVENT,
     ASSIGNMENT_FAILED_EVENT,
     ASSIGNMENT_REPORT_CONSUMER_ID,
-    AssignmentReportConflict,
     create_headquarters_assignment_report_publisher,
 )
 from .postgres_event_inbox import (
@@ -163,7 +162,6 @@ __all__ = [
     "ASSIGNMENT_COMPLETED_EVENT",
     "ASSIGNMENT_FAILED_EVENT",
     "ASSIGNMENT_REPORT_CONSUMER_ID",
-    "AssignmentReportConflict",
     "create_headquarters_assignment_report_publisher",
     "AuthoritativeCommitResult",
     "AuthoritativeEvent",

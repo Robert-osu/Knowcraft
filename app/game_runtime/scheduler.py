@@ -9,9 +9,10 @@ publish prepared in-memory replacements only after COMMIT.
 LEVELS: L1 single-server Region execution, fairness, bounded work, and future
 multi-server single-writer authority -> L2 scheduling and execution -> L3 per-Region
 Scheduler.
-NEXT: add a retry-safe outbox relay and integrate the trusted consensus Control
-Plane client. PostgreSQL mode restores pending commands before readiness and
-uses Region state versions for deterministic autonomous execution identities.
+NEXT: wire outbox delivery into the host lifecycle and complete remote Coordinator
+exchange before enabling remote ownership. The etcd client and PostgreSQL fence
+are already wired. PostgreSQL mode restores pending commands before readiness
+and uses Region state versions for deterministic autonomous execution identities.
 TODO: PostgreSQL authority is opt-in and requires capabilities issued by the
 trusted Control Plane. Without it this Scheduler remains process-local. The
 transaction boundary covers declared resources and staged events only; captured

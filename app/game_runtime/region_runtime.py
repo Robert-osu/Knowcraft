@@ -9,10 +9,12 @@ LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime host
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
 STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
 ownership grant renewal, PostgreSQL fence revocation, and internal durable command-status
-retrieval are wired. The host can own an injected Outbox relay worker, and the
-PostgreSQL Inbox adapter provides transactional event_id deduplication.
-NEXT: register real domain consumers, wire PostgresInboxPublisher into the host,
-provision its restricted login, and expose consumer health.
+retrieval are wired. The host can own an injected Outbox relay worker. A first
+Headquarters assignment-report consumer and publisher factory now exist, backed by
+a restricted append-only report projection and transactional Inbox deduplication.
+NEXT: inject the factory result from application lifespan, emit assignment terminal
+events from the authoritative bot workflow, provision migration 0014 and the consumer
+login, and expose consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
 consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure
 and release its grant only after exact DB-fence revocation.

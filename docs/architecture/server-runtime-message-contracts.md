@@ -152,7 +152,7 @@ Event identity is an opaque unique `event_id`. Ordering is guaranteed only withi
 - Subscriber registration belongs to runtime setup/control plane, not arbitrary concurrent mutation during a tick.
 - Subscribers execute in scheduler-controlled context as process-local best-effort observers. Subscriber exceptions are isolated so one observer cannot abort delivery to later subscribers. They are not a durable delivery mechanism and must not perform irreversible external effects. Retry/dead-letter policy for critical consumers remains open.
 - An event consumer that wants a new domain action schedules a command for a later command phase; it does not invoke another command handler directly.
-- PostgreSQL outbox rows and delivery leases are durable and commit with the authoritative state transition. ServerMultiRegionRuntime can start/stop an injected relay worker and reports dispatch health/counters. Delivery remains at-least-once: publisher acceptance followed by a crash before acknowledgement can redeliver the same event_id. Migration 0013 and PostgresInboxConsumer provide a transactional consumer-side Inbox: dedupe marker and consumer-side PostgreSQL writes commit together under a separate restricted DB identity. Consumer handlers must not perform arbitrary external I/O; further effects go to the consumer's own outbox. No production publisher or remote consumer is wired yet.
+- PostgreSQL outbox rows and delivery leases are durable and commit with the authoritative state transition. ServerMultiRegionRuntime can start/stop an injected relay worker and reports dispatch health/counters. Delivery remains at-least-once: publisher acceptance followed by a crash before acknowledgement can redeliver the same event_id. Migration 0013 and PostgresInboxConsumer provide a transactional consumer-side Inbox: dedupe marker and consumer-side PostgreSQL writes commit together under a separate restricted DB identity. PostgresInboxPublisher bridges the relay to that Inbox locally in the initial single-server deployment. Consumer handlers must not perform arbitrary external I/O; further effects go to the consumer's own outbox. No domain consumer is wired yet; remote broker transport remains deferred.
 
 ## 9. System interaction contract
 
@@ -229,8 +229,10 @@ Existing `app/game_runtime/postgres_authoritative_commit.py` and migrations:
 - serialize authoritative commit with fence installation at the PostgreSQL ownership-fence row;
 - define restricted database procedures and PostgreSQL-side verification in migrations 0010–0011; deployment and independent privilege/trust-boundary verification remain open.
 
-Existing `app/game_runtime/postgres_outbox_relay.py`:
-- provides leased outbox delivery primitives; host lifecycle and a production publisher are not yet integrated.
+Existing `app/game_runtime/postgres_outbox_relay.py` and `app/game_runtime/postgres_event_inbox.py`:
+- provide leased at-least-once delivery, a host-owned polling worker, a transactional consumer Inbox keyed by `(consumer_id, event_id)`, and a local `PostgresInboxPublisher` bridge;
+- the Inbox validates event-content identity and commits the processed marker atomically with consumer-side PostgreSQL writes;
+- consumer login provisioning and real domain consumer registrations remain open; a remote broker transport is deferred until remote consumers are required.
 
 No production domain command-handler registrations currently live in `app/game_runtime`. The Scheduler has the capability/transaction boundary, but application/domain integrations must be audited before their handlers are enabled. These are static source findings, not runtime verification.
 

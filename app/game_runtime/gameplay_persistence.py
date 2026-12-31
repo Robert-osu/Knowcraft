@@ -88,6 +88,21 @@ class CommandReceipt:
 
 
 @dataclass(frozen=True, slots=True)
+class CommandStatusSnapshot:
+    """Read-only command status projection; excludes the original command payload."""
+
+    world_id: str
+    source_id: str
+    command_id: str
+    ownership_unit_id: str | None
+    status: CommandStatus
+    result: Mapping[str, Any] | None = None
+    error_code: str | None = None
+    created_at: datetime | None = None
+    completed_at: datetime | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class TaskAssignmentRecord:
     # OPEN: persist Region ownership scope and formalize assignee identity, allowed
     # status transitions, and optimistic version rules before repository integration.

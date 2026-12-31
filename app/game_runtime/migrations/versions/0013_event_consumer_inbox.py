@@ -35,10 +35,14 @@ def upgrade() -> None:
          WHERE rolname = 'knowcraft_gameplay_event_consumer';
         SELECT * INTO login_role FROM pg_roles
          WHERE rolname = 'knowcraft_gameplay_event_consumer_login';
-        IF NOT FOUND OR NOT login_role.rolcanlogin OR login_role.rolsuper
+        IF NOT FOUND THEN
+            RAISE EXCEPTION
+                'DBA must pre-create LOGIN role knowcraft_gameplay_event_consumer_login';
+        END IF;
+        IF NOT login_role.rolcanlogin OR login_role.rolsuper
            OR login_role.rolcreaterole OR login_role.rolbypassrls THEN
             RAISE EXCEPTION
-                'DBA must pre-create a restricted LOGIN role knowcraft_gameplay_event_consumer_login';
+                'knowcraft_gameplay_event_consumer_login must be a restricted login role';
         END IF;
         login_role_oid := login_role.oid;
         IF EXISTS (

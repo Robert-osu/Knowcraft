@@ -13,10 +13,14 @@ pending-command restoration, and ambiguous-execution readiness gates are impleme
 NEXT: implement operator-led reconciliation, durable assignment repository
 integration, and checkpoint format/storage/recovery integration. Complete authenticated
 remote Coordinator capability exchange before enabling remote grants.
-LIMITS: PostgreSQL computes Owner/Coordinator proof digests and matches exact grant
-metadata/lease under the fence-row lock; Ed25519 Coordinator attestation verification
-remains in the application. Typed restricted procedures/roles are not yet installed.
-Outbox delivery is at-least-once; consumers deduplicate by event_id.
+LIMITS: PostgreSQL verifies Owner proof digests, exact installed grant metadata/lease,
+and remote Coordinator Ed25519 attestations through pgsodium-backed SECURITY DEFINER
+entry points. Migrations 0010–0011 define the restricted procedures, role boundary,
+and database-side verification, but source implementation is not proof of deployment:
+pgsodium installation, migrations, key provisioning, effective-privilege review, and
+Gateway credential-isolation evidence remain outstanding. The single-process
+self-Coordinator path is unsigned. Outbox delivery is at-least-once; consumers
+deduplicate by event_id.
 """
 
 from __future__ import annotations

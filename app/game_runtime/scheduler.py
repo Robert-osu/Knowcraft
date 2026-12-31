@@ -276,6 +276,21 @@ class ServerSimulationScheduler:
             raise RuntimeError("durable pending command backlog exceeds Region queue capacity")
         restored_commands: list[tuple[str, CommandEnvelope]] = []
         for receipt in pending:
+            if receipt.status is CommandStatus.RECEIVED:
+                queued = replace(receipt, status=CommandStatus.QUEUED)
+                if not receipt_repository.transition(
+                    queued, expected_status=CommandStatus.RECEIVED
+                ):
+                    latest = receipt_repository.get(
+                        receipt.world_id, receipt.source_id, receipt.command_id
+                    )
+                    if latest is None or latest.status is not CommandStatus.QUEUED:
+                        raise RuntimeError(
+                            "pending receipt could not be restored to durable QUEUED state"
+                        )
+                    receipt = latest
+                else:
+                    receipt = queued
             if receipt.payload is None or receipt.ownership_unit_id != ownership_unit_id:
                 raise RuntimeError(
                     "pending durable receipt lacks its Region identity or command payload"

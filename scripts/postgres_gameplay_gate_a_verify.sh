@@ -299,6 +299,13 @@ checks AS (
           (SELECT relowner FROM pg_class
             WHERE oid=to_regclass('public.gameplay_command_reconciliations')),
           'MEMBER')
+      AND NOT has_schema_privilege('knowcraft_gameplay_reconciler','public','CREATE')
+      AND NOT EXISTS (
+          SELECT 1 FROM pg_auth_members m
+          JOIN pg_roles member_role ON member_role.oid=m.member
+          WHERE m.roleid=(SELECT oid FROM pg_roles WHERE rolname='knowcraft_gameplay_reconciler')
+            AND has_schema_privilege(member_role.oid,'public','CREATE')
+      )
       AND NOT pg_has_role('knowcraft_gameplay_runtime_login',
           'knowcraft_gameplay_reconciler','MEMBER')
       AND NOT pg_has_role('knowcraft_gameplay_fencer_login',

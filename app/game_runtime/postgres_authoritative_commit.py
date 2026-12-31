@@ -173,10 +173,6 @@ def _required_id(name: str, value: str) -> str:
     return value
 
 
-def _proof_digest(proof: str) -> str:
-    return hashlib.sha256(proof.encode("utf-8")).hexdigest()
-
-
 def _event_id(
     world_id: str, source_id: str, command_id: str, index: int
 ) -> str:
@@ -282,7 +278,6 @@ class PostgresAuthoritativeCommitter:
         self._validate_coordinator_attestation(
             world_id, ownership_unit_id, capability, coordinator_capability
         )
-        proof_hash = _proof_digest(capability.proof)
 
         with gameplay_fencer_session() as session:
             row = session.execute(

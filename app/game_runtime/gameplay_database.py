@@ -254,6 +254,8 @@ def get_gameplay_event_consumer_engine() -> Engine:
                         'public.gameplay_headquarters_assignment_reports', 'TRUNCATE'),
                     has_table_privilege(session_user,
                         'public.gameplay_headquarters_assignment_reports', 'TRIGGER'),
+                    has_any_column_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'UPDATE'),
                     pg_has_role(
                         session_user,
                         (SELECT relowner FROM pg_class

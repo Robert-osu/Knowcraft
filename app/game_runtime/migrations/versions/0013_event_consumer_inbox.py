@@ -84,6 +84,11 @@ def upgrade() -> None:
     CREATE INDEX ix_gameplay_event_inbox_processed_at
         ON public.gameplay_event_inbox (processed_at);
 
+    REVOKE ALL ON TABLE public.gameplay_coordinator_signing_keys
+        FROM knowcraft_gameplay_event_consumer;
+    REVOKE ALL ON TABLE public.gameplay_command_reconciliations
+        FROM knowcraft_gameplay_event_consumer;
+
     REVOKE ALL ON TABLE public.gameplay_event_inbox FROM PUBLIC;
     REVOKE ALL ON TABLE public.gameplay_event_inbox
         FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer,

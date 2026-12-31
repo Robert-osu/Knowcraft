@@ -361,7 +361,8 @@ class ResourceRegistry:
             raise ResourceRegistryError(f"unknown resource: {resource_id}") from exc
 
     # Update a detached copy and publish it only after the replacement can be copied.
-    # TODO: benchmark deep-copy cost and define serializable schemas for durable resources.
+    # TODO: benchmark deep-copy cost under representative workloads (Stage 5 in the
+    # runtime roadmap) and define serializable schemas for durable resources.
     def update_value(self, resource_id: str, updater: Callable[[Any], Any]) -> Any:
         if resource_id not in self._values:
             raise ResourceRegistryError(f"unknown resource: {resource_id}")

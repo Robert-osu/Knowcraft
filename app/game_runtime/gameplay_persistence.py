@@ -11,14 +11,15 @@ receipt, event, checkpoint, and recovery subsystems; L3 = persistence contracts.
 STATUS: PARTIAL — PostgreSQL command commit, receipt lifecycle, event/outbox storage,
 pending-command restoration, internal durable status projection, and ambiguous-execution
 readiness gates are implemented.
-NEXT: expose status projection through authenticated ingress; implement operator-led
-reconciliation, durable assignment repository
-integration, and checkpoint format/storage/recovery integration. Complete authenticated
+NEXT: expose status projection through authenticated ingress; deploy migration 0012
+and provision the operator-only reconciliation role; audit handlers before retry
+decisions; integrate durable assignment repository and checkpoint recovery. Complete authenticated
 remote Coordinator capability exchange before enabling remote grants.
 LIMITS: PostgreSQL verifies Owner proof digests, exact installed grant metadata/lease,
 and remote Coordinator Ed25519 attestations through pgsodium-backed SECURITY DEFINER
-entry points. Migrations 0010–0011 define the restricted procedures, role boundary,
-and database-side verification, but source implementation is not proof of deployment:
+entry points. Migrations 0010–0012 define the restricted procedures, role boundary,
+database-side verification, and audited operator reconciliation, but source implementation
+is not proof of deployment:
 pgsodium installation, migrations, key provisioning, effective-privilege review, and
 Gateway credential-isolation evidence remain outstanding. The single-process
 self-Coordinator path is unsigned. Outbox delivery is at-least-once; consumers

@@ -288,6 +288,8 @@ class PostgresAuthoritativeCommitter:
                     coordinator_id=coordinator_capability.coordinator_id,
                     coordinator_epoch=coordinator_capability.coordinator_epoch,
                     coordinator_proof_hash=_proof_digest(coordinator_capability.proof),
+                    grant_id=coordinator_capability.grant_id,
+                    control_plane_revision=coordinator_capability.control_plane_revision,
                 )
                 .on_conflict_do_nothing(
                     index_elements=[
@@ -352,6 +354,31 @@ class PostgresAuthoritativeCommitter:
                 fence.coordinator_id = coordinator_capability.coordinator_id
                 fence.coordinator_epoch = coordinator_capability.coordinator_epoch
                 fence.coordinator_proof_hash = coordinator_hash
+
+            requested_grant_id = coordinator_capability.grant_id
+            requested_revision = coordinator_capability.control_plane_revision
+            if requested_grant_id is not None:
+                if (
+                    fence.grant_id is not None
+                    and coordinator_capability.coordinator_epoch == previous_coordinator_epoch
+                    and (
+                        fence.grant_id != requested_grant_id
+                        or (
+                            fence.control_plane_revision is not None
+                            and requested_revision < fence.control_plane_revision
+                        )
+                    )
+                ):
+                    raise OwnershipFenceRejected(
+                        "Control Plane grant identity cannot change or move backwards "
+                        "within one Coordinator epoch"
+                    )
+                fence.grant_id = requested_grant_id
+                fence.control_plane_revision = requested_revision
+            elif fence.grant_id is not None or fence.control_plane_revision is not None:
+                raise OwnershipFenceRejected(
+                    "installed consensus grant metadata cannot be downgraded"
+                )
 
             requested_expiry = coordinator_capability.lease_expires_at
             if requested_expiry is not None:
@@ -425,19 +452,23 @@ class PostgresAuthoritativeCommitter:
                 .where(
                     OwnershipFenceRecord.world_id == world_id,
                     OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
+                    OwnershipFenceRecord.owner_id == capability.owner_id,
+                    OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
+                    func.encode(func.digest(capability.proof, "sha256"), "hex")
+                    == OwnershipFenceRecord.owner_proof_hash,
+                    OwnershipFenceRecord.coordinator_id
+                    == coordinator_capability.coordinator_id,
+                    OwnershipFenceRecord.coordinator_epoch
+                    == coordinator_capability.coordinator_epoch,
+                    func.encode(func.digest(coordinator_capability.proof, "sha256"), "hex")
+                    == OwnershipFenceRecord.coordinator_proof_hash,
+                    OwnershipFenceRecord.grant_id == coordinator_capability.grant_id,
+                    OwnershipFenceRecord.control_plane_revision
+                    == coordinator_capability.control_plane_revision,
                 )
                 .with_for_update()
             )
             if fence is None:
-                return False
-            if (
-                fence.owner_id != capability.owner_id
-                or fence.ownership_epoch != capability.ownership_epoch
-                or fence.owner_proof_hash != _proof_digest(capability.proof)
-                or fence.coordinator_id != coordinator_capability.coordinator_id
-                or fence.coordinator_epoch != coordinator_capability.coordinator_epoch
-                or fence.coordinator_proof_hash != _proof_digest(coordinator_capability.proof)
-            ):
                 return False
             fence.lease_expires_at = func.clock_timestamp()
             session.flush()
@@ -505,8 +536,6 @@ class PostgresAuthoritativeCommitter:
         if any(not isinstance(event, AuthoritativeEvent) for event in event_values):
             raise TypeError("events must contain AuthoritativeEvent values")
         event_payloads = tuple(_plain_json(event.payload) for event in event_values)
-        proof_hash = _proof_digest(capability.proof)
-        coordinator_proof_hash = _proof_digest(coordinator_capability.proof)
         fingerprint = command.fingerprint()
         now = datetime.now(timezone.utc)
         receipt_key = (command.world_id, source_id, command.command_id)
@@ -524,13 +553,17 @@ class PostgresAuthoritativeCommitter:
                     OwnershipFenceRecord.ownership_unit_id == ownership_unit_id,
                     OwnershipFenceRecord.owner_id == capability.owner_id,
                     OwnershipFenceRecord.ownership_epoch == capability.ownership_epoch,
-                    OwnershipFenceRecord.owner_proof_hash == proof_hash,
+                    func.encode(func.digest(capability.proof, "sha256"), "hex")
+                    == OwnershipFenceRecord.owner_proof_hash,
                     OwnershipFenceRecord.coordinator_id
                     == coordinator_capability.coordinator_id,
                     OwnershipFenceRecord.coordinator_epoch
                     == coordinator_capability.coordinator_epoch,
-                    OwnershipFenceRecord.coordinator_proof_hash
-                    == coordinator_proof_hash,
+                    func.encode(func.digest(coordinator_capability.proof, "sha256"), "hex")
+                    == OwnershipFenceRecord.coordinator_proof_hash,
+                    OwnershipFenceRecord.grant_id == coordinator_capability.grant_id,
+                    OwnershipFenceRecord.control_plane_revision
+                    == coordinator_capability.control_plane_revision,
                 )
                 .with_for_update()
             )

@@ -5,7 +5,7 @@ Repository/Planner interfaces without implementing storage or recovery execution
 FLOW: the Scheduler claims a durable receipt before handler execution -> advances
 it through guarded states -> PostgreSQL atomically stores authoritative state,
 outcome/events, and COMPLETED receipt under the database-side Owner fence ->
-recovery reconciles ambiguous EXECUTING receipts before Region readiness.
+startup blocks readiness on ambiguous EXECUTING receipts pending reconciliation.
 LEVELS: L1 exact recovery of critical outcomes from the initial single-server
 deployment through later scale-out -> L2 gameplay durability and recovery planning
 -> L3 persistence contracts.
@@ -17,8 +17,9 @@ Coordinator independently verifies and signs the exact grant. The outbox relay
 provides leased, at-least-once delivery; consumers must deduplicate by event_id.
 IMPLEMENTED: postgres_authoritative_commit.py serializes on the database ownership-
 fence row and atomically writes Region state, the COMPLETED receipt, domain events,
-and outbox. It requires a receipt already in EXECUTING state and verified Owner and
-Coordinator capabilities. The adapter is wired through Region bootstrap and the
+and outbox. It requires a receipt already in EXECUTING state. The application verifies
+Coordinator attestations; PostgreSQL checks the installed fence, proof and lease
+under the row lock. This is not database-native signature verification. The adapter is wired through Region bootstrap and the
 Scheduler command path. Autonomous system updates use deterministic Region-state-
 version identities and the same atomic commit. Startup restores pending command
 envelopes and blocks readiness on ambiguous command receipts and unresolved or

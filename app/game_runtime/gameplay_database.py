@@ -1,8 +1,18 @@
-"""Dedicated PostgreSQL connection boundaries for authoritative gameplay data.
+"""Dedicated PostgreSQL connection and privilege boundaries for gameplay data.
 
-The ordinary runtime connection is forced into the read-mostly runtime role. A
-separate fencing credential is required for Control Plane grant installation and
-revocation. Neither role receives direct DML on authoritative tables.
+ROLE: isolate runtime, fencing, and migration database credentials.
+FLOW: load the dedicated PostgreSQL URL -> create a role-bound engine/session ->
+apply startup privilege checks to the runtime and fencer identities.
+LEVELS: L1 = database-enforced single-writer authority; L2 = trusted commit and
+fencing boundary; L3 = connection factories, role checks, and session scopes.
+STATUS: IMPLEMENTED IN SOURCE — separate runtime/fencer connection paths and
+startup privilege checks exist; deployment provisioning and independent verification
+remain open.
+NEXT: verify provisioned login/component roles, effective privileges, and credential
+isolation against the target PostgreSQL instance.
+LIMITS: this module does not provision PostgreSQL roles, install migrations, or prove
+that the deployed Gateway cannot access runtime/fencer credentials. Migration
+connections are a separate administrative boundary and must not be used by runtime.
 """
 from __future__ import annotations
 

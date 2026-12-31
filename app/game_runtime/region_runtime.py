@@ -46,6 +46,9 @@ class _RegionEntry:
     admission_token: object = field(default_factory=object)
     admission_lock: Lock = field(default_factory=Lock)
     ownership_controller: RegionOwnershipController | None = None
+    installed_capabilities: tuple[
+        OwnerCommitCapability, ControlPlaneCommitCapability
+    ] | None = None
     ownership_renew_stop: Event = field(default_factory=Event)
     ownership_thread: Thread | None = None
 
@@ -281,6 +284,11 @@ class ServerMultiRegionRuntime:
                                 coordinator_capability,
                                 initial_state=entry.scheduler.initial_resource_snapshot(),
                             )
+                            # The provider path has no lifecycle controller, so the
+                            # host must retain the exact capabilities for DB revocation.
+                            entry.installed_capabilities = (
+                                owner_capability, coordinator_capability
+                            )
                         entry.scheduler.configure_postgres_authority(
                             ownership_unit_id=entry.definition.region_id,
                             committer=self._postgres_committer,
@@ -311,9 +319,12 @@ class ServerMultiRegionRuntime:
                     and entry.thread.ident is not None
                 ):
                     entry.thread.join()
-                if entry.ownership_controller is not None:
+                if (
+                    entry.ownership_controller is not None
+                    or entry.installed_capabilities is not None
+                ):
                     try:
-                        entry.ownership_controller.release()
+                        self._release_entry_ownership(entry)
                     except Exception as release_exc:
                         entry.error = (
                             f"ownership cleanup failed: {type(release_exc).__name__}: "
@@ -324,6 +335,27 @@ class ServerMultiRegionRuntime:
                     if entry.state != "failed":
                         entry.state = "stopped"
             raise start_error
+
+    def _release_entry_ownership(self, entry: _RegionEntry) -> None:
+        """Revoke the exact DB fence before releasing any consensus grant."""
+        if entry.ownership_controller is not None:
+            entry.ownership_controller.release()
+            return
+        capabilities = entry.installed_capabilities
+        if capabilities is None:
+            return
+        if self._postgres_committer is None:
+            raise RuntimeError("installed Region capabilities have no PostgreSQL committer")
+        owner_capability, coordinator_capability = capabilities
+        revoked = self._postgres_committer.revoke_fence(
+            self.world_id, entry.definition.region_id,
+            owner_capability, coordinator_capability,
+        )
+        if not revoked:
+            raise RuntimeError(
+                "PostgreSQL did not revoke the exact installed Region fence"
+            )
+        entry.installed_capabilities = None
 
     # The first successful tick initializes systems and opens local readiness.
     # A suspended Scheduler is not a failed Region: wait for an explicit resume,
@@ -376,9 +408,12 @@ class ServerMultiRegionRuntime:
                 and entry.ownership_thread is not current_thread()
             ):
                 entry.ownership_thread.join()
-            if entry.ownership_controller is not None:
+            if (
+                entry.ownership_controller is not None
+                or entry.installed_capabilities is not None
+            ):
                 try:
-                    entry.ownership_controller.release()
+                    self._release_entry_ownership(entry)
                 except Exception as exc:
                     with self._lock:
                         entry.error = f"ownership release failed: {type(exc).__name__}: {exc}"

@@ -32,6 +32,11 @@ login_roles(login_name, component_name) AS (
       ('knowcraft_gameplay_runtime_login', 'knowcraft_gameplay_runtime'),
       ('knowcraft_gameplay_fencer_login', 'knowcraft_gameplay_fencer')
 ),
+principal_roles(name) AS (
+    SELECT name FROM component_roles
+    UNION ALL
+    SELECT login_name FROM login_roles
+),
 required_functions(name, signature, allowed_role) AS (
     VALUES
       ('install_fence_verified',
@@ -70,10 +75,12 @@ checks AS (
     UNION ALL
     SELECT
       CASE WHEN to_regclass('public.alembic_version') IS NOT NULL
-             AND xpath('/table/row/version_num/text()',
-                       query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
-                                    false, true, '')) =
-                 ARRAY['0011_coordinator_ed25519_db']::text[]
+             AND array_to_string(
+                   xpath('/table/row/version_num/text()',
+                         query_to_xml('SELECT version_num FROM public.alembic_version ORDER BY version_num',
+                                      false, true, '')),
+                   ','
+                 ) = '0011_coordinator_ed25519_db'
            THEN 'PASS' ELSE 'FAIL' END,
       'migration_head',
       'Alembic head is exactly 0011_coordinator_ed25519_db'
@@ -130,24 +137,31 @@ checks AS (
 
     UNION ALL
     SELECT
-      CASE WHEN NOT EXISTS (
-        SELECT 1 FROM component_roles r CROSS JOIN required_tables t
-         WHERE has_table_privilege(r.name, 'public.'||t.name, 'INSERT')
-            OR has_table_privilege(r.name, 'public.'||t.name, 'UPDATE')
-            OR has_table_privilege(r.name, 'public.'||t.name, 'DELETE')
-            OR has_table_privilege(r.name, 'public.'||t.name, 'TRUNCATE')
-            OR has_table_privilege(r.name, 'public.'||t.name, 'TRIGGER')
-      ) THEN 'PASS' ELSE 'FAIL' END,
+      CASE WHEN
+        (SELECT count(*) FROM required_tables t
+          WHERE to_regclass('public.'||t.name) IS NOT NULL)=6
+        AND NOT EXISTS (
+          SELECT 1 FROM principal_roles r CROSS JOIN required_tables t
+           JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
+          WHERE has_table_privilege(r.name, c.oid, 'INSERT')
+             OR has_table_privilege(r.name, c.oid, 'UPDATE')
+             OR has_table_privilege(r.name, c.oid, 'DELETE')
+             OR has_table_privilege(r.name, c.oid, 'TRUNCATE')
+             OR has_table_privilege(r.name, c.oid, 'TRIGGER')
+        ) THEN 'PASS' ELSE 'FAIL' END,
       'table_write_privileges',
       'component roles have no direct/effective DML, TRUNCATE, or TRIGGER on authoritative tables'
 
     UNION ALL
     SELECT
-      CASE WHEN NOT EXISTS (
-        SELECT 1 FROM component_roles r CROSS JOIN required_tables t
-        JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
-         WHERE pg_has_role(r.name, c.relowner, 'MEMBER')
-      ) THEN 'PASS' ELSE 'FAIL' END,
+      CASE WHEN
+        (SELECT count(*) FROM required_tables t
+          WHERE to_regclass('public.'||t.name) IS NOT NULL)=6
+        AND NOT EXISTS (
+          SELECT 1 FROM principal_roles r CROSS JOIN required_tables t
+          JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
+           WHERE pg_has_role(r.name, c.relowner, 'MEMBER')
+        ) THEN 'PASS' ELSE 'FAIL' END,
       'table_ownership',
       'component roles are not members of authoritative table owners'
 
@@ -208,16 +222,16 @@ checks AS (
     UNION ALL
     SELECT
       CASE WHEN to_regclass('public.gameplay_coordinator_signing_keys') IS NOT NULL
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','SELECT')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','INSERT')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','UPDATE')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','DELETE')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime','public.gameplay_coordinator_signing_keys','TRUNCATE')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','SELECT')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','INSERT')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','UPDATE')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','DELETE')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer','public.gameplay_coordinator_signing_keys','TRUNCATE')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'SELECT')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'INSERT')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'UPDATE')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'DELETE')
+             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'TRUNCATE')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'SELECT')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'INSERT')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'UPDATE')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'DELETE')
+             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'TRUNCATE')
            THEN 'PASS' ELSE 'FAIL' END,
       'coordinator_key_registry',
       'key registry exists and is not readable/writable by runtime or fencer roles'

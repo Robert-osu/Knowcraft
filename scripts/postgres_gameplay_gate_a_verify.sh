@@ -377,6 +377,24 @@ checks AS (
         AND NOT pg_has_role('knowcraft_gameplay_event_consumer_login',
                             'knowcraft_gameplay_reconciler','MEMBER')
         AND NOT has_schema_privilege('knowcraft_gameplay_event_consumer','public','CREATE')
+        AND NOT has_schema_privilege('knowcraft_gameplay_event_consumer_login','public','CREATE')
+        AND NOT EXISTS (
+          SELECT 1 FROM required_tables t
+           JOIN pg_class c ON c.oid=to_regclass('public.'||t.name)
+           CROSS JOIN (VALUES
+             ('knowcraft_gameplay_event_consumer'),
+             ('knowcraft_gameplay_event_consumer_login')
+           ) AS principals(role_name)
+           WHERE has_table_privilege(principals.role_name,c.oid,'SELECT')
+              OR has_table_privilege(principals.role_name,c.oid,'INSERT')
+              OR has_table_privilege(principals.role_name,c.oid,'UPDATE')
+              OR has_table_privilege(principals.role_name,c.oid,'DELETE')
+              OR has_table_privilege(principals.role_name,c.oid,'TRUNCATE')
+              OR has_table_privilege(principals.role_name,c.oid,'TRIGGER')
+              OR has_any_column_privilege(principals.role_name,c.oid,'SELECT')
+              OR has_any_column_privilege(principals.role_name,c.oid,'INSERT')
+              OR has_any_column_privilege(principals.role_name,c.oid,'UPDATE')
+        )
         AND to_regclass('public.gameplay_event_inbox') IS NOT NULL
         AND NOT pg_has_role('knowcraft_gameplay_event_consumer',
             (SELECT relowner FROM pg_class

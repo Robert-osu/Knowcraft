@@ -1,13 +1,14 @@
-"""Server-side activity policy signals, not a load balancer or world clock.
+"""Server-side activity policy signals, not a load balancing or clock service.
 
 ROLE: publish explicit world activity mode changes to subscribed runtime components.
-FLOW: validate requested mode -> create an ActivityChange -> notify listeners ->
-the runtime forwards the mode request to hosted Region schedulers.
-LEVELS: L1 persistent simulation independent of player presence -> L2 activity
-policy -> L3 activity manager.
-NEXT: Stage 3 — define synchronization and listener-failure isolation before
-supporting concurrent callers.
-TODO: LOW_ACTIVITY may reduce evaluation frequency only when systems preserve
+FLOW: validate requested mode -> create ActivityChange -> notify listeners -> runtime
+forwards the mode request to hosted Region Schedulers.
+LEVELS: L1 = server/Region activity policy; L2 = runtime activity management;
+L3 = ServerWorldActivityManager and ActivityChange.
+STATUS: PARTIAL — explicit activity modes and listener notifications are implemented.
+NEXT: add synchronization and listener-failure isolation if concurrent callers are
+introduced; integrate mode transitions with lifecycle policy where required.
+LIMITS: LOW_ACTIVITY may reduce evaluation frequency only when systems preserve
 elapsed logical time and due transitions. SUSPENDED is explicit lifecycle/admission
 control, not an automatic no-player or overload optimization. This class does not
 measure capacity, prioritize workload classes, or distribute work.

@@ -236,6 +236,7 @@ def get_gameplay_event_consumer_engine() -> Engine:
                 f"{GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV} must not access "
                 "authoritative gameplay tables"
             )
+        cursor = dbapi_connection.cursor()
         try:
             cursor.execute(
                 """

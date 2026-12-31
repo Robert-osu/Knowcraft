@@ -73,7 +73,7 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                                'gameplay_command_receipts', 'gameplay_domain_events',
                                'gameplay_outbox'
                            )
-                           AND pg_get_userbyid(c.relowner) = session_user
+                           AND pg_has_role(session_user, c.relowner, 'MEMBER')
                     )
                 """,
                 (role_name, role_name),

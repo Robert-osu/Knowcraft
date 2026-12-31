@@ -207,7 +207,16 @@ checks AS (
 
     UNION ALL
     SELECT
-      CASE WHEN NOT EXISTS (
+      CASE WHEN
+        (SELECT count(*)
+           FROM (VALUES
+             ('public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb)'),
+             ('public.gameplay_revoke_fence(text,text,text,bigint,text,text,bigint,text,text,bigint)'),
+             ('public.gameplay_authoritative_commit(text,text,text,text,text,text,integer,text,text,text,bigint,text,text,bigint,text,text,bigint,bigint,jsonb,jsonb,jsonb)'),
+             ('public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)')
+           ) AS expected(signature)
+          WHERE to_regprocedure(expected.signature) IS NOT NULL)=4
+        AND NOT EXISTS (
         SELECT 1
           FROM (VALUES
             ('public.gameplay_install_fence(text,text,text,bigint,text,text,bigint,text,bigint,text,text,bigint,timestamptz,jsonb)'),
@@ -234,16 +243,26 @@ checks AS (
     UNION ALL
     SELECT
       CASE WHEN to_regclass('public.gameplay_coordinator_signing_keys') IS NOT NULL
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'SELECT')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'INSERT')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'UPDATE')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'DELETE')
-             AND NOT has_table_privilege('knowcraft_gameplay_runtime',to_regclass('public.gameplay_coordinator_signing_keys'),'TRUNCATE')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'SELECT')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'INSERT')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'UPDATE')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'DELETE')
-             AND NOT has_table_privilege('knowcraft_gameplay_fencer',to_regclass('public.gameplay_coordinator_signing_keys'),'TRUNCATE')
+             AND (SELECT count(*) FROM pg_roles
+                   WHERE rolname IN ('knowcraft_gameplay_runtime','knowcraft_gameplay_fencer'))=2
+             AND NOT EXISTS (
+               SELECT 1
+                 FROM pg_roles r
+                WHERE r.rolname IN ('knowcraft_gameplay_runtime','knowcraft_gameplay_fencer')
+                  AND (
+                    has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'SELECT')
+                    OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'INSERT')
+                    OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'UPDATE')
+                    OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'DELETE')
+                    OR has_table_privilege(r.oid,to_regclass('public.gameplay_coordinator_signing_keys'),'TRUNCATE')
+                  )
+             )
+             AND NOT EXISTS (
+               SELECT 1
+                 FROM aclexplode((SELECT relacl FROM pg_class
+                                   WHERE oid=to_regclass('public.gameplay_coordinator_signing_keys'))) a
+                WHERE a.grantee=0
+             )
            THEN 'PASS' ELSE 'FAIL' END,
       'coordinator_key_registry',
       'key registry exists and is not readable/writable by runtime or fencer roles'

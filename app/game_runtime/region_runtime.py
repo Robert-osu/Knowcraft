@@ -9,10 +9,10 @@ LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime host
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
 STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
 ownership grant renewal, PostgreSQL fence revocation, and internal durable command-status
-retrieval are wired.
-NEXT: expose command-status reads through authenticated ingress; add remote Worker
-assignment; integrate the
-outbox relay and enforcing lifecycle controller into host startup/shutdown.
+retrieval are wired. The host can own an injected Outbox relay worker, and the
+PostgreSQL Inbox adapter provides transactional event_id deduplication.
+NEXT: connect a production publisher, provision the consumer DB identity, and expose
+relay/consumer health through the application host.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
 consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure
 and release its grant only after exact DB-fence revocation.
@@ -36,6 +36,7 @@ from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 from .ownership_protocol import (
     ConsensusControlPlaneClient, RegionOwnershipController,
 )
+from .postgres_outbox_relay import OutboxPublisher, OutboxRelayWorker, PostgresOutboxRelay
 
 @dataclass(slots=True)
 class _RegionEntry:
@@ -69,6 +70,9 @@ class ServerMultiRegionRuntime:
         ] | None = None,
         consensus_control_plane: ConsensusControlPlaneClient | None = None,
         ownership_renew_interval_seconds: float = 5.0,
+        outbox_publisher: OutboxPublisher | Callable | None = None,
+        outbox_batch_size: int = 100,
+        outbox_poll_interval_seconds: float = 0.5,
     ) -> None:
         if not isinstance(world_id, str) or not world_id.strip():
             raise ValueError("world_id is required")
@@ -115,6 +119,15 @@ class ServerMultiRegionRuntime:
             )
         )
         self._authority_provider = authority_provider
+        if outbox_publisher is not None and postgres_committer is None:
+            raise ValueError("Outbox delivery requires PostgreSQL-authoritative Region hosting")
+        self._outbox_relay_worker = (
+            None if outbox_publisher is None else OutboxRelayWorker(
+                PostgresOutboxRelay(outbox_publisher),
+                batch_size=outbox_batch_size,
+                poll_interval_seconds=outbox_poll_interval_seconds,
+            )
+        )
         self._control_plane = WorldControlPlane(world_id, repository=repository)
         self._control_plane.register_server(local_server_id)
         if self.coordinator_server_id != local_server_id:
@@ -326,6 +339,8 @@ class ServerMultiRegionRuntime:
                         name=f"region-{entry.definition.region_id}", daemon=False,
                     )
                     entry.thread.start()
+                if self._outbox_relay_worker is not None:
+                    self._outbox_relay_worker.start()
             except Exception as exc:
                 start_error = exc
                 self._started = False
@@ -334,6 +349,8 @@ class ServerMultiRegionRuntime:
                     entry.state = "stopping"
                     entry.stop.set()
         if start_error is not None:
+            if self._outbox_relay_worker is not None:
+                self._outbox_relay_worker.stop()
             for entry in entries:
                 if (
                     entry.thread is not None and entry.thread is not current_thread()
@@ -501,6 +518,8 @@ class ServerMultiRegionRuntime:
                 raise RuntimeError("cannot stop multi-Region runtime from a Region thread")
             if thread is not None and thread.ident is not None:
                 thread.join()
+        if self._outbox_relay_worker is not None:
+            self._outbox_relay_worker.stop()
         with self._lock:
             for entry in entries:
                 if entry.state != "failed":
@@ -514,6 +533,11 @@ class ServerMultiRegionRuntime:
                 "started": self._started, "destroyed": self._destroyed,
                 "control_plane": self._control_plane.diagnostics(),
                 "region_count": len(entries),
+                "outbox_relay": (
+                    {"enabled": False, "reason": "publisher_not_configured"}
+                    if self._outbox_relay_worker is None
+                    else self._outbox_relay_worker.diagnostics()
+                ),
                 "regions": {
                     region_id: {
                         "chunks": sorted(entry.definition.chunks),

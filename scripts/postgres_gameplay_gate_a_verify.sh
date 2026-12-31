@@ -365,6 +365,9 @@ checks AS (
         AND pg_has_role('knowcraft_gameplay_event_consumer_login',
                         'knowcraft_gameplay_event_consumer','MEMBER')
         AND (SELECT count(*) FROM pg_auth_members
+              WHERE roleid=(SELECT oid FROM pg_roles
+                             WHERE rolname='knowcraft_gameplay_event_consumer'))=1
+        AND (SELECT count(*) FROM pg_auth_members
               WHERE member=(SELECT oid FROM pg_roles
                              WHERE rolname='knowcraft_gameplay_event_consumer_login'))=1
         AND NOT pg_has_role('knowcraft_gameplay_event_consumer_login',

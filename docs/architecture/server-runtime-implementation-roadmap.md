@@ -176,7 +176,7 @@ Tasks:
 5. Synchronize activity state/listeners and isolate listener exceptions.
 6. Add queue age, rejection, per-source fairness, scheduler lag, and failure diagnostics.
 
-**Completion evidence:** no single malformed/over-budget command or callback can silently stall a queue or kill a Region loop without an explicit policy and diagnostic.
+**Completion evidence:** over-budget commands are rejected and local event subscriber exceptions are isolated. System update failures still stop the Region; the per-system failure policy, event backpressure, Activity synchronization, and extended diagnostics remain open.
 
 ### Stage 4 — Integrate lifecycle supervision and application hosting
 
@@ -205,7 +205,7 @@ Tasks:
 2. Classify each state item as exact durable, checkpointed, or ephemeral.
 3. Complete the open persistence contracts: assignment ownership scope/assignee identity/transitions/version rules; durable event ordering/deduplication/schema evolution; checkpoint compatibility/size limits and exact-versus-resumable contents.
 4. [x] Implement the initial PostgreSQL authoritative schema, commit adapter, receipt repository, event journal reader, and outbox delivery lease adapter. Recovery execution, assignment repository integration, and checkpoint persistence/reconciliation remain open.
-5. [x] Add a transactional PostgreSQL outbox for committed domain events; integrate relay lifecycle and production publisher, and add inbox/deduplication where a remote consumer boundary is introduced.
+5. [x] Add a transactional PostgreSQL outbox for committed domain events and delivery leases. [ ] Integrate relay lifecycle and a production publisher; add inbox/deduplication when a remote consumer boundary is introduced.
 6. Connect recovery planning to Region startup before allowing `RUNNING`.
 7. Preserve single-writer authority when Workers compute results.
 8. Define operation execution profiles: allowed fidelity levels, completion conditions, interruption/cancellation semantics, progress durability, and promotion triggers. Begin with mining, production, movement, and player-involved combat.

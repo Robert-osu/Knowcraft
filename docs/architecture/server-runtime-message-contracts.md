@@ -2,7 +2,7 @@
 
 Status: **Stage 2 — minimum interaction contract**  
 Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
-This document defines the minimum logical contracts between runtime components. It does not implement transport, persistence, or final fairness tuning.
+This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits, but authenticated network transport, operator reconciliation, and production delivery integration remain open.
 
 ## 1. Design goals
 
@@ -11,7 +11,7 @@ This document defines the minimum logical contracts between runtime components. 
 - Derive identity and fairness source on the server, never from untrusted payload fields.
 - Keep per-source command order while preventing one source from monopolizing service.
 - Make event flow explicit and non-reentrant.
-- Preserve enough identifiers to add durable idempotency, tracing, and event delivery later.
+- Preserve stable identifiers for durable idempotency, tracing, and event delivery.
 - Keep the initial contract small; do not design a distributed message broker for a single-process world.
 
 ## 2. Two message families
@@ -73,7 +73,7 @@ Logical states:
 5. **Rejected** — the request is invalid or current domain rules disallow it; no state mutation is committed.
 6. **Failed** — execution failed; the transaction is rolled back, or an explicitly declared compensating outcome is recorded.
 
-Ingress rejection (malformed, unauthorized, wrong-world, stale authority, or capacity) is a terminal rejection before queueing. A duplicate with the same identity and fingerprint returns the existing lifecycle/result and is never enqueued a second time. A duplicate identity with a different fingerprint is an identity conflict. Durable receipts must preserve this behavior across process restarts; until that repository is connected, in-memory behavior cannot claim crash-safe idempotency.
+Ingress rejection (malformed, unauthorized, wrong-world, stale authority, or capacity) is a terminal rejection before queueing. A duplicate with the same identity and fingerprint resolves to the existing durable lifecycle/outcome and is not executed as a second mutation. A duplicate identity with a different fingerprint is an identity conflict. PostgreSQL receipts preserve command identity and status across process restarts. An existing EXECUTING receipt is ambiguous: it is not replayed, and Region readiness remains closed until reconciliation.
 
 The scheduler executes commands serially in its authoritative context. Handlers must not spawn detached work that later mutates world state. Long-running activities are represented as durable task/system state advanced over multiple ticks, not as a handler that blocks the scheduler.
 
@@ -81,11 +81,11 @@ The scheduler executes commands serially in its authoritative context. Handlers 
 
 - The internal payload is a detached immutable JSON value: mappings become read-only mappings, arrays become tuples, and only null, booleans, strings, integers, finite floats, string-keyed mappings, and arrays are accepted.
 - Canonical JSON (sorted mapping keys, compact separators, UTF-8, finite numbers only) produces `payload_digest`; the command fingerprint includes protocol version, world, actor, command type, and that digest.
-- Handler execution uses one command transaction. All authoritative mutations and events are staged; the scheduler publishes them together only after the handler succeeds. An exception discards the staged state and events. A handler may not perform external side effects or mutate world state through captured references; such effects must be represented as post-commit/outbox work.
-- A command is **Completed** only after the required transaction commit. The in-memory commit is provisional for critical outcomes: it must not be exposed as completed until the durable commit succeeds. The Owner's current fencing epoch must be checked at the authoritative commit boundary; system resource ownership grants no independent authority to commit. Returning normally without a committed transaction is not success.
+- Handler execution uses one declared-resource command transaction. The handler receives callback-scoped read/write capabilities for its registered resources. Resource replacements and emitted events are staged; an exception discards the staged changes. In PostgreSQL mode, the authoritative state patch, terminal receipt/result, domain events, and outbox rows commit atomically under the current Owner/Coordinator fence. The Scheduler publishes prepared in-memory replacements only after PostgreSQL COMMIT.
+- A command is **Completed** only after the authoritative PostgreSQL transaction commits in durable mode. The commit validates the installed Owner/Coordinator fence and atomically writes state, result, receipt, events, and outbox. System resource ownership grants no independent authority to commit. Returning normally without a committed transaction is not success.
 - Command handler registration declares `owner_system_id`, `read_resources`, and `write_resources`. The owner must be a registered system; every referenced resource must exist; every written resource must be owned by that system. Write access implies read access, so the declaration lists are disjoint.
 - The Scheduler issues callback-scoped `CommandResourceAccess` capabilities. Each write is staged against a detached copy; all staged replacements are prepared before one registry update. Events published by the handler are staged too. If the handler fails or event capacity cannot accommodate the staged events, staged resources/events are discarded. A command is `completed` only after resource commit and event enqueue.
-- The current implementation is an in-process, single-Scheduler transaction boundary within a Region; it is not a world-wide transaction boundary. It does not cover closure-captured mutable state, direct mutation of external objects, I/O, detached work, or process crashes. Handlers must not use those paths; all authoritative mutation must go through the supplied capabilities, and external effects must be deferred to a later outbox boundary. Durable receipts/outbox remain later work.
+- The ResourceRegistry transaction is an in-process staging/projection boundary within one Region, not a world-wide transaction. PostgreSQL is the durable authoritative boundary. Neither boundary covers closure-captured mutable state, direct mutation of external objects, I/O, or detached work. Handlers must not use those paths; external effects must be represented by committed outbox records. The outbox relay exists as an adapter but is not yet integrated into application lifecycle with a production publisher.
 
 ## 6. Source queues and ordering
 
@@ -96,7 +96,7 @@ The scheduler executes commands serially in its authoritative context. Handlers 
 - Fairness is between scheduling principals, not necessarily between actor IDs.
 - One source must not be able to create arbitrary source IDs to evade quotas; source identity is assigned by trusted server code.
 - Rejected-on-capacity commands receive an explicit overload result. They are not silently kept in an unbounded buffer.
-- The precise DRR quantum, cost model, service guarantees, and priority classes remain deferred. The current implementation is a preliminary adaptation, not yet certified as a production DRR scheduler.
+- The current Scheduler implements local Deficit Round Robin with bounded command count, cost, and processing-time budgets. Numeric tuning and production workload validation remain open; fairness is per Region/process, not cluster-wide.
 
 ## 7. Minimum event envelope
 
@@ -209,10 +209,10 @@ Existing `app/game_runtime/scheduler.py`:
 - applies external activity-mode requests at the next scheduler tick boundary;
 - binds execution to the first scheduler thread and rejects concurrent/re-entrant ticks;
 - seals system, command-handler, and subscriber registration when execution starts;
-- subscriber exceptions still escape the tick; no explicit failure isolation policy exists;
+- subscriber exceptions are isolated; durable retry/dead-letter behavior for critical event consumers remains open;
 - event subscriber and command-handler registration are configuration-only and become immutable when execution starts; this is a lifecycle boundary, not a full ownership system;
 - scheduler execution is thread-affine after its first run/step; event publication requires the active scheduler context; event queue overflow raises an explicit error;
-- command result `handler_returned` currently means the handler returned normally; it does not prove an atomic multi-resource commit or durable receipt;
+- durable `completed` is reported only after the fenced PostgreSQL commit; process-local diagnostic history is not the durable receipt;
 - command handlers are synchronous and must remain short/non-blocking.
 
 These are findings from static source inspection, not runtime test results.
@@ -230,13 +230,13 @@ Decisions now fixed:
 
 Still to implement or decide:
 
-1. Scheduler receipt ledger and duplicate/conflict handling, including in-flight duplicate behavior and bounded retention.
-2. Audit all command-handler registrations and mutation paths. Then define owner-scoped read/write declarations for handlers and integrate a transaction that stages every declared resource replacement plus emitted events. Do not claim atomicity for captured mutable objects or external effects. Current ResourceRegistry updates are atomic per resource only, and command handlers currently receive no resource capabilities.
-3. Durable receipt storage and transactionally coupled receipts/outbox. Do this only after the in-memory transaction boundary is stable; no concrete provider is selected here.
-4. Exact event ID allocation/replay behavior and integration with the Region's tick/ordinal source.
-5. Event subscriber failure policy and whether critical event classes require retry/dead-letter handling.
-6. Which internal producers receive independent fairness sources and their authorization principal.
-7. Which commands are immediate transitions and which create long-running durable tasks.
+1. Define receipt retention, archival, and tombstone policy. Idempotency keys must remain protected for the full retry/replay horizon; deleting a receipt must not make an old command executable again.
+2. Audit every production command-handler registration and mutation path before enabling domain commands. The Scheduler already enforces owner-scoped read/write declarations and callback-scoped resource capabilities; no domain-handler registrations currently live in `app/game_runtime`, so application integrations must be audited as they are introduced. Captured mutable state, direct external mutation, I/O, and detached work remain outside the transaction and are prohibited for authoritative handlers.
+3. Define and implement operator-led reconciliation for ambiguous `EXECUTING` receipts. Never blindly replay them. Reconciliation must establish whether the atomic PostgreSQL commit occurred, preserve an audit trail, and require an explicit safe decision when effects outside the transaction cannot be ruled out.
+4. Expose command status through authenticated ingress/API. The internal Region-scoped status projection exists and omits the original command payload; `source_id` is a lookup key, not caller authentication.
+5. Complete event-consumer delivery policy: retry/dead-letter semantics for critical consumers and an Inbox/deduplication boundary when remote consumers are introduced. The PostgreSQL outbox/lease adapter exists, but host lifecycle and production publisher integration remain open.
+6. Define authorization principals and independent fairness sources for internal producers; prevent source-ID creation from bypassing per-source quotas.
+7. Classify immediate commands versus durable long-running tasks and define their interruption, cancellation, and progress semantics.
 
 ## 13. Reference basis
 

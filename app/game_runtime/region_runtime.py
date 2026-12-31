@@ -445,7 +445,13 @@ class ServerMultiRegionRuntime:
             if entry.ownership_renew_stop.wait(max(0.001, wait_seconds)):
                 return
             try:
-                controller.renew()
+                def renew_capabilities() -> tuple[
+                    OwnerCommitCapability, ControlPlaneCommitCapability
+                ]:
+                    renewed = controller.renew()
+                    return renewed.owner, renewed.coordinator
+
+                entry.scheduler.renew_postgres_authority(renew_capabilities)
             except Exception as exc:
                 with self._lock:
                     entry.error = f"ownership renewal failed: {type(exc).__name__}: {exc}"

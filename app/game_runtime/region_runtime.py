@@ -1,18 +1,19 @@
 """Local host and ingress boundary for independently scheduled Regions.
 
-ROLE: own locally placed Region schedulers, their threads, readiness, and command routing
-on the initial single-server deployment.
+ROLE: own locally placed Region Schedulers, their threads, readiness, and command
+routing on the initial single-server deployment.
 FLOW: restore local placements -> create one Scheduler per hosted Region -> initialize
-on its first successful tick -> admit commands only while local readiness and epoch
-checks pass -> stop and join every owned Region thread.
-LEVELS: L1 one Linux server initially, independent persistent Regions, and a
-multi-server scale-out path -> L2 runtime hosting, lifecycle, and command ingress
--> L3 canonical local multi-Region host.
-NEXT: add authenticated remote ingress and remote Worker assignment. The
-application lifespan now owns this runtime when distributed gameplay is configured.
-The etcd v3 adapter acquires/renews consensus grants; PostgreSQL fences each grant.
-A Region stops when renewal fails and releases its grant only after exact DB-fence
-revocation. The local WorldControlPlane remains placement metadata only.
+on first successful tick -> admit commands while readiness and epoch checks pass ->
+stop and join every owned Region thread.
+LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime hosting,
+readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
+STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
+ownership grant renewal, and PostgreSQL fence revocation are wired.
+NEXT: add authenticated remote ingress and remote Worker assignment; integrate the
+outbox relay and enforcing lifecycle controller into host startup/shutdown.
+LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
+consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure
+and release its grant only after exact DB-fence revocation.
 """
 
 from __future__ import annotations

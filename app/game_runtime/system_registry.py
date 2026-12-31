@@ -2,15 +2,17 @@
 
 ROLE: validate system declarations and own their dependency-ordered lifecycle.
 FLOW: register descriptors before sealing -> validate dependency graph -> initialize
-systems in deterministic order -> expose the ordered update sequence to Scheduler ->
-shut systems down in reverse lifecycle order.
-LEVELS: L1 deterministic independent Region execution -> L2 system lifecycle and
-execution ordering -> L3 system registry.
-NEXT: Stage 3 — define system failure isolation and execution-budget policy after
-Scheduler error boundaries are established.
-TODO: systems execute serially through Scheduler; this registry does not parallelize
-work, enforce server-wide capacity, select operation fidelity, or provide recovery.
-Intervals are evaluation cadence, not an independent world clock.
+systems in deterministic order -> expose ordered updates to Scheduler -> shut systems
+down in reverse lifecycle order.
+LEVELS: L1 = deterministic Region execution architecture; L2 = system lifecycle and
+execution ordering; L3 = SystemRegistry, SystemDescriptor, and lifecycle states.
+STATUS: PARTIAL — dependency validation, deterministic ordering, and serial lifecycle
+management are implemented.
+NEXT: define system failure isolation and execution-budget policy at the Scheduler
+boundary, including explicit behavior for a failed system.
+LIMITS: systems execute serially. This registry does not parallelize work, enforce
+server-wide capacity, select operation fidelity, or provide recovery. Intervals are
+evaluation cadence, not an independent world clock.
 """
 
 from __future__ import annotations

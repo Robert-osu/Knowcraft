@@ -212,7 +212,7 @@ def get_gameplay_event_consumer_engine() -> Engine:
                            'gameplay_ownership_fences', 'gameplay_region_states',
                            'gameplay_command_receipts', 'gameplay_domain_events',
                            'gameplay_outbox', 'gameplay_ownership_transitions',
-                           'gameplay_command_reconciliations'
+                           'gameplay_command_reconciliations', 'gameplay_coordinator_signing_keys'
                        )
                        AND (
                            has_table_privilege(session_user, c.oid, 'SELECT')

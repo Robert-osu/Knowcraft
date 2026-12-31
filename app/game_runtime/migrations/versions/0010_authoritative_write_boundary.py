@@ -102,8 +102,14 @@ def upgrade() -> None:
             IF f.owner_id <> p_owner_id
                OR f.owner_proof_hash IS DISTINCT FROM
                   encode(digest(convert_to(p_owner_proof, 'UTF8'), 'sha256'), 'hex')
-               OR f.ownership_transition_id IS DISTINCT FROM p_transition_id THEN
+               OR (f.ownership_transition_id IS NOT NULL
+                   AND f.ownership_transition_id IS DISTINCT FROM p_transition_id) THEN
                 RAISE EXCEPTION 'Owner renewal does not match installed transition';
+            END IF;
+            IF f.ownership_transition_id IS NULL THEN
+                UPDATE gameplay_ownership_fences
+                   SET ownership_transition_id = p_transition_id
+                 WHERE world_id = p_world_id AND ownership_unit_id = p_unit_id;
             END IF;
         ELSIF p_expected_previous_epoch = f.ownership_epoch
               AND p_owner_epoch = f.ownership_epoch + 1 THEN
@@ -235,10 +241,10 @@ def upgrade() -> None:
         allowed boolean := false;
     BEGIN
         allowed := CASE p_expected_status
-            WHEN 'received' THEN p_target_status IN ('queued', 'executing', 'rejected', 'failed')
-            WHEN 'queued' THEN p_target_status IN ('executing', 'rejected', 'failed')
-            WHEN 'executing' THEN p_target_status IN ('queued', 'rejected', 'failed')
-            WHEN 'failed' THEN p_target_status IN ('queued', 'executing', 'rejected')
+            WHEN 'received' THEN p_target_status IN ('queued', 'rejected')
+            WHEN 'queued' THEN p_target_status IN ('executing', 'rejected')
+            WHEN 'executing' THEN p_target_status = 'failed'
+            WHEN 'failed' THEN false
             ELSE false
         END;
         IF NOT allowed OR p_target_status = 'completed' THEN
@@ -274,7 +280,6 @@ def upgrade() -> None:
         now_db timestamptz;
         event_ids jsonb := '[]'::jsonb;
         ev jsonb;
-        committed_result jsonb;
     BEGIN
         SELECT * INTO f FROM gameplay_ownership_fences
          WHERE world_id = p_world_id AND ownership_unit_id = p_unit_id

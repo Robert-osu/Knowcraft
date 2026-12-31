@@ -58,10 +58,7 @@ def upgrade() -> None:
     REVOKE ALL ON TABLE public.gameplay_command_reconciliations FROM PUBLIC;
     REVOKE ALL ON TABLE public.gameplay_command_reconciliations
         FROM knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
-    GRANT SELECT, INSERT ON TABLE public.gameplay_command_reconciliations
-        TO knowcraft_gameplay_reconciler;
-    GRANT USAGE, SELECT ON SEQUENCE
-        public.gameplay_command_reconciliations_reconciliation_id_seq
+    GRANT SELECT ON TABLE public.gameplay_command_reconciliations
         TO knowcraft_gameplay_reconciler;
 
     CREATE OR REPLACE FUNCTION public.gameplay_reconcile_command(

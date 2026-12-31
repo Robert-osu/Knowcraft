@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections import deque
 from datetime import datetime, timezone
 import hashlib
+import logging
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 import math
@@ -134,6 +135,8 @@ class ServerSimulationScheduler:
             max_command_cost_per_tick,
         ) <= 0:
             raise ValueError("command scheduling limits must be positive")
+        if max_command_cost > max_command_cost_per_tick:
+            raise ValueError("max_command_cost must not exceed max_command_cost_per_tick")
         if not math.isfinite(max_command_processing_ms) or max_command_processing_ms <= 0:
             raise ValueError("command processing budget must be finite and positive")
 
@@ -881,11 +884,11 @@ class ServerSimulationScheduler:
                         if stored.semantic_fingerprint != command.fingerprint():
                             raise RuntimeError("command receipt identity conflict")
                         if stored.status is CommandStatus.COMPLETED:
-                            transaction.rollback()
-                            self._record_command_result(
-                                command, source_id, "completed", replayed=True
+                            # A completed receipt may not be reflected in local resources.
+                            durable_commit_started = True
+                            raise RuntimeError(
+                                "completed receipt requires Region snapshot reload"
                             )
-                            continue
                         if not inserted and stored.status is CommandStatus.EXECUTING:
                             transaction.rollback()
                             self._record_command_result(
@@ -948,11 +951,9 @@ class ServerSimulationScheduler:
                             events=tuple(authoritative_events),
                         )
                         if committed.replayed:
-                            transaction.rollback()
-                            self._record_command_result(
-                                command, source_id, "completed", replayed=True
+                            raise RuntimeError(
+                                "command execution replay requires Region snapshot reload"
                             )
-                            continue
                         # PostgreSQL COMMIT is the durable success point. Only now
                         # publish the prepared values and events to this process.
                         transaction.commit()
@@ -1050,11 +1051,17 @@ class ServerSimulationScheduler:
                     self._command_handlers_validated = True
                 self._system_registry.start()
                 # Deliver only events that were already queued at tick start.
-                # TODO: isolate subscriber failures and define event identity/order guarantees.
+                # Local notifications are best-effort; durable delivery uses the outbox.
                 for _ in range(event_count):
                     event = self._events.popleft()
                     for handler in tuple(self._handlers.get(event.topic, ())):
-                        handler(event)
+                        try:
+                            handler(event)
+                        except Exception:
+                            logging.getLogger(__name__).exception(
+                                "Local event subscriber failed: world=%s topic=%s handler=%r",
+                                self.world_id, event.topic, handler,
+                            )
                 # Commands execute only on the Region Scheduler thread. In PostgreSQL mode,
                 # the durable receipt is claimed before the handler and the state,
                 # outcome, events, and outbox commit before local publication.

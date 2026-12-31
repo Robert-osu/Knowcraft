@@ -467,6 +467,18 @@ checks AS (
                      'public.gameplay_command_reconciliations','UPDATE')
               OR has_table_privilege(principals.role_name,
                      'public.gameplay_command_reconciliations','DELETE')
+              OR has_any_column_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','SELECT')
+              OR has_any_column_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','INSERT')
+              OR has_any_column_privilege(principals.role_name,
+                     'public.gameplay_coordinator_signing_keys','UPDATE')
+              OR has_any_column_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','SELECT')
+              OR has_any_column_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','INSERT')
+              OR has_any_column_privilege(principals.role_name,
+                     'public.gameplay_command_reconciliations','UPDATE')
         )
         AND NOT EXISTS (
           SELECT 1 FROM pg_roles r

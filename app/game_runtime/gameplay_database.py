@@ -189,6 +189,24 @@ def get_gameplay_fencer_engine() -> Engine:
 
 
 @lru_cache(maxsize=1)
+def get_gameplay_event_consumer_engine() -> Engine:
+    """Separate, non-authoritative DB identity for transactional Inbox consumers."""
+    return _create_role_engine(
+        GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV,
+        "knowcraft_gameplay_event_consumer",
+    )
+
+
+@lru_cache(maxsize=1)
+def get_gameplay_event_consumer_session_factory() -> sessionmaker[Session]:
+    return sessionmaker(
+        bind=get_gameplay_event_consumer_engine(),
+        autoflush=False,
+        expire_on_commit=False,
+    )
+
+
+@lru_cache(maxsize=1)
 def get_gameplay_session_factory() -> sessionmaker[Session]:
     return sessionmaker(
         bind=get_gameplay_engine(),

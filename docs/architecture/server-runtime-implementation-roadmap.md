@@ -217,7 +217,8 @@ Tasks:
 **L3 modules:** `control_plane.py`, `region_runtime.py`, `system_registry.py`, `resources.py`, `gameplay_models.py`, `gameplay_persistence.py`, and domain systems.
 
 Tasks:
-1. Define the World identity/configuration contract around the existing `world_id`; do not introduce a parallel world identity or configuration source.
+9. Implement the server-authoritative World Creation Pipeline from [World Creation Architecture](world-creation-architecture.md): immutable manifest, lifecycle/idempotency, deterministic seed/version, Chunk/Region placement, Region bootstrap, resumable creation, and READY gating.
+2. 1. Define the World identity/configuration contract around the existing `world_id`; do not introduce a parallel world identity or configuration source.
 2. Define Chunk identity and 16×16 cell geometry. Reuse the existing `ChunkCoordinate` and chunk-to-Region directory; specify authoritative terrain/cell contents, boundary rules, and persistence that are not yet modeled.
 3. Define Region as a connected set of Chunks with independent Scheduler/ownership. Reuse `RegionDefinition`, `WorldControlPlane`, and `ServerMultiRegionRuntime`; keep Region lifecycle generation, Owner epoch, and Coordinator epoch distinct.
 4. Define the Entity contract against actual existing game objects: stable identity/type/schema version, spatial index, Region ownership, domain state, and lifecycle. Do not force players, bots, resources, and buildings into an over-generalized state shape.

@@ -50,3 +50,52 @@ there. Runtime uses
 `KNOWCRAFT_GAMEPLAY_DATABASE_URL`; fence lifecycle uses
 `KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL`. Never reuse the migration URL for either
 application connection.
+
+## PostgreSQL-side Ed25519 verification
+
+Coordinator signatures are verified by the ready-made `pgsodium` extension
+(libsodium Ed25519), inside the SECURITY DEFINER fence/commit procedures. This
+keeps the cryptographic primitive out of application code while preserving the
+existing Python canonical-payload format.
+
+Install a `pgsodium` package built for the exact PostgreSQL major version and
+ensure its libsodium dependency is available. As a DBA, install the extension in
+the gameplay database before running migration 0011:
+
+```sql
+CREATE EXTENSION pgsodium;
+```
+
+The migration checks for
+`pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)` and fails closed if it
+is unavailable. The migration/procedure owner must have EXECUTE on that function:
+
+```sql
+GRANT EXECUTE ON FUNCTION pgsodium.crypto_sign_verify_detached(bytea, bytea, bytea)
+TO <migration_owner>;
+```
+
+After migration 0011, provision each trusted Coordinator public key through the
+DBA/migration-owner connection. The key is the raw 32-byte Ed25519 public key,
+hex-encoded for this SQL example:
+
+```sql
+INSERT INTO public.gameplay_coordinator_signing_keys
+    (coordinator_id, key_id, public_key)
+VALUES
+    ('coordinator-a', 'coordinator-a-2026-01',
+     decode('<64-hex-character-public-key>', 'hex'));
+```
+
+The table is not readable or writable by runtime/fencer roles. To revoke a key,
+set `revoked_at`; to rotate, insert a new key ID, switch the issuer, then revoke
+the old key after outstanding grants have expired. Keep key IDs immutable and
+never reuse them for different public keys.
+
+Remote Coordinator grants must include the signed attestation. The existing
+single-process mode where Owner and Coordinator are the same server remains
+allowed without a detached signature; cross-server grants fail closed unless a
+matching, non-revoked public key is provisioned in PostgreSQL. Migration 0011
+routes fence install, fence revoke, and authoritative commit through verified
+wrappers; the previous procedures are no longer executable by runtime/fencer
+roles directly.

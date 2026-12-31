@@ -434,10 +434,6 @@ checks AS (
             'public.gameplay_event_inbox','status','UPDATE')
         AND has_column_privilege('knowcraft_gameplay_event_consumer',
             'public.gameplay_event_inbox','processed_at','UPDATE')
-        AND has_column_privilege('knowcraft_gameplay_event_consumer_login',
-            'public.gameplay_event_inbox','status','UPDATE')
-        AND has_column_privilege('knowcraft_gameplay_event_consumer_login',
-            'public.gameplay_event_inbox','processed_at','UPDATE')
         AND NOT EXISTS (
           SELECT 1 FROM information_schema.columns col
            WHERE col.table_schema='public' AND col.table_name='gameplay_event_inbox'

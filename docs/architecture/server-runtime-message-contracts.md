@@ -267,3 +267,34 @@ Still to implement or decide:
 - Game Programming Patterns — Observer: https://gameprogrammingpatterns.com/observer.html
 
 These references establish patterns and concrete implementation behavior. Knowcraft's contracts are an adaptation for one persistent world and must not be described as having Nakama's exact guarantees.
+
+## 8. First downstream domain consumer — Headquarters assignment report
+
+The first durable consumer is `headquarters.assignment-reports.v1`. It accepts
+`headquarters.assignment.completed.v1` and
+`headquarters.assignment.failed.v1`. The event's `aggregate_id` must equal
+payload `assignment_id`; payload identity includes `base_id`, `bot_id`, and
+`task_type`. A failed report requires `error_code`; a completed report forbids it.
+An optional `result` must be a JSON object.
+
+The consumer writes an append-only row to
+`gameplay_headquarters_assignment_reports`, keyed by
+`(world_id, assignment_id)`. A second, distinct terminal event for the same
+assignment is a domain conflict and rolls back the Inbox insert. This is a
+consumer-owned report projection, not the canonical assignment registry and not
+a substitute for the future durable assignment repository.
+
+The application builds `PostgresInboxPublisher` with
+`create_headquarters_assignment_report_publisher()` and injects it as
+`ServerMultiRegionRuntime(outbox_publisher=...)`. The relay does not hold the
+Owner transaction open during delivery. Consumer Inbox identity, report insert,
+and Inbox processed marker share one consumer PostgreSQL transaction. The relay
+acknowledges only after that transaction commits. If handler validation or insert
+fails, both Inbox and report writes roll back; if the process crashes after consumer
+commit but before relay acknowledgement, redelivery is deduplicated by
+`(consumer_id, event_id)`.
+
+The consumer credential has SELECT/INSERT only on the report projection; it
+cannot update/delete it. Runtime, fencer, operator, and PUBLIC have no access.
+No authoritative bot/Headquarters event producer or application lifespan wiring
+is registered yet; those remain explicit integration steps.

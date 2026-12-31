@@ -236,6 +236,47 @@ def get_gameplay_event_consumer_engine() -> Engine:
                 f"{GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV} must not access "
                 "authoritative gameplay tables"
             )
+        try:
+            cursor.execute(
+                """
+                SELECT
+                    to_regclass('public.gameplay_headquarters_assignment_reports') IS NOT NULL,
+                    has_table_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'SELECT'),
+                    has_table_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'INSERT'),
+                    has_table_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'UPDATE'),
+                    has_table_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'DELETE'),
+                    has_table_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'TRUNCATE'),
+                    has_table_privilege(session_user,
+                        'public.gameplay_headquarters_assignment_reports', 'TRIGGER'),
+                    pg_has_role(
+                        session_user,
+                        (SELECT relowner FROM pg_class
+                          WHERE oid=to_regclass('public.gameplay_headquarters_assignment_reports')),
+                        'MEMBER'
+                    )
+                """
+            )
+            (
+                projection_exists, can_select, can_insert, can_update,
+                can_delete, can_truncate, can_trigger, is_projection_owner,
+            ) = cursor.fetchone()
+        finally:
+            cursor.close()
+        if (
+            not projection_exists or not can_select or not can_insert
+            or can_update or can_delete or can_truncate or can_trigger
+            or is_projection_owner
+        ):
+            raise RuntimeError(
+                f"{GAMEPLAY_EVENT_CONSUMER_DATABASE_URL_ENV} must have only "
+                "SELECT/INSERT access to the append-only Headquarters assignment "
+                "report projection and must not own it"
+            )
 
     return engine
 

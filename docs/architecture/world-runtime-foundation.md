@@ -5,6 +5,10 @@ Scope: the authoritative model of the persistent shared world and the boundary b
 
 This document describes the current foundation and the target domain model. The implementation map and ordered work are maintained in [the Server Runtime roadmap](server-runtime-implementation-roadmap.md). A design statement is not evidence that its behavior is deployed or runtime-verified.
 
+## 0. Application composition boundary
+
+Application-local module registration and lifecycle are defined in [Module System Architecture](module-system-architecture.md). The Host composes subsystems through declared capabilities; it does not replace Region ownership, Scheduler execution, PostgreSQL fencing, or durable event delivery. The first source integration wraps the dialogue scheduler and optional gameplay Region host. Other domains remain to be migrated.
+
 ## 1. Authority boundary
 
 - **Server runtime** is the intended authority for world state, actors, bots, tasks, resources, buildings, base coordination, and terminal communication.

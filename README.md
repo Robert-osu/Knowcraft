@@ -47,6 +47,7 @@ bash dev.sh
 
 Серверная архитектура и текущие этапы реализации:
 - [World Runtime Foundation](docs/architecture/world-runtime-foundation.md)
+- [World Creation Architecture](docs/architecture/world-creation-architecture.md)
 - [Distributed World Runtime Design](docs/architecture/distributed-world-runtime-design.md)
 - [Server Runtime Implementation Roadmap](docs/architecture/server-runtime-implementation-roadmap.md)
 - [Server Runtime Static Audit](docs/architecture/server-runtime-scaffold-audit.md)

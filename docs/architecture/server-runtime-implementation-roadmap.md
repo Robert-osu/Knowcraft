@@ -122,7 +122,7 @@ Tasks:
 
 ### Stage 2A — Specify database-side fencing and ownership handoff
 
-**Status:** PostgreSQL authoritative state/receipt/event/outbox commit and fence-row serialization are implemented. The trusted commit boundary remains PARTIAL: PostgreSQL hashes Owner/Coordinator proofs inside the fence predicate and matches exact grant metadata, but Ed25519 attestation verification remains in the application and Gateway database-role separation/typed-procedure enforcement is not installed. PostgreSQL HA and distributed Control Plane consensus remain deferred until multi-server scale-out.
+**Status:** PostgreSQL authoritative state/receipt/event/outbox commit and fence-row serialization are implemented. The trusted commit boundary remains PARTIAL: PostgreSQL hashes Owner/Coordinator proofs inside the fence predicate and matches exact grant metadata; migration 0011 adds pgsodium Ed25519 verification in the database, while deployment provisioning and independent Gateway credential-isolation evidence remain outstanding. PostgreSQL HA and distributed Control Plane consensus remain deferred until multi-server scale-out.
 
 Accepted deployment direction: one Linux server with PostgreSQL initially; add ready-made PostgreSQL HA and a separate consensus-backed Control Plane only when expanding to multiple servers. PostgreSQL must atomically persist authoritative state, command outcome/receipt, durable domain events/outbox, and enforce the installed Owner fencing epoch from the initial authoritative commit implementation. Coordinator and Worker roles do not grant commit authority. During distributed handoff, the new Owner becomes write-active only after its newer epoch is installed in PostgreSQL and the Control Plane has durably finalized the handoff.
 

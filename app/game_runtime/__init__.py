@@ -75,7 +75,14 @@ from .ownership_protocol import (
     RegionOwnershipGrant,
 )
 from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
-from .headquarters_assignment_consumer import (\n    ASSIGNMENT_COMPLETED_EVENT,\n    ASSIGNMENT_FAILED_EVENT,\n    ASSIGNMENT_REPORT_CONSUMER_ID,\n    AssignmentReportConflict,\n    create_headquarters_assignment_report_publisher,\n)\nfrom .postgres_event_inbox import (
+from .headquarters_assignment_consumer import (
+    ASSIGNMENT_COMPLETED_EVENT,
+    ASSIGNMENT_FAILED_EVENT,
+    ASSIGNMENT_REPORT_CONSUMER_ID,
+    AssignmentReportConflict,
+    create_headquarters_assignment_report_publisher,
+)
+from .postgres_event_inbox import (
     InboxConsumeResult,
     InboxIdentityConflict,
     InboxIncompleteDelivery,
@@ -153,6 +160,11 @@ __all__ = [
     "InboxIncompleteDelivery",
     "PostgresInboxConsumer",
     "PostgresInboxPublisher",
+    "ASSIGNMENT_COMPLETED_EVENT",
+    "ASSIGNMENT_FAILED_EVENT",
+    "ASSIGNMENT_REPORT_CONSUMER_ID",
+    "AssignmentReportConflict",
+    "create_headquarters_assignment_report_publisher",
     "AuthoritativeCommitResult",
     "AuthoritativeEvent",
     "CommandReceiptConflict",

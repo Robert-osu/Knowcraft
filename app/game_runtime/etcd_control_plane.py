@@ -185,6 +185,7 @@ class EtcdV3ControlPlaneClient:
             return False
         return bool(
             record.get("grant_id") == grant.grant_id
+            and record.get("ownership_transition_id") == grant.ownership_transition_id
             and record.get("owner_server_id") == grant.owner_server_id
             and record.get("owner_epoch") == grant.owner.ownership_epoch
             and record.get("coordinator_id") == grant.coordinator.coordinator_id
@@ -240,6 +241,7 @@ class EtcdV3ControlPlaneClient:
         epoch_key = self._key(world_id, ownership_unit_id, "epochs")
         lease_id, ttl, lease_started = self._lease_grant()
         grant_id = str(uuid.uuid4())
+        ownership_transition_id = str(uuid.uuid4())
         owner_proof = secrets.token_urlsafe(48)
         coordinator_proof = secrets.token_urlsafe(48)
         # The first implementation colocates the Coordinator identity with the
@@ -277,6 +279,7 @@ class EtcdV3ControlPlaneClient:
                 coordinator_epoch = previous_coordinator_epoch + 1
                 record = {
                     "grant_id": grant_id,
+                    "ownership_transition_id": ownership_transition_id,
                     "owner_server_id": owner_server_id,
                     "owner_epoch": owner_epoch,
                     "coordinator_id": coordinator_id,
@@ -336,6 +339,7 @@ class EtcdV3ControlPlaneClient:
                             lease_expires_at=expiry,
                         ),
                         lease_expires_at=expiry,
+                        ownership_transition_id=ownership_transition_id,
                     )
             raise EtcdControlPlaneError("could not acquire Region after repeated epoch CAS conflicts")
         except Exception:
@@ -419,6 +423,7 @@ class EtcdV3ControlPlaneClient:
                 lease_expires_at=expiry,
             ),
             lease_expires_at=expiry,
+            ownership_transition_id=grant.ownership_transition_id,
         )
 
     def release_region(self, grant: RegionOwnershipGrant) -> None:

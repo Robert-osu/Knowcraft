@@ -1,32 +1,21 @@
 """Contracts for critical gameplay records and Region recovery planning.
 
-ROLE: define durable record shapes, atomic receipt lifecycle semantics, and
-Repository/Planner interfaces without implementing storage or recovery execution.
-FLOW: the Scheduler claims a durable receipt before handler execution -> advances
-it through guarded states -> PostgreSQL atomically stores authoritative state,
-outcome/events, and COMPLETED receipt under the database-side Owner fence ->
-startup blocks readiness on ambiguous EXECUTING receipts pending reconciliation.
-LEVELS: L1 exact recovery of critical outcomes from the initial single-server
-deployment through later scale-out -> L2 gameplay durability and recovery planning
--> L3 persistence contracts.
-NEXT: complete authenticated remote Coordinator capability exchange and operator-led
-reconciliation for ambiguous receipts. etcd provides the Raft-backed Control Plane;
-PostgreSQL remains the authoritative gameplay transaction store and checks fencing
-and lease expiry at commit time. Remote Coordinator grants remain disabled until the
-Coordinator independently verifies and signs the exact grant. The outbox relay
-provides leased, at-least-once delivery; consumers must deduplicate by event_id.
-IMPLEMENTED: postgres_authoritative_commit.py serializes on the database ownership-
-fence row and atomically writes Region state, the COMPLETED receipt, domain events,
-and outbox. It requires a receipt already in EXECUTING state. The application verifies
-Coordinator attestations; PostgreSQL checks the installed fence, proof and lease
-under the row lock. This is not database-native signature verification. The adapter is wired through Region bootstrap and the
-Scheduler command path. Autonomous system updates use deterministic Region-state-
-version identities and the same atomic commit. Startup restores pending command
-envelopes and blocks readiness on ambiguous command receipts and unresolved or
-failed autonomous executions; these are not replayed blindly.
-OPEN: authenticated remote Coordinator exchange; operator reconciliation workflow;
-durable assignment repository integration; checkpoint format, storage, and recovery
-integration.
+ROLE: define durable record shapes, receipt lifecycle semantics, and repository/planner
+interfaces for gameplay persistence and recovery.
+FLOW: Scheduler claims a durable receipt before handler execution -> advances it
+through guarded states -> PostgreSQL atomically commits Region state, outcome/events,
+and COMPLETED receipt under the database-side Owner fence -> startup blocks readiness
+on ambiguous executions pending reconciliation.
+LEVELS: L1 = authoritative gameplay durability and recovery architecture; L2 =
+receipt, event, checkpoint, and recovery subsystems; L3 = persistence contracts.
+STATUS: PARTIAL — PostgreSQL command commit, receipt lifecycle, event/outbox storage,
+pending-command restoration, and ambiguous-execution readiness gates are implemented.
+NEXT: implement operator-led reconciliation, durable assignment repository
+integration, and checkpoint format/storage/recovery integration. Complete authenticated
+remote Coordinator capability exchange before enabling remote grants.
+LIMITS: PostgreSQL checks installed fencing proof and lease under the row lock; the
+application verifies Coordinator attestations. This is not database-native signature
+verification. Outbox delivery is at-least-once; consumers deduplicate by event_id.
 """
 
 from __future__ import annotations

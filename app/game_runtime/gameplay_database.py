@@ -6,7 +6,7 @@ apply startup privilege checks to the runtime and fencer identities.
 LEVELS: L1 = database-enforced single-writer authority; L2 = trusted commit and
 fencing boundary; L3 = connection factories, role checks, and session scopes.
 STATUS: PARTIAL — separate runtime/fencer connection paths and startup privilege
-checks exist; deployment provisioning and independent verification remain open. Event consumers use a separate restricted login and Inbox-only authority.
+checks exist; deployment provisioning and independent verification remain open. Event consumers use a separate restricted login with Inbox and append-only domain-projection grants.
 NEXT: verify provisioned login/component roles, effective privileges, and credential
 isolation against the target PostgreSQL instance.
 LIMITS: this module does not provision PostgreSQL roles, install migrations, or prove
@@ -266,7 +266,8 @@ def get_gameplay_event_consumer_engine() -> Engine:
             )
             (
                 projection_exists, can_select, can_insert, can_update,
-                can_delete, can_truncate, can_trigger, is_projection_owner,
+                can_delete, can_truncate, can_trigger, has_column_update,
+                is_projection_owner,
             ) = cursor.fetchone()
         finally:
             cursor.close()

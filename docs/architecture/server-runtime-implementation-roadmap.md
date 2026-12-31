@@ -73,7 +73,7 @@ Subsystem contracts are implemented across modules; a module can participate in 
 | `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states, guarded transition vocabulary, and controller Protocol; no enforcing implementation | Stage 4: implement atomic generation-aware transitions and integrate admission/drain/recovery |
 | `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command/system execution, local DRR, staged resource transactions and PostgreSQL receipt-backed commits | Stage 2 handler review and status retrieval; Stage 3 system failure policy |
 | `contracts.py` | Message boundaries → command protocol | Validated immutable JSON command envelope, canonical payload digest, identity, and semantic fingerprint; durable receipt integration exists | Stage 2: complete lifecycle status retrieval |
-| `control_plane.py` | Single-writer authority → directory/placement | Local chunk/Region directory and Owner/Coordinator epoch metadata for the initial single-server deployment | Keep local scaffold for now; introduce a ready-made consensus-backed Control Plane only at multi-server scale-out; database commit fencing remains a separate PostgreSQL boundary |
+| `control_plane.py` | Single-writer authority → directory/placement | Local chunk/Region directory and Owner/Coordinator epoch metadata for the initial single-server deployment | Keep local scaffold for the initial deployment; validate and deploy the existing etcd-backed consensus adapter only at multi-server scale-out; database commit fencing remains a separate PostgreSQL boundary |
 | `persistence.py` | Durable metadata → directory persistence | SQLAlchemy placement snapshot repository backed by the application's local SQLite engine; not gameplay persistence or consensus | Retain for the initial local metadata scaffold; select and validate the distributed metadata store for multi-server deployment |
 | `gameplay_database.py` | Gameplay durability → database security boundary | Separate PostgreSQL runtime, fencer, and migration connection boundaries plus runtime privilege checks | Stage 2A: provision and independently verify deployed roles, credentials, and privileges |
 | `gameplay_models.py` | Gameplay durability → relational schema | SQLAlchemy models for PostgreSQL gameplay records | Stage 5: evolve schema only with explicit compatibility and migration decisions |
@@ -104,7 +104,7 @@ Only the first unfinished gate is the active implementation target. Later work m
 - [x] Record one-world, Region, Coordinator/Worker, ownership, fairness, bounded-work, and recovery decisions.
 - [x] Define Region lifecycle vocabulary and transition contract.
 - [x] Define gameplay persistence/recovery interfaces without prematurely selecting providers.
-- [x] Add static scaffold audit and source-level ROLE/FLOW/TODO comments.
+- [x] Add static scaffold audit and source-level ROLE/FLOW/LEVELS/STATUS/NEXT/LIMITS module comments.
 - [x] Keep this roadmap synchronized when an accepted architecture decision changes.
 
 **Gate:** proposed implementation work can be mapped to an L1 guarantee, an L2 subsystem, and an owning module.
@@ -151,7 +151,7 @@ Tasks:
 10. [ ] Validate PostgreSQL commit/fence ordering, row-lock behavior, transaction isolation/read consistency, snapshots, retries, and uncertain commit recovery.
 11. [ ] Define single-unit default and cross-unit atomic/saga semantics, including lock ordering and partial completion recovery.
 12. [ ] Complete independent review of all four safety gates. The current adapter is a partial implementation, not evidence that Gate A is closed; do not enable production authority until trust, serialization, durability, and multi-unit guarantees have provider-specific evidence.
-13. [ ] **Deferred until multi-server operation:** select and validate a ready-made consensus-backed Control Plane implementation and metadata store; keep this decision separate from the already selected PostgreSQL gameplay database.
+13. [ ] **Deferred until multi-server operation:** provision and validate the existing etcd-backed consensus Control Plane adapter and its metadata/operational model (membership, quorum, security, and recovery); keep this separate from the already selected PostgreSQL gameplay database.
 
 **Gate:** all four safety gates have concrete designs, provider-specific evidence, and observable verification plans. Lease expiry/election by itself must never make a new Owner database-write-authorized. The documented safety argument depends on a linearizable Control Plane, authenticated and restricted commit path, serialized database fence/commit operations, durable non-regressing fence state, and explicit multi-unit semantics.
 

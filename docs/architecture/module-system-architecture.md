@@ -31,7 +31,7 @@ A module declares:
 - `module_id`: unique stable identity;
 - `version`: module contract version;
 - `requires`: capability IDs that must be published by another module;
-- `provides`: capability IDs it publishes during startup;
+- `provides`: capability IDs it publishes during startup. In the current Python contract, `requires` and `provides` are tuples of capability IDs;
 - `start(context)`: acquire resources and publish capabilities;
 - `stop(context)`: release owned resources.
 

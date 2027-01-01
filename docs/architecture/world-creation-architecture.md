@@ -1,9 +1,11 @@
 # Knowcraft World Creation Architecture
 
-Status: **DESIGNED — integration contract; no production world-creation service is implemented yet**  
-Scope: create, initialize, recover, and expose a persistent world using the existing client content/generators and the existing Region Scheduler / Control Plane / PostgreSQL authority boundary.
+Status: **ACCEPTED ARCHITECTURE — modular World Creation contract; not implemented in source**  
+Scope: create, initialize, validate, persist, recover, and expose a persistent world through a deterministic modular pipeline. World Creation is separate from Region Runtime and Region gameplay-module composition.
 
 This document owns the World Creation Pipeline contract. The World Runtime Foundation owns the domain model; the Server Runtime roadmap owns implementation order. Source presence and design acceptance are not runtime/deployment verification.
+
+**Architecture decision:** build the World Creation subsystem as a new modular system. Reuse and adapt suitable existing content and algorithms; do not port the legacy world bootstrap wholesale or rewrite working content without a demonstrated need.
 
 ## 1. Audit conclusion
 
@@ -38,6 +40,9 @@ Existing server path:
 8. A Region becomes writable only after its Owner fence is installed in PostgreSQL. A Control Plane lease alone is insufficient.
 9. Every world-changing bootstrap step is represented by a durable command/event or a dedicated DB-side creation operation; no hidden direct writes around the fenced boundary.
 10. Existing assets and domain rules are reused through versioned definitions, not duplicated into a second game implementation.
+11. Each Region has its own immutable, versioned Generation Profile. Global defaults and Region overrides are resolved before generation; a profile change never silently regenerates a persisted Region.
+12. World Creation is not a Region gameplay module. It may be hosted as an application-level service, but its pipeline never registers systems into a Region Scheduler.
+13. Generation stages are deterministic transformations over immutable inputs. They do not perform persistence, gameplay mutations, network I/O, or cross-stage shared-state mutation.
 
 ## 3. Domain contracts
 
@@ -73,13 +78,29 @@ Only the server-side creation coordinator may publish READY. READY means:
 - the initial durable event/outbox records are committed;
 - the client bootstrap snapshot/manifest can be served.
 
-### 3.3 Chunk and terrain
+### 3.3 Region Generation Profile
+
+Each Region has an immutable, versioned `RegionGenerationProfile` resolved from the World manifest's default profile, a selected template, and explicitly permitted Region overrides. The effective profile records its schema version, profile/template identity, World manifest revision, and the generator/content versions it is compatible with.
+
+The profile may define or override:
+- biome and climate distribution;
+- terrain/elevation and landform parameters;
+- resource families, density, rarity, and placement constraints;
+- obstacle/passability rules;
+- initial points of interest and generated object policies;
+- region-specific difficulty or hazard parameters.
+
+Profiles are generation inputs, not live Region state. Once initial Region state is persisted, changing its profile does not rewrite it. A regeneration or migration requires an explicit operation, version transition, audit record, preconditions, and a preservation policy. A profile may not override world-wide invariants such as coordinate geometry, stable Region identity, or the global boundary contract.
+
+### 3.4 Chunk and terrain
 
 Chunk coordinate `(cx, cy)` identifies the cell rectangle:
 `[cx*16, cx*16+15] × [cy*16, cy*16+15]`.
 
 Terrain and procedural resource distribution are pure functions of:
-`world_seed + generator_id/version + absolute cell coordinates + content_catalog_version`.
+`world_seed + generator_id/version + absolute cell coordinates + effective_region_profile + content_catalog_version`.
+
+Region placement is an operational partition and must not change absolute coordinates or procedural results. Region-specific variation is introduced only through the resolved profile and stable Region-scoped inputs, never through load order or process RNG.
 
 The generation function must be independent of:
 - chunk request order;
@@ -92,7 +113,7 @@ Generated terrain need not be persisted cell-by-cell if it is fully reproducible
 
 Chunk loading/materialization must include a deterministic halo where a feature spans Chunk borders (for example, multi-cell crystal footprints); ownership/commit scope must still be explicit and must not create duplicate entities at boundaries.
 
-### 3.4 Region placement
+### 3.5 Region placement
 
 - Chunk coordinates are first-class stable world coordinates.
 - A Region is a connected set of Chunk coordinates and is an independent Scheduler/ownership unit.
@@ -103,25 +124,100 @@ Chunk loading/materialization must include a deterministic halo where a feature 
 
 For the initial single-server world, the placement policy may create one or a small number of Regions. Do not introduce unnecessary multi-server scheduling complexity before it is needed.
 
-## 4. Creation workflow
+## 4. Modular generation pipeline
+
+World Creation is a dependency-ordered pipeline coordinated outside Region Runtime. The coordinator owns orchestration; stage modules own one deterministic transformation each. These are logical responsibilities and do not require one file or process per stage.
+
+| Stage/module | Responsibility | Required inputs | Output |
+|---|---|---|---|
+| World Definition | Validate immutable world-wide settings, seed, geometry, generator/content versions | Creation request, catalogs | Versioned WorldManifest |
+| Region Layout | Assign stable Region IDs, Chunk coverage, world-space extents, and adjacency | WorldManifest, placement policy | Validated Region layout |
+| Region Profile Resolver | Resolve global defaults, template, and permitted Region overrides | Manifest, layout, profile catalog | Immutable effective profile per Region |
+| Boundary Context | Resolve canonical shared seam inputs and neighbor topology | Layout, profiles, boundary policy | Versioned immutable boundary context |
+| Terrain Generation | Produce base terrain/elevation/landform fields | Seed, coordinates, profile, boundary context | Terrain field |
+| Biome Generation | Assign biome/climate fields | Terrain, profile, boundary context | Biome field |
+| Feature and Resource Placement | Place rocks, crystals, resource nodes, and generated deposits | Terrain, biome, profile, versioned content definitions | Feature/resource placements |
+| Object Placement | Place generated objects and points of interest | Terrain, biome, features, profile, object catalog | Initial object placements |
+| Region Assembly | Combine stage outputs into the canonical initial Region state | All required stage outputs | Initial Region artifact |
+| Validation | Check geometry, content references, collisions, passability, bounds, and seams | Artifact, layout, profiles, catalogs | Validation report or failure |
+| Bootstrap Adapter | Submit validated initial state through the trusted Region bootstrap path | Validated artifact, Region identity and ownership context | Durable bootstrap receipt |
+
+The initial implementation should keep the stage graph small and explicit. Add a stage only when it owns a real transformation or validation responsibility. Existing algorithms are adapters behind these contracts, not the architecture itself.
+
+### 4.1 Stage contract
+
+The first implementation must define typed, versioned contracts before porting algorithms:
+- `WorldManifest`, `RegionLayout`, and `RegionGenerationProfile` are immutable validated inputs;
+- `GenerationRequest` contains World/Region identity, world-space extent, effective profile, resolved versions, boundary context, and a canonical generation fingerprint;
+- each `GenerationStage` declares a stable stage ID/version, required inputs, output type, and dependencies;
+- `GenerationContext` exposes read-only configuration/catalog access and a deterministic stage-scoped random source, but no database writer, Scheduler, RegionModuleContext, Owner capability, or mutable global service;
+- `StageResult` is immutable, serializable output with provenance and structured diagnostics;
+- `InitialRegionArtifact` contains the canonical initial state and all generation provenance needed for validation/reproduction;
+- `ValidationReport` contains structured findings tied to invariant and version identifiers.
+
+Stage dependencies form a DAG. The coordinator rejects missing dependencies and cycles before execution and uses deterministic topological ordering. Independent stages may run concurrently only when their outputs are pure and merge order is deterministic. Stages cannot call downstream stages directly, mutate shared inputs, persist data, emit gameplay DomainEvents, or access network services.
+
+### 4.2 Determinism and generation fingerprint
+
+A canonical fingerprint includes at least World ID/seed, Region ID and extent, manifest revision, effective profile ID/revision, generator pipeline and stage versions, content catalog versions, and boundary policy/context version. Randomness is namespaced by stable inputs such as world seed, Region ID, stage ID, and stable world coordinates. It must not depend on process-global RNG state, wall-clock time, thread scheduling, Region load order, or collection iteration order.
+
+The same fingerprint and supported implementation must produce identical canonical artifact bytes. Any output-affecting algorithm, profile, catalog, or boundary-policy change increments its version and changes the fingerprint.
+
+### 4.3 Region boundary consistency
+
+Adjacent Regions must agree wherever their world-space boundaries meet. Prefer generation from canonical absolute world coordinates and shared deterministic rules. Where a stage requires neighbor information, resolve a versioned immutable boundary context before running that stage.
+
+Never create a circular wait in which Region A needs B's completed output while B needs A's completed output. Use shared seam inputs, a world-space field, or a deterministic boundary ownership rule. A Region must be reproducible even if generated before its neighbor; later generation of the neighbor must produce a matching seam. The boundary policy defines canonical ownership of boundary samples/cells and deterministic behavior when a neighbor has not yet been materialized.
+
+### 4.4 Module dependency direction
+
+```text
+WorldManifest + RegionLayout
+             |
+     RegionProfileResolver
+             |
+      BoundaryContext
+             |
+       TerrainStage
+             |
+        BiomeStage
+             |
+   Feature/ResourceStage
+             |
+       ObjectStage
+             |
+      RegionAssembly
+             |
+        Validation
+             |
+   Trusted Bootstrap Adapter
+             |
+       Region Runtime
+```
+
+The Generation Coordinator orchestrates the graph but does not own terrain, biome, resource, or gameplay rules.
+
+## 5. Creation workflow
 
 World creation crosses the Control Plane and gameplay PostgreSQL boundaries; it is a recoverable orchestration workflow, not one fictitious cross-system transaction.
 
 1. **Accept request** — validate request, authenticated creator, catalog/rules versions, and idempotency key. Return the existing World if the same request was already accepted.
 2. **Reserve identity** — create a stable World ID and immutable manifest with a persisted seed and generator/content versions. Record lifecycle CREATING in a World catalog/control record.
-3. **Plan geometry** — derive required initial Chunk coordinates and deterministic Region grouping. Validate connectedness, non-overlap, coverage, and start-area constraints before publishing placement.
-4. **Register placement** — persist World/Region/Chunk directory through the Control Plane adapter. Registration must be idempotent and compare-and-swap/consensus guarded as appropriate.
-5. **Host Regions** — create Region Scheduler entries from persisted placement. Acquire Owner/Coordinator capabilities and install the new Owner epoch in PostgreSQL before admitting any bootstrap command.
-6. **Bootstrap authoritative state** — submit a versioned internal bootstrap command to each Region Scheduler. It materializes initial Region state, initial entities/resources/buildings, spawn reservation, and bootstrap domain events. Each Region's state, command receipt, events, and outbox are committed through the existing fenced PostgreSQL authoritative commit boundary.
-7. **Reconcile completion** — record per-Region bootstrap receipts. Retry only idempotent steps; never guess whether an ambiguous external side effect happened. Mark World READY only after every required Region has a durable successful bootstrap result.
-8. **Expose world** — serve manifest and initial read snapshot to the client. Client constructs its local TileMap/render caches from server-owned identity, seed/version, and initial authoritative state.
-9. **Resume after restart** — read lifecycle and manifest, restore Control Plane placement, reacquire/install valid Region fences, inspect bootstrap receipts/checkpoints, and resume or reconcile incomplete creation before READY.
+3. **Plan geometry and profiles** — derive required initial Chunk coordinates and deterministic Region grouping. Resolve each Region's profile. Validate connectedness, non-overlap, coverage, profile compatibility, and start-area constraints before publishing placement.
+4. **Prepare generation inputs** — resolve boundary contexts, catalog versions, and generation fingerprints for each Region.
+5. **Generate and validate** — execute the deterministic stage graph, assemble initial Region artifacts, and reject any artifact that fails validation. Generation has no persistence side effects.
+6. **Register placement** — persist World/Region/Chunk directory through the Control Plane adapter. Registration must be idempotent and compare-and-swap/consensus guarded as appropriate.
+7. **Host Regions** — create Region Scheduler entries from persisted placement. Acquire Owner/Coordinator capabilities and install the new Owner epoch in PostgreSQL before admitting any bootstrap command.
+8. **Bootstrap authoritative state** — submit a versioned internal bootstrap command to each Region Scheduler. It materializes initial Region state, initial entities/resources/buildings, spawn reservation, and bootstrap domain events. Each Region's state, command receipt, events, and outbox are committed through the existing fenced PostgreSQL authoritative commit boundary.
+9. **Reconcile completion** — record per-Region bootstrap receipts. Retry only idempotent steps; never guess whether an ambiguous external side effect happened. Mark World READY only after every required Region has a durable successful bootstrap result.
+10. **Expose world** — serve manifest and initial read snapshot to the client. Client constructs its local TileMap/render caches from server-owned identity, seed/version, and initial authoritative state.
+11. **Resume after restart** — read lifecycle and manifest, restore Control Plane placement, reacquire/install valid Region fences, inspect bootstrap receipts/checkpoints, and resume or reconcile incomplete creation before READY.
 
 The creation coordinator must not mark READY based solely on successful in-memory generation or Region thread startup.
 
 ## 5. Connection to existing modules
 
-World creation will be composed as a domain module through the [Module System Architecture](module-system-architecture.md). Its public manifest, generation, placement, bootstrap, and read capabilities must be declared explicitly; it must not bypass the existing Region Scheduler, Control Plane, PostgreSQL fencing, or Outbox/Inbox boundaries.
+World Creation is an application-level subsystem, not a Region gameplay module. If its coordinator needs managed workers or background lifecycle, it may be composed through `ApplicationModuleHost` under the [Module System Architecture](module-system-architecture.md). Its public manifest, generation, placement, and bootstrap capabilities must be explicit. It must not be installed through `build_region_modules()` or `RegionModuleHost`, and it must not bypass the existing Region Scheduler, Control Plane, PostgreSQL fencing, or Outbox/Inbox boundaries.
 
 
 
@@ -147,7 +243,10 @@ Create these only as focused modules with explicit contracts:
 
 - `world_manifest.py` — validated immutable WorldManifest, schema/version validation.
 - `world_creation.py` — idempotent WorldCreationCoordinator and lifecycle/resume orchestration; it coordinates but does not directly mutate Region state.
-- `world_generation.py` — deterministic server-side generation adapter with explicit seed and generator/catalog versions; pure functions, no DB or network I/O.
+- `world_generation.py` / focused stage modules — deterministic generation contracts and stage adapters with explicit seed, Region profile, and generator/catalog versions; pure transformations, no DB or network I/O.
+- `region_generation_profiles.py` — validated immutable Region profile/template schemas and compatibility resolution.
+- `world_generation_pipeline.py` — dependency graph validation, deterministic stage ordering, stage-scoped random sources, bounded orchestration, and provenance collection.
+- `world_generation_validation.py` — artifact, content, collision, passability, and Region-boundary validation.
 - `region_placement.py` — deterministic Chunk coverage/connected Region planner, independent from ownership grant issuance.
 - `world_catalog.py` / PostgreSQL records and migration — stable World manifest and lifecycle/creation request state. Exact SQL procedure/privilege boundary must be designed with the existing restricted PostgreSQL write boundary; do not grant broad table writes to runtime roles.
 - `world_bootstrap.py` — versioned internal bootstrap command contract and Region bootstrap system, using Scheduler and the fenced commit path.
@@ -170,14 +269,16 @@ The initial database schema currently has Region state/fence/event/checkpoint co
 
 ## 8. Migration strategy
 
-1. **Freeze the current contract** — document legacy tile/entity/building definitions and exact generation behavior. No data migration can be designed from the renderer alone.
-2. **Build pure generation parity** — make seed/version explicit and prove server/client outputs match for selected absolute coordinates and Chunk boundaries. No database or network code in the generator.
-3. **Add World manifest/catalog** — stable IDs, lifecycle, idempotency, versioning and restricted persistence.
-4. **Add deterministic Chunk/Region planner** — derive initial placement and validate coverage/connectivity.
-5. **Add Region bootstrap command** — one Region at a time through Scheduler and fenced PostgreSQL commit; create only the minimum starting world package.
-6. **Add creation coordinator and resume** — durable per-Region progress and safe recovery from interruption.
-7. **Add read service and client adapter** — make client consume authoritative manifest/snapshots; keep rendering local.
-8. **Migrate gameplay mechanics incrementally** — resource mining, movement, building, bots, Headquarters assignments. Disable each legacy client writer only when its server counterpart is authoritative and integrated.
+1. **Freeze the content contract** — document legacy tile/entity/building definitions and exact generation behavior. No data migration can be designed from the renderer alone.
+2. **Define modular generation contracts** — WorldManifest, RegionLayout, RegionGenerationProfile, stage inputs/outputs, generation fingerprint, boundary policy, and artifact validation.
+3. **Build the pipeline core** — deterministic dependency validation/order, stage context, namespaced random source, provenance, and bounded coordinator without terrain-specific logic.
+4. **Build pure generation parity** — adapt a first real legacy algorithm behind the new stage contract and prove outputs for selected absolute coordinates and Chunk boundaries. No database or network code in the generator.
+5. **Add World manifest/catalog** — stable IDs, lifecycle, idempotency, versioning and restricted persistence.
+6. **Add deterministic Chunk/Region planner and Region profiles** — derive initial placement and validate coverage/connectivity.
+7. **Add Region bootstrap command** — one Region at a time through Scheduler and fenced PostgreSQL commit; create only the minimum starting world package.
+8. **Add creation coordinator and resume** — durable per-Region progress and safe recovery from interruption.
+9. **Add read service and client adapter** — make client consume authoritative manifest/snapshots; keep rendering local.
+10. **Migrate gameplay mechanics incrementally** — resource mining, movement, building, bots, Headquarters assignments. Disable each legacy client writer only when its server counterpart is authoritative and integrated.
 
 ## 9. Non-goals for the first implementation
 
@@ -194,7 +295,9 @@ The initial database schema currently has Region state/fence/event/checkpoint co
 A first implementation is ready for a controlled integration check only when:
 
 - the same creation request returns the same World ID and manifest;
-- seed/generator/catalog versions are persisted and deterministic output matches across server/client and Chunk boundaries;
+- seed, generator, catalog, and per-Region profile versions are persisted; identical fingerprints produce identical output independent of Region generation order or parallelism;
+- adjacent Region boundaries match regardless of which Region is generated first;
+- invalid generation artifacts cannot be persisted or activated;
 - Chunk coordinates are stable and Region placement is valid/non-overlapping;
 - every initial Region is fenced before accepting its bootstrap command;
 - initial Region state, bootstrap receipt, domain events and outbox commit atomically;

@@ -69,6 +69,39 @@ PostgreSQL against a restricted public-key registry. The one-server self-Coordin
 mode remains unsigned.
 
 
+
+## Ready-made PostgreSQL components and responsibility split
+
+Gate A deliberately reuses PostgreSQL and established cryptographic extensions; the
+application-specific SQL is limited to composing Knowcraft's Owner/Coordinator,
+receipt, state-version, event, and outbox invariants into one atomic commit boundary.
+It is not a replacement implementation of PostgreSQL transactions, row locks, ACLs,
+or cryptographic algorithms.
+
+- PostgreSQL supplies transactions, row-level locking, roles, grants, and
+  `SECURITY DEFINER` execution. The procedures serialize fence installation and
+  authoritative commits on the same ownership-fence row.
+- `pgcrypto.digest(..., 'sha256')` hashes high-entropy Owner and Coordinator proof
+  values inside PostgreSQL. The corresponding raw proofs are never stored in the
+  fence table. This is separate from public-key signature verification; the digest
+  and signature checks solve different problems.
+- `pgsodium.crypto_sign_verify_detached` supplies the ready-made libsodium Ed25519
+  verification primitive for remote Coordinator attestations. Python's
+  `cryptography` implementation signs attestations at the Coordinator and offers
+  optional local preflight verification; PostgreSQL's pgsodium check is authoritative
+  at fence installation, revocation, and commit.
+
+The pgsodium use here needs its extension package and `CREATE EXTENSION pgsodium`,
+but does not use pgsodium Server Key Management, transparent column encryption, or a
+server-managed root key: verification uses a public key pinned in
+`gameplay_coordinator_signing_keys`. Do not add a custom Ed25519 implementation.
+
+No reviewed drop-in extension replaces the complete Gate A contract. In particular,
+a generic lease/fencing extension would not by itself bind a Coordinator's signed
+grant to the exact Owner, Region, lease, receipt, and atomic state/event/outbox
+transaction. Keep the small Knowcraft-specific procedures for that composition and
+use PostgreSQL's built-in concurrency and privilege mechanisms underneath them.
+
 ## Coordinator Ed25519 verification
 
 Migration `0011_coordinator_ed25519_db` uses the PostgreSQL `pgsodium`

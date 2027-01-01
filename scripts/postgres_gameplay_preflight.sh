@@ -131,14 +131,4 @@ done
 
 section "Safety"
 ok "This script is read-only. It does not install packages, alter the database, or run migrations."
-printf '\nNext: review the report, then perform package installation, DBA role setup, extension creation, and Alembic migrations as separate explicit steps.\n'
- 2>/dev/null || true
-  apt-cache policy postgresql-contrib 2>/dev/null || true
-elif command -v dnf >/dev/null 2>&1; then
-  dnf --cacheonly list available '*pgsodium*' 2>/dev/null || warn "DNF cache has no pgsodium package metadata"
-elif command -v zypper >/dev/null 2>&1; then
-  zypper --non-interactive search -s pgsodium 2>/dev/null || true
-else
-  warn "No supported package manager detected (apt, dnf, zypper)"
-fi
-
+printf '\\nNext: review the report, then perform package installation, DBA role setup, extension creation, and Alembic migrations as separate explicit steps.\\n'

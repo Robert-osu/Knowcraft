@@ -36,8 +36,7 @@ fi
 section "Package manager and PostgreSQL extension package availability"
 if command -v apt-cache >/dev/null 2>&1; then
   apt-cache policy postgresql-$(pg_config --version 2>/dev/null | grep -oE '[0-9]+' | head -1)-pgsodium 2>/dev/null || true
-  apt-cache search '^postgresql-[0-9]+-pgsodium
-elif command -v dnf >/dev/null 2>&1; then
+  apt-cache search '^postgresql-[0-9]+-pgsodium >/dev/null 2>&1; then
   dnf --cacheonly list available '*pgsodium*' 2>/dev/null || warn "DNF cache has no pgsodium package metadata"
 elif command -v zypper >/dev/null 2>&1; then
   zypper --non-interactive search -s pgsodium 2>/dev/null || true
@@ -156,12 +155,17 @@ psql "$DB_URL" -X -v ON_ERROR_STOP=1 -AtF ' | ' -c \
           'server', current_setting('server_version'),
           'server_num', current_setting('server_version_num');"
 
-section "pgsodium extension"
+section "Required cryptographic extensions"
 psql "$DB_URL" -X -v ON_ERROR_STOP=1 -AtF ' | ' -c "
   SELECT name, default_version, installed_version
-    FROM pg_available_extensions WHERE name = 'pgsodium';
-  SELECT 'installed', extversion FROM pg_extension WHERE extname = 'pgsodium';
-  SELECT 'verify_function',
+    FROM pg_available_extensions
+   WHERE name IN ('pgcrypto', 'pgsodium')
+   ORDER BY name;
+  SELECT 'pgcrypto_installed', extversion FROM pg_extension WHERE extname = 'pgcrypto';
+  SELECT 'pgcrypto_sha256_digest',
+         to_regprocedure('digest(bytea,text)') IS NOT NULL;
+  SELECT 'pgsodium_installed', extversion FROM pg_extension WHERE extname = 'pgsodium';
+  SELECT 'pgsodium_ed25519_verify',
          to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)') IS NOT NULL;
 "
 
@@ -181,6 +185,11 @@ psql "$DB_URL" -X -v ON_ERROR_STOP=1 -AtF ' | ' -c "
          has_schema_privilege(current_user, 'public', 'CREATE');
   SELECT 'current_user_is_superuser',
          COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), true);
+  SELECT 'pgcrypto_digest_execute',
+         CASE WHEN to_regprocedure('digest(bytea,text)') IS NULL
+              THEN false
+              ELSE has_function_privilege(current_user, 'digest(bytea,text)', 'EXECUTE')
+          END;
   SELECT 'pgsodium_verify_execute',
          CASE WHEN to_regprocedure('pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)') IS NULL
               THEN false

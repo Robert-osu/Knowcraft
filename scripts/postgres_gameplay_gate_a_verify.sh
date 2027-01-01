@@ -142,6 +142,19 @@ checks AS (
 
     UNION ALL
     SELECT
+      CASE WHEN NOT EXISTS (
+        SELECT 1
+          FROM pg_namespace n,
+               LATERAL aclexplode(COALESCE(n.nspacl, acldefault('n', n.nspowner))) a
+         WHERE n.nspname='public'
+           AND a.grantee=0
+           AND a.privilege_type='CREATE'
+      ) THEN 'PASS' ELSE 'FAIL' END,
+      'public_schema_public_create',
+      'PUBLIC has no CREATE privilege on the SECURITY DEFINER trusted schema'
+
+    UNION ALL
+    SELECT
       CASE WHEN
         (SELECT count(*) FROM required_tables t
           WHERE to_regclass('public.'||t.name) IS NOT NULL)=7
@@ -184,6 +197,30 @@ checks AS (
       'all verified and receipt/outbox entry points exist as SECURITY DEFINER with pinned search_path'
     FROM required_functions f
     JOIN pg_proc p ON p.oid=to_regprocedure(f.signature)
+
+    UNION ALL
+    SELECT
+      CASE WHEN count(*)=9
+             AND bool_and(p.prosecdef)
+             AND bool_and(p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp'])
+             AND bool_and(p.proowner = table_owner.relowner)
+             AND bool_and(NOT owner.rolsuper AND NOT owner.rolcreaterole AND NOT owner.rolbypassrls)
+           THEN 'PASS' ELSE 'FAIL' END,
+      'security_definer_owner',
+      'all nine trusted procedures share the non-superuser, non-CREATEROLE, non-BYPASSRLS authoritative table owner'
+    FROM (
+      SELECT to_regprocedure(f.signature) AS oid FROM required_functions f
+      UNION ALL
+      SELECT to_regprocedure(
+        'public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)'
+      )
+    ) targets
+    JOIN pg_proc p ON p.oid=targets.oid
+    JOIN pg_roles owner ON owner.oid=p.proowner
+    CROSS JOIN (
+      SELECT relowner FROM pg_class
+       WHERE oid=to_regclass('public.gameplay_ownership_fences')
+    ) table_owner
 
     UNION ALL
     SELECT

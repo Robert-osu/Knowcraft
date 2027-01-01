@@ -316,7 +316,9 @@ The validator checks:
 
 The immutable report contains sorted machine-readable findings, accepted artifact
 digests, successful boundary digests, a valid/invalid status, and a SHA-256 digest over
-canonical report content. Local terrain checks include the deterministic terrain seed,
+canonical report content. Its digest binds WorldDefinition versions/seed/pipeline/catalogue,
+Region dimensions, accepted artifact digests, generation fingerprints, and boundary proofs.
+Local terrain checks include the deterministic terrain seed,
 generator provenance, exact halo coordinate coverage, duplicate-coordinate rejection,
 and interior/grid agreement; these checks also run for isolated Regions with no neighbors.
 The report contains no timestamps or random identifiers, so identical inputs produce the

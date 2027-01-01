@@ -39,10 +39,12 @@ bash scripts/postgres_gameplay_gate_a_verify.sh
 unset KNOWCRAFT_GAMEPLAY_GATE_A_DATABASE_URL
 ```
 
-The verifier is read-only. It checks the exact Alembic head 0014, pgsodium verifier,
-role attributes and memberships, effective schema/table privileges, table-owner
-membership, SECURITY DEFINER/search_path properties, verified and legacy function
-ACLs, the Coordinator key registry boundary, the isolated Inbox consumer's narrow
+The verifier is read-only. It checks the exact Alembic head 0014 and all seven
+required Gate A tables, pgsodium verifier, role attributes and memberships,
+effective schema/table privileges, absence of PUBLIC CREATE on the trusted
+`public` schema, table-owner membership, SECURITY DEFINER/search_path properties
+and the common non-privileged procedure owner, verified and legacy function ACLs,
+the Coordinator key registry boundary, the isolated Inbox consumer's narrow
 grants and lack of authoritative-table access, and the verifier procedure owner's
 pgsodium EXECUTE privilege. It exits non-zero when a required check fails or the
 catalog state is incomplete. It does not print the connection URL.

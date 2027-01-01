@@ -15,10 +15,12 @@ from .contracts import (
 from .layout import create_rectangular_layout
 from .pipeline import GenerationPipelineError, plan_generation_pipeline
 from .seed import DeterministicRandom, derive_seed
+from .shared_edges import EdgeCrossing, SharedEdgePlan, plan_shared_edge
 from .terrain import TerrainGenerationError, generate_terrain_region
 from .validator import ValidationFinding, WorldValidationReport, validate_world
 
 __all__ = [
+    "EdgeCrossing", "SharedEdgePlan", "plan_shared_edge",
     "BoundaryReconciliation", "BoundaryReconciliationError", "DeterministicRandom",
     "GenerationModuleDefinition", "GenerationPipelineError", "GenerationRequest",
     "RegionArtifact", "RegionCoordinate", "RegionGenerationProfile", "RegionLayout",

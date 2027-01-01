@@ -21,6 +21,7 @@ from .contracts import (
     COMMAND_STATUS_TRANSITIONS,
     CommandEnvelope,
     CommandIdentity,
+    DomainEvent,
     CommandStatus,
 )
 from .runtime import ServerWorldRuntime
@@ -119,8 +120,8 @@ from .region_modules import (
     RegionModuleContext,
     RegionModuleHost,
     RegionModuleRegistrationError,
-    build_region_modules,
-)
+    RegionEventBus,
+    build_region_modules,)
 from .system_registry import (
     SystemDescriptor,
     SystemLifecycle,
@@ -138,6 +139,7 @@ __all__ = [
     "COMMAND_STATUS_TRANSITIONS",
     "CommandEnvelope",
     "CommandIdentity",
+    "DomainEvent",
     "CommandStatus",
     "ServerWorldRuntime",
     "ChunkCoordinate",
@@ -204,6 +206,7 @@ __all__ = [
     "RegionModuleContext",
     "RegionModuleHost",
     "RegionModuleRegistrationError",
+    "RegionEventBus",
     "build_region_modules",
     "ResourceDescriptor",
     "ResourceRegistry",

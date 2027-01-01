@@ -28,6 +28,7 @@ The module system is an in-process composition mechanism. It is not a dynamic co
 | Adapter | Wraps a legacy subsystem while preserving its current behavior |
 | Region Module Host | Resolves gameplay module dependencies and configures each Region Scheduler before its first tick |
 | Region Gameplay Module | Declares Region-scoped capabilities and registers systems/resources/handlers; its runtime lifecycle is owned by Scheduler systems |
+| Region Event Bus | Exposes typed DomainEvent publication/subscription over Scheduler-local dispatch and the transactional Outbox |
 
 An application module declares:
 - `module_id`: unique stable identity;
@@ -103,7 +104,7 @@ Each Region receives a fresh `RegionModuleContext` containing its Region ID, the
 
 The host invokes the same module configuration objects once per Region. Module objects must therefore be stateless across Regions: Region-specific mutable state belongs in resources or closures created during that Region's registration. Registration is configuration-only; it must not start threads, timers, network clients, or other independently managed work. Use system `initialize`/`shutdown` callbacks for resources whose lifetime belongs to a registered system.
 
-The context exposes only `register_system`, `register_resource`, and `register_command_handler`, plus declared capability exchange. It does not expose Scheduler execution, ingress, or commit controls to registration code. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state. Module boundaries are architectural contracts, not a security boundary. The Scheduler remains the only authoritative writer, and PostgreSQL commit fencing and atomic state/receipt/events/outbox commits are unchanged.
+The context exposes only `register_system`, `register_resource`, and `register_command_handler`, declared capability exchange, and `context.events`. The event bus accepts versioned `DomainEvent` values. Publication is permitted only from an active command/system callback and is committed with that callback's state and receipt; PostgreSQL-authoritative publication enters the existing Outbox. Local subscribers are post-commit best-effort observers, not authoritative write handlers. Durable consumers use Inbox deduplication and submit follow-up commands through trusted ingress. The context does not expose Scheduler execution, ingress, or commit controls to registration code. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state. Module boundaries are architectural contracts, not a security boundary. The Scheduler remains the only authoritative writer, and PostgreSQL commit fencing and atomic state/receipt/events/outbox commits are unchanged.
 
 Detailed contract: [Region Module Integration](region-module-integration.md).
 
@@ -111,9 +112,10 @@ Detailed contract: [Region Module Integration](region-module-integration.md).
 
 - One module owns authoritative writes for its domain state.
 - Other modules use its public operations or consume its domain events; they do not mutate its tables or in-memory state directly.
-- Commands express requests; events report completed facts.
+- Commands express requests; versioned DomainEvents report completed facts and carry event type, schema version, aggregate ID, and a JSON payload.
 - Cross-module synchronous calls are allowed only through declared capabilities and should remain narrow.
-- Durable cross-module effects use Outbox/Inbox; in-process calls are not a substitute for durable delivery.
+- Local event subscriptions are post-commit observers only; they do not mutate authoritative state.
+- Durable cross-module effects use the existing transactional Outbox/Inbox; delivery is at-least-once and consumers deduplicate by event_id.
 - Shared contracts contain stable data shapes and semantics, not private implementation objects.
 - Infrastructure adapters are selected at composition time; domain modules depend on contracts, not concrete database/broker clients.
 - A module may be absent only when no registered module requires its capabilities.

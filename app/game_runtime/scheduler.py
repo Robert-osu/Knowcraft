@@ -15,10 +15,11 @@ publish prepared in-memory replacements only after COMMIT.
 LEVELS: L1 = authoritative Region execution architecture; L2 = scheduling, command
 admission, tick execution, and commit coordination; L3 = ServerSimulationScheduler.
 STATUS: PARTIAL — bounded fair scheduling, PostgreSQL command/autonomous commits,
-pending-command restoration, durable status projection, and local event dispatch are implemented.
-NEXT: expose status projection through authenticated ingress; wire the domain publisher
-from application lifespan and connect authoritative bot assignment event production;
-complete authenticated remote Coordinator exchange before enabling remote ownership.
+pending-command restoration, durable status projection, local event dispatch, and a
+transaction-bound domain-event publication API are implemented.
+NEXT: expose status projection through authenticated ingress; connect real gameplay
+modules and authoritative bot assignment event production; complete authenticated
+remote Coordinator exchange before enabling remote ownership.
 LIMITS: PostgreSQL authority is opt-in and requires trusted Control Plane capabilities.
 Without it this Scheduler is process-local. Transactions cover declared resources
 and staged events only; captured mutable state and external effects remain outside
@@ -749,6 +750,17 @@ class ServerSimulationScheduler:
         if len(self._events) >= self.event_queue_limit:
             raise OverflowError("simulation event queue is full")
         self._events.append(event)
+
+    def publish_domain_event(self, event_type: str, payload: Mapping[str, Any]) -> None:
+        """Stage a domain event inside the active authoritative callback."""
+        self._assert_scheduler_context()
+        if self._active_command_events is None:
+            raise RuntimeError("domain events may only be published from an active command/system callback")
+        if not isinstance(event_type, str) or not event_type.strip():
+            raise ValueError("event_type is required")
+        if not isinstance(payload, Mapping):
+            raise TypeError("domain event payload must be a mapping")
+        self._active_command_events.append(SimulationEvent(event_type, payload))
 
     def request_mode(self, mode: str) -> None:
         """Request a mode change; suspension closes ingress immediately.

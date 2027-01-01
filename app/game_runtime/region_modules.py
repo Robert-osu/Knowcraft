@@ -7,10 +7,10 @@ resolve a deterministic registration order -> create a fresh Region context ->
 register modules -> Scheduler seals and initializes their systems on first tick.
 LEVELS: L1 = modular Region execution architecture; L2 = domain module composition;
 L3 = RegionModule, RegionModuleContext, and RegionModuleHost.
-STATUS: IMPLEMENTED IN SOURCE — static per-Region registration and capability wiring
-are integrated with ServerMultiRegionRuntime.
-NEXT: migrate one real gameplay responsibility at a time behind this contract, keeping
-its state in Scheduler-owned resources and its cross-module effects on command/event APIs.
+STATUS: IMPLEMENTED IN SOURCE — static per-Region registration, capability wiring, and
+a typed event-bus adapter over Scheduler/Outbox event publication are integrated.
+NEXT: migrate real gameplay responsibilities incrementally and define their concrete
+event payload schemas and durable Inbox consumers.
 LIMITS: modules are trusted in-process Python code, not sandboxed. Registration must be
 configuration-only; systems own runtime initialization/shutdown. Module instances are
 shared across Regions and must not retain Region-specific mutable state.
@@ -21,7 +21,7 @@ from collections.abc import Callable, Iterable
 import inspect
 from typing import Any, Protocol
 
-from .contracts import CommandEnvelope
+from .contracts import CommandEnvelope, DomainEvent
 from .scheduler import (
     EFFECT_POLICY_LOCAL_ONLY,
     ServerSimulationScheduler,
@@ -44,6 +44,27 @@ class RegionModuleRegistrationError(ValueError):
     """Invalid Region module identity, capability graph, or registration."""
 
 
+class RegionEventBus:
+    """Typed module-facing adapter over one Region Scheduler's event mechanisms."""
+    def __init__(self, scheduler: ServerSimulationScheduler) -> None:
+        self._scheduler = scheduler
+
+    def subscribe(self, event_type: str, handler: Callable[[DomainEvent], None]) -> None:
+        if not isinstance(event_type, str) or not event_type.strip():
+            raise ValueError("event_type is required")
+        if not callable(handler):
+            raise TypeError("event handler must be callable")
+        def dispatch(event: Any) -> None:
+            handler(DomainEvent.from_wire_payload(event.topic, event.payload))
+        # Region-lifetime subscription: runtime unsubscribe would race dispatch.
+        self._scheduler.subscribe(event_type, dispatch)
+
+    def publish(self, event: DomainEvent) -> None:
+        if not isinstance(event, DomainEvent):
+            raise TypeError("events.publish() requires a DomainEvent")
+        self._scheduler.publish_domain_event(event.event_type, event.to_wire_payload())
+
+
 class RegionModuleContext:
     """One Region's registration context and declared capability exchange."""
 
@@ -61,6 +82,7 @@ class RegionModuleContext:
         self._active_requires: frozenset[str] = frozenset()
         self._active_provides: frozenset[str] = frozenset()
         self._published: set[str] = set()
+        self.events = RegionEventBus(scheduler)
 
     def _activate(self, module: RegionModule) -> None:
         self._active_module = module.module_id

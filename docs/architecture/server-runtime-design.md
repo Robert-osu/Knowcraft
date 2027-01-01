@@ -101,9 +101,9 @@ A source identifier must represent the actual fairness principal. Do not combine
 
 ### 4.6 Event Dispatcher
 
-Delivers facts produced by completed state transitions to subscribed systems. Events are distinct from commands. Event consumers execute only in a scheduler-controlled phase and may request subsequent work through commands or scheduled system state.
+Delivers versioned `DomainEvent` facts produced by completed state transitions. Each event carries a stable event type, schema version, aggregate ID, and JSON payload. A Region module publishes only from an active command/system callback; the Scheduler stages the event with the callback and PostgreSQL commits it atomically with Region state and the command receipt. The existing Outbox then provides durable cross-process delivery.
 
-Events must have stable identifiers and ordering metadata when they cross persistence or process boundaries. Delivery and deduplication guarantees are Stage 3 concerns.
+Local subscribers run after commit in the Scheduler's controlled dispatch phase and are best-effort observers only. They must not mutate authoritative state or perform external I/O. Durable consumers use Inbox deduplication and request further state transitions through trusted commands. Delivery is at-least-once; consumers deduplicate by event_id.
 
 ### 4.7 System Registry / System Runner
 
@@ -226,10 +226,10 @@ Known gaps from static inspection of the current branch:
 - command results are only a bounded in-memory diagnostic history; no durable receipts/idempotency;
 - no Persistence Coordinator, critical journal, Outbox/Inbox, or checkpoints;
 - the system registry validates dependencies, seals registration, orders systems, and manages initialization/shutdown; the resource registry now validates declared read access and single-owner writes for explicitly registered resources, but legacy objects captured by closures/globals and state not yet migrated remain outside this boundary;
-- command handlers and event subscribers do not yet receive resource capabilities; subscriber exceptions still fail the current tick;
-- domain event publication is restricted to the active scheduler context and the event queue is bounded; event delivery failure isolation and durable retry semantics remain open;
+- command handlers and event subscribers do not receive resource capabilities; local event subscribers are observer-only and must not mutate authoritative state;
+- Region modules now have a versioned DomainEvent API; publication is restricted to active command/system callbacks and is staged with the authoritative transaction;
+- local subscriber exceptions are isolated and logged; durable Outbox delivery is at-least-once with Inbox deduplication, while overload response and graceful drain semantics remain open;
 - runtime activity-mode requests are queued and applied at scheduler tick boundaries;
-- event subscriber failure policy, overload response protocol, and graceful drain semantics are not complete;
 - server runtime is not integrated with the existing game server entry point or legacy gameplay.
 
 These gaps are recorded for later stages; this document does not imply they have been implemented or runtime-verified.

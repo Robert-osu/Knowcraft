@@ -13,9 +13,10 @@ This is a Knowcraft-specific integration contract, not a generic engine/plugin p
 
 - `ServerMultiRegionRuntime` owns the `RegionModuleHost`.
 - `RegionModuleHost` resolves the same configured module graph and invokes its registration once for each hosted Region.
-- `RegionModuleContext` supplies the Region ID, narrow registration operations, and declared module capabilities.
+- `RegionModuleContext` supplies the Region ID, narrow registration operations, declared module capabilities, and a `RegionEventBus` at `context.events`.
 - `SystemRegistry` validates system dependencies and owns system initialization/shutdown order.
 - `ServerSimulationScheduler` owns authoritative execution, command admission, resource staging, event publication, and commit sequencing.
+- `DomainEvent` is the versioned event envelope shared by local observers and durable Outbox consumers.
 - PostgreSQL remains the transactional gameplay store and DB-side fencing boundary. The Control Plane remains the Region ownership authority.
 
 The Region module host is configuration-only. It does not start threads, own workers, execute recurring updates, or replace application-level lifecycle modules.
@@ -51,6 +52,24 @@ class ExampleGameplayModule:
 
 The example illustrates the registration shape only; it is not an implemented gameplay module. In PostgreSQL-authoritative mode, durable system and command callbacks must declare `effect_policy="outbox_only"`; the Scheduler rejects incompatible registrations. Production modules must declare all dependencies, resource ownership, command handlers, and execution policies required by their domain contract.
 
+### Domain event contract
+
+Modules communicate completed facts with `DomainEvent(event_type, aggregate_id, payload, schema_version=1)`. The payload is a JSON-compatible mapping and is frozen when the event is created. The wire payload stored by the existing Outbox is:
+
+```python
+{
+    "schema_version": 1,
+    "aggregate_id": "resource-node-42",
+    "data": {"actor_id": "bot-7", "quantity": 3},
+}
+```
+
+A module subscribes during registration with `context.events.subscribe(event_type, handler)` and captures the Region event bus for use by its registered callbacks. It publishes with `context.events.publish(event)`. Publication is allowed only inside an active command handler or system update; the event is staged with that callback and committed atomically with its state and command receipt. In PostgreSQL-authoritative mode it therefore enters the existing transactional Outbox. It cannot be published from module registration, an event subscriber, or arbitrary code outside the active callback.
+
+Local subscriptions are post-commit, best-effort observers on the Region Scheduler thread. They are suitable for notifications and derived, non-authoritative reactions; they are not a second write path and must not mutate authoritative resources, perform external I/O, or assume durable delivery. For an authoritative reaction, a consumer uses the durable Outbox/Inbox path and submits a command through trusted ingress. Consumers must deduplicate durable deliveries by `event_id`; delivery is at-least-once, not exactly-once execution.
+
+Each event type is a stable namespaced identifier (for example `gameplay.resources.collected`). The owning module defines the payload schema and increments `schema_version` for incompatible changes. Subscribers must explicitly handle supported versions. `aggregate_id` identifies the domain aggregate for correlation; the commit layer assigns durable event identity and transaction ordering metadata.
+
 The host validates:
 - non-empty unique module IDs and versions;
 - tuple-valued, non-empty, non-duplicated capability declarations;
@@ -68,7 +87,7 @@ The application composition root calls `build_region_modules()` to create the mo
 
 All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
 
-The context exposes only the Region registration operations (`register_system`, `register_resource`, and `register_command_handler`) plus declared capability exchange. It does not expose Scheduler execution, ingress, or commit controls to module registration code. `SimulationContext`, `EFFECT_POLICY_LOCAL_ONLY`, and `EFFECT_POLICY_OUTBOX_ONLY` are exported by `app.game_runtime` for module callback contracts. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state.
+The context exposes only the Region registration operations (`register_system`, `register_resource`, and `register_command_handler`), declared capability exchange, and the narrow `context.events` interface. It does not expose Scheduler execution, ingress, or commit controls to module registration code. `SimulationContext`, `EFFECT_POLICY_LOCAL_ONLY`, and `EFFECT_POLICY_OUTBOX_ONLY` are exported by `app.game_runtime` for module callback contracts. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state.
 
 ## 5. Migration sequence for gameplay domains
 
@@ -76,8 +95,8 @@ Migrate one responsibility at a time:
 1. Define the domain's owned durable state and public command/event contracts.
 2. Identify the owning system and its Scheduler resources.
 3. Register the system, resources, and command handlers through the module context.
-4. Replace direct cross-domain mutation with declared capability queries, commands, or durable events.
-5. Keep durable cross-module effects on PostgreSQL transaction + Outbox/Inbox paths.
+4. Replace direct cross-domain mutation with declared capability queries, commands, or versioned durable events.
+5. Keep durable cross-module effects on the PostgreSQL transaction + Outbox/Inbox path; local subscriptions are observers only.
 6. Remove the old update/write path only after the new path is authoritative; never run two writers for the same responsibility.
 
 Initial candidates include resources/mining, bot task execution, buildings, and Headquarters coordination. Their implementation is not part of this integration slice.

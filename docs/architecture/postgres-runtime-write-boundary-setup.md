@@ -21,8 +21,9 @@ unset KNOWCRAFT_GAMEPLAY_PREFLIGHT_DATABASE_URL
 ```
 
 The preflight reports OS/package-manager details, PostgreSQL client/server
-versions, pgsodium package and extension availability, required roles, trusted
-schema privileges, and current Alembic revision. It is strictly read-only:
+versions, pgsodium package availability, both `pgcrypto` and `pgsodium`
+extension/function availability and migration-principal EXECUTE privileges,
+required roles, trusted schema privileges, and current Alembic revision. It is strictly read-only:
 it does not install packages, create roles/extensions, alter grants, or run
 migrations. Review its output before proceeding with the DBA steps below.
 

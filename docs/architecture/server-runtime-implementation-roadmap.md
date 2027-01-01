@@ -22,10 +22,12 @@ Implemented in source:
 This is the first integration slice, not a completed decomposition of the application or gameplay domains. API routers, World Creation, real gameplay domains, assistant/semantic services, and client systems have not yet migrated. The Region host is a connection point; it does not itself implement mining, bots, buildings, world generation, or other game rules. World Creation is explicitly separate from RegionModuleHost and must not be registered through build_region_modules().
 
 Next:
-1. Run `tests/test_module_system.py` when verification is authorized; the contract cases are now present but unexecuted.
-2. Migrate the next subsystem only after identifying its owned state, public operations, and complete lifecycle.
-3. Add optional-module policy and configuration validation when a real module needs it; do not add speculative plugin machinery.
-4. Keep durable cross-module effects on the existing Outbox/Inbox path and preserve PostgreSQL fencing/authority boundaries.
+1. Implement the World Creation typed data contracts and deterministic pipeline core from [World Creation Architecture](world-creation-architecture.md), before porting legacy generation algorithms.
+2. Design the initial Region bootstrap transaction and ownership/fencing handshake against the current PostgreSQL commit adapter and Control Plane before implementing persistence.
+3. After the World Creation contract is implemented, integrate one real legacy generation stage and verify deterministic output when verification is authorized.
+4. Migrate gameplay responsibilities only after identifying their owned state, public operations, and complete lifecycle; do not conflate generation stages with Region gameplay modules.
+5. Run `tests/test_module_system.py` only when verification is authorized; the contract cases are present but unexecuted.
+6. Keep durable cross-module effects on the existing Outbox/Inbox path and preserve PostgreSQL fencing/authority boundaries.
 
 
 ## 1. How to read the levels

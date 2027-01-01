@@ -187,3 +187,7 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 **PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, local World validation, and the independent Region resource/object layer artifact contract are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
 Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, PostgreSQL World persistence and publication, durable generation-job recovery, and runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
+
+### Layer identity normalization
+
+`RegionLayerArtifact.create` trims layer ID, version, element ID and type ID before seed derivation and duplicate-ID detection. Whitespace-equivalent element IDs are rejected as duplicates. This is a source-level correction; runtime verification has not been performed.

@@ -7,6 +7,7 @@ NEXT: add separately versioned biome/resource stages and explicit profile parame
 LIMITS: signed 32-bit world coordinates; no global RNG or runtime APIs.
 """
 from __future__ import annotations
+import hashlib
 import json
 from typing import Any
 from .contracts import GenerationRequest, RegionArtifact
@@ -93,7 +94,13 @@ def generate_terrain_region(request: GenerationRequest, *, halo_tiles: int=HALO_
             "terrain generator v1 does not accept Region-local parameters; "
             "the shared terrain field is derived only from WorldDefinition.world_seed"
         )
-    seed_value=request.world_seed
+    seed_value=int.from_bytes(
+        hashlib.sha256(
+            f"{GENERATOR_ID}@{GENERATOR_VERSION}:{request.world_seed}".encode("ascii")
+        ).digest()[:4],
+        "big",
+        signed=False,
+    )
     seed=_i32(seed_value)
     ox=request.region.coordinate.x*request.region_width_tiles
     oy=request.region.coordinate.y*request.region_height_tiles

@@ -39,9 +39,10 @@ of silently installing from an unverified repository.
    Railway SSL image with the **same PostgreSQL major version** as the intended
    test database.
 5. Attach a **new empty Railway Volume**. For PostgreSQL 18+, mount it at
-   **/var/lib/postgresql**. For PostgreSQL 17 and older, use
-   **/var/lib/postgresql/data**. The volume path must match the selected base
-   image's Railway template.
+   **/var/lib/postgresql/data**. This is the expected mount path for the
+   selected Railway SSL-enabled PostgreSQL image (including the PostgreSQL 18
+   candidate used here). Do not infer the mount path from the PostgreSQL major
+   version alone; follow the selected image's entrypoint contract.
 6. Configure the test database's **POSTGRES_DB**, **POSTGRES_USER**, and
    **POSTGRES_PASSWORD** using Railway service variables. Do not copy production
    credentials into this test service.

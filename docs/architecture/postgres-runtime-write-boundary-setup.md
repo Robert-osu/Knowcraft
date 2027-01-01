@@ -281,30 +281,28 @@ authoritative bot/Headquarters workflow remains a separate integration task.
 ## Railway candidate PostgreSQL image
 
 The isolated Railway image candidate lives in
-\`deploy/railway-postgres-gate-a/\`. It layers the Railway SSL-enabled PostgreSQL
-image with the matching \`postgresql-contrib-PG_MAJOR\` and
-\`postgresql-PG_MAJOR-pgsodium\` Debian packages from the signed PIGSTY
-repository. The build derives the PostgreSQL major version from \`pg_config\`,
-holds the existing server/client packages during APT dependency resolution,
-and fails unless both extension control files and the pgsodium shared library
-with its libsodium dependency are present.
+**deploy/railway-postgres-gate-a/**. It layers the Railway SSL-enabled PostgreSQL
+image with the PostgreSQL contrib package and the matching pgsodium Debian
+package from the signed PIGSTY repository. The build derives the PostgreSQL major
+version from pg_config, holds the existing server/client packages during APT
+dependency resolution, and fails unless both extension control files and the
+pgsodium shared library with its libsodium dependency are present.
 
 Build and validate it only as a separate Railway test service with a new empty
 Volume. The default base image is PostgreSQL 18; do not use it against an
 existing data directory unless that directory is confirmed to be PostgreSQL 18
 and its Railway volume mount path matches the image. PostgreSQL 18+ uses
-\`/var/lib/postgresql\`; PostgreSQL 17 and older use
-\`/var/lib/postgresql/data\`. Changing the image major version is not a database
+/var/lib/postgresql; PostgreSQL 17 and older use
+/var/lib/postgresql/data. Changing the image major version is not a database
 upgrade.
 
-The included init SQL creates only \`pgcrypto\` and \`pgsodium\` during first
+The included init SQL creates only pgcrypto and pgsodium during first
 initialization of an empty data directory. It does not run Alembic migrations,
 create Knowcraft roles, alter grants, or provision Coordinator public keys.
 For an already initialized database, extension creation is a separate DBA
 operation and must not be inferred from a successful image build.
 
-See
-\`deploy/railway-postgres-gate-a/README.md\` for Railway service configuration,
+See **deploy/railway-postgres-gate-a/README.md** for Railway service configuration,
 the read-only SQL smoke check, and the explicit boundary between image
 validation and Gate A approval. A passing image build proves package/library
 availability only; it does not prove the database role boundary or Gate A.

@@ -1,9 +1,9 @@
 """Knowcraft World Creation subsystem.
 ROLE: define, generate, and validate independent Region artifacts before publication.
 FLOW: definition/layout/profile -> deterministic Region-local generation -> World validation.
-LEVELS: L1 World; L2 modular generation; L3 contracts, seed, terrain, DAG, validator.
-STATUS: PARTIAL — domain foundation, Region-local terrain generation, and world validation exist.
-NEXT: independent generation layers, PostgreSQL persistence/publication, runtime handoff.
+LEVELS: L1 World; L2 modular generation; L3 contracts, seed, terrain, layers, DAG, validator.
+STATUS: PARTIAL — domain foundation, Region-local terrain generation, layer artifact contracts, and world validation exist.
+NEXT: concrete resource/object generators, layer manifest integration, PostgreSQL persistence/publication, runtime handoff.
 LIMITS: no cross-Region generation dependency, DB, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (

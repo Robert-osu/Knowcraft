@@ -88,6 +88,9 @@ class RegionLayerArtifact:
         if not isinstance(layer_version, str) or not layer_version.strip():
             raise RegionLayerError("layer_version is required")
 
+        layer_id = layer_id.strip()
+        layer_version = layer_version.strip()
+
         origin_x = request.region.coordinate.x * request.region_width_tiles
         origin_y = request.region.coordinate.y * request.region_height_tiles
         max_x = origin_x + request.region_width_tiles
@@ -104,11 +107,13 @@ class RegionLayerArtifact:
             width, height = element.get("footprint_width"), element.get("footprint_height")
             if not isinstance(element_id, str) or not element_id.strip():
                 raise RegionLayerError("element_id must be a non-empty string")
+            element_id = element_id.strip()
             if element_id in seen_ids:
                 raise RegionLayerError(f"duplicate element_id: {element_id}")
             seen_ids.add(element_id)
             if not isinstance(type_id, str) or not type_id.strip():
                 raise RegionLayerError(f"element {element_id!r} has no type_id")
+            type_id = type_id.strip()
             for name, value in (("world_x", x), ("world_y", y),
                                 ("footprint_width", width), ("footprint_height", height)):
                 if isinstance(value, bool) or not isinstance(value, int):

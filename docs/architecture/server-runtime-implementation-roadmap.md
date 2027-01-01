@@ -9,7 +9,7 @@ This document is the navigation index between architecture decisions, subsystem 
 
 ## 0. Application composition and module system
 
-The application and Region composition contracts are defined in [Module System Architecture](module-system-architecture.md) and [Region Module Integration](region-module-integration.md).
+The application and Region composition contracts are defined in [Module System Architecture](module-system-architecture.md) and [Region Module Integration](region-module-integration.md). The separate [World Creation Architecture](world-creation-architecture.md) defines how persistent World/Region initial state is configured, generated, validated, and bootstrapped.
 
 Implemented in source:
 - `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, enforcement of declared capabilities, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
@@ -19,7 +19,7 @@ Implemented in source:
 - `ServerMultiRegionRuntime` invokes the Region module host for every restored or newly registered Region before its Scheduler can start.
 - `app/main.py` injects the fresh module set from `build_region_modules()`; the factory is the single composition point for future gameplay module registration and currently returns an empty tuple.
 
-This is the first integration slice, not a completed decomposition of the application or gameplay domains. API routers, world creation, real gameplay domains, assistant/semantic services, and client systems have not yet migrated. The Region host is a connection point; it does not itself implement mining, bots, buildings, or other game rules.
+This is the first integration slice, not a completed decomposition of the application or gameplay domains. API routers, World Creation, real gameplay domains, assistant/semantic services, and client systems have not yet migrated. The Region host is a connection point; it does not itself implement mining, bots, buildings, world generation, or other game rules. World Creation is explicitly separate from RegionModuleHost and must not be registered through build_region_modules().
 
 Next:
 1. Run `tests/test_module_system.py` when verification is authorized; the contract cases are now present but unexecuted.
@@ -74,6 +74,7 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 
 | Subsystem | Owns | Must not own | Main source modules |
 | Application composition and module lifecycle | Module registration, capability graph, application startup/shutdown | Domain rules, gameplay authority, persistence policy | `module_system.py`, `application_modules.py`, `main.py` |
+| World Creation | World manifest, Region layout/profiles, deterministic generation pipeline, boundary consistency, artifact validation, bootstrap orchestration | Live Region simulation, gameplay module registration, Owner/Coordinator authority, unfenced persistence | Future `world_creation.py`, `world_generation_pipeline.py`, `region_generation_profiles.py`, `world_generation_validation.py`; contract: `world-creation-architecture.md` |
 |---|---|---|---|
 | Runtime hosting and Region lifecycle | Region start/stop, readiness, drain, thread supervision | Domain rules or client visibility | `region_runtime.py`, `region_lifecycle.py`, `runtime.py`, `activity.py` |
 | Command ingress and protocol | Trusted sender identity, message validation, command envelope | Authoritative world mutation | `contracts.py`, future Network Gateway, `region_runtime.py` |
@@ -93,6 +94,7 @@ Subsystem contracts are implemented across modules; a module can participate in 
 | `module_system.py` | Application architecture → composition/lifecycle | Capability registry, dependency resolver, startup rollback, reverse shutdown | Add contract tests; extend only for concrete lifecycle requirements |
 | `application_modules.py` | Application architecture → module adapters | Wraps dialogue worker and optional gameplay runtime | Migrate additional application subsystems incrementally |
 | `region_modules.py` | Region execution → gameplay module composition | Resolves capabilities and registers each gameplay module into every hosted Region | Migrate one real domain responsibility at a time; keep module objects stateless across Regions |
+| Future World Creation modules | World architecture → World Creation | Planned application-level pipeline for World Definition, Region layout/profile resolution, deterministic generation, validation, and bootstrap orchestration | Implement only after typed contracts and the persistence/ownership bootstrap handshake are reviewed; never install these as Region gameplay modules |
 | `main.py` | Application architecture → composition root | Registers module adapters and exposes compatibility app state | Keep composition-only; move new subsystem lifecycle into module adapters |
 |---|---|---|---|
 | `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Canonical local multi-Region host; owns Region schedulers, readiness, local epoch-gated ingress, and invokes RegionModuleHost before startup | Stage 4: integrate lifecycle supervision and recovery |

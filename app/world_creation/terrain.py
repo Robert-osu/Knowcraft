@@ -86,6 +86,11 @@ def _tile(x: int,y: int,seed: int) -> dict[str,Any]:
 def generate_terrain_region(request: GenerationRequest, *, halo_tiles: int=HALO_TILES) -> RegionArtifact:
     """Generate interior tiles and a one-tile coordinate overlap for seam validation."""
     if not isinstance(request,GenerationRequest): raise TypeError("request must be a GenerationRequest")
+    if (request.profile.generator_id != GENERATOR_ID
+            or request.profile.generator_version != GENERATOR_VERSION):
+        raise TerrainGenerationError(
+            f"terrain generator requires profile generator {GENERATOR_ID}@{GENERATOR_VERSION}"
+        )
     if isinstance(halo_tiles,bool) or not isinstance(halo_tiles,int) or halo_tiles<1:
         raise ValueError("halo_tiles must be a positive integer")
     params=json.loads(request.profile.parameters_json)

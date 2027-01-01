@@ -1,0 +1,301 @@
+"""Deterministic, side-effect-free validation of a complete generated World.
+ROLE: gate World Creation artifacts before persistence/publication.
+FLOW: definition + layout + profiles + artifacts -> identity/provenance/integrity checks
+      -> cardinal boundary checks -> canonical immutable validation report.
+LEVELS: L1 World Creation; L2 world validation; L3 coverage, provenance, digest, seams.
+STATUS: IMPLEMENTED IN SOURCE — validates the currently supported terrain artifact schema.
+NEXT: extend schema-specific validators as additional generation modules are introduced.
+LIMITS: no persistence, publication, regeneration, mutation, runtime, or wall-clock data.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import hashlib
+import json
+from typing import Mapping, Sequence
+
+from .boundaries import BoundaryReconciliationError, reconcile_region_boundary
+from .contracts import (
+    GenerationRequest,
+    RegionArtifact,
+    RegionGenerationProfile,
+    RegionLayout,
+    WorldDefinition,
+    canonical_json,
+)
+from .terrain import ARTIFACT_SCHEMA_VERSION, GENERATOR_ID, GENERATOR_VERSION
+
+
+@dataclass(frozen=True, slots=True, order=True)
+class ValidationFinding:
+    """Stable machine-readable validation issue; message text is diagnostic only."""
+
+    code: str
+    severity: str
+    message: str
+    region_id: str = ""
+
+    def __post_init__(self) -> None:
+        if self.severity not in ("error", "warning"):
+            raise ValueError("severity must be 'error' or 'warning'")
+        if not self.code or not self.message:
+            raise ValueError("finding code and message must be non-empty")
+
+
+@dataclass(frozen=True, slots=True)
+class WorldValidationReport:
+    """Immutable deterministic result suitable for persistence and manifest binding."""
+
+    world_id: str
+    layout_id: str
+    layout_version: str
+    expected_region_count: int
+    accepted_artifact_digests: tuple[tuple[str, str], ...]
+    boundary_digests: tuple[tuple[str, str, str], ...]
+    findings: tuple[ValidationFinding, ...]
+    report_digest: str
+
+    @property
+    def is_valid(self) -> bool:
+        return not any(item.severity == "error" for item in self.findings)
+
+    @property
+    def status(self) -> str:
+        return "valid" if self.is_valid else "invalid"
+
+
+def _report(
+    definition: WorldDefinition,
+    layout: RegionLayout,
+    accepted: list[tuple[str, str]],
+    boundaries: list[tuple[str, str, str]],
+    findings: list[ValidationFinding],
+) -> WorldValidationReport:
+    ordered_findings = tuple(sorted(
+        findings,
+        key=lambda item: (item.severity, item.code, item.region_id, item.message),
+    ))
+    accepted_tuple = tuple(sorted(accepted))
+    boundary_tuple = tuple(sorted(boundaries))
+    body = {
+        "world_id": definition.world_id,
+        "layout_id": layout.layout_id,
+        "layout_version": layout.version,
+        "expected_region_count": len(layout.regions),
+        "accepted_artifact_digests": accepted_tuple,
+        "boundary_digests": boundary_tuple,
+        "findings": [
+            {
+                "code": item.code,
+                "severity": item.severity,
+                "message": item.message,
+                "region_id": item.region_id,
+            }
+            for item in ordered_findings
+        ],
+    }
+    digest = hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
+    return WorldValidationReport(
+        world_id=definition.world_id,
+        layout_id=layout.layout_id,
+        layout_version=layout.version,
+        expected_region_count=len(layout.regions),
+        accepted_artifact_digests=accepted_tuple,
+        boundary_digests=boundary_tuple,
+        findings=ordered_findings,
+        report_digest=digest,
+    )
+
+
+def validate_world(
+    definition: WorldDefinition,
+    layout: RegionLayout,
+    artifacts: Sequence[RegionArtifact],
+    *,
+    default_profile: RegionGenerationProfile,
+    region_profiles: Mapping[str, RegionGenerationProfile] | None = None,
+) -> WorldValidationReport:
+    """Validate an exact artifact set against immutable world inputs.
+
+    region_profiles is keyed by Region ID and overrides default_profile. The selected
+    profile is used to reconstruct each GenerationRequest fingerprint; validation
+    therefore checks the complete immutable generation-input tuple, not just labels.
+    """
+    if not isinstance(definition, WorldDefinition):
+        raise TypeError("definition must be a WorldDefinition")
+    if not isinstance(layout, RegionLayout):
+        raise TypeError("layout must be a RegionLayout")
+    if not isinstance(default_profile, RegionGenerationProfile):
+        raise TypeError("default_profile must be a RegionGenerationProfile")
+    if not isinstance(artifacts, Sequence) or isinstance(artifacts, (str, bytes)):
+        raise TypeError("artifacts must be a sequence of RegionArtifact values")
+    if region_profiles is None:
+        region_profiles = {}
+    if not isinstance(region_profiles, Mapping):
+        raise TypeError("region_profiles must be a mapping keyed by Region ID")
+
+    findings: list[ValidationFinding] = []
+    accepted: list[tuple[str, str]] = []
+    boundary_records: list[tuple[str, str, str]] = []
+
+    if (layout.layout_id, layout.version) != (definition.layout_id, definition.layout_version):
+        findings.append(ValidationFinding(
+            "layout.definition_mismatch", "error",
+            "RegionLayout identity/version does not match WorldDefinition.",
+        ))
+    if (default_profile.profile_id, default_profile.version) != (
+        definition.default_profile_id, definition.default_profile_version
+    ):
+        findings.append(ValidationFinding(
+            "profile.default_mismatch", "error",
+            "Default generation profile identity/version does not match WorldDefinition.",
+        ))
+
+    by_id: dict[str, RegionArtifact] = {}
+    for artifact in artifacts:
+        if not isinstance(artifact, RegionArtifact):
+            findings.append(ValidationFinding(
+                "artifact.invalid_type", "error",
+                "Artifact collection contains a value that is not a RegionArtifact.",
+            ))
+            continue
+        if artifact.region_id in by_id:
+            findings.append(ValidationFinding(
+                "artifact.duplicate_region", "error",
+                "More than one artifact was supplied for the same Region ID.",
+                artifact.region_id,
+            ))
+            continue
+        by_id[artifact.region_id] = artifact
+
+    expected_by_id = {item.region_id: item for item in layout.regions}
+    for unexpected_id in sorted(set(by_id) - set(expected_by_id)):
+        findings.append(ValidationFinding(
+            "artifact.unexpected_region", "error",
+            "Artifact Region ID is not present in the planned layout.",
+            unexpected_id,
+        ))
+    for missing_id in sorted(set(expected_by_id) - set(by_id)):
+        findings.append(ValidationFinding(
+            "artifact.missing_region", "error",
+            "Planned Region has no generated artifact.",
+            missing_id,
+        ))
+
+    valid_for_boundary: dict[str, RegionArtifact] = {}
+    for region_id in sorted(set(expected_by_id).intersection(by_id)):
+        placement = expected_by_id[region_id]
+        artifact = by_id[region_id]
+        region_findings_before = len(findings)
+
+        if artifact.world_id != definition.world_id:
+            findings.append(ValidationFinding(
+                "artifact.world_mismatch", "error",
+                "Artifact belongs to a different World.",
+                region_id,
+            ))
+        if artifact.coordinate != placement.coordinate:
+            findings.append(ValidationFinding(
+                "artifact.coordinate_mismatch", "error",
+                "Artifact coordinate differs from the planned Region coordinate.",
+                region_id,
+            ))
+        if not artifact.verify_digest():
+            findings.append(ValidationFinding(
+                "artifact.digest_mismatch", "error",
+                "Artifact content digest does not match its canonical payload.",
+                region_id,
+            ))
+        if artifact.schema_version != ARTIFACT_SCHEMA_VERSION:
+            findings.append(ValidationFinding(
+                "artifact.unsupported_schema", "error",
+                f"Expected schema {ARTIFACT_SCHEMA_VERSION}; received {artifact.schema_version}.",
+                region_id,
+            ))
+
+        profile = region_profiles.get(region_id, default_profile)
+        if not isinstance(profile, RegionGenerationProfile):
+            findings.append(ValidationFinding(
+                "profile.invalid_region_profile", "error",
+                "Region profile override is not a RegionGenerationProfile.",
+                region_id,
+            ))
+            continue
+
+        try:
+            request = GenerationRequest(
+                world_id=definition.world_id,
+                world_seed=definition.world_seed,
+                definition_version=definition.version,
+                layout_version=layout.version,
+                region=placement,
+                region_width_tiles=layout.region_width_tiles,
+                region_height_tiles=layout.region_height_tiles,
+                profile=profile,
+                pipeline_version=definition.pipeline_version,
+                content_catalog_version=definition.content_catalog_version,
+            )
+            if artifact.generation_fingerprint != request.fingerprint:
+                findings.append(ValidationFinding(
+                    "artifact.input_fingerprint_mismatch", "error",
+                    "Artifact fingerprint does not match the immutable World/Region/profile inputs.",
+                    region_id,
+                ))
+        except (TypeError, ValueError) as exc:
+            findings.append(ValidationFinding(
+                "artifact.expected_inputs_invalid", "error",
+                f"Could not reconstruct expected generation inputs: {exc}",
+                region_id,
+            ))
+
+        try:
+            payload = json.loads(artifact.payload_json)
+            expected_provenance = {
+                "generator_id": GENERATOR_ID,
+                "generator_version": GENERATOR_VERSION,
+                "region_width_tiles": layout.region_width_tiles,
+                "region_height_tiles": layout.region_height_tiles,
+            }
+            for key, expected_value in expected_provenance.items():
+                if payload.get(key) != expected_value:
+                    findings.append(ValidationFinding(
+                        "artifact.provenance_mismatch", "error",
+                        f"Artifact provenance field {key!r} does not match the expected value.",
+                        region_id,
+                    ))
+        except (TypeError, json.JSONDecodeError, AttributeError):
+            findings.append(ValidationFinding(
+                "artifact.payload_invalid", "error",
+                "Artifact payload is not a valid object.",
+                region_id,
+            ))
+
+        if len(findings) == region_findings_before:
+            accepted.append((region_id, artifact.content_digest))
+            valid_for_boundary[region_id] = artifact
+
+    # Validate every cardinal adjacency declared by the layout exactly once.
+    for placement in layout.regions:
+        first_id = placement.region_id
+        for second_id in layout.neighbors(first_id):
+            if first_id >= second_id:
+                continue
+            first = valid_for_boundary.get(first_id)
+            second = valid_for_boundary.get(second_id)
+            if first is None or second is None:
+                continue
+            try:
+                proof = reconcile_region_boundary(first, second)
+                boundary_records.append((
+                    proof.first_region_id,
+                    proof.second_region_id,
+                    proof.shared_digest,
+                ))
+            except (BoundaryReconciliationError, TypeError, ValueError) as exc:
+                findings.append(ValidationFinding(
+                    "boundary.reconciliation_failed", "error",
+                    f"Adjacent Region boundary validation failed: {exc}",
+                    first_id,
+                ))
+
+    return _report(definition, layout, accepted, boundary_records, findings)

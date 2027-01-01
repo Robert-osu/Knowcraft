@@ -13,7 +13,7 @@ This is a Knowcraft-specific integration contract, not a generic engine/plugin p
 
 - `ServerMultiRegionRuntime` owns the `RegionModuleHost`.
 - `RegionModuleHost` resolves the same configured module graph and invokes its registration once for each hosted Region.
-- `RegionModuleContext` supplies the Region ID, that Region's Scheduler, and declared module capabilities.
+- `RegionModuleContext` supplies the Region ID, narrow registration operations, and declared module capabilities.
 - `SystemRegistry` validates system dependencies and owns system initialization/shutdown order.
 - `ServerSimulationScheduler` owns authoritative execution, command admission, resource staging, event publication, and commit sequencing.
 - PostgreSQL remains the transactional gameplay store and DB-side fencing boundary. The Control Plane remains the Region ownership authority.
@@ -30,6 +30,9 @@ class ExampleGameplayModule:
     version = "1.0"
     requires = ()
     provides = ("gameplay.example.service",)
+
+    def update(self, tick_context):
+        ...
 
     def register(self, context):
         context.register_resource(
@@ -57,7 +60,7 @@ The host validates:
 - deterministic provider-before-consumer registration order;
 - publication of every declared capability by its provider.
 
-A module can call `context.require(capability)` only for a capability in its own `requires` tuple. It can publish only capabilities in its own `provides` tuple.
+A module can call `context.require(capability)` only for a capability in its own `requires` tuple. It can publish only capabilities in its own `provides` tuple. Use the module ID as a prefix for system IDs, resource IDs, and command types so registrations remain globally unique within a Region; the existing registries enforce uniqueness but do not rewrite names.
 
 ## 4. Per-Region behavior
 

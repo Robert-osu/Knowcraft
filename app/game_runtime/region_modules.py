@@ -276,7 +276,11 @@ class RegionModuleHost:
             ordered_ids.append(module_id)
             for dependent in sorted(dependents[module_id]):
                 dependencies[dependent].discard(module_id)
-                if not dependencies[dependent] and dependent not in ordered_ids and dependent not in ready:
+                if (
+                    not dependencies[dependent]
+                    and dependent not in ordered_ids
+                    and dependent not in ready
+                ):
                     ready.append(dependent)
             ready.sort()
 

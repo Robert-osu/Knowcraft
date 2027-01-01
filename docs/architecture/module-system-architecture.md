@@ -99,7 +99,7 @@ Not yet migrated:
 
 A Region module implements `RegionModule` and declares a stable `module_id`, `version`, tuple-valued `requires` and `provides`, and synchronous `register(context)`. The host validates unique providers, missing requirements, self-dependencies, and cycles before registering modules. The resolved order is deterministic.
 
-Each Region receives a fresh `RegionModuleContext` containing its Region ID, Scheduler, and only the capabilities published by earlier declared providers. A module may call `require()` only for a capability in its own `requires` declaration and may publish only capabilities in its own `provides` declaration. Every declared capability must be published during registration.
+Each Region receives a fresh `RegionModuleContext` containing its Region ID, the narrow registration operations, and only the capabilities published by earlier declared providers. A module may call `require()` only for a capability in its own `requires` declaration and may publish only capabilities in its own `provides` declaration. Every declared capability must be published during registration. Use the module ID as a prefix for system IDs, resource IDs, and command types to keep registrations unique within each Region.
 
 The host invokes the same module configuration objects once per Region. Module objects must therefore be stateless across Regions: Region-specific mutable state belongs in resources or closures created during that Region's registration. Registration is configuration-only; it must not start threads, timers, network clients, or other independently managed work. Use system `initialize`/`shutdown` callbacks for resources whose lifetime belongs to a registered system.
 

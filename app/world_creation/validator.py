@@ -15,6 +15,8 @@ import json
 from typing import Mapping, Sequence
 
 from .boundaries import BoundaryReconciliationError, reconcile_region_boundary
+from .boundary_inputs import BoundaryInputs
+from .shared_edges import SharedEdgePlan
 from .contracts import (
     GenerationRequest,
     RegionArtifact,
@@ -203,6 +205,7 @@ def validate_world(
     *,
     default_profile: RegionGenerationProfile,
     region_profiles: Mapping[str, RegionGenerationProfile] | None = None,
+    edge_plans: tuple[SharedEdgePlan, ...] | None = None,
 ) -> WorldValidationReport:
     """Validate an exact artifact set against immutable world inputs.
 
@@ -222,6 +225,11 @@ def validate_world(
         region_profiles = {}
     if not isinstance(region_profiles, Mapping):
         raise TypeError("region_profiles must be a mapping keyed by Region ID")
+
+    if edge_plans is not None and (
+        not isinstance(edge_plans, tuple) or any(not isinstance(p, SharedEdgePlan) for p in edge_plans)
+    ):
+        raise TypeError("edge_plans must be a tuple of SharedEdgePlan values")
 
     findings: list[ValidationFinding] = []
     accepted: list[tuple[str, str]] = []
@@ -278,6 +286,33 @@ def validate_world(
             missing_id,
         ))
 
+    # None selects legacy terrain-only validation; a tuple requires one plan
+    # for every cardinal adjacency, including edges with no crossings.
+    plans_by_region: dict[str, list[SharedEdgePlan]] = {rid: [] for rid in expected_by_id}
+    if edge_plans is not None:
+        expected_edges = {
+            frozenset((rid, neighbor))
+            for rid in expected_by_id for neighbor in layout.neighbors(rid)
+        }
+        seen_edges: set[frozenset[str]] = set()
+        for plan in edge_plans:
+            pair = frozenset((plan.first_region_id, plan.second_region_id))
+            if pair not in expected_edges or pair in seen_edges:
+                findings.append(ValidationFinding(
+                    "boundary.unexpected_or_duplicate_plan", "error",
+                    "Edge plan is not a unique cardinal layout adjacency.",
+                    plan.first_region_id,
+                ))
+                continue
+            seen_edges.add(pair)
+            for rid in pair:
+                plans_by_region[rid].append(plan)
+        for pair in sorted(expected_edges - seen_edges, key=lambda p: sorted(p)):
+            findings.append(ValidationFinding(
+                "boundary.missing_plan", "error",
+                "Cardinal layout adjacency has no shared edge plan.", min(pair),
+            ))
+
     valid_for_boundary: dict[str, RegionArtifact] = {}
     for region_id in sorted(set(expected_by_id).intersection(by_id)):
         placement = expected_by_id[region_id]
@@ -318,6 +353,7 @@ def validate_world(
             ))
             continue
 
+        request = None
         try:
             request = GenerationRequest(
                 world_id=definition.world_id,
@@ -346,6 +382,24 @@ def validate_world(
 
         try:
             payload = json.loads(artifact.payload_json)
+            if edge_plans is None:
+                if isinstance(payload, dict) and "boundary_inputs" in payload:
+                    findings.append(ValidationFinding(
+                        "boundary.inputs_missing", "error",
+                        "Artifact declares boundary inputs but no plans were supplied.", region_id,
+                    ))
+            else:
+                try:
+                    inputs = BoundaryInputs(request, tuple(plans_by_region[region_id]))
+                    if not isinstance(payload, dict) or payload.get("boundary_inputs") != inputs.descriptor():
+                        findings.append(ValidationFinding(
+                            "boundary.inputs_mismatch", "error",
+                            "Artifact boundary descriptor does not match the supplied plans.", region_id,
+                        ))
+                except (TypeError, ValueError) as exc:
+                    findings.append(ValidationFinding(
+                        "boundary.inputs_invalid", "error", str(exc), region_id,
+                    ))
             payload_error = _terrain_payload_error(
                 payload,
                 coordinate=placement.coordinate,

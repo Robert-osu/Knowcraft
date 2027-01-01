@@ -294,9 +294,10 @@ or static linkage can make that assumption invalid.
 Build and validate it only as a separate Railway test service with a new empty
 Volume. The default base image is PostgreSQL 18; do not use it against an
 existing data directory unless that directory is confirmed to be PostgreSQL 18
-and its Railway volume mount path matches the image. PostgreSQL 18+ uses
-/var/lib/postgresql; PostgreSQL 17 and older use
-/var/lib/postgresql/data. Changing the image major version is not a database
+and its Railway volume mount path matches the image. The selected Railway
+SSL-enabled image expects its volume at /var/lib/postgresql/data; follow the
+actual image entrypoint contract rather than assuming the mount path from the
+PostgreSQL major version. Changing the image major version is not a database
 upgrade.
 
 The included init SQL creates only pgcrypto and pgsodium during first

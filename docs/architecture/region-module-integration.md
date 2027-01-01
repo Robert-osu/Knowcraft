@@ -64,7 +64,21 @@ Modules communicate completed facts with `DomainEvent(event_type, aggregate_id, 
 }
 ```
 
-A module subscribes during registration with `context.events.subscribe(event_type, handler)` and captures the Region event bus for use by its registered callbacks. It publishes with `context.events.publish(event)`. Publication is allowed only inside an active command handler or system update; the event is staged with that callback and committed atomically with its state and command receipt. In PostgreSQL-authoritative mode it therefore enters the existing transactional Outbox. It cannot be published from module registration, an event subscriber, or arbitrary code outside the active callback.
+A module subscribes during registration with `context.events.subscribe(event_type, handler)` and captures the Region event bus for use by its registered callbacks. It publishes with `context.events.publish(event)`. For example:
+
+```python
+events = context.events
+events.subscribe("gameplay.resources.collected", self.on_resource_collected)
+
+# Inside a registered command handler or system update:
+events.publish(DomainEvent(
+    event_type="gameplay.resources.collected",
+    aggregate_id="resource-node-42",
+    payload={"actor_id": "bot-7", "quantity": 3},
+))
+```
+
+Publication is allowed only inside an active command handler or system update; the event is staged with that callback and committed atomically with its state and command receipt. In PostgreSQL-authoritative mode it therefore enters the existing transactional Outbox. It cannot be published from module registration, an event subscriber, or arbitrary code outside the active callback.
 
 Local subscriptions are post-commit, best-effort observers on the Region Scheduler thread. They are suitable for notifications and derived, non-authoritative reactions; they are not a second write path and must not mutate authoritative resources, perform external I/O, or assume durable delivery. For an authoritative reaction, a consumer uses the durable Outbox/Inbox path and submits a command through trusted ingress. Consumers must deduplicate durable deliveries by `event_id`; delivery is at-least-once, not exactly-once execution.
 

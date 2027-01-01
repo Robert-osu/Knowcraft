@@ -46,16 +46,20 @@ class RegionModuleRegistrationError(ValueError):
 
 class RegionEventBus:
     """Typed module-facing adapter over one Region Scheduler's event mechanisms."""
+
     def __init__(self, scheduler: ServerSimulationScheduler) -> None:
         self._scheduler = scheduler
 
-    def subscribe(self, event_type: str, handler: Callable[[DomainEvent], None]) -> None:
+    def subscribe(
+        self, event_type: str, handler: Callable[[DomainEvent], None]
+    ) -> None:
         if not isinstance(event_type, str) or not event_type.strip():
             raise ValueError("event_type is required")
         if not callable(handler):
             raise TypeError("event handler must be callable")
         def dispatch(event: Any) -> None:
             handler(DomainEvent.from_wire_payload(event.topic, event.payload))
+
         # Region-lifetime subscription: runtime unsubscribe would race dispatch.
         self._scheduler.subscribe(event_type, dispatch)
 
@@ -82,7 +86,7 @@ class RegionModuleContext:
         self._active_requires: frozenset[str] = frozenset()
         self._active_provides: frozenset[str] = frozenset()
         self._published: set[str] = set()
-        self.events = RegionEventBus(scheduler)
+        self.events: RegionEventBus = RegionEventBus(scheduler)
 
     def _activate(self, module: RegionModule) -> None:
         self._active_module = module.module_id

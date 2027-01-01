@@ -755,7 +755,9 @@ class ServerSimulationScheduler:
         """Stage a domain event inside the active authoritative callback."""
         self._assert_scheduler_context()
         if self._active_command_events is None:
-            raise RuntimeError("domain events may only be published from an active command/system callback")
+            raise RuntimeError(
+                "domain events may only be published from an active command/system callback"
+            )
         if not isinstance(event_type, str) or not event_type.strip():
             raise ValueError("event_type is required")
         if not isinstance(payload, Mapping):

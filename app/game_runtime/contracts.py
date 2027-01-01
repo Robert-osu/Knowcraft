@@ -79,7 +79,11 @@ class DomainEvent:
             raise ValueError("event_type exceeds 160 characters")
         if not isinstance(self.aggregate_id, str) or not self.aggregate_id.strip():
             raise ValueError("aggregate_id is required")
-        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version < 1:
+        if (
+            isinstance(self.schema_version, bool)
+            or not isinstance(self.schema_version, int)
+            or self.schema_version < 1
+        ):
             raise ValueError("schema_version must be a positive integer")
         if not isinstance(self.payload, Mapping):
             raise TypeError("event payload must be a mapping")
@@ -87,14 +91,24 @@ class DomainEvent:
         object.__setattr__(self, "payload", _freeze_json(normalized))
 
     def to_wire_payload(self) -> dict[str, Any]:
-        return {"schema_version": self.schema_version, "aggregate_id": self.aggregate_id, "data": dict(self.payload)}
+        return {
+            "schema_version": self.schema_version,
+            "aggregate_id": self.aggregate_id,
+            "data": dict(self.payload),
+        }
 
     @classmethod
-    def from_wire_payload(cls, event_type: str, payload: Mapping[str, Any]) -> "DomainEvent":
+    def from_wire_payload(
+        cls, event_type: str, payload: Mapping[str, Any]
+    ) -> "DomainEvent":
         if not isinstance(payload, Mapping):
             raise TypeError("domain event envelope must be a mapping")
-        return cls(event_type=event_type, aggregate_id=payload.get("aggregate_id"),
-                   schema_version=payload.get("schema_version"), payload=payload.get("data"))
+        return cls(
+            event_type=event_type,
+            aggregate_id=payload.get("aggregate_id"),
+            schema_version=payload.get("schema_version"),
+            payload=payload.get("data"),
+        )
 
 
 @dataclass(frozen=True, slots=True)

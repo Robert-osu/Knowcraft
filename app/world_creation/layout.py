@@ -1,12 +1,4 @@
-"""Deterministic finite Region layout planning.
-
-ROLE: create stable finite Region coordinates and adjacency from explicit dimensions.
-FLOW: validated grid dimensions -> stable row-major Region IDs -> immutable RegionLayout.
-LEVELS: L1 = World spatial definition; L2 = Region layout planning; L3 = rectangular planner.
-STATUS: IMPLEMENTED IN SOURCE — finite rectangular layout planning is available.
-NEXT: add explicit sparse-layout import and layout coverage validation.
-LIMITS: this module does not assign runtime Owners or register Region placement.
-"""
+"""Deterministic finite Region layout planning."""
 
 from __future__ import annotations
 

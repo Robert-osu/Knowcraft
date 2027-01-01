@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **PARTIAL — architecture defined; pure domain foundation implemented in source**  
+Status: **PARTIAL — domain foundation, first terrain generator, and overlap-based boundary reconciliation implemented in source**  
 Scope: authoritative creation and publication of persistent Knowcraft worlds.  
 First target profile: a finite 10 × 10 region layout; each region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
@@ -262,3 +262,32 @@ References:
 - FastNoiseLite MIT license: https://github.com/Auburn/FastNoiseLite/blob/master/LICENSE
 - OpenSimplex Python package and dependency/license metadata: https://pypi.org/project/opensimplex/
 - ProcWorld package description: https://pypi.org/project/procworld/
+
+
+## 15. First terrain generator and boundary contract
+
+The first generator is `knowcraft.terrain.coordinate-hash@1`. It ports the existing
+client coordinate-hash rock distribution and jittered Voronoi ground-variation rules
+to pure Python, explicitly emulating JavaScript signed 32-bit bitwise arithmetic.
+Each artifact contains interior tiles plus a one-tile generation halo, with per-tile
+ground variant, rock/earth ID, and deterministic crystal-anchor flag. The field is
+evaluated in absolute World tile coordinates, independent of Region generation order.
+
+The terrain profile currently accepts only optional `terrain_seed`; unknown parameters
+fail closed. The default is the immutable World seed. The generator currently does not
+create rivers, heightmaps, connected roads, or general objects.
+
+Boundary reconciliation compares every shared coordinate in two cardinally adjacent
+generation halos. It rejects cross-world pairs, non-adjacent Regions, malformed/duplicate
+coordinates, invalid artifact digests, and any tile mismatch. Success emits an immutable
+record with the canonical shared-sample SHA-256 digest. It does not mutate or repair
+artifacts. Connected features such as rivers, roads, and structures require a future
+explicit shared-boundary planning stage, not local per-Region randomness.
+
+Implementation status:
+- [x] Coordinate-hash terrain and rock distribution port.
+- [x] Interior tiles plus one-tile overlap halo.
+- [x] Cardinal-neighbor overlap reconciliation and digest.
+- [ ] World-level coverage/artifact-set validation.
+- [ ] Shared-boundary plans for connected features.
+- [ ] PostgreSQL persistence and immutable manifest publication.

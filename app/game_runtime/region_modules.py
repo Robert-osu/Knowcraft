@@ -6,7 +6,7 @@ FLOW: collect module declarations -> validate unique providers and dependency gr
 resolve a deterministic registration order -> create a fresh Region context ->
 register modules -> Scheduler seals and initializes their systems on first tick.
 LEVELS: L1 = modular Region execution architecture; L2 = domain module composition;
-L3 = RegionModule, RegionModuleContext, and RegionModuleHost.
+L3 = RegionModule, RegionModuleContext, RegionEventBus, and RegionModuleHost.
 STATUS: IMPLEMENTED IN SOURCE — static per-Region registration, capability wiring, and
 a typed event-bus adapter over Scheduler/Outbox event publication are integrated.
 NEXT: migrate real gameplay responsibilities incrementally and define their concrete

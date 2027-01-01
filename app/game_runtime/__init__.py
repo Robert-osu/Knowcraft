@@ -121,7 +121,8 @@ from .region_modules import (
     RegionModuleHost,
     RegionModuleRegistrationError,
     RegionEventBus,
-    build_region_modules,)
+    build_region_modules,
+)
 from .system_registry import (
     SystemDescriptor,
     SystemLifecycle,

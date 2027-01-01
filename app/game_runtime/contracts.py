@@ -4,10 +4,11 @@ ROLE: validate detached immutable command data and define semantic command ident
 FLOW: trusted ingress assigns source_id -> CommandEnvelope validates and freezes its
 JSON payload and computes a canonical digest -> CommandIdentity/fingerprint support
 routing, conflict detection, and durable receipt-backed deduplication.
-LEVELS: L1 = server ingress and command identity architecture; L2 = command protocol;
-L3 = CommandEnvelope, CommandIdentity, status vocabulary, and message contracts.
-STATUS: PARTIAL — immutable envelopes, canonical identity, fingerprints, and status
-transitions are implemented; authenticated remote ingress is still outstanding.
+LEVELS: L1 = server ingress and command identity architecture; L2 = command/event protocol;
+L3 = CommandEnvelope, DomainEvent, CommandIdentity, status vocabulary, and message contracts.
+STATUS: PARTIAL — immutable command and versioned event envelopes, canonical command
+identity, fingerprints, and status transitions are implemented; authenticated remote
+ingress and durable consumer deployment remain outstanding.
 NEXT: complete authenticated remote ingress and expose durable lifecycle status
 retrieval through the PostgreSQL receipt boundary.
 LIMITS: fingerprints do not authenticate callers. source_id must be assigned by

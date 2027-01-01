@@ -113,8 +113,15 @@ class WorldValidationReport:
     world_id: str
     layout_id: str
     layout_version: str
+    definition_version: str
+    world_seed: int
+    pipeline_version: str
+    content_catalog_version: str
+    region_width_tiles: int
+    region_height_tiles: int
     expected_region_count: int
     accepted_artifact_digests: tuple[tuple[str, str], ...]
+    accepted_generation_fingerprints: tuple[tuple[str, str], ...]
     boundary_digests: tuple[tuple[str, str, str], ...]
     findings: tuple[ValidationFinding, ...]
     report_digest: str
@@ -132,6 +139,7 @@ def _report(
     definition: WorldDefinition,
     layout: RegionLayout,
     accepted: list[tuple[str, str]],
+    fingerprints: list[tuple[str, str]],
     boundaries: list[tuple[str, str, str]],
     findings: list[ValidationFinding],
 ) -> WorldValidationReport:
@@ -140,13 +148,23 @@ def _report(
         key=lambda item: (item.severity, item.code, item.region_id, item.message),
     ))
     accepted_tuple = tuple(sorted(accepted))
+    fingerprints_tuple = tuple(sorted(fingerprints))
     boundary_tuple = tuple(sorted(boundaries))
     body = {
         "world_id": definition.world_id,
+        "definition_version": definition.version,
+        "world_seed": definition.world_seed,
+        "pipeline_version": definition.pipeline_version,
+        "content_catalog_version": definition.content_catalog_version,
+        "default_profile_id": definition.default_profile_id,
+        "default_profile_version": definition.default_profile_version,
         "layout_id": layout.layout_id,
         "layout_version": layout.version,
+        "region_width_tiles": layout.region_width_tiles,
+        "region_height_tiles": layout.region_height_tiles,
         "expected_region_count": len(layout.regions),
         "accepted_artifact_digests": accepted_tuple,
+        "accepted_generation_fingerprints": fingerprints_tuple,
         "boundary_digests": boundary_tuple,
         "findings": [
             {
@@ -163,8 +181,15 @@ def _report(
         world_id=definition.world_id,
         layout_id=layout.layout_id,
         layout_version=layout.version,
+        definition_version=definition.version,
+        world_seed=definition.world_seed,
+        pipeline_version=definition.pipeline_version,
+        content_catalog_version=definition.content_catalog_version,
+        region_width_tiles=layout.region_width_tiles,
+        region_height_tiles=layout.region_height_tiles,
         expected_region_count=len(layout.regions),
         accepted_artifact_digests=accepted_tuple,
+        accepted_generation_fingerprints=fingerprints_tuple,
         boundary_digests=boundary_tuple,
         findings=ordered_findings,
         report_digest=digest,
@@ -200,6 +225,7 @@ def validate_world(
 
     findings: list[ValidationFinding] = []
     accepted: list[tuple[str, str]] = []
+    fingerprints: list[tuple[str, str]] = []
     boundary_records: list[tuple[str, str, str]] = []
 
     if (layout.layout_id, layout.version) != (definition.layout_id, definition.layout_version):
@@ -340,6 +366,7 @@ def validate_world(
 
         if len(findings) == region_findings_before:
             accepted.append((region_id, artifact.content_digest))
+            fingerprints.append((region_id, artifact.generation_fingerprint))
             valid_for_boundary[region_id] = artifact
 
     # Validate every cardinal adjacency declared by the layout exactly once.
@@ -366,4 +393,4 @@ def validate_world(
                     first_id,
                 ))
 
-    return _report(definition, layout, accepted, boundary_records, findings)
+    return _report(definition, layout, accepted, fingerprints, boundary_records, findings)

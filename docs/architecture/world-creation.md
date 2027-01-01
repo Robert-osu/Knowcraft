@@ -363,5 +363,32 @@ Status:
 - [x] Snapshot compatibility, adjacency, edge bounds and duplicate checks.
 - [ ] Feature-specific proposal reconciliation and deterministic routing.
 - [ ] Corner junction protocol.
-- [ ] Bind edge plans to generation requests, artifacts, validation and manifest.
+- [x] Bind edge plans to generation envelopes, artifact provenance and validation.
+- [ ] Bind validation and artifact digests to the published manifest.
 - [ ] PostgreSQL persistence and publication.
+
+
+## 18. Boundary inputs — generation and validation binding
+
+`BoundaryInputs` wraps a base GenerationRequest and its incident SharedEdgePlans.
+Plans reference the base request fingerprints, not the envelope digest, avoiding a
+circular dependency. The envelope digest binds the base fingerprint and canonically
+ordered plan digests. It rejects duplicate edges, mismatched input fingerprints,
+world/Region identity and edge geometry.
+
+`generate_planned_terrain` generates the existing terrain field and records the
+boundary-input descriptor in the canonical artifact payload. The artifact content
+digest therefore binds the descriptor; the generation_fingerprint remains the base
+request fingerprint. Terrain v1 does not route or create connected features.
+
+`validate_world(..., edge_plans=...)` requires exactly one plan for each cardinal
+layout adjacency (including empty-crossing plans), validates both sides against
+reconstructed base requests and compares each artifact descriptor. Missing,
+duplicate, unexpected or incompatible plans invalidate the report. Omitting
+edge_plans preserves terrain-only validation but rejects artifacts declaring
+boundary inputs. A single-Region layout can use an empty tuple in planned mode.
+
+Status: implemented in source for explicit edge-plan provenance and validation.
+Feature routing, proposal reconciliation, corner junctions, persistence and manifest
+publication remain planned. A future manifest must bind the validation report and
+artifact digests before publication. No tests, CI, deployment or runtime checks run.

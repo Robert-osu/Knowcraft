@@ -167,25 +167,30 @@ class RegionLayerArtifact:
         )
 
     def verify_for(self, request: GenerationRequest) -> bool:
-        """Check the artifact's immutable World/Region/layer provenance and local bounds."""
+        """Rebuild and compare the artifact against immutable inputs and Region bounds."""
         if not isinstance(request, GenerationRequest):
             return False
-        expected_seed = derive_seed(
-            request.world_seed,
-            region_x=request.region.coordinate.x,
-            region_y=request.region.coordinate.y,
-            module_id=self.layer_id,
-            module_version=self.layer_version,
-        )
-        return (
-            self.world_id == request.world_id
-            and self.region_id == request.region.region_id
-            and (self.region_x, self.region_y) == (
-                request.region.coordinate.x, request.region.coordinate.y,
+        try:
+            payload = json.loads(self.payload_json)
+            if not isinstance(payload, dict) or not isinstance(payload.get("elements"), list):
+                return False
+            rebuilt = RegionLayerArtifact.create(
+                request=request,
+                layer_id=self.layer_id,
+                layer_version=self.layer_version,
+                layer_kind=self.layer_kind,
+                elements=payload["elements"],
             )
-            and self.generation_fingerprint == request.fingerprint
-            and self.seed == expected_seed
-            and self.schema_version == LAYER_SCHEMA_VERSION
-            and hashlib.sha256(self.payload_json.encode("utf-8")).hexdigest()
-            == self.content_digest
+        except (TypeError, ValueError, KeyError, json.JSONDecodeError):
+            return False
+        return (
+            self.world_id == rebuilt.world_id
+            and self.region_id == rebuilt.region_id
+            and self.region_x == rebuilt.region_x
+            and self.region_y == rebuilt.region_y
+            and self.schema_version == rebuilt.schema_version
+            and self.seed == rebuilt.seed
+            and self.generation_fingerprint == rebuilt.generation_fingerprint
+            and self.payload_json == rebuilt.payload_json
+            and self.content_digest == rebuilt.content_digest
         )

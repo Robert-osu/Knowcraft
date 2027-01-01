@@ -30,8 +30,9 @@ Server Process
 └── Server Runtime Host
     ├── Runtime Lifecycle / Configuration
     ├── World Runtime (one instance)
-    │   ├── Simulation Scheduler  [single authoritative execution context]
-    │   │   ├── Tick Coordinator
+    │   ├── Region Module Host  [configuration only; one module graph per Region]
+    │   └── Simulation Scheduler  [single authoritative execution context]
+    │       ├── Tick Coordinator
     │   │   ├── Command Phase
     │   │   │   ├── Command Ingress
     │   │   │   └── Fair Command Dispatcher
@@ -71,7 +72,9 @@ It does not implement game rules or mutate world state.
 
 ### 4.2 World Runtime
 
-Represents the one persistent world and owns its runtime-scoped services: scheduler, domain-system registry, state access boundary, and persistence coordination. It is not a separate world per player or per browser session.
+Represents the one persistent world and owns its runtime-scoped services: Region hosting, per-Region module composition, scheduler, domain-system registry, state access boundary, and persistence coordination. It is not a separate world per player or per browser session.
+
+The Region Module Host resolves each configured gameplay module graph and registers it into each hosted Region before that Region's Scheduler starts. It is a configuration boundary, not a second execution loop or lifecycle supervisor. SystemRegistry/Scheduler retain ownership of system initialization, execution, and shutdown. See [Region Module Integration](region-module-integration.md).
 
 ### 4.3 Simulation Scheduler
 
@@ -82,7 +85,7 @@ Owns the authoritative simulation execution context and tick lifecycle. It:
 - serializes command handling and event-driven domain work;
 - provides the only context in which authoritative in-memory state can be committed.
 
-The scheduler does not own domain rules, authentication, database schema, or network protocol details.
+The scheduler does not own domain rules, authentication, database schema, or network protocol details. Domain modules are installed before startup through RegionModuleHost; they use the Scheduler's existing registration and resource APIs rather than creating alternate execution paths.
 
 ### 4.4 Command Ingress
 

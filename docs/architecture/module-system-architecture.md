@@ -1,7 +1,7 @@
 # Knowcraft Module System Architecture
 
 Status: **PARTIALLY IMPLEMENTED IN SOURCE**  
-Scope: application-local module registration, capability contracts, dependency resolution, and lifecycle ownership.
+Scope: application-local lifecycle modules and per-Region gameplay module registration, capability contracts, and dependency resolution.
 
 This document defines how independently owned subsystems are connected without making every subsystem depend on the application entry point or on another subsystem's private implementation.
 
@@ -26,6 +26,7 @@ The module system is an in-process composition mechanism. It is not a dynamic co
 | Module Context | Exposes published capabilities without exposing provider internals |
 | Module | Owns one subsystem lifecycle and its declared capabilities |
 | Adapter | Wraps a legacy subsystem while preserving its current behavior |
+| Region Module Host | Resolves gameplay module dependencies and configures each Region Scheduler before its first tick |
 
 A module declares:
 - `module_id`: unique stable identity;
@@ -51,15 +52,20 @@ Capabilities are interfaces/services, not arbitrary access to another module's p
 
 ## 4. Existing architecture integration
 
-The module host sits above existing infrastructure; it does not replace it:
+Knowcraft has two distinct module-composition scopes. They share the capability/dependency pattern but do not share lifecycle ownership:
 
-`Application Host -> Module Host -> subsystem adapters -> existing runtime and infrastructure`
+`Application Host -> ApplicationModuleHost -> application subsystem adapters`
+
+`ServerMultiRegionRuntime -> RegionModuleHost -> RegionModule registrations -> Region Scheduler`
+
+The application host owns process-level workers and runtime adapters. The Region module host is configuration-only: it installs domain systems, resources, and command handlers into each Region before that Region starts. System initialization, recurring execution, and shutdown remain owned by the existing SystemRegistry/Scheduler. Neither host replaces persistence, ownership, or event-delivery infrastructure.
 
 | Existing component | Module-system relationship |
 |---|---|
 | `app/main.py` | Composition root; registers modules and exposes selected capabilities through FastAPI app state |
-| `app/game_runtime/region_runtime.py` | Remains the Region/Scheduler host; is wrapped by the Gameplay Runtime module |
-| `scheduler.py` | Remains the per-Region execution engine, not an application module registry |
+| `app/game_runtime/region_runtime.py` | Remains the Region/Scheduler host and invokes RegionModuleHost once for each hosted Region |
+| `app/game_runtime/region_modules.py` | Owns per-Region gameplay module declarations, capability dependency ordering, and configuration-time registration |
+| `scheduler.py` | Remains the per-Region execution engine and owns system lifecycle; it is not a module registry |
 | `control_plane.py` / etcd adapter | Remain placement and ownership mechanisms |
 | PostgreSQL persistence and fencing | Remain authoritative storage/commit boundaries |
 | Outbox/Inbox | Remain durable inter-module event delivery mechanisms |
@@ -73,15 +79,29 @@ Implemented in source:
 - `app/module_system.py`: module contract, context, capability registry, deterministic dependency resolver, lifecycle host, rollback, reverse shutdown, and diagnostics.
 - `app/application_modules.py`: adapters for the existing dialogue worker and optional gameplay Region runtime.
 - `app/main.py`: registers those adapters in FastAPI lifespan and obtains the game runtime capability for backward-compatible `app.state.game_runtime`.
+- `app/game_runtime/region_modules.py`: resolves a separate gameplay module graph and registers its modules into every Region Scheduler before startup.
+- `app/game_runtime/region_runtime.py`: invokes that host for both restored and newly registered local Regions.
 
 Not yet migrated:
 - API routers and their service ownership;
 - world creation and world read services;
-- gameplay domain modules (entities, resources, mining, buildings, bots, Headquarters);
+- real gameplay domain modules (entities, resources, mining, buildings, bots, Headquarters);
 - assistant/semantic pipeline modules;
 - client-side module registration and lifecycle.
 
-## 6. Module boundary rules for future work
+## 6. Region module registration contract
+
+A Region module implements `RegionModule` and declares a stable `module_id`, `version`, tuple-valued `requires` and `provides`, and synchronous `register(context)`. The host validates unique providers, missing requirements, self-dependencies, and cycles before registering modules. The resolved order is deterministic.
+
+Each Region receives a fresh `RegionModuleContext` containing its Region ID, Scheduler, and only the capabilities published by earlier declared providers. A module may call `require()` only for a capability in its own `requires` declaration and may publish only capabilities in its own `provides` declaration. Every declared capability must be published during registration.
+
+The host invokes the same module configuration objects once per Region. Module objects must therefore be stateless across Regions: Region-specific mutable state belongs in resources or closures created during that Region's registration. Registration is configuration-only; it must not start threads, timers, network clients, or other independently managed work. Use system `initialize`/`shutdown` callbacks for resources whose lifetime belongs to a registered system.
+
+The context exposes the trusted in-process Scheduler so modules can register systems, resources, and command handlers through the existing APIs. This is not a sandbox: Python callbacks can still reach arbitrary imported or captured state. Module boundaries are architectural contracts, not a security boundary. The Scheduler remains the only authoritative writer, and PostgreSQL commit fencing and atomic state/receipt/events/outbox commits are unchanged.
+
+Detailed contract: [Region Module Integration](region-module-integration.md).
+
+## 7. Module boundary rules for future work
 
 - One module owns authoritative writes for its domain state.
 - Other modules use its public operations or consume its domain events; they do not mutate its tables or in-memory state directly.
@@ -93,7 +113,7 @@ Not yet migrated:
 - A module may be absent only when no registered module requires its capabilities.
 - Module lifecycle must own every task, thread, connection pool, and subscription it starts.
 
-## 7. Verification and limitations
+## 8. Verification and limitations
 
 Static source integration only. `tests/test_module_system.py` now covers capability ordering, duplicate/missing providers, dependency cycles, startup rollback, reverse shutdown, undeclared/missing publication, shutdown publication rejection, and host restart policy. The tests were added but not executed. No application startup, worker lifecycle, PostgreSQL, etcd, migration, or deployment checks were run.
 

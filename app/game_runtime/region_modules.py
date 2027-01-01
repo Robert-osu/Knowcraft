@@ -1,0 +1,245 @@
+"""Per-Region composition of trusted gameplay modules.
+
+ROLE: resolve module capability dependencies and register each module into one
+Region Scheduler before that Scheduler is allowed to initialize.
+FLOW: collect module declarations -> validate unique providers and dependency graph ->
+resolve a deterministic registration order -> create a fresh Region context ->
+register modules -> Scheduler seals and initializes their systems on first tick.
+LEVELS: L1 = modular Region execution architecture; L2 = domain module composition;
+L3 = RegionModule, RegionModuleContext, and RegionModuleHost.
+STATUS: IMPLEMENTED IN SOURCE — static per-Region registration and capability wiring
+are integrated with ServerMultiRegionRuntime.
+NEXT: migrate one real gameplay responsibility at a time behind this contract, keeping
+its state in Scheduler-owned resources and its cross-module effects on command/event APIs.
+LIMITS: modules are trusted in-process Python code, not sandboxed. Registration must be
+configuration-only; systems own runtime initialization/shutdown. Module instances are
+shared across Regions and must not retain Region-specific mutable state.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any, Protocol
+
+from .scheduler import ServerSimulationScheduler
+
+
+class RegionModule(Protocol):
+    """Declarative gameplay module installed independently into every hosted Region."""
+
+    module_id: str
+    version: str
+    requires: tuple[str, ...]
+    provides: tuple[str, ...]
+
+    def register(self, context: "RegionModuleContext") -> None: ...
+
+
+class RegionModuleRegistrationError(ValueError):
+    """Invalid Region module identity, capability graph, or registration."""
+
+
+class RegionModuleContext:
+    """One Region's registration context and declared capability exchange."""
+
+    def __init__(
+        self,
+        region_id: str,
+        scheduler: ServerSimulationScheduler,
+        providers: dict[str, str],
+    ) -> None:
+        self.region_id = region_id
+        self.scheduler = scheduler
+        self._providers = providers
+        self._services: dict[str, Any] = {}
+        self._active_module: str | None = None
+        self._active_requires: frozenset[str] = frozenset()
+        self._active_provides: frozenset[str] = frozenset()
+        self._published: set[str] = set()
+
+    def _activate(self, module: RegionModule) -> None:
+        self._active_module = module.module_id
+        self._active_requires = frozenset(module.requires)
+        self._active_provides = frozenset(module.provides)
+        self._published = set()
+
+    def _deactivate(self) -> None:
+        self._active_module = None
+        self._active_requires = frozenset()
+        self._active_provides = frozenset()
+        self._published = set()
+
+    def require(self, capability: str) -> Any:
+        """Resolve only a capability declared in the active module's requires list."""
+        if self._active_module is None:
+            raise RuntimeError("capabilities can only be required during module registration")
+        if capability not in self._active_requires:
+            raise RuntimeError(
+                f"module {self._active_module!r} did not declare requirement {capability!r}"
+            )
+        if capability not in self._services:
+            provider = self._providers.get(capability)
+            raise RuntimeError(
+                f"capability {capability!r} from provider {provider!r} "
+                "has not been registered"
+            )
+        return self._services[capability]
+
+    def publish(self, capability: str, service: Any) -> None:
+        """Publish a capability owned by the module currently being registered."""
+        if self._active_module is None:
+            raise RuntimeError("capabilities can only be published during module registration")
+        if capability not in self._active_provides:
+            raise RuntimeError(
+                f"module {self._active_module!r} did not declare capability {capability!r}"
+            )
+        if self._providers.get(capability) != self._active_module:
+            raise RuntimeError(
+                f"module {self._active_module!r} does not own capability {capability!r}"
+            )
+        if capability in self._services:
+            raise RuntimeError(f"capability {capability!r} is already published")
+        self._services[capability] = service
+        self._published.add(capability)
+
+    def _validate_publication(self) -> None:
+        missing = sorted(self._active_provides - self._published)
+        if missing:
+            raise RuntimeError(
+                f"module {self._active_module!r} did not publish declared capabilities: "
+                + ", ".join(missing)
+            )
+
+
+class RegionModuleHost:
+    """Install a stable module graph into each Region before Scheduler startup.
+
+    This host owns configuration-time composition only. System initialization,
+    recurring execution, and shutdown remain owned by SystemRegistry/Scheduler.
+    """
+
+    def __init__(self, modules: Iterable[RegionModule] = ()) -> None:
+        self._modules: dict[str, RegionModule] = {}
+        self._ordered: tuple[RegionModule, ...] | None = None
+        self._providers: dict[str, str] = {}
+        self._configured_regions: set[str] = set()
+        for module in modules:
+            self.add(module)
+
+    def add(self, module: RegionModule) -> None:
+        if self._ordered is not None or self._configured_regions:
+            raise RuntimeError("Region modules cannot be added after configuration begins")
+        module_id = getattr(module, "module_id", None)
+        version = getattr(module, "version", None)
+        requires = getattr(module, "requires", None)
+        provides = getattr(module, "provides", None)
+        if not isinstance(module_id, str) or not module_id.strip():
+            raise RegionModuleRegistrationError("module_id must be a non-empty string")
+        if module_id in self._modules:
+            raise RegionModuleRegistrationError(f"duplicate Region module id: {module_id}")
+        if not isinstance(version, str) or not version.strip():
+            raise RegionModuleRegistrationError(
+                f"Region module {module_id!r} must declare a version"
+            )
+        if not isinstance(requires, tuple) or not isinstance(provides, tuple):
+            raise RegionModuleRegistrationError(
+                f"Region module {module_id!r} requires tuple-valued requires and provides"
+            )
+        for field_name, values in (("requires", requires), ("provides", provides)):
+            if any(not isinstance(value, str) or not value.strip() for value in values):
+                raise RegionModuleRegistrationError(
+                    f"Region module {module_id!r} has an invalid {field_name} capability"
+                )
+            if len(set(values)) != len(values):
+                raise RegionModuleRegistrationError(
+                    f"Region module {module_id!r} repeats a {field_name} capability"
+                )
+        if not callable(getattr(module, "register", None)):
+            raise RegionModuleRegistrationError(
+                f"Region module {module_id!r} must implement register(context)"
+            )
+        self._modules[module_id] = module
+
+    def _resolve(self) -> tuple[RegionModule, ...]:
+        if self._ordered is not None:
+            return self._ordered
+
+        providers: dict[str, str] = {}
+        for module_id, module in self._modules.items():
+            for capability in module.provides:
+                previous = providers.get(capability)
+                if previous is not None:
+                    raise RegionModuleRegistrationError(
+                        f"capability {capability!r} has multiple providers: "
+                        f"{previous!r} and {module_id!r}"
+                    )
+                providers[capability] = module_id
+
+        dependencies: dict[str, set[str]] = {
+            module_id: set() for module_id in self._modules
+        }
+        dependents: dict[str, set[str]] = {
+            module_id: set() for module_id in self._modules
+        }
+        for module_id, module in self._modules.items():
+            for capability in module.requires:
+                provider = providers.get(capability)
+                if provider is None:
+                    raise RegionModuleRegistrationError(
+                        f"module {module_id!r} requires missing capability {capability!r}"
+                    )
+                if provider == module_id:
+                    raise RegionModuleRegistrationError(
+                        f"module {module_id!r} cannot require its own capability {capability!r}"
+                    )
+                dependencies[module_id].add(provider)
+                dependents[provider].add(module_id)
+
+        ready = sorted(
+            module_id for module_id, required in dependencies.items() if not required
+        )
+        ordered_ids: list[str] = []
+        while ready:
+            module_id = ready.pop(0)
+            ordered_ids.append(module_id)
+            for dependent in sorted(dependents[module_id]):
+                dependencies[dependent].discard(module_id)
+                if not dependencies[dependent] and dependent not in ordered_ids and dependent not in ready:
+                    ready.append(dependent)
+            ready.sort()
+
+        if len(ordered_ids) != len(self._modules):
+            cyclic = sorted(
+                module_id for module_id, required in dependencies.items() if required
+            )
+            raise RegionModuleRegistrationError(
+                "Region module dependency cycle detected: " + ", ".join(cyclic)
+            )
+
+        self._providers = providers
+        self._ordered = tuple(self._modules[module_id] for module_id in ordered_ids)
+        return self._ordered
+
+    def configure(
+        self, region_id: str, scheduler: ServerSimulationScheduler
+    ) -> RegionModuleContext:
+        """Register every module for one Region before its Scheduler starts."""
+        if not isinstance(region_id, str) or not region_id.strip():
+            raise ValueError("region_id is required")
+        if region_id in self._configured_regions:
+            raise RuntimeError(f"Region {region_id!r} modules are already configured")
+        ordered = self._resolve()
+        context = RegionModuleContext(region_id, scheduler, self._providers)
+        for module in ordered:
+            context._activate(module)
+            try:
+                module.register(context)
+                context._validate_publication()
+            except Exception as exc:
+                context._deactivate()
+                raise RegionModuleRegistrationError(
+                    f"failed to register module {module.module_id!r} "
+                    f"for Region {region_id!r}: {type(exc).__name__}: {exc}"
+                ) from exc
+            context._deactivate()
+        self._configured_regions.add(region_id)
+        return context

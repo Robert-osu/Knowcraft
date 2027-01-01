@@ -9,14 +9,16 @@ This document is the navigation index between architecture decisions, subsystem 
 
 ## 0. Application composition and module system
 
-The application composition contract is defined in [Module System Architecture](module-system-architecture.md).
+The application and Region composition contracts are defined in [Module System Architecture](module-system-architecture.md) and [Region Module Integration](region-module-integration.md).
 
 Implemented in source:
 - `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, enforcement of declared capabilities, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
 - `app/application_modules.py` adapts the dialogue scheduler and optional gameplay Region runtime.
 - `app/main.py` registers the dialogue adapter and conditionally registers the gameplay adapter through `ApplicationModuleHost`; the existing `app.state.game_runtime` access remains available.
+- `app/game_runtime/region_modules.py` provides a separate per-Region module contract, deterministic capability dependency resolution, and configuration-time registration.
+- `ServerMultiRegionRuntime` invokes the Region module host for every restored or newly registered Region before its Scheduler can start.
 
-This is the first integration slice, not a completed decomposition of the application. API routers, world creation, gameplay domains, assistant/semantic services, and client systems have not yet migrated.
+This is the first integration slice, not a completed decomposition of the application or gameplay domains. API routers, world creation, real gameplay domains, assistant/semantic services, and client systems have not yet migrated. The Region host is a connection point; it does not itself implement mining, bots, buildings, or other game rules.
 
 Next:
 1. Run `tests/test_module_system.py` when verification is authorized; the contract cases are now present but unexecuted.
@@ -76,7 +78,7 @@ The accepted top-level guarantees are defined in [distributed-world-runtime-desi
 | Command ingress and protocol | Trusted sender identity, message validation, command envelope | Authoritative world mutation | `contracts.py`, future Network Gateway, `region_runtime.py` |
 | Scheduling and execution | Bounded fair admission, tick order, system execution | Durable storage or distributed leader election | `scheduler.py` |
 | World directory and authority | Chunk/Region mapping, placement metadata, local ownership metadata | Gameplay command execution and distributed consensus | `control_plane.py`, `persistence.py`; distributed adapter/protocol: `etcd_control_plane.py`, `ownership_protocol.py` |
-| Systems and resource access | Dependency order and scoped in-memory resource access | Unbounded cross-system mutation | `system_registry.py`, `resources.py` |
+| Systems and resource access | Per-Region module installation, dependency order, and scoped in-memory resource access | Unbounded cross-system mutation or independent execution loops | `region_modules.py`, `system_registry.py`, `resources.py`, `region_runtime.py` |
 | Gameplay durability and recovery | Receipts, assignments, event records, checkpoints, recovery plans | Scheduler thread lifecycle | `gameplay_persistence.py`, `gameplay_models.py`, `gameplay_database.py`, `postgres_gameplay_persistence.py`, `postgres_authoritative_commit.py`, `postgres_recovery_reads.py`, `postgres_outbox_relay.py` |
 | Diagnostics and activity policy | Runtime state reporting and activity mode requests | Authority or command admission decisions | `activity.py`, diagnostics in runtime modules; legacy `ServerWorldRuntime` currently consumes activity notifications |
 | Capacity and work placement | Per-server safe capacity, workload-class budgets, local admission veto, Worker assignment placement | State ownership, forced placement, gameplay rules | future server capacity agent, placement planner, Worker assignment service |
@@ -88,10 +90,11 @@ Subsystem contracts are implemented across modules; a module can participate in 
 
 | Module | L1 area → L2 subsystem | Current role | Next work |
 | `module_system.py` | Application architecture → composition/lifecycle | Capability registry, dependency resolver, startup rollback, reverse shutdown | Add contract tests; extend only for concrete lifecycle requirements |
-| `application_modules.py` | Application architecture → module adapters | Wraps dialogue worker and optional gameplay runtime | Migrate additional subsystems incrementally |
+| `application_modules.py` | Application architecture → module adapters | Wraps dialogue worker and optional gameplay runtime | Migrate additional application subsystems incrementally |
+| `region_modules.py` | Region execution → gameplay module composition | Resolves capabilities and registers each gameplay module into every hosted Region | Migrate one real domain responsibility at a time; keep module objects stateless across Regions |
 | `main.py` | Application architecture → composition root | Registers module adapters and exposes compatibility app state | Keep composition-only; move new subsystem lifecycle into module adapters |
 |---|---|---|---|
-| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Canonical local multi-Region host; owns Region schedulers, readiness, and local epoch-gated ingress | Stage 4: integrate lifecycle supervision, recovery, and application lifespan |
+| `region_runtime.py` | Runtime architecture → hosting/lifecycle; ingress | Canonical local multi-Region host; owns Region schedulers, readiness, local epoch-gated ingress, and invokes RegionModuleHost before startup | Stage 4: integrate lifecycle supervision and recovery |
 | `region_lifecycle.py` | Runtime architecture → lifecycle | Lifecycle states, guarded transition vocabulary, and controller Protocol; local host readiness/admission gates exist separately | Stage 4: implement atomic generation-aware transitions and integrate admission/drain/recovery |
 | `scheduler.py` | Fairness/bounded execution → scheduling | Per-Region command/system execution, local DRR, staged resource transactions and PostgreSQL receipt-backed commits | Stage 2 handler review and status retrieval; Stage 3 system failure policy |
 | `contracts.py` | Message boundaries → command protocol | Validated immutable JSON command envelope, canonical payload digest, identity, and semantic fingerprint; durable receipt integration exists | Stage 2: complete lifecycle status retrieval |
@@ -128,9 +131,10 @@ Only the first unfinished gate is the active implementation target. Later work m
 - [x] Define Region lifecycle vocabulary and transition contract.
 - [x] Define gameplay persistence/recovery interfaces without prematurely selecting providers.
 - [x] Add static scaffold audit and source-level ROLE/FLOW/LEVELS/STATUS/NEXT/LIMITS module comments.
+- [x] Add a per-Region module registration contract without replacing ApplicationModuleHost, SystemRegistry, ResourceRegistry, or Scheduler lifecycle ownership.
 - [x] Keep this roadmap synchronized when an accepted architecture decision changes.
 
-**Gate:** proposed implementation work can be mapped to an L1 guarantee, an L2 subsystem, and an owning module.
+**Gate:** proposed implementation work can be mapped to an L1 guarantee, an L2 subsystem, and an owning module. The per-Region module connection point exists in source; migration of actual gameplay responsibilities remains a later, incremental task.
 
 ### Stage 1 — Make Region command admission safe
 

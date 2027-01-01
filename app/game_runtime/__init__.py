@@ -108,6 +108,12 @@ from .postgres_authoritative_commit import (
 )
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
 from .scheduler import ServerSimulationScheduler
+from .region_modules import (
+    RegionModule,
+    RegionModuleContext,
+    RegionModuleHost,
+    RegionModuleRegistrationError,
+)
 from .system_registry import (
     SystemDescriptor,
     SystemLifecycle,
@@ -184,6 +190,10 @@ __all__ = [
     "TaskAssignmentRecord",
     "TaskAssignmentRepository",
     "ServerSimulationScheduler",
+    "RegionModule",
+    "RegionModuleContext",
+    "RegionModuleHost",
+    "RegionModuleRegistrationError",
     "ResourceDescriptor",
     "ResourceRegistry",
     "ResourceRegistryError",

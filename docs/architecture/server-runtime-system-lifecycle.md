@@ -154,8 +154,9 @@ This ownership declaration is initially an architectural/runtime validation aid,
 ## 7. Startup sequence
 
 1. Runtime host creates the world runtime and services.
-2. Domain systems register descriptors.
-3. Registry validates unique ids, ownership, dependencies, phases, cadence, and required capabilities.
+2. RegionModuleHost resolves and registers the configured gameplay modules for each Region.
+3. Region modules register system descriptors, resources, and command handlers through the Region Scheduler.
+4. Registry validates unique ids, ownership, dependencies, phases, cadence, and required capabilities.
 4. Registry seals and produces the immutable execution plan.
 5. Systems initialize in availability-dependency order.
 6. Each system reports READY; required readiness gates world startup.
@@ -215,7 +216,7 @@ No runtime verification or tests are implied by this document.
 
 ## 12. Initial implementation status
 
-The first implementation slice is now present in `app/game_runtime/system_registry.py` and integrated with `ServerSimulationScheduler`.
+The first implementation slice is present in `app/game_runtime/system_registry.py` and integrated with `ServerSimulationScheduler`. Per-Region module composition is provided separately by `app/game_runtime/region_modules.py` and invoked by `ServerMultiRegionRuntime` before Scheduler startup.
 
 Implemented in this slice:
 
@@ -233,7 +234,7 @@ Compatibility note: the existing scheduler's public `register(..., hz=..., order
 
 Not yet implemented by this slice:
 
-- migration of real world/domain state into registered resources; command handlers and event subscribers still lack resource capabilities; arbitrary closure/global access to legacy mutable objects is not sandboxed;
+- migration of real world/domain state into registered resources and actual gameplay modules through RegionModuleHost; command handlers and event subscribers still lack resource capabilities; arbitrary closure/global access to legacy mutable objects is not sandboxed;
 - separate named execution phases per system;
 - optional-system degraded operation;
 - runtime hot replacement;

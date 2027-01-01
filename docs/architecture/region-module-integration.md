@@ -1,0 +1,94 @@
+# Knowcraft Region Module Integration
+
+Status: **IMPLEMENTED IN SOURCE — configuration-time integration; no real gameplay domain module migrated yet**  
+Scope: connecting Knowcraft gameplay responsibilities to each hosted Region Scheduler.
+
+## 1. Purpose
+
+The Region module host is the composition boundary between Knowcraft's gameplay domains and the new server runtime skeleton. It lets independently owned gameplay modules register their systems, resources, and command handlers into each Region without making the Region host or Scheduler implement those domain rules.
+
+This is a Knowcraft-specific integration contract, not a generic engine/plugin platform.
+
+## 2. Ownership and lifecycle
+
+- `ServerMultiRegionRuntime` owns the `RegionModuleHost`.
+- `RegionModuleHost` resolves the same configured module graph and invokes its registration once for each hosted Region.
+- `RegionModuleContext` supplies the Region ID, that Region's Scheduler, and declared module capabilities.
+- `SystemRegistry` validates system dependencies and owns system initialization/shutdown order.
+- `ServerSimulationScheduler` owns authoritative execution, command admission, resource staging, event publication, and commit sequencing.
+- PostgreSQL remains the transactional gameplay store and DB-side fencing boundary. The Control Plane remains the Region ownership authority.
+
+The Region module host is configuration-only. It does not start threads, own workers, execute recurring updates, or replace application-level lifecycle modules.
+
+## 3. Module contract
+
+A module implements:
+
+```python
+class ExampleGameplayModule:
+    module_id = "gameplay.example"
+    version = "1.0"
+    requires = ()
+    provides = ("gameplay.example.service",)
+
+    def register(self, context):
+        context.scheduler.register_resource(
+            "example.state",
+            {"items": []},
+            owner_system_id="gameplay.example.system",
+        )
+        context.scheduler.register(
+            "gameplay.example.system",
+            self.update,
+            write_resources=("example.state",),
+        )
+        context.publish("gameplay.example.service", self)
+```
+
+The example illustrates the registration shape only; it is not an implemented gameplay module. Production modules must declare all dependencies, resource ownership, command handlers, and execution policies required by their domain contract.
+
+The host validates:
+- non-empty unique module IDs and versions;
+- tuple-valued, non-empty, non-duplicated capability declarations;
+- exactly one provider per capability;
+- no missing or self-provided requirements;
+- no dependency cycles;
+- deterministic provider-before-consumer registration order;
+- publication of every declared capability by its provider.
+
+A module can call `context.require(capability)` only for a capability in its own `requires` tuple. It can publish only capabilities in its own `provides` tuple.
+
+## 4. Per-Region behavior
+
+The module objects passed to `ServerMultiRegionRuntime(region_modules=...)` are configuration objects shared across Regions. The host creates a new context and invokes each module's `register` once for each Region. Module instances must not retain Region-specific mutable state. A module should create per-Region closures/services during registration and put authoritative mutable state behind Scheduler-registered resources.
+
+All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
+
+The context exposes the trusted Scheduler API for existing registration operations. This is not a sandbox or security boundary. Modules are trusted server code and must not retain direct mutable references to authoritative state, perform external I/O from callbacks, or bypass the Scheduler/Outbox boundaries.
+
+## 5. Migration sequence for gameplay domains
+
+Migrate one responsibility at a time:
+1. Define the domain's owned durable state and public command/event contracts.
+2. Identify the owning system and its Scheduler resources.
+3. Register the system, resources, and command handlers through the module context.
+4. Replace direct cross-domain mutation with declared capability queries, commands, or durable events.
+5. Keep durable cross-module effects on PostgreSQL transaction + Outbox/Inbox paths.
+6. Remove the old update/write path only after the new path is authoritative; never run two writers for the same responsibility.
+
+Initial candidates include resources/mining, bot task execution, buildings, and Headquarters coordination. Their implementation is not part of this integration slice.
+
+## 6. Guarantees explicitly preserved
+
+- One authoritative Scheduler execution context per Region.
+- Region Owner authority and monotonically increasing ownership epochs.
+- PostgreSQL-side fencing at the trusted commit boundary.
+- Atomic commit of Region state, command receipt, domain events, and outbox records.
+- Fair per-source command scheduling and bounded per-tick work.
+- No direct remote write authority for Workers or gameplay modules.
+
+The module host does not weaken or replace any of these guarantees.
+
+## 7. Verification status
+
+Static source integration only. The source and documentation were inspected and updated together. Tests, CI, application startup, Region runtime, PostgreSQL, etcd, migrations, and deployment were not executed.

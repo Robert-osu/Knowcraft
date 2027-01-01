@@ -1,10 +1,10 @@
 """Local host and ingress boundary for independently scheduled Regions.
 
-ROLE: own locally placed Region Schedulers, their threads, readiness, and command
-routing on the initial single-server deployment.
-FLOW: restore local placements -> create one Scheduler per hosted Region -> initialize
-on first successful tick -> admit commands while readiness and epoch checks pass ->
-stop and join every owned Region thread.
+ROLE: own local Region Schedulers, their threads, readiness, command routing, and
+configuration-time installation of gameplay modules.
+FLOW: restore local placements -> create one Scheduler per hosted Region -> register
+the configured Region module graph -> initialize on first successful tick -> admit
+commands while readiness and epoch checks pass -> stop and join every owned Region thread.
 LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime hosting,
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
 STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
@@ -31,6 +31,7 @@ from .control_plane import (
     ChunkCoordinate, ControlPlaneRepository, RegionDefinition, WorldControlPlane,
 )
 from .scheduler import ServerSimulationScheduler
+from .region_modules import RegionModule, RegionModuleHost
 from .postgres_authoritative_commit import (
     ControlPlaneCommitCapability, OwnerCommitCapability, PostgresAuthoritativeCommitter,
 )
@@ -73,6 +74,7 @@ class ServerMultiRegionRuntime:
         consensus_control_plane: ConsensusControlPlaneClient | None = None,
         ownership_renew_interval_seconds: float = 5.0,
         outbox_publisher: OutboxPublisher | Callable | None = None,
+        region_modules: Iterable[RegionModule] = (),
         outbox_batch_size: int = 100,
         outbox_poll_interval_seconds: float = 0.5,
     ) -> None:
@@ -89,6 +91,9 @@ class ServerMultiRegionRuntime:
             raise ValueError("coordinator_server_id must be a non-empty string when provided")
         self.coordinator_server_id = coordinator_server_id or local_server_id
         self._scheduler_options = dict(scheduler_options or {})
+        # Module instances are shared configuration objects; configure() creates a
+        # fresh capability context and invokes each module once for every Region.
+        self._region_module_host = RegionModuleHost(region_modules)
         if (
             not isinstance(ownership_renew_interval_seconds, (int, float))
             or isinstance(ownership_renew_interval_seconds, bool)
@@ -147,6 +152,9 @@ class ServerMultiRegionRuntime:
 
     def _create_region_entry(self, definition: RegionDefinition) -> _RegionEntry:
         scheduler = ServerSimulationScheduler(self.world_id, **self._scheduler_options)
+        # All domain registrations happen before authority setup and before the
+        # Scheduler's first step seals its system/resource/handler registries.
+        self._region_module_host.configure(definition.region_id, scheduler)
         entry = _RegionEntry(definition, scheduler)
         # Hosted schedulers reject direct ingress; only this Region host owns the token.
         scheduler.bind_command_admission(entry.admission_token)

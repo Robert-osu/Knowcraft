@@ -286,7 +286,10 @@ image with the PostgreSQL contrib package and the matching pgsodium Debian
 package from the signed PIGSTY repository. The build derives the PostgreSQL major
 version from pg_config, holds the existing server/client packages during APT
 dependency resolution, and fails unless both extension control files and the
-pgsodium shared library with its libsodium dependency are present.
+pgsodium shared library are present with all reported dynamic dependencies
+resolved. The build prints `ldd` output for diagnosis; it does not require a
+particular `libsodium` SONAME to appear in that output, because package-managed
+or static linkage can make that assumption invalid.
 
 Build and validate it only as a separate Railway test service with a new empty
 Volume. The default base image is PostgreSQL 18; do not use it against an

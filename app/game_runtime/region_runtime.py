@@ -8,11 +8,13 @@ commands while readiness and epoch checks pass -> stop and join every owned Regi
 LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime hosting,
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
 STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
-ownership grant renewal, PostgreSQL fence revocation, and internal durable command-status
-retrieval are wired. The host can own an injected Outbox relay worker. A first
-Headquarters assignment-report consumer and publisher factory now exist, backed by
-a restricted append-only report projection and transactional Inbox deduplication.
-NEXT: inject the factory result from application lifespan, emit assignment terminal
+ownership grant renewal, PostgreSQL fence revocation, internal durable command-status
+retrieval, and configuration-time gameplay module registration are wired. The host can
+own an injected Outbox relay worker. A first Headquarters assignment-report consumer
+and publisher factory now exist, backed by a restricted append-only report projection
+and transactional Inbox deduplication.
+NEXT: migrate the first real gameplay responsibility through RegionModuleHost; inject
+the assignment-report publisher from application lifespan, emit assignment terminal
 events from the authoritative bot workflow, provision migration 0014 and the consumer
 login, and expose consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide

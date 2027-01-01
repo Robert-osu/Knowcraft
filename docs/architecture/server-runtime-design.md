@@ -33,12 +33,12 @@ Server Process
     │   ├── Region Module Host  [configuration only; one module graph per Region]
     │   └── Simulation Scheduler  [single authoritative execution context]
     │       ├── Tick Coordinator
-    │   │   ├── Command Phase
-    │   │   │   ├── Command Ingress
-    │   │   │   └── Fair Command Dispatcher
-    │   │   ├── System Registry / System Runner
-    │   │   ├── Event Dispatcher
-    │   │   └── World State Access Boundary
+    │       ├── Command Phase
+    │       │   ├── Command Ingress
+    │       │   └── Fair Command Dispatcher
+    │       ├── System Registry / System Runner
+    │       ├── Event Dispatcher
+    │       └── World State Access Boundary
     │   ├── Domain Systems
     │   │   ├── Player / Actor
     │   │   ├── Bot / Task

@@ -41,11 +41,12 @@ class ExampleGameplayModule:
             "gameplay.example.system",
             self.update,
             write_resources=("example.state",),
+            effect_policy="outbox_only",
         )
         context.publish("gameplay.example.service", self)
 ```
 
-The example illustrates the registration shape only; it is not an implemented gameplay module. Production modules must declare all dependencies, resource ownership, command handlers, and execution policies required by their domain contract.
+The example illustrates the registration shape only; it is not an implemented gameplay module. In PostgreSQL-authoritative mode, durable system and command callbacks must declare `effect_policy="outbox_only"`; the Scheduler rejects incompatible registrations. Production modules must declare all dependencies, resource ownership, command handlers, and execution policies required by their domain contract.
 
 The host validates:
 - non-empty unique module IDs and versions;

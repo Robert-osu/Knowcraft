@@ -18,6 +18,7 @@ shared across Regions and must not retain Region-specific mutable state.
 from __future__ import annotations
 
 from collections.abc import Iterable
+import inspect
 from typing import Any, Protocol
 
 from .scheduler import ServerSimulationScheduler
@@ -221,7 +222,7 @@ class RegionModuleHost:
 
     def configure(
         self, region_id: str, scheduler: ServerSimulationScheduler
-    ) -> RegionModuleContext:
+    ) -> None:
         """Register every module for one Region before its Scheduler starts."""
         if not isinstance(region_id, str) or not region_id.strip():
             raise ValueError("region_id is required")
@@ -232,7 +233,12 @@ class RegionModuleHost:
         for module in ordered:
             context._activate(module)
             try:
-                module.register(context)
+                registration_result = module.register(context)
+                if inspect.isawaitable(registration_result):
+                    close = getattr(registration_result, "close", None)
+                    if callable(close):
+                        close()
+                    raise TypeError("register(context) must be synchronous")
                 context._validate_publication()
             except Exception as exc:
                 context._deactivate()
@@ -242,4 +248,3 @@ class RegionModuleHost:
                 ) from exc
             context._deactivate()
         self._configured_regions.add(region_id)
-        return context

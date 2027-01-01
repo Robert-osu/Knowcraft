@@ -24,17 +24,20 @@ The module system is an in-process composition mechanism. It is not a dynamic co
 | Module Registry | Validates module identity and capability ownership |
 | Dependency Resolver | Orders modules by required capabilities and rejects missing dependencies/cycles |
 | Module Context | Exposes published capabilities without exposing provider internals |
-| Module | Owns one subsystem lifecycle and its declared capabilities |
+| Application Module | Owns one application subsystem lifecycle and its declared capabilities |
 | Adapter | Wraps a legacy subsystem while preserving its current behavior |
 | Region Module Host | Resolves gameplay module dependencies and configures each Region Scheduler before its first tick |
+| Region Gameplay Module | Declares Region-scoped capabilities and registers systems/resources/handlers; its runtime lifecycle is owned by Scheduler systems |
 
-A module declares:
+An application module declares:
 - `module_id`: unique stable identity;
 - `version`: module contract version;
 - `requires`: capability IDs that must be published by another module;
 - `provides`: capability IDs it publishes during startup. In the current Python contract, `requires` and `provides` are tuples of capability IDs;
 - `start(context)`: acquire resources and publish capabilities;
 - `stop(context)`: release owned resources.
+
+A Region gameplay module uses a separate configuration contract: the same identity/version and capability declarations, plus synchronous `register(context)`. It does not own a process worker lifecycle; it registers Region-local systems, resources, and handlers before Scheduler startup. The Region module host and contract are described in Section 6.
 
 Capabilities are interfaces/services, not arbitrary access to another module's private objects. A module must not publish undeclared capabilities and must publish every declared capability before startup completes. Duplicate providers, missing requirements, self-dependencies, and dependency cycles fail before module startup.
 

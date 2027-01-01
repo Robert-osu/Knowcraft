@@ -291,7 +291,7 @@ Implementation status:
 - [x] Interior tiles plus one-tile overlap halo.
 - [x] Cardinal-neighbor overlap reconciliation and digest.
 - [x] World-level coverage/artifact-set, provenance, fingerprint, digest, and adjacency validation.
-- [ ] Shared-boundary plans for connected features.
+- [x] Canonical shared-edge plan contract (explicit crossings only; generator integration pending).
 - [ ] PostgreSQL persistence and immutable manifest publication.
 
 
@@ -338,3 +338,30 @@ Implementation status:
 - [ ] Schema-specific validators for future generation layers.
 - [ ] Persist validation report and artifacts transactionally in PostgreSQL.
 - [ ] Immutable manifest creation and atomic publication.
+
+## 17. Shared edge plans — first contract
+
+`app.world_creation.shared_edges.plan_shared_edge` accepts two adjacent immutable
+GenerationRequests and explicit EdgeCrossing declarations. It checks that both requests
+share the same world snapshot and dimensions, and canonicalizes the pair by coordinate
+(not argument order). The plan binds both Region IDs and input fingerprints, axis,
+world-tile boundary coordinate, edge length, version and sorted crossings into a SHA-256
+digest. A crossing has a stable feature ID, kind and edge-local offset; offsets and
+feature IDs must be unique on that edge. Corner cells are excluded. Both Regions can
+read the same crossings through `crossings_for`.
+
+The plan describes an agreed crossing, not a generated road, river or structure. It
+does not choose crossing locations, connect paths inside Regions, resolve competing
+proposals, or handle corner junctions. Those require versioned feature-specific planners.
+The current terrain generator and World Validator do not yet consume or validate these
+plans. Before connected features can be published, the generation input fingerprint,
+artifact provenance, validator and manifest must explicitly bind and verify the shared
+plan digests on both sides. Do not treat the current plan alone as proof of connectivity.
+
+Status:
+- [x] Canonical immutable edge plan and explicit crossing contract.
+- [x] Snapshot compatibility, adjacency, edge bounds and duplicate checks.
+- [ ] Feature-specific proposal reconciliation and deterministic routing.
+- [ ] Corner junction protocol.
+- [ ] Bind edge plans to generation requests, artifacts, validation and manifest.
+- [ ] PostgreSQL persistence and publication.

@@ -199,7 +199,21 @@ No assumptions about gameplay rules, biome distribution, resource density, or ob
 10. Implement runtime bootstrap from published manifests.
 11. Build the 10×10 test world and inspect it through the client renderer as a read-only consumer.
 
-## 10. Non-goals and safety constraints
+## 10. Initial Region Runtime mapping
+
+The first-world layout is 10×10 World Creation Regions, each 16×16 tiles. The existing
+Region Runtime directory uses 16×16-cell Chunk coordinates and permits a Region to own
+a connected set of Chunks. For the first world, the adapter maps each generated Region
+one-to-one to a singleton runtime Chunk at the same integer coordinate:
+`Region(x,y) -> RegionDefinition(chunks={(x,y)})`.
+
+This is an integration mapping, not a redefinition of either bounded context. World
+Creation owns the generated 16×16 tile artifact; Region Runtime owns the corresponding
+singleton Chunk's live scheduling and ownership. Future runtime Regions may group
+multiple Chunks without changing World Creation's stable Region coordinates or tile
+generation results.
+
+## 11. Non-goals and safety constraints
 
 - No rewrite of the existing client renderer or infinite-world presentation as part of the initial architecture.
 - No use of render chunks/cache entries as authoritative Regions.
@@ -209,3 +223,14 @@ No assumptions about gameplay rules, biome distribution, resource density, or ob
 - No production database changes.
 - No tests, CI, deployment, or runtime execution without explicit user authorization.
 - Every implementation change must update affected architecture/module documentation and clearly mark implemented, partial, and planned behavior.
+
+
+## 13. Source implementation status — 2027-01-01
+
+**PARTIAL — pure foundation implemented in source.** The new `app.world_creation`
+package now contains immutable World/Region/profile/request/artifact/manifest contracts,
+finite rectangular layout planning, SHA-256 namespaced seed derivation, a counter-based
+deterministic random stream, and deterministic DAG validation/topological planning.
+No generation stage executes yet. Boundary reconciliation, artifact validation,
+PostgreSQL persistence/publication, and runtime bootstrap remain planned. No migrations,
+tests, CI, deployment, or runtime checks were run for this change.

@@ -126,6 +126,6 @@ The Scheduler currently provides bounded per-source command queues, DRR admissio
 - A global simulation tick.
 - A universal Entity base class that forces unrelated domain objects into one state shape.
 
-World creation, idempotent bootstrap, and client/server integration are specified in [World Creation Architecture](world-creation-architecture.md).
+World creation, idempotent bootstrap, and client/server integration are specified in [World Creation Architecture](world-creation.md). The initial World Creation Region-to-runtime mapping is one 16×16 Region per singleton Chunk; see that contract for the explicit adapter.
 
 See [the distributed-world architecture](distributed-world-runtime-design.md), [PostgreSQL write boundary](postgres-runtime-write-boundary.md), and [the implementation roadmap](server-runtime-implementation-roadmap.md) for detailed invariants and ordered work.

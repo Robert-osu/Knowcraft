@@ -191,3 +191,8 @@ Not yet implemented: concrete resource/object placement algorithms and catalogue
 ### Layer identity normalization
 
 `RegionLayerArtifact.create` trims layer ID, version, element ID and type ID before seed derivation and duplicate-ID detection. Whitespace-equivalent element IDs are rejected as duplicates. This is a source-level correction; runtime verification has not been performed.
+
+
+### Client terrain projection (partial)
+
+`app/world_creation/terrain_projection.py` converts a verified terrain artifact into a detached JSON-compatible view. It checks the artifact schema and digest. This is a read-only adapter, not a publication mechanism or a gameplay snapshot. No HTTP endpoint, client bootstrap integration, durable publication, or runtime state synchronization is connected yet. The client must not treat this view as authoritative gameplay state.

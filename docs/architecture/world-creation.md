@@ -316,9 +316,11 @@ The validator checks:
 
 The immutable report contains sorted machine-readable findings, accepted artifact
 digests, successful boundary digests, a valid/invalid status, and a SHA-256 digest over
-canonical report content. It contains no timestamps or random identifiers, so identical
-inputs produce the same report digest. Findings are diagnostic and do not mutate source
-artifacts.
+canonical report content. Local terrain checks include the deterministic terrain seed,
+generator provenance, exact halo coordinate coverage, duplicate-coordinate rejection,
+and interior/grid agreement; these checks also run for isolated Regions with no neighbors.
+The report contains no timestamps or random identifiers, so identical inputs produce the
+same report digest. Findings are diagnostic and do not mutate source artifacts.
 
 The current validator deliberately accepts only the first implemented terrain artifact
 schema. When biome/resource/object stages introduce additional schemas, they require

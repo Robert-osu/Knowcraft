@@ -1,0 +1,211 @@
+# World Creation Architecture
+
+Status: **ARCHITECTURE DEFINED — implementation not started**  
+Scope: authoritative creation and publication of persistent Knowcraft worlds.  
+First target profile: a finite 10 × 10 region layout; each region is 16 × 16 tiles. These are configuration values, not architectural constants.
+
+## 1. Purpose and authority
+
+World Creation is a standalone subsystem responsible for defining, generating, validating, and publishing a world before gameplay begins.
+
+It is independent of Region Runtime:
+- World Creation owns world definitions, layouts, generation profiles, generation jobs, generated artifacts, validation results, and the initial persisted state.
+- Region Runtime owns live Region scheduling, ownership, fencing, commands, and mutable gameplay state after publication.
+- Region Runtime never generates or silently regenerates a Region.
+- World Creation never schedules gameplay commands or acquires live Region ownership.
+
+The browser renderer is a presentation consumer. It is not an authority for world identity, generated content, resources, or gameplay state.
+
+Existing client algorithms and assets may be reused only through explicit, versioned adapters. Existing rendering chunks, caches, and local procedural reconstruction are not World Creation.
+
+## 2. Core domain model
+
+### WorldDefinition
+Immutable, versioned input describing one world:
+- world_id (stable UUID/opaque ID)
+- definition_version
+- world_seed
+- coordinate system and tile dimensions
+- region layout reference
+- generation pipeline version
+- default generation profile reference
+- content/asset catalogue versions
+- creation metadata
+
+Changing generation inputs creates a new definition version or a new world. It must not silently mutate an already published world.
+
+### RegionLayout
+A finite or explicitly declared layout mapping stable Region IDs to integer coordinates:
+- layout_id and layout_version
+- bounds or explicit coordinate set
+- region_id, region_x, region_y
+- adjacency derived from coordinates, not manually duplicated
+
+Initial test layout: x=0..9, y=0..9 (100 Regions). Region dimensions: 16×16 tiles. World tile coordinates:
+- world_x = region_x * 16 + local_x
+- world_y = region_y * 16 + local_y
+
+The layout model must permit other sizes, shapes, sparse layouts, and future expansion without changing core contracts.
+
+### RegionGenerationProfile
+Each Region references an immutable, versioned profile. A profile selects parameters and compatible generators for terrain, biome, resources, objects, and decoration. Profiles are explicit data, not arbitrary executable code.
+
+A profile may differ by Region. Profile edits are managed operations that produce a new profile version and an explicit regeneration/migration plan. They never rewrite persisted Regions implicitly.
+
+### GenerationModule
+A versioned, deterministic stage in a directed acyclic generation graph. Each module declares:
+- module_id and module_version
+- input and output artifact schemas
+- required capabilities/dependencies
+- deterministic seed derivation contract
+- border/neighbor requirements
+- resource and memory budgets
+- compatibility constraints
+
+Modules are composed in a validated DAG. Execution order is topological and deterministic. A module cannot read ambient random state, wall clock, process-global mutable state, or depend on Region generation order.
+
+### RegionArtifact
+An immutable generated result with provenance:
+- world_id, region_id, coordinate
+- WorldDefinition, profile, pipeline, and module versions
+- effective seed derivation identifiers
+- generated layers/entities/resources and boundary descriptors
+- content digest and schema version
+
+### WorldManifest
+A publication record listing the exact set of Regions, their artifact digests, layout, definition and generation versions, validation report, and publication status. It is the immutable handoff contract to Region Runtime and clients.
+
+## 3. Bounded contexts and components
+
+1. **World Definition** — validates and versions WorldDefinition.
+2. **Layout Planner** — builds RegionLayout, stable Region IDs, coordinates, and adjacency.
+3. **Profile Registry** — stores immutable RegionGenerationProfiles and compatibility metadata.
+4. **Pipeline Planner** — resolves module dependencies, validates the DAG, and creates an execution plan.
+5. **Seed Derivation** — derives stable independent seeds from world seed, region coordinate/ID, module ID, and module version. The derivation algorithm is versioned.
+6. **Region Generator** — executes the profile-selected modules and produces RegionArtifacts.
+7. **Boundary Reconciler** — coordinates neighbor-dependent features and emits canonical shared-boundary results.
+8. **World Validator** — validates local Region invariants, cross-Region invariants, layout coverage, references, resource constraints, and artifact digests.
+9. **World Persistence** — writes generated initial state and metadata transactionally to PostgreSQL.
+10. **World Publisher** — atomically marks a complete validated manifest as published and makes it eligible for runtime bootstrap.
+11. **Compatibility Adapters** — optional bridges to existing client content algorithms/assets; no direct authority or hidden dependency.
+
+These components form the World Creation subsystem. They are not Region Runtime gameplay modules and do not register with a Region Scheduler.
+
+## 4. Generation and determinism
+
+Generation inputs are explicit and immutable:
+- world seed
+- WorldDefinition version
+- RegionLayout version and Region coordinate
+- RegionGenerationProfile ID/version
+- pipeline and module versions
+- content catalogue version
+- canonical neighbor/boundary inputs where required
+
+The same complete input tuple must produce the same canonical artifact and digest, independent of execution order, worker, machine, or retry.
+
+Randomness is provided only through a module-scoped deterministic random stream derived by Seed Derivation. Modules must not share mutable random streams.
+
+Generation is retryable. A retry uses the exact persisted input snapshot and version set. It must not pick up newer profiles or module versions midway through a generation job.
+
+### Cross-Region boundaries
+
+A Region is not generated as an isolated 16×16 island when a feature can cross its border.
+
+Boundary-dependent generation uses a canonical protocol:
+1. derive shared boundary identity from the ordered pair of neighboring Region coordinates, edge, world seed, and relevant profile/module versions;
+2. generate a deterministic boundary descriptor or shared feature proposal;
+3. reconcile competing proposals using a stable ordering/rule;
+4. feed the same accepted result to both adjacent Region artifacts;
+5. validate both sides agree before publication.
+
+Corner junctions use a canonical four-Region identity/protocol. The exact terrain and feature algorithms are replaceable modules; boundary identity and reconciliation contracts are stable subsystem responsibilities.
+
+## 5. Lifecycle and state transitions
+
+World lifecycle:
+DRAFT → PLANNED → GENERATING → VALIDATING → READY_TO_PERSIST → PERSISTED → PUBLISHED.
+
+Failure states are explicit (FAILED, CANCELLED) and retain diagnostics and input provenance. Transitions are guarded and auditable.
+
+Per-Region generation lifecycle:
+PLANNED → GENERATING → GENERATED → VALIDATED → PERSISTED.
+
+Rules:
+- generation work is idempotent by world, Region, and immutable input fingerprint;
+- duplicate workers cannot publish conflicting artifacts;
+- a persisted Region artifact is never silently regenerated or overwritten;
+- a failed/incomplete world cannot be published;
+- publication requires the complete expected layout, all Region artifacts persisted, cross-boundary validation passed, and a manifest digest;
+- runtime bootstrap is permitted only from a published manifest;
+- profile or generator changes require an explicit new generation operation and a versioned migration/replacement policy.
+
+## 6. Persistence and transaction boundary
+
+PostgreSQL is the authoritative store for the initial world and its generated Region state.
+
+World Creation persistence must keep the following logically distinct:
+- world definitions and immutable versions
+- layouts and Region placements
+- generation profiles and versions
+- generation jobs and immutable input fingerprints
+- Region artifacts/initial state and content digests
+- boundary reconciliation records
+- validation reports
+- immutable WorldManifest/publication records
+
+The persistence adapter owns transactions and idempotency. It must prevent partial publication: a manifest cannot become PUBLISHED until all required Region artifacts and validation records are present. Large artifact payload storage may be separated later, but PostgreSQL retains authoritative identity, digest, version, and publication metadata.
+
+This architecture does not prescribe new migrations yet. Schema design follows after contracts and current gameplay persistence are reconciled, to avoid duplicating or weakening the existing fencing/ownership boundary. World creation/bootstrap writes must use a separately authorized trusted path; ordinary gameplay runtime credentials must not gain world-authoring privileges.
+
+## 7. Runtime handoff
+
+The only supported handoff is a published WorldManifest plus references to persisted initial Region state.
+
+Bootstrap sequence:
+1. runtime requests an eligible published world;
+2. bootstrap adapter verifies manifest and artifact digests/schema versions;
+3. runtime loads the persisted initial state for each assigned Region;
+4. runtime establishes placement and ownership through the existing Control Plane;
+5. PostgreSQL fencing is installed for the acquired Owner epoch;
+6. Region becomes ready for command admission.
+
+Runtime does not call generators, alter profiles, repair boundaries, or fill missing Regions. Missing/corrupt state blocks readiness and is reported to World Creation/operations.
+
+## 8. First configuration
+
+The first test world is configured as:
+- layout: rectangular 10×10 Region grid;
+- Region coordinates: (0,0) through (9,9);
+- Region dimensions: 16×16 tiles;
+- total: 100 Regions and 160×160 tiles;
+- seed: explicit stored value, never generated implicitly during retry;
+- each Region has an explicit profile reference/version;
+- generation and validation complete before runtime bootstrap.
+
+No assumptions about gameplay rules, biome distribution, resource density, or object placement are embedded in the architecture. Those belong to versioned profiles and modules.
+
+## 9. Implementation sequence
+
+1. Reconcile the architecture with existing Region/World persistence and identify exact extension points; do not alter Region Runtime.
+2. Define typed domain contracts and canonical serialization/fingerprints.
+3. Implement WorldDefinition, RegionLayout, Profile Registry, and DAG planner.
+4. Define and implement seed derivation and deterministic module execution contract.
+5. Evaluate generation technologies only against required properties: deterministic output, neighbor/border support, extensible pipeline, Python integration, license, operational cost. Keep lifecycle, profiles, persistence, validation, and publication under Knowcraft control.
+6. Implement boundary descriptors and reconciliation protocol.
+7. Implement first terrain/biome/resource/object modules through adapters where compatible.
+8. Implement validators and immutable Region artifacts.
+9. Add PostgreSQL persistence and atomic manifest publication, with separately scoped privileges.
+10. Implement runtime bootstrap from published manifests.
+11. Build the 10×10 test world and inspect it through the client renderer as a read-only consumer.
+
+## 10. Non-goals and safety constraints
+
+- No rewrite of the existing client renderer or infinite-world presentation as part of the initial architecture.
+- No use of render chunks/cache entries as authoritative Regions.
+- No generation inside Region Runtime.
+- No silent regeneration or mutation of published/persisted Region artifacts.
+- No client authority over world IDs, seeds, profiles, or generated resources.
+- No production database changes.
+- No tests, CI, deployment, or runtime execution without explicit user authorization.
+- Every implementation change must update affected architecture/module documentation and clearly mark implemented, partial, and planned behavior.

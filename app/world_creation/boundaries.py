@@ -15,24 +15,51 @@ from .contracts import BoundaryReconciliation, RegionArtifact, canonical_json
 class BoundaryReconciliationError(ValueError):
     """Region artifacts cannot be reconciled without mutation."""
 
-def _grid(artifact: RegionArtifact) -> dict[tuple[int,int],dict[str,Any]]:
+def _grid(artifact: RegionArtifact) -> tuple[dict[tuple[int,int],dict[str,Any]],int,int,int]:
     if not artifact.verify_digest():
         raise BoundaryReconciliationError(f"Region {artifact.region_id} has an invalid artifact digest")
-    try: grid=json.loads(artifact.payload_json)["generation_grid"]
+    try:
+        payload=json.loads(artifact.payload_json)
+        grid=payload["generation_grid"]
+        width,height,halo=(payload["region_width_tiles"],payload["region_height_tiles"],payload["halo_tiles"])
+        interior=payload["tiles"]
     except (TypeError,json.JSONDecodeError,KeyError) as exc:
-        raise BoundaryReconciliationError(f"Region {artifact.region_id} has no generation grid") from exc
-    if not isinstance(grid,list) or not grid:
-        raise BoundaryReconciliationError(f"Region {artifact.region_id} generation grid must be non-empty")
+        raise BoundaryReconciliationError(f"Region {artifact.region_id} has an incomplete terrain artifact") from exc
+    for name,value in (("region_width_tiles",width),("region_height_tiles",height),("halo_tiles",halo)):
+        if isinstance(value,bool) or not isinstance(value,int) or value<1:
+            raise BoundaryReconciliationError(f"{name} must be a positive integer")
+    if not isinstance(grid,list) or not isinstance(interior,list):
+        raise BoundaryReconciliationError("terrain grids must be lists")
+
+    origin_x=artifact.coordinate.x*width
+    origin_y=artifact.coordinate.y*height
+    expected={(x,y) for y in range(origin_y-halo,origin_y+height+halo)
+                      for x in range(origin_x-halo,origin_x+width+halo)}
     result={}
     for tile in grid:
-        if not isinstance(tile,dict): raise BoundaryReconciliationError("generation grid entries must be objects")
+        if not isinstance(tile,dict):
+            raise BoundaryReconciliationError("generation grid entries must be objects")
         x,y=tile.get("world_x"),tile.get("world_y")
         if isinstance(x,bool) or not isinstance(x,int) or isinstance(y,bool) or not isinstance(y,int):
             raise BoundaryReconciliationError("generation grid coordinates must be integers")
         key=(x,y)
-        if key in result: raise BoundaryReconciliationError(f"duplicate generation coordinate: {key}")
+        if key in result:
+            raise BoundaryReconciliationError(f"duplicate generation coordinate: {key}")
         result[key]=tile
-    return result
+    if set(result)!=expected:
+        raise BoundaryReconciliationError(
+            f"Region {artifact.region_id} generation grid does not match its declared bounds and halo"
+        )
+    expected_interior=[
+        result[(x,y)]
+        for y in range(origin_y,origin_y+height)
+        for x in range(origin_x,origin_x+width)
+    ]
+    if canonical_json(interior)!=canonical_json(expected_interior):
+        raise BoundaryReconciliationError(
+            f"Region {artifact.region_id} interior tiles do not match its generation grid"
+        )
+    return result,width,height,halo
 
 def reconcile_region_boundary(first: RegionArtifact,second: RegionArtifact)->BoundaryReconciliation:
     """Compare the complete coordinate intersection of two cardinally adjacent halos."""
@@ -42,9 +69,16 @@ def reconcile_region_boundary(first: RegionArtifact,second: RegionArtifact)->Bou
     if first.region_id==second.region_id: raise BoundaryReconciliationError("cannot reconcile a Region with itself")
     dx=second.coordinate.x-first.coordinate.x; dy=second.coordinate.y-first.coordinate.y
     if abs(dx)+abs(dy)!=1: raise BoundaryReconciliationError("Regions must be cardinally adjacent")
-    a,b=_grid(first),_grid(second)
+    a,aw,ah,ahalo=_grid(first)
+    b,bw,bh,bhalo=_grid(second)
+    if (aw,ah,ahalo)!=(bw,bh,bhalo):
+        raise BoundaryReconciliationError("adjacent Region artifacts must use identical dimensions and halo widths")
+    expected_count=(2*ahalo*(ah+2*ahalo)) if dx else (2*bhalo*(aw+2*bhalo))
     shared=sorted(set(a).intersection(b),key=lambda p:(p[1],p[0]))
-    if not shared: raise BoundaryReconciliationError("Region generation halos do not overlap")
+    if len(shared)!=expected_count:
+        raise BoundaryReconciliationError(
+            f"expected {expected_count} shared halo samples, received {len(shared)}"
+        )
     samples=[]
     for coord in shared:
         if canonical_json(a[coord])!=canonical_json(b[coord]):

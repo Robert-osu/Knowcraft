@@ -88,11 +88,12 @@ def generate_terrain_region(request: GenerationRequest, *, halo_tiles: int=HALO_
     if isinstance(halo_tiles,bool) or not isinstance(halo_tiles,int) or halo_tiles<1:
         raise ValueError("halo_tiles must be a positive integer")
     params=json.loads(request.profile.parameters_json)
-    unknown=sorted(set(params)-{"terrain_seed"})
-    if unknown: raise TerrainGenerationError("unsupported terrain profile parameters: "+", ".join(unknown))
-    seed_value=params.get("terrain_seed",request.world_seed)
-    if isinstance(seed_value,bool) or not isinstance(seed_value,int) or not 0<=seed_value<2**64:
-        raise TerrainGenerationError("terrain_seed must be an unsigned 64-bit integer")
+    if params:
+        raise TerrainGenerationError(
+            "terrain generator v1 does not accept Region-local parameters; "
+            "the shared terrain field is derived only from WorldDefinition.world_seed"
+        )
+    seed_value=request.world_seed
     seed=_i32(seed_value)
     ox=request.region.coordinate.x*request.region_width_tiles
     oy=request.region.coordinate.y*request.region_height_tiles

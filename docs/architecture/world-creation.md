@@ -227,13 +227,11 @@ generation results.
 
 ## 13. Source implementation status — 2027-01-01
 
-**PARTIAL — pure foundation implemented in source.** The new `app.world_creation`
-package now contains immutable World/Region/profile/request/artifact/manifest contracts,
-finite rectangular layout planning, SHA-256 namespaced seed derivation, a counter-based
-deterministic random stream, and deterministic DAG validation/topological planning.
-No generation stage executes yet. Boundary reconciliation, artifact validation,
-PostgreSQL persistence/publication, and runtime bootstrap remain planned. No migrations,
-tests, CI, deployment, or runtime checks were run for this change.
+**PARTIAL — source implementation includes the pure domain foundation, first terrain
+generator, and overlap-based boundary reconciliation.** World-level coverage validation,
+shared-boundary planning for connected features, PostgreSQL persistence/publication, and
+runtime bootstrap remain planned. No migrations, tests, CI, deployment, or runtime checks
+were run for this change.
 
 
 ## 14. Generation technology evaluation and decision
@@ -273,13 +271,17 @@ Each artifact contains interior tiles plus a one-tile generation halo, with per-
 ground variant, rock/earth ID, and deterministic crystal-anchor flag. The field is
 evaluated in absolute World tile coordinates, independent of Region generation order.
 
-The terrain profile currently accepts only optional `terrain_seed`; unknown parameters
-fail closed. The default is the immutable World seed. The generator currently does not
+Terrain v1 uses only the immutable World seed. It rejects Region-local terrain parameters
+so neighboring Regions cannot silently choose different base fields. Later Region-specific
+profiles may control independent layers, but any parameter affecting a shared edge must
+enter an explicit boundary-planning contract. The generator currently does not
 create rivers, heightmaps, connected roads, or general objects.
 
-Boundary reconciliation compares every shared coordinate in two cardinally adjacent
-generation halos. It rejects cross-world pairs, non-adjacent Regions, malformed/duplicate
-coordinates, invalid artifact digests, and any tile mismatch. Success emits an immutable
+Boundary reconciliation validates each artifact's declared dimensions, halo bounds,
+interior-to-grid consistency, and exact overlap sample count before comparing every shared
+coordinate in two cardinally adjacent generation halos. It rejects cross-world pairs,
+non-adjacent Regions, malformed/duplicate coordinates, invalid artifact digests, and
+any tile mismatch. Success emits an immutable
 record with the canonical shared-sample SHA-256 digest. It does not mutate or repair
 artifacts. Connected features such as rivers, roads, and structures require a future
 explicit shared-boundary planning stage, not local per-Region randomness.

@@ -1,27 +1,48 @@
 """Knowcraft World Creation subsystem.
+
 ROLE: expose immutable world-generation contracts without importing Region Runtime.
-FLOW: definition/layout/profile -> deterministic request -> terrain artifacts with overlap halos -> boundary reconciliation.
-LEVELS: L1 persistent World; L2 modular generation; L3 contracts, seed, terrain, boundaries, DAG.
-STATUS: PARTIAL — domain contracts, layout, seed, DAG, terrain and boundary reconciliation exist.
-NEXT: world-level validation, PostgreSQL persistence/publication, runtime handoff.
-LIMITS: no DB, network, Scheduler, ownership, or gameplay operations; no import side effects.
+FLOW: definition/layout/profile -> deterministic request -> planned generation DAG ->
+immutable Region artifacts -> validated manifest (persistence/publication adapters follow).
+LEVELS: L1 = persistent World creation; L2 = deterministic modular generation; L3 = contracts,
+seed derivation, and pipeline planning.
+STATUS: PARTIAL — pure domain contracts, layout planning, seed derivation, and DAG planning
+exist in source. Generation stages, boundary reconciliation, validation, persistence,
+publication, and runtime handoff are not yet integrated.
+NEXT: implement canonical boundary contracts and the first pure terrain/profile stages.
+LIMITS: this package performs no database, network, Scheduler, Region ownership, or gameplay
+operations. Importing it has no startup side effects.
 """
-from .boundaries import BoundaryReconciliationError, reconcile_region_boundary
+
 from .contracts import (
-    BoundaryReconciliation, GenerationModuleDefinition, GenerationRequest, RegionArtifact,
-    RegionGenerationProfile, RegionLayout, RegionPlacementSpec, RegionCoordinate,
-    WorldDefinition, WorldLifecycleState, WorldManifest,
+    GenerationModuleDefinition,
+    GenerationRequest,
+    RegionArtifact,
+    RegionGenerationProfile,
+    RegionLayout,
+    RegionPlacementSpec,
+    RegionCoordinate,
+    WorldDefinition,
+    WorldLifecycleState,
+    WorldManifest,
 )
 from .layout import create_rectangular_layout
 from .pipeline import GenerationPipelineError, plan_generation_pipeline
 from .seed import DeterministicRandom, derive_seed
-from .terrain import TerrainGenerationError, generate_terrain_region
 
 __all__ = [
-    "BoundaryReconciliation", "BoundaryReconciliationError", "DeterministicRandom",
-    "GenerationModuleDefinition", "GenerationPipelineError", "GenerationRequest",
-    "RegionArtifact", "RegionCoordinate", "RegionGenerationProfile", "RegionLayout",
-    "RegionPlacementSpec", "TerrainGenerationError", "WorldDefinition",
-    "WorldLifecycleState", "WorldManifest", "create_rectangular_layout", "derive_seed",
-    "generate_terrain_region", "plan_generation_pipeline", "reconcile_region_boundary",
+    "DeterministicRandom",
+    "GenerationModuleDefinition",
+    "GenerationPipelineError",
+    "GenerationRequest",
+    "RegionArtifact",
+    "RegionCoordinate",
+    "RegionGenerationProfile",
+    "RegionLayout",
+    "RegionPlacementSpec",
+    "WorldDefinition",
+    "WorldLifecycleState",
+    "WorldManifest",
+    "create_rectangular_layout",
+    "derive_seed",
+    "plan_generation_pipeline",
 ]

@@ -1,18 +1,8 @@
 """Immutable domain contracts for deterministic World Creation.
 
-ROLE: define validated value objects and canonical fingerprints for world generation.
-FLOW: immutable WorldDefinition + RegionLayout + profile -> GenerationRequest ->
-RegionArtifact -> WorldManifest.
-LEVELS: L1 = persistent World creation; L2 = generation domain contracts; L3 = typed
-dataclasses, canonical JSON, artifact digests, and lifecycle vocabulary.
-STATUS: PARTIAL — foundational contracts are implemented in source; persistence,
-publication guards, and cross-Region validation are not yet implemented.
-NEXT: add boundary descriptors and generation/validation report contracts.
-LIMITS: no database, network, Scheduler, ownership, or gameplay mutation is performed here.
-
-The initial spatial adapter maps one generated 16x16 Region to one runtime Chunk
-coordinate; Region Runtime remains authoritative for placement, ownership, scheduling,
-and gameplay after publication.
+These types deliberately do not depend on app.game_runtime. The initial spatial adapter
+maps one generated 16x16 Region to one runtime Chunk coordinate; Region Runtime remains
+the authority for placement, ownership, scheduling, and gameplay after publication.
 """
 
 from __future__ import annotations
@@ -368,27 +358,3 @@ class WorldManifest:
             "region_artifact_digests": self.region_artifact_digests,
         }
         return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
-
-
-@dataclass(frozen=True, slots=True)
-class BoundaryReconciliation:
-    """Proof that adjacent generated artifacts agree on their shared halo."""
-    world_id: str
-    first_region_id: str
-    second_region_id: str
-    axis: str
-    boundary_coordinate: int
-    shared_sample_count: int
-    shared_digest: str
-
-    def __post_init__(self) -> None:
-        for name in ("world_id", "first_region_id", "second_region_id"):
-            object.__setattr__(self, name, _required_text(getattr(self, name), name))
-        if self.first_region_id == self.second_region_id:
-            raise ValueError("a boundary must connect two different Regions")
-        if self.axis not in ("x", "y"):
-            raise ValueError("boundary axis must be 'x' or 'y'")
-        if isinstance(self.boundary_coordinate, bool) or not isinstance(self.boundary_coordinate, int):
-            raise ValueError("boundary_coordinate must be an integer")
-        _positive_int(self.shared_sample_count, "shared_sample_count")
-        _sha256_hex(self.shared_digest, "shared_digest")

@@ -3,9 +3,10 @@ ROLE: expose immutable world-generation contracts without importing Region Runti
 FLOW: definition/layout/profile -> deterministic request -> terrain artifacts -> boundary and world validation.
 LEVELS: L1 persistent World; L2 modular generation; L3 contracts, seed, terrain, boundaries, DAG, validator.
 STATUS: PARTIAL — domain foundation, terrain generation, boundary reconciliation, and world validation exist.
-NEXT: shared-boundary plans for connected features, PostgreSQL persistence/publication, runtime handoff.
+NEXT: connected-feature routing, PostgreSQL persistence/publication, runtime handoff.
 LIMITS: no DB, network, Scheduler, ownership, or gameplay operations; no import side effects.
 """
+from .boundary_inputs import BoundaryInputs, generate_planned_terrain
 from .boundaries import BoundaryReconciliationError, reconcile_region_boundary
 from .contracts import (
     BoundaryReconciliation, GenerationModuleDefinition, GenerationRequest, RegionArtifact,
@@ -20,6 +21,7 @@ from .terrain import TerrainGenerationError, generate_terrain_region
 from .validator import ValidationFinding, WorldValidationReport, validate_world
 
 __all__ = [
+    "BoundaryInputs", "generate_planned_terrain",
     "EdgeCrossing", "SharedEdgePlan", "plan_shared_edge",
     "BoundaryReconciliation", "BoundaryReconciliationError", "DeterministicRandom",
     "GenerationModuleDefinition", "GenerationPipelineError", "GenerationRequest",

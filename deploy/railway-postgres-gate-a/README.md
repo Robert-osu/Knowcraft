@@ -13,8 +13,10 @@ keys.
   image's PostgreSQL major version.
 - **pgsodium**: installed as the signed PIGSTY Debian package matching that same
   PostgreSQL major version; its runtime dependency on libsodium is package-managed.
-- The build checks that both extension control files exist and that pgsodium.so
-  links to libsodium.
+- The build checks that both extension control files exist, prints the shared-library
+  dependencies of pgsodium.so, and fails only when a dependency is unresolved.
+  It does not assume that the library must expose a dynamically linked entry named
+  `libsodium`; package installation supplies package-managed dependencies.
 - On a fresh data directory only, the init SQL creates pgcrypto and pgsodium.
   It does not run on an already initialized volume.
 

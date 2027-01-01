@@ -85,7 +85,7 @@ Implemented in source:
 - `app/module_system.py`: module contract, context, capability registry, deterministic dependency resolver, lifecycle host, rollback, reverse shutdown, and diagnostics.
 - `app/application_modules.py`: adapters for the existing dialogue worker and optional gameplay Region runtime.
 - `app/main.py`: registers those adapters in FastAPI lifespan and obtains the game runtime capability for backward-compatible `app.state.game_runtime`.
-- `app/game_runtime/region_modules.py`: resolves a separate gameplay module graph and registers its modules into every Region Scheduler before startup.
+- `app/game_runtime/region_modules.py`: resolves immutable gameplay module definitions and creates/registers a distinct runtime module instance for every Region Scheduler before startup.
 - `app/game_runtime/region_runtime.py`: invokes that host for both restored and newly registered local Regions.
 - `app/main.py`: passes the fresh module set from `build_region_modules()` into the canonical Region host.
 
@@ -98,11 +98,11 @@ Not yet migrated:
 
 ## 6. Region module registration contract
 
-A Region module implements `RegionModule` and declares a stable `module_id`, `version`, tuple-valued `requires` and `provides`, and synchronous `register(context)`. The host validates unique providers, missing requirements, self-dependencies, and cycles before registering modules. The resolved order is deterministic.
+A Region module runtime instance implements `RegionModule` and synchronous `register(context)`. The shared `RegionModuleDefinition` declares stable `module_id`, `version`, tuple-valued `requires` and `provides`, plus `factory(region_id)`. The host validates definitions, unique providers, missing requirements, self-dependencies, and cycles before registering modules. The resolved order is deterministic.
 
 Each Region receives a fresh `RegionModuleContext` containing its Region ID, the narrow registration operations, and only the capabilities published by earlier declared providers. A module may call `require()` only for a capability in its own `requires` declaration and may publish only capabilities in its own `provides` declaration. Every declared capability must be published during registration. Use the module ID as a prefix for system IDs, resource IDs, and command types to keep registrations unique within each Region.
 
-The host invokes the same module configuration objects once per Region. Module objects must therefore be stateless across Regions: Region-specific mutable state belongs in resources or closures created during that Region's registration. Registration is configuration-only; it must not start threads, timers, network clients, or other independently managed work. Use system `initialize`/`shutdown` callbacks for resources whose lifetime belongs to a registered system.
+The host shares immutable definitions and their configuration-only factories, but calls each factory once per Region to obtain a distinct runtime module instance. It verifies that the returned instance matches the definition's identity and capability declarations and rejects reuse of any previously returned instance. Region-specific mutable state may live on that Region's module instance, in resources, or in closures created during registration. Factories and registration remain configuration-only: they must not start threads, timers, network clients, or other independently managed work. Use system `initialize`/`shutdown` callbacks for resources whose lifetime belongs to a registered system.
 
 The context exposes only `register_system`, `register_resource`, and `register_command_handler`, declared capability exchange, and `context.events`. The event bus accepts versioned `DomainEvent` values. Publication is permitted only from an active command/system callback and is committed with that callback's state and receipt; PostgreSQL-authoritative publication enters the existing Outbox. Local subscribers are post-commit best-effort observers, not authoritative write handlers. Durable consumers use Inbox deduplication and submit follow-up commands through trusted ingress. The context does not expose Scheduler execution, ingress, or commit controls to registration code. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state. Module boundaries are architectural contracts, not a security boundary. The Scheduler remains the only authoritative writer, and PostgreSQL commit fencing and atomic state/receipt/events/outbox commits are unchanged.
 

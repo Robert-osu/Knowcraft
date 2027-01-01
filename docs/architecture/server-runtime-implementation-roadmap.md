@@ -15,7 +15,7 @@ Implemented in source:
 - `app/module_system.py` provides module identity/version metadata, capability declarations, dependency validation and ordering, enforcement of declared capabilities, lifecycle ownership, startup rollback, reverse shutdown, and diagnostics.
 - `app/application_modules.py` adapts the dialogue scheduler and optional gameplay Region runtime.
 - `app/main.py` registers the dialogue adapter and conditionally registers the gameplay adapter through `ApplicationModuleHost`; the existing `app.state.game_runtime` access remains available.
-- `app/game_runtime/region_modules.py` provides a separate per-Region module contract, deterministic capability dependency resolution, and configuration-time registration.
+- `app/game_runtime/region_modules.py` provides immutable module definitions, per-Region runtime instance factories with reuse rejection, deterministic capability dependency resolution, and configuration-time registration.
 - `ServerMultiRegionRuntime` invokes the Region module host for every restored or newly registered Region before its Scheduler can start.
 - `app/main.py` injects the fresh module set from `build_region_modules()`; the factory is the single composition point for future gameplay module registration and currently returns an empty tuple.
 

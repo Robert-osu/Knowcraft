@@ -117,6 +117,7 @@ from .scheduler import (
 )
 from .region_modules import (
     RegionModule,
+    RegionModuleDefinition,
     RegionModuleContext,
     RegionModuleHost,
     RegionModuleRegistrationError,
@@ -204,6 +205,7 @@ __all__ = [
     "ServerSimulationScheduler",
     "SimulationContext",
     "RegionModule",
+    "RegionModuleDefinition",
     "RegionModuleContext",
     "RegionModuleHost",
     "RegionModuleRegistrationError",

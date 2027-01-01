@@ -74,7 +74,7 @@ It does not implement game rules or mutate world state.
 
 Represents the one persistent world and owns its runtime-scoped services: Region hosting, per-Region module composition, scheduler, domain-system registry, state access boundary, and persistence coordination. It is not a separate world per player or per browser session.
 
-The Region Module Host resolves each configured gameplay module graph and registers it into each hosted Region before that Region's Scheduler starts. It is a configuration boundary, not a second execution loop or lifecycle supervisor. SystemRegistry/Scheduler retain ownership of system initialization, execution, and shutdown. See [Region Module Integration](region-module-integration.md).
+The Region Module Host resolves immutable gameplay module definitions and creates a distinct runtime instance from each definition factory for every hosted Region before that Region's Scheduler starts. It is a configuration boundary, not a second execution loop or lifecycle supervisor. SystemRegistry/Scheduler retain ownership of system initialization, execution, and shutdown. See [Region Module Integration](region-module-integration.md).
 
 ### 4.3 Simulation Scheduler
 
@@ -85,7 +85,7 @@ Owns the authoritative simulation execution context and tick lifecycle. It:
 - serializes command handling and event-driven domain work;
 - provides the only context in which authoritative in-memory state can be committed.
 
-The scheduler does not own domain rules, authentication, database schema, or network protocol details. Domain modules are installed before startup through RegionModuleHost; they use the RegionModuleContext registration contract rather than reaching into Scheduler execution or commit controls.
+The scheduler does not own domain rules, authentication, database schema, or network protocol details. Domain module definitions are installed before startup through RegionModuleHost; each Region receives isolated runtime module instances, which use the RegionModuleContext registration contract rather than reaching into Scheduler execution or commit controls.
 
 ### 4.4 Command Ingress
 
@@ -228,6 +228,7 @@ Known gaps from static inspection of the current branch:
 - the system registry validates dependencies, seals registration, orders systems, and manages initialization/shutdown; the resource registry now validates declared read access and single-owner writes for explicitly registered resources, but legacy objects captured by closures/globals and state not yet migrated remain outside this boundary;
 - command handlers and event subscribers do not receive resource capabilities; local event subscribers are observer-only and must not mutate authoritative state;
 - Region modules now have a versioned DomainEvent API; publication is restricted to active command/system callbacks and is staged with the authoritative transaction;
+- Region module definitions are shared configuration only; the host creates a distinct runtime instance per Region and rejects factory instance reuse or metadata drift; factory implementations themselves must remain free of Region runtime state;
 - local subscriber exceptions are isolated and logged; durable Outbox delivery is at-least-once with Inbox deduplication, while overload response and graceful drain semantics remain open;
 - runtime activity-mode requests are queued and applied at scheduler tick boundaries;
 - server runtime is not integrated with the existing game server entry point or legacy gameplay.

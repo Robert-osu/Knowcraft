@@ -12,7 +12,7 @@ This is a Knowcraft-specific integration contract, not a generic engine/plugin p
 ## 2. Ownership and lifecycle
 
 - `ServerMultiRegionRuntime` owns the `RegionModuleHost`.
-- `RegionModuleHost` resolves the same configured module graph and invokes its registration once for each hosted Region.
+- `RegionModuleHost` resolves immutable module definitions once, then invokes each definition factory to create and register a distinct runtime module instance for every hosted Region.
 - `RegionModuleContext` supplies the Region ID, narrow registration operations, declared module capabilities, and a `RegionEventBus` at `context.events`.
 - `SystemRegistry` validates system dependencies and owns system initialization/shutdown order.
 - `ServerSimulationScheduler` owns authoritative execution, command admission, resource staging, event publication, and commit sequencing.
@@ -23,7 +23,7 @@ The Region module host is configuration-only. It does not start threads, own wor
 
 ## 3. Module contract
 
-A module implements:
+A module definition declares stable metadata and a factory. The factory receives the Region ID and returns a fresh runtime instance:
 
 ```python
 class ExampleGameplayModule:
@@ -31,6 +31,9 @@ class ExampleGameplayModule:
     version = "1.0"
     requires = ()
     provides = ("gameplay.example.service",)
+
+    def __init__(self, region_id):
+        self.region_id = region_id
 
     def update(self, tick_context):
         ...
@@ -48,6 +51,15 @@ class ExampleGameplayModule:
             effect_policy="outbox_only",
         )
         context.publish("gameplay.example.service", self)
+
+
+definition = RegionModuleDefinition(
+    module_id="gameplay.example",
+    version="1.0",
+    requires=(),
+    provides=("gameplay.example.service",),
+    factory=lambda region_id: ExampleGameplayModule(region_id),
+)
 ```
 
 The example illustrates the registration shape only; it is not an implemented gameplay module. In PostgreSQL-authoritative mode, durable system and command callbacks must declare `effect_policy="outbox_only"`; the Scheduler rejects incompatible registrations. Production modules must declare all dependencies, resource ownership, command handlers, and execution policies required by their domain contract.
@@ -97,7 +109,7 @@ A module can call `context.require(capability)` only for a capability in its own
 
 ## 4. Per-Region behavior
 
-The application composition root calls `build_region_modules()` to create the module set and passes it as `ServerMultiRegionRuntime(region_modules=...)`. The factory currently returns an empty tuple because no real gameplay domain has been migrated. The module objects passed to the runtime are configuration objects shared across Regions. The host creates a new context and invokes each module's `register` once for each Region. Module instances must not retain Region-specific mutable state. A module should create per-Region closures/services during registration and put authoritative mutable state behind Scheduler-registered resources.
+The application composition root calls `build_region_modules()` to create immutable module definitions and passes them as `ServerMultiRegionRuntime(region_modules=...)`. The factory currently returns an empty tuple because no real gameplay domain has been migrated. Definitions and their factories are shared configuration; each Region receives a newly constructed runtime module instance. The host rejects factories that return a previously used instance or an instance whose identity/capability declarations differ from its definition. Factories must themselves remain configuration-only and must not retain Region runtime state. Authoritative mutable state belongs behind Scheduler-registered resources.
 
 All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
 

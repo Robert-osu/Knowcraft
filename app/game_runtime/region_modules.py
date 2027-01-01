@@ -12,12 +12,14 @@ a typed event-bus adapter over Scheduler/Outbox event publication are integrated
 NEXT: migrate real gameplay responsibilities incrementally and define their concrete
 event payload schemas and durable Inbox consumers.
 LIMITS: modules are trusted in-process Python code, not sandboxed. Registration must be
-configuration-only; systems own runtime initialization/shutdown. Module instances are
-shared across Regions and must not retain Region-specific mutable state.
+configuration-only; systems own runtime initialization/shutdown. Definitions are
+shared configuration; each Region receives a fresh module instance from its factory.
+Factories must not retain Region-specific mutable state.
 """
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 import inspect
 from typing import Any, Protocol
 
@@ -30,7 +32,7 @@ from .scheduler import (
 
 
 class RegionModule(Protocol):
-    """Declarative gameplay module installed independently into every hosted Region."""
+    """One Region-local runtime instance of a gameplay module."""
 
     module_id: str
     version: str
@@ -38,6 +40,17 @@ class RegionModule(Protocol):
     provides: tuple[str, ...]
 
     def register(self, context: "RegionModuleContext") -> None: ...
+
+
+@dataclass(frozen=True, slots=True)
+class RegionModuleDefinition:
+    """Shared immutable metadata and a factory for isolated Region instances."""
+
+    module_id: str
+    version: str
+    requires: tuple[str, ...]
+    provides: tuple[str, ...]
+    factory: Callable[[str], RegionModule]
 
 
 class RegionModuleRegistrationError(ValueError):
@@ -216,21 +229,27 @@ class RegionModuleHost:
     recurring execution, and shutdown remain owned by SystemRegistry/Scheduler.
     """
 
-    def __init__(self, modules: Iterable[RegionModule] = ()) -> None:
-        self._modules: dict[str, RegionModule] = {}
-        self._ordered: tuple[RegionModule, ...] | None = None
+    def __init__(self, modules: Iterable[RegionModuleDefinition] = ()) -> None:
+        self._modules: dict[str, RegionModuleDefinition] = {}
+        self._ordered: tuple[RegionModuleDefinition, ...] | None = None
         self._providers: dict[str, str] = {}
         self._configured_regions: set[str] = set()
+        # Retain instances so a faulty factory cannot evade identity checks via id reuse.
+        self._created_instances: list[RegionModule] = []
         for module in modules:
             self.add(module)
 
-    def add(self, module: RegionModule) -> None:
+    def add(self, module: RegionModuleDefinition) -> None:
         if self._ordered is not None or self._configured_regions:
             raise RuntimeError("Region modules cannot be added after configuration begins")
-        module_id = getattr(module, "module_id", None)
-        version = getattr(module, "version", None)
-        requires = getattr(module, "requires", None)
-        provides = getattr(module, "provides", None)
+        if not isinstance(module, RegionModuleDefinition):
+            raise RegionModuleRegistrationError(
+                "RegionModuleHost accepts RegionModuleDefinition values, not runtime instances"
+            )
+        module_id = module.module_id
+        version = module.version
+        requires = module.requires
+        provides = module.provides
         if not isinstance(module_id, str) or not module_id.strip():
             raise RegionModuleRegistrationError("module_id must be a non-empty string")
         if module_id in self._modules:
@@ -252,13 +271,13 @@ class RegionModuleHost:
                 raise RegionModuleRegistrationError(
                     f"Region module {module_id!r} repeats a {field_name} capability"
                 )
-        if not callable(getattr(module, "register", None)):
+        if not callable(module.factory):
             raise RegionModuleRegistrationError(
-                f"Region module {module_id!r} must implement register(context)"
+                f"Region module {module_id!r} must declare a callable factory(region_id)"
             )
         self._modules[module_id] = module
 
-    def _resolve(self) -> tuple[RegionModule, ...]:
+    def _resolve(self) -> tuple[RegionModuleDefinition, ...]:
         if self._ordered is not None:
             return self._ordered
 
@@ -322,6 +341,44 @@ class RegionModuleHost:
         self._ordered = tuple(self._modules[module_id] for module_id in ordered_ids)
         return self._ordered
 
+    def _create_region_instance(
+        self, definition: RegionModuleDefinition, region_id: str
+    ) -> RegionModule:
+        try:
+            instance = definition.factory(region_id)
+        except Exception as exc:
+            raise RegionModuleRegistrationError(
+                f"factory for module {definition.module_id!r} failed in Region "
+                f"{region_id!r}: {type(exc).__name__}: {exc}"
+            ) from exc
+        if not callable(getattr(instance, "register", None)):
+            raise RegionModuleRegistrationError(
+                f"factory for module {definition.module_id!r} did not return "
+                "an instance implementing register(context)"
+            )
+        actual = (
+            getattr(instance, "module_id", None),
+            getattr(instance, "version", None),
+            getattr(instance, "requires", None),
+            getattr(instance, "provides", None),
+        )
+        expected = (
+            definition.module_id, definition.version,
+            definition.requires, definition.provides,
+        )
+        if actual != expected:
+            raise RegionModuleRegistrationError(
+                f"factory for module {definition.module_id!r} returned an instance "
+                "whose identity or capability declarations differ from its definition"
+            )
+        if any(instance is previous for previous in self._created_instances):
+            raise RegionModuleRegistrationError(
+                f"factory for module {definition.module_id!r} reused a runtime instance; "
+                "each Region requires an isolated module object"
+            )
+        self._created_instances.append(instance)
+        return instance
+
     def configure(
         self, region_id: str, scheduler: ServerSimulationScheduler
     ) -> None:
@@ -332,7 +389,8 @@ class RegionModuleHost:
             raise RuntimeError(f"Region {region_id!r} modules are already configured")
         ordered = self._resolve()
         context = RegionModuleContext(region_id, scheduler, self._providers)
-        for module in ordered:
+        for definition in ordered:
+            module = self._create_region_instance(definition, region_id)
             context._activate(module)
             try:
                 registration_result = module.register(context)
@@ -353,8 +411,8 @@ class RegionModuleHost:
 
 
 
-def build_region_modules() -> tuple[RegionModule, ...]:
-    """Create the gameplay module set for one ServerMultiRegionRuntime.
+def build_region_modules() -> tuple[RegionModuleDefinition, ...]:
+    """Create immutable gameplay definitions for one ServerMultiRegionRuntime.
 
     This composition point intentionally returns no domain modules yet. Real
     gameplay responsibilities are added here incrementally after their state,

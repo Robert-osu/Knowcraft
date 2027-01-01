@@ -33,7 +33,7 @@ from .control_plane import (
     ChunkCoordinate, ControlPlaneRepository, RegionDefinition, WorldControlPlane,
 )
 from .scheduler import ServerSimulationScheduler
-from .region_modules import RegionModule, RegionModuleHost
+from .region_modules import RegionModuleDefinition, RegionModuleHost
 from .postgres_authoritative_commit import (
     ControlPlaneCommitCapability, OwnerCommitCapability, PostgresAuthoritativeCommitter,
 )
@@ -76,7 +76,7 @@ class ServerMultiRegionRuntime:
         consensus_control_plane: ConsensusControlPlaneClient | None = None,
         ownership_renew_interval_seconds: float = 5.0,
         outbox_publisher: OutboxPublisher | Callable | None = None,
-        region_modules: Iterable[RegionModule] = (),
+        region_modules: Iterable[RegionModuleDefinition] = (),
         outbox_batch_size: int = 100,
         outbox_poll_interval_seconds: float = 0.5,
     ) -> None:
@@ -93,8 +93,8 @@ class ServerMultiRegionRuntime:
             raise ValueError("coordinator_server_id must be a non-empty string when provided")
         self.coordinator_server_id = coordinator_server_id or local_server_id
         self._scheduler_options = dict(scheduler_options or {})
-        # Module instances are shared configuration objects; configure() creates a
-        # fresh capability context and invokes each module once for every Region.
+        # Immutable definitions are shared; each Region receives a fresh runtime module
+        # instance from every definition factory before Scheduler startup.
         self._region_module_host = RegionModuleHost(region_modules)
         if (
             not isinstance(ownership_renew_interval_seconds, (int, float))

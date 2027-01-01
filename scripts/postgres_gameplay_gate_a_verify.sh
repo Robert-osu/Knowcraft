@@ -163,7 +163,7 @@ checks AS (
     SELECT
       CASE WHEN
         (SELECT count(*) FROM required_tables t
-          WHERE to_regclass('public.'||t.name) IS NOT NULL)=6
+          WHERE to_regclass('public.'||t.name) IS NOT NULL)=7
         AND NOT EXISTS (
           SELECT 1 FROM principal_roles r
           JOIN pg_roles pr ON pr.rolname=r.name

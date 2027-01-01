@@ -1,7 +1,8 @@
 """Shared edge contracts for future connected-feature generation.
 ROLE: bind explicit feature crossings to one canonical pair of adjacent Regions.
 FLOW: two immutable generation requests + declared crossings -> shared edge plan.
-STATUS: contract/planner implemented; terrain and connected-feature generators do not consume it yet.
+STATUS: contract/planner implemented; boundary_inputs binds plans to terrain artifact provenance.
+Connected-feature generators and routing are not implemented.
 LIMITS: no feature routing, corner junctions, generation, persistence or runtime operations.
 """
 from __future__ import annotations

@@ -2,9 +2,7 @@
 # Do not point this image at an existing volume until the PostgreSQL major version
 # and volume layout have been confirmed to match exactly.
 ARG POSTGRES_BASE_IMAGE=ghcr.io/railwayapp-templates/postgres-ssl:18
-FROM \${POSTGRES_BASE_IMAGE}
-
-USER root
+FROM $POSTGRES_BASE_IMAGE
 
 # Keep Railway's SSL/volume-aware entrypoint and add only the missing extensions.
 # PIGSTY publishes signed Debian packages for pgsodium across supported PostgreSQL
@@ -12,9 +10,9 @@ USER root
 # extension binary is built for the exact server major.
 RUN set -eux; \
     . /etc/os-release; \
-    CODENAME="\${VERSION_CODENAME:-}"; \
+    CODENAME="$VERSION_CODENAME"; \
     case "$CODENAME" in bookworm|trixie) ;; *) echo "Unsupported Debian release: $CODENAME" >&2; exit 1 ;; esac; \
-    PG_MAJOR="$(pg_config --version | sed -E 's/^PostgreSQL ([0-9]+).*/\\1/')"; \
+    PG_MAJOR="$(pg_config --version | sed -E 's/^PostgreSQL ([0-9]+).*/\1/')"; \
     test -n "$PG_MAJOR"; \
     apt-mark hold "postgresql-$PG_MAJOR" "postgresql-client-$PG_MAJOR"; \
     apt-get update; \
@@ -41,6 +39,3 @@ RUN set -eux; \
 # These scripts run only when PostgreSQL initializes a NEW, empty data directory.
 # They do not run against an already initialized Railway volume.
 COPY --chmod=644 ./init/10-knowcraft-crypto-extensions.sql /docker-entrypoint-initdb.d/10-knowcraft-crypto-extensions.sql
-
-# Restore the upstream image's unprivileged runtime identity.
-USER postgres

@@ -26,6 +26,63 @@ from .contracts import (
 from .terrain import ARTIFACT_SCHEMA_VERSION, GENERATOR_ID, GENERATOR_VERSION
 
 
+def _terrain_payload_error(payload: object, *, coordinate: object, width: int, height: int, world_seed: int) -> str | None:
+    """Validate the complete local terrain-v1 grid, including isolated Regions."""
+    if not isinstance(payload, dict):
+        return "terrain payload must be an object"
+    if payload.get("generator_id") != GENERATOR_ID or payload.get("generator_version") != GENERATOR_VERSION:
+        return "terrain generator provenance does not match the supported generator"
+    if payload.get("region_width_tiles") != width or payload.get("region_height_tiles") != height:
+        return "terrain dimensions do not match RegionLayout"
+    halo = payload.get("halo_tiles")
+    if isinstance(halo, bool) or not isinstance(halo, int) or halo < 1:
+        return "halo_tiles must be a positive integer"
+    expected_seed = int.from_bytes(
+        hashlib.sha256(f"{GENERATOR_ID}@{GENERATOR_VERSION}:{world_seed}".encode("ascii")).digest()[:4],
+        "big",
+        signed=False,
+    )
+    if payload.get("terrain_seed") != expected_seed:
+        return "terrain seed does not match the immutable World seed"
+    grid, interior = payload.get("generation_grid"), payload.get("tiles")
+    if not isinstance(grid, list) or not isinstance(interior, list):
+        return "terrain generation_grid and tiles must be lists"
+    origin_x, origin_y = coordinate.x * width, coordinate.y * height
+    expected_grid = {
+        (x, y)
+        for y in range(origin_y - halo, origin_y + height + halo)
+        for x in range(origin_x - halo, origin_x + width + halo)
+    }
+    indexed = {}
+    for tile in grid:
+        if not isinstance(tile, dict):
+            return "terrain grid entries must be objects"
+        x, y = tile.get("world_x"), tile.get("world_y")
+        if isinstance(x, bool) or not isinstance(x, int) or isinstance(y, bool) or not isinstance(y, int):
+            return "terrain tile coordinates must be integers"
+        if not isinstance(tile.get("tile_id"), str):
+            return "terrain tile_id must be a string"
+        variant = tile.get("ground_variant")
+        if isinstance(variant, bool) or not isinstance(variant, int):
+            return "terrain ground_variant must be an integer"
+        if not isinstance(tile.get("crystal_anchor"), bool):
+            return "terrain crystal_anchor must be a boolean"
+        key = (x, y)
+        if key in indexed:
+            return "terrain generation_grid contains duplicate coordinates"
+        indexed[key] = tile
+    if set(indexed) != expected_grid:
+        return "terrain generation_grid does not exactly match declared Region bounds and halo"
+    expected_interior = [
+        indexed[(x, y)]
+        for y in range(origin_y, origin_y + height)
+        for x in range(origin_x, origin_x + width)
+    ]
+    if canonical_json(interior) != canonical_json(expected_interior):
+        return "terrain interior tiles do not match the corresponding generation_grid cells"
+    return None
+
+
 @dataclass(frozen=True, slots=True, order=True)
 class ValidationFinding:
     """Stable machine-readable validation issue; message text is diagnostic only."""
@@ -169,6 +226,12 @@ def validate_world(
         by_id[artifact.region_id] = artifact
 
     expected_by_id = {item.region_id: item for item in layout.regions}
+    for override_id in sorted(set(region_profiles) - set(expected_by_id)):
+        findings.append(ValidationFinding(
+            "profile.unexpected_region_override", "error",
+            "A profile override targets a Region that is not present in the planned layout.",
+            override_id,
+        ))
     for unexpected_id in sorted(set(by_id) - set(expected_by_id)):
         findings.append(ValidationFinding(
             "artifact.unexpected_region", "error",
@@ -250,19 +313,17 @@ def validate_world(
 
         try:
             payload = json.loads(artifact.payload_json)
-            expected_provenance = {
-                "generator_id": GENERATOR_ID,
-                "generator_version": GENERATOR_VERSION,
-                "region_width_tiles": layout.region_width_tiles,
-                "region_height_tiles": layout.region_height_tiles,
-            }
-            for key, expected_value in expected_provenance.items():
-                if payload.get(key) != expected_value:
-                    findings.append(ValidationFinding(
-                        "artifact.provenance_mismatch", "error",
-                        f"Artifact provenance field {key!r} does not match the expected value.",
-                        region_id,
-                    ))
+            payload_error = _terrain_payload_error(
+                payload,
+                coordinate=placement.coordinate,
+                width=layout.region_width_tiles,
+                height=layout.region_height_tiles,
+                world_seed=definition.world_seed,
+            )
+            if payload_error is not None:
+                findings.append(ValidationFinding(
+                    "artifact.terrain_payload_invalid", "error", payload_error, region_id,
+                ))
         except (TypeError, json.JSONDecodeError, AttributeError):
             findings.append(ValidationFinding(
                 "artifact.payload_invalid", "error",

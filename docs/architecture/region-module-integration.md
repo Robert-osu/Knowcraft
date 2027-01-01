@@ -23,7 +23,7 @@ The Region module host is configuration-only. It does not start threads, own wor
 
 ## 3. Module contract
 
-A module definition declares stable metadata and a factory. The factory receives the Region ID and returns a fresh runtime instance:
+A module definition declares stable metadata and a factory. The factory receives the Region ID and returns a fresh runtime instance. The example assumes `RegionModuleDefinition` is imported from `app.game_runtime`:
 
 ```python
 class ExampleGameplayModule:

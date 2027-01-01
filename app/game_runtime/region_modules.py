@@ -248,3 +248,14 @@ class RegionModuleHost:
                 ) from exc
             context._deactivate()
         self._configured_regions.add(region_id)
+
+
+
+def build_region_modules() -> tuple[RegionModule, ...]:
+    """Create the gameplay module set for one ServerMultiRegionRuntime.
+
+    This composition point intentionally returns no domain modules yet. Real
+    gameplay responsibilities are added here incrementally after their state,
+    command/event contracts, and single-writer ownership have been defined.
+    """
+    return ()

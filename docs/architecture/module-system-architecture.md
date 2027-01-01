@@ -41,15 +41,17 @@ A Region gameplay module uses a separate configuration contract: the same identi
 
 Capabilities are interfaces/services, not arbitrary access to another module's private objects. A module must not publish undeclared capabilities and must publish every declared capability before startup completes. Duplicate providers, missing requirements, self-dependencies, and dependency cycles fail before module startup.
 
-## 3. Dependency and lifecycle rules
+## 3. Application module dependency and lifecycle rules
 
-1. Modules are registered before startup.
+The following startup/rollback rules describe `ApplicationModuleHost`. Region module registration is configuration-only and is defined separately in Section 6.
+
+1. Application modules are registered before startup.
 2. The resolver builds a deterministic dependency order from capability providers.
-3. A provider starts before every module that requires its capability.
-4. A module publishes capabilities only while its own startup lifecycle is active.
-5. Startup failure triggers reverse-order rollback, including the module whose startup failed partway through.
-6. Shutdown runs in reverse startup order and attempts to stop every started module.
-7. A stopped host cannot be restarted; create a new host for a new application lifespan.
+3. An application capability provider starts before every module that requires its capability.
+4. An application module publishes capabilities only while its own startup lifecycle is active.
+5. Application startup failure triggers reverse-order rollback, including the module whose startup failed partway through.
+6. Application shutdown runs in reverse startup order and attempts to stop every started module.
+7. A stopped application host cannot be restarted; create a new host for a new application lifespan.
 8. Optional functionality is omitted by not registering its module. Required dependents then fail validation if they require an omitted capability.
 9. Module boundaries do not replace database fencing, authorization, event idempotency, or domain ownership.
 
@@ -84,6 +86,7 @@ Implemented in source:
 - `app/main.py`: registers those adapters in FastAPI lifespan and obtains the game runtime capability for backward-compatible `app.state.game_runtime`.
 - `app/game_runtime/region_modules.py`: resolves a separate gameplay module graph and registers its modules into every Region Scheduler before startup.
 - `app/game_runtime/region_runtime.py`: invokes that host for both restored and newly registered local Regions.
+- `app/main.py`: passes the fresh module set from `build_region_modules()` into the canonical Region host.
 
 Not yet migrated:
 - API routers and their service ownership;
@@ -114,7 +117,7 @@ Detailed contract: [Region Module Integration](region-module-integration.md).
 - Shared contracts contain stable data shapes and semantics, not private implementation objects.
 - Infrastructure adapters are selected at composition time; domain modules depend on contracts, not concrete database/broker clients.
 - A module may be absent only when no registered module requires its capabilities.
-- Module lifecycle must own every task, thread, connection pool, and subscription it starts.
+- Application module lifecycle must own every task, thread, connection pool, and subscription it starts. Region systems own the resources acquired by their own initialize/shutdown callbacks.
 
 ## 8. Verification and limitations
 

@@ -31,20 +31,20 @@ Server Process
     ├── Runtime Lifecycle / Configuration
     ├── World Runtime (one instance)
     │   ├── Region Module Host  [configuration only; one module graph per Region]
-    │   └── Simulation Scheduler  [single authoritative execution context]
-    │       ├── Tick Coordinator
-    │       ├── Command Phase
-    │       │   ├── Command Ingress
-    │       │   └── Fair Command Dispatcher
-    │       ├── System Registry / System Runner
-    │       ├── Event Dispatcher
-    │       └── World State Access Boundary
-    │   ├── Domain Systems
-    │   │   ├── Player / Actor
-    │   │   ├── Bot / Task
-    │   │   ├── Resource / Inventory
-    │   │   ├── Buildings / Base Coordination
-    │   │   └── Terminal Communication
+    │   ├── Simulation Scheduler  [single authoritative execution context]
+    │   │   ├── Tick Coordinator
+    │   │   ├── Command Phase
+    │   │   │   ├── Command Ingress
+    │   │   │   └── Fair Command Dispatcher
+    │   │   ├── System Registry / System Runner
+    │   │   ├── Domain Systems
+    │   │   │   ├── Player / Actor
+    │   │   │   ├── Bot / Task
+    │   │   │   ├── Resource / Inventory
+    │   │   │   ├── Buildings / Base Coordination
+    │   │   │   └── Terminal Communication
+    │   │   ├── Event Dispatcher
+    │   │   └── World State Access Boundary
     │   └── Persistence Coordinator
     │       ├── Durable State + Critical Event Journal
     │       ├── Command Receipts

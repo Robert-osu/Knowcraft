@@ -114,6 +114,7 @@ from .region_modules import (
     RegionModuleContext,
     RegionModuleHost,
     RegionModuleRegistrationError,
+    build_region_modules,
 )
 from .system_registry import (
     SystemDescriptor,
@@ -195,6 +196,7 @@ __all__ = [
     "RegionModuleContext",
     "RegionModuleHost",
     "RegionModuleRegistrationError",
+    "build_region_modules",
     "ResourceDescriptor",
     "ResourceRegistry",
     "ResourceRegistryError",

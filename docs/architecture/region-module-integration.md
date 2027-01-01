@@ -61,7 +61,7 @@ A module can call `context.require(capability)` only for a capability in its own
 
 ## 4. Per-Region behavior
 
-The module objects passed to `ServerMultiRegionRuntime(region_modules=...)` are configuration objects shared across Regions. The host creates a new context and invokes each module's `register` once for each Region. Module instances must not retain Region-specific mutable state. A module should create per-Region closures/services during registration and put authoritative mutable state behind Scheduler-registered resources.
+The application composition root calls `build_region_modules()` to create the module set and passes it as `ServerMultiRegionRuntime(region_modules=...)`. The factory currently returns an empty tuple because no real gameplay domain has been migrated. The module objects passed to the runtime are configuration objects shared across Regions. The host creates a new context and invokes each module's `register` once for each Region. Module instances must not retain Region-specific mutable state. A module should create per-Region closures/services during registration and put authoritative mutable state behind Scheduler-registered resources.
 
 All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
 

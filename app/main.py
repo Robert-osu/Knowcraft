@@ -63,6 +63,7 @@ def _build_gameplay_runtime():
         PostgresAuthoritativeCommitter,
         ServerMultiRegionRuntime,
     )
+    from .game_runtime.region_modules import build_region_modules
     from .game_runtime.gameplay_database import get_gameplay_engine
 
     server_id = configured["KNOWCRAFT_SERVER_ID"]
@@ -94,6 +95,7 @@ def _build_gameplay_runtime():
         coordinator_server_id=coordinator_id,
         postgres_committer=PostgresAuthoritativeCommitter(),
         consensus_control_plane=control_plane,
+        region_modules=build_region_modules(),
         ownership_renew_interval_seconds=float(
             os.getenv("KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL", "5")
         ),

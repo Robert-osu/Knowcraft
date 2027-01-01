@@ -196,3 +196,18 @@ Not yet implemented: concrete resource/object placement algorithms and catalogue
 ### Client terrain projection (partial)
 
 `app/world_creation/terrain_projection.py` converts a verified terrain artifact into a detached JSON-compatible view. It checks the artifact schema and digest. This is a read-only adapter, not a publication mechanism or a gameplay snapshot. No HTTP endpoint, client bootstrap integration, durable publication, or runtime state synchronization is connected yet. The client must not treat this view as authoritative gameplay state.
+
+### Terrain-only world preparation (partial)
+
+`app/world_creation/terrain_world.py` composes per-Region terrain generation and
+whole-world validation using explicit definition, layout and profiles. It does
+not persist or publish anything. The caller must check the validation report.
+`project_terrain_world` in `terrain_projection.py` rejects invalid reports and
+projects the prepared artifacts for read-only consumption. This is a terrain-only
+view, not a live gameplay snapshot. Both interfaces are exported from
+`app.world_creation`.
+
+Still required: durable publication and version binding, concrete object/resource
+layers, runtime state initialization, transport and client bootstrap integration.
+The existing client-generated world remains unchanged. No runtime verification
+is implied by these source changes.

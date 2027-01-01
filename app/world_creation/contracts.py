@@ -170,7 +170,6 @@ class GenerationModuleDefinition:
     input_schema_version: str = "1"
     output_schema_version: str = "1"
     seed_derivation_version: str = "sha256-v1"
-    requires_boundary_context: bool = False
     max_output_bytes: int = 1_048_576
 
     def __post_init__(self) -> None:
@@ -188,8 +187,6 @@ class GenerationModuleDefinition:
             raise ValueError("a generation module cannot depend on itself")
         object.__setattr__(self, "dependencies", dependencies)
         _positive_int(self.max_output_bytes, "max_output_bytes")
-        if not isinstance(self.requires_boundary_context, bool):
-            raise TypeError("requires_boundary_context must be a bool")
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,26 +356,3 @@ class WorldManifest:
         }
         return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
-
-@dataclass(frozen=True, slots=True)
-class BoundaryReconciliation:
-    """Proof that adjacent generated artifacts agree on their shared halo."""
-    world_id: str
-    first_region_id: str
-    second_region_id: str
-    axis: str
-    boundary_coordinate: int
-    shared_sample_count: int
-    shared_digest: str
-
-    def __post_init__(self) -> None:
-        for name in ("world_id", "first_region_id", "second_region_id"):
-            object.__setattr__(self, name, _required_text(getattr(self, name), name))
-        if self.first_region_id == self.second_region_id:
-            raise ValueError("a boundary must connect two different Regions")
-        if self.axis not in ("x", "y"):
-            raise ValueError("boundary axis must be 'x' or 'y'")
-        if isinstance(self.boundary_coordinate, bool) or not isinstance(self.boundary_coordinate, int):
-            raise ValueError("boundary_coordinate must be an integer")
-        _positive_int(self.shared_sample_count, "shared_sample_count")
-        _sha256_hex(self.shared_digest, "shared_digest")

@@ -17,11 +17,16 @@ shared across Regions and must not retain Region-specific mutable state.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 import inspect
 from typing import Any, Protocol
 
-from .scheduler import ServerSimulationScheduler
+from .contracts import CommandEnvelope
+from .scheduler import (
+    EFFECT_POLICY_LOCAL_ONLY,
+    ServerSimulationScheduler,
+    SimulationContext,
+)
 
 
 class RegionModule(Protocol):
@@ -49,7 +54,7 @@ class RegionModuleContext:
         providers: dict[str, str],
     ) -> None:
         self.region_id = region_id
-        self.scheduler = scheduler
+        self._scheduler = scheduler
         self._providers = providers
         self._services: dict[str, Any] = {}
         self._active_module: str | None = None
@@ -69,10 +74,78 @@ class RegionModuleContext:
         self._active_provides = frozenset()
         self._published = set()
 
+    def _assert_registering(self) -> None:
+        if self._active_module is None:
+            raise RuntimeError("registration APIs are only available during module registration")
+
+    def register_system(
+        self,
+        system_id: str,
+        update: Callable[[SimulationContext], None],
+        *,
+        hz: float | None = None,
+        order: int = 0,
+        requires: tuple[str, ...] = (),
+        before: tuple[str, ...] = (),
+        after: tuple[str, ...] = (),
+        initialize: Callable[[], None] | None = None,
+        shutdown: Callable[[], None] | None = None,
+        read_resources: tuple[str, ...] = (),
+        write_resources: tuple[str, ...] = (),
+        effect_policy: str = EFFECT_POLICY_LOCAL_ONLY,
+    ) -> None:
+        """Register a system through the stable Region module context."""
+        self._assert_registering()
+        self._scheduler.register(
+            system_id,
+            update,
+            hz=hz,
+            order=order,
+            requires=requires,
+            before=before,
+            after=after,
+            initialize=initialize,
+            shutdown=shutdown,
+            read_resources=read_resources,
+            write_resources=write_resources,
+            effect_policy=effect_policy,
+        )
+
+    def register_resource(
+        self, resource_id: str, initial_value: Any, *, owner_system_id: str
+    ) -> None:
+        """Register one Region-local state resource."""
+        self._assert_registering()
+        self._scheduler.register_resource(
+            resource_id, initial_value, owner_system_id=owner_system_id
+        )
+
+    def register_command_handler(
+        self,
+        command_type: str,
+        handler: Callable[..., Any],
+        *,
+        owner_system_id: str,
+        read_resources: tuple[str, ...] = (),
+        write_resources: tuple[str, ...] = (),
+        cost: Callable[[CommandEnvelope], int],
+        effect_policy: str = EFFECT_POLICY_LOCAL_ONLY,
+    ) -> None:
+        """Register a command handler under its owning gameplay module."""
+        self._assert_registering()
+        self._scheduler.register_command_handler(
+            command_type,
+            handler,
+            owner_system_id=owner_system_id,
+            read_resources=read_resources,
+            write_resources=write_resources,
+            cost=cost,
+            effect_policy=effect_policy,
+        )
+
     def require(self, capability: str) -> Any:
         """Resolve only a capability declared in the active module's requires list."""
-        if self._active_module is None:
-            raise RuntimeError("capabilities can only be required during module registration")
+        self._assert_registering()
         if capability not in self._active_requires:
             raise RuntimeError(
                 f"module {self._active_module!r} did not declare requirement {capability!r}"
@@ -87,8 +160,7 @@ class RegionModuleContext:
 
     def publish(self, capability: str, service: Any) -> None:
         """Publish a capability owned by the module currently being registered."""
-        if self._active_module is None:
-            raise RuntimeError("capabilities can only be published during module registration")
+        self._assert_registering()
         if capability not in self._active_provides:
             raise RuntimeError(
                 f"module {self._active_module!r} did not declare capability {capability!r}"

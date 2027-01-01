@@ -103,7 +103,7 @@ Each Region receives a fresh `RegionModuleContext` containing its Region ID, Sch
 
 The host invokes the same module configuration objects once per Region. Module objects must therefore be stateless across Regions: Region-specific mutable state belongs in resources or closures created during that Region's registration. Registration is configuration-only; it must not start threads, timers, network clients, or other independently managed work. Use system `initialize`/`shutdown` callbacks for resources whose lifetime belongs to a registered system.
 
-The context exposes the trusted in-process Scheduler so modules can register systems, resources, and command handlers through the existing APIs. This is not a sandbox: Python callbacks can still reach arbitrary imported or captured state. Module boundaries are architectural contracts, not a security boundary. The Scheduler remains the only authoritative writer, and PostgreSQL commit fencing and atomic state/receipt/events/outbox commits are unchanged.
+The context exposes only `register_system`, `register_resource`, and `register_command_handler`, plus declared capability exchange. It does not expose Scheduler execution, ingress, or commit controls to registration code. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state. Module boundaries are architectural contracts, not a security boundary. The Scheduler remains the only authoritative writer, and PostgreSQL commit fencing and atomic state/receipt/events/outbox commits are unchanged.
 
 Detailed contract: [Region Module Integration](region-module-integration.md).
 

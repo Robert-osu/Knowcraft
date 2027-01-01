@@ -85,7 +85,7 @@ Owns the authoritative simulation execution context and tick lifecycle. It:
 - serializes command handling and event-driven domain work;
 - provides the only context in which authoritative in-memory state can be committed.
 
-The scheduler does not own domain rules, authentication, database schema, or network protocol details. Domain modules are installed before startup through RegionModuleHost; they use the Scheduler's existing registration and resource APIs rather than creating alternate execution paths.
+The scheduler does not own domain rules, authentication, database schema, or network protocol details. Domain modules are installed before startup through RegionModuleHost; they use the RegionModuleContext registration contract rather than reaching into Scheduler execution or commit controls.
 
 ### 4.4 Command Ingress
 

@@ -32,12 +32,12 @@ class ExampleGameplayModule:
     provides = ("gameplay.example.service",)
 
     def register(self, context):
-        context.scheduler.register_resource(
+        context.register_resource(
             "example.state",
             {"items": []},
             owner_system_id="gameplay.example.system",
         )
-        context.scheduler.register(
+        context.register_system(
             "gameplay.example.system",
             self.update,
             write_resources=("example.state",),
@@ -65,7 +65,7 @@ The application composition root calls `build_region_modules()` to create the mo
 
 All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
 
-The context exposes the trusted Scheduler API for existing registration operations. This is not a sandbox or security boundary. Modules are trusted server code and must not retain direct mutable references to authoritative state, perform external I/O from callbacks, or bypass the Scheduler/Outbox boundaries.
+The context exposes only the Region registration operations (`register_system`, `register_resource`, and `register_command_handler`) plus declared capability exchange. It does not expose Scheduler execution, ingress, or commit controls to module registration code. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state.
 
 ## 5. Migration sequence for gameplay domains
 

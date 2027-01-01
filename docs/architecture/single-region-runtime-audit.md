@@ -10,6 +10,21 @@ reported all application tables owned by the migration owner, no unpinned
 `pgcrypto`/`pgsodium` extensions. This is not a production deployment or a
 runtime integration test.
 
+## Relationship to World Creation
+
+The independent World Creation architecture is defined in
+[world-creation.md](world-creation.md). It owns world definitions, finite Region
+layouts, per-Region generation profiles, deterministic generation, boundary
+reconciliation, validation, initial-state persistence, and publication.
+
+The first configured world is 10×10 Regions, each 16×16 tiles (100 Regions,
+160×160 tiles). These are configuration values, not constants in Region Runtime.
+
+Region Runtime remains a consumer of a published WorldManifest and persisted
+initial Region state. It must not generate, repair, or silently regenerate
+Regions. The current audit below concerns the runtime boundary only; it does
+not claim that World Creation is implemented.
+
 ## Static audit: existing implementation
 
 | Boundary | Source | Status from source review |

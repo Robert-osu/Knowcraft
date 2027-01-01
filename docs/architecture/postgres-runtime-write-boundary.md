@@ -53,7 +53,7 @@ tables. The NOLOGIN roles must already exist before Alembic runs.
 - Runtime can execute receipt lifecycle, authoritative commit, and outbox procedures.
 - Only the fencer role can execute Owner fence install/revoke procedures.
 - The procedure owner is the gameplay table owner; procedures pin their search path
-  to `pg_catalog, public` and do not accept caller-controlled SQL identifiers.
+  to `pg_catalog, public, pg_temp` (with the temporary schema last) and do not accept caller-controlled SQL identifiers.
 - PostgreSQL checks Owner/Coordinator proof digests, installed epochs, grant
   metadata, lease expiry, receipt identity, and Region state version inside the
   transaction.

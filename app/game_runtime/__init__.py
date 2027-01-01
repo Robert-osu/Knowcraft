@@ -108,7 +108,12 @@ from .postgres_authoritative_commit import (
     RegionStateSnapshot,
 )
 from .resources import ResourceDescriptor, ResourceRegistry, ResourceRegistryError, SystemResourceAccess
-from .scheduler import ServerSimulationScheduler
+from .scheduler import (
+    EFFECT_POLICY_LOCAL_ONLY,
+    EFFECT_POLICY_OUTBOX_ONLY,
+    ServerSimulationScheduler,
+    SimulationContext,
+)
 from .region_modules import (
     RegionModule,
     RegionModuleContext,
@@ -191,7 +196,10 @@ __all__ = [
     "RuntimeCheckpoint",
     "TaskAssignmentRecord",
     "TaskAssignmentRepository",
+    "EFFECT_POLICY_LOCAL_ONLY",
+    "EFFECT_POLICY_OUTBOX_ONLY",
     "ServerSimulationScheduler",
+    "SimulationContext",
     "RegionModule",
     "RegionModuleContext",
     "RegionModuleHost",

@@ -65,7 +65,7 @@ The application composition root calls `build_region_modules()` to create the mo
 
 All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
 
-The context exposes only the Region registration operations (`register_system`, `register_resource`, and `register_command_handler`) plus declared capability exchange. It does not expose Scheduler execution, ingress, or commit controls to module registration code. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state.
+The context exposes only the Region registration operations (`register_system`, `register_resource`, and `register_command_handler`) plus declared capability exchange. It does not expose Scheduler execution, ingress, or commit controls to module registration code. `SimulationContext`, `EFFECT_POLICY_LOCAL_ONLY`, and `EFFECT_POLICY_OUTBOX_ONLY` are exported by `app.game_runtime` for module callback contracts. This is an architectural boundary, not a Python security sandbox: callbacks can still reach arbitrary imported or captured state.
 
 ## 5. Migration sequence for gameplay domains
 

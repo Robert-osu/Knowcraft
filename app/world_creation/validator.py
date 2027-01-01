@@ -32,7 +32,13 @@ def _terrain_payload_error(payload: object, *, coordinate: object, width: int, h
         return "terrain payload must be an object"
     if payload.get("generator_id") != GENERATOR_ID or payload.get("generator_version") != GENERATOR_VERSION:
         return "terrain generator provenance does not match the supported generator"
-    if payload.get("region_width_tiles") != width or payload.get("region_height_tiles") != height:
+    payload_width = payload.get("region_width_tiles")
+    payload_height = payload.get("region_height_tiles")
+    if (
+        isinstance(payload_width, bool) or not isinstance(payload_width, int)
+        or isinstance(payload_height, bool) or not isinstance(payload_height, int)
+        or payload_width != width or payload_height != height
+    ):
         return "terrain dimensions do not match RegionLayout"
     halo = payload.get("halo_tiles")
     if isinstance(halo, bool) or not isinstance(halo, int) or halo < 1:
@@ -42,7 +48,8 @@ def _terrain_payload_error(payload: object, *, coordinate: object, width: int, h
         "big",
         signed=False,
     )
-    if payload.get("terrain_seed") != expected_seed:
+    terrain_seed = payload.get("terrain_seed")
+    if isinstance(terrain_seed, bool) or not isinstance(terrain_seed, int) or terrain_seed != expected_seed:
         return "terrain seed does not match the immutable World seed"
     grid, interior = payload.get("generation_grid"), payload.get("tiles")
     if not isinstance(grid, list) or not isinstance(interior, list):

@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **ARCHITECTURE DEFINED — implementation not started**  
+Status: **PARTIAL — architecture defined; pure domain foundation implemented in source**  
 Scope: authoritative creation and publication of persistent Knowcraft worlds.  
 First target profile: a finite 10 × 10 region layout; each region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
@@ -234,3 +234,31 @@ deterministic random stream, and deterministic DAG validation/topological planni
 No generation stage executes yet. Boundary reconciliation, artifact validation,
 PostgreSQL persistence/publication, and runtime bootstrap remain planned. No migrations,
 tests, CI, deployment, or runtime checks were run for this change.
+
+
+## 14. Generation technology evaluation and decision
+
+The initial World Creation core will not depend on a general-purpose world-generation
+framework. The first world is a finite 100-Region grid, and the existing project already
+has deterministic coordinate-hash and Voronoi-style tile distribution algorithms. The
+first generator adapters should preserve and version those semantics rather than add an
+unnecessary runtime dependency.
+
+| Candidate | Useful properties | Gap against Knowcraft's contract | Decision |
+|---|---|---|---|
+| FastNoiseLite | Portable noise algorithms (OpenSimplex2, Perlin, cellular/Voronoi, value noise); MIT license | Upstream language list does not include Python; it is a noise primitive, not a Region pipeline, profile registry, boundary protocol, or persistence lifecycle | Defer; reconsider behind a versioned adapter if continuous terrain fields are needed |
+| OpenSimplex Python package | Python API, seeded noise, MIT package license | Noise primitive only; PyPI package adds NumPy as a hard dependency; does not supply Region profiles, boundary reconciliation, provenance, or publication | Do not add to the initial dependency set |
+| ProcWorld | Advertises seeded map generation with biomes, elevation, rivers, and lakes | A whole-map generator does not establish the required per-Region immutable inputs, reproducible boundary protocol, stage provenance, or Knowcraft persistence/publication boundary | Do not adopt without a focused source/contract audit |
+
+Decision: keep the first generation core as versioned, pure Python stages using explicit
+absolute tile coordinates and stage-scoped deterministic seeds. Port existing tile hash
+and biome-variation algorithms through compatibility adapters only after parity review.
+The stage interface remains replaceable, so FastNoiseLite or another algorithm library can
+be introduced later without transferring World lifecycle, Region profiles, boundary
+reconciliation, validation, persistence, or publication ownership to that library.
+
+References:
+- FastNoiseLite upstream feature/language list and repository: https://github.com/Auburn/FastNoiseLite
+- FastNoiseLite MIT license: https://github.com/Auburn/FastNoiseLite/blob/master/LICENSE
+- OpenSimplex Python package and dependency/license metadata: https://pypi.org/project/opensimplex/
+- ProcWorld package description: https://pypi.org/project/procworld/

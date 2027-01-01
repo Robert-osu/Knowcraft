@@ -40,6 +40,16 @@ def _positive_int(value: int, field_name: str) -> int:
     return value
 
 
+def _sha256_hex(value: str, field_name: str) -> str:
+    if (
+        not isinstance(value, str)
+        or len(value) != 64
+        or any(character not in "0123456789abcdef" for character in value)
+    ):
+        raise ValueError(f"{field_name} must be a lowercase SHA-256 hex digest")
+    return value
+
+
 @dataclass(frozen=True, slots=True, order=True)
 class RegionCoordinate:
     x: int
@@ -243,6 +253,24 @@ class RegionArtifact:
     payload_json: str
     content_digest: str
 
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "world_id", _required_text(self.world_id, "world_id"))
+        object.__setattr__(self, "region_id", _required_text(self.region_id, "region_id"))
+        object.__setattr__(self, "schema_version", _required_text(self.schema_version, "schema_version"))
+        if not isinstance(self.coordinate, RegionCoordinate):
+            raise TypeError("coordinate must be a RegionCoordinate")
+        _sha256_hex(self.generation_fingerprint, "generation_fingerprint")
+        _sha256_hex(self.content_digest, "content_digest")
+        try:
+            decoded = json.loads(self.payload_json)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ValueError("payload_json must contain a JSON object") from exc
+        if not isinstance(decoded, dict) or canonical_json(decoded) != self.payload_json:
+            raise ValueError("payload_json must be a canonical JSON object")
+        expected = hashlib.sha256(self.payload_json.encode("utf-8")).hexdigest()
+        if expected != self.content_digest:
+            raise ValueError("content_digest does not match payload_json")
+
     @classmethod
     def create(
         cls,
@@ -313,8 +341,8 @@ class WorldManifest:
         ))
         if len({region_id for region_id, _ in normalized}) != len(normalized):
             raise ValueError("manifest Region artifact IDs must be unique")
-        if any(len(digest) != 64 for _, digest in normalized):
-            raise ValueError("artifact digests must be SHA-256 hex strings")
+        for _, digest in normalized:
+            _sha256_hex(digest, "artifact digest")
         object.__setattr__(self, "region_artifact_digests", normalized)
 
     @property

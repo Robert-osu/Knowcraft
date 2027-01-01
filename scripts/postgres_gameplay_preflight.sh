@@ -35,7 +35,7 @@ fi
 
 section "Package manager and PostgreSQL extension package availability"
 if command -v apt-cache >/dev/null 2>&1; then
-  PG_MAJOR="$(pg_config --version 2>/dev/null | sed -n 's/^PostgreSQL \\([0-9][0-9]*\\).*/\\1/p' || true)"
+  PG_MAJOR="$(pg_config --version 2>/dev/null | sed -n 's/^PostgreSQL \([0-9][0-9]*\).*/\1/p' || true)"
   if [[ -n "$PG_MAJOR" ]]; then
     apt-cache policy "postgresql-${PG_MAJOR}-pgsodium" 2>/dev/null || true
   else
@@ -131,4 +131,4 @@ done
 
 section "Safety"
 ok "This script is read-only. It does not install packages, alter the database, or run migrations."
-printf '\\nNext: review the report, then perform package installation, DBA role setup, extension creation, and Alembic migrations as separate explicit steps.\\n'
+printf '\nNext: review the report, then perform package installation, DBA role setup, extension creation, and Alembic migrations as separate explicit steps.\n'

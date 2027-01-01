@@ -1,4 +1,15 @@
-"""Versioned deterministic seed derivation and stage-local random streams."""
+"""Versioned deterministic seed derivation and stage-local random streams.
+
+ROLE: derive reproducible module-local randomness from immutable World/Region inputs.
+FLOW: world seed + Region coordinate + module identity/version -> SHA-256 seed ->
+counter-based random stream.
+LEVELS: L1 = deterministic generation; L2 = seed isolation; L3 = derive_seed and
+DeterministicRandom.
+STATUS: IMPLEMENTED IN SOURCE — sha256-v1 derivation and a stateless counter primitive exist.
+NEXT: freeze cross-language seed vectors when the first generator adapter is ported.
+LIMITS: output compatibility is guaranteed only for this declared algorithm version;
+this module does not use or control process-global random state.
+"""
 
 from __future__ import annotations
 

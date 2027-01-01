@@ -1,8 +1,18 @@
 """Immutable domain contracts for deterministic World Creation.
 
-These types deliberately do not depend on app.game_runtime. The initial spatial adapter
-maps one generated 16x16 Region to one runtime Chunk coordinate; Region Runtime remains
-the authority for placement, ownership, scheduling, and gameplay after publication.
+ROLE: define validated value objects and canonical fingerprints for world generation.
+FLOW: immutable WorldDefinition + RegionLayout + profile -> GenerationRequest ->
+RegionArtifact -> WorldManifest.
+LEVELS: L1 = persistent World creation; L2 = generation domain contracts; L3 = typed
+dataclasses, canonical JSON, artifact digests, and lifecycle vocabulary.
+STATUS: PARTIAL — foundational contracts are implemented in source; persistence,
+publication guards, and cross-Region validation are not yet implemented.
+NEXT: add boundary descriptors and generation/validation report contracts.
+LIMITS: no database, network, Scheduler, ownership, or gameplay mutation is performed here.
+
+The initial spatial adapter maps one generated 16x16 Region to one runtime Chunk
+coordinate; Region Runtime remains authoritative for placement, ownership, scheduling,
+and gameplay after publication.
 """
 
 from __future__ import annotations

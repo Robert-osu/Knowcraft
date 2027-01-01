@@ -1,4 +1,13 @@
-"""Deterministic dependency planning for the World Creation generation DAG."""
+"""Deterministic dependency planning for the World Creation generation DAG.
+
+ROLE: validate generation-module dependencies and produce a stable topological plan.
+FLOW: module definitions -> identity/dependency validation -> cycle detection ->
+deterministic topological order.
+LEVELS: L1 = modular World Creation; L2 = generation pipeline planning; L3 = DAG planner.
+STATUS: IMPLEMENTED IN SOURCE — deterministic dependency validation and ordering exist.
+NEXT: add typed stage input/output execution and bounded cancellation.
+LIMITS: planning does not execute stages, persist artifacts, or grant runtime capabilities.
+"""
 
 from __future__ import annotations
 

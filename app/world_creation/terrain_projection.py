@@ -32,3 +32,22 @@ def project_terrain(artifact: RegionArtifact) -> dict[str, Any]:
         "schema_version": artifact.schema_version,
         "terrain": payload,
     }
+
+def project_terrain_world(world: "PreparedTerrainWorld") -> dict[str, Any]:
+    """Project only a fully validated prepared terrain world; not a live snapshot."""
+    from .terrain_world import PreparedTerrainWorld
+
+    if not isinstance(world, PreparedTerrainWorld):
+        raise TypeError("world must be a PreparedTerrainWorld")
+    if not world.validation.is_valid:
+        raise ValueError("cannot project an invalid terrain world")
+    return {
+        "world_id": world.definition.world_id,
+        "definition_version": world.definition.version,
+        "layout_id": world.layout.layout_id,
+        "layout_version": world.layout.version,
+        "region_width_tiles": world.layout.region_width_tiles,
+        "region_height_tiles": world.layout.region_height_tiles,
+        "validation_digest": world.validation.report_digest,
+        "regions": [project_terrain(artifact) for artifact in world.artifacts],
+    }

@@ -22,12 +22,13 @@ Implemented in source:
 This is the first integration slice, not a completed decomposition of the application or gameplay domains. API routers, World Creation, real gameplay domains, assistant/semantic services, and client systems have not yet migrated. The Region host is a connection point; it does not itself implement mining, bots, buildings, world generation, or other game rules. World Creation is explicitly separate from RegionModuleHost and must not be registered through build_region_modules().
 
 Next:
-1. Implement the World Creation typed data contracts and deterministic pipeline core from [World Creation Architecture](world-creation-architecture.md), before porting legacy generation algorithms.
-2. Design the initial Region bootstrap transaction and ownership/fencing handshake against the current PostgreSQL commit adapter and Control Plane before implementing persistence.
-3. After the World Creation contract is implemented, integrate one real legacy generation stage and verify deterministic output when verification is authorized.
-4. Migrate gameplay responsibilities only after identifying their owned state, public operations, and complete lifecycle; do not conflate generation stages with Region gameplay modules.
-5. Run `tests/test_module_system.py` only when verification is authorized; the contract cases are present but unexecuted.
-6. Keep durable cross-module effects on the existing Outbox/Inbox path and preserve PostgreSQL fencing/authority boundaries.
+1. Continue the active Stage 2A Gate A work described in [Current Active Target](#7-current-active-target); World Creation implementation must not bypass or weaken the trusted PostgreSQL commit boundary.
+2. Once the persistence/ownership prerequisites are independently established, implement the World Creation typed contracts and deterministic pipeline core from [World Creation Architecture](world-creation-architecture.md), before porting legacy generation algorithms.
+3. Design the initial Region bootstrap transaction and ownership/fencing handshake against the current PostgreSQL commit adapter and Control Plane before implementing bootstrap persistence.
+4. Integrate one real legacy generation stage and verify deterministic output when verification is authorized.
+5. Migrate gameplay responsibilities only after identifying their owned state, public operations, and complete lifecycle; do not conflate generation stages with Region gameplay modules.
+6. Run `tests/test_module_system.py` only when verification is authorized; the contract cases are present but unexecuted.
+7. Keep durable cross-module effects on the existing Outbox/Inbox path and preserve PostgreSQL fencing/authority boundaries.
 
 
 ## 1. How to read the levels

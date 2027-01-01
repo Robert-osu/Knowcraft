@@ -197,6 +197,14 @@ WorldManifest + RegionLayout
 
 The Generation Coordinator orchestrates the graph but does not own terrain, biome, resource, or gameplay rules.
 
+### 4.5 Bounded execution and stage failure
+
+Generation work must have explicit per-request and per-stage limits for CPU time, memory, output size, and concurrency. Parallel stages are scheduled under bounded capacity so one large World creation request cannot monopolize the server. Cancellation is cooperative and must not leave persistent side effects because generation stages are pure.
+
+A stage failure records the Region ID, generation fingerprint, stage ID/version, and structured failure category. Retry is allowed only with the same immutable inputs and fingerprint. A changed input creates a new generation request. The coordinator must distinguish invalid configuration, missing dependencies/content, unavailable boundary inputs, stage failure, validation failure, cancellation, and resource-budget exhaustion.
+
+A Region generation attempt follows the logical states `PLANNED -> GENERATING -> VALIDATED -> BOOTSTRAP_PENDING -> PERSISTED -> ACTIVE`. Failure/cancellation is explicit and retryable where safe. Durable world lifecycle remains `REQUESTED -> CREATING -> READY`, with `FAILED` and explicit archival paths as defined above. In-memory task state is not durable completion evidence.
+
 ## 5. Creation workflow
 
 World creation crosses the Control Plane and gameplay PostgreSQL boundaries; it is a recoverable orchestration workflow, not one fictitious cross-system transaction.
@@ -306,3 +314,15 @@ A first implementation is ready for a controlled integration check only when:
 - client reload does not create a new World or regenerate a different starting state;
 - client cannot authoritatively create or mutate world state;
 - runtime, migrations, ACLs and restart behavior are independently verified in the target environment before deployment is declared complete.
+
+
+## 11. Current implementation status
+
+This is an accepted architecture contract, not an implemented subsystem. At the time of writing:
+- the existing client-side bootstrap still creates a local presentation/world instance and is not a server-authoritative World Creation service;
+- the server has Region placement/hosting and the Region module composition scaffold, but no World Creation coordinator or deterministic generation pipeline;
+- `build_region_modules()` remains empty; World Creation is not a Region gameplay module and no gameplay module has been migrated through it;
+- per-Region Generation Profile schemas/resolution, stage contracts, boundary context, artifact assembly/validation, and durable generation provenance are not implemented;
+- the initial Region bootstrap command and its PostgreSQL fencing/ownership handshake are an existing architecture direction but are not yet a complete end-to-end world creation workflow.
+
+No tests, CI, application startup, migrations, database integration, or runtime generation are claimed as verified by this document.

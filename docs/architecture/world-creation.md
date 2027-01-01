@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **PARTIAL — domain foundation, first terrain generator, and overlap-based boundary reconciliation implemented in source**  
+Status: **PARTIAL — domain foundation, first terrain generator, overlap-based boundary reconciliation, and deterministic world validation implemented in source**  
 Scope: authoritative creation and publication of persistent Knowcraft worlds.  
 First target profile: a finite 10 × 10 region layout; each region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
@@ -228,8 +228,8 @@ generation results.
 ## 13. Source implementation status — 2027-01-01
 
 **PARTIAL — source implementation includes the pure domain foundation, first terrain
-generator, and overlap-based boundary reconciliation.** World-level coverage validation,
-shared-boundary planning for connected features, PostgreSQL persistence/publication, and
+generator, overlap-based boundary reconciliation, and a deterministic world validator.**
+Shared-boundary planning for connected features, PostgreSQL persistence/publication, and
 runtime bootstrap remain planned. No migrations, tests, CI, deployment, or runtime checks
 were run for this change.
 
@@ -290,6 +290,47 @@ Implementation status:
 - [x] Coordinate-hash terrain and rock distribution port.
 - [x] Interior tiles plus one-tile overlap halo.
 - [x] Cardinal-neighbor overlap reconciliation and digest.
-- [ ] World-level coverage/artifact-set validation.
+- [x] World-level coverage/artifact-set, provenance, fingerprint, digest, and adjacency validation.
 - [ ] Shared-boundary plans for connected features.
 - [ ] PostgreSQL persistence and immutable manifest publication.
+
+
+## 16. World Validator — first implementation
+
+`app.world_creation.validator.validate_world` is a pure, side-effect-free validation
+entry point. It accepts a WorldDefinition, its RegionLayout, a complete or partial
+artifact sequence, a default immutable profile, and optional per-Region profile
+overrides keyed by Region ID.
+
+The validator checks:
+- WorldDefinition ↔ RegionLayout identity and version.
+- Default profile identity/version against WorldDefinition.
+- Exact Region artifact coverage: missing, unexpected, and duplicate Region IDs.
+- Artifact World identity, planned coordinate, canonical content digest, and supported
+  `terrain-region-v1` schema.
+- The complete generation-input fingerprint reconstructed from WorldDefinition,
+  RegionLayout, and the selected immutable profile.
+- Terrain generator identity/version and Region tile dimensions in artifact provenance.
+- Every cardinal adjacency declared by RegionLayout, using the existing overlap
+  reconciler; a missing artifact is already an error and its boundary check is skipped.
+
+The immutable report contains sorted machine-readable findings, accepted artifact
+digests, successful boundary digests, a valid/invalid status, and a SHA-256 digest over
+canonical report content. It contains no timestamps or random identifiers, so identical
+inputs produce the same report digest. Findings are diagnostic and do not mutate source
+artifacts.
+
+The current validator deliberately accepts only the first implemented terrain artifact
+schema. When biome/resource/object stages introduce additional schemas, they require
+explicit schema-specific validation rather than silently passing unknown payloads.
+Validation is not persistence or publication: PostgreSQL writes, immutable manifest
+creation, and the transition to READY_TO_PERSIST/PERSISTED/PUBLISHED remain unimplemented.
+
+Implementation status:
+- [x] Deterministic World Validator for the current terrain artifact schema.
+- [x] Exact layout coverage and artifact identity/provenance checks.
+- [x] Generation fingerprint reconstruction from immutable inputs.
+- [x] Cardinal adjacency and shared-halo validation.
+- [ ] Schema-specific validators for future generation layers.
+- [ ] Persist validation report and artifacts transactionally in PostgreSQL.
+- [ ] Immutable manifest creation and atomic publication.

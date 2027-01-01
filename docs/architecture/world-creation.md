@@ -59,7 +59,13 @@ A deterministic, versioned stage in a directed acyclic graph. Each module declar
 
 ### RegionArtifact
 
-An immutable artifact containing exactly one Region's owned generated tile/object data, provenance, schema version, and canonical content digest. The artifact has no neighbor halo or shared-boundary descriptor.
+An immutable terrain/base artifact containing exactly one Region's owned tile data, provenance, schema version, and canonical content digest. It has no neighbor halo or shared-boundary descriptor.
+
+### RegionLayerArtifact
+
+An independently versioned resource or object layer output for exactly one Region. Each layer has its own stable ID/version, deterministic seed derived from World seed + Region coordinate + layer identity, canonical payload, and content digest. Elements declare a world-coordinate anchor and a positive tile footprint. The layer contract rejects duplicate element IDs and any footprint extending beyond the owning Region.
+
+Resource and object layers are separate from the terrain layer and from each other. A layer may consume declared outputs of an earlier stage, but it cannot read neighboring Region artifacts. Layer ordering is declared through the generation DAG, not through implicit execution order.
 
 ### WorldManifest
 
@@ -76,7 +82,7 @@ Generation inputs are explicit and immutable:
 
 The same complete input tuple must produce the same canonical Region artifact and digest, independent of execution order, worker, machine, retry, or neighboring Region availability.
 
-Randomness is provided only through module-scoped deterministic streams derived from stable inputs. Modules do not share mutable random streams.
+Randomness is provided only through module-scoped deterministic streams derived from stable inputs. Modules do not share mutable random streams. Resource and object layers derive independent seeds, so adding draws to one layer does not shift another layer's random sequence.
 
 **Local bounds are a hard invariant.** Every generated tile/entity placement must satisfy the target Region's half-open world-coordinate rectangle. Local validators reject missing, duplicate, or out-of-bounds tile coordinates. World validation checks that the artifact set exactly covers the planned layout; it does not compare terrain samples between neighbors.
 
@@ -92,7 +98,7 @@ A change to output-affecting algorithms or artifact shape increments the relevan
 4. **Pipeline Planner** — validate the module dependency DAG and deterministic order.
 5. **Seed Derivation** — derive stable, module-scoped deterministic seeds.
 6. **Region Generator** — generate exactly one Region's owned content.
-7. **Region Validator** — validate local bounds, schemas, references, collisions/passability when those layers exist, and artifact integrity.
+7. **Region Validator** — validate local bounds, schemas, references, collisions/passability when those layers exist, and artifact integrity. Resource and object layer artifacts are validated independently against the same owning Region rectangle.
 8. **World Validator** — validate identity, provenance, exact layout coverage, and artifact digests.
 9. **World Persistence** — persist initial state and metadata in PostgreSQL.
 10. **World Publisher** — publish only a complete validated manifest.
@@ -157,7 +163,7 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 2. Complete immutable domain contracts and canonical fingerprints.
 3. Complete deterministic module DAG and Region-local seed contracts.
 4. Port legacy terrain/resource algorithms through versioned adapters while preserving explicitly approved semantics.
-5. Add independent biome/resource/object layers only when their gameplay requirements are defined.
+5. Add concrete resource and object generators/catalogue adapters on top of the independent RegionLayerArtifact contract; preserve approved legacy distribution semantics during migration.
 6. Complete local artifact and World coverage validation.
 7. Add PostgreSQL persistence/publication through the reviewed trusted write boundary.
 8. Add Region bootstrap from published manifests.
@@ -178,6 +184,6 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 
 ## 12. Source implementation status — 2027-01-01
 
-**PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, and local World validation are present in source. The terrain artifact contains only the Region's exact tile rectangle. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
+**PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, local World validation, and the independent Region resource/object layer artifact contract are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
-Not yet implemented: complete independent biome/resource/object stages, PostgreSQL World persistence and publication, durable generation-job recovery, and runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
+Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, PostgreSQL World persistence and publication, durable generation-job recovery, and runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.

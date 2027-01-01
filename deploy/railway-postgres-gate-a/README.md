@@ -9,13 +9,13 @@ keys.
 
 - Base: Railway's SSL-enabled PostgreSQL image, preserving its TLS and
   Railway-aware volume/entrypoint behavior.
-- \`pgcrypto\`: installed from the PostgreSQL contrib packages matching the base
+- **pgcrypto**: installed from the PostgreSQL contrib packages matching the base
   image's PostgreSQL major version.
-- \`pgsodium\`: installed as the signed PIGSTY Debian package matching that same
+- **pgsodium**: installed as the signed PIGSTY Debian package matching that same
   PostgreSQL major version; its runtime dependency on libsodium is package-managed.
-- The build checks that both extension control files exist and that \`pgsodium.so\`
+- The build checks that both extension control files exist and that pgsodium.so
   links to libsodium.
-- On a fresh data directory only, the init SQL creates \`pgcrypto\` and \`pgsodium\`.
+- On a fresh data directory only, the init SQL creates pgcrypto and pgsodium.
   It does not run on an already initialized volume.
 
 PIGSTY documents Debian 12/13 packages for PostgreSQL 15–19 and x86_64/aarch64.
@@ -27,21 +27,21 @@ of silently installing from an unverified repository.
 1. Create a **new PostgreSQL test service** in the Railway project. Do not modify,
    stop, or detach the existing PostgreSQL service.
 2. Connect this repository to that new service using branch
-   \`feature/railway-postgres-pgsodium\`.
+   **feature/railway-postgres-pgsodium**.
 3. Set the service Root Directory to
-   \`/deploy/railway-postgres-gate-a\` so Railway uses this Dockerfile and its
-   adjacent \`init/\` directory as the build context.
+   **/deploy/railway-postgres-gate-a** so Railway uses this Dockerfile and its
+   adjacent init directory as the build context.
 4. Keep the default build argument
-   \`POSTGRES_BASE_IMAGE=ghcr.io/railwayapp-templates/postgres-ssl:18\` for the
+   **POSTGRES_BASE_IMAGE=ghcr.io/railwayapp-templates/postgres-ssl:18** for the
    isolated PostgreSQL 18 test service. If changing the base image, choose a
    Railway SSL image with the **same PostgreSQL major version** as the intended
    test database.
 5. Attach a **new empty Railway Volume**. For PostgreSQL 18+, mount it at
-   \`/var/lib/postgresql\`. For PostgreSQL 17 and older, use
-   \`/var/lib/postgresql/data\`. The volume path must match the selected base
+   **/var/lib/postgresql**. For PostgreSQL 17 and older, use
+   **/var/lib/postgresql/data**. The volume path must match the selected base
    image's Railway template.
-6. Configure the test database's \`POSTGRES_DB\`, \`POSTGRES_USER\`, and
-   \`POSTGRES_PASSWORD\` using Railway service variables. Do not copy production
+6. Configure the test database's **POSTGRES_DB**, **POSTGRES_USER**, and
+   **POSTGRES_PASSWORD** using Railway service variables. Do not copy production
    credentials into this test service.
 7. Deploy the test service. The image build and database initialization affect
    only this new service and its new volume.
@@ -54,7 +54,7 @@ image at the existing database volume as an experiment.
 Connect to the test service with Railway's read-only connection or a read-only
 database login and run:
 
-\`\`\`sql
+~~~sql
 SELECT version(), current_database(), current_user;
 
 SELECT extname, extversion
@@ -76,9 +76,9 @@ SELECT
         'pgsodium.crypto_sign_verify_detached(bytea,bytea,bytea)',
         'EXECUTE'
     ) AS can_execute_ed25519_verify;
-\`\`\`
+~~~
 
-Expected: both extensions appear in \`pg_extension\`, both function lookups are
+Expected: both extensions appear in pg_extension, both function lookups are
 non-NULL, and the verification role has the required EXECUTE privileges. This is
 an environment smoke check, not proof that the Gate A permission boundary passes.
 

@@ -32,7 +32,13 @@ RUN set -eux; \
     test -f "$EXTENSION_DIR/pgcrypto.control"; \
     test -f "$EXTENSION_DIR/pgsodium.control"; \
     test -f "$PKGLIB_DIR/pgsodium.so"; \
-    ldd "$PKGLIB_DIR/pgsodium.so" | grep -q 'libsodium'; \
+    ldd "$PKGLIB_DIR/pgsodium.so" > /tmp/pgsodium-ldd.txt; \
+    cat /tmp/pgsodium-ldd.txt; \
+    if grep -q 'not found' /tmp/pgsodium-ldd.txt; then \
+        echo "pgsodium.so has unresolved shared-library dependencies" >&2; \
+        exit 1; \
+    fi; \
+    rm -f /tmp/pgsodium-ldd.txt; \
     rm -f /tmp/pigsty.asc; \
     rm -rf /var/lib/apt/lists/*
 

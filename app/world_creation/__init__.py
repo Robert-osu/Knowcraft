@@ -19,6 +19,7 @@ from .contracts import (
     WorldManifest,
 )
 from .layout import create_rectangular_layout
+from .layers import LAYER_SCHEMA_VERSION, RegionLayerArtifact, RegionLayerError
 from .pipeline import GenerationPipelineError, plan_generation_pipeline
 from .seed import DeterministicRandom, derive_seed
 from .terrain import TerrainGenerationError, generate_terrain_region
@@ -27,7 +28,8 @@ from .validator import ValidationFinding, WorldValidationReport, validate_world
 __all__ = [
     "DeterministicRandom", "GenerationModuleDefinition", "GenerationPipelineError",
     "GenerationRequest", "RegionArtifact", "RegionCoordinate", "RegionGenerationProfile",
-    "RegionLayout", "RegionPlacementSpec", "TerrainGenerationError", "ValidationFinding",
+    "RegionLayout", "RegionPlacementSpec", "RegionLayerArtifact", "RegionLayerError",
+    "LAYER_SCHEMA_VERSION", "TerrainGenerationError", "ValidationFinding",
     "WorldDefinition", "WorldLifecycleState", "WorldManifest", "WorldValidationReport",
     "create_rectangular_layout", "derive_seed", "generate_terrain_region",
     "plan_generation_pipeline", "validate_world",

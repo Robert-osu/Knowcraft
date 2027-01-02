@@ -5,8 +5,8 @@ FLOW: verify published snapshot -> expose immutable terrain/generated-layer capa
 register each 16x16 tile Region as its singleton runtime Chunk before host start.
 LEVELS: L1 = persistent World bootstrap; L2 = World Creation/Region Runtime boundary;
 L3 = build_published_terrain_modules and register_published_regions.
-STATUS: PARTIAL — terrain/resource/object configuration providers, deterministic placement adapters, and the initial player actor Region module are implemented in source.
-NEXT: actor movement/Region transfer and live client replication before claiming a playable World; database provisioning gates opt-in startup.
+STATUS: PARTIAL — verified terrain/resource/object providers, deterministic placement, server walkability projection, and initial player spawn/movement module are implemented in source.
+NEXT: actor transfer between Regions and broader mutable gameplay projections; database provisioning and runtime verification still gate deployment.
 LIMITS: does not generate, publish, mutate gameplay state, acquire ownership, install
 fences, start Runtime, create entities, or provide client transport.
 """

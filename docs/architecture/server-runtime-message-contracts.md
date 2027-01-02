@@ -319,7 +319,7 @@ prevalidated Headquarters slot and emits `player.actor.spawned` through the Outb
 After commit, Gateway sends `player.actor.ready` with the committed actor projection.
 
 This first slice is limited to one published Headquarters Region and its two spawn
-slots. The browser now opens the authenticated WebSocket and applies the committed actor tile position to its local player projection. It does not yet implement actor movement, Region transfer, world-wide actor lookup, mutable durable Region-state snapshots, continuous replication, or general gameplay commands.
+slots. The browser opens the authenticated WebSocket, applies the committed actor tile position, and sends direction-only `player.move` intents. The Headquarters Region validates each adjacent tile against published terrain, resources, object collision grids, and actor occupancy, then commits the new position and `player.actor.moved` event together. The client interpolates from committed events. Movement cannot leave the Headquarters Region; Region transfer, world-wide actor lookup, other gameplay commands, and general entity replication remain open.
 
 
 ## Initial published World snapshot

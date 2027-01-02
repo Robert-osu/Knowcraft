@@ -673,13 +673,13 @@ class ServerMultiRegionRuntime:
                         if latest is not None and latest.status in (
                             CommandStatus.RECEIVED, CommandStatus.QUEUED,
                         ):
-                            failed = replace(
+                            rejected = replace(
                                 latest,
-                                status=CommandStatus.FAILED,
+                                status=CommandStatus.REJECTED,
                                 error_code="ACTOR_TRANSFER_NOT_COMMITTED",
                             )
                             self._receipt_repository.transition(
-                                failed, expected_status=latest.status,
+                                rejected, expected_status=latest.status,
                             )
                             latest = self._receipt_repository.get(
                                 self.world_id, receipt.source_id, command.command_id,

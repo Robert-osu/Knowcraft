@@ -1326,6 +1326,7 @@
     startMovementLoop: () => startMovementLoop(),
     resize: () => resize()
   });
+  clientWorldRuntime.registerDisposer("player-action-coordinator", () => playerActionCoordinator.destroy());
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
     // A blocking modal pauses player/world interaction, but must not freeze
@@ -1366,6 +1367,7 @@
     initialize: initializeTileWorldPresentation
   });
   window.KnowcraftClientWorldRuntime = clientWorldRuntime;
+  clientWorldRuntime.registerDisposer("base-bot-system", () => baseBotSystem.destroy());
 
   function stopMovementLoop() {
     clientWorldRuntime.setMode(window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED, "viewport-inactive");
@@ -1663,6 +1665,7 @@
     }
   });
   if (!worldInput) throw new Error("World input module must load before the game renderer");
+  clientWorldRuntime.registerDisposer("world-input", () => worldInput.destroy());
 
   const worldAgentBridgeApi = window.KnowcraftTileWorld?.WorldAgentBridge;
   if (!worldAgentBridgeApi) throw new Error("World agent bridge must load before the game renderer");
@@ -1697,6 +1700,8 @@
       return miningShutdown;
     }
   });
+
+  clientWorldRuntime.registerDisposer("world-agent-bridge", () => worldAgent.destroy());
 
   const agentTaskPlannerApi = window.KnowcraftTileWorld?.AgentTaskPlanner;
   if (!agentTaskPlannerApi) throw new Error("Agent task planner must load before the game renderer");
@@ -1875,7 +1880,8 @@
   }
 
   if (window.AppModalManager) {
-    window.AppModalManager.subscribe(syncModalPause);
+    const unsubscribeModalState = window.AppModalManager.subscribe(syncModalPause);
+    clientWorldRuntime.registerDisposer("modal-state-subscription", unsubscribeModalState);
     syncModalPause(window.AppModalManager.isOpen());
   }
 
@@ -1908,20 +1914,30 @@
     }
   });
   if (!viewportLifecycle) throw new Error("World viewport lifecycle module must load before the game renderer");
+  clientWorldRuntime.registerDisposer("world-viewport-lifecycle", () => viewportLifecycle.destroy());
+  clientWorldRuntime.registerDisposer("world-performance-monitor", () => performanceMonitor.stop());
+  clientWorldRuntime.registerDisposer("world-actions", () => {
+    territoryScanState.controller?.abort();
+    miningController.stopImmediately();
+    scanController.reset({ clearInspected: true, reason: "runtime-destroy" });
+  });
 
   window.DevRoadmapTopDownWorld = window.DevRoadmapTopDownWorld || {};
   window.DevRoadmapTopDownWorld.setProgrammerHost = viewportLifecycle.setProgrammerHost;
   window.DevRoadmapTopDownWorld.createViewport = createViewport;
   window.DevRoadmapTopDownWorld.renderTo = renderTo;
 
-  window.addEventListener("knowcraft:current-world-change", event => {
+  function handleCurrentWorldChange(event) {
     const { active, zoomed: expanded } = viewportLifecycle.handleWorldChange(event);
     if (active) {
       if (!expanded) requestAnimationFrame(resize);
       performanceMonitor.start();
       viewportLifecycle.restoreExpandedView();
     } else performanceMonitor.stop();
-  });
+  }
+  window.addEventListener("knowcraft:current-world-change", handleCurrentWorldChange);
+  clientWorldRuntime.registerDisposer("current-world-change-listener", () =>
+    window.removeEventListener("knowcraft:current-world-change", handleCurrentWorldChange));
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());

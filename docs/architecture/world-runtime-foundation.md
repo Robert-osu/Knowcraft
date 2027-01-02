@@ -107,7 +107,7 @@ The Scheduler currently provides bounded per-source command queues, DRR admissio
 | PostgreSQL authority | Fenced commit, receipt, event/outbox, Inbox adapters and migrations in source | Migrations, credentials, pgsodium, and privilege boundary are not verified on the target server |
 | Domain event consumer | Headquarters assignment report/conflict consumer and publisher factory | Application lifespan injection and authoritative bot event production remain open |
 | Recovery | Checkpoint/event schemas and read adapters | Enforcing recovery coordinator, checkpoint lifecycle, and assignment repository remain open |
-| Client integration | Existing client game and presentation | Authoritative server gameplay integration and replication remain open |
+| Client integration | Existing client game and presentation | Initial immutable published-World snapshot and actor projection wired; mutable gameplay replication and command ingress remain open |
 
 ### Published World bootstrap boundary (partial)
 
@@ -183,3 +183,12 @@ committed by the Scheduler with the command receipt and Outbox event. The Gatewa
 trusted host call is responsible for resolving the authenticated `player_id` into
 the stable server-generated actor identity; World Creation remains immutable and
 does not own account/player identity.
+
+
+## Initial published World snapshot
+
+The authenticated Gateway streams the immutable published World bootstrap after player actor readiness. app/world_creation/client_snapshot.py verifies the publication's World identity, exact terrain/layer digest coverage, each terrain artifact digest, and each Region layer against its pinned generation request before producing a detached JSON projection. The wire sequence is world.snapshot.begin, one world.region.snapshot per Region, and world.snapshot.end.
+
+The browser waits for the complete snapshot before loading the game presentation. WorldBootstrap constructs the terrain TileMap, resource anchors, and Headquarters/Terminal building definitions and placements from the server-provided Region artifacts. The ground manager no longer fills missing cells with local procedural terrain when an authoritative published map is present; movement navigation is bounded to published Region coordinates. The committed player.actor.ready coordinate is reapplied after presentation bootstrap so local initialization cannot overwrite the server-selected spawn.
+
+This first snapshot is intentionally immutable World Creation data (manifest, terrain, and generated object/resource layers). It is not a snapshot of mutable game.actors, depleted resources, bot state, or other live Region resources. Those require a separately versioned, ownership-safe runtime snapshot and subsequent domain-event replication. Gameplay commands remain disabled. No tests, CI, migration, or runtime execution were performed for this source change.

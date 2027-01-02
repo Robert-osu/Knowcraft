@@ -1,8 +1,9 @@
-"""Authenticated WebSocket ingress for player bootstrap, replication, and movement.
+"""Authenticated WebSocket ingress for active-Region replication and movement.
 
 The Gateway validates the same-origin HttpOnly Identity session cookie, derives player
-and actor identity server-side, and routes direction-only movement through the trusted
-Region host. Session revocation is rechecked while the connection remains open.
+and actor identity server-side, streams a bounded Region window around the committed
+player location, and routes direction-only movement through the trusted Region host.
+Session revocation is rechecked while the connection remains open.
 """
 from __future__ import annotations
 

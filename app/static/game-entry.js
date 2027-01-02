@@ -391,8 +391,9 @@
     }
     const api = window.KnowcraftGameRuntime?.WorldNetworkClient;
     if (!api?.create) {
-      console.warn("[Knowcraft Gateway] Network client module is unavailable.");
-      return;
+      return Promise.reject(new Error(
+        "Gateway client module did not register after the authenticated game modules loaded."
+      ));
     }
     gatewayClient = api.create({
       onStateChange: state => {
@@ -429,6 +430,9 @@
     });
   }
   window.addEventListener("knowcraft:identity-ready", () => {
+    // Identity may become ready before the deferred game module graph has loaded.
+    // The main startup path connects after that graph is registered.
+    if (!window.KnowcraftGameRuntime?.WorldNetworkClient?.create) return;
     void connectGatewayForAuthenticatedPlayer()?.catch(() => {});
   });
   window.addEventListener("knowcraft:identity-logout", () => {

@@ -2,9 +2,9 @@
 ROLE: define, generate, and validate independent Region artifacts before publication.
 FLOW: definition/layout/profile -> deterministic Region-local generation -> World validation.
 LEVELS: L1 World; L2 modular generation; L3 contracts, seed, terrain, layers, DAG, validator.
-STATUS: PARTIAL — domain foundation, Region-local terrain generation, layer artifact contracts, and world validation exist.
-NEXT: concrete resource/object generators, layer manifest integration, PostgreSQL persistence/publication, runtime handoff.
-LIMITS: no cross-Region generation dependency, DB, network, Scheduler, ownership, or gameplay.
+STATUS: PARTIAL — domain foundation, Region-local terrain generation, layer artifact contracts, validation, and immutable PostgreSQL publication/read adapters exist in source.
+NEXT: concrete resource/object generators, layer manifest integration, database role provisioning/migration, and Region Runtime bootstrap integration.
+LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (
     GenerationModuleDefinition,
@@ -26,6 +26,9 @@ from .terrain_world import PreparedTerrainWorld, prepare_terrain_world
 from .terrain_projection import project_terrain
 from .terrain import TerrainGenerationError, generate_terrain_region
 from .validator import ValidationFinding, WorldValidationReport, validate_world
+from .postgres_repository import (
+    PostgresWorldRepository, PublishedWorldSnapshot, WorldPublicationError,
+)
 
 __all__ = [
     "DeterministicRandom", "GenerationModuleDefinition", "GenerationPipelineError",
@@ -35,5 +38,6 @@ __all__ = [
     "WorldDefinition", "WorldLifecycleState", "WorldManifest", "WorldValidationReport",
     "create_rectangular_layout", "derive_seed", "generate_terrain_region",
     "plan_generation_pipeline", "validate_world", "PreparedTerrainWorld",
-    "prepare_terrain_world", "project_terrain",
+    "prepare_terrain_world", "project_terrain", "PostgresWorldRepository",
+    "PublishedWorldSnapshot", "WorldPublicationError",
 ]

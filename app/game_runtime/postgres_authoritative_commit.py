@@ -1,9 +1,11 @@
 """Concrete PostgreSQL transaction boundary for authoritative Region commands.
 
-ROLE: atomically commit authoritative Region state and its durable command outcome.
+ROLE: atomically commit authoritative Region state and its durable command outcome,
+and expose read-only versioned projections of committed Region events.
 FLOW: lock the ownership-fence row -> validate Owner/Coordinator identity, epochs,
 proof, and lease -> check expected Region state_version -> write new state, COMPLETED
-receipt, domain events, and outbox rows in one transaction -> publish only after COMMIT.
+receipt, domain events, and outbox rows in one transaction -> publish only after COMMIT;
+readers resume events by the committed Region version and event_index.
 LEVELS: L1 = authoritative single-writer commit architecture; L2 = transactional
 gameplay persistence and fencing; L3 = PostgresAuthoritativeCommitter.
 STATUS: IMPLEMENTED — command and autonomous Region commits share the PostgreSQL

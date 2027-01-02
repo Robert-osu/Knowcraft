@@ -115,7 +115,12 @@
         if (getMiningMode() !== "off") {
           if (interruption && typeof interruption.then === "function") {
             interruption.then(() => {
-              if (getMiningMode() === "off") restoreManualMovement();
+              if (getMiningMode() === "off") {
+                restoreManualMovement();
+                for (const heldKey of manualKeys) {
+                  onMovementIntent(heldKey, { repeat: false, code: keyCodeFor(heldKey) });
+                }
+              }
             }).catch(error => {
               console.error("[KnowcraftWorldInput] Could not finish agent interruption", error);
             });

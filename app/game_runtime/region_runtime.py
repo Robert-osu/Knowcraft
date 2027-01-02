@@ -396,7 +396,7 @@ class ServerMultiRegionRuntime:
             return {
                 "region_id": region_id,
                 "state_version": 0,
-                "event_index": 2147483647,
+                "event_index": -1,
                 "actors": [],
             }
         actors = current.state.get("game.actors", [])

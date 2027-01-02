@@ -149,10 +149,25 @@ class RegionGenerationProfile:
     generator_id: str
     generator_version: str
     parameters_json: str = "{}"
+    module_versions: tuple[tuple[str, str], ...] = ()
 
     def __post_init__(self) -> None:
         for field_name in ("profile_id", "version", "generator_id", "generator_version"):
             object.__setattr__(self, field_name, _required_text(getattr(self, field_name), field_name))
+        if not isinstance(self.module_versions, (tuple, list)):
+            raise TypeError("module_versions must be a sequence of (module_id, version) pairs")
+        normalized_modules = tuple(sorted(
+            (_required_text(item[0], "module_id"), _required_text(item[1], "module_version"))
+            for item in self.module_versions
+            if isinstance(item, (tuple, list)) and len(item) == 2
+        ))
+        if len(normalized_modules) != len(self.module_versions):
+            raise ValueError("each module_versions entry must contain module ID and version")
+        if len({item[0] for item in normalized_modules}) != len(normalized_modules):
+            raise ValueError("profile module IDs must be unique")
+        if self.generator_id in {item[0] for item in normalized_modules}:
+            raise ValueError("profile generator must not be repeated in module_versions")
+        object.__setattr__(self, "module_versions", normalized_modules)
         try:
             decoded = json.loads(self.parameters_json)
         except (TypeError, json.JSONDecodeError) as exc:
@@ -234,6 +249,7 @@ class GenerationRequest:
             "generator_id": self.profile.generator_id,
             "generator_version": self.profile.generator_version,
             "parameters_json": self.profile.parameters_json,
+            "module_versions": self.profile.module_versions,
             "pipeline_version": self.pipeline_version,
             "content_catalog_version": self.content_catalog_version,
         }
@@ -317,6 +333,7 @@ class WorldManifest:
     pipeline_version: str
     content_catalog_version: str
     region_artifact_digests: tuple[tuple[str, str], ...]
+    region_layer_artifact_digests: tuple[tuple[str, str, str], ...] = ()
     lifecycle_state: WorldLifecycleState = WorldLifecycleState.PERSISTED
 
     def __post_init__(self) -> None:
@@ -341,6 +358,17 @@ class WorldManifest:
         for _, digest in normalized:
             _sha256_hex(digest, "artifact digest")
         object.__setattr__(self, "region_artifact_digests", normalized)
+        if not isinstance(self.region_layer_artifact_digests, tuple):
+            raise TypeError("region_layer_artifact_digests must be a tuple")
+        layer_digests = tuple(sorted(
+            (_required_text(region_id, "region_id"), _required_text(layer_id, "layer_id"),
+             _sha256_hex(digest, "layer artifact digest"))
+            for region_id, layer_id, digest in self.region_layer_artifact_digests
+        ))
+        layer_keys = [(region_id, layer_id) for region_id, layer_id, _ in layer_digests]
+        if len(layer_keys) != len(set(layer_keys)):
+            raise ValueError("manifest Region/layer artifact identities must be unique")
+        object.__setattr__(self, "region_layer_artifact_digests", layer_digests)
 
     @property
     def digest(self) -> str:
@@ -353,6 +381,7 @@ class WorldManifest:
             "pipeline_version": self.pipeline_version,
             "content_catalog_version": self.content_catalog_version,
             "region_artifact_digests": self.region_artifact_digests,
+            "region_layer_artifact_digests": self.region_layer_artifact_digests,
         }
         return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 

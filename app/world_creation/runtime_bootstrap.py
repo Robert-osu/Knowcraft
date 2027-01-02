@@ -1,0 +1,176 @@
+"""Read-only handoff from a published World to Region Runtime.
+
+ROLE: adapt verified immutable terrain artifacts into Region-local Runtime capabilities.
+FLOW: verify published snapshot -> expose one immutable terrain capability per Region ->
+register each 16x16 tile Region as its singleton runtime Chunk before host start.
+LEVELS: L1 = persistent World bootstrap; L2 = World Creation/Region Runtime boundary;
+L3 = build_region_modules and register_published_regions.
+STATUS: PARTIAL — terrain capability and placement adapters are implemented in source.
+NEXT: wire the adapter into application lifespan and add versioned object/resource
+layers plus authoritative player/Headquarters state before claiming a playable World.
+LIMITS: does not generate, publish, mutate gameplay state, acquire ownership, install
+fences, start Runtime, create entities, or provide client transport.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Mapping, TYPE_CHECKING
+
+from .contracts import RegionArtifact
+from .postgres_repository import PublishedWorldSnapshot
+from .terrain import ARTIFACT_SCHEMA_VERSION
+from .terrain_projection import project_terrain
+
+if TYPE_CHECKING:
+    from app.game_runtime.region_runtime import ServerMultiRegionRuntime
+    from app.game_runtime.region_modules import RegionModuleDefinition
+
+
+@dataclass(frozen=True, slots=True)
+class PublishedRegionTerrain:
+    """Immutable, verified terrain input available to modules in one Region."""
+
+    world_id: str
+    region_id: str
+    region_x: int
+    region_y: int
+    schema_version: str
+    generation_fingerprint: str
+    content_digest: str
+    terrain_seed: int
+    width_tiles: int
+    height_tiles: int
+    tiles: tuple[Mapping[str, Any], ...]
+
+
+class _PublishedTerrainModule:
+    module_id = "world_creation.terrain"
+    version = ARTIFACT_SCHEMA_VERSION
+    requires: tuple[str, ...] = ()
+    provides = ("world.terrain",)
+
+    def __init__(self, terrain: PublishedRegionTerrain) -> None:
+        self._terrain = terrain
+
+    def register(self, context: Any) -> None:
+        # World Creation output is immutable configuration, not a mutable
+        # Scheduler resource and not part of the gameplay write transaction.
+        context.publish("world.terrain", self._terrain)
+
+
+def _terrain_for_region(
+    artifact: RegionArtifact, *, width_tiles: int, height_tiles: int,
+) -> PublishedRegionTerrain:
+    projected = project_terrain(artifact)
+    payload = projected["terrain"]
+    if (
+        payload.get("region_width_tiles") != width_tiles
+        or payload.get("region_height_tiles") != height_tiles
+        or not isinstance(payload.get("tiles"), list)
+        or len(payload["tiles"]) != width_tiles * height_tiles
+    ):
+        raise ValueError(
+            f"published terrain dimensions do not match layout: {artifact.region_id}"
+        )
+    tiles = tuple(
+        MappingProxyType(dict(tile))
+        for tile in payload["tiles"]
+        if isinstance(tile, dict)
+    )
+    if len(tiles) != len(payload["tiles"]):
+        raise ValueError(f"published terrain contains a malformed tile: {artifact.region_id}")
+    return PublishedRegionTerrain(
+        world_id=artifact.world_id,
+        region_id=artifact.region_id,
+        region_x=artifact.coordinate.x,
+        region_y=artifact.coordinate.y,
+        schema_version=artifact.schema_version,
+        generation_fingerprint=artifact.generation_fingerprint,
+        content_digest=artifact.content_digest,
+        terrain_seed=payload["terrain_seed"],
+        width_tiles=width_tiles,
+        height_tiles=height_tiles,
+        tiles=tiles,
+    )
+
+
+def build_region_modules(
+    snapshot: PublishedWorldSnapshot,
+) -> tuple["RegionModuleDefinition", ...]:
+    """Build the RegionModule provider that exposes verified terrain per Region.
+
+    Pass the returned definitions to ServerMultiRegionRuntime(region_modules=...)
+    before registering Regions or starting the host.
+    """
+    from app.game_runtime.region_modules import RegionModuleDefinition
+
+    if not isinstance(snapshot, PublishedWorldSnapshot):
+        raise TypeError("snapshot must be a PublishedWorldSnapshot")
+    if snapshot.manifest.world_id != snapshot.definition.world_id:
+        raise ValueError("published manifest and World definition identities differ")
+    if snapshot.layout.region_width_tiles != 16 or snapshot.layout.region_height_tiles != 16:
+        raise ValueError(
+            "initial Runtime mapping requires one 16x16 tile Region per singleton Chunk"
+        )
+
+    expected = {item.region_id: item for item in snapshot.layout.regions}
+    artifacts = {item.region_id: item for item in snapshot.artifacts}
+    if len(artifacts) != len(snapshot.artifacts) or set(artifacts) != set(expected):
+        raise ValueError("published terrain artifacts do not exactly cover the layout")
+
+    terrain_by_region: dict[str, PublishedRegionTerrain] = {}
+    for region_id, placement in expected.items():
+        artifact = artifacts[region_id]
+        if (
+            artifact.world_id != snapshot.definition.world_id
+            or artifact.coordinate != placement.coordinate
+            or artifact.schema_version != ARTIFACT_SCHEMA_VERSION
+            or not artifact.verify_digest()
+        ):
+            raise ValueError(f"published terrain identity or schema mismatch: {region_id}")
+        terrain_by_region[region_id] = _terrain_for_region(
+            artifact,
+            width_tiles=snapshot.layout.region_width_tiles,
+            height_tiles=snapshot.layout.region_height_tiles,
+        )
+
+    def factory(region_id: str) -> _PublishedTerrainModule:
+        try:
+            terrain = terrain_by_region[region_id]
+        except KeyError as exc:
+            raise ValueError(f"published World has no terrain for Region {region_id}") from exc
+        return _PublishedTerrainModule(terrain)
+
+    return (RegionModuleDefinition(
+        module_id="world_creation.terrain",
+        version=ARTIFACT_SCHEMA_VERSION,
+        requires=(),
+        provides=("world.terrain",),
+        factory=factory,
+    ),)
+
+
+def register_published_regions(
+    runtime: "ServerMultiRegionRuntime",
+    snapshot: PublishedWorldSnapshot,
+) -> tuple[str, ...]:
+    """Register the published layout before Runtime.start(); never starts it."""
+    if not isinstance(snapshot, PublishedWorldSnapshot):
+        raise TypeError("snapshot must be a PublishedWorldSnapshot")
+    if runtime.world_id != snapshot.definition.world_id:
+        raise ValueError("Runtime world_id does not match published World")
+    if snapshot.layout.region_width_tiles != 16 or snapshot.layout.region_height_tiles != 16:
+        raise ValueError(
+            "initial Runtime mapping requires one 16x16 tile Region per singleton Chunk"
+        )
+
+    registered: list[str] = []
+    for placement in snapshot.layout.regions:
+        # The accepted initial mapping is Region(x,y) -> singleton Chunk(x,y).
+        runtime.register_region(
+            placement.region_id,
+            ((placement.coordinate.x, placement.coordinate.y),),
+        )
+        registered.append(placement.region_id)
+    return tuple(registered)

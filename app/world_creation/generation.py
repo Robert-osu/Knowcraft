@@ -163,6 +163,10 @@ class GenerationExecutor:
                 raise GenerationExecutionError(
                     f"module {definition.module_id!r} output Region coordinate mismatch"
                 )
+        if definition.output_kind in ("resource", "object") and getattr(output, "layer_kind", None) != definition.output_kind:
+            raise GenerationExecutionError(
+                f"module {definition.module_id!r} output kind does not match its definition"
+            )
         payload_json = getattr(output, "payload_json", None)
         content_digest = getattr(output, "content_digest", None)
         if not isinstance(payload_json, str) or not isinstance(content_digest, str):

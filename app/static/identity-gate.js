@@ -107,6 +107,9 @@
     account = await request("/me");
     renderAccount();
     closeGate();
+    window.dispatchEvent(new CustomEvent("knowcraft:identity-ready", {
+      detail: { playerId: account.player_id }
+    }));
     return account;
   }
   async function authenticate(path, payload) {
@@ -175,6 +178,7 @@
     try {
       await request("/logout", {}, true);
       account = null; panel.hidden = true; renderAccount(); openGate("login");
+      window.dispatchEvent(new Event("knowcraft:identity-logout"));
     } catch (error) { showPanelMessage(error.message, true); }
   });
 
@@ -205,6 +209,11 @@
       openGate("reset");
     }
   }
+
+  window.KnowcraftIdentity = Object.freeze({
+    isAuthenticated: () => Boolean(account),
+    getAccount: () => account ? { ...account } : null
+  });
 
   (async () => {
     try { await refreshAccount(); }

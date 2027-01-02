@@ -33,8 +33,18 @@ def upgrade() -> None:
         v_player_ids text[] := ARRAY[]::text[];
         v_written boolean;
     BEGIN
-        -- Regions without the player resource are unrelated to this projection.
+        IF TG_OP = 'DELETE' THEN
+            DELETE FROM public.gameplay_player_actor_directory
+             WHERE world_id = OLD.world_id
+               AND ownership_unit_id = OLD.ownership_unit_id;
+            RETURN OLD;
+        END IF;
+
+        -- Removing the resource is equivalent to an empty player-actor set.
         IF NOT (NEW.state ? 'game.actors') THEN
+            DELETE FROM public.gameplay_player_actor_directory
+             WHERE world_id = NEW.world_id
+               AND ownership_unit_id = NEW.ownership_unit_id;
             RETURN NEW;
         END IF;
         IF jsonb_typeof(NEW.state->'game.actors') IS DISTINCT FROM 'array' THEN
@@ -108,7 +118,7 @@ def upgrade() -> None:
         FROM PUBLIC, knowcraft_gameplay_runtime, knowcraft_gameplay_fencer;
 
     CREATE TRIGGER trg_gameplay_sync_player_actor_directory
-    AFTER INSERT OR UPDATE OF state
+    AFTER INSERT OR UPDATE OF state OR DELETE
     ON public.gameplay_region_states
     FOR EACH ROW
     EXECUTE FUNCTION public.gameplay_sync_player_actor_directory();

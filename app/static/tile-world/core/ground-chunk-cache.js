@@ -25,11 +25,13 @@
     const prefetchQueued = new Set();
     let prefetchHandle = null;
     let cachedPixels = 0;
+    let destroyed = false;
     const clock = () => globalThis.performance?.now?.() ?? Date.now();
     let lastVisibleAt = globalThis.document?.hidden ? 0 : clock();
-    globalThis.document?.addEventListener?.("visibilitychange", () => {
+    function handleVisibilityChange() {
       lastVisibleAt = globalThis.document.hidden ? 0 : clock();
-    });
+    }
+    globalThis.document?.addEventListener?.("visibilitychange", handleVisibilityChange);
 
     function prefetchDiagnostics() {
       return {
@@ -61,6 +63,7 @@
     }
 
     function get(chunkX, chunkY, scale, request = {}) {
+      if (destroyed) return null;
       const key = chunkX + "," + chunkY + ":" + scale.toFixed(3);
       prefetchQueued.delete(key);
       const cached = cache.get(key);
@@ -181,6 +184,7 @@
     }
 
     function prefetch(chunkX, chunkY, scale) {
+      if (destroyed) return false;
       const key = chunkX + "," + chunkY + ":" + scale.toFixed(3);
       if (cache.has(key) || prefetchQueued.has(key)) return false;
       // Keep only a bounded horizon around the active viewport.
@@ -222,11 +226,19 @@
       }
     }
 
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      globalThis.document?.removeEventListener?.("visibilitychange", handleVisibilityChange);
+      clear();
+    }
+
     return Object.freeze({
       get,
       prefetch,
       invalidateTile,
       clear,
+      destroy,
       get chunkSize() { return chunkSize; },
       get cachedPixels() { return cachedPixels; },
       get size() { return cache.size; }

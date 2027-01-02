@@ -29,3 +29,5 @@ World definition, and generation pipeline advance to version 4. Existing publish
 World versions remain immutable and continue to show their previous terrain until
 a new version is generated and published. No publication, database write, test,
 CI, or browser verification is performed by this source change.
+
+The validator accepts immutable terrain generator v1 artifacts for read compatibility and applies the starting-base clearance invariant only to v2 artifacts. The v1 generator is not used for new generation.

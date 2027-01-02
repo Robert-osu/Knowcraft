@@ -171,6 +171,19 @@ def _resolve_headquarters_spawn_point(
     if preferred_coordinate not in {(x, y) for _, x, y in candidates}:
         raise HeadquartersSpawnError("preferred initial spawn is not a Headquarters spawn point")
 
+    # Authored spawn points are preferred, not a hard player-count cap.
+    # Add each remaining passable Headquarters footprint cell deterministically.
+    candidate_coordinates = {(x, y) for _, x, y in candidates}
+    fallback_index = len(local_points)
+    for local_y, row in enumerate(collision):
+        for local_x, is_blocked in enumerate(row):
+            coordinate = (origin_x + local_x, origin_y + local_y)
+            if is_blocked or coordinate in candidate_coordinates:
+                continue
+            candidates.append((fallback_index, coordinate[0], coordinate[1]))
+            fallback_index += 1
+            candidate_coordinates.add(coordinate)
+
     occupied_coordinates = _coordinates(occupied)
     region_by_coordinate = {
         (placement.coordinate.x, placement.coordinate.y): placement.region_id
@@ -179,21 +192,52 @@ def _resolve_headquarters_spawn_point(
     terrain_by_region = {artifact.region_id: artifact for artifact in snapshot.artifacts}
 
     resource_cells: set[tuple[int, int]] = set()
+    object_blocked_cells: set[tuple[int, int]] = set()
     for layer in snapshot.layer_artifacts:
-        if layer.layer_kind != "resource":
+        if layer.layer_kind not in ("resource", "object"):
             continue
         payload = json.loads(layer.payload_json)
-        for element in payload.get("elements", []):
+        elements = payload.get("elements")
+        if not isinstance(elements, list):
+            raise HeadquartersSpawnError("published Region element layer is malformed")
+        for element in elements:
             if not isinstance(element, dict):
-                continue
+                raise HeadquartersSpawnError("published Region element is malformed")
             x, y = element.get("world_x"), element.get("world_y")
             w, h = element.get("footprint_width"), element.get("footprint_height")
             if not all(_integer(value) for value in (x, y, w, h)) or w < 1 or h < 1:
-                raise HeadquartersSpawnError("published resource footprint is malformed")
-            resource_cells.update(
-                (cell_x, cell_y)
-                for cell_y in range(y, y + h)
-                for cell_x in range(x, x + w)
+                raise HeadquartersSpawnError("published Region element footprint is malformed")
+            if layer.layer_kind == "resource":
+                resource_cells.update(
+                    (cell_x, cell_y)
+                    for cell_y in range(y, y + h)
+                    for cell_x in range(x, x + w)
+                )
+                continue
+
+            properties = element.get("properties")
+            collision_grid = properties.get("collision_grid") if isinstance(properties, dict) else None
+            if (
+                not isinstance(collision_grid, list)
+                or len(collision_grid) != h
+                or any(
+                    not isinstance(row, list)
+                    or len(row) != w
+                    or any(type(cell) is not bool for cell in row)
+                    for row in collision_grid
+                )
+            ):
+                object_blocked_cells.update(
+                    (cell_x, cell_y)
+                    for cell_y in range(y, y + h)
+                    for cell_x in range(x, x + w)
+                )
+                continue
+            object_blocked_cells.update(
+                (x + local_x, y + local_y)
+                for local_y, row in enumerate(collision_grid)
+                for local_x, is_blocked in enumerate(row)
+                if is_blocked
             )
 
     safe: list[tuple[int, int, int, str, int, int]] = []
@@ -222,12 +266,17 @@ def _resolve_headquarters_spawn_point(
         # as impassable. Unknown future tile types fail closed until classified.
         if not isinstance(tile, dict) or tile.get("tile_id") != "earth":
             continue
-        if (x, y) in resource_cells or (x, y) in occupied_coordinates:
+        if (
+            (x, y) in resource_cells
+            or (x, y) in object_blocked_cells
+            or (x, y) in occupied_coordinates
+        ):
             continue
         safe.append((index, x, y, region_id, region_coordinate[0], region_coordinate[1]))
 
     safe.sort(key=lambda item: (
         0 if (item[1], item[2]) == preferred_coordinate else 1,
+        0 if item[0] < len(local_points) else 1,
         item[2], item[1], item[0],
     ))
     if not safe:

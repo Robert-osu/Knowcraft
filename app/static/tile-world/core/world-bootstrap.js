@@ -266,14 +266,6 @@
               throw new Error("Неизвестный тип или координата опубликованного ресурса: " + element.type_id);
             }
             map.setTile(element.world_x, element.world_y, resourceId, "resources");
-            // Crystal art occupies 2x2 tiles; preserve its two-cell lower foundation
-            // using only ground cells that belong to the published map.
-            for (const baseX of [element.world_x, element.world_x + 1]) {
-              const baseY = element.world_y + 1;
-              if (map.getTile(baseX, baseY, "ground")) {
-                map.setTile(baseX, baseY, "earth", "ground");
-              }
-            }
           }
         }
       }

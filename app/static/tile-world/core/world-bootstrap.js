@@ -42,6 +42,7 @@
     let entityRegistry = null;
     let buildingSystem = null;
     let tileMap = null;
+    let tileRegistry = null;
     let tileRenderer = null;
     let tileWorld = null;
     let regionLoadedHandler = null;
@@ -67,6 +68,8 @@
       textureLoader = null;
       tileMap?.clear?.();
       tileMap = null;
+      tileRegistry?.destroy?.();
+      tileRegistry = null;
       entityRegistry?.destroy?.();
       entityRegistry = null;
       if (getTileWorld() === tileWorld) setTileWorld(null);
@@ -279,6 +282,7 @@
       reportProgress(58, "Создание игрового мира");
       const worldBuildPhase = loadingTiming?.begin("Карта, навигация, здания и стартовая позиция");
       const registry = api.TileRegistry.createRegistry();
+      tileRegistry = registry;
       entityDefinitions.forEach(entity => {
         const source = entity.texture;
         if (!source) return;

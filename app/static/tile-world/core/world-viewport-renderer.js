@@ -120,13 +120,6 @@
         render: renderOptions => render(surface, renderOptions || {}),
         renderUI: () => renderUI(surface),
         destroy: () => {
-          if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
-          if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
-            surface.parent.style.position = surface.originalParentPosition;
-          }
-          releaseCanvas(surface.groundLayerState.buffer);
-          surface.groundLayerState.buffer = null;
-          surface.groundLayerState.bounds = null;
           unregisterSurface(surface);
         }
       });

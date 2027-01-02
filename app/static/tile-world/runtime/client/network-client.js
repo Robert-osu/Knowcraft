@@ -22,6 +22,9 @@
     let snapshotPromise = null;
     let resolveSnapshot = null;
     let rejectSnapshot = null;
+    let runtimeSnapshotMetadata = null;
+    let runtimeSnapshotRegions = new Map();
+    let runtimeWorldSnapshot = null;
 
     function ensureSnapshotPromise() {
       if (!snapshotPromise) {
@@ -91,10 +94,118 @@
           world: Object.freeze({ ...snapshotMetadata }),
           regions: Object.freeze(Array.from(snapshotRegions.values()))
         });
-        resolveSnapshot?.(worldSnapshot);
         window.dispatchEvent(new CustomEvent("knowcraft:world-snapshot-ready", {
           detail: { worldId: snapshotMetadata.world_id, regionCount: snapshotRegions.size }
         }));
+      }
+      if (message.type === "world.runtime.snapshot.begin") {
+        if (!worldSnapshot || message.worldId !== worldSnapshot.world.world_id ||
+            !Number.isSafeInteger(message.regionCount) ||
+            message.regionCount !== worldSnapshot.regions.length) {
+          throw new Error("Gateway returned invalid mutable World snapshot metadata");
+        }
+        runtimeSnapshotMetadata = message;
+        runtimeSnapshotRegions = new Map();
+        runtimeWorldSnapshot = null;
+      }
+      if (message.type === "world.region.runtime.snapshot") {
+        const region = message.region;
+        if (!runtimeSnapshotMetadata || !region ||
+            typeof region.region_id !== "string" ||
+            !Number.isSafeInteger(region.state_version) || region.state_version < 0 ||
+            !Array.isArray(region.actors) ||
+            !worldSnapshot.regions.some(item => item.region_id === region.region_id) ||
+            runtimeSnapshotRegions.has(region.region_id)) {
+          throw new Error("Gateway returned an invalid or duplicate mutable Region snapshot");
+        }
+        for (const actor of region.actors) {
+          if (!actor || typeof actor.actor_id !== "string" ||
+              typeof actor.player_id !== "string" ||
+              actor.region_id !== region.region_id ||
+              !Number.isSafeInteger(actor.position?.x) ||
+              !Number.isSafeInteger(actor.position?.y)) {
+            throw new Error("Gateway returned an invalid actor in mutable Region snapshot");
+          }
+        }
+        runtimeSnapshotRegions.set(region.region_id, {
+          region_id: region.region_id,
+          state_version: region.state_version,
+          event_index: 2147483647,
+          actors: region.actors.map(actor => Object.freeze({
+            ...actor, position: Object.freeze({ ...actor.position }),
+            spawn: actor.spawn ? Object.freeze({ ...actor.spawn }) : undefined
+          }))
+        });
+      }
+      if (message.type === "world.runtime.snapshot.end") {
+        if (!runtimeSnapshotMetadata ||
+            message.worldId !== runtimeSnapshotMetadata.worldId ||
+            message.regionCount !== runtimeSnapshotMetadata.regionCount ||
+            runtimeSnapshotRegions.size !== runtimeSnapshotMetadata.regionCount) {
+          throw new Error("Gateway mutable World snapshot is incomplete");
+        }
+        runtimeWorldSnapshot = Object.freeze({
+          worldId: message.worldId,
+          regions: Object.freeze(Array.from(runtimeSnapshotRegions.values()))
+        });
+        resolveSnapshot?.(worldSnapshot);
+        window.dispatchEvent(new CustomEvent("knowcraft:world-runtime-snapshot-ready", {
+          detail: { worldId: message.worldId, regionCount: runtimeSnapshotRegions.size }
+        }));
+      }
+      if (message.type === "world.region.event") {
+        const event = message.event;
+        const current = event && runtimeSnapshotRegions.get(event.region_id);
+        if (!runtimeWorldSnapshot || !current ||
+            typeof event.event_id !== "string" ||
+            !Number.isSafeInteger(event.state_version) ||
+            !Number.isSafeInteger(event.event_index) || event.event_index < 0 ||
+            typeof event.event_type !== "string" ||
+            !event.payload || typeof event.payload !== "object" ||
+            Array.isArray(event.payload)) {
+          throw new Error("Gateway returned an invalid Region event");
+        }
+        const newer = event.state_version > current.state_version ||
+          (event.state_version === current.state_version &&
+           event.event_index > current.event_index);
+        if (newer) {
+          if (event.event_type === "player.actor.spawned") {
+            const actor = {
+              actor_id: event.payload.actor_id,
+              player_id: event.payload.player_id,
+              kind: "player",
+              region_id: event.payload.region_id,
+              position: event.payload.position,
+              spawn: event.payload.spawn
+            };
+            if (typeof actor.actor_id !== "string" ||
+                typeof actor.player_id !== "string" ||
+                actor.region_id !== event.region_id ||
+                !Number.isSafeInteger(actor.position?.x) ||
+                !Number.isSafeInteger(actor.position?.y)) {
+              throw new Error("player.actor.spawned payload is invalid");
+            }
+            const actors = current.actors.filter(item => item.actor_id !== actor.actor_id);
+            actors.push(Object.freeze({
+              ...actor, position: Object.freeze({ ...actor.position }),
+              spawn: actor.spawn ? Object.freeze({ ...actor.spawn }) : undefined
+            }));
+            runtimeSnapshotRegions.set(event.region_id, {
+              ...current, state_version: event.state_version,
+              event_index: event.event_index, actors
+            });
+          } else {
+            runtimeSnapshotRegions.set(event.region_id, {
+              ...current, state_version: event.state_version,
+              event_index: event.event_index
+            });
+          }
+          runtimeWorldSnapshot = Object.freeze({
+            worldId: runtimeWorldSnapshot.worldId,
+            regions: Object.freeze(Array.from(runtimeSnapshotRegions.values()))
+          });
+          window.dispatchEvent(new CustomEvent("knowcraft:world-event", { detail: event }));
+        }
       }
       if (message.type === "gateway.error") {
         window.dispatchEvent(new CustomEvent("knowcraft:gateway-error", { detail: message }));
@@ -177,6 +288,9 @@
           snapshotMetadata = null;
           snapshotRegions.clear();
           worldSnapshot = null;
+          runtimeSnapshotMetadata = null;
+          runtimeSnapshotRegions.clear();
+          runtimeWorldSnapshot = null;
           rejectSnapshot?.(new Error(event.reason || "Gateway connection closed before World snapshot"));
           snapshotPromise = null;
           resolveSnapshot = null;
@@ -197,7 +311,9 @@
       isActorReady: () => actorReady,
       getPlayerActor: () => playerActor,
       getWorldSnapshot: () => worldSnapshot,
-      waitForWorldSnapshot: () => worldSnapshot ? Promise.resolve(worldSnapshot) : ensureSnapshotPromise(),
+      getRuntimeWorldSnapshot: () => runtimeWorldSnapshot,
+      getRuntimeRegionSnapshot: regionId => runtimeSnapshotRegions.get(regionId) || null,
+      waitForWorldSnapshot: () => runtimeWorldSnapshot ? Promise.resolve(worldSnapshot) : ensureSnapshotPromise(),
       async sendCommand(command) {
         if (destroyed) throw new Error("WorldNetworkClient is destroyed");
         if (!connected || !transport && (!socket || socket.readyState !== WebSocket.OPEN)) {
@@ -224,6 +340,9 @@
         snapshotMetadata = null;
         snapshotRegions.clear();
         worldSnapshot = null;
+        runtimeSnapshotMetadata = null;
+        runtimeSnapshotRegions.clear();
+        runtimeWorldSnapshot = null;
         rejectSnapshot?.(new Error("WorldNetworkClient was destroyed"));
         snapshotPromise = null;
         resolveSnapshot = null;

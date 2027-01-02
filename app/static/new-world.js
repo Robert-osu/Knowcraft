@@ -1357,7 +1357,7 @@
   const clientRuntimeApi = window.KnowcraftGameRuntime?.ClientWorldRuntime;
   if (!clientRuntimeApi) throw new Error("ClientWorldRuntime must load before the game renderer");
   const clientWorldRuntime = clientRuntimeApi.create({
-    worldId: WORLD_SESSION_ID,
+    sessionId: WORLD_SESSION_ID,
     initialMode: window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED,
     driver: worldLoop
   });
@@ -1365,6 +1365,7 @@
     id: "published-world-bootstrap",
     initialize: initializeTileWorldPresentation
   });
+  window.KnowcraftClientWorldRuntime = clientWorldRuntime;
 
   function stopMovementLoop() {
     clientWorldRuntime.setMode(window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED, "viewport-inactive");

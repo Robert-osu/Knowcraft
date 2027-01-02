@@ -146,6 +146,8 @@ class StartingBaseObjectModule:
                         "group_anchor": "headquarters",
                         "group_offset": {"x": -3, "y": 2},
                         "visual_width_tiles": 3,
+                        "center_point": {"x": 2, "y": 2},
+                        "center_point_world": {"x": tx + 2, "y": ty + 2},
                         "visual_offset_x": 19 / 60,
                         "visual_offset_y": -0.5,
                         "animation": {"frames": 3, "frame_duration_ms": 1050},

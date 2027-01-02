@@ -3,7 +3,7 @@ ROLE: generate only the tile cells owned by one Region; never materialize neighb
 FLOW: GenerationRequest -> bounded local tile set -> immutable RegionArtifact.
 LEVELS: L1 World Creation; L2 terrain; L3 JS-compatible 32-bit hashes, Voronoi, rocks, crystals.
 STATUS: PARTIAL — base terrain, rock/earth distribution, and crystal anchors.
-NEXT: authoritative terrain/object interaction validation and gameplay initialization; crystal anchors and starting-base placements are separate versioned layers.
+NEXT: add independent, versioned object placement and catalogue-backed resource layers; crystal anchors are now materialized by the separate resource module.
 LIMITS: signed 32-bit world coordinates; no halo, cross-Region reads, global RNG, or runtime APIs.
 """
 from __future__ import annotations

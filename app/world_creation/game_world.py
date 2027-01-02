@@ -19,7 +19,7 @@ from .objects import GENERATOR_ID as OBJECT_GENERATOR_ID, GENERATOR_VERSION as O
 def initial_game_world(
     world_id: str, world_seed: int,
 ) -> tuple[WorldDefinition, RegionLayout, RegionGenerationProfile]:
-    """Build immutable inputs for terrain/resource/object preparation; never publish."""
+    """Build immutable inputs for terrain and selected-layer preparation; never publish."""
     profile = RegionGenerationProfile(
         profile_id="default-terrain",
         version="3",

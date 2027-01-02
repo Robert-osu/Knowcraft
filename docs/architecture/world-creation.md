@@ -186,7 +186,7 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 
 ## 12. Source implementation status — 2027-01-02
 
-**PARTIAL —** immutable domain contracts, an executable module registry and deterministic DAG executor, the registered Region-local terrain, crystal-resource, and starting-base object adapters, exact layer validation, immutable PostgreSQL terrain/layer publication and read adapters, and a read-only terrain/resource/object Region Runtime handoff are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
+**PARTIAL —** immutable domain contracts, an executable module registry and deterministic DAG executor, the registered Region-local terrain and crystal-resource adapters, exact layer validation, immutable PostgreSQL terrain/layer publication and read adapters, and a read-only terrain/resource Region Runtime handoff are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
 Not yet implemented: authoritative player identity/spawn lifecycle, live Headquarters/Terminal entity initialization, durable generation-job recovery, database provisioning, and a published World for the opt-in Runtime handoff. Migration 0016 is source-only and has not been applied. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
 
@@ -203,9 +203,8 @@ Not yet implemented: authoritative player identity/spawn lifecycle, live Headqua
 
 `app/world_creation/terrain_world.py` executes the profile-selected module DAG for each Region, aggregates the root terrain artifact and all selected `RegionLayerArtifact` outputs, and validates exact World coverage. It does not persist or publish anything. The caller must check the validation report. `project_terrain_world` in `terrain_projection.py` remains a terrain-only read projection, not a live gameplay snapshot.
 
-Still required: runtime state initialization, transport and client bootstrap integration.
-The current object catalogue covers only the initial starting-base group; expansion
-to additional building types remains a later catalogue task.
+Still required: durable publication and version binding, concrete object/resource
+layers, runtime state initialization, transport and client bootstrap integration.
 The existing client-generated world remains unchanged. No runtime verification
 is implied by these source changes.
 
@@ -213,7 +212,7 @@ is implied by these source changes.
 
 `app/world_creation/game_world.py` defines the initial 64×64 tile layout as
 4×4 independent 16×16 Regions, with explicit caller-supplied World ID and seed.
-It supplies immutable inputs to terrain, resource, and object-layer preparation. It does not publish,
+It supplies immutable inputs to terrain preparation only. It does not publish,
 register ownership, create a character, or change the client. These steps remain
 pending. No runtime verification has been performed.
 
@@ -276,12 +275,11 @@ already published World. It cannot be combined with `KNOWCRAFT_REGIONS_JSON`.
 No migration has been applied and no database, tests, CI, Runtime, or client
 was executed.
 
-The resource and starting-base object layers are immutable configuration, not mutable
-gameplay entities. The object layer carries the legacy player spawn coordinate (13,13),
-but does not create a player identity/character, initialize Headquarters/Terminal
-gameplay entities, or create bots. Therefore the handoff makes verified terrain and
-generated-layer data available to Region gameplay modules but does not yet create a
-playable server world.
+The current resource layer is immutable configuration, not mutable gameplay entities.
+The generator does not yet produce Headquarters/player object layers, initialize a
+player character, or create bots. Therefore the handoff makes verified terrain and
+resource placement data available to Region gameplay modules but does not yet create
+a playable server world or a character near Headquarters.
 
 
 ### Executable generation modules (source implemented; layer pipeline partial)

@@ -99,6 +99,7 @@ def test_starting_base_object_layer_matches_existing_client_building_contract():
     assert headquarters["properties"]["initial_player_spawn"] == {"x": 13, "y": 13}
     assert (terminal["world_x"], terminal["world_y"]) == (7, 12)
     assert (terminal["footprint_width"], terminal["footprint_height"]) == (4, 4)
+    assert terminal["properties"]["center_point"] == {"x": 2, "y": 2}
     assert terminal["properties"]["interaction_points"] == [
         {"x": 2, "y": 2, "prompt": "Нажмите [Y], чтобы войти"}
     ]

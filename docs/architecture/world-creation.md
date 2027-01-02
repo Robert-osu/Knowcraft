@@ -211,3 +211,11 @@ Still required: durable publication and version binding, concrete object/resourc
 layers, runtime state initialization, transport and client bootstrap integration.
 The existing client-generated world remains unchanged. No runtime verification
 is implied by these source changes.
+
+### Initial playable World configuration (partial)
+
+`app/world_creation/game_world.py` defines the initial 64×64 tile layout as
+4×4 independent 16×16 Regions, with explicit caller-supplied World ID and seed.
+It supplies immutable inputs to terrain preparation only. It does not publish,
+register ownership, create a character, or change the client. These steps remain
+pending. No runtime verification has been performed.

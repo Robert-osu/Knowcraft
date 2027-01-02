@@ -186,11 +186,12 @@ class GenerationModuleDefinition:
     output_schema_version: str = "1"
     seed_derivation_version: str = "sha256-v1"
     max_output_bytes: int = 1_048_576
+    output_kind: str = "artifact"
 
     def __post_init__(self) -> None:
         for field_name in (
             "module_id", "version", "input_schema_version",
-            "output_schema_version", "seed_derivation_version",
+            "output_schema_version", "seed_derivation_version", "output_kind",
         ):
             object.__setattr__(self, field_name, _required_text(getattr(self, field_name), field_name))
         if not isinstance(self.dependencies, tuple):

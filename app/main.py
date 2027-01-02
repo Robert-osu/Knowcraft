@@ -180,6 +180,8 @@ def _build_gameplay_runtime():
             "No local Regions are configured; define KNOWCRAFT_REGIONS_JSON "
             "or persist Region placement before enabling distributed gameplay"
         )
+    # Preserve the verified immutable publication for the read-only Gateway projection.
+    runtime.published_world_snapshot = published_snapshot
     return runtime
 
 

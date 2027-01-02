@@ -1,7 +1,7 @@
 """Read-only client projection of a generated terrain artifact.
 
-ROLE: adapt World Creation terrain output for a future client snapshot.
-STATUS: PARTIAL — projection only; no publication, HTTP transport or gameplay state.
+ROLE: adapt World Creation terrain output for the authenticated published-World snapshot.
+STATUS: IMPLEMENTED IN SOURCE — verified immutable terrain projection; no mutable gameplay state.
 LIMITS: never use this projection as a replacement for authoritative runtime state.
 """
 from __future__ import annotations

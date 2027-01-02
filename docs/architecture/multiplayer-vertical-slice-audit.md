@@ -17,6 +17,12 @@
 - Same-server Region boundary movement has an atomic dual-Region transfer path. Remote Region-owner routing is not implemented.
 - The initial Headquarters configuration exposes two deterministic spawn slots, sufficient for the requested two-player MVP.
 
+## Gateway startup diagnostics
+
+- The early `identity-ready` notification can fire before the deferred game module graph registers `WorldNetworkClient`. The notification handler now waits for the module to exist; the main authenticated startup path still fails explicitly if registration is missing after module loading.
+- Player actor bootstrap failures keep a generic WebSocket close reason for the client, while the Gateway now logs the server-side exception and traceback. This is needed to distinguish an unavailable/non-local actor Region, PostgreSQL directory mismatch, ownership/fencing rejection, or spawn command failure without exposing internals to the browser.
+- The Firefox anti-fingerprinting `screen.availWidth/availHeight` warning is browser-generated and unrelated to Gateway or actor bootstrap.
+
 ## Bounded Region replication — implemented, not yet runtime-verified
 
 - The initial client window is a square with a one-Region radius (up to 9 of 16 Regions in the current 4×4 world).

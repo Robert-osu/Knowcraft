@@ -201,3 +201,8 @@ The browser stores a runtime projection per Region, applies `player.actor.spawne
 
 
 Event replay polling batches all active Region cursors into one bounded database read per connection poll. Region-local event order is preserved independently; the protocol does not introduce a cross-Region total order.
+
+
+## Player actor presentation boundary
+
+Committed `game.actors` projections are now connected to `CharacterRegistry` and `WorldSceneRenderer`: the authenticated local actor remains the primary controlled character, while other persisted player actors are read-only render records. The client does not infer online presence from persisted actor existence. This does not make movement authoritative: `PlayerController.advance()` still changes local coordinates per animation frame, Gateway rejects gameplay commands, and no server-side movement transition/event exists yet. The next implementation must move the position transition behind authenticated ingress and the owning Region Scheduler, then let the browser interpolate only between committed server positions.

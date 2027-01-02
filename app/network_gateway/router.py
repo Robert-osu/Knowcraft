@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import time
 
@@ -19,6 +20,7 @@ from .identity import GatewayAuthenticationError, verify_gateway_session
 
 
 router = APIRouter(tags=["network-gateway"])
+logger = logging.getLogger(__name__)
 MAX_MESSAGE_CHARS = 64 * 1024
 DEFAULT_CONNECTION_LIFETIME_SECONDS = 300
 SESSION_COOKIE_NAME = "knowcraft_session"
@@ -152,6 +154,13 @@ async def game_websocket(websocket: WebSocket) -> None:
             await websocket.close(code=1013, reason="Player spawn is pending; reconnect")
             return
     except Exception:
+        # Keep the client-facing close reason generic, but preserve the actual
+        # failure and traceback in server logs for ownership/DB/bootstrap diagnosis.
+        logger.exception(
+            "Gateway could not initialize the authenticated player's actor "
+            "in spawn Region %s",
+            spawn_region_id,
+        )
         await websocket.close(code=1013, reason="Player actor could not be initialized")
         return
 

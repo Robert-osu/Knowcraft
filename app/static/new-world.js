@@ -1,9 +1,9 @@
 /**
- * ROLE: compose the existing browser game presentation, input, local actors, and render loop.
- * FLOW: load client systems -> WorldBootstrap builds local tile/render state -> frame loop presents it.
+ * ROLE: compose browser presentation, input, local projections, and render loop over a server World.
+ * FLOW: authenticated Gateway snapshot -> WorldBootstrap presentation -> frame loop; actor identity is server supplied.
  * LEVELS: L1 = client presentation boundary; L2 = game entry/bootstrap; L3 = this browser entry point.
- * STATUS: PARTIAL — this is a client-local world reconstruction, not a persistent World creation path.
- * NEXT: select a stable server World ID, consume its manifest/snapshots, and route mutations as commands.
+ * STATUS: PARTIAL — immutable published World drives initial terrain/buildings; gameplay mutation remains server work.
+ * NEXT: apply mutable Region-state snapshots and route authorized player intents as commands.
  * LIMITS: WORLD_SESSION_ID is a transient client session identifier. It is not world_id; localStorage
  * here stores presentation preferences, not authoritative world state. Never treat this module as
  * the authority for world identity, initial domain state, resource generation, or gameplay outcomes.
@@ -160,8 +160,7 @@
 
   // The server's committed actor projection is the only source of player identity
   // and spawn position once the authenticated Gateway connection is established.
-  window.addEventListener("knowcraft:server-actor-ready", event => {
-    const actor = event.detail?.actor;
+  function applyServerActor(actor) {
     const position = actor?.position;
     if (actor?.kind !== "player" || !Number.isSafeInteger(position?.x) ||
         !Number.isSafeInteger(position?.y) || typeof actor.actor_id !== "string" ||
@@ -174,7 +173,9 @@
     window.dispatchEvent(new CustomEvent("knowcraft:server-actor-applied", {
       detail: { actorId: actor.actor_id, regionId: actor.region_id }
     }));
-  });
+  }
+  window.addEventListener("knowcraft:server-actor-ready", event => applyServerActor(event.detail?.actor));
+  applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
 
   const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
   const characterRegistryApi = window.KnowcraftTileWorld?.CharacterRegistry;
@@ -1007,6 +1008,13 @@
     groundTextureSources: GROUND_TEXTURE_SOURCES,
     defaultPlayerSprite: DEFAULT_PLAYER_SPRITE,
     getLoadingTiming: () => window.KnowcraftWorldLoadingTiming,
+    getWorldSnapshot: () => {
+      const client = window.KnowcraftGatewayClient;
+      if (!client?.waitForWorldSnapshot) {
+        throw new Error("Аутентифицированное соединение с Gateway не готово; снимок мира недоступен.");
+      }
+      return client.waitForWorldSnapshot();
+    },
     reportProgress: reportWorldLoading,
     setBuildingSystem: value => {
       buildingSystem = value;
@@ -1061,7 +1069,10 @@
   });
 
   async function initializeTileWorld() {
-    return worldBootstrap.initialize();
+    await worldBootstrap.initialize();
+    // Re-apply the committed actor after bootstrap; local presentation setup
+    // must never replace the server's selected spawn coordinate.
+    applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
   }
 
   function drawUI(width, height) {

@@ -2,8 +2,8 @@
 ROLE: define, generate, and validate independent Region artifacts before publication.
 FLOW: definition/layout/profile -> registered deterministic module DAG -> validation.
 LEVELS: L1 World; L2 modular generation; L3 contracts, registry, executor, seed, terrain, layers, validator.
-STATUS: PARTIAL — executable module registry/DAG runner and terrain adapter are wired; layer persistence remains incomplete.
-NEXT: concrete resource/object generators, layer manifest/validator integration, and publication support.
+STATUS: PARTIAL — executable registry/DAG, terrain and crystal-resource modules, layer validation, immutable PostgreSQL persistence, and read-only Runtime configuration handoff are wired.
+NEXT: object placement generators, catalogue validation, and authoritative entity initialization.
 LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (

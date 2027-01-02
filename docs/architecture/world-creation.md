@@ -248,19 +248,19 @@ and reruns deterministic World validation before returning a
 register Region ownership, initialize gameplay state, start schedulers, or
 replicate to the client. The client-generated world remains unchanged.
 
-The source and migration have not been applied or executed against PostgreSQL.
-No database roles have been provisioned and no migration, test, CI, or runtime
-verification is claimed.
+Migration 0015 and migration 0016 have not been applied. No database roles have
+been provisioned and no database, test, CI, or runtime verification is claimed.
 
 
-### Published World → Region Runtime adapter (source implemented; application wiring pending)
+### Published World → Region Runtime adapter (source and opt-in application wiring implemented; database gate pending)
 
 `app/world_creation/runtime_bootstrap.py` provides the narrow handoff from a
 verified `PublishedWorldSnapshot` to the existing Region host:
 
-- `build_published_terrain_modules(snapshot)` validates exact artifact/layout coverage,
-  terrain schema, digest, and the initial 16×16 geometry, then returns a
-  RegionModule provider for the immutable `world.terrain` capability.
+- `build_published_terrain_modules(snapshot)` validates exact terrain and layer digest coverage,
+  profile-selected layer versions, Region identity/bounds, and the initial 16×16 geometry,
+  then returns RegionModule providers for immutable `world.terrain` and
+  `world.resource_layers` capabilities.
 - Each Region receives a fresh module instance and its own immutable terrain
   view. The terrain is configuration loaded from the World Creation store; it
   is not copied into mutable gameplay resources or written through the gameplay
@@ -271,7 +271,7 @@ verified `PublishedWorldSnapshot` to the existing Region host:
 
 When `KNOWCRAFT_PUBLISHED_WORLD_VERSION` is set, `app/main.py` loads the
 published snapshot through the gameplay Engine (which has SELECT-only grants
-on World Creation relations), passes
+on World Creation relations, including Region layers), passes
 `build_published_terrain_modules(snapshot)` to
 `ServerMultiRegionRuntime(region_modules=...)`, and calls
 `register_published_regions(runtime, snapshot)` before start. The setting is
@@ -280,10 +280,11 @@ already published World. It cannot be combined with `KNOWCRAFT_REGIONS_JSON`.
 No migration has been applied and no database, tests, CI, Runtime, or client
 was executed.
 
-This is terrain-only. The current generator does not produce a Headquarters,
-player character, bots, resource entities, or object layers. Therefore this
-handoff makes verified terrain available to Region gameplay modules but does
-not yet create a playable server world or a character near Headquarters.
+The current resource layer is immutable configuration, not mutable gameplay entities.
+The generator does not yet produce Headquarters/player object layers, initialize a
+player character, or create bots. Therefore the handoff makes verified terrain and
+resource placement data available to Region gameplay modules but does not yet create
+a playable server world or a character near Headquarters.
 
 
 ### Executable generation modules (source implemented; layer pipeline partial)

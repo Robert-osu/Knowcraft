@@ -679,12 +679,18 @@ class ServerMultiRegionRuntime:
                                 status=CommandStatus.REJECTED,
                                 error_code="ACTOR_TRANSFER_NOT_COMMITTED",
                             )
-                            self._receipt_repository.transition(
-                                rejected, expected_status=latest.status,
-                            )
-                            latest = self._receipt_repository.get(
-                                self.world_id, receipt.source_id, command.command_id,
-                            )
+                            try:
+                                self._receipt_repository.transition(
+                                    rejected, expected_status=latest.status,
+                                )
+                                latest = self._receipt_repository.get(
+                                    self.world_id, receipt.source_id, command.command_id,
+                                )
+                            except Exception:
+                                # Reconciliation itself failed; never reopen either
+                                # Region while the DB commit outcome is uncertain.
+                                committed = True
+                                raise
                         if latest is not None and latest.status is CommandStatus.COMPLETED:
                             committed = True
                         elif latest is not None and latest.status in (

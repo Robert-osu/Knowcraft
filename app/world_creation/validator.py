@@ -23,6 +23,7 @@ from .contracts import (
     canonical_json,
 )
 from .terrain import ARTIFACT_SCHEMA_VERSION, GENERATOR_ID, GENERATOR_VERSION
+from .layers import RegionLayerArtifact
 
 
 def _terrain_payload_error(
@@ -114,6 +115,7 @@ class WorldValidationReport:
     region_height_tiles: int
     expected_region_count: int
     accepted_artifact_digests: tuple[tuple[str, str], ...]
+    accepted_layer_artifact_digests: tuple[tuple[str, str, str], ...]
     accepted_generation_fingerprints: tuple[tuple[str, str], ...]
     findings: tuple[ValidationFinding, ...]
     report_digest: str
@@ -132,6 +134,7 @@ def _report(
     layout: RegionLayout,
     accepted: list[tuple[str, str]],
     fingerprints: list[tuple[str, str]],
+    layer_digests: list[tuple[str, str, str]],
     findings: list[ValidationFinding],
 ) -> WorldValidationReport:
     ordered_findings = tuple(sorted(
@@ -140,6 +143,7 @@ def _report(
     ))
     accepted_tuple = tuple(sorted(accepted))
     fingerprints_tuple = tuple(sorted(fingerprints))
+    layer_digests_tuple = tuple(sorted(layer_digests))
     body = {
         "world_id": definition.world_id,
         "definition_version": definition.version,
@@ -154,6 +158,7 @@ def _report(
         "region_height_tiles": layout.region_height_tiles,
         "expected_region_count": len(layout.regions),
         "accepted_artifact_digests": accepted_tuple,
+        "accepted_layer_artifact_digests": layer_digests_tuple,
         "accepted_generation_fingerprints": fingerprints_tuple,
         "findings": [
             {
@@ -178,6 +183,7 @@ def _report(
         region_height_tiles=layout.region_height_tiles,
         expected_region_count=len(layout.regions),
         accepted_artifact_digests=accepted_tuple,
+        accepted_layer_artifact_digests=layer_digests_tuple,
         accepted_generation_fingerprints=fingerprints_tuple,
         findings=ordered_findings,
         report_digest=digest,
@@ -191,6 +197,7 @@ def validate_world(
     *,
     default_profile: RegionGenerationProfile,
     region_profiles: Mapping[str, RegionGenerationProfile] | None = None,
+    layer_artifacts: Sequence[RegionLayerArtifact] = (),
 ) -> WorldValidationReport:
     """Validate exact World coverage without requiring any neighboring artifact."""
     if not isinstance(definition, WorldDefinition):
@@ -205,10 +212,13 @@ def validate_world(
         region_profiles = {}
     if not isinstance(region_profiles, Mapping):
         raise TypeError("region_profiles must be a mapping keyed by Region ID")
+    if not isinstance(layer_artifacts, Sequence) or isinstance(layer_artifacts, (str, bytes)):
+        raise TypeError("layer_artifacts must be a sequence of RegionLayerArtifact values")
 
     findings: list[ValidationFinding] = []
     accepted: list[tuple[str, str]] = []
     fingerprints: list[tuple[str, str]] = []
+    accepted_layers: list[tuple[str, str, str]] = []
 
     if (layout.layout_id, layout.version) != (definition.layout_id, definition.layout_version):
         findings.append(ValidationFinding(
@@ -259,6 +269,29 @@ def validate_world(
             "Planned Region has no generated artifact.",
             missing_id,
         ))
+
+    layers_by_identity: dict[tuple[str, str], RegionLayerArtifact] = {}
+    for layer in layer_artifacts:
+        if not isinstance(layer, RegionLayerArtifact):
+            findings.append(ValidationFinding(
+                "layer.invalid_type", "error",
+                "Layer collection contains a value that is not a RegionLayerArtifact.",
+            ))
+            continue
+        identity = (layer.region_id, layer.layer_id)
+        if identity in layers_by_identity:
+            findings.append(ValidationFinding(
+                "layer.duplicate", "error", "Duplicate Region/layer artifact identity.", layer.region_id,
+            ))
+            continue
+        layers_by_identity[identity] = layer
+
+    for region_id, layer_id in sorted(layers_by_identity):
+        if region_id not in expected_by_id:
+            findings.append(ValidationFinding(
+                "layer.unexpected_region", "error",
+                "Layer artifact Region is not present in the planned layout.", region_id,
+            ))
 
     for region_id in sorted(set(expected_by_id).intersection(by_id)):
         placement = expected_by_id[region_id]
@@ -347,8 +380,41 @@ def validate_world(
                 "Artifact payload is not a valid object.", region_id,
             ))
 
+        expected_module_ids = {module_id for module_id, _ in profile.module_versions}
+        actual_region_layers = {
+            layer_id: layer for (layer_region, layer_id), layer in layers_by_identity.items()
+            if layer_region == region_id
+        }
+        for missing_layer in sorted(expected_module_ids - set(actual_region_layers)):
+            findings.append(ValidationFinding(
+                "layer.missing", "error",
+                f"Selected generation module has no layer artifact: {missing_layer}.",
+                region_id,
+            ))
+        for unexpected_layer in sorted(set(actual_region_layers) - expected_module_ids):
+            findings.append(ValidationFinding(
+                "layer.unexpected", "error",
+                f"Layer is not selected by this Region profile: {unexpected_layer}.",
+                region_id,
+            ))
+        for layer_id, layer in sorted(actual_region_layers.items()):
+            if (
+                layer.world_id != definition.world_id
+                or layer.region_x != placement.coordinate.x
+                or layer.region_y != placement.coordinate.y
+                or layer.generation_fingerprint != request.fingerprint
+                or not layer.verify_for(request)
+            ):
+                findings.append(ValidationFinding(
+                    "layer.identity_or_integrity_invalid", "error",
+                    "Layer identity, inputs, bounds, or digest verification failed.",
+                    region_id,
+                ))
+            else:
+                accepted_layers.append((region_id, layer_id, layer.content_digest))
+
         if len(findings) == region_findings_before:
             accepted.append((region_id, artifact.content_digest))
             fingerprints.append((region_id, artifact.generation_fingerprint))
 
-    return _report(definition, layout, accepted, fingerprints, findings)
+    return _report(definition, layout, accepted, fingerprints, accepted_layers, findings)

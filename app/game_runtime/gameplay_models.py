@@ -326,6 +326,13 @@ class ActorRegionTransferRecord(GameplayBase):
             "AND destination_committed_state_version IS NULL)",
             name="ck_gameplay_transfer_commit_fields_consistent",
         ),
+        CheckConstraint(
+            "(status = 'committed' AND jsonb_typeof(committed_position) = 'object' "
+            "AND jsonb_typeof(committed_position->'x') = 'number' "
+            "AND jsonb_typeof(committed_position->'y') = 'number') OR "
+            "(status <> 'committed' AND committed_position IS NULL)",
+            name="ck_gameplay_transfer_committed_position_consistent",
+        ),
         UniqueConstraint("world_id", "command_source_id", "command_id", name="uq_gameplay_transfer_command_identity"),
         Index(
             "uq_gameplay_transfer_one_active_per_actor",
@@ -345,6 +352,7 @@ class ActorRegionTransferRecord(GameplayBase):
     destination_expected_state_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
     source_committed_state_version: Mapped[int | None] = mapped_column(BigInteger)
     destination_committed_state_version: Mapped[int | None] = mapped_column(BigInteger)
+    committed_position: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     semantic_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     command_source_id: Mapped[str] = mapped_column(String(160), nullable=False)
     command_id: Mapped[str] = mapped_column(String(160), nullable=False)

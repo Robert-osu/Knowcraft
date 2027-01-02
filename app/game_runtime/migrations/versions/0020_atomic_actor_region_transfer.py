@@ -75,9 +75,9 @@ def upgrade() -> None:
         ADD CONSTRAINT ck_gameplay_transfer_committed_position_consistent
         CHECK (
             (status = 'committed'
-             AND jsonb_typeof(committed_position) = 'object'
-             AND jsonb_typeof(committed_position->'x') = 'number'
-             AND jsonb_typeof(committed_position->'y') = 'number')
+             AND jsonb_typeof(committed_position) IS NOT DISTINCT FROM 'object'
+             AND jsonb_typeof(committed_position->'x') IS NOT DISTINCT FROM 'number'
+             AND jsonb_typeof(committed_position->'y') IS NOT DISTINCT FROM 'number')
             OR (status <> 'committed' AND committed_position IS NULL)
         );
 

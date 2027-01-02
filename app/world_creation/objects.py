@@ -13,7 +13,8 @@ from .contracts import GenerationModuleDefinition, GenerationRequest, RegionArti
 from .layers import LAYER_SCHEMA_VERSION, RegionLayerArtifact
 from .terrain import GENERATOR_ID as TERRAIN_GENERATOR_ID
 from .starting_base_layout import (
-    HEADQUARTERS_ANCHOR, TERMINAL_OFFSET,
+    HEADQUARTERS_ANCHOR, HEADQUARTERS_FOOTPRINT,
+    TERMINAL_OFFSET, TERMINAL_FOOTPRINT,
 )
 
 GENERATOR_ID = "knowcraft.objects.starting-base"
@@ -105,8 +106,8 @@ class StartingBaseObjectModule:
                     "type_id": "headquarters",
                     "world_x": hx,
                     "world_y": hy,
-                    "footprint_width": 6,
-                    "footprint_height": 5,
+                    "footprint_width": HEADQUARTERS_FOOTPRINT[0],
+                    "footprint_height": HEADQUARTERS_FOOTPRINT[1],
                     "properties": {
                         "catalog_version": CATALOG_VERSION,
                         "name": "Штаб",
@@ -138,8 +139,8 @@ class StartingBaseObjectModule:
                     "type_id": "terminal",
                     "world_x": tx,
                     "world_y": ty,
-                    "footprint_width": 4,
-                    "footprint_height": 4,
+                    "footprint_width": TERMINAL_FOOTPRINT[0],
+                    "footprint_height": TERMINAL_FOOTPRINT[1],
                     "properties": {
                         "catalog_version": CATALOG_VERSION,
                         "name": "Терминал",

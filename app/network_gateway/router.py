@@ -203,21 +203,18 @@ async def game_websocket(websocket: WebSocket) -> None:
 
             if time.monotonic() >= next_event_poll:
                 try:
-                    for region_id, cursor in tuple(runtime_cursors.items()):
-                        events = await run_in_threadpool(
-                            runtime.get_region_events_after,
-                            region_id,
-                            after_state_version=cursor[0],
-                            after_event_index=cursor[1],
-                            limit=128,
+                    events = await run_in_threadpool(
+                        runtime.get_world_events_after,
+                        dict(runtime_cursors),
+                        limit=512,
+                    )
+                    for event in events:
+                        await websocket.send_json({
+                            "type": "world.region.event", "event": event,
+                        })
+                        runtime_cursors[event["region_id"]] = (
+                            event["state_version"], event["event_index"],
                         )
-                        for event in events:
-                            await websocket.send_json({
-                                "type": "world.region.event", "event": event,
-                            })
-                            runtime_cursors[region_id] = (
-                                event["state_version"], event["event_index"],
-                            )
                 except Exception:
                     await websocket.close(code=1013, reason="Region event stream is unavailable")
                     return

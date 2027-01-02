@@ -6,6 +6,9 @@
   const MESSAGE_TYPES = Object.freeze({
     COMMAND: "world.command",
     SNAPSHOT: "world.snapshot",
+    WORLD_SNAPSHOT_BEGIN: "world.snapshot.begin",
+    WORLD_REGION_SNAPSHOT: "world.region.snapshot",
+    WORLD_SNAPSHOT_END: "world.snapshot.end",
     EVENT: "world.event",
     ERROR: "world.error"
   });

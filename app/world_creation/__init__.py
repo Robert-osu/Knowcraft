@@ -30,6 +30,7 @@ from .terrain_world import PreparedTerrainWorld, prepare_terrain_world
 from .terrain_projection import project_terrain
 from .terrain import TerrainGenerationError, generate_terrain_region
 from .resources import CrystalAnchorResourceModule
+from .game_world import initial_game_world
 from .validator import ValidationFinding, WorldValidationReport, validate_world
 from .postgres_repository import (
     PostgresWorldRepository, PublishedWorldSnapshot, WorldPublicationError,
@@ -48,7 +49,7 @@ __all__ = [
     "WorldDefinition", "WorldLifecycleState", "WorldManifest", "WorldValidationReport",
     "create_rectangular_layout", "derive_seed", "generate_terrain_region",
     "plan_generation_pipeline", "validate_world", "PreparedTerrainWorld",
-    "prepare_terrain_world", "project_terrain", "CrystalAnchorResourceModule", "PostgresWorldRepository",
+    "prepare_terrain_world", "project_terrain", "initial_game_world", "CrystalAnchorResourceModule", "PostgresWorldRepository",
     "PublishedWorldSnapshot", "WorldPublicationError", "PublishedRegionTerrain",
     "build_published_terrain_modules", "register_published_regions",
 ]

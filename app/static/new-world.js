@@ -1867,8 +1867,8 @@
       else startMovementLoop();
       performanceMonitor.stop();
     } else {
-      worldLoop.resetClock();
-      worldLoop.start();
+      clientWorldRuntime.resetClock();
+      clientWorldRuntime.start("modal-resume");
       performanceMonitor.start();
     }
   }

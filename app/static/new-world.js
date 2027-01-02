@@ -1346,14 +1346,14 @@
     // controllers and frame waiters share this simulation clock.
     isPaused: () => modalPaused && !baseBotSystem.hasMovingMovement(),
     isActive,
-    hasWork: () => pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
+    hasWork: () => serverMovementTargets.length > 0 || pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
       territoryScanState.active || miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
       miningEffects.length > 0 || Boolean(spawnEffect) || baseBotSystem.hasMovingMovement() ||
       Boolean(buildingSystem.hasAnimation?.()),
     // Static world animation is refreshed at its own cadence instead of
     // forcing the expensive full scene renderer to run at display refresh rate.
     getFrameIntervalMs: () => {
-      const hasDynamicWork = pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
+      const hasDynamicWork = serverMovementTargets.length > 0 || pressedKeys.size > 0 || settling || collisionReturn || scanState.held ||
         territoryScanState.active || miningState.mode !== "off" || trailParticles.length > 0 || scanRipples.length > 0 ||
         miningEffects.length > 0 || Boolean(spawnEffect) || baseBotSystem.hasMovingMovement();
       return hasDynamicWork ? 0 : 1050;

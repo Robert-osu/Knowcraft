@@ -1257,8 +1257,15 @@ class ServerSimulationScheduler:
             ):
                 break
 
-    def step(self, timestamp: float | None = None) -> SimulationContext | None:
-        if not self._execution_lock.acquire(blocking=False):
+    def step(
+        self,
+        timestamp: float | None = None,
+        *,
+        wait_for_execution_lock: bool = False,
+    ) -> SimulationContext | None:
+        # Direct/manual steps remain fail-fast. The host loop waits because the
+        # same lock also serializes PostgreSQL authority renewal between ticks.
+        if not self._execution_lock.acquire(blocking=wait_for_execution_lock):
             raise RuntimeError("simulation tick is already running")
         try:
             self._claim_execution_thread()
@@ -1453,8 +1460,10 @@ class ServerSimulationScheduler:
             self._running = True
             phase = "tick"
             while not stop.is_set():
-                started = time.monotonic()
-                self.step(started)
+                context = self.step(wait_for_execution_lock=True)
+                # step() timestamps the tick only after it owns the execution
+                # lock, so time spent renewing authority is not counted as a tick.
+                started = context.timestamp if context is not None else time.monotonic()
                 hz = self.active_hz if self.mode == "ACTIVE" else self.background_hz
                 phase = "wait"
                 stop.wait(max(0.0, 1.0 / hz - (time.monotonic() - started)))

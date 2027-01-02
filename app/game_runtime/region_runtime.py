@@ -551,10 +551,9 @@ class ServerMultiRegionRuntime:
                 for entry in ordered_entries
             }
             if any(
-                mode not in ("ACTIVE", "LOW_ACTIVITY")
+                prior_modes[entry.definition.region_id] not in ("ACTIVE", "LOW_ACTIVITY")
                 or not entry.scheduler.command_admission_open
                 for entry in ordered_entries
-                for mode in (prior_modes[entry.definition.region_id],)
             ):
                 return False
 

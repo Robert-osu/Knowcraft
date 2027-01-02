@@ -220,9 +220,9 @@
   });
   window.KnowcraftGameCharacters = characterRegistry;
 
-  // Other players are read-only character projections from the Gateway's
-  // committed Region snapshots. The local player remains the sole client-
-  // controlled character until authoritative movement is enabled.
+  // Other players are read-only character projections from committed Region
+  // snapshots. The local actor's position is changed only by server movement
+  // events and presentation interpolation between those committed positions.
   const serverActorCharacterIds = new Map();
   function syncServerActorCharacters() {
     const client = window.KnowcraftGatewayClient;

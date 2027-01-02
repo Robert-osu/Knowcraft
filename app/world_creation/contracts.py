@@ -337,8 +337,8 @@ class WorldManifest:
     pipeline_version: str
     content_catalog_version: str
     region_artifact_digests: tuple[tuple[str, str], ...]
-    region_layer_artifact_digests: tuple[tuple[str, str, str], ...] = ()
     lifecycle_state: WorldLifecycleState = WorldLifecycleState.PERSISTED
+    region_layer_artifact_digests: tuple[tuple[str, str, str], ...] = ()
 
     def __post_init__(self) -> None:
         for field_name in (

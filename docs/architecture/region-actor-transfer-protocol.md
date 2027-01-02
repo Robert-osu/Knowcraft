@@ -1,0 +1,178 @@
+# Knowcraft — Region actor transfer protocol
+
+Status: **Architecture contract accepted; implementation pending. Cross-Region movement remains disabled.**
+
+## 1. Purpose and non-goals
+
+This contract defines how one player actor changes its authoritative Region without ever
+being authoritative in two Regions or disappearing after a partial failure. It applies
+to player actors first; bot/entity transfer requires a separate domain policy.
+
+A transfer is not two ordinary Region commands and is not a best-effort copy followed
+by deletion. It is one PostgreSQL-authoritative cross-Region state transition guarded
+by both Regions' current ownership capabilities.
+
+## 2. Invariants
+
+1. An actor has exactly one authoritative Region at a time.
+2. The authenticated Identity `player_id` is the lookup principal. `actor_id` and
+   current Region are resolved by trusted server-side state; none are accepted from
+   the client.
+3. A transfer has a globally unique, retry-stable `transfer_id`. Reusing it with
+   different actor, source, destination, or payload semantics is a conflict.
+4. The source and destination PostgreSQL ownership fences are both checked in the
+   same database transaction that changes both Region states.
+5. Both fence rows are locked in deterministic lexical
+   `(world_id, ownership_unit_id)` order. The transaction verifies Owner proof,
+   Owner epoch, Coordinator identity/epoch/proof, grant identity, Control Plane
+   revision, signed attestation, and unexpired lease for each Region.
+6. The source actor removal, destination actor insertion, world-wide actor-directory
+   update, transfer journal terminal state, command receipt, both Region event rows,
+   and both Outbox rows commit or roll back together.
+7. No Region Scheduler publishes staged in-memory replacements before PostgreSQL
+   reports the cross-Region transaction committed.
+8. A stale Owner or Coordinator cannot complete or acknowledge a transfer after
+   either fence changes. A lease expiry at commit time rejects the entire transfer.
+9. Delivery is at-least-once. `transfer_id` and event IDs make recovery and replay
+   idempotent; they do not imply exactly-once network delivery.
+10. No global simulation tick or global event sequence is introduced. Each Region
+    retains its own monotonically increasing state version and event index.
+
+## 3. Persistent records
+
+### World actor directory
+
+Add a gameplay-owned directory keyed by `(world_id, player_id)` with unique
+`actor_id` and current `ownership_unit_id`. The directory is the authoritative
+world-wide lookup for player actors, not a cache of client claims.
+
+The directory row must be changed only by the same privileged transaction that
+changes the Region actor resources. Runtime credentials receive SELECT only;
+writes are available only through the dedicated SECURITY DEFINER transfer procedure.
+The row also stores a monotonically increasing actor-location version to detect stale
+Gateway lookups and reconnect races.
+
+### Transfer journal
+
+An append-preserving transfer identity record stores:
+- `world_id`, `transfer_id`, `player_id`, `actor_id`;
+- source and destination Region IDs;
+- source and destination expected/committed state versions;
+- semantic fingerprint and the initiating source command identity;
+- status and timestamps.
+
+The unique key is `(world_id, transfer_id)`. A second unique active-transfer
+constraint prevents two simultaneous transfers for the same actor. Terminal records
+are retained for the configured idempotency/recovery horizon; deletion must not
+permit a stale retry to execute again.
+
+The journal is not a distributed lock and never grants ownership. PostgreSQL fences
+remain the commit authority.
+
+## 4. Transfer state machine
+
+1. **Requested** — source Scheduler receives a direction/task intent and determines
+   from authoritative position that the next cell belongs to another Region.
+2. **Prepared** — trusted host resolves the destination Region from the immutable
+   World layout, obtains current source and destination Owner/Coordinator
+   capabilities, and both Region schedulers prepare detached resource replacements.
+   The destination validates terrain, collision, occupancy, and a reserved arrival
+   cell. The actor remains authoritative in the source while prepared.
+3. **Committed** — one PostgreSQL transaction locks both fences in deterministic
+   order, revalidates both capabilities and leases, checks both expected state
+   versions, validates the directory/source actor/destination absence, applies the
+   source removal and destination insertion, updates the directory and journal,
+   completes the initiating receipt, and inserts source/destination events and Outbox
+   rows. This is the only authority handoff point.
+4. **Published** — after commit, both local Schedulers publish their prepared
+   resource snapshots. If either process crashes before publication, startup
+   restores both Regions from PostgreSQL; no compensating transfer is required.
+5. **Replicated** — Gateway reads both Region-local events and updates the actor
+   projection. The client changes its active Region cursor set only from committed
+   events/snapshots.
+
+A prepared transfer may be cancelled only before the atomic commit. Cancellation is
+idempotent and releases the destination reservation. After commit, rollback is a new
+explicit reverse transfer, never an edit to the completed journal row.
+
+## 5. Atomic PostgreSQL boundary
+
+The new privileged transfer function must be a single SECURITY DEFINER entry point.
+It must not call two independently exposed application commits and rely on the caller
+to keep them in one transaction.
+
+The function must:
+- verify both Coordinator attestations with the existing database-side Ed25519
+  verifier, including the exact signed lease metadata;
+- lock both fence rows in stable order and validate all Owner/Coordinator proofs
+  against installed fence rows;
+- reject source/destination equality, stale versions, expired leases, mismatched
+  directory ownership, missing source actor, duplicate destination actor/player,
+  occupied destination tile, or transfer-ID semantic conflicts;
+- update both `gameplay_region_states` rows, the actor directory, transfer journal,
+  and the source command receipt;
+- insert a source `player.actor.transferred_out` event and destination
+  `player.actor.transferred_in` event with deterministic IDs and each Region's
+  own next state version/event index, plus corresponding Outbox rows;
+- return both committed versions and event IDs;
+- grant EXECUTE only to the restricted gameplay runtime role; PUBLIC and fencer
+  roles receive no access. Base table DML remains denied to runtime credentials.
+
+The transfer function must verify the actor movement itself; it must not accept
+arbitrary replacement Region JSON from the caller. It should extract the canonical
+actor from the source state, validate the destination cell against server-derived
+destination walkability/occupancy inputs or a trusted destination preparation record,
+and construct both `game.actors` arrays inside PostgreSQL.
+
+## 6. Scheduler and host integration
+
+The transfer is a special cross-Region Scheduler transaction, not a normal handler
+that writes another Region's resources. The source Scheduler owns the initiating
+command and freezes further commands for that actor while the transfer is prepared.
+The destination Scheduler owns only a bounded arrival reservation until commit.
+
+The trusted host coordinates preparation and invokes the one DB transfer boundary.
+It may not call a Scheduler directly to mutate state, and a Gateway request may not
+invoke the DB procedure. After commit, the host sends the committed result to both
+Schedulers to publish the exact prepared replacements. A publication mismatch marks
+the affected Region not-ready and forces restoration from PostgreSQL before further
+admission.
+
+The host must route preparation to the actual current Region owners. Local
+`WorldControlPlane` placement metadata is not a cross-server RPC mechanism. Remote
+owner transport, authenticated internal RPC, bounded deadlines, retry identity, and
+owner-change handling are prerequisites for multi-server transfer.
+
+## 7. Failure and recovery
+
+- Failure before DB commit: source remains authoritative; destination reservation is
+  discarded or expires. Retry uses the same transfer ID and semantics.
+- Failure during DB transaction: PostgreSQL rolls back both Region writes and all
+  transfer metadata.
+- DB commit succeeds but caller loses the response: retry returns the existing
+  committed transfer result; it must not move the actor again.
+- Process crash after commit but before Scheduler publication: both Regions restore
+  from committed PostgreSQL state before becoming ready.
+- Owner changes during preparation: the commit fails its fence check; preparation is
+  discarded and retried against the new grants.
+- One Region is unavailable: no transfer commits. The actor remains at source.
+- Event delivery or client disconnect: the actor remains at the committed destination;
+  reconnect resolves current Region through the world actor directory and resumes
+  independent Region event cursors.
+
+## 8. Rollout gates
+
+Do not enable cross-Region movement until all are complete:
+
+- [ ] actor directory and transfer journal migration;
+- [ ] dual-fence, dual-attestation atomic PostgreSQL procedure and restricted grants;
+- [ ] committer adapter and idempotent transfer result/recovery API;
+- [ ] Scheduler prepare/freeze/publish integration for both Regions;
+- [ ] cross-server owner routing and authenticated internal RPC;
+- [ ] Gateway current-Region resolution from the actor directory;
+- [ ] snapshot/event cursor handoff and client transfer reducers;
+- [ ] static audit of every failure window and concurrency interleaving;
+- [ ] explicit user approval for migrations, tests, and runtime verification.
+
+Until then, Region-boundary movement must be rejected server-side. The browser must
+never predict or locally apply a Region transfer.

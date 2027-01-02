@@ -253,10 +253,26 @@
           else reject(new Error("Не удалось загрузить спрайт робота: " + defaultPlayerSprite));
           return;
         }
-        explorerImage.addEventListener("load", resolve, { once: true });
-        explorerImage.addEventListener("error", () => reject(
-          new Error("Не удалось загрузить спрайт робота: " + defaultPlayerSprite)
-        ), { once: true });
+        const cleanup = () => {
+          explorerImage.removeEventListener("load", handleLoad);
+          explorerImage.removeEventListener("error", handleError);
+          abortController.signal.removeEventListener("abort", handleAbort);
+        };
+        const handleLoad = () => { cleanup(); resolve(); };
+        const handleError = () => {
+          cleanup();
+          reject(new Error("Не удалось загрузить спрайт робота: " + defaultPlayerSprite));
+        };
+        const handleAbort = () => {
+          cleanup();
+          const error = new Error("World bootstrap was destroyed while waiting for the player sprite");
+          error.name = "AbortError";
+          reject(error);
+        };
+        explorerImage.addEventListener("load", handleLoad, { once: true });
+        explorerImage.addEventListener("error", handleError, { once: true });
+        abortController.signal.addEventListener("abort", handleAbort, { once: true });
+        if (abortController.signal.aborted) handleAbort();
       });
       assertActive();
       loadingTiming?.end(playerSpritePhase);

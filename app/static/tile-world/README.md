@@ -100,6 +100,6 @@ renderer.render(context, map, registry, {
 
 - The Region catalog is intentionally global and compact; it contains no terrain or resource payloads.
 - The client retains terrain/resource cells only for the active Region window. A 3×3 window is a prefetch buffer, not a viewport-only slice.
-- Static building definitions/placements are still initialized from the initial window. The current Headquarters + Terminal package is in the spawn window; arbitrary static-object streaming and player-built structures require a follow-up change.
+- Static building definitions/placements use a compact global object catalog, so Headquarters remains available even when the player reconnects far away. Terrain/resources remain windowed. Runtime placement deltas and player-built structures require a follow-up change.
 - PostgreSQL and the authoritative Region runtime continue to retain the complete world. Client unload is never a server-side world deletion.
 - The implementation is source-reviewed only; browser boundary-crossing and two-client acceptance remain pending.

@@ -1938,6 +1938,13 @@
   window.addEventListener("knowcraft:current-world-change", handleCurrentWorldChange);
   clientWorldRuntime.registerDisposer("current-world-change-listener", () =>
     window.removeEventListener("knowcraft:current-world-change", handleCurrentWorldChange));
+  function handlePageHide(event) {
+    if (event.persisted) return;
+    void clientWorldRuntime.destroy();
+  }
+  window.addEventListener("pagehide", handlePageHide);
+  clientWorldRuntime.registerDisposer("pagehide-runtime-destroy", () =>
+    window.removeEventListener("pagehide", handlePageHide));
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());

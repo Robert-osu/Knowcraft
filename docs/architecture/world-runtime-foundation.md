@@ -99,7 +99,7 @@ The Scheduler currently provides bounded per-source command queues, DRR admissio
 
 | Area | Source present | Actual boundary / remaining work |
 |---|---|---|
-| World identity and placement | `world_id`, `WorldControlPlane`, placement persistence; immutable World Creation versions and published Region artifacts have a PostgreSQL repository contract | Runtime bootstrap does not yet consume the published snapshot or initialize Region state |
+| World identity and placement | `world_id`, `WorldControlPlane`, placement persistence; immutable World Creation versions and published Region artifacts have a PostgreSQL repository contract | a source adapter now exposes verified terrain as an immutable RegionModule capability and maps each 16×16 Region to a singleton Chunk; application-lifespan wiring remains pending |
 | Chunk geometry and directory | 16×16 Chunk architecture, `ChunkCoordinate`, chunk-to-Region mapping | No complete authoritative Chunk contents/cell model |
 | Region runtime | `RegionDefinition`, `ServerMultiRegionRuntime`, per-Region Scheduler | Lifecycle/recovery orchestration and production systems remain incomplete |
 | Entity domain | Legacy client objects and partial gameplay record contracts | No unified authoritative Entity model/repository |
@@ -118,11 +118,7 @@ Region artifact set. The publisher role can append and read these records; the
 gameplay Runtime role can only read them. This store is not the authoritative
 gameplay state store and is not part of the fenced gameplay commit transaction.
 
-The next integration must consume `PublishedWorldSnapshot`, map each generated
-16×16 World Creation Region to the existing singleton Chunk/Region placement
-contract, initialize the Region's initial durable state through a separately
-reviewed bootstrap path, then acquire Control Plane ownership and install the
-PostgreSQL fence before readiness. It must not create fake gameplay writes or
+The source handoff adapter consumes `PublishedWorldSnapshot`, verifies the terrain artifacts, exposes each Region's immutable terrain through the `world.terrain` RegionModule capability, and maps each generated 16×16 World Creation Region to the existing singleton Chunk/Region placement contract. The application composition root still needs to load the snapshot, pass the generated module definitions into `ServerMultiRegionRuntime`, register the published layout, and start the host. Runtime then acquires Control Plane ownership and installs the PostgreSQL fence before readiness. It must not create fake gameplay writes or
 let the normal gameplay runtime role author World definitions. Migration 0015
 and the publisher role are source contracts only until provisioned and applied.
 
@@ -146,3 +142,14 @@ and the publisher role are source contracts only until provisioned and applied.
 World creation, idempotent bootstrap, and client/server integration are specified in [World Creation Architecture](world-creation.md). The initial World Creation Region-to-runtime mapping is one 16×16 Region per singleton Chunk; see that contract for the explicit adapter.
 
 See [the distributed-world architecture](distributed-world-runtime-design.md), [PostgreSQL write boundary](postgres-runtime-write-boundary.md), and [the implementation roadmap](server-runtime-implementation-roadmap.md) for detailed invariants and ordered work.
+
+
+### Published terrain Runtime handoff status
+
+`app/world_creation/runtime_bootstrap.py` now contains the source adapter for
+verified terrain capability registration and Region-to-singleton-Chunk placement.
+The capability is immutable World Creation input, not gameplay mutable state;
+normal gameplay writes remain behind the existing fenced commit path. The adapter
+does not create a Headquarters or player entity. Application lifespan wiring,
+object/resource generation, player spawn, client snapshot transport, migration
+application, and runtime verification remain open.

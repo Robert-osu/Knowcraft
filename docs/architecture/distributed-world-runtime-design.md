@@ -100,11 +100,11 @@ This distinction allows parallel computation without allowing two servers to mut
 
 The control plane is a logical responsibility, not necessarily a separate service/process in the initial single-server implementation. A distributed consensus-backed Control Plane is introduced only when multi-server membership and ownership coordination are required.
 
-The local implementation exists in `app/game_runtime/control_plane.py` as `WorldControlPlane`. It maintains registered server-node identities, Region definitions, chunk-to-Region lookup, Region placement, and ownership/coordinator epoch metadata. `ServerMultiRegionRuntime` restores durable placement, creates local scheduler shells for Regions assigned to its server identity, seals placement at startup, and routes commands by Region ID or world chunk coordinate. A supplied stale ownership epoch is rejected before command admission.
+The local directory/placement implementation exists in `app/game_runtime/control_plane.py` as `WorldControlPlane`. It maintains registered server-node identities, Region definitions, chunk-to-Region lookup, Region placement, and ownership/coordinator epoch metadata. Owner grant issuance is a separate responsibility implemented by the PostgreSQL-backed local provider in `app/game_runtime/postgres_local_control_plane.py`. `ServerMultiRegionRuntime` restores durable placement, creates local scheduler shells for Regions assigned to its server identity, seals placement at startup, and routes commands by Region ID or world chunk coordinate. A supplied stale ownership epoch is rejected before command admission.
 
 Metadata snapshots are stored atomically in the existing SQLAlchemy database through `app/game_runtime/persistence.py` (`game_world_control_plane`). Writes use a monotonically increasing snapshot revision and optimistic concurrency checks. The model is registered during `initialize_database()`. On restart, server identities are restored with liveness `UNKNOWN`; a server becomes locally `ACTIVE` only when that process registers itself. Region placement and ownership/coordinator epochs survive restart, while scheduler systems and handlers must be configured again.
 
-This remains a local persistence boundary, not distributed consensus or fencing. The current project database is SQLite; using this repository across multiple server processes is not a substitute for a consensus-backed metadata store. Metadata is immutable after `seal()`; live reassignment, server health transitions, consensus, durable leases, and Coordinator election are not implemented. The current multi-Region host executes only Regions assigned to its own local server identity.
+The `WorldControlPlane` remains a local placement-metadata boundary, not distributed consensus or Owner grant issuer. Its SQLAlchemy repository is not a substitute for a consensus-backed metadata store. Metadata is immutable after `seal()`; live reassignment and distributed Coordinator election are not implemented. The separate PostgreSQL Local Control Plane persists single-host Owner grants and leases and is not multi-server consensus. The current multi-Region host executes only Regions assigned to its own local server identity.
 
 It maintains and coordinates:
 
@@ -213,7 +213,7 @@ The previously accepted hybrid recovery model remains:
 
 PostgreSQL is the selected transactional gameplay database. Critical state transition, event journal, command receipt, and outbox record must be committed atomically where the operation crosses a durable boundary. At-least-once delivery plus idempotent consumers is preferred over assuming exactly-once transport.
 
-The gameplay database is not the simulation or ownership authority: the consensus-backed Control Plane grants Owner authority, and the Owner executes authoritative simulation decisions. The database is nevertheless the final commit gate: it independently enforces the installed Owner identity and fencing epoch on every authoritative write.
+The gameplay database is not the simulation authority: the Owner executes authoritative simulation decisions. In the initial single-server mode, PostgreSQL also durably serializes Local Control Plane grant issuance; in distributed mode, a consensus-backed Control Plane grants Owner authority. In both modes PostgreSQL remains the final commit gate and independently enforces the installed Owner identity and fencing epoch on every authoritative write.
 
 ### 10.1 Durable gameplay contracts (architecture scaffold)
 
@@ -263,11 +263,11 @@ No client-side gameplay path is connected to these server contracts.
 
 ### 10.2 Accepted architecture decision: separate Control Plane and gameplay database
 
-**Status: accepted long-term multi-server architecture direction; initial deployment is one Linux server with PostgreSQL. Distributed Control Plane implementation is deferred until scale-out.**
+**Status: PostgreSQL authoritative commit/fencing boundary is implemented in source. A durable PostgreSQL-backed Local Control Plane grant issuer is implemented in source for the initial single-server phase; migration application and runtime verification remain outstanding. Distributed consensus membership/election and multi-server ownership remain deferred.**
 
 Knowcraft will use two separate authority/persistence boundaries:
 
-- **Control Plane:** in the initial single-server phase, the local Control Plane scaffold maintains local directory/placement metadata and is not distributed consensus. When multiple servers require shared membership and ownership decisions, replace/extend it with a fault-tolerant consensus-backed service (Raft or equivalent linearizable mechanism). That distributed service grants monotonically increasing Owner `ownership_epoch` values and coordinates ownership handoff. Coordinator authority and its epoch remain separate from Owner authority.
+- **Control Plane:** the initial single-server Owner grant issuer is `PostgresLocalControlPlaneClient`, backed by a durable PostgreSQL grant ledger and SECURITY DEFINER procedures. It is not distributed consensus. The separate `WorldControlPlane` remains responsible for local server/Region directory and placement metadata. When multiple servers require shared membership and ownership decisions, use a fault-tolerant consensus-backed service (Raft or equivalent linearizable mechanism). Coordinator authority and its epoch remain separate from Owner authority.
 - **Gameplay database:** a transactional database stores authoritative gameplay state. Its commit boundary independently enforces the currently installed fencing epoch for each authoritative ownership unit. The database is not allowed to infer or grant ownership from Coordinator placement or Worker assignment.
 - **Owner:** the current Owner is the only role allowed to request authoritative commits for its ownership unit. Every commit must validate the Owner identity and fencing epoch inside the same database transaction that writes the gameplay result. The validation must be serialized against fencing-epoch installation for the same ownership unit (for example, by locking the ownership-fence row or using an equivalent atomic conditional-write protocol). A check performed earlier in application code, or an unlocked read that can race with epoch installation, is not sufficient. The commit path must use a trusted Owner identity; a client or ordinary Worker must not be able to choose or assert the authority identity.
 - **Coordinator and Workers:** the Coordinator plans and assigns work but cannot authorize gameplay commits. Workers compute and return results; the Owner validates and commits them.
@@ -276,11 +276,57 @@ The durable gameplay transaction must atomically include all records required to
 
 **Ownership-transfer safety rule:** a new Owner may be activated for authoritative gameplay writes only after its newer fencing epoch has been installed at the gameplay database commit boundary. Until that installation succeeds, the previous Owner remains the only database-authorized writer (or writes are paused); after it succeeds, every commit carrying the old epoch is rejected. Control Plane lease expiry or election alone is not sufficient to authorize the new Owner to write.
 
-This establishes a deliberate two-stage handoff between consensus authority and the gameplay database. The required ordering, retries, crash recovery, partition behavior, and serialization with in-flight commits are specified in section 10.3. Provider-specific behavior and implementation remain pending review and validation.
+This establishes a deliberate two-stage handoff between Control Plane authority and the gameplay database. The required ordering, retries, crash recovery, partition behavior, and serialization with in-flight commits are specified in section 10.3. The local PostgreSQL grant issuer and its migration are implemented in source only; migration application and runtime validation remain outstanding.
 
-**Technology and deployment selection:** PostgreSQL is selected as the transactional gameplay database from the initial single-server deployment. Patroni + etcd is the preferred candidate when multi-node PostgreSQL HA is introduced, but it is deferred and not yet approved as a production topology. The Control Plane consensus implementation (Raft or equivalent) and metadata store are also deferred until multi-server operation and are not yet selected. The existing SQLAlchemy local metadata adapter remains a local Control Plane scaffold; it is not distributed consensus or a multi-server fencing mechanism.
+**Technology and deployment selection:** PostgreSQL is selected as the transactional gameplay database from the initial single-server deployment. The explicit `KNOWCRAFT_CONTROL_PLANE=local` provider uses PostgreSQL SECURITY DEFINER procedures and a durable per-Region grant ledger; it is a single-host authority issuer, not distributed consensus. `KNOWCRAFT_CONTROL_PLANE=etcd` explicitly selects the existing etcd adapter. There is no automatic provider fallback. Patroni + etcd remains a candidate for future multi-node PostgreSQL HA, not an approved production topology. Raft/equivalent consensus membership and remote Coordinator authority remain deferred.
 
-**Next contract:** establish the trusted commit boundary and PostgreSQL transaction/fencing semantics for the single-server deployment first. Complete Gate B with a ready-made HA provider before enabling multi-node database failover. Validate the distributed handoff protocol against the consensus Control Plane when multi-server ownership is introduced.
+**Next contract:** apply and review migration `0022_local_control_plane`, provision the restricted fencer login, and verify local grant/fence recovery before enabling the local provider. Complete Gate B with a ready-made HA provider before enabling multi-node database failover. Validate distributed handoff against a consensus Control Plane when multi-server ownership is introduced.
+
+
+### 10.2.1 Local PostgreSQL Control Plane — initial single-server mode
+
+The initial single-server Owner grant provider is `PostgresLocalControlPlaneClient`
+(`app/game_runtime/postgres_local_control_plane.py`). It implements the same
+`ConsensusControlPlaneClient` lifecycle interface used by the etcd adapter, but
+it is deliberately **not** presented as distributed consensus. Owner and
+Coordinator identities must be colocated on the configured server.
+
+Migration `0022_local_control_plane` adds
+`gameplay_local_owner_grants`, a durable per-(world, ownership unit) issuance
+ledger, plus restricted SECURITY DEFINER acquire/renew/release procedures. The
+fencer login can execute those procedures but receives no direct DML rights on
+the ledger or authoritative gameplay tables. Proofs are returned to the trusted
+process once; PostgreSQL stores only SHA-256 digests.
+
+Issuance serializes on a per-Region transaction lock and reads the installed fence
+under lock. The next Owner epoch is
+`max(last_issued_owner_epoch, installed_fence_epoch) + 1`. The expected previous
+epoch carried by the grant is the actual installed fence epoch, not necessarily
+`owner_epoch - 1`. Thus a grant that was issued but never installed consumes its
+epoch permanently; a later grant skips it while comparing the fence against the
+actual installed epoch. An old grant cannot be installed after a successor has
+replaced the ledger record, even if the old process restarts or its response was
+delayed.
+
+Renewal preserves Owner/Coordinator identity and epoch while advancing the
+Control Plane revision and lease expiry. Release is compare-and-set against the
+exact grant and revision. PostgreSQL database time controls lease expiry. If the
+process loses its in-memory proof, it does not reconstruct or reuse it: it waits
+for the durable lease to expire and acquires a new epoch.
+
+Fence installation remains the cutover point. The local grant ledger authorizes
+only issuance; it does not write Region state. Every authoritative Region commit
+continues through PostgreSQL's existing fence-checked transaction, atomically
+including state, receipt, domain events and outbox. The explicit selector
+`KNOWCRAFT_CONTROL_PLANE=local|etcd` is required when gameplay runtime is enabled;
+an etcd outage never silently selects local mode and local mode never silently
+contacts etcd.
+
+**Source status:** migration and provider source are authored but not applied or
+runtime-verified. The local provider must not be enabled against a database until
+migration 0022 is applied and the fencer credential has the required EXECUTE
+grants. Distributed consensus membership, remote Coordinator attestation
+issuance, and cross-server Region routing remain separate unfinished capabilities.
 
 ## 10.3 Ownership handoff and database-side fencing protocol
 

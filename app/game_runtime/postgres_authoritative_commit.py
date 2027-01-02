@@ -289,7 +289,8 @@ class PostgresAuthoritativeCommitter:
 
         Call only after the trusted Control Plane has authorized this exact grant.
         Owner epoch changes require an exact compare-and-swap from the expected
-        previous epoch to previous+1 and persist the Control Plane transition ID.
+        installed epoch to a strictly greater issued epoch; skipped, consumed grants
+        are permitted and the Control Plane transition ID is persisted.
         Replays of the same epoch/transition are idempotent; renewals cannot change
         the transition identity.
         """
@@ -304,9 +305,9 @@ class PostgresAuthoritativeCommitter:
             or expected_previous_ownership_epoch < 0
         ):
             raise ValueError("expected_previous_ownership_epoch must be nonnegative")
-        if capability.ownership_epoch != expected_previous_ownership_epoch + 1:
+        if capability.ownership_epoch <= expected_previous_ownership_epoch:
             raise OwnershipFenceRejected(
-                "new Owner epoch must equal expected previous epoch plus one"
+                "new Owner epoch must be greater than the expected previous installed epoch"
             )
         state = _plain_json({} if initial_state is None else initial_state)
         if not isinstance(state, dict):

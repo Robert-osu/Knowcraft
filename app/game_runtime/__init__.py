@@ -9,8 +9,8 @@ LEVELS: L1 = server/Region/Owner/Coordinator/Worker architecture; L2 = runtime
 subsystems (hosting, scheduling, ownership, persistence, recovery); L3 = concrete
 Python modules, classes, adapters, and protocols.
 STATUS: IMPLEMENTED IN SOURCE — public exports are defined and package import is
-side-effect free; application lifespan composition is wired in app/main.py. Distributed
-runtime readiness and deployment verification remain separate.
+side-effect free; application lifespan composition is wired in app/main.py. The local PostgreSQL grant provider and etcd adapter are exported; migration and
+deployment verification remain separate.
 NEXT: keep exports aligned with the canonical host; retire the legacy single-Scheduler
 host only after all compatibility callers have migrated.
 LIMITS: exported interfaces do not imply that every distributed workflow is complete.
@@ -64,6 +64,10 @@ from .coordinator_capability import (
     CoordinatorAttestationRejected,
     sign_coordinator_attestation,
     verify_coordinator_attestation,
+)
+from .postgres_local_control_plane import (
+    LocalControlPlaneError,
+    PostgresLocalControlPlaneClient,
 )
 from .etcd_control_plane import (
     EtcdControlPlaneError,
@@ -162,6 +166,8 @@ __all__ = [
     "WorldControlPlaneRecord",
     "CheckpointRepository",
     "ConsensusControlPlaneClient",
+    "LocalControlPlaneError",
+    "PostgresLocalControlPlaneClient",
     "EtcdControlPlaneError",
     "EtcdV3ControlPlaneClient",
     "RegionAlreadyOwned",

@@ -1,4 +1,4 @@
-"""Consensus-backed Region ownership lifecycle and PostgreSQL fencing handoff.
+"""Control Plane Region ownership lifecycle and PostgreSQL fencing handoff.
 
 ROLE: coordinate acquisition, installation, renewal, and revocation of Region grants.
 FLOW: obtain grant from a linearizable Control Plane -> verify Coordinator attestation
@@ -7,7 +7,9 @@ activation only after the DB fence is installed -> revoke exact fence before rel
 LEVELS: L1 = single-writer Region authority architecture; L2 = ownership lifecycle
 and DB fencing handoff; L3 = RegionOwnershipController, grant, and protocol interfaces.
 STATUS: PARTIAL — ownership lifecycle and PostgreSQL fence handoff are implemented;
-authenticated remote Coordinator grant issuance remains gated.
+a durable PostgreSQL Local Control Plane provider and etcd adapter implement grant
+issuance. Distributed consensus membership and authenticated remote Coordinator
+grant issuance remain gated.
 NEXT: complete independent Coordinator authorization, authenticated exchange, and
 operational key provisioning before enabling remote Coordinator grants.
 LIMITS: this module does not implement Raft. A trusted linearizable Control Plane
@@ -56,6 +58,7 @@ class RegionOwnershipGrant:
     coordinator: ControlPlaneCommitCapability
     lease_expires_at: datetime
     ownership_transition_id: str
+    expected_previous_ownership_epoch: int | None = None
 
     def __post_init__(self) -> None:
         for name, value in (
@@ -95,14 +98,21 @@ class RegionOwnershipGrant:
         ):
             raise ValueError("lease_expires_at must be timezone-aware")
         if self.coordinator.lease_expires_at is None:
-            raise ValueError("consensus grant must bind lease expiry into Coordinator capability")
+            raise ValueError("Control Plane grant must bind lease expiry into Coordinator capability")
+        if self.expected_previous_ownership_epoch is not None and (
+            isinstance(self.expected_previous_ownership_epoch, bool)
+            or not isinstance(self.expected_previous_ownership_epoch, int)
+            or self.expected_previous_ownership_epoch < 0
+            or self.expected_previous_ownership_epoch >= self.owner.ownership_epoch
+        ):
+            raise ValueError("expected_previous_ownership_epoch must be nonnegative and below owner epoch")
 
 
 class ConsensusControlPlaneClient(Protocol):
-    """Adapter contract for a real Raft/linearizable Control Plane service.
+    """Adapter contract for a trusted Control Plane grant issuer (local or distributed).
 
     Implementations must persist ownership_epoch/coordinator_epoch monotonically
-    and return a grant only after the consensus write is committed. Every network
+    and return a grant only after its durable issuance decision is committed. Every network
     call must have a bounded deadline shorter than the remaining lease. Network
     errors are not proof of revocation; callers fail closed when renewal cannot
     complete before the lease deadline.
@@ -199,7 +209,11 @@ class RegionOwnershipController:
                 self.ownership_unit_id,
                 grant.owner,
                 grant.coordinator,
-                expected_previous_ownership_epoch=grant.owner.ownership_epoch - 1,
+                expected_previous_ownership_epoch=(
+                    grant.expected_previous_ownership_epoch
+                    if grant.expected_previous_ownership_epoch is not None
+                    else grant.owner.ownership_epoch - 1
+                ),
                 transition_id=grant.ownership_transition_id,
                 initial_state=initial_state,
             )
@@ -252,7 +266,11 @@ class RegionOwnershipController:
             self._committer.install_fence(
                 self.world_id, self.ownership_unit_id,
                 renewed.owner, renewed.coordinator,
-                expected_previous_ownership_epoch=renewed.owner.ownership_epoch - 1,
+                expected_previous_ownership_epoch=(
+                    renewed.expected_previous_ownership_epoch
+                    if renewed.expected_previous_ownership_epoch is not None
+                    else renewed.owner.ownership_epoch - 1
+                ),
                 transition_id=renewed.ownership_transition_id,
             )
             with self._lock:

@@ -36,32 +36,40 @@ ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
 _GAMEPLAY_RUNTIME_REQUIRED_ENV = (
-    "KNOWCRAFT_ETCD_ENDPOINT",
     "KNOWCRAFT_SERVER_ID",
     "KNOWCRAFT_WORLD_ID",
     "KNOWCRAFT_GAMEPLAY_DATABASE_URL",
+    "KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL",
+)
+_GAMEPLAY_RUNTIME_SIGNAL_ENV = (
+    "KNOWCRAFT_CONTROL_PLANE",
+    "KNOWCRAFT_ETCD_ENDPOINT",
+    *_GAMEPLAY_RUNTIME_REQUIRED_ENV,
 )
 
 
 def _gameplay_runtime_requested() -> bool:
-    return any(os.getenv(name, "").strip() for name in _GAMEPLAY_RUNTIME_REQUIRED_ENV)
+    return any(os.getenv(name, "").strip() for name in _GAMEPLAY_RUNTIME_SIGNAL_ENV)
 
 
 def _build_gameplay_runtime():
-    """Build the optional PostgreSQL + etcd Region host from explicit deployment config."""
+    """Build the PostgreSQL Region host with an explicitly selected Control Plane."""
     configured = {
         name: os.getenv(name, "").strip() for name in _GAMEPLAY_RUNTIME_REQUIRED_ENV
     }
-    if not any(configured.values()):
-        return None
     missing = [name for name, value in configured.items() if not value]
     if missing:
         raise RuntimeError(
-            "Incomplete distributed gameplay configuration; missing: " + ", ".join(missing)
+            "Incomplete gameplay runtime configuration; missing: " + ", ".join(missing)
+        )
+    provider = os.getenv("KNOWCRAFT_CONTROL_PLANE", "").strip().lower()
+    if provider not in {"local", "etcd"}:
+        raise RuntimeError(
+            "Set KNOWCRAFT_CONTROL_PLANE explicitly to 'local' or 'etcd'; "
+            "automatic Control Plane fallback is disabled"
         )
 
     from .game_runtime import (
-        EtcdV3ControlPlaneClient,
         PostgresAuthoritativeCommitter,
         ServerMultiRegionRuntime,
     )
@@ -78,21 +86,34 @@ def _build_gameplay_runtime():
             "to KNOWCRAFT_SERVER_ID"
         )
 
-    endpoint = configured["KNOWCRAFT_ETCD_ENDPOINT"]
-    control_plane = EtcdV3ControlPlaneClient(
-        endpoint=endpoint,
-        server_id=server_id,
-        bearer_token=os.getenv("KNOWCRAFT_ETCD_TOKEN", "").strip() or None,
-        ca_file=os.getenv("KNOWCRAFT_ETCD_CA_FILE", "").strip() or None,
-        lease_ttl_seconds=int(os.getenv("KNOWCRAFT_OWNERSHIP_LEASE_TTL", "15")),
-        request_timeout_seconds=float(os.getenv("KNOWCRAFT_ETCD_REQUEST_TIMEOUT", "2")),
-        lease_safety_margin_seconds=float(os.getenv("KNOWCRAFT_OWNERSHIP_SAFETY_MARGIN", "3")),
-    )
+    lease_ttl = int(os.getenv("KNOWCRAFT_OWNERSHIP_LEASE_TTL", "15"))
+    if provider == "local":
+        from .game_runtime import PostgresLocalControlPlaneClient
+        control_plane = PostgresLocalControlPlaneClient(
+            server_id=server_id,
+            lease_ttl_seconds=lease_ttl,
+        )
+    else:
+        endpoint = os.getenv("KNOWCRAFT_ETCD_ENDPOINT", "").strip()
+        if not endpoint:
+            raise RuntimeError(
+                "KNOWCRAFT_CONTROL_PLANE='etcd' requires KNOWCRAFT_ETCD_ENDPOINT"
+            )
+        from .game_runtime import EtcdV3ControlPlaneClient
+        control_plane = EtcdV3ControlPlaneClient(
+            endpoint=endpoint,
+            server_id=server_id,
+            bearer_token=os.getenv("KNOWCRAFT_ETCD_TOKEN", "").strip() or None,
+            ca_file=os.getenv("KNOWCRAFT_ETCD_CA_FILE", "").strip() or None,
+            lease_ttl_seconds=lease_ttl,
+            request_timeout_seconds=float(os.getenv("KNOWCRAFT_ETCD_REQUEST_TIMEOUT", "2")),
+            lease_safety_margin_seconds=float(os.getenv("KNOWCRAFT_OWNERSHIP_SAFETY_MARGIN", "3")),
+        )
     # Force URL/driver validation during startup, before any Region is admitted.
     gameplay_engine = get_gameplay_engine()
 
     # Published multiplayer World loading is opt-in until World Creation
-    # migrations 0015–0016, actor/transfer migrations 0018–0021, and the runtime
+    # migrations 0015–0016, actor/transfer migrations 0018–0021, local Control Plane migration 0022 when selected, and the runtime
     # role's required SELECT/EXECUTE grants exist on the target PostgreSQL DB.
     published_version = os.getenv("KNOWCRAFT_PUBLISHED_WORLD_VERSION", "").strip()
     published_snapshot = None

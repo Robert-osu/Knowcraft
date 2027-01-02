@@ -340,6 +340,7 @@ class EtcdV3ControlPlaneClient:
                         ),
                         lease_expires_at=expiry,
                         ownership_transition_id=ownership_transition_id,
+                        expected_previous_ownership_epoch=owner_epoch - 1,
                     )
             raise EtcdControlPlaneError("could not acquire Region after repeated epoch CAS conflicts")
         except Exception:
@@ -424,6 +425,7 @@ class EtcdV3ControlPlaneClient:
             ),
             lease_expires_at=expiry,
             ownership_transition_id=grant.ownership_transition_id,
+            expected_previous_ownership_epoch=grant.expected_previous_ownership_epoch,
         )
 
     def release_region(self, grant: RegionOwnershipGrant) -> None:

@@ -6,7 +6,8 @@ apply startup privilege checks to the runtime and fencer identities.
 LEVELS: L1 = database-enforced single-writer authority; L2 = trusted commit and
 fencing boundary; L3 = connection factories, role checks, and session scopes.
 STATUS: PARTIAL — separate runtime/fencer connection paths and startup privilege
-checks exist; deployment provisioning and independent verification remain open. Event consumers use a separate restricted login with Inbox and append-only domain-projection grants.
+checks exist. The fencer identity executes exact fence and Local Control Plane
+SECURITY DEFINER procedures; deployment provisioning and independent verification remain open. Event consumers use a separate restricted login with Inbox and append-only domain-projection grants.
 NEXT: verify provisioned login/component roles, effective privileges, and credential
 isolation against the target PostgreSQL instance.
 LIMITS: this module does not provision PostgreSQL roles, install migrations, or prove
@@ -93,7 +94,8 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                                'gameplay_outbox', 'gameplay_ownership_transitions',
                                'gameplay_player_actor_directory', 'gameplay_actor_region_transfers',
                                'gameplay_headquarters_assignment_reports',
-                               'gameplay_headquarters_assignment_report_conflicts'
+                               'gameplay_headquarters_assignment_report_conflicts',
+                               'gameplay_local_owner_grants'
                            )
                            AND pg_has_role(session_user, c.relowner, 'MEMBER')
                     ),
@@ -122,12 +124,17 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'UPDATE')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'DELETE')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_local_owner_grants', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_local_owner_grants', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_local_owner_grants', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_local_owner_grants', 'TRUNCATE')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_fences', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_region_states', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_command_receipts', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_outbox', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_local_owner_grants', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'INSERT')
                         OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'UPDATE')
                         OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'DELETE')
@@ -154,6 +161,8 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                         OR has_any_column_privilege(session_user, 'public.gameplay_outbox', 'UPDATE')
                         OR has_any_column_privilege(session_user, 'public.gameplay_ownership_transitions', 'INSERT')
                         OR has_any_column_privilege(session_user, 'public.gameplay_ownership_transitions', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_local_owner_grants', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_local_owner_grants', 'UPDATE')
                     ),
                     EXISTS (
                         SELECT 1
@@ -200,7 +209,7 @@ def get_gameplay_engine() -> Engine:
 
 @lru_cache(maxsize=1)
 def get_gameplay_fencer_engine() -> Engine:
-    """Separate engine for trusted Control Plane fence install/revoke operations."""
+    """Separate engine for trusted fence install/revoke and local grant lifecycle procedures."""
     return _create_role_engine(
         GAMEPLAY_FENCER_DATABASE_URL_ENV, "knowcraft_gameplay_fencer"
     )
@@ -230,7 +239,8 @@ def get_gameplay_event_consumer_engine() -> Engine:
                            'gameplay_command_receipts', 'gameplay_domain_events',
                            'gameplay_outbox', 'gameplay_ownership_transitions',
                            'gameplay_player_actor_directory', 'gameplay_actor_region_transfers',
-                           'gameplay_command_reconciliations', 'gameplay_coordinator_signing_keys'
+                           'gameplay_command_reconciliations', 'gameplay_coordinator_signing_keys',
+                           'gameplay_local_owner_grants'
                        )
                        AND (
                            has_table_privilege(session_user, c.oid, 'SELECT')

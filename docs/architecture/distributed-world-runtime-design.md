@@ -320,7 +320,12 @@ continues through PostgreSQL's existing fence-checked transaction, atomically
 including state, receipt, domain events and outbox. The explicit selector
 `KNOWCRAFT_CONTROL_PLANE=local|etcd` is required when gameplay runtime is enabled;
 an etcd outage never silently selects local mode and local mode never silently
-contacts etcd.
+contacts etcd. Switching from local to etcd is not an automatic fallback: the
+database rejects an external grant while a local lease is live, while a local
+epoch remains issued-but-uninstalled, or unless the external Owner epoch is
+exactly the next epoch after the installed fence and its Coordinator epoch and
+revision are above the local ledger. Provider counters must be reconciled before
+a deliberate switch; never reset either counter to make a switch succeed.
 
 **Source status:** migration and provider source are authored but not applied or
 runtime-verified. The local provider must not be enabled against a database until

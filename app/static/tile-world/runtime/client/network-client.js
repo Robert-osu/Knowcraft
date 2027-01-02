@@ -1,8 +1,7 @@
 /**
  * ROLE: authenticated browser transport for actor readiness, World bootstrap, and Region replication.
- * STATUS: PARTIAL — immutable World and allowlisted mutable player-actor snapshots plus ordered event
- * transport exist; player.actor.spawned is reduced into client state and exposed to presentation.
- * Gameplay commands and authoritative movement remain disabled.
+ * STATUS: PARTIAL — immutable World, player-actor snapshots, ordered spawn/movement event
+ * reduction, and direction-only player command transport are implemented.
  */
 (() => {
   "use strict";
@@ -195,6 +194,35 @@
               ...current, state_version: event.state_version,
               event_index: event.event_index, actors
             });
+          } else if (event.event_type === "player.actor.moved") {
+            const actorId = event.payload.actor_id;
+            const playerId = event.payload.player_id;
+            const position = event.payload.position;
+            const direction = event.payload.direction;
+            if (
+              typeof actorId !== "string" || typeof playerId !== "string" ||
+              event.payload.region_id !== event.region_id ||
+              !Number.isSafeInteger(position?.x) || !Number.isSafeInteger(position?.y) ||
+              !["north", "south", "east", "west"].includes(direction)
+            ) {
+              throw new Error("player.actor.moved payload is invalid");
+            }
+            let found = false;
+            const actors = current.actors.map(actor => {
+              if (actor.actor_id !== actorId) return actor;
+              if (actor.player_id !== playerId || actor.region_id !== event.region_id) {
+                throw new Error("player.actor.moved identity does not match its Region projection");
+              }
+              found = true;
+              return Object.freeze({
+                ...actor, position: Object.freeze({ x: position.x, y: position.y })
+              });
+            });
+            if (!found) throw new Error("player.actor.moved references an unknown actor");
+            runtimeSnapshotRegions.set(event.region_id, {
+              ...current, state_version: event.state_version,
+              event_index: event.event_index, actors
+            });
           } else {
             runtimeSnapshotRegions.set(event.region_id, {
               ...current, state_version: event.state_version,
@@ -320,8 +348,9 @@
         if (!connected || !transport && (!socket || socket.readyState !== WebSocket.OPEN)) {
           throw new Error("World transport is not connected");
         }
-        if (!command || typeof command.commandId !== "string" || !command.commandId.trim()) {
-          throw new TypeError("Commands require a unique commandId");
+        if (!command || typeof command.commandId !== "string" ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(command.commandId)) {
+          throw new TypeError("Commands require a canonical UUID commandId");
         }
         const envelope = {
           type: root.Shared.MESSAGE_TYPES.COMMAND,

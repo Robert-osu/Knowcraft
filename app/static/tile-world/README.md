@@ -103,3 +103,30 @@ renderer.render(context, map, registry, {
 - Static building definitions/placements use a compact global object catalog, so Headquarters remains available even when the player reconnects far away. Terrain/resources remain windowed. Runtime placement deltas and player-built structures require a follow-up change.
 - PostgreSQL and the authoritative Region runtime continue to retain the complete world. Client unload is never a server-side world deletion.
 - The implementation is source-reviewed only; browser boundary-crossing and two-client acceptance remain pending.
+
+
+## Client startup module boundary (2027-01-02)
+
+The authenticated browser entry point is `app/static/game-entry.js`. Its ordered eager script list is a dependency closure, not a list of every file in `tile-world/core`.
+
+Current static source audit:
+
+- 80 ordered scripts: 78 active `tile-world/core` modules plus the shared runtime contract and Gateway network client.
+- Three trailing scripts are loaded after the authenticated Gateway snapshot: `new-world.js`, `evolution-choice.js`, and `evolution-stage-choice.js`.
+- Assistant presentation/bootstrap modules are loaded by a separate assistant initialization path.
+- `ClientWorldRuntime`, `WorldActivityManager`, and `RenderScheduler` are not yet instantiated by the current world bootstrap. They are not eagerly loaded until the new runtime owns the world lifecycle.
+- `WorldNetworkClient` remains active and depends on `runtime/shared/runtime-contracts.js`.
+
+The current world still depends on the existing `KnowcraftTileWorld` modules. The dependency paths include:
+
+- `WorldBootstrap` → texture loader, tile registry/definition/map/navigation/variation → `TileRenderer` → lighting, bitmap cache, rock surface, shadow, drawable, and tile-scene preparation.
+- `WorldSceneRenderer` → render-command queue and depth resolver.
+- `WorldViewportLifecycle` → skills dialog, game events, achievements dialog, action buttons, and assistant widget.
+- `WorldLoop` → runtime activity monitor and world profiler.
+- `WorldAgentBridge` → agent runtime, game events, path codec, and agent player context → agent world map.
+- `BotManager` → bot processor and bot brain; `BaseCoordinationCenter` → terminal endpoint and path codec.
+- Headquarters dispatch/worker services depend on the pathfinder, behavior library, knowledge map, skills, mining controller, and territory scan.
+
+The following scripts had no reachable caller in the current authenticated startup dependency graph and were removed from the eager list (the source files remain in the repository): `achievement-client.js`, the six `terminal-map-*.js` modules, `terminal-management.js`, and the uninstantiated `activity-manager.js`, `render-scheduler.js`, and `client-world-runtime.js`.
+
+This is a bounded loading cleanup, not completion of the Runtime migration: `new-world.js` still assembles the active game through the legacy global `KnowcraftTileWorld` API. No tests, CI, or browser runtime checks were run; this boundary is based on static source reachability only.

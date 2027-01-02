@@ -258,6 +258,31 @@ class ResourceRegistry:
             raise TypeError("persisted Region state cannot be isolated") from exc
         self._values = restored
 
+    def restore_committed_values(self, values: dict[str, Any]) -> None:
+        """Publish an exact DB-committed snapshot into a sealed Region registry.
+
+        This is reserved for Scheduler recovery/transfer publication after the
+        authoritative PostgreSQL transaction has committed. It is not a command
+        transaction and does not grant callers direct resource mutation access.
+        """
+        if not self._sealed:
+            raise ResourceRegistryError("committed restore requires a sealed resource registry")
+        if not isinstance(values, dict):
+            raise TypeError("persisted Region state must be a resource mapping")
+        registered = set(self._descriptors)
+        persisted = set(values)
+        if registered != persisted:
+            missing = sorted(registered - persisted)
+            unknown = sorted(persisted - registered)
+            raise ResourceRegistryError(
+                f"persisted Region resource schema mismatch; missing={missing}, unknown={unknown}"
+            )
+        try:
+            restored = deepcopy(values)
+        except Exception as exc:
+            raise TypeError("committed Region state cannot be isolated") from exc
+        self._values = restored
+
     def register(self, resource_id: str, initial_value: Any, *, owner_system_id: str) -> None:
         if self._sealed:
             raise ResourceRegistryError("resource registry is sealed")

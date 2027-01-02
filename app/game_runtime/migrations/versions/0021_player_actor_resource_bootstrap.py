@@ -51,7 +51,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute("""
-    -- Do not remove game.actors: actors may have been created after this migration.
-    -- The resource is part of the durable Region schema once v3 is deployed.
-    """)
+    # The durable actor resource may contain live actors after deployment.
+    pass

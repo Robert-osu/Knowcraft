@@ -1,3 +1,8 @@
+/**
+ * ROLE: authenticated browser transport for actor readiness and immutable published World bootstrap.
+ * STATUS: PARTIAL — WebSocket session, actor projection, and initial Region snapshot transfer exist;
+ * gameplay commands and live mutable-state replication remain disabled.
+ */
 (() => {
   "use strict";
   const root = window.KnowcraftGameRuntime || (window.KnowcraftGameRuntime = {});
@@ -10,6 +15,23 @@
     let destroyed = false;
     let connectionPromise = null;
     let actorReady = false;
+    let playerActor = null;
+    let snapshotMetadata = null;
+    let snapshotRegions = new Map();
+    let worldSnapshot = null;
+    let snapshotPromise = null;
+    let resolveSnapshot = null;
+    let rejectSnapshot = null;
+
+    function ensureSnapshotPromise() {
+      if (!snapshotPromise) {
+        snapshotPromise = new Promise((resolve, reject) => {
+          resolveSnapshot = resolve;
+          rejectSnapshot = reject;
+        });
+      }
+      return snapshotPromise;
+    }
 
     function setState(value, detail) {
       connected = Boolean(value);
@@ -31,8 +53,47 @@
           throw new Error("Gateway returned an invalid player.actor.ready projection");
         }
         actorReady = true;
+        playerActor = Object.freeze({ ...actor, position: Object.freeze({ ...actor.position }) });
         window.dispatchEvent(new CustomEvent("knowcraft:server-actor-ready", {
-          detail: { actor }
+          detail: { actor: playerActor }
+        }));
+      }
+      if (message.type === "world.snapshot.begin") {
+        if (!message.world || typeof message.world.world_id !== "string" ||
+            typeof message.world.manifest_digest !== "string" ||
+            !/^[a-f0-9]{64}$/.test(message.world.manifest_digest) ||
+            !Number.isSafeInteger(message.regionCount) || message.regionCount < 1 ||
+            message.world.region_count !== message.regionCount) {
+          throw new Error("Gateway returned invalid World snapshot metadata");
+        }
+        snapshotMetadata = message.world;
+        snapshotRegions = new Map();
+        worldSnapshot = null;
+        ensureSnapshotPromise();
+      }
+      if (message.type === "world.region.snapshot") {
+        const region = message.region;
+        if (!snapshotMetadata || !region || typeof region.region_id !== "string" ||
+            !Number.isInteger(region.region_x) || !Number.isInteger(region.region_y) ||
+            !Array.isArray(region.terrain?.tiles) || !Array.isArray(region.layers) ||
+            snapshotRegions.has(region.region_id)) {
+          throw new Error("Gateway returned an invalid or duplicate Region snapshot");
+        }
+        snapshotRegions.set(region.region_id, region);
+      }
+      if (message.type === "world.snapshot.end") {
+        if (!snapshotMetadata || message.worldId !== snapshotMetadata.world_id ||
+            message.regionCount !== snapshotMetadata.region_count ||
+            snapshotRegions.size !== snapshotMetadata.region_count) {
+          throw new Error("Gateway World snapshot is incomplete");
+        }
+        worldSnapshot = Object.freeze({
+          world: Object.freeze({ ...snapshotMetadata }),
+          regions: Object.freeze(Array.from(snapshotRegions.values()))
+        });
+        resolveSnapshot?.(worldSnapshot);
+        window.dispatchEvent(new CustomEvent("knowcraft:world-snapshot-ready", {
+          detail: { worldId: snapshotMetadata.world_id, regionCount: snapshotRegions.size }
         }));
       }
       if (message.type === "gateway.error") {
@@ -103,13 +164,23 @@
               resolve(true);
             }
           } else if (message.type === "gateway.error") {
-            fail(new Error(message.message || message.code || "Gateway rejected the connection"));
+            const error = new Error(message.message || message.code || "Gateway rejected the connection");
+            rejectSnapshot?.(error);
+            fail(error);
           }
         });
         socket.addEventListener("close", event => {
           setState(false, { code: event.code, reason: event.reason });
           connectionPromise = null;
           actorReady = false;
+          playerActor = null;
+          snapshotMetadata = null;
+          snapshotRegions.clear();
+          worldSnapshot = null;
+          rejectSnapshot?.(new Error(event.reason || "Gateway connection closed before World snapshot"));
+          snapshotPromise = null;
+          resolveSnapshot = null;
+          rejectSnapshot = null;
           if (!settled) fail(new Error(event.reason || "Gateway connection closed before actor readiness"));
         });
         socket.addEventListener("error", () => {
@@ -124,6 +195,9 @@
       setConnected(value) { setState(value); },
       isConnected: () => connected,
       isActorReady: () => actorReady,
+      getPlayerActor: () => playerActor,
+      getWorldSnapshot: () => worldSnapshot,
+      waitForWorldSnapshot: () => worldSnapshot ? Promise.resolve(worldSnapshot) : ensureSnapshotPromise(),
       async sendCommand(command) {
         if (destroyed) throw new Error("WorldNetworkClient is destroyed");
         if (!connected || !transport && (!socket || socket.readyState !== WebSocket.OPEN)) {
@@ -146,6 +220,14 @@
       destroy() {
         destroyed = true;
         actorReady = false;
+        playerActor = null;
+        snapshotMetadata = null;
+        snapshotRegions.clear();
+        worldSnapshot = null;
+        rejectSnapshot?.(new Error("WorldNetworkClient was destroyed"));
+        snapshotPromise = null;
+        resolveSnapshot = null;
+        rejectSnapshot = null;
         setState(false, "destroyed");
         if (socket && socket.readyState < WebSocket.CLOSING) socket.close(1000, "Client closed");
         socket = null;

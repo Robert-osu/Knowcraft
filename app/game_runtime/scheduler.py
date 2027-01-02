@@ -15,11 +15,12 @@ publish prepared in-memory replacements only after COMMIT.
 LEVELS: L1 = authoritative Region execution architecture; L2 = scheduling, command
 admission, tick execution, and commit coordination; L3 = ServerSimulationScheduler.
 STATUS: PARTIAL — bounded fair scheduling, command-owned Region resources, PostgreSQL command/autonomous commits,
-pending-command restoration, durable status projection, local event dispatch, and a
-transaction-bound domain-event publication API are implemented.
-NEXT: add actor movement/Region transfer and live replication; connect authoritative
-bot assignment event production; complete authenticated remote Coordinator exchange
-before enabling remote ownership.
+pending-command restoration, durable status projection, local event dispatch, committed
+snapshot publication at suspended tick boundaries, and a transaction-bound domain-event
+publication API are implemented.
+NEXT: add crash-recovery orchestration for a committed transfer whose local snapshot
+publication was interrupted; connect authoritative bot assignment event production and
+complete authenticated remote Coordinator exchange before remote ownership.
 LIMITS: PostgreSQL authority is opt-in and requires trusted Control Plane capabilities.
 Without it this Scheduler is process-local. Transactions cover declared resources
 and staged events only; captured mutable state and external effects remain outside

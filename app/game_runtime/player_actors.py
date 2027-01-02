@@ -36,7 +36,7 @@ class PlayerSpawnSlot:
 
 class PlayerActorModule:
     module_id = "gameplay.player_actors"
-    version = "2"
+    version = "3"
     requires: tuple[str, ...] = ()
     provides: tuple[str, ...] = ()
 
@@ -62,20 +62,21 @@ class PlayerActorModule:
             raise ValueError("initial player spawn slots must belong to starting Headquarters")
 
     def register(self, context: Any) -> None:
-        # Only the Region containing the published Headquarters owns player actors.
-        if not self.spawn_slots:
-            return
+        # Every Region owns an actor collection so a committed transfer can
+        # insert the actor in its destination without creating runtime schema.
         self._events = context.events
         owner = self.module_id
         context.register_resource("game.actors", [], owner_system_id=owner)
-        context.register_command_handler(
-            "player.spawn",
-            self._spawn,
-            owner_system_id=owner,
-            write_resources=("game.actors",),
-            cost=lambda _command: 1,
-            effect_policy=EFFECT_POLICY_OUTBOX_ONLY,
-        )
+        # Spawn remains Headquarters-only; movement/transfer state is Region-local.
+        if self.spawn_slots:
+            context.register_command_handler(
+                "player.spawn",
+                self._spawn,
+                owner_system_id=owner,
+                write_resources=("game.actors",),
+                cost=lambda _command: 1,
+                effect_policy=EFFECT_POLICY_OUTBOX_ONLY,
+            )
         context.register_command_handler(
             "player.move",
             self._move,

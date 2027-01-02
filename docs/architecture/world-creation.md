@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **PARTIAL — executable deterministic module registry/DAG runner, terrain, crystal-resource, and starting-base object adapters, exact layer validation, immutable PostgreSQL persistence/loading, and read-only Runtime generated-layer configuration handoff exist in source. Live entity initialization remains incomplete.**
+Status: **PARTIAL — deterministic World Creation, immutable PostgreSQL publication/loading, read-only Runtime handoff, authenticated initial published-World snapshot transport, and client terrain/object/resource bootstrap exist in source. Mutable live entity replication remains incomplete.**
 Scope: authoritative creation and publication of persistent Knowcraft worlds.
 Initial target: finite 4 × 4 layout (64 × 64 tiles); each generated Region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
@@ -197,16 +197,16 @@ Not yet implemented: authoritative player identity/spawn lifecycle, live Headqua
 
 ### Client terrain projection (partial)
 
-`app/world_creation/terrain_projection.py` converts a verified terrain artifact into a detached JSON-compatible view. It checks the artifact schema and digest. This is a read-only adapter, not a publication mechanism or a gameplay snapshot. No HTTP endpoint, client bootstrap integration, durable publication, or runtime state synchronization is connected yet. The client must not treat this view as authoritative gameplay state.
+`app/world_creation/terrain_projection.py` converts a verified terrain artifact into a detached JSON-compatible view. It checks the artifact schema and digest. This is a read-only adapter, not a gameplay-state snapshot. client_snapshot.py now projects the verified published manifest, terrain artifacts, and versioned Region layers for the authenticated Gateway; it does not include mutable Region resource state or gameplay event replication. The client must not treat this view as authoritative gameplay state.
 
 ### Multi-layer World preparation (partial)
 
 `app/world_creation/terrain_world.py` executes the profile-selected module DAG for each Region, aggregates the root terrain artifact and all selected `RegionLayerArtifact` outputs, and validates exact World coverage. It does not persist or publish anything. The caller must check the validation report. `project_terrain_world` in `terrain_projection.py` remains a terrain-only read projection, not a live gameplay snapshot.
 
-Still required: runtime state initialization, transport and client bootstrap integration.
+Still required: mutable runtime-state snapshots, live event replication, and command ingress.
 The current object catalogue covers only the initial starting-base group; expansion
 to additional building types remains a later catalogue task.
-The existing client-generated world remains unchanged. No runtime verification
+The browser now builds its initial terrain, resource anchors, and building groups from the server's published snapshot. No runtime verification
 is implied by these source changes.
 
 ### Initial playable World configuration (partial)
@@ -242,7 +242,7 @@ contracts. It checks exact Region coverage, manifest digest, artifact digests,
 and reruns deterministic World validation before returning a
 `PublishedWorldSnapshot`. This is a bootstrap data adapter only: it does not
 register Region ownership, initialize gameplay state, start schedulers, or
-replicate to the client. The client-generated world remains unchanged.
+replicate mutable gameplay state to the client. The browser's initial map and building presentation now come from the immutable publication.
 
 Migration 0015 and migration 0016 have not been applied. No database roles have
 been provisioned and no database, test, CI, or runtime verification is claimed.
@@ -303,5 +303,5 @@ does not directly call a hard-coded generator.
 
 The initial game profile selects the crystal-anchor resource module and the starting-base object module. The resource adapter converts existing terrain `crystal_anchor` cells into an independently versioned, bounded `RegionLayerArtifact`; it does not re-run crystal distribution. The object adapter ports the existing client catalogue for the initial `starting_base`: Headquarters at (10,10), Terminal at (7,12), their exact 6x5/4x4 logical footprints, collision/occlusion grids, spawn points, and Terminal interaction point. Other Regions receive an explicit empty object layer. It consumes the terrain artifact as a declared dependency and does not create live entities or mutate terrain. The prepared World and validator require exactly the selected layer outputs for each Region. Migration `0016_world_creation_region_layers` stores these immutable layers separately from terrain, and the publication manifest binds all layer digests. The initial World definition, profile, and pipeline were advanced to version 3 for this graph change; the content catalogue version is 2. Previously published versions remain immutable history. Terrain-only fingerprints and manifests with no selected layers retain their previous canonical digest shape for compatibility. Runtime bootstrap exposes the verified layer set as immutable `world.generated_layers` configuration, not as mutable gameplay entities.
 
-This is the first executable multi-layer vertical slice including a concrete versioned Headquarters/Terminal object catalogue adapter. Authoritative entity initialization, player identity/spawn lifecycle, and client transport remain unimplemented.
+This is the first executable multi-layer vertical slice including a concrete versioned Headquarters/Terminal object catalogue adapter. Mutable authoritative entity replication remains incomplete; initial player identity/spawn and immutable published-World client transport are implemented.
 No tests, CI, database, migration, deployment, or Runtime execution was run.

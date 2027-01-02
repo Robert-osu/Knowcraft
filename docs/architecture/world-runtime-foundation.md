@@ -99,7 +99,7 @@ The Scheduler currently provides bounded per-source command queues, DRR admissio
 
 | Area | Source present | Actual boundary / remaining work |
 |---|---|---|
-| World identity and placement | `world_id`, `WorldControlPlane`, placement persistence | No complete World aggregate/configuration contract |
+| World identity and placement | `world_id`, `WorldControlPlane`, placement persistence; immutable World Creation versions and published Region artifacts have a PostgreSQL repository contract | Runtime bootstrap does not yet consume the published snapshot or initialize Region state |
 | Chunk geometry and directory | 16×16 Chunk architecture, `ChunkCoordinate`, chunk-to-Region mapping | No complete authoritative Chunk contents/cell model |
 | Region runtime | `RegionDefinition`, `ServerMultiRegionRuntime`, per-Region Scheduler | Lifecycle/recovery orchestration and production systems remain incomplete |
 | Entity domain | Legacy client objects and partial gameplay record contracts | No unified authoritative Entity model/repository |
@@ -108,6 +108,23 @@ The Scheduler currently provides bounded per-source command queues, DRR admissio
 | Domain event consumer | Headquarters assignment report/conflict consumer and publisher factory | Application lifespan injection and authoritative bot event production remain open |
 | Recovery | Checkpoint/event schemas and read adapters | Enforcing recovery coordinator, checkpoint lifecycle, and assignment repository remain open |
 | Client integration | Existing client game and presentation | Authoritative server gameplay integration and replication remain open |
+
+### Published World bootstrap boundary (partial)
+
+World Creation now has a separate immutable PostgreSQL publication schema and
+repository adapter. A published snapshot contains the versioned World definition,
+layout, generation profiles, validation report, manifest digest, and exact
+Region artifact set. The publisher role can append and read these records; the
+gameplay Runtime role can only read them. This store is not the authoritative
+gameplay state store and is not part of the fenced gameplay commit transaction.
+
+The next integration must consume `PublishedWorldSnapshot`, map each generated
+16×16 World Creation Region to the existing singleton Chunk/Region placement
+contract, initialize the Region's initial durable state through a separately
+reviewed bootstrap path, then acquire Control Plane ownership and install the
+PostgreSQL fence before readiness. It must not create fake gameplay writes or
+let the normal gameplay runtime role author World definitions. Migration 0015
+and the publisher role are source contracts only until provisioned and applied.
 
 ## 7. Migration rules
 

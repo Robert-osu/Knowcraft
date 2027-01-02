@@ -57,7 +57,7 @@ An immutable, versioned profile selecting one root terrain generator, additional
 
 A deterministic, versioned stage in a directed acyclic graph. Each module declares its inputs, outputs, dependencies, seed derivation, compatibility, and resource budgets. Modules cannot depend on generation order, wall-clock time, process-global mutable state, or ambient randomness.
 
-`GenerationModuleRegistry` stores executable implementations by stable module ID. `GenerationExecutor` resolves the root generator plus every explicitly selected, version-pinned profile module and their transitive dependency closure, plans a stable topological order, passes each module only its declared direct dependency outputs, and checks output identity, schema, output kind, canonical JSON representation, SHA-256 digest, and byte budget. `build_default_generation_registry()` registers the existing terrain generator through an adapter; the terrain algorithm itself is unchanged. `prepare_terrain_world(..., module_registry=...)` accepts an explicit registry so additional implementations can be injected without editing the orchestration function. A profile still selects one root generator; dependencies are declared by that module's versioned definition. The World pipeline version is the compatibility pin for the complete transitive module graph and must change whenever a dependency version, dependency edge, schema, or execution contract changes.
+`GenerationModuleRegistry` stores executable implementations by stable module ID. `GenerationExecutor` resolves the root generator plus every explicitly selected, version-pinned profile module and their transitive dependency closure, plans a stable topological order, passes each module only its declared direct dependency outputs, and checks output identity, schema, output kind, canonical JSON representation, SHA-256 digest, and byte budget. `build_default_generation_registry()` registers the existing terrain generator through an adapter; the terrain algorithm itself is unchanged. `prepare_terrain_world(..., module_registry=...)` accepts an explicit registry so additional implementations can be injected without editing the orchestration function. A profile selects one root RegionArtifact generator plus zero or more additional modules pinned by `(module_id, version)`; each module's dependencies are declared by its versioned definition. For the current layer contract, a layer-producing module uses its stable module ID as the resulting `RegionLayerArtifact.layer_id`. The World pipeline version is the compatibility pin for the complete transitive module graph and must change whenever a dependency version, dependency edge, schema, or execution contract changes.
 
 ### RegionArtifact
 
@@ -286,10 +286,12 @@ a playable server world or a character near Headquarters.
 
 `app/world_creation/generation.py` now defines the executable `GenerationModule`
 protocol, `GenerationModuleRegistry`, and `GenerationExecutor`. The executor
-resolves only the selected root module and its transitive declared dependencies,
-uses the stable topological planner, supplies immutable direct-dependency output
-maps, and rejects outputs with mismatched World/Region/fingerprint/schema,
-Region-coordinate mismatches, missing or non-canonical payload metadata, digest mismatches, or output sizes above the module budget.
+resolves the root generator and all profile-selected, version-pinned modules plus
+their transitive dependencies, uses the stable topological planner, supplies
+immutable direct-dependency output maps, and rejects outputs with mismatched
+World/Region/fingerprint/schema/kind, coordinate mismatches, missing or
+non-canonical payload metadata, digest mismatches, or output sizes above the
+module budget.
 
 The built-in registry adapts the existing `generate_terrain_region()` function
 as `knowcraft.terrain.coordinate-hash@1`; the terrain algorithm and its

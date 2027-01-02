@@ -203,13 +203,21 @@ def build_published_terrain_modules(
     for region_id, placement in expected.items():
         region_layers: list[Mapping[str, Any]] = []
         request = _request_for_snapshot(snapshot, region_id)
-        for (layer_region, _layer_id), layer in sorted(layer_by_identity.items()):
+        expected_modules = dict(request.profile.module_versions)
+        actual_module_ids = {
+            layer_id for (layer_region, layer_id) in layer_by_identity
+            if layer_region == region_id
+        }
+        if actual_module_ids != set(expected_modules):
+            raise ValueError(f"published Region layer set differs from its profile: {region_id}")
+        for (layer_region, layer_id), layer in sorted(layer_by_identity.items()):
             if layer_region != region_id:
                 continue
             if (
                 layer.world_id != definition.world_id
                 or layer.region_x != placement.coordinate.x
                 or layer.region_y != placement.coordinate.y
+                or layer.layer_version != expected_modules.get(layer_id)
                 or not layer.verify_for(request)
             ):
                 raise ValueError(f"published Region layer identity or integrity mismatch: {region_id}")

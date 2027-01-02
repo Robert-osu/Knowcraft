@@ -300,6 +300,9 @@
         resizeObserver?.disconnect();
         hostResizeObserver?.disconnect();
         hostLayoutObserver?.disconnect();
+        zoomViewport?.destroy?.();
+        zoomViewport = null;
+        zoomCanvas = null;
         overlay?.remove();
       }
     };

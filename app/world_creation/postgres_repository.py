@@ -2,8 +2,8 @@
 
 ROLE: persist validated World definitions and Region artifacts, then expose only
 published, digest-verified snapshots to Region Runtime.
-FLOW: PreparedTerrainWorld -> validate exact coverage -> one publication transaction
--> read-only published snapshot; no generation or gameplay writes occur here.
+FLOW: PreparedTerrainWorld (terrain + selected layers) -> validate exact coverage -> one publication transaction
+-> digest-verified read-only published snapshot; no generation or gameplay writes occur here.
 LEVELS: L1 World Creation publication; L2 PostgreSQL repository; L3 immutable rows,
 manifest binding, idempotent publication, and read verification.
 STATUS: SOURCE IMPLEMENTED — requires migration 0015 and separately provisioned

@@ -1,6 +1,6 @@
 # Knowcraft Network Gateway — Identity integration
 
-Status: **Stage 1 implemented in source; deployment and Gateway integration pending**
+Status: **Stage 2 partial — session adapter, token verifier, and bounded authenticated WebSocket handshake implemented; gameplay ingress pending**
 
 ## Purpose
 
@@ -40,10 +40,13 @@ Configuration templates live in `deploy/oathkeeper/`.
 - The Gateway must validate signature, issuer, audience, expiry, and required claims.
   It must not trust plain identity headers from the public network.
 
-The WebSocket handshake is authenticated once by Oathkeeper. WebSocket sessions
-must therefore have a bounded lifetime and reconnect through Oathkeeper so revoked
-or expired sessions are checked again. The Gateway must also enforce the exact
-allowed Origin on the handshake.
+The WebSocket handshake is authenticated once by Oathkeeper. The mounted endpoint
+validates the short-lived RS256 token, enforces an exact Origin allowlist, caps message
+size, and closes connections after a configurable bounded lifetime (default five
+minutes). Clients must reconnect through Oathkeeper so revoked or expired sessions
+are checked again. At this stage the endpoint accepts ping/pong only; it deliberately
+rejects gameplay commands until the authoritative player→actor and player→Region
+mappings exist.
 
 ## Important unresolved gameplay identity contract
 
@@ -73,8 +76,10 @@ call a hosted Scheduler directly.
 
 - [x] Identity session introspection adapter.
 - [x] Oathkeeper configuration template for cookie-session validation and short-lived ID tokens.
+- [x] RS256 identity-token verifier and authenticated WebSocket handshake route.
+- [x] Exact Origin allowlist, bounded message size, ping/pong, and connection lifetime.
 - [ ] Provision Oathkeeper and its private JWK secret in deployment.
-- [ ] Implement the Network Gateway WebSocket endpoint and JWT verification.
+- [x] Implement the Network Gateway WebSocket endpoint and RS256 JWT verification for the handshake.
 - [ ] Resolve `player_id → gameplay actor_id` through the authoritative player/actor lifecycle.
 - [ ] Route commands to the correct Region through the Region host, with server-assigned
       source identity and existing bounded fair admission.

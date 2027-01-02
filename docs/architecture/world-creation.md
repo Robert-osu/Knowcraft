@@ -256,7 +256,7 @@ verification is claimed.
 `app/world_creation/runtime_bootstrap.py` provides the narrow handoff from a
 verified `PublishedWorldSnapshot` to the existing Region host:
 
-- `build_region_modules(snapshot)` validates exact artifact/layout coverage,
+- `build_published_terrain_modules(snapshot)` validates exact artifact/layout coverage,
   terrain schema, digest, and the initial 16×16 geometry, then returns a
   RegionModule provider for the immutable `world.terrain` capability.
 - Each Region receives a fresh module instance and its own immutable terrain
@@ -268,7 +268,7 @@ verified `PublishedWorldSnapshot` to the existing Region host:
   before `runtime.start()`. It does not start Runtime or acquire ownership.
 
 The application composition root must load the published snapshot using the
-read-only World Creation connection, pass `build_region_modules(snapshot)` to
+read-only World Creation connection, pass `build_published_terrain_modules(snapshot)` to
 `ServerMultiRegionRuntime(region_modules=...)`, then call
 `register_published_regions(runtime, snapshot)` before start. This wiring is
 not yet connected to application lifespan. No migration has been applied and

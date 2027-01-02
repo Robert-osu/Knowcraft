@@ -129,6 +129,31 @@ filesystem, broker, or detached work from the handler is not idempotent and is
 forbidden. This provides exactly-once database application per
 `(consumer_id, event_id)`, not exactly-once arbitrary external side effects.
 
+
+## World Creation publisher identity (migration 0015)
+
+Before applying migration `0015_world_creation_publication`, create the separate
+NOLOGIN component role:
+
+```sql
+CREATE ROLE knowcraft_world_publisher NOLOGIN
+    NOSUPERUSER NOCREATEROLE NOBYPASSRLS;
+```
+
+The migration grants this role SELECT/INSERT on the immutable World version,
+Region artifact, and publication relations. It grants the existing
+`knowcraft_gameplay_runtime` role SELECT only. Neither role receives
+UPDATE/DELETE/TRUNCATE on those relations. The publisher must use a dedicated
+login that is not a member of gameplay runtime, fencer, reconciler, or migration
+roles. Do not reuse the migration owner credential or expose publisher credentials
+to the gameplay runtime.
+
+The current `PostgresWorldRepository` accepts an explicitly configured SQLAlchemy
+Engine; application-lifespan construction and publisher credential wiring are
+not yet implemented. The repository is not callable through the runtime/fencer
+database factories. Do not apply migration 0015 until the new component role
+exists. Migration 0015 has not been applied or independently verified.
+
 ## Migration identity
 
 Run Alembic with `KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL` using the non-superuser

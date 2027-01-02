@@ -2,8 +2,8 @@
  * ROLE: compose browser presentation, input, local projections, and render loop over a server World.
  * FLOW: authenticated Gateway snapshot -> WorldBootstrap presentation -> frame loop; actor identity is server supplied.
  * LEVELS: L1 = client presentation boundary; L2 = game entry/bootstrap; L3 = this browser entry point.
- * STATUS: PARTIAL — immutable World and committed player-actor projections drive terrain/buildings/character rendering; gameplay mutation remains server work.
- * NEXT: replace client-side player position mutation with authorized Region commands and server-committed movement events.
+ * STATUS: PARTIAL — player WASD submits direction-only commands; Region validates and commits one-cell movement, and the client interpolates committed events.
+ * NEXT: add Region transfer, broader gameplay commands, and server-authoritative autonomous tasks.
  * LIMITS: WORLD_SESSION_ID is a transient client session identifier. It is not world_id; localStorage
  * here stores presentation preferences, not authoritative world state. Never treat this module as
  * the authority for world identity, initial domain state, resource generation, or gameplay outcomes.
@@ -157,6 +157,8 @@
     if (Number.isFinite(storedAngle)) savedFacingAngle = storedAngle;
   } catch (_) { /* Storage may be unavailable. */ }
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
+  const serverMovementTargets = [];
+  let lastMovementCommandAt = 0;
 
   // The server's committed actor projection is the only source of player identity
   // and spawn position once the authenticated Gateway connection is established.
@@ -167,6 +169,7 @@
         typeof actor.player_id !== "string" || typeof actor.region_id !== "string") return;
     player.x = (position.x + 0.5) * TILE_SIZE;
     player.y = (position.y + 0.5) * TILE_SIZE;
+    serverMovementTargets.length = 0;
     player.actorId = actor.actor_id;
     player.playerId = actor.player_id;
     player.regionId = actor.region_id;
@@ -175,6 +178,24 @@
     }));
   }
   window.addEventListener("knowcraft:server-actor-ready", event => applyServerActor(event.detail?.actor));
+  window.addEventListener("knowcraft:world-event", event => {
+    const committed = event.detail;
+    if (committed?.event_type !== "player.actor.moved" ||
+        committed.payload?.actor_id !== player.actorId ||
+        committed.payload?.player_id !== player.playerId ||
+        committed.payload?.region_id !== player.regionId) return;
+    const position = committed.payload.position;
+    if (!Number.isSafeInteger(position?.x) || !Number.isSafeInteger(position?.y)) return;
+    const angles = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
+    if (Number.isFinite(angles[committed.payload.direction])) {
+      player.facingAngle = angles[committed.payload.direction];
+    }
+    serverMovementTargets.push({
+      x: (position.x + 0.5) * TILE_SIZE,
+      y: (position.y + 0.5) * TILE_SIZE
+    });
+    startMovementLoop("server-committed-player-movement");
+  });
   applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
 
   const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
@@ -1306,11 +1327,37 @@
     tileSize: TILE_SIZE,
     getMoveSpeed: () => robotAttributes.get("movement_speed"),
     directionStorageKey: DIRECTION_STORAGE_KEY,
+    isServerAuthoritative: () => Boolean(player.actorId),
     onMovementLoop: reason => startMovementLoop(reason),
     onResize: () => resize(),
     emitTrail: (dx, dy) => emitTrail(dx, dy)
   });
   if (!playerController) throw new Error("Player controller module must load before the game renderer");
+
+  function advanceServerMovement(delta) {
+    if (!player.actorId || !serverMovementTargets.length) return false;
+    const target = serverMovementTargets[0];
+    const dx = target.x - player.x;
+    const dy = target.y - player.y;
+    const distance = Math.hypot(dx, dy);
+    const speedValue = Number(robotAttributes.get("movement_speed"));
+    const speed = Number.isFinite(speedValue) && speedValue > 0 ? speedValue : 150;
+    const step = Math.max(0, speed * Math.min(Number(delta) || 0, 0.05));
+    if (distance <= step + 0.5) {
+      player.x = target.x;
+      player.y = target.y;
+      serverMovementTargets.shift();
+    } else if (distance > 0.001) {
+      player.x += dx / distance * step;
+      player.y += dy / distance * step;
+    }
+    if (distance > 0.001) {
+      movementPhase += Math.min(Number(delta) || 0, 0.05) * 11;
+      return true;
+    }
+    return false;
+  }
+
   const movementIntentApi = window.KnowcraftTileWorld?.WorldMovementIntent;
   if (!movementIntentApi) throw new Error("World movement intent module must load before the game renderer");
   const movementIntent = movementIntentApi.create({
@@ -1356,6 +1403,7 @@
           ...frameMovement, delta
         }))
       : playerController.advance({ ...frameMovement, delta });
+    const serverPresentationMoved = advanceServerMovement(delta);
     const botMovementStartedAt = performance.now();
     const botsMoved = baseBotSystem.updateMovement(delta);
     if (profiler?.enabled) {
@@ -1378,11 +1426,11 @@
         profiler.measure("simulation.world-redraw", resize, {
           reason,
           botsMoved: Boolean(botsMoved),
-          playerMoved: Boolean(movement.moved || movement.facingChanged)
+          playerMoved: Boolean(movement.moved || movement.facingChanged || serverPresentationMoved)
         });
       } else resize();
     };
-    if (movement.moved || movement.facingChanged || botsMoved) {
+    if (movement.moved || movement.facingChanged || serverPresentationMoved || botsMoved) {
       redrawWorld("actor-movement");
     } else if (trailParticles.length || scanRipples.length || miningEffects.length || spawnEffect || expiredEffects) {
       // World effects still require a world redraw; the mining indicator does not.
@@ -1503,6 +1551,25 @@
       window.dispatchEvent(new CustomEvent("knowcraft:building-interact", { detail: interaction }));
     },
     onPlayerInput: detail => worldAgent.interruptForPlayerInput(detail),
+    onMovementIntent: key => {
+      if (!player.actorId) return;
+      const direction = ({ w: "north", s: "south", a: "west", d: "east" })[key];
+      if (!direction) return;
+      const now = performance.now();
+      if (now - lastMovementCommandAt < 220) return;
+      const commandId = globalThis.crypto?.randomUUID?.();
+      if (!commandId) {
+        console.error("[Knowcraft Gateway] Secure command UUID generation is unavailable.");
+        return;
+      }
+      lastMovementCommandAt = now;
+      window.KnowcraftGatewayClient?.sendCommand?.({
+        commandId,
+        payload: { type: "player.move", direction }
+      }).catch(error => {
+        console.warn("[Knowcraft Gateway] Player movement command was not sent:", error?.message || error);
+      });
+    },
     onReset: detail => {
       pressedKeys.clear();
       playerActionCoordinator.cancelPendingActions();
@@ -1526,7 +1593,9 @@
     getAttributes: () => robotAttributes.getAll(),
     getTileId: tileIdFor,
     mapRadius: 16,
-    executeMoveTo: (args, context) => agentMovement.moveTo(args, context),
+    executeMoveTo: (args, context) => player.actorId
+      ? Promise.reject(new Error("Autonomous player movement awaits authoritative task commands."))
+      : agentMovement.moveTo(args, context),
     executeMine: (args, context) => agentMiner.mineNearest(args, context),
     resolveBotBaseId: actorId => baseBotSystem.getBotBaseId(actorId),
     executeBotMove: (actorId, destination, context) =>
@@ -1628,7 +1697,9 @@
     getControlRevision: () => worldAgent.getControlRevision(),
     findNearestResource: (map, start, types) =>
       agentTargetFinder.findNearestResource(map, start, { types }),
-    moveTo: (args, context) => agentMovement.moveTo(args, context),
+    moveTo: (args, context) => player.actorId
+      ? Promise.reject(new Error("Autonomous player movement awaits authoritative task commands."))
+      : agentMovement.moveTo(args, context),
     getPlayer: () => player,
     getTileIdAt: (x, y) => resourceQuery.getTileIdAt(x, y),
     getResourceAtAnchor: target => resourceQuery.getResourceAtAnchor(target),

@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **PARTIAL — immutable domain contracts, deterministic Region-local terrain generation, and local World validation exist in source.**
+Status: **PARTIAL — deterministic terrain generation, validation, immutable PostgreSQL publication, verified loading, and a Region Runtime handoff adapter exist in source.**
 Scope: authoritative creation and publication of persistent Knowcraft worlds.
 First target: finite 10 × 10 layout; each generated Region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
@@ -249,3 +249,32 @@ replicate to the client. The client-generated world remains unchanged.
 The source and migration have not been applied or executed against PostgreSQL.
 No database roles have been provisioned and no migration, test, CI, or runtime
 verification is claimed.
+
+
+### Published World → Region Runtime adapter (source implemented; application wiring pending)
+
+`app/world_creation/runtime_bootstrap.py` provides the narrow handoff from a
+verified `PublishedWorldSnapshot` to the existing Region host:
+
+- `build_region_modules(snapshot)` validates exact artifact/layout coverage,
+  terrain schema, digest, and the initial 16×16 geometry, then returns a
+  RegionModule provider for the immutable `world.terrain` capability.
+- Each Region receives a fresh module instance and its own immutable terrain
+  view. The terrain is configuration loaded from the World Creation store; it
+  is not copied into mutable gameplay resources or written through the gameplay
+  commit path.
+- `register_published_regions(runtime, snapshot)` maps each generated
+  Region(x,y) to the existing singleton runtime Chunk(x,y) and registers it
+  before `runtime.start()`. It does not start Runtime or acquire ownership.
+
+The application composition root must load the published snapshot using the
+read-only World Creation connection, pass `build_region_modules(snapshot)` to
+`ServerMultiRegionRuntime(region_modules=...)`, then call
+`register_published_regions(runtime, snapshot)` before start. This wiring is
+not yet connected to application lifespan. No migration has been applied and
+no database, tests, CI, Runtime, or client was executed.
+
+This is terrain-only. The current generator does not produce a Headquarters,
+player character, bots, resource entities, or object layers. Therefore this
+handoff makes verified terrain available to Region gameplay modules but does
+not yet create a playable server world or a character near Headquarters.

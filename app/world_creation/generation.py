@@ -103,6 +103,14 @@ class GenerationExecutor:
                 include(dependency)
 
         include(root_id)
+        for selected_id, selected_version in request.profile.module_versions:
+            selected = self._registry.get(selected_id)
+            if selected.definition.version != selected_version:
+                raise GenerationExecutionError(
+                    f"profile selects {selected_id}@{selected_version}, "
+                    f"but registry provides {selected.definition.version}"
+                )
+            include(selected_id)
         definitions = tuple(
             self._registry.get(name).definition for name in sorted(required)
         )
@@ -220,4 +228,6 @@ def build_default_generation_registry() -> GenerationModuleRegistry:
     """Create the built-in registry; callers may register additional modules."""
     registry = GenerationModuleRegistry()
     registry.register(_TerrainGenerationModule())
+    from .resources import CrystalAnchorResourceModule
+    registry.register(CrystalAnchorResourceModule())
     return registry

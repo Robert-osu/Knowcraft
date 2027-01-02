@@ -4,7 +4,7 @@ ROLE: persist player actors and validate one-cell movement in their owning Regio
 FLOW: trusted ingress resolves identity -> Scheduler validates walkability/occupancy ->
       actor state and player.actor.moved commit with receipt and Domain Event.
 LEVELS: L1 player lifecycle; L2 Region actor ownership; L3 PlayerActorModule.
-STATUS: PARTIAL — durable spawn and cardinal in-Region movement are implemented.
+STATUS: PARTIAL — module v2 implements durable spawn and cardinal movement against a published-world walkability mask.
 NEXT: add world-wide actor lookup and fenced actor transfer between Regions.
 LIMITS: clients submit direction only, never actor identity or destination coordinates.
       Movement stops at Region boundaries until transfer is implemented.

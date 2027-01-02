@@ -25,6 +25,7 @@ Status: **MVP source implementation; deployment and independent verification pen
 - Passwords use Argon2id; plaintext passwords are never stored.
 - Session and email tokens are cryptographically random; only SHA-256 token digests are stored.
 - Browser sessions use HttpOnly, SameSite=Strict cookies; state-changing authenticated routes require a session-bound double-submit CSRF token.
+- The same-origin WebSocket Gateway verifies the opaque session cookie directly against the Identity schema through the restricted Identity DB role. It rechecks revocation/expiry every 15 seconds; the browser does not need an Authorization header or a separate JWT issuer. The Gateway also enforces an explicit Origin allowlist.
 - Password reset consumes a one-time token and revokes all active sessions for the account.
 - Email recovery is permitted only for a verified email address. Unknown and unverified addresses receive the same response.
 - Identity uses a dedicated PostgreSQL component role and login. That login must not own identity tables, inherit other component roles, or access authoritative gameplay tables.
@@ -43,9 +44,8 @@ Status: **MVP source implementation; deployment and independent verification pen
 
 ## Explicit boundaries and remaining work
 
-- Migration 0017 is source only. It has not been applied.
-- Provision the dedicated PostgreSQL role/login and configure the identity connection URL before enabling the API.
+- Migration 0017 is applied in the Railway `Knowcraft-Gate-A-Test / test` database as part of the verified migration chain through 0022. The dedicated `knowcraft_identity_app` component role exists as NOLOGIN; the separate `knowcraft_identity_login` login and application connection URL still need provisioning before the Identity API can run there.
 - Configure SMTP and the public application URL to enable optional email verification/recovery. Registration/login remain usable without SMTP; an email supplied without mail configuration remains unverified until delivery is configured and verification is requested again.
 - No email delivery provider is provisioned by source changes alone.
-- The stable Player ID is created at registration, but player entity materialization, authenticated Network Gateway command ingress, and world join/spawn remain separate runtime work. The current client gameplay actions are not yet bound to this identity; the gate is an account UI, not proof that the multiplayer command boundary is complete.
-- Tests, migrations, runtime, and deployment have not been run as part of this source change.
+- The stable Player ID is created at registration. Player actor bootstrap, authenticated Gateway ingress, same-Region movement, and actor snapshot/event replication are implemented in source. They still require a published World, restricted application credentials, a deployed gameplay Runtime/Gateway, and live two-client verification before the vertical slice is considered running.
+- The Gateway session-cookie integration is source-only until deployed. No tests or CI were run for this source change. The test database migration and Control Plane smoke checks are tracked separately in the deployment record.

@@ -22,6 +22,8 @@
     const onReset = typeof options.onReset === "function" ? options.onReset : () => {};
     const onTypingStart = typeof options.onTypingStart === "function" ? options.onTypingStart : () => {};
     const onPlayerInput = typeof options.onPlayerInput === "function" ? options.onPlayerInput : () => {};
+    const onMovementIntent = typeof options.onMovementIntent === "function"
+      ? options.onMovementIntent : () => {};
 
     function publishPlayerInput(detail) {
       gameEvents?.publish?.("player.input.received", {
@@ -122,7 +124,10 @@
         }
       }
       if (getMiningMode() !== "off") return;
-      // Reapply every physically held player key so diagonal WASD input remains intact.
+      // Server-authoritative worlds receive direction-only intents on the initial
+      // keydown and browser key-repeat cadence; the client never advances position.
+      onMovementIntent(key, { repeat: Boolean(event.repeat), code: event.code });
+      // Legacy process-local worlds still use the existing local movement controller.
       restoreManualMovement();
     }
 

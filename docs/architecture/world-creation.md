@@ -57,7 +57,7 @@ An immutable, versioned profile selecting compatible generation modules and para
 
 A deterministic, versioned stage in a directed acyclic graph. Each module declares its inputs, outputs, dependencies, seed derivation, compatibility, and resource budgets. Modules cannot depend on generation order, wall-clock time, process-global mutable state, or ambient randomness.
 
-`GenerationModuleRegistry` stores executable implementations by stable module ID. `GenerationExecutor` resolves the selected profile module's dependency closure, plans a stable topological order, passes each module only its declared direct dependency outputs, and checks output identity, schema, canonical payload presence, and byte budget. `build_default_generation_registry()` registers the existing terrain generator through an adapter; the terrain algorithm itself is unchanged. `prepare_terrain_world(..., module_registry=...)` accepts an explicit registry so additional implementations can be injected without editing the orchestration function. A profile still selects one root generator; dependencies are declared by that module's versioned definition.
+`GenerationModuleRegistry` stores executable implementations by stable module ID. `GenerationExecutor` resolves the selected profile module's dependency closure, plans a stable topological order, passes each module only its declared direct dependency outputs, and checks output identity, schema, canonical JSON representation, SHA-256 digest, and byte budget. `build_default_generation_registry()` registers the existing terrain generator through an adapter; the terrain algorithm itself is unchanged. `prepare_terrain_world(..., module_registry=...)` accepts an explicit registry so additional implementations can be injected without editing the orchestration function. A profile still selects one root generator; dependencies are declared by that module's versioned definition.
 
 ### RegionArtifact
 
@@ -293,7 +293,7 @@ protocol, `GenerationModuleRegistry`, and `GenerationExecutor`. The executor
 resolves only the selected root module and its transitive declared dependencies,
 uses the stable topological planner, supplies immutable direct-dependency output
 maps, and rejects outputs with mismatched World/Region/fingerprint/schema,
-missing canonical payload metadata, or output sizes above the module budget.
+missing or non-canonical payload metadata, digest mismatches, or output sizes above the module budget.
 
 The built-in registry adapts the existing `generate_terrain_region()` function
 as `knowcraft.terrain.coordinate-hash@1`; the terrain algorithm and its

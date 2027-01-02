@@ -1,8 +1,9 @@
 """Capability-scoped access to Scheduler-owned in-memory Region state.
 
 ROLE: own Region-local resource values and enforce declared system/command access.
-FLOW: register each resource with one owning system -> issue scoped capabilities ->
-stage command replacements -> publish declared writes only after authoritative commit.
+FLOW: register each resource with one owning system or command-only owner ->
+issue scoped capabilities -> stage command replacements -> publish declared writes
+only after authoritative commit.
 LEVELS: L1 = single-writer Region state architecture; L2 = system/resource access and
 in-process mutation boundary; L3 = ResourceRegistry and scoped access capabilities.
 STATUS: PARTIAL — scoped access and post-commit publication are implemented; one

@@ -17,9 +17,9 @@ admission, tick execution, and commit coordination; L3 = ServerSimulationSchedul
 STATUS: PARTIAL — bounded fair scheduling, command-owned Region resources, PostgreSQL command/autonomous commits,
 pending-command restoration, durable status projection, local event dispatch, and a
 transaction-bound domain-event publication API are implemented.
-NEXT: expose status projection through authenticated ingress; connect real gameplay
-modules and authoritative bot assignment event production; complete authenticated
-remote Coordinator exchange before enabling remote ownership.
+NEXT: add actor movement/Region transfer and live replication; connect authoritative
+bot assignment event production; complete authenticated remote Coordinator exchange
+before enabling remote ownership.
 LIMITS: PostgreSQL authority is opt-in and requires trusted Control Plane capabilities.
 Without it this Scheduler is process-local. Transactions cover declared resources
 and staged events only; captured mutable state and external effects remain outside

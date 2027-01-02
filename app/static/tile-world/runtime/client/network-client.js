@@ -403,6 +403,16 @@
       }
     }
 
+    function notifyRegionProjectionCleared() {
+      const worldId = worldSnapshot?.world?.world_id || null;
+      if (!worldId) return;
+      for (const regionId of snapshotRegions.keys()) {
+        window.dispatchEvent(new CustomEvent("knowcraft:world-region-unloaded", {
+          detail: { worldId, regionId, reason: "gateway-disconnected" }
+        }));
+      }
+    }
+
     function socketUrl() {
       if (typeof options.url === "string" && options.url.trim()) return options.url;
       const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -476,6 +486,7 @@
           connectionPromise = null;
           actorReady = false;
           playerActor = null;
+          notifyRegionProjectionCleared();
           snapshotMetadata = null;
           snapshotExpectedRegionCount = 0;
           snapshotRegionCatalog = [];
@@ -535,6 +546,7 @@
         destroyed = true;
         actorReady = false;
         playerActor = null;
+        notifyRegionProjectionCleared();
         snapshotMetadata = null;
         snapshotExpectedRegionCount = 0;
         snapshotRegionCatalog = [];

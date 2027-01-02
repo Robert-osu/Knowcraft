@@ -140,8 +140,10 @@ CREATE ROLE knowcraft_world_publisher NOLOGIN
     NOSUPERUSER NOCREATEROLE NOBYPASSRLS;
 ```
 
-The migration grants this role SELECT/INSERT on the immutable World version,
-Region artifact, and publication relations. It grants the existing
+Migration 0015 grants this role SELECT/INSERT on the immutable World version,
+Region artifact, and publication relations. Migration 0016 adds the immutable
+Region-layer relation and grants the same SELECT/INSERT boundary to the publisher
+and SELECT-only access to gameplay Runtime. Both migrations grant the existing
 `knowcraft_gameplay_runtime` role SELECT only. Neither role receives
 UPDATE/DELETE/TRUNCATE on those relations. The publisher must use a dedicated
 login that is not a member of gameplay runtime, fencer, reconciler, or migration
@@ -151,8 +153,8 @@ to the gameplay runtime.
 The current `PostgresWorldRepository` accepts an explicitly configured SQLAlchemy
 Engine; application-lifespan construction and publisher credential wiring are
 not yet implemented. The repository is not callable through the runtime/fencer
-database factories. Do not apply migration 0015 until the new component role
-exists. Migration 0015 has not been applied or independently verified.
+database factories. Do not apply migrations 0015–0016 until the new component role
+exists. Neither migration has been applied or independently verified.
 
 ## Migration identity
 

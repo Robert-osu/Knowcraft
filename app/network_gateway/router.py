@@ -138,10 +138,8 @@ async def game_websocket(websocket: WebSocket) -> None:
         })
         await websocket.close(code=1013, reason="World snapshot is unavailable")
         return
-    from app.world_creation.client_snapshot import project_published_world_snapshot
-    try:
-        world_snapshot = project_published_world_snapshot(published_snapshot)
-    except (TypeError, ValueError, KeyError):
+    world_snapshot = published_snapshot
+    if not isinstance(world_snapshot, dict):
         await websocket.close(code=1013, reason="Published World snapshot is invalid")
         return
     await websocket.send_json({

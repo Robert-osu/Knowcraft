@@ -129,10 +129,11 @@ def _terrain_for_region(
 def build_published_terrain_modules(
     snapshot: PublishedWorldSnapshot,
 ) -> tuple["RegionModuleDefinition", ...]:
-    """Build the RegionModule provider that exposes verified terrain per Region.
+    """Build RegionModule providers for verified terrain and immutable Region layers.
 
     Pass the returned definitions to ServerMultiRegionRuntime(region_modules=...)
-    before registering Regions or starting the host.
+    before registering Regions or starting the host. Resource layers are exposed
+    as immutable configuration; this does not instantiate gameplay entities.
     """
     from app.game_runtime.region_modules import RegionModuleDefinition
 

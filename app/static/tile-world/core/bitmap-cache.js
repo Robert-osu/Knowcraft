@@ -105,11 +105,20 @@
       return true;
     }
 
+    let destroyed = false;
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      for (const scene of [...activeScenes]) releaseScene(scene);
+      cachedPixels = 0;
+    }
+
     return Object.freeze({
       touch,
       retain,
-      registerScene: scene => activeScenes.add(scene),
+      registerScene: scene => { if (!destroyed) activeScenes.add(scene); },
       releaseScene,
+      destroy,
       get cachedPixels() { return cachedPixels; },
       get pixelBudget() { return pixelBudget; }
     });

@@ -1054,7 +1054,6 @@
     reserveSpecificSpawnPoint: spawnService.reserveSpecificSpawnPoint,
     releaseSpawnPoint: spawnService.releaseSpawnPoint,
     onHeadquartersDiscovered: registerHeadquarters,
-    spawnBaseBot,
     resetPlayerFacing: () => {
       player.facingAngle = 0;
       savedFacingAngle = 0;

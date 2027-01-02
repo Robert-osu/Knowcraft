@@ -130,3 +130,12 @@ The current world still depends on the existing `KnowcraftTileWorld` modules. Th
 The following scripts had no reachable caller in the current authenticated startup dependency graph and were removed from the eager list (the source files remain in the repository): `achievement-client.js`, the six `terminal-map-*.js` modules, `terminal-management.js`, and the uninstantiated `activity-manager.js`, `render-scheduler.js`, and `client-world-runtime.js`.
 
 This is a bounded loading cleanup, not completion of the Runtime migration: `new-world.js` still assembles the active game through the legacy global `KnowcraftTileWorld` API. No tests, CI, or browser runtime checks were run; this boundary is based on static source reachability only.
+
+
+## Client Runtime lifecycle ownership (2027-01-02)
+
+The authenticated startup graph now loads `WorldActivityManager` and `ClientWorldRuntime` before the Gateway client. `new-world.js` creates one Runtime instance for the authenticated client world session and registers the published-World bootstrap as its initialization lifecycle.
+
+The existing demand-driven `WorldLoop` is injected as the Runtime's execution driver. Runtime activity transitions start or stop that driver; viewport inactivity suspends it, and activation resumes it. This deliberately reuses the existing loop instead of introducing a second requestAnimationFrame scheduler alongside it.
+
+The Runtime initializes registered lifecycle stages in order, rolls back completed stages in reverse order if initialization fails, and destroys completed stages in reverse order when explicitly destroyed. The current integration registers the World bootstrap only; full ownership of presentation subsystems, Gateway connection disposal, and page/session teardown remains future work. The legacy `KnowcraftTileWorld` modules remain implementation dependencies, not a parallel world authority.

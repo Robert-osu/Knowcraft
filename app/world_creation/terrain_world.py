@@ -1,8 +1,8 @@
-"""Terrain-only World Creation orchestration through the module executor.
+"""Multi-layer World Creation orchestration through the module executor.
 
 ROLE: execute registered Region generation modules and validate World coverage.
-STATUS: partial; the executable DAG runner is wired to the terrain adapter.
-LIMITS: persistence remains terrain-only; resource/object layer publication is not wired.
+STATUS: partial; terrain and selected Region layer outputs are aggregated and validated.
+LIMITS: object placement and live gameplay entity initialization remain separate.
 """
 from __future__ import annotations
 

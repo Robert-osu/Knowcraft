@@ -428,6 +428,64 @@ class PostgresAuthoritativeCommitter:
                 "occurred_at": row.occurred_at.isoformat(),
             } for row in rows)
 
+    def list_world_events_after(
+        self,
+        world_id: str,
+        cursors: Mapping[str, tuple[int, int]],
+        *,
+        limit: int = 512,
+    ) -> tuple[dict[str, Any], ...]:
+        """Read a bounded batch of events for many Region cursors in one query."""
+        _required_id("world_id", world_id)
+        if not isinstance(cursors, Mapping):
+            raise TypeError("cursors must map Region IDs to (state_version, event_index)")
+        if len(cursors) > 512:
+            raise ValueError("at most 512 Region cursors may be read at once")
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 2048:
+            raise ValueError("limit must be between 1 and 2048")
+        conditions = []
+        for region_id, cursor in cursors.items():
+            _required_id("ownership_unit_id", region_id)
+            if (
+                not isinstance(cursor, tuple) or len(cursor) != 2
+                or any(isinstance(value, bool) or not isinstance(value, int) for value in cursor)
+                or cursor[0] < 0 or cursor[1] < -1
+            ):
+                raise ValueError("each Region cursor must be a nonnegative version/index tuple")
+            conditions.append(and_(
+                DomainEventRecordModel.ownership_unit_id == region_id,
+                DomainEventRecordModel.aggregate_id == region_id,
+                or_(
+                    DomainEventRecordModel.aggregate_version > cursor[0],
+                    and_(
+                        DomainEventRecordModel.aggregate_version == cursor[0],
+                        DomainEventRecordModel.event_index > cursor[1],
+                    ),
+                ),
+            ))
+        if not conditions:
+            return ()
+        with gameplay_session() as session:
+            rows = session.scalars(
+                select(DomainEventRecordModel).where(
+                    DomainEventRecordModel.world_id == world_id,
+                    or_(*conditions),
+                ).order_by(
+                    DomainEventRecordModel.ownership_unit_id,
+                    DomainEventRecordModel.aggregate_version,
+                    DomainEventRecordModel.event_index,
+                ).limit(limit)
+            ).all()
+            return tuple({
+                "event_id": row.event_id,
+                "region_id": row.ownership_unit_id,
+                "state_version": row.aggregate_version,
+                "event_index": row.event_index,
+                "event_type": row.event_type,
+                "payload": _plain_json(row.payload),
+                "occurred_at": row.occurred_at.isoformat(),
+            } for row in rows)
+
     def commit_command(
         self,
         command: CommandEnvelope,

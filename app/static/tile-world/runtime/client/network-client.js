@@ -19,6 +19,7 @@
     let snapshotMetadata = null;
     let snapshotExpectedRegionCount = 0;
     let snapshotRegionCatalog = [];
+    let snapshotObjectCatalog = [];
     let snapshotRegions = new Map();
     let worldSnapshot = null;
     let snapshotPromise = null;
@@ -72,7 +73,8 @@
             !Number.isSafeInteger(message.regionCount) || message.regionCount < 1 ||
             message.regionCount > message.totalRegionCount ||
             !Array.isArray(message.regionCatalog) ||
-            message.regionCatalog.length !== message.totalRegionCount) {
+            message.regionCatalog.length !== message.totalRegionCount ||
+            !Array.isArray(message.objectCatalog)) {
           throw new Error("Gateway returned invalid World snapshot metadata");
         }
         const catalogIds = new Set();
@@ -90,6 +92,7 @@
         snapshotMetadata = message.world;
         snapshotExpectedRegionCount = message.regionCount;
         snapshotRegionCatalog = message.regionCatalog.map(item => Object.freeze({ ...item }));
+        snapshotObjectCatalog = message.objectCatalog.map(item => Object.freeze({ ...item }));
         snapshotRegions = new Map();
         worldSnapshot = null;
         ensureSnapshotPromise();
@@ -114,6 +117,7 @@
         worldSnapshot = Object.freeze({
           world: Object.freeze({ ...snapshotMetadata }),
           regionCatalog: Object.freeze(snapshotRegionCatalog.slice()),
+          objects: Object.freeze(snapshotObjectCatalog.slice()),
           regions: Object.freeze(Array.from(snapshotRegions.values()))
         });
         window.dispatchEvent(new CustomEvent("knowcraft:world-snapshot-ready", {
@@ -512,6 +516,7 @@
           snapshotMetadata = null;
           snapshotExpectedRegionCount = 0;
           snapshotRegionCatalog = [];
+          snapshotObjectCatalog = [];
           snapshotRegions.clear();
           worldSnapshot = null;
           runtimeSnapshotMetadata = null;
@@ -572,6 +577,7 @@
         snapshotMetadata = null;
         snapshotExpectedRegionCount = 0;
         snapshotRegionCatalog = [];
+        snapshotObjectCatalog = [];
         snapshotRegions.clear();
         worldSnapshot = null;
         runtimeSnapshotMetadata = null;

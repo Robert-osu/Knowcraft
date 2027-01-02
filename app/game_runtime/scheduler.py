@@ -1238,15 +1238,11 @@ class ServerSimulationScheduler:
                         descriptor.system_id for descriptor in ordered_systems
                     }
                     for command_type, registration in self._command_handlers.items():
-                        if registration.owner_system_id not in registered_system_ids:
-                            raise RuntimeError(
-                                f"command handler {command_type} references unknown owner system "
-                                f"{registration.owner_system_id}"
-                            )
                         self._resource_registry.validate_command_access(
                             registration.owner_system_id,
                             registration.read_resources,
                             registration.write_resources,
+                            known_system_ids=registered_system_ids,
                         )
                     self._command_handlers_validated = True
                 self._system_registry.start()

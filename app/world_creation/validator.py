@@ -24,6 +24,7 @@ from .contracts import (
 )
 from .terrain import ARTIFACT_SCHEMA_VERSION, GENERATOR_ID, GENERATOR_VERSION
 from .layers import RegionLayerArtifact
+from .starting_base_layout import is_starting_base_clearance_tile
 
 
 def _terrain_payload_error(
@@ -80,6 +81,10 @@ def _terrain_payload_error(
             return "terrain ground_variant must be an integer"
         if not isinstance(tile.get("crystal_anchor"), bool):
             return "terrain crystal_anchor must be a boolean"
+        if is_starting_base_clearance_tile(x, y) and (
+            tile.get("tile_id") != "earth" or tile.get("crystal_anchor") is not False
+        ):
+            return "starting-base clearance must contain only earth without crystal anchors"
         actual.append((x, y))
     if actual != expected:
         return "terrain tiles must cover exactly this Region's bounds in canonical row-major order"

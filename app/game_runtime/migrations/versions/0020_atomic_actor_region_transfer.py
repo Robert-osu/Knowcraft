@@ -408,9 +408,21 @@ def upgrade() -> None:
            OR v_receipt.semantic_fingerprint IS DISTINCT FROM p_command_fingerprint
            OR v_receipt.command_payload->>'player_id' IS DISTINCT FROM p_player_id
            OR v_receipt.command_payload->>'direction' IS DISTINCT FROM p_direction
-           OR v_receipt.status IS DISTINCT FROM 'executing' THEN
-            RAISE EXCEPTION 'source Region executing command receipt does not match transfer'
+           OR v_receipt.status IS DISTINCT FROM 'queued' THEN
+            RAISE EXCEPTION 'source Region queued command receipt does not match transfer'
                 USING ERRCODE = '23514';
+        END IF;
+        -- EXECUTING is set inside this transaction. A crash or validation failure
+        -- before COMMIT leaves the durable receipt QUEUED for ordinary recovery.
+        UPDATE public.gameplay_command_receipts
+           SET status = 'executing'
+         WHERE world_id = p_world_id
+           AND source_id = p_command_source_id
+           AND command_id = p_command_id
+           AND status = 'queued';
+        IF NOT FOUND THEN
+            RAISE EXCEPTION 'transfer command receipt could not enter EXECUTING atomically'
+                USING ERRCODE = '40001';
         END IF;
 
         IF NOT v_existing_transfer THEN

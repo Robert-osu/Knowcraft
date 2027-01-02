@@ -544,7 +544,34 @@
       getWorldSnapshot: () => worldSnapshot,
       getRuntimeWorldSnapshot: () => runtimeWorldSnapshot,
       getRuntimeRegionSnapshot: regionId => runtimeSnapshotRegions.get(regionId) || null,
-      waitForWorldSnapshot: () => runtimeWorldSnapshot ? Promise.resolve(worldSnapshot) : ensureSnapshotPromise(),
+      waitForWorldSnapshot({ signal } = {}) {
+        if (runtimeWorldSnapshot) return Promise.resolve(worldSnapshot);
+        const snapshot = ensureSnapshotPromise();
+        if (!signal) return snapshot;
+        if (signal.aborted) {
+          const error = new Error("World snapshot wait was aborted");
+          error.name = "AbortError";
+          return Promise.reject(error);
+        }
+        return new Promise((resolve, reject) => {
+          const cleanup = () => signal.removeEventListener("abort", onAbort);
+          const onAbort = () => {
+            cleanup();
+            const error = new Error("World snapshot wait was aborted");
+            error.name = "AbortError";
+            reject(error);
+          };
+          signal.addEventListener("abort", onAbort, { once: true });
+          snapshot.then(value => {
+            cleanup();
+            resolve(value);
+          }, error => {
+            cleanup();
+            reject(error);
+          });
+          if (signal.aborted) onAbort();
+        });
+      },
       async sendCommand(command) {
         if (destroyed) throw new Error("WorldNetworkClient is destroyed");
         if (!connected || !transport && (!socket || socket.readyState !== WebSocket.OPEN)) {

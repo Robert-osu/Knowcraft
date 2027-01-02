@@ -218,6 +218,13 @@
           worldId: runtimeWorldSnapshot.worldId,
           regions: Object.freeze(Array.from(runtimeSnapshotRegions.values()))
         });
+        window.dispatchEvent(new CustomEvent("knowcraft:world-runtime-snapshot-ready", {
+          detail: {
+            worldId: runtimeWorldSnapshot.worldId,
+            regionCount: runtimeSnapshotRegions.size,
+            streamed: true
+          }
+        }));
         window.dispatchEvent(new CustomEvent("knowcraft:world-region-loaded", {
           detail: { worldId: worldSnapshot.world.world_id, region }
         }));
@@ -240,6 +247,13 @@
           worldId: runtimeWorldSnapshot.worldId,
           regions: Object.freeze(Array.from(runtimeSnapshotRegions.values()))
         });
+        window.dispatchEvent(new CustomEvent("knowcraft:world-runtime-snapshot-ready", {
+          detail: {
+            worldId: runtimeWorldSnapshot.worldId,
+            regionCount: runtimeSnapshotRegions.size,
+            streamed: true
+          }
+        }));
         window.dispatchEvent(new CustomEvent("knowcraft:world-region-unloaded", {
           detail: { worldId: worldSnapshot.world.world_id, regionId }
         }));

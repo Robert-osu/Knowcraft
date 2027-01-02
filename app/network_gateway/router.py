@@ -129,6 +129,37 @@ async def game_websocket(websocket: WebSocket) -> None:
         "actor": actor,
     })
 
+    published_snapshot = getattr(runtime, "published_world_snapshot", None)
+    if published_snapshot is None:
+        await websocket.send_json({
+            "type": "gateway.error",
+            "code": "published_world_snapshot_unavailable",
+            "message": "The server has no verified published World snapshot.",
+        })
+        await websocket.close(code=1013, reason="World snapshot is unavailable")
+        return
+    from app.world_creation.client_snapshot import project_published_world_snapshot
+    try:
+        world_snapshot = project_published_world_snapshot(published_snapshot)
+    except (TypeError, ValueError, KeyError):
+        await websocket.close(code=1013, reason="Published World snapshot is invalid")
+        return
+    await websocket.send_json({
+        "type": "world.snapshot.begin",
+        "world": world_snapshot["world"],
+        "regionCount": len(world_snapshot["regions"]),
+    })
+    for region in world_snapshot["regions"]:
+        await websocket.send_json({
+            "type": "world.region.snapshot",
+            "region": region,
+        })
+    await websocket.send_json({
+        "type": "world.snapshot.end",
+        "worldId": world_snapshot["world"]["world_id"],
+        "regionCount": len(world_snapshot["regions"]),
+    })
+
     try:
         while True:
             remaining = lifetime - (time.monotonic() - connected_at)

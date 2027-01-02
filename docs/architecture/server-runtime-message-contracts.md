@@ -2,7 +2,7 @@
 
 Status: **Stage 2 — minimum interaction contract**  
 Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
-This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits, but authenticated network transport, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
+This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits. An Oathkeeper-authenticated WebSocket handshake and RS256 identity verifier now exist, but gameplay command transport into trusted CommandEnvelope admission, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
 
 ## 1. Design goals
 

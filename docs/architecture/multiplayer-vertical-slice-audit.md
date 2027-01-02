@@ -77,3 +77,30 @@ Target: Railway project `Knowcraft-Gate-A-Test`, environment `test`, PostgreSQL 
 - SQLAlchemy wrapper messages, SQL statements, bound parameters, exception representations, and Owner/Coordinator proofs are deliberately excluded from logs and the public Region diagnostics projection. This avoids leaking fencing credentials while retaining the failing code path and database error class.
 - The Region diagnostics `error` field contains only exception class and SQLSTATE metadata. The browser still receives a generic actor-bootstrap failure; detailed server diagnostics remain in Railway logs.
 - This is diagnostic instrumentation only. No test suite, CI, or browser acceptance run was performed.
+
+
+## Browser module-loading dependency audit (2027-01-02)
+
+The authenticated startup path in `app/static/game-entry.js` was checked against `new-world.js` and the module-to-module API references.
+
+- The ordered eager list now contains 80 scripts: 78 active `tile-world/core` modules, `runtime/shared/runtime-contracts.js`, and `runtime/client/network-client.js`.
+- Three post-snapshot scripts remain: `new-world.js`, `evolution-choice.js`, and `evolution-stage-choice.js`. Assistant modules have a separate initialization path.
+- The Gateway network client is active and consumes the shared runtime contract.
+- The proposed client Runtime foundation (`ClientWorldRuntime`, `WorldActivityManager`, `RenderScheduler`) is not instantiated by the current startup path and is excluded from eager loading until integrated.
+
+Static dependency closure includes these important edges:
+
+- `WorldBootstrap` → `TextureLoader`, `TileRegistry`, `TileDefinition`, `TileVariationGenerator`, `TileMap`, `TileNavigation`, `TileRenderer`; `TileRenderer` → `Lighting`, `BitmapCache`, `RockSurfaceRenderer`, `ShadowRenderer`, `DrawableRenderer`, `TileScenePreparer`.
+- `WorldSceneRenderer` → `RenderCommandQueue`, `DepthResolver`.
+- `WorldViewportLifecycle` → `WorldSkillsDialog`, `GameEvents`, `WorldAchievementsDialog`, `WorldGameActionButtons`, `WorldAssistantWidget`.
+- `WorldLoop` → `KnowcraftRuntimeActivityMonitor`, `KnowcraftWorldProfiler`.
+- `WorldAgentBridge` → `AgentRuntime`, `GameEvents`, `PathCodec`, `AgentPlayerContext` → `AgentWorldMap`.
+- `BotManager` → `BotProcessor`, `BotBrain`; `BaseCoordinationCenter` → `TerminalEndpoint`, `PathCodec`.
+- Headquarters dispatch and worker modules depend on `AgentPathfinder`, `BotBehaviorLibrary`, `HeadquartersKnowledgeMap`, `WorldSkills`, `WorldMiningController`, and `WorldTerritoryScan`.
+- `GameEvents` → `GameEventContracts`.
+
+Eleven unreachable/dormant scripts were removed from eager loading, without deleting their source files: `achievement-client.js`; `terminal-map-composer.js`, `terminal-map-data.js`, `terminal-map-renderer.js`, `terminal-map-view.js`, `terminal-map-assets.js`, `terminal-map-controller.js`; `terminal-management.js`; and the uninstantiated `activity-manager.js`, `render-scheduler.js`, `client-world-runtime.js`.
+
+**Architecture status:** the cleanup removes modules with no caller in the current startup graph; it does not mean the game has completed migration to the new client Runtime. `new-world.js` still builds the active world from the legacy `KnowcraftTileWorld` module graph. `WorldBootstrap` also dynamically imports `world-entities.js` and `building-system.js` during world initialization; those are outside the ordered manifest count.
+
+This is static source analysis only. No application tests, CI, browser checks, or runtime load measurements were run.

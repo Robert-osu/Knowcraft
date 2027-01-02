@@ -881,7 +881,7 @@ class ServerMultiRegionRuntime:
                     1 if direction == "south" else -1 if direction == "north" else 0
                 )
                 target_placement = self._control_plane.resolve_chunk(
-                    ChunkCoordinate(target_x // width, target_y // height)
+                    (target_x // width, target_y // height)
                 )
                 if target_placement is not None and target_placement.region_id != region_id:
                     return self._commit_local_player_transfer(

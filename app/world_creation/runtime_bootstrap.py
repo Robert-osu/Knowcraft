@@ -316,13 +316,16 @@ def build_published_terrain_modules(
         for layer in snapshot.layer_artifacts
     ):
         occupied: set[tuple[int, int]] = set()
-        for _ in range(2):
+        for _ in range(64):
             try:
                 point = resolve_headquarters_spawn_point_from_verified_snapshot(
                     snapshot, occupied=occupied,
                 )
             except ValueError:
                 break
+            coordinate = (point.x, point.y)
+            if coordinate in occupied:
+                raise RuntimeError("Headquarters spawn resolver returned an occupied tile")
             spawn_slots.append(PlayerSpawnSlot(
                 world_id=point.world_id,
                 region_id=point.region_id,
@@ -334,7 +337,7 @@ def build_published_terrain_modules(
                 group_id=point.group_id,
                 spawn_index=point.spawn_index,
             ))
-            occupied.add((point.x, point.y))
+            occupied.add(coordinate)
         if not spawn_slots:
             raise ValueError("published starting Headquarters has no safe spawn slots")
 

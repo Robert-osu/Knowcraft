@@ -126,7 +126,7 @@ def main() -> int:
         snapshot = repository.load_published(world_id, definition.version)
         if (
             snapshot.manifest.digest != manifest.digest
-            or len(snapshot.region_artifacts) != 16
+            or len(snapshot.artifacts) != 16
             or len(snapshot.layer_artifacts) != len(prepared.layer_artifacts)
         ):
             raise RuntimeError("published World read-back verification failed")

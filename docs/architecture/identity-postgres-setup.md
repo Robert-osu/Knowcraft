@@ -23,7 +23,7 @@ Use the existing migration-owner URL and the existing Alembic chain:
 alembic -c gameplay_alembic.ini upgrade head
 ```
 
-Set `KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL` in the migration shell. Do not use the identity application login for migrations.
+Set `KNOWCRAFT_GAMEPLAY_MIGRATION_DATABASE_URL` in the migration shell. Do not use the identity application login for migrations. If the database has not yet reached revision 0016, this command also applies earlier World Creation migrations; provision every prerequisite role described in [PostgreSQL runtime write-boundary setup](postgres-runtime-write-boundary-setup.md) before running it. Check the current Alembic revision first and do not treat this identity setup note as approval to apply pending gameplay migrations.
 
 ## Application configuration
 

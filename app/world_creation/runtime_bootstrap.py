@@ -18,7 +18,6 @@ from types import MappingProxyType
 from typing import Any, Mapping, TYPE_CHECKING
 
 from .contracts import GenerationRequest, RegionArtifact
-from .layers import RegionLayerArtifact
 from .postgres_repository import PublishedWorldSnapshot
 from .terrain import ARTIFACT_SCHEMA_VERSION
 from .terrain_projection import project_terrain

@@ -7,7 +7,7 @@
     "/static/tile-world/runtime/client/activity-manager.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/render-scheduler.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/client-world-runtime.js?v=world-runtime-foundation-1",
-    "/static/tile-world/runtime/client/network-client.js?v=active-region-streaming-4",
+    "/static/tile-world/runtime/client/network-client.js?v=active-region-streaming-5",
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=runtime-measured-subscribers-1",
@@ -43,7 +43,7 @@
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-terminal-route-3",
-    "/static/tile-world/core/world-bootstrap.js?v=active-region-streaming-1",
+    "/static/tile-world/core/world-bootstrap.js?v=active-region-streaming-2",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-headquarters-spawn-3",
@@ -97,7 +97,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=active-region-streaming-3",
+    "/static/new-world.js?v=active-region-streaming-4",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

@@ -26,12 +26,12 @@ import hashlib
 import json
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import and_, or_, select, text
 
 from .contracts import CommandEnvelope, CommandStatus
 from .coordinator_capability import CoordinatorAttestation
 from .gameplay_database import gameplay_fencer_session, gameplay_session
-from .gameplay_models import CommandReceiptRecord, RegionStateRecord
+from .gameplay_models import CommandReceiptRecord, DomainEventRecordModel, RegionStateRecord
 from .postgres_gameplay_persistence import _plain_json
 
 
@@ -376,6 +376,55 @@ class PostgresAuthoritativeCommitter:
                 state_version=row.state_version,
                 state=_plain_json(row.state),
             )
+
+    def list_region_events_after(
+        self, world_id: str, ownership_unit_id: str, *,
+        after_state_version: int, after_event_index: int, limit: int = 128,
+    ) -> tuple[dict[str, Any], ...]:
+        """Read committed Region events after a snapshot/event cursor.
+
+        The authoritative SQL function assigns aggregate_id=ownership_unit_id
+        and aggregate_version=next_state_version in the same transaction as
+        the Region state. This is a SELECT-only client replay projection.
+        """
+        _required_id("world_id", world_id)
+        _required_id("ownership_unit_id", ownership_unit_id)
+        for name, value, minimum in (
+            ("after_state_version", after_state_version, 0),
+            ("after_event_index", after_event_index, -1),
+            ("limit", limit, 1),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+                raise ValueError(f"{name} must be an integer >= {minimum}")
+        if limit > 512:
+            raise ValueError("event read limit must not exceed 512")
+        with gameplay_session() as session:
+            rows = session.scalars(
+                select(DomainEventRecordModel).where(
+                    DomainEventRecordModel.world_id == world_id,
+                    DomainEventRecordModel.ownership_unit_id == ownership_unit_id,
+                    DomainEventRecordModel.aggregate_id == ownership_unit_id,
+                    or_(
+                        DomainEventRecordModel.aggregate_version > after_state_version,
+                        and_(
+                            DomainEventRecordModel.aggregate_version == after_state_version,
+                            DomainEventRecordModel.event_index > after_event_index,
+                        ),
+                    ),
+                ).order_by(
+                    DomainEventRecordModel.aggregate_version,
+                    DomainEventRecordModel.event_index,
+                ).limit(limit)
+            ).all()
+            return tuple({
+                "event_id": row.event_id,
+                "region_id": row.ownership_unit_id,
+                "state_version": row.aggregate_version,
+                "event_index": row.event_index,
+                "event_type": row.event_type,
+                "payload": _plain_json(row.payload),
+                "occurred_at": row.occurred_at.isoformat(),
+            } for row in rows)
 
     def commit_command(
         self,

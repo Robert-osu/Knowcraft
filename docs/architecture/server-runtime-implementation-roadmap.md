@@ -367,7 +367,7 @@ Architecture contract: [Region Actor Transfer Protocol](region-actor-transfer-pr
 Implemented in source:
 - [x] Migration `0018_actor_region_transfer` defines the world-wide player actor directory and durable transfer journal, including retry identity, per-Region expected/committed versions, one-active-transfer-per-actor uniqueness, and command identity.
 - [x] SQLAlchemy models mirror the directory and journal schema.
-- [x] Migration `0019_actor_directory_sync` maintains the world-wide directory from every committed `game.actors` Region-state write in the same PostgreSQL transaction; duplicate identity and ordinary cross-Region changes fail closed. Resource removal clears its directory projection.
+- [x] Migration `0019_actor_directory_sync` maintains the world-wide directory from every committed `game.actors` Region-state write in the same PostgreSQL transaction; duplicate identity and ordinary cross-Region changes fail closed. Actor removal is accepted only with an exact prepared transfer journal row; ordinary resource removal cannot silently release directory ownership.
 - [x] Runtime and fencer roles receive SELECT only; direct table writes remain revoked. The trigger is SECURITY DEFINER and owned by the authoritative table owner. No transfer mutation entry point is exposed yet.
 
 Still required before enabling boundary movement:

@@ -657,8 +657,8 @@ class ServerMultiRegionRuntime:
                 except Exception:
                     # The DB may have committed before the connection/result failed.
                     # The receipt is in the same transaction as both Region states:
-                    # COMPLETED proves commit; EXECUTING proves that transaction did
-                    # not commit and can be terminalized without replaying a move.
+                    # COMPLETED proves commit; QUEUED proves rollback. Any other
+                    # visible state is unresolved and must keep both Regions closed.
                     try:
                         latest = self._receipt_repository.get(
                             self.world_id, receipt.source_id, command.command_id,

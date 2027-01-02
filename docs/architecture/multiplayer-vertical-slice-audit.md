@@ -69,3 +69,10 @@ Target: Railway project `Knowcraft-Gate-A-Test`, environment `test`, PostgreSQL 
 3. Verify two simultaneous clients see each other only while their Regions are in the active replication window, and that PostgreSQL remains authoritative after reconnect.
 4. Implement streamed static object/building projections before introducing player-placeable buildings or world edits.
 5. Keep production unchanged until the browser acceptance checks pass.
+
+## Region failure diagnostics and secret handling
+
+- Region scheduler, ownership-renewal, ownership-release, and startup-cleanup failures now emit a server log with the Region ID, failure phase, exception class, SQLSTATE when available, and traceback frames.
+- SQLAlchemy wrapper messages, SQL statements, bound parameters, exception representations, and Owner/Coordinator proofs are deliberately excluded from logs and the public Region diagnostics projection. This avoids leaking fencing credentials while retaining the failing code path and database error class.
+- The Region diagnostics `error` field contains only exception class and SQLSTATE metadata. The browser still receives a generic actor-bootstrap failure; detailed server diagnostics remain in Railway logs.
+- This is diagnostic instrumentation only. No test suite, CI, or browser acceptance run was performed.

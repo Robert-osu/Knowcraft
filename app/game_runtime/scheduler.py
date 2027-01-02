@@ -51,6 +51,8 @@ from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 from .system_registry import SystemRegistry
 from .resources import ResourceRegistry, CommandResourceTransaction
 
+logger = logging.getLogger(__name__)
+
 def _safe_scheduler_failure_code(exc: BaseException) -> str:
     """Map known Scheduler failures to stable codes; never emit exception text."""
     if type(exc) is RuntimeError:

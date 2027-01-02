@@ -714,7 +714,18 @@ def upgrade() -> None:
                OR jsonb_typeof(v_element->'position') IS DISTINCT FROM 'object'
                OR jsonb_typeof(v_element->'position'->'x') IS DISTINCT FROM 'number'
                OR jsonb_typeof(v_element->'position'->'y') IS DISTINCT FROM 'number'
-               OR (v_element->'position'->>'x') !~ '^-?[0-9]+        IF v_occupied THEN
+               OR (v_element->'position'->>'x') !~ '^-?(0|[1-9][0-9]*)$'
+               OR (v_element->'position'->>'y') !~ '^-?(0|[1-9][0-9]*)$' THEN
+                RAISE EXCEPTION 'destination player actor projection is malformed'
+                    USING ERRCODE = '23514';
+            END IF;
+            IF (v_element->'position'->>'x')::numeric = v_target_x
+               AND (v_element->'position'->>'y')::numeric = v_target_y THEN
+                v_occupied := true;
+                EXIT;
+            END IF;
+        END LOOP;
+        IF v_occupied THEN
             RAISE EXCEPTION 'destination tile is occupied by another player actor'
                 USING ERRCODE = '23514';
         END IF;

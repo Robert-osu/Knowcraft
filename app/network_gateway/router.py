@@ -1,8 +1,9 @@
 """Authenticated WebSocket ingress for the multiplayer Gateway foundation.
 
-This stage establishes the Oathkeeper-to-Gateway identity boundary and bounded
-connection lifecycle and initial player actor materialization. Gameplay command routing
-remains disabled until command authorization and live replication are implemented.
+This stage establishes the Oathkeeper-to-Gateway identity boundary, bounded
+connection lifecycle, initial player actor materialization, immutable World bootstrap,
+and allowlisted mutable Region snapshots with ordered Domain Event replay. Gameplay
+command routing remains disabled until command authorization and domain handlers exist.
 """
 from __future__ import annotations
 

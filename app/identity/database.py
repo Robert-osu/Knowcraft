@@ -95,8 +95,8 @@ def get_identity_engine() -> Engine:
         finally:
             cursor.close()
         if not row or not row[0] or row[1] or row[2] or row[3] or not row[4] or not row[5] \
-                or not row[6] or not row[7] or not row[8] or not row[9] or not row[10] \
-                or row[11] or row[12] or row[13] or row[14]:
+                or row[6] or not row[7] or not row[8] or not row[9] or not row[10] or not row[11] \
+                or row[12] or row[13] or row[14]:
             raise RuntimeError(
                 f"{IDENTITY_DATABASE_URL_ENV} must use a non-superuser login belonging only "
                 f"to {IDENTITY_ROLE!r}, with identity schema DML and no gameplay-table access "

@@ -157,3 +157,89 @@ def test_starting_base_clearance_removes_rocks_and_crystal_anchors_across_region
             not (min_x <= item["world_x"] <= max_x and min_y <= item["world_y"] <= max_y)
             for item in elements
         )
+
+
+def test_validator_keeps_read_compatibility_with_published_terrain_v1():
+    import hashlib
+    from app.world_creation.contracts import RegionCoordinate
+    from app.world_creation.terrain import GENERATOR_ID
+    from app.world_creation.validator import _terrain_payload_error
+
+    world_seed = 42
+    terrain_seed = int.from_bytes(
+        hashlib.sha256(f"{GENERATOR_ID}@1:{world_seed}".encode("ascii")).digest()[:4],
+        "big",
+        signed=False,
+    )
+    payload = {
+        "generator_id": GENERATOR_ID,
+        "generator_version": "1",
+        "region_width_tiles": 16,
+        "region_height_tiles": 16,
+        "terrain_seed": terrain_seed,
+        "tiles": [
+            {
+                "world_x": x,
+                "world_y": y,
+                "ground_variant": 0,
+                "tile_id": "stone-cliff" if (x, y) == (2, 5) else "earth",
+                "crystal_anchor": False,
+            }
+            for y in range(16)
+            for x in range(16)
+        ],
+    }
+
+    assert _terrain_payload_error(
+        payload,
+        coordinate=RegionCoordinate(0, 0),
+        width=16,
+        height=16,
+        world_seed=world_seed,
+        generator_id=GENERATOR_ID,
+        generator_version="1",
+    ) is None
+
+
+def test_validator_rejects_rocks_inside_terrain_v2_base_clearance():
+    import hashlib
+    from app.world_creation.contracts import RegionCoordinate
+    from app.world_creation.terrain import GENERATOR_ID, GENERATOR_VERSION
+    from app.world_creation.validator import _terrain_payload_error
+
+    world_seed = 42
+    terrain_seed = int.from_bytes(
+        hashlib.sha256(
+            f"{GENERATOR_ID}@{GENERATOR_VERSION}:{world_seed}".encode("ascii")
+        ).digest()[:4],
+        "big",
+        signed=False,
+    )
+    payload = {
+        "generator_id": GENERATOR_ID,
+        "generator_version": GENERATOR_VERSION,
+        "region_width_tiles": 16,
+        "region_height_tiles": 16,
+        "terrain_seed": terrain_seed,
+        "tiles": [
+            {
+                "world_x": x,
+                "world_y": y,
+                "ground_variant": 0,
+                "tile_id": "stone-cliff" if (x, y) == (2, 5) else "earth",
+                "crystal_anchor": False,
+            }
+            for y in range(16)
+            for x in range(16)
+        ],
+    }
+
+    assert _terrain_payload_error(
+        payload,
+        coordinate=RegionCoordinate(0, 0),
+        width=16,
+        height=16,
+        world_seed=world_seed,
+        generator_id=GENERATOR_ID,
+        generator_version=GENERATOR_VERSION,
+    ) == "starting-base clearance must contain only earth without crystal anchors"

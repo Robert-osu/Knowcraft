@@ -2,8 +2,8 @@
  * ROLE: compose browser presentation, input, local projections, and render loop over a server World.
  * FLOW: authenticated Gateway snapshot -> WorldBootstrap presentation -> frame loop; actor identity is server supplied.
  * LEVELS: L1 = client presentation boundary; L2 = game entry/bootstrap; L3 = this browser entry point.
- * STATUS: PARTIAL — player WASD submits direction-only commands; Region validates and commits one-cell movement, and the client interpolates committed events.
- * NEXT: add Region transfer, broader gameplay commands, and server-authoritative autonomous tasks.
+ * STATUS: PARTIAL — player WASD submits direction-only commands; same-server Region transfer commits atomically; client terrain and player projections follow the active Region window.
+ * NEXT: add cross-server Region-owner routing, streamed static-object projections, broader gameplay commands, and server-authoritative autonomous tasks.
  * LIMITS: WORLD_SESSION_ID is a transient client session identifier. It is not world_id; localStorage
  * here stores presentation preferences, not authoritative world state. Never treat this module as
  * the authority for world identity, initial domain state, resource generation, or gameplay outcomes.

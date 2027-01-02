@@ -59,17 +59,17 @@ class _PublishedTerrainModule:
         context.publish("world.terrain", self._terrain)
 
 
-class _PublishedResourceLayersModule:
-    module_id = "world_creation.resource_layers"
+class _PublishedRegionLayersModule:
+    module_id = "world_creation.region_layers"
     version = "region-element-layer-v1"
     requires: tuple[str, ...] = ()
-    provides = ("world.resource_layers",)
+    provides = ("world.generated_layers",)
 
     def __init__(self, layers: tuple[Mapping[str, Any], ...]) -> None:
         self._layers = layers
 
     def register(self, context: Any) -> None:
-        context.publish("world.resource_layers", self._layers)
+        context.publish("world.generated_layers", self._layers)
 
 
 def _request_for_snapshot(snapshot: PublishedWorldSnapshot, region_id: str) -> GenerationRequest:
@@ -239,12 +239,12 @@ def build_published_terrain_modules(
             raise ValueError(f"published World has no terrain for Region {region_id}") from exc
         return _PublishedTerrainModule(terrain)
 
-    def layer_factory(region_id: str) -> _PublishedResourceLayersModule:
+    def layer_factory(region_id: str) -> _PublishedRegionLayersModule:
         try:
             layers = layers_by_region[region_id]
         except KeyError as exc:
             raise ValueError(f"published World has no layer set for Region {region_id}") from exc
-        return _PublishedResourceLayersModule(layers)
+        return _PublishedRegionLayersModule(layers)
 
     return (
         RegionModuleDefinition(
@@ -255,10 +255,10 @@ def build_published_terrain_modules(
             factory=factory,
         ),
         RegionModuleDefinition(
-            module_id="world_creation.resource_layers",
+            module_id="world_creation.region_layers",
             version="region-element-layer-v1",
             requires=(),
-            provides=("world.resource_layers",),
+            provides=("world.generated_layers",),
             factory=layer_factory,
         ),
     )

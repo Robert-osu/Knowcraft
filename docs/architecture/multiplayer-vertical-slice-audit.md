@@ -116,3 +116,6 @@ The client Runtime is now instantiated by `new-world.js` for the authenticated w
 - Initialization failure rolls back successfully initialized lifecycle stages in reverse order. Explicit Runtime destruction suspends and destroys the driver and then destroys registered lifecycle stages in reverse order.
 
 **Migration status:** this is the first active lifecycle integration, not a complete client architecture migration. Rendering, input, camera, HUD, bot presentation, and most subsystem construction remain composed by `new-world.js` and legacy `KnowcraftTileWorld` modules. The Gateway client remains separately owned by the authenticated entry path. Automatic page/session teardown and full subsystem registration/disposal are not yet wired. No tests, CI, browser checks, or runtime measurements were run.
+
+
+The modal-resume path also resets the injected driver's frame clock and wakes it through `ClientWorldRuntime`; `new-world.js` no longer starts or stops the `WorldLoop` directly after Runtime construction.

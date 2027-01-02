@@ -327,9 +327,9 @@ class ActorRegionTransferRecord(GameplayBase):
             name="ck_gameplay_transfer_commit_fields_consistent",
         ),
         CheckConstraint(
-            "(status = 'committed' AND jsonb_typeof(committed_position) = 'object' "
-            "AND jsonb_typeof(committed_position->'x') = 'number' "
-            "AND jsonb_typeof(committed_position->'y') = 'number') OR "
+            "(status = 'committed' AND jsonb_typeof(committed_position) IS NOT DISTINCT FROM 'object' "
+            "AND jsonb_typeof(committed_position->'x') IS NOT DISTINCT FROM 'number' "
+            "AND jsonb_typeof(committed_position->'y') IS NOT DISTINCT FROM 'number') OR "
             "(status <> 'committed' AND committed_position IS NULL)",
             name="ck_gameplay_transfer_committed_position_consistent",
         ),

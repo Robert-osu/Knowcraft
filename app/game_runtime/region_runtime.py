@@ -380,6 +380,72 @@ class ServerMultiRegionRuntime:
         )
         return None if actor is None else dict(actor)
 
+    def get_region_runtime_snapshot(self, region_id: str) -> dict[str, Any]:
+        """Read an allowlisted player-actor projection and its committed version."""
+        if self._postgres_committer is None:
+            raise RuntimeError("runtime snapshots require PostgreSQL-authoritative Region hosting")
+        if self._control_plane.placement(region_id) is None:
+            raise KeyError(f"unknown Region: {region_id}")
+        current = self._postgres_committer.load_region_state(self.world_id, region_id)
+        actors = current.state.get("game.actors", [])
+        if actors is None:
+            actors = []
+        if not isinstance(actors, list):
+            raise RuntimeError("persisted game.actors resource is malformed")
+        projected_actors: list[dict[str, Any]] = []
+        for actor in actors:
+            if not isinstance(actor, dict):
+                raise RuntimeError("persisted game.actors contains a malformed actor")
+            position = actor.get("position")
+            if (
+                not isinstance(actor.get("actor_id"), str)
+                or not isinstance(actor.get("player_id"), str)
+                or not isinstance(actor.get("region_id"), str)
+                or not isinstance(position, dict)
+                or isinstance(position.get("x"), bool)
+                or not isinstance(position.get("x"), int)
+                or isinstance(position.get("y"), bool)
+                or not isinstance(position.get("y"), int)
+            ):
+                raise RuntimeError("persisted player actor projection is malformed")
+            item = {
+                "actor_id": actor["actor_id"],
+                "player_id": actor["player_id"],
+                "kind": actor.get("kind", "player"),
+                "region_id": actor["region_id"],
+                "position": {"x": position["x"], "y": position["y"]},
+            }
+            spawn = actor.get("spawn")
+            if isinstance(spawn, dict):
+                item["spawn"] = {
+                    key: spawn[key] for key in ("building_id", "group_id", "spawn_index")
+                    if key in spawn
+                }
+            projected_actors.append(item)
+        return {
+            "region_id": region_id,
+            "state_version": current.state_version,
+            # The snapshot already contains every event at this version.
+            "event_index": 2147483647,
+            "actors": projected_actors,
+        }
+
+    def get_region_events_after(
+        self, region_id: str, *, after_state_version: int,
+        after_event_index: int, limit: int = 128,
+    ) -> tuple[dict[str, Any], ...]:
+        """Read committed Domain Events after a Region snapshot cursor."""
+        if self._postgres_committer is None:
+            raise RuntimeError("event replication requires PostgreSQL-authoritative Region hosting")
+        if self._control_plane.placement(region_id) is None:
+            raise KeyError(f"unknown Region: {region_id}")
+        return self._postgres_committer.list_region_events_after(
+            self.world_id, region_id,
+            after_state_version=after_state_version,
+            after_event_index=after_event_index,
+            limit=limit,
+        )
+
     def get_command_status(
         self, region_id: str, *, source_id: str, command_id: str,
     ) -> CommandStatusSnapshot | None:

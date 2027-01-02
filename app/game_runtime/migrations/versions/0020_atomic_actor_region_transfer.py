@@ -458,6 +458,17 @@ def upgrade() -> None:
             RAISE EXCEPTION 'Region state_version conflict during actor transfer'
                 USING ERRCODE = '40001';
         END IF;
+        IF EXISTS (
+            SELECT 1 FROM public.gameplay_ownership_fences
+             WHERE world_id = p_world_id
+               AND ownership_unit_id IN (p_source_region_id, p_destination_region_id)
+               AND lease_expires_at IS NOT NULL
+               AND lease_expires_at <= clock_timestamp()
+        ) THEN
+            RAISE EXCEPTION 'one of the Region transfer leases expired before state commit'
+                USING ERRCODE = '28000';
+        END IF;
+        v_now := clock_timestamp();
         IF jsonb_typeof(v_source_state.state->'game.actors') IS DISTINCT FROM 'array'
            OR jsonb_typeof(v_destination_state.state->'game.actors') IS DISTINCT FROM 'array' THEN
             RAISE EXCEPTION 'both Regions must have an installed game.actors resource'

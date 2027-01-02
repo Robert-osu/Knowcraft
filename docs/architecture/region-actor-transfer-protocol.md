@@ -176,3 +176,25 @@ Do not enable cross-Region movement until all are complete:
 
 Until then, Region-boundary movement must be rejected server-side. The browser must
 never predict or locally apply a Region transfer.
+
+ 
+## Directory consistency — source implementation
+
+Migration `0019_actor_directory_sync` adds an AFTER trigger to
+`gameplay_region_states`. For every committed Region state write containing
+`game.actors`, the trigger validates player/actor UUIDs and the actor's
+`region_id`, then synchronizes `gameplay_player_actor_directory` in the same
+PostgreSQL transaction. Removed actors and removed resources clear the Region's
+directory entries. A duplicate player/actor identity is rejected. An existing
+directory identity cannot change Region through an ordinary Region commit; that
+transition is reserved for the dual-fence transfer procedure.
+
+The trigger is SECURITY DEFINER, has a fixed search_path, is owned by the
+authoritative table owner, and is not executable directly by runtime/fencer
+roles. The runtime/fencer roles retain SELECT-only access to the directory and
+journal.
+
+This closes the ordinary-spawn/movement directory-maintenance gap. It does not
+implement the transfer transaction: directory synchronization alone cannot
+atomically move an actor between two Regions, verify both fences, or coordinate
+the two Schedulers. Migration 0019 is source-only and has not been applied.

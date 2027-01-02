@@ -689,8 +689,18 @@ class ServerMultiRegionRuntime:
                             )
                         if latest is not None and latest.status is CommandStatus.COMPLETED:
                             committed = True
+                        elif latest is not None and latest.status in (
+                            CommandStatus.FAILED, CommandStatus.REJECTED,
+                        ):
+                            committed = False
                         else:
-                            raise
+                            # An unresolved receipt cannot prove that both durable
+                            # Regions stayed on the pre-transfer state. Keep both
+                            # Schedulers closed until authoritative recovery.
+                            committed = True
+                            raise RuntimeError(
+                                "actor transfer outcome remains unresolved; Regions are fenced locally"
+                            )
 
                 source_committed = self._postgres_committer.load_region_state(
                     self.world_id, source_region_id,

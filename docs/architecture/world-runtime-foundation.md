@@ -198,3 +198,6 @@ This first snapshot is intentionally immutable World Creation data (manifest, te
 The Gateway reads each committed Region state row through the SELECT-only gameplay role and projects only `game.actors`. State and `state_version` come from the same row. The authoritative PostgreSQL commit function inserts Domain Events in that same transaction and stamps them with the Region's next state version and event_index. A bounded read-only query resumes after the snapshot cursor; browser replication does not use Outbox claim/ack or write paths.
 
 The browser stores a runtime projection per Region, applies `player.actor.spawned`, and dispatches accepted events as `knowcraft:world-event`. This is a transport/state-projection foundation, not full entity rendering or a general reducer. Bots, resources, building state, movement, actor transfer, cross-server Region routing, and gameplay command ingress remain open. No tests, migrations, CI, deployment, or runtime execution were performed.
+
+
+Event replay polling batches all active Region cursors into one bounded database read per connection poll. Region-local event order is preserved independently; the protocol does not introduce a cross-Region total order.

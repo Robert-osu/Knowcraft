@@ -4,7 +4,7 @@ ROLE: derive preferred and fallback player slots from the published Headquarters
 FLOW: verify the published snapshot -> validate HQ/object/resource collision and terrain
       -> filter occupied coordinates -> return the next deterministic safe tile.
 LEVELS: L1 World Creation bootstrap; L2 player placement; L3 pure resolver.
-STATUS: PARTIAL — derives all safe passable Headquarters footprint cells; authoritative
+STATUS: PARTIAL — uses only explicitly authored Headquarters spawn points; authoritative
         actor insertion serializes occupancy in the Region Scheduler transaction.
 NEXT: add player relocation and a configurable capacity policy when building placement
       and expansion become authoritative gameplay operations.
@@ -171,19 +171,6 @@ def _resolve_headquarters_spawn_point(
     if preferred_coordinate not in {(x, y) for _, x, y in candidates}:
         raise HeadquartersSpawnError("preferred initial spawn is not a Headquarters spawn point")
 
-    # Authored spawn points are preferred, not a hard player-count cap.
-    # Add each remaining passable Headquarters footprint cell deterministically.
-    candidate_coordinates = {(x, y) for _, x, y in candidates}
-    fallback_index = len(local_points)
-    for local_y, row in enumerate(collision):
-        for local_x, is_blocked in enumerate(row):
-            coordinate = (origin_x + local_x, origin_y + local_y)
-            if is_blocked or coordinate in candidate_coordinates:
-                continue
-            candidates.append((fallback_index, coordinate[0], coordinate[1]))
-            fallback_index += 1
-            candidate_coordinates.add(coordinate)
-
     occupied_coordinates = _coordinates(occupied)
     region_by_coordinate = {
         (placement.coordinate.x, placement.coordinate.y): placement.region_id
@@ -242,7 +229,7 @@ def _resolve_headquarters_spawn_point(
 
     safe: list[tuple[int, int, int, str, int, int]] = []
     for index, x, y in candidates:
-        region_coordinate = (x // width, y // height)
+        region_coordinate = (x // width, y // layout.region_height_tiles)
         region_id = region_by_coordinate.get(region_coordinate)
         if region_id is None:
             continue
@@ -276,7 +263,6 @@ def _resolve_headquarters_spawn_point(
 
     safe.sort(key=lambda item: (
         0 if (item[1], item[2]) == preferred_coordinate else 1,
-        0 if item[0] < len(local_points) else 1,
         item[2], item[1], item[0],
     ))
     if not safe:

@@ -145,3 +145,9 @@ WorldBootstrap now destroys its TileMap, TileRenderer, building system and its c
 This closes the WorldBootstrap-owned resource gap. The Gateway connection and remaining `new-world.js` composition services retain their existing independent ownership. Static inspection only; no tests, CI, browser checks, or runtime measurements were run.
 
 WorldBootstrap cancellation is connected to Runtime destruction: Runtime calls the active lifecycle's optional `cancel()` before waiting for its initialization promise. Bootstrap aborts its `AbortController`, and the Gateway snapshot wait plus pending player-sprite wait observe that signal. Texture and building image loaders also cancel their in-flight requests. Thus page/session teardown does not wait indefinitely for a snapshot or asset that has not arrived. The lifecycle's normal `destroy()` then runs after initialization settles; all cleanup methods are idempotent.
+
+## Scheduler tick and ownership-renewal serialization (2027-01-02)
+
+The test deployment exposed a scheduler failure during Region ownership renewal: renew_postgres_authority() holds the scheduler execution lock while renewing the Control Plane grant and installing the PostgreSQL fence, but the host loop previously called step() in fail-fast mode. A tick arriving during that intentional critical section raised 'simulation tick is already running' and incorrectly failed the Region.
+
+ServerSimulationScheduler.run() now waits for the shared execution lock before starting its next tick. The tick timestamp is captured only after lock acquisition, so authority-renewal latency is not misreported as simulation time. Direct/manual step() calls retain their fail-fast default to preserve re-entry detection. This is a source-level correction; tests and browser verification remain unrun.

@@ -36,7 +36,7 @@ class PlayerSpawnSlot:
 
 class PlayerActorModule:
     module_id = "gameplay.player_actors"
-    version = "1"
+    version = "2"
     requires: tuple[str, ...] = ()
     provides: tuple[str, ...] = ()
 

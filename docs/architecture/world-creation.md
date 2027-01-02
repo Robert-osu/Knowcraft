@@ -305,3 +305,20 @@ The initial game profile selects the crystal-anchor resource module and the star
 
 This is the first executable multi-layer vertical slice including a concrete versioned Headquarters/Terminal object catalogue adapter. Mutable authoritative entity replication remains incomplete; initial player identity/spawn and immutable published-World client transport are implemented.
 No tests, CI, database, migration, deployment, or Runtime execution was run.
+
+
+### Starting-base rock/resource clearance (source implemented; new World publication required)
+
+The initial Headquarters/Terminal group now shares one geometry contract in
+`app/world_creation/starting_base_layout.py`. Its combined logical footprint is
+surrounded by a five-tile rectangular clearance zone (inclusive world coordinates
+x=2..20, y=5..20 for the current base placement). The terrain generator emits
+`earth` and suppresses crystal anchors throughout that zone. Because the rule is
+based on world coordinates, it applies consistently in all four Regions crossed
+by the zone; no neighboring Region reads or client-side terrain mutation are used.
+The crystal resource layer naturally inherits the cleared area from the terrain
+artifact. The terrain generator is versioned from 1 to 2; the initial profile,
+World definition, and generation pipeline advance to version 4. Existing published
+World versions remain immutable and continue to show their previous terrain until
+a new version is generated and published. No publication, database write, test,
+CI, or browser verification is performed by this source change.

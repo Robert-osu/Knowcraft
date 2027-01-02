@@ -2,7 +2,7 @@
 
 Status: **Stage 2 — minimum interaction contract**  
 Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
-This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits. An Oathkeeper-authenticated WebSocket handshake, RS256 identity verifier, browser WebSocket client, and initial player actor bootstrap now exist. Gameplay command transport into trusted CommandEnvelope admission, authoritative World snapshots/live replication, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
+This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits. An Oathkeeper-authenticated WebSocket handshake, RS256 identity verifier, browser WebSocket client, and initial player actor bootstrap now exist. The authenticated Gateway now streams an integrity-checked immutable published World snapshot to the browser, which builds its initial terrain/object/resource presentation from it. Mutable Region-state replication and gameplay command transport into trusted CommandEnvelope admission, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
 
 ## 1. Design goals
 
@@ -320,3 +320,16 @@ After commit, Gateway sends `player.actor.ready` with the committed actor projec
 
 This first slice is limited to one published Headquarters Region and its two spawn
 slots. The browser now opens the authenticated WebSocket and applies the committed actor tile position to its local player projection. It does not yet implement actor movement, Region transfer, world-wide actor lookup, authoritative World/Region snapshots, continuous replication, or general gameplay commands.
+
+
+## Initial published World snapshot
+
+The authenticated server-to-client bootstrap uses three message types:
+
+- world.snapshot.begin: immutable World metadata (World/version/layout/manifest digest, Region dimensions/count).
+- world.region.snapshot: one Region's verified terrain artifact and its versioned object/resource layer payloads.
+- world.snapshot.end: terminates the transfer and repeats World ID and expected Region count.
+
+The Gateway emits the snapshot only after session authentication and committed player actor readiness. It obtains data from the already-loaded PublishedWorldSnapshot; it does not regenerate terrain, read client-supplied coordinates, or mutate gameplay state. Before projection, the server checks exact World/Region coverage, manifest digest sets, terrain artifact digests, and each layer against its pinned generation request.
+
+The browser rejects incomplete/duplicate Region transfers and does not start WorldBootstrap until the complete publication has arrived. WorldBootstrap builds terrain, resource anchors, and building group placements from the received artifacts. These messages contain immutable World Creation data only: mutable game.actors, depleted resources, bots, and other live Region resources are not included. A separate versioned runtime snapshot and domain-event replication contract remains required before gameplay commands are enabled.

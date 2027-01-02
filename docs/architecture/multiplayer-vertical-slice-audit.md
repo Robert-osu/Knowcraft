@@ -164,3 +164,5 @@ World versions are append-only and are not rewritten. The active test deployment
 must be pointed at a newly generated/published version before the cleared area is
 visible in the game. No tests, CI, publication, database write, or browser check
 was run for this source change.
+
+The published-world validator remains backward-compatible with terrain generator v1 artifacts; the clearance semantic check is applied only to v2. Existing published worlds therefore remain readable while the new version is prepared.

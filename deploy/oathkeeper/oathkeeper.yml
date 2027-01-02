@@ -1,0 +1,47 @@
+# Ory Oathkeeper configuration for Knowcraft.
+# Replace the trusted origin and upstream addresses for the deployment.
+log:
+  level: info
+  format: json
+
+serve:
+  proxy:
+    host: 0.0.0.0
+    port: 4455
+  api:
+    host: 127.0.0.1
+    port: 4456
+
+access_rules:
+  repositories:
+    - file:///etc/oathkeeper/access-rules.yml
+
+authenticators:
+  cookie_session:
+    enabled: true
+    config:
+      check_session_url: http://127.0.0.1:8000/api/identity/session/check
+      preserve_path: true
+      subject_from: subject
+      extra_from: extra
+      only:
+        - knowcraft_session
+      csrf:
+        enabled: true
+        trusted_origins:
+          - https://REPLACE-WITH-KNOWCRAFT-PUBLIC-ORIGIN
+
+authorizers:
+  allow:
+    enabled: true
+
+mutators:
+  id_token:
+    enabled: true
+    config:
+      issuer_url: http://localhost:4455/
+      jwks_url: file:///etc/oathkeeper/secrets/jwks.json
+      ttl: 30s
+      cache:
+        enabled: false
+      claims: '{"aud":["knowcraft-network-gateway"],"player_id":"{{ print .Extra.player_id }}","session_id":"{{ print .Extra.session_id }}"}'

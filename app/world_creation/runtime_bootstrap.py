@@ -309,8 +309,8 @@ def build_published_terrain_modules(
                     )
         walkable_cells_by_region[region_id] = frozenset(walkable - blocked)
 
-    # Build a deterministic pool from all currently safe HQ footprint cells. The
-    # resolver filters collision, resources, terrain, and already reserved positions.
+    # Build a deterministic pool from explicitly authored HQ spawn points only.
+    # The resolver filters collision, resources, terrain, and reserved positions.
     spawn_slots: list[PlayerSpawnSlot] = []
     if any(
         layer.layer_id == "knowcraft.objects.starting-base"
@@ -318,7 +318,7 @@ def build_published_terrain_modules(
         for layer in snapshot.layer_artifacts
     ):
         occupied: set[tuple[int, int]] = set()
-        for _ in range(64):
+        for _ in range(2):
             try:
                 point = resolve_headquarters_spawn_point_from_verified_snapshot(
                     snapshot, occupied=occupied,

@@ -31,6 +31,7 @@ from .contracts import (
     WorldManifest,
     canonical_json,
 )
+from .validator import validate_world
 from .terrain_world import PreparedTerrainWorld
 
 
@@ -413,6 +414,13 @@ class PostgresWorldRepository:
             raise WorldPublicationError("published World snapshot is malformed") from exc
 
         expected_ids = {item.region_id for item in layout.regions}
+        verified_report = validate_world(
+            definition,
+            layout,
+            artifacts,
+            default_profile=default_profile,
+            region_profiles=region_profiles,
+        )
         if (
             definition.world_id != world_id.strip()
             or definition.version != version["definition_version"]
@@ -422,9 +430,11 @@ class PostgresWorldRepository:
             or version["published_manifest_digest"] != manifest.digest
             or version["manifest_digest"] != manifest.digest
             or version["validation_digest"] != report_data.get("report_digest")
-            or not report_data.get("status") == "valid"
+            or report_data.get("status") != "valid"
+            or not verified_report.is_valid
+            or verified_report.report_digest != report_data.get("report_digest")
         ):
-            raise WorldPublicationError("published World manifest or artifact verification failed")
+            raise WorldPublicationError("published World manifest, validation report, or artifact verification failed")
 
         digest_map = dict(manifest.region_artifact_digests)
         if any(digest_map.get(item.region_id) != item.content_digest for item in artifacts):

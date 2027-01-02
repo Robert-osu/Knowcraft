@@ -119,3 +119,6 @@ After immutable World publication, the Gateway sends a versioned runtime snapsho
 The authoritative commit procedure writes Region state, receipt, Domain Events, and Outbox rows in one transaction. It assigns each event `aggregate_id = ownership_unit_id`, `aggregate_version = next_state_version`, and an ordered `event_index`. The Gateway reads the Domain Event table through SELECT-only access, not Outbox claim/ack state. Events committed after the snapshot version are replayed in order; multi-event commits are paged by event_index without skipping the remainder.
 
 The browser applies `player.actor.spawned` to its in-memory Region actor projection and dispatches accepted events as `knowcraft:world-event`. Other event types advance the cursor and are exposed to listeners but do not yet mutate a client projection. Bots, resources, building state, movement, and other gameplay state remain excluded. Source-only; not runtime-verified.
+
+
+Event polling batches the per-Region cursors into one bounded SELECT per poll rather than issuing one query per Region. Each Region retains its own ordered cursor; there is intentionally no synthetic global World sequence.

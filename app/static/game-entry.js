@@ -97,7 +97,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=authoritative-player-movement-1",
+    "/static/new-world.js?v=active-region-streaming-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

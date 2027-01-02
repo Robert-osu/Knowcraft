@@ -13,6 +13,7 @@ fences, start Runtime, create entities, or provide client transport.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from types import MappingProxyType
 from typing import Any, Mapping, TYPE_CHECKING
 
@@ -250,6 +251,64 @@ def build_published_terrain_modules(
         PlayerSpawnSlot, player_actor_module_definition,
     )
 
+    # Derive the server's immutable movement mask from the exact published
+    # terrain and generated layers. Unknown object collision metadata fails
+    # closed by blocking its full footprint.
+    walkable_cells_by_region: dict[str, frozenset[tuple[int, int]]] = {}
+    for region_id, terrain in terrain_by_region.items():
+        walkable = {
+            (tile["world_x"], tile["world_y"])
+            for tile in terrain.tiles
+            if tile.get("tile_id") == "earth"
+            and isinstance(tile.get("world_x"), int)
+            and not isinstance(tile.get("world_x"), bool)
+            and isinstance(tile.get("world_y"), int)
+            and not isinstance(tile.get("world_y"), bool)
+        }
+        blocked: set[tuple[int, int]] = set()
+        for layer in layers_by_region[region_id]:
+            if layer["layer_kind"] not in ("resource", "object"):
+                continue
+            payload = json.loads(layer["payload_json"])
+            elements = payload.get("elements")
+            if not isinstance(elements, list):
+                raise ValueError(f"published layer has no element list: {region_id}")
+            for element in elements:
+                if not isinstance(element, dict):
+                    raise ValueError(f"published layer contains malformed element: {region_id}")
+                x, y = element.get("world_x"), element.get("world_y")
+                width, height = element.get("footprint_width"), element.get("footprint_height")
+                if any(
+                    isinstance(value, bool) or not isinstance(value, int)
+                    for value in (x, y, width, height)
+                ) or width < 1 or height < 1:
+                    raise ValueError(f"published element has malformed footprint: {region_id}")
+                properties = element.get("properties")
+                collision = properties.get("collision_grid") if isinstance(properties, dict) else None
+                if layer["layer_kind"] == "object" and collision is not None:
+                    if (
+                        not isinstance(collision, list) or len(collision) != height
+                        or any(
+                            not isinstance(row, list) or len(row) != width
+                            or any(type(cell) is not bool for cell in row)
+                            for row in collision
+                        )
+                    ):
+                        raise ValueError(f"published object collision grid is malformed: {region_id}")
+                    blocked.update(
+                        (x + local_x, y + local_y)
+                        for local_y, row in enumerate(collision)
+                        for local_x, is_blocked in enumerate(row)
+                        if is_blocked
+                    )
+                else:
+                    blocked.update(
+                        (cell_x, cell_y)
+                        for cell_y in range(y, y + height)
+                        for cell_x in range(x, x + width)
+                    )
+        walkable_cells_by_region[region_id] = frozenset(walkable - blocked)
+
     spawn_slots: list[PlayerSpawnSlot] = []
     if any(
         layer.layer_id == "knowcraft.objects.starting-base"
@@ -296,7 +355,9 @@ def build_published_terrain_modules(
         ),
     ]
     if spawn_slots:
-        definitions.append(player_actor_module_definition(tuple(spawn_slots)))
+        definitions.append(player_actor_module_definition(
+            tuple(spawn_slots), walkable_cells_by_region,
+        ))
     return tuple(definitions)
 
 

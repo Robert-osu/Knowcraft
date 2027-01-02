@@ -6,8 +6,8 @@ register each 16x16 tile Region as its singleton runtime Chunk before host start
 LEVELS: L1 = persistent World bootstrap; L2 = World Creation/Region Runtime boundary;
 L3 = build_published_terrain_modules and register_published_regions.
 STATUS: PARTIAL — terrain capability and placement adapters are implemented in source.
-NEXT: wire the adapter into application lifespan and add versioned object/resource
-layers plus authoritative player/Headquarters state before claiming a playable World.
+NEXT: add versioned object/resource layers plus authoritative player/Headquarters
+state before claiming a playable World; database provisioning gates opt-in startup.
 LIMITS: does not generate, publish, mutate gameplay state, acquire ownership, install
 fences, start Runtime, create entities, or provide client transport.
 """

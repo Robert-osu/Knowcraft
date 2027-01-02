@@ -150,8 +150,7 @@ See [the distributed-world architecture](distributed-world-runtime-design.md), [
 verified terrain capability registration and Region-to-singleton-Chunk placement.
 The capability is immutable World Creation input, not gameplay mutable state;
 normal gameplay writes remain behind the existing fenced commit path. The adapter
-does not create a Headquarters or player entity. Object/resource generation, player spawn, client snapshot transport, migration
-application, and runtime verification remain open. Application wiring is opt-in
+does not itself create a Headquarters or player entity. The published object/resource layers, separate player actor module, and authenticated immutable client snapshot adapter now provide those initial bootstrap slices. Migration application and runtime verification remain open. Application wiring is opt-in
 and has not been exercised against PostgreSQL or etcd.
 
 

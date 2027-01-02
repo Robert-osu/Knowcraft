@@ -13,10 +13,10 @@ retrieval, and configuration-time gameplay module registration are wired. The ho
 own an injected Outbox relay worker. A first Headquarters assignment-report consumer
 and publisher factory now exist, backed by a restricted append-only report projection
 and transactional Inbox deduplication.
-NEXT: migrate the first real gameplay responsibility through RegionModuleHost; inject
-the assignment-report publisher from application lifespan, emit assignment terminal
-events from the authoritative bot workflow, provision migration 0014 and the consumer
-login, and expose consumer/relay health.
+NEXT: add actor movement/Region transfer and live replication; inject the assignment-
+report publisher from application lifespan, emit assignment terminal events from the
+authoritative bot workflow, provision migration 0014 and the consumer login, and expose
+consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
 consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure
 and release its grant only after exact DB-fence revocation.

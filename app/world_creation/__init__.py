@@ -3,7 +3,7 @@ ROLE: define, generate, and validate independent Region artifacts before publica
 FLOW: definition/layout/profile -> registered deterministic module DAG -> validation.
 LEVELS: L1 World; L2 modular generation; L3 contracts, registry, executor, seed, terrain, layers, validator.
 STATUS: PARTIAL — executable registry/DAG, terrain/resource/starting-base object modules, layer validation, immutable PostgreSQL persistence, read-only Runtime handoff, and a verified Headquarters spawn-candidate resolver are implemented.
-NEXT: authoritative player identity/spawn lifecycle and gameplay entity initialization.
+NEXT: actor movement/Region transfer and live client replication; keep account/player identity outside immutable World Creation.
 LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (

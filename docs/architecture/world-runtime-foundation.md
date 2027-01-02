@@ -171,3 +171,15 @@ The published World bootstrap now installs `gameplay.player_actors` in each Regi
 `ServerMultiRegionRuntime.ensure_player_actor(region_id, player_id=...)` is a trusted host API. It accepts only the canonical authenticated Identity `player_id`; it derives a stable server-side actor UUID, command ID, and source ID, checks the durable Region actor resource for an existing mapping, then submits the internal command under the current Region ownership epoch. It does not accept client coordinates, `actor_id`, or `source_id`.
 
 This is the initial single-Region actor lifecycle, not yet complete world-wide player indexing or movement. The starting Headquarters currently has two reserved spawn slots; once both are occupied, additional new players are rejected until a later spawn-area expansion or actor movement frees capacity. The Gateway still must call this host API after session authentication; no client message may invoke `player.spawn` directly.
+
+
+### Player actor state handoff
+
+The published World bootstrap composes the Region-owned `gameplay.player_actors`
+module when the `starting_base` object layer exists. The module installs the
+command-owned `game.actors` resource only in the Region containing Headquarters.
+The resource is restored through the existing exact Region resource snapshot and
+committed by the Scheduler with the command receipt and Outbox event. The Gateway's
+trusted host call is responsible for resolving the authenticated `player_id` into
+the stable server-generated actor identity; World Creation remains immutable and
+does not own account/player identity.

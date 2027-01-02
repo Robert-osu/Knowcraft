@@ -234,7 +234,13 @@ Existing `app/game_runtime/postgres_outbox_relay.py` and `app/game_runtime/postg
 - the Inbox validates event-content identity and commits the processed marker atomically with consumer-side PostgreSQL writes;
 - consumer login provisioning, application lifespan injection, and authoritative bot assignment event emission remain open; the first domain consumer factory is registered in source. A remote broker transport is deferred until remote consumers are required.
 
-No production domain command-handler registrations currently live in `app/game_runtime`. The Scheduler has the capability/transaction boundary, but application/domain integrations must be audited before their handlers are enabled. These are static source findings, not runtime verification.
+The first production domain command-handler registration is `player.spawn` in
+`app/game_runtime/player_actors.py`. It is an internal host-generated command, not
+a client-callable command: it allocates a verified Headquarters slot, writes the
+Region-owned `game.actors` resource, and stages `player.actor.spawned` in the
+same Scheduler/PostgreSQL transaction. Other gameplay command handlers and their
+authorization policies remain unimplemented. These are static source findings,
+not runtime verification.
 
 ## 12. Stage 2 decisions and remaining work
 
@@ -300,3 +306,18 @@ projections; it cannot update/delete either. Runtime, fencer, operator, and PUBL
 have no access.
 No authoritative bot/Headquarters event producer or application lifespan wiring
 is registered yet; those remain explicit integration steps.
+
+
+## 14. Initial player actor bootstrap contract
+
+The authenticated Gateway resolves `player_id` from the Oathkeeper-verified token.
+It calls `ServerMultiRegionRuntime.ensure_player_actor`; the host derives the stable
+`actor_id`, `source_id`, and `command_id`. The client cannot select any of them.
+The Region's `game.actors` resource stores the durable player/actor association and
+initial world-tile position. The `player.spawn` handler selects the first free
+prevalidated Headquarters slot and emits `player.actor.spawned` through the Outbox.
+After commit, Gateway sends `player.actor.ready` with the committed actor projection.
+
+This first slice is limited to one published Headquarters Region and its two spawn
+slots. It does not implement actor movement, Region transfer, world-wide actor lookup,
+client WebSocket transport, continuous world snapshots, or general gameplay commands.

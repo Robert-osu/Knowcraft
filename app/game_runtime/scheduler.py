@@ -14,7 +14,7 @@ atomically commit Region state, execution receipt, events, and outbox in Postgre
 publish prepared in-memory replacements only after COMMIT.
 LEVELS: L1 = authoritative Region execution architecture; L2 = scheduling, command
 admission, tick execution, and commit coordination; L3 = ServerSimulationScheduler.
-STATUS: PARTIAL — bounded fair scheduling, PostgreSQL command/autonomous commits,
+STATUS: PARTIAL — bounded fair scheduling, command-owned Region resources, PostgreSQL command/autonomous commits,
 pending-command restoration, durable status projection, local event dispatch, and a
 transaction-bound domain-event publication API are implemented.
 NEXT: expose status projection through authenticated ingress; connect real gameplay

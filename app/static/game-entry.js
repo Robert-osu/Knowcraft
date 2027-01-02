@@ -447,8 +447,41 @@
     setLoadingState(22 + worldProgress * 0.58, detail.label);
   });
 
+  function waitForAuthenticatedIdentity() {
+    if (window.KnowcraftIdentity?.isAuthenticated?.()) return Promise.resolve();
+    return new Promise(resolve => {
+      window.addEventListener("knowcraft:identity-ready", resolve, { once: true });
+    });
+  }
+
+  async function loadGameStylesheets() {
+    const stylesheets = [
+      "/static/island.css?v=standalone-game-layout-3",
+      "/static/game.css?v=standalone-loader-layout-3",
+      "/static/tile-world/ui/terminal-map/terminal-map.css?v=terminal-map-css-1",
+      "/static/evolution-choice.css?v=hit-zones-4"
+    ];
+    await Promise.all(stylesheets.map(href => new Promise((resolve, reject) => {
+      const link = document.createElement("link");
+      link.rel = "stylesheet";
+      link.href = href;
+      link.onload = resolve;
+      link.onerror = () => reject(new Error("Не удалось загрузить стиль игрового мира: " + href));
+      document.head.append(link);
+    })));
+  }
+
   async function start() {
     try {
+      // Authentication is the hard boundary: no world styles, renderers,
+      // textures, bots, or world bootstrap are loaded for an anonymous visitor.
+      await waitForAuthenticatedIdentity();
+      await loadGameStylesheets();
+      if (loadingScreen) loadingScreen.hidden = false;
+      if (document.querySelector(".game-bootstrap-host")) {
+        document.querySelector(".game-bootstrap-host").hidden = false;
+      }
+
       const modulesPhase = loadingTiming.begin("Игровые модули");
       setLoadingState(4, "Загрузка игровых модулей");
       await loadScriptsInOrder(versionedScripts, (loaded, total, src) => {
@@ -465,21 +498,7 @@
       await Promise.all([window.KnowcraftTileWorld?.RobotAttributes?.ready, worldSkills.ready]);
       loadingTiming.end(attributesPhase);
 
-      const identityPhase = loadingTiming.begin("Аутентификация и получение World Snapshot");
-      if (!window.KnowcraftIdentity?.isAuthenticated?.()) {
-        await new Promise((resolve, reject) => {
-          const timeout = window.setTimeout(() => {
-            window.removeEventListener("knowcraft:identity-ready", onReady);
-            reject(new Error("Войдите в аккаунт, чтобы загрузить опубликованный мир."));
-          }, 120000);
-          function onReady() {
-            window.clearTimeout(timeout);
-            window.removeEventListener("knowcraft:identity-ready", onReady);
-            resolve();
-          }
-          window.addEventListener("knowcraft:identity-ready", onReady, { once: true });
-        });
-      }
+      const identityPhase = loadingTiming.begin("Получение авторитетного World Snapshot");
       await connectGatewayForAuthenticatedPlayer();
       loadingTiming.end(identityPhase);
 

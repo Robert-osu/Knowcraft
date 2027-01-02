@@ -1,6 +1,6 @@
 # Knowcraft — Region actor transfer protocol
 
-Status: **Architecture contract accepted; implementation pending. Cross-Region movement remains disabled.**
+Status: **Contract accepted; PostgreSQL transfer source, local dual-Scheduler orchestration, and client transfer reducers are implemented but migrations are unapplied. Remote-owner routing and crash recovery remain pending; cross-Region movement is not deployment-ready.**
 
 ## 1. Purpose and non-goals
 
@@ -165,17 +165,19 @@ owner-change handling are prerequisites for multi-server transfer.
 Do not enable cross-Region movement until all are complete:
 
 - [ ] actor directory and transfer journal migration;
-- [ ] dual-fence, dual-attestation atomic PostgreSQL procedure and restricted grants;
-- [ ] committer adapter and idempotent transfer result/recovery API;
-- [ ] Scheduler prepare/freeze/publish integration for both Regions;
+- [x] dual-fence, dual-attestation atomic PostgreSQL procedure and restricted grants (migration 0020; source-only);
+- [x] committer adapter and deterministic transfer identity/result;
+- [x] local source/destination Scheduler freeze and committed-snapshot publication;
+- [ ] crash recovery when the process fails after DB commit but before both local Schedulers publish;
 - [ ] cross-server owner routing and authenticated internal RPC;
-- [ ] Gateway current-Region resolution from the actor directory;
-- [ ] snapshot/event cursor handoff and client transfer reducers;
+- [x] Gateway current-Region lookup from the actor directory for locally hosted owners;
+- [x] client snapshot/event reducers for transfer-out and transfer-in;
 - [ ] static audit of every failure window and concurrency interleaving;
 - [ ] explicit user approval for migrations, tests, and runtime verification.
 
-Until then, Region-boundary movement must be rejected server-side. The browser must
-never predict or locally apply a Region transfer.
+Until the migrations are applied and remote-owner routing/crash recovery are complete,
+Region-boundary movement is not deployment-ready. The browser never predicts or locally
+applies a Region transfer; it changes the local actor Region only from committed events.
 
  
 ## Directory consistency — source implementation
@@ -231,7 +233,17 @@ committed versions/event identities.
 trusted adapter and serializes both Region capabilities. Runtime startup now pins
 the verified `published_world_definition_version` used by this SQL boundary.
 
-This is not yet an enabled movement path. The migration is source-only and has
-not been applied. Source/destination Scheduler prepare, actor freeze, destination
-reservation, post-commit in-memory publication, and cross-server owner RPC remain
-required before the Gateway may submit a boundary move.
+The local source implementation freezes both co-located Region Schedulers after
+closing admission and draining queued commands, invokes the atomic transfer procedure,
+reloads both committed snapshots, and publishes them on each Scheduler's owner thread
+before reopening admission. A committed receipt is used to distinguish a lost DB
+response from a rolled-back transfer; unresolved outcomes keep both Regions failed
+closed. The Gateway resolves the current actor Region from the directory. The client
+reduces transfer-out/in events and changes its local Region only from the committed
+transfer-in event.
+
+The implementation is still source-only: migrations 0018–0021 have not been applied.
+The local orchestrator cannot transfer to a Region owned by another process, and a
+process crash between DB commit and local publication still requires explicit recovery
+before readiness may reopen. Do not enable public cross-Region movement until those
+gates and the static concurrency audit are complete.

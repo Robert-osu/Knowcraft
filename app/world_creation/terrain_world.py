@@ -77,10 +77,16 @@ def prepare_terrain_world(
                 "terrain preparation root module must return a RegionArtifact"
             )
         artifacts_list.append(artifact)
-        layer_artifacts_list.extend(
-            output for output in outputs.values()
-            if isinstance(output, RegionLayerArtifact)
-        )
+        for module_id, output in outputs.items():
+            if module_id == request.profile.generator_id:
+                continue
+            if not isinstance(output, RegionLayerArtifact):
+                raise TypeError(
+                    f"selected generation module {module_id!r} returned an "
+                    "unsupported artifact type; only RegionLayerArtifact is accepted "
+                    "for non-root outputs"
+                )
+            layer_artifacts_list.append(output)
 
     artifacts = tuple(artifacts_list)
     layer_artifacts = tuple(layer_artifacts_list)

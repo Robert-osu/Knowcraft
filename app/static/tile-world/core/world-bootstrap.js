@@ -29,7 +29,6 @@
     const reserveSpecificSpawnPoint = typeof options.reserveSpecificSpawnPoint === "function" ? options.reserveSpecificSpawnPoint : () => null;
     const releaseSpawnPoint = typeof options.releaseSpawnPoint === "function" ? options.releaseSpawnPoint : () => false;
     const onHeadquartersDiscovered = typeof options.onHeadquartersDiscovered === "function" ? options.onHeadquartersDiscovered : () => {};
-    const spawnBaseBot = typeof options.spawnBaseBot === "function" ? options.spawnBaseBot : () => null;
     const resetPlayerFacing = typeof options.resetPlayerFacing === "function" ? options.resetPlayerFacing : () => {};
     const triggerSpawnEffect = typeof options.triggerSpawnEffect === "function" ? options.triggerSpawnEffect : () => {};
     const onBuildingsReady = typeof options.onBuildingsReady === "function" ? options.onBuildingsReady : () => {};
@@ -324,8 +323,6 @@
   
       setTileWorld(nextTileWorld);
   
-      // All character types share the headquarters spawn allocator. Select
-      // randomly among walkable, currently unoccupied spawn tiles.
       const headquartersGroups = nextBuildingSystem.listGroups().filter(group =>
         group.members.some(member => member.buildingId === "headquarters")
       );
@@ -333,29 +330,21 @@
         throw new Error("World has no registered headquarters building groups");
       }
       headquartersGroups.forEach(group => onHeadquartersDiscovered(group, { spawnBot: false }));
-      const playerBase = headquartersGroups.find(group => group.id === "starting_base") || headquartersGroups[0];
-      const playerSpawnPoints = nextBuildingSystem.getSpawnPoints("headquarters", playerBase.id);
-      const playerSpawnPoint = playerSpawnPoints.slice().sort((a, b) => b.x - a.x)[0];
-      const initialReservation = playerSpawnPoint
-        ? reserveSpecificSpawnPoint(playerSpawnPoint)
-        : null;
-      if (!initialReservation) {
-        throw new Error("Headquarters has no available walkable robot spawn point");
+
+      // The server actor is created and committed before the snapshot is sent.
+      // Never choose a local fallback spawn or synthesize client-only bots.
+      const playerSpawnPoint = {
+        x: Math.floor(player.x / tileSize),
+        y: Math.floor(player.y / tileSize)
+      };
+      if (typeof player.actorId !== "string" || typeof player.playerId !== "string" ||
+          typeof player.regionId !== "string" ||
+          !snapshotRegions.some(region => region.region_id === player.regionId) ||
+          player.x !== (playerSpawnPoint.x + 0.5) * tileSize ||
+          player.y !== (playerSpawnPoint.y + 0.5) * tileSize ||
+          !isTileWalkable(playerSpawnPoint.x, playerSpawnPoint.y)) {
+        throw new Error("Committed server player actor does not occupy a walkable tile in the published World.");
       }
-      try {
-        player.x = (initialReservation.point.x + 0.5) * tileSize;
-        player.y = (initialReservation.point.y + 0.5) * tileSize;
-      } finally {
-        releaseSpawnPoint(initialReservation.token);
-      }
-  
-      // Every headquarters gets its own bot manager and local spawn allocation.
-      headquartersGroups.forEach(group => {
-        const spawned = spawnBaseBot({ baseId: group.id, headquartersGroupId: group.id });
-        if (!spawned) {
-          console.warn("[2D world] No free headquarters spawn tile for base: " + group.id);
-        }
-      });
       // Face the camera (the atlas' front/down view) whenever the robot spawns.
       resetPlayerFacing();
   

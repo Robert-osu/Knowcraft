@@ -13,9 +13,10 @@ import json
 from typing import Any
 
 from .contracts import GenerationRequest, RegionArtifact
+from .starting_base_layout import is_starting_base_clearance_tile
 
 GENERATOR_ID = "knowcraft.terrain.coordinate-hash"
-GENERATOR_VERSION = "1"
+GENERATOR_VERSION = "2"
 ARTIFACT_SCHEMA_VERSION = "terrain-region-v2"
 _REGION_SIZE = 30
 
@@ -78,6 +79,8 @@ def _tile_id(x: int, y: int, variant: int) -> str:
 
 
 def _crystal_candidate(x: int, y: int, seed: int) -> bool:
+    if is_starting_base_clearance_tile(x, y):
+        return False
     roll = _distribution_hash(x, y) % 1000
     rock = 45 if _ground_variant(x, y, seed) == 4 else 245
     return rock <= roll < rock + (235 if rock == 45 else 12)
@@ -111,12 +114,13 @@ def _tile(
     min_x: int, min_y: int, max_x: int, max_y: int,
 ) -> dict[str, Any]:
     variant = _ground_variant(x, y, seed)
+    cleared = is_starting_base_clearance_tile(x, y)
     return {
         "world_x": x,
         "world_y": y,
         "ground_variant": variant,
-        "tile_id": _tile_id(x, y, variant),
-        "crystal_anchor": _crystal_anchor(
+        "tile_id": "earth" if cleared else _tile_id(x, y, variant),
+        "crystal_anchor": False if cleared else _crystal_anchor(
             x, y, seed, min_x=min_x, min_y=min_y, max_x=max_x, max_y=max_y,
         ),
     }

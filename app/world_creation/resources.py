@@ -23,6 +23,7 @@ class CrystalAnchorResourceModule:
             dependencies=(TERRAIN_GENERATOR_ID,),
             output_schema_version=LAYER_SCHEMA_VERSION,
             max_output_bytes=1_048_576,
+            output_kind="resource",
         )
 
     @property

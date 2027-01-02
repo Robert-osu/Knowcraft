@@ -249,18 +249,27 @@ def upgrade() -> None:
         v_result jsonb;
     BEGIN
         IF p_world_id IS NULL OR btrim(p_world_id) = ''
+           OR length(p_world_id) > 120
            OR p_definition_version IS NULL OR btrim(p_definition_version) = ''
-           OR p_transfer_id IS NULL OR p_transfer_id !~ '^[0-9a-f]{64} '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+           OR length(p_definition_version) > 80
+           OR p_transfer_id IS NULL OR p_transfer_id !~ '^[0-9a-f]{64}$'
+           OR p_player_id IS NULL
+           OR p_actor_id IS NULL
+           OR p_player_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
            OR p_actor_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
            OR p_source_region_id IS NULL OR btrim(p_source_region_id) = ''
+           OR length(p_source_region_id) > 160
            OR p_destination_region_id IS NULL OR btrim(p_destination_region_id) = ''
+           OR length(p_destination_region_id) > 160
            OR p_source_region_id = p_destination_region_id
            OR p_source_expected_state_version IS NULL OR p_source_expected_state_version < 0
            OR p_destination_expected_state_version IS NULL OR p_destination_expected_state_version < 0
            OR p_command_source_id IS DISTINCT FROM ('player:' || p_player_id)
            OR p_command_id IS NULL OR p_command_id !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
            OR p_protocol_version IS DISTINCT FROM 1
-           OR p_payload_digest IS NULL OR p_payload_digest !~ '^[0-9a-f]{64}
+           OR p_payload_digest IS NULL OR p_payload_digest !~ '^[0-9a-f]{64}$'
+           OR p_command_fingerprint IS NULL OR p_command_fingerprint !~ '^[0-9a-f]{64}$'
+           OR p_direction IS NULL OR p_direction NOT IN ('north', 'south', 'east', 'west') THEN
             RAISE EXCEPTION 'invalid actor Region transfer command identity or semantics'
                 USING ERRCODE = '22023';
         END IF;

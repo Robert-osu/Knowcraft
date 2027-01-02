@@ -380,6 +380,9 @@
   }
 
   let gatewayClient = null;
+  let gatewayReconnectTimer = null;
+  let gatewayReconnectDelayMs = 1000;
+  let gatewayEverReady = false;
   function connectGatewayForAuthenticatedPlayer() {
     if (gatewayClient || document.documentElement.dataset.gameReady !== "true" ||
         !window.KnowcraftIdentity?.isAuthenticated?.()) return;
@@ -391,6 +394,28 @@
     gatewayClient = api.create({
       onStateChange: state => {
         document.documentElement.dataset.gatewayConnected = state.connected ? "true" : "false";
+        if (state.connected) {
+          gatewayReconnectDelayMs = 1000;
+          if (gatewayReconnectTimer) window.clearTimeout(gatewayReconnectTimer);
+          gatewayReconnectTimer = null;
+          return;
+        }
+        const closeCode = state.detail && typeof state.detail === "object"
+          ? state.detail.code : null;
+        if (gatewayReconnectTimer || !state.detail || closeCode === null ||
+            [4401, 4403, 1008].includes(closeCode) ||
+            !window.KnowcraftIdentity?.isAuthenticated?.()) return;
+        // A successful session is refreshed by reconnecting through Oathkeeper
+        // before the Gateway's bounded connection lifetime expires.
+        gatewayReconnectTimer = window.setTimeout(() => {
+          gatewayReconnectTimer = null;
+          if (gatewayClient && window.KnowcraftIdentity?.isAuthenticated?.()) {
+            void gatewayClient.connect().catch(error => {
+              console.warn("[Knowcraft Gateway] Reconnect failed:", error.message);
+            });
+          }
+        }, gatewayReconnectDelayMs);
+        gatewayReconnectDelayMs = Math.min(30000, gatewayReconnectDelayMs * 2);
       }
     });
     window.KnowcraftGatewayClient = gatewayClient;
@@ -399,8 +424,12 @@
       document.documentElement.dataset.gatewayConnected = "false";
     });
   }
+  window.addEventListener("knowcraft:server-actor-ready", () => { gatewayEverReady = true; });
   window.addEventListener("knowcraft:identity-ready", connectGatewayForAuthenticatedPlayer);
   window.addEventListener("knowcraft:identity-logout", () => {
+    if (gatewayReconnectTimer) window.clearTimeout(gatewayReconnectTimer);
+    gatewayReconnectTimer = null;
+    gatewayEverReady = false;
     gatewayClient?.destroy();
     gatewayClient = null;
     window.KnowcraftGatewayClient = null;

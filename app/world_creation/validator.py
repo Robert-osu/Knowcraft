@@ -158,7 +158,6 @@ def _report(
         "region_height_tiles": layout.region_height_tiles,
         "expected_region_count": len(layout.regions),
         "accepted_artifact_digests": accepted_tuple,
-        "accepted_layer_artifact_digests": layer_digests_tuple,
         "accepted_generation_fingerprints": fingerprints_tuple,
         "findings": [
             {
@@ -170,6 +169,8 @@ def _report(
             for item in ordered_findings
         ],
     }
+    if layer_digests_tuple:
+        body["accepted_layer_artifact_digests"] = layer_digests_tuple
     digest = hashlib.sha256(canonical_json(body).encode("utf-8")).hexdigest()
     return WorldValidationReport(
         world_id=definition.world_id,

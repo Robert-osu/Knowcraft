@@ -203,7 +203,7 @@ def main() -> int:
             "previous_version": previous_version,
             "published_version": definition.version,
             "manifest_digest": manifest.digest,
-            "regions": len(snapshot.region_artifacts),
+            "regions": len(snapshot.artifacts),
             "layers": len(snapshot.layer_artifacts),
             "clearance_bounds": [min_x, min_y, max_x, max_y],
             "clearance_tiles": clear_count,

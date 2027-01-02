@@ -9,6 +9,10 @@
     WORLD_SNAPSHOT_BEGIN: "world.snapshot.begin",
     WORLD_REGION_SNAPSHOT: "world.region.snapshot",
     WORLD_SNAPSHOT_END: "world.snapshot.end",
+    WORLD_RUNTIME_SNAPSHOT_BEGIN: "world.runtime.snapshot.begin",
+    WORLD_REGION_RUNTIME_SNAPSHOT: "world.region.runtime.snapshot",
+    WORLD_RUNTIME_SNAPSHOT_END: "world.runtime.snapshot.end",
+    WORLD_REGION_EVENT: "world.region.event",
     EVENT: "world.event",
     ERROR: "world.error"
   });

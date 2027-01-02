@@ -91,6 +91,7 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                                'gameplay_ownership_fences', 'gameplay_region_states',
                                'gameplay_command_receipts', 'gameplay_domain_events',
                                'gameplay_outbox', 'gameplay_ownership_transitions',
+                               'gameplay_player_actor_directory', 'gameplay_actor_region_transfers',
                                'gameplay_headquarters_assignment_reports',
                                'gameplay_headquarters_assignment_report_conflicts'
                            )
@@ -127,6 +128,20 @@ def _create_role_engine(environment_name: str, role_name: str) -> Engine:
                         OR has_table_privilege(session_user, 'public.gameplay_domain_events', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_outbox', 'TRIGGER')
                         OR has_table_privilege(session_user, 'public.gameplay_ownership_transitions', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_player_actor_directory', 'TRIGGER')
+                        OR has_table_privilege(session_user, 'public.gameplay_actor_region_transfers', 'INSERT')
+                        OR has_table_privilege(session_user, 'public.gameplay_actor_region_transfers', 'UPDATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_actor_region_transfers', 'DELETE')
+                        OR has_table_privilege(session_user, 'public.gameplay_actor_region_transfers', 'TRUNCATE')
+                        OR has_table_privilege(session_user, 'public.gameplay_actor_region_transfers', 'TRIGGER')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_player_actor_directory', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_player_actor_directory', 'UPDATE')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_actor_region_transfers', 'INSERT')
+                        OR has_any_column_privilege(session_user, 'public.gameplay_actor_region_transfers', 'UPDATE')
                         OR has_any_column_privilege(session_user, 'public.gameplay_ownership_fences', 'INSERT')
                         OR has_any_column_privilege(session_user, 'public.gameplay_ownership_fences', 'UPDATE')
                         OR has_any_column_privilege(session_user, 'public.gameplay_region_states', 'INSERT')
@@ -214,6 +229,7 @@ def get_gameplay_event_consumer_engine() -> Engine:
                            'gameplay_ownership_fences', 'gameplay_region_states',
                            'gameplay_command_receipts', 'gameplay_domain_events',
                            'gameplay_outbox', 'gameplay_ownership_transitions',
+                           'gameplay_player_actor_directory', 'gameplay_actor_region_transfers',
                            'gameplay_command_reconciliations', 'gameplay_coordinator_signing_keys'
                        )
                        AND (

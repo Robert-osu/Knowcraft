@@ -55,6 +55,7 @@
     obstacleFrontContext,
     uiCanvas,
     uiContext,
+    ownsPrimaryUiCanvas: true,
     bindUiCanvas: target => profilerUi.bindCanvas(target)
   });
   const primaryRenderSurface = renderSurfaceManager.primary;
@@ -1374,6 +1375,11 @@
     initialize: initializeTileWorldPresentation
   });
   window.KnowcraftClientWorldRuntime = clientWorldRuntime;
+  clientWorldRuntime.registerDisposer("render-cache-resources", () => {
+    groundChunkCache.destroy();
+    tileWorld?.renderer?.destroy?.();
+  });
+  clientWorldRuntime.registerDisposer("render-surface-manager", () => renderSurfaceManager.destroy());
   clientWorldRuntime.registerDisposer("base-bot-system", () => baseBotSystem.destroy());
 
 

@@ -324,24 +324,28 @@ def upgrade() -> None:
             RAISE EXCEPTION 'incomplete Control Plane grant metadata' USING ERRCODE = '22023';
         END IF;
 
-        INSERT INTO gameplay_ownership_fences (
-            world_id, ownership_unit_id, owner_id, ownership_epoch, owner_proof_hash,
-            ownership_transition_id, coordinator_id, coordinator_epoch,
-            coordinator_proof_hash, grant_id, control_plane_revision, lease_expires_at
-        ) VALUES (
-            p_world_id, p_unit_id, p_owner_id, p_owner_epoch,
-            encode(digest(convert_to(p_owner_proof, 'UTF8'), 'sha256'), 'hex'),
-            p_transition_id, p_coordinator_id, p_coordinator_epoch,
-            encode(digest(convert_to(p_coordinator_proof, 'UTF8'), 'sha256'), 'hex'),
-            p_grant_id, p_control_plane_revision, p_lease_expires_at
-        ) ON CONFLICT (world_id, ownership_unit_id) DO NOTHING
-        RETURNING true INTO inserted;
-        inserted := COALESCE(inserted, false);
-
         SELECT * INTO f FROM gameplay_ownership_fences
          WHERE world_id = p_world_id AND ownership_unit_id = p_unit_id
          FOR UPDATE;
-        IF NOT FOUND THEN RAISE EXCEPTION 'ownership fence row missing'; END IF;
+        inserted := NOT FOUND;
+
+        IF inserted THEN
+            INSERT INTO gameplay_ownership_fences (
+                world_id, ownership_unit_id, owner_id, ownership_epoch, owner_proof_hash,
+                ownership_transition_id, coordinator_id, coordinator_epoch,
+                coordinator_proof_hash, grant_id, control_plane_revision, lease_expires_at
+            ) VALUES (
+                p_world_id, p_unit_id, p_owner_id, p_owner_epoch,
+                encode(digest(convert_to(p_owner_proof, 'UTF8'), 'sha256'), 'hex'),
+                p_transition_id, p_coordinator_id, p_coordinator_epoch,
+                encode(digest(convert_to(p_coordinator_proof, 'UTF8'), 'sha256'), 'hex'),
+                p_grant_id, p_control_plane_revision, p_lease_expires_at
+            );
+            SELECT * INTO f FROM gameplay_ownership_fences
+             WHERE world_id = p_world_id AND ownership_unit_id = p_unit_id
+             FOR UPDATE;
+            IF NOT FOUND THEN RAISE EXCEPTION 'ownership fence row missing after insert'; END IF;
+        END IF;
 
 
         IF p_grant_id LIKE 'local:%' THEN

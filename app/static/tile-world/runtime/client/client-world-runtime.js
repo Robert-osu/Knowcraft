@@ -80,8 +80,10 @@
       initializationPromise = (async () => {
         try {
           for (const lifecycle of lifecycles.values()) {
-            await lifecycle.initialize();
+            // Include the active stage before awaiting it so partial initialization
+            // is also rolled back if its initialize() rejects.
             initialized.push(lifecycle);
+            await lifecycle.initialize();
           }
           if (destroyed) throw new Error("ClientWorldRuntime was destroyed during initialization");
           activity.setMode(root.Shared.MODES.ACTIVE, "world-initialized");

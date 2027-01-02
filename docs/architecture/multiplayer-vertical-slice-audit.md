@@ -175,3 +175,8 @@ The published-world validator remains backward-compatible with terrain generator
 The one-shot publisher first provisions the dedicated `knowcraft_world_publisher` login using the test DBA credential, after checking that the connected DBA has `CREATEROLE` or superuser authority. It then disposes the DBA connection and performs publication using only the dedicated publisher role. The publisher password is stored as a test-only Railway variable; no DBA identity is used for World writes.
 
 Publisher credential provisioning passes the password through a transaction-local PostgreSQL setting and executes a fixed DO block; the password is not interpolated into SQL text. Database exceptions during credential provisioning are sanitized before logging so bound credentials are not emitted in Railway logs.
+
+
+### Player movement presentation
+
+Committed player movement targets count as pending world-loop work, including when no input key is held. The loop uses the dynamic frame cadence until the interpolation queue drains. The current server protocol still accepts one cardinal tile step per command; continuous free movement and diagonal server commands are not implemented. This is a presentation fix, not a change to server authority. Runtime behavior has not been verified in a browser.

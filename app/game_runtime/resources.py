@@ -365,9 +365,19 @@ class ResourceRegistry:
 
     def validate_command_access(
         self, owner_system_id: str, read_resources: Iterable[str],
-        write_resources: Iterable[str],
+        write_resources: Iterable[str], *, known_system_ids: Iterable[str] = (),
     ) -> None:
-        """Validate a command handler's declared principal and resource scope."""
+        """Validate a command principal and its declared resource scope.
+
+        A principal may be a scheduled system or a command-only module that owns
+        at least one registered resource. Command-only owners are not required to
+        register an artificial periodic system.
+        """
+        known_owners = {descriptor.owner_system_id for descriptor in self._descriptors.values()}
+        if owner_system_id not in set(known_system_ids) and owner_system_id not in known_owners:
+            raise ResourceRegistryError(
+                f"command handler references unknown owner principal {owner_system_id}"
+            )
         for resource_id in (*tuple(read_resources), *tuple(write_resources)):
             if resource_id not in self._descriptors:
                 raise ResourceRegistryError(

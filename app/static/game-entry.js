@@ -382,7 +382,6 @@
   let gatewayClient = null;
   let gatewayReconnectTimer = null;
   let gatewayReconnectDelayMs = 1000;
-  let gatewayEverReady = false;
   function connectGatewayForAuthenticatedPlayer() {
     if (gatewayClient || document.documentElement.dataset.gameReady !== "true" ||
         !window.KnowcraftIdentity?.isAuthenticated?.()) return;
@@ -424,12 +423,10 @@
       document.documentElement.dataset.gatewayConnected = "false";
     });
   }
-  window.addEventListener("knowcraft:server-actor-ready", () => { gatewayEverReady = true; });
   window.addEventListener("knowcraft:identity-ready", connectGatewayForAuthenticatedPlayer);
   window.addEventListener("knowcraft:identity-logout", () => {
     if (gatewayReconnectTimer) window.clearTimeout(gatewayReconnectTimer);
     gatewayReconnectTimer = null;
-    gatewayEverReady = false;
     gatewayClient?.destroy();
     gatewayClient = null;
     window.KnowcraftGatewayClient = null;

@@ -250,10 +250,13 @@ class GenerationRequest:
             "generator_id": self.profile.generator_id,
             "generator_version": self.profile.generator_version,
             "parameters_json": self.profile.parameters_json,
-            "module_versions": self.profile.module_versions,
             "pipeline_version": self.pipeline_version,
             "content_catalog_version": self.content_catalog_version,
         }
+        # Preserve the historical terrain-only fingerprint when no optional
+        # modules are selected; non-empty module pins become part of identity.
+        if self.profile.module_versions:
+            value["module_versions"] = self.profile.module_versions
         return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
@@ -382,7 +385,10 @@ class WorldManifest:
             "pipeline_version": self.pipeline_version,
             "content_catalog_version": self.content_catalog_version,
             "region_artifact_digests": self.region_artifact_digests,
-            "region_layer_artifact_digests": self.region_layer_artifact_digests,
         }
+        # Keep terrain-only manifests compatible with versions published before
+        # the optional Region-layer digest set was introduced.
+        if self.region_layer_artifact_digests:
+            value["region_layer_artifact_digests"] = self.region_layer_artifact_digests
         return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 

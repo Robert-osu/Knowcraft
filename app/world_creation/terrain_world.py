@@ -16,6 +16,7 @@ from .contracts import (
 from .generation import (
     GenerationExecutor, GenerationModuleRegistry, build_default_generation_registry,
 )
+from .layers import RegionLayerArtifact
 from .validator import WorldValidationReport, validate_world
 
 
@@ -25,6 +26,7 @@ class PreparedTerrainWorld:
     layout: RegionLayout
     artifacts: tuple[RegionArtifact, ...]
     validation: WorldValidationReport
+    layer_artifacts: tuple[RegionLayerArtifact, ...] = ()
 
 
 def prepare_terrain_world(
@@ -54,6 +56,7 @@ def prepare_terrain_world(
     registry = module_registry or build_default_generation_registry()
     executor = GenerationExecutor(registry)
     artifacts_list: list[RegionArtifact] = []
+    layer_artifacts_list: list[RegionLayerArtifact] = []
     for region in layout.regions:
         request = GenerationRequest(
             world_id=definition.world_id,
@@ -74,10 +77,18 @@ def prepare_terrain_world(
                 "terrain preparation root module must return a RegionArtifact"
             )
         artifacts_list.append(artifact)
+        layer_artifacts_list.extend(
+            output for output in outputs.values()
+            if isinstance(output, RegionLayerArtifact)
+        )
 
     artifacts = tuple(artifacts_list)
+    layer_artifacts = tuple(layer_artifacts_list)
     report = validate_world(
         definition, layout, artifacts,
         default_profile=default_profile, region_profiles=profiles,
+        layer_artifacts=layer_artifacts,
     )
-    return PreparedTerrainWorld(definition, layout, artifacts, report)
+    return PreparedTerrainWorld(
+        definition, layout, artifacts, report, layer_artifacts,
+    )

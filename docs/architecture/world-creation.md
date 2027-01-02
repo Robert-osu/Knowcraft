@@ -186,7 +186,7 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 
 **PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, local World validation, the independent Region resource/object layer artifact contract, immutable PostgreSQL publication/read adapters, and a terrain-only Region Runtime handoff adapter are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
-Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, durable generation-job recovery, and application-lifespan wiring of the terrain-only Runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
+Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, durable generation-job recovery, and database provisioning and a published World for the opt-in terrain-only Runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
 
 ### Layer identity normalization
 
@@ -267,12 +267,16 @@ verified `PublishedWorldSnapshot` to the existing Region host:
   Region(x,y) to the existing singleton runtime Chunk(x,y) and registers it
   before `runtime.start()`. It does not start Runtime or acquire ownership.
 
-The application composition root must load the published snapshot using the
-read-only World Creation connection, pass `build_published_terrain_modules(snapshot)` to
-`ServerMultiRegionRuntime(region_modules=...)`, then call
-`register_published_regions(runtime, snapshot)` before start. This wiring is
-not yet connected to application lifespan. No migration has been applied and
-no database, tests, CI, Runtime, or client was executed.
+When `KNOWCRAFT_PUBLISHED_WORLD_VERSION` is set, `app/main.py` loads the
+published snapshot through the gameplay Engine (which has SELECT-only grants
+on World Creation relations), passes
+`build_published_terrain_modules(snapshot)` to
+`ServerMultiRegionRuntime(region_modules=...)`, and calls
+`register_published_regions(runtime, snapshot)` before start. The setting is
+opt-in; it requires migration 0015, the runtime role's SELECT grants, and an
+already published World. It cannot be combined with `KNOWCRAFT_REGIONS_JSON`.
+No migration has been applied and no database, tests, CI, Runtime, or client
+was executed.
 
 This is terrain-only. The current generator does not produce a Headquarters,
 player character, bots, resource entities, or object layers. Therefore this

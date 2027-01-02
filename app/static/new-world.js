@@ -1182,6 +1182,10 @@
     reportProgress: reportWorldLoading,
     setBuildingSystem: value => {
       buildingSystem = value;
+      if (!value) {
+        window.KnowcraftBuildings = null;
+        return;
+      }
       window.KnowcraftBuildings = Object.freeze({
         placeGroup: async (placement, definition = null) => {
           if (!buildingSystem?.placeGroup) throw new Error("Building placement is not ready");
@@ -1372,7 +1376,8 @@
   });
   clientWorldRuntime.registerLifecycle({
     id: "published-world-bootstrap",
-    initialize: initializeTileWorldPresentation
+    initialize: initializeTileWorldPresentation,
+    destroy: () => worldBootstrap.destroy()
   });
   window.KnowcraftClientWorldRuntime = clientWorldRuntime;
   clientWorldRuntime.registerDisposer("render-cache-resources", () => {

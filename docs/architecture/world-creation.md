@@ -51,7 +51,7 @@ A finite or explicitly declared mapping from stable Region IDs to integer coordi
 
 ### RegionGenerationProfile
 
-An immutable, versioned profile selecting compatible generation modules and parameters. Profiles are explicit data, not arbitrary executable code. A profile change never silently rewrites a persisted Region; regeneration requires an explicit versioned operation and preservation policy.
+An immutable, versioned profile selecting one root terrain generator, additional version-pinned module IDs, and parameters. Profiles are explicit data, not arbitrary executable code. Each selected module version is included in the Region generation fingerprint. A profile change never silently rewrites a persisted Region; regeneration requires an explicit versioned operation and preservation policy.
 
 ### GenerationModule
 
@@ -188,7 +188,7 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 
 **PARTIAL —** immutable domain contracts, an executable module registry and deterministic DAG executor, the registered Region-local terrain adapter, local World validation, the independent Region resource/object layer artifact contract, immutable PostgreSQL publication/read adapters, and a terrain-only Region Runtime handoff adapter are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
-Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, durable generation-job recovery, and database provisioning and a published World for the opt-in terrain-only Runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
+Not yet implemented: object placement generators and catalogue adapters, authoritative entity initialization, durable generation-job recovery, database provisioning, and a published World for the opt-in Runtime handoff. Migration 0016 is source-only and has not been applied. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
 
 ### Layer identity normalization
 
@@ -301,9 +301,7 @@ coordinate-hash semantics are unchanged. `prepare_terrain_world()` now invokes
 the executor and accepts an injected `module_registry`, so the orchestration
 does not directly call a hard-coded generator.
 
-This is the first executable vertical slice, not the completed multi-layer
-pipeline. `PreparedTerrainWorld`, World validation, PostgreSQL publication,
-and Runtime bootstrap still carry terrain `RegionArtifact` values only.
-Resource/object `RegionLayerArtifact` outputs are not yet aggregated into the
-World manifest, validated as a set, persisted, loaded, or exposed to Runtime.
+The initial game profile selects the crystal-anchor resource module. It consumes the terrain artifact and converts its existing `crystal_anchor` cells into an independently versioned, bounded `RegionLayerArtifact`; it does not re-run crystal distribution. The prepared World and validator require exactly the selected layer outputs for each Region. Migration `0016_world_creation_region_layers` stores these immutable layers separately from terrain, and the publication manifest binds both digest sets. Runtime bootstrap exposes the verified layer set as immutable `world.resource_layers` configuration, not as mutable gameplay entities.
+
+This is the first executable multi-layer vertical slice. Object placement generators, entity initialization, Headquarters/player lifecycle, and client transport remain unimplemented.
 No tests, CI, database, migration, deployment, or Runtime execution was run.

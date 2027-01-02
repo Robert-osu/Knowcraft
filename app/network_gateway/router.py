@@ -191,12 +191,23 @@ async def game_websocket(websocket: WebSocket) -> None:
         }
         for region in world_snapshot["regions"]
     ]
+    # Building placements are a small static catalog, not terrain/resource
+    # replication. Keep them available even when a returning player spawns far
+    # from Headquarters and its Region is outside the active terrain window.
+    object_catalog = [
+        element
+        for region in world_snapshot["regions"]
+        for layer in region.get("layers", [])
+        if layer.get("layer_kind") == "object"
+        for element in layer.get("payload", {}).get("elements", [])
+    ]
     await websocket.send_json({
         "type": "world.snapshot.begin",
         "world": world_snapshot["world"],
         "regionCount": len(active_regions),
         "totalRegionCount": len(world_snapshot["regions"]),
         "regionCatalog": region_catalog,
+        "objectCatalog": object_catalog,
     })
     for region in active_regions:
         await websocket.send_json({

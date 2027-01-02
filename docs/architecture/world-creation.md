@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **PARTIAL — executable deterministic module registry/DAG runner, terrain adapter, validation, immutable PostgreSQL publication, verified loading, and a Region Runtime handoff adapter exist in source. Resource/object layer persistence remains incomplete.**
+Status: **PARTIAL — executable deterministic module registry/DAG runner, terrain and crystal-resource adapters, exact layer validation, immutable PostgreSQL persistence/loading, and read-only Runtime resource configuration handoff exist in source. Object generation and live entity initialization remain incomplete.**
 Scope: authoritative creation and publication of persistent Knowcraft worlds.
 Initial target: finite 4 × 4 layout (64 × 64 tiles); each generated Region is 16 × 16 tiles. These are configuration values, not architectural constants.
 

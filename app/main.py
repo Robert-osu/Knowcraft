@@ -28,6 +28,7 @@ from .models import DailyLearningReport, DailyReportScheduleState, FlashcardRevi
 from .schemas import TopicOut, TopicUpdate
 from .startup import initialize_database
 from .storage import ANKI_MEDIA_DIR, SUBJECTS_DIR
+from .identity.router import router as identity_router
 
 BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
@@ -229,6 +230,7 @@ app.include_router(knowledge_graph_curation_router)
 app.include_router(assistant_library_router)
 app.include_router(assistant_activity_router)
 app.include_router(dialogue_router)
+app.include_router(identity_router)
 
 
 @app.middleware("http")

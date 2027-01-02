@@ -179,7 +179,10 @@
       detail: { actorId: actor.actor_id, regionId: actor.region_id }
     }));
   }
-  window.addEventListener("knowcraft:server-actor-ready", event => applyServerActor(event.detail?.actor));
+  function handleServerActorReady(event) {
+    applyServerActor(event.detail?.actor);
+  }
+  window.addEventListener("knowcraft:server-actor-ready", handleServerActorReady);
   const movementAngles = {
     north: Math.PI, south: 0, east: -Math.PI / 2, west: Math.PI / 2
   };
@@ -213,7 +216,7 @@
       }
     }
   }
-  window.addEventListener("knowcraft:world-event", event => {
+  function handleCommittedWorldEvent(event) {
     const committed = event.detail;
     const payload = committed?.payload;
     const isMove = committed?.event_type === "player.actor.moved";
@@ -249,7 +252,8 @@
       if (pendingLocalTransferEvents.length > 32) pendingLocalTransferEvents.shift();
     }
     flushPendingLocalTransferEvents();
-  });
+  }
+  window.addEventListener("knowcraft:world-event", handleCommittedWorldEvent);
   applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
 
   const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
@@ -552,12 +556,13 @@
       spawnService.releaseSpawnPoint(reservation.token);
     }
   }
-  window.addEventListener("knowcraft:building-placed", event => {
+  function handleBuildingPlaced(event) {
     const detail = event.detail || {};
     if (detail.buildingId !== "headquarters" || !detail.group) return;
     registerHeadquarters(detail.group);
-  });
-  window.addEventListener("knowcraft:building-removed", event => {
+  }
+  window.addEventListener("knowcraft:building-placed", handleBuildingPlaced);
+  function handleBuildingRemoved(event) {
     const groupId = String(event.detail?.groupId || "").trim();
     if (!groupId || !baseRegistry.get(groupId)) return;
     baseBotSystem.unregister(groupId);
@@ -575,9 +580,10 @@
     }
     baseRegistry.unregister(groupId);
     basesWithSpawnedBots.delete(groupId);
-  });
+  }
+  window.addEventListener("knowcraft:building-removed", handleBuildingRemoved);
 
-  window.addEventListener("knowcraft:bots-changed", event => {
+  function handleBotsChanged(event) {
     const detail = event.detail || {};
     const center = getBaseCoordinationCenter(detail.baseId);
     if (!center || !detail.sourceId) return;
@@ -646,7 +652,8 @@
     } else if (detail.type === "removed") {
       disconnectBaseInformationSource(detail.baseId, detail.sourceId);
     }
-  });
+  }
+  window.addEventListener("knowcraft:bots-changed", handleBotsChanged);
 
   window.KnowcraftBaseCoordination = Object.freeze({
     get: baseId => {
@@ -780,7 +787,7 @@
 
   // The initial-form chooser may switch only between the two starting robots.
   // Later evolution-stage cards must not replace the active player sprite.
-  window.addEventListener("knowcraft:player-sprite-change", event => {
+  function handlePlayerSpriteChange(event) {
     const spritePath = event.detail?.sprite;
     const allowedSprites = new Set([
       DEFAULT_PLAYER_SPRITE,
@@ -788,7 +795,8 @@
       "/static/worlds/2d/characters/square-robot.svg"
     ]);
     if (allowedSprites.has(spritePath)) setPlayerSprite(spritePath, TILE_SIZE);
-  });
+  }
+  window.addEventListener("knowcraft:player-sprite-change", handlePlayerSpriteChange);
 
   const pressedKeys = new Set();
   let modalPaused = false;
@@ -1367,6 +1375,24 @@
   });
   window.KnowcraftClientWorldRuntime = clientWorldRuntime;
   clientWorldRuntime.registerDisposer("base-bot-system", () => baseBotSystem.destroy());
+  clientWorldRuntime.registerDisposer("server-actor-ready-listener", () =>
+    window.removeEventListener("knowcraft:server-actor-ready", handleServerActorReady));
+  clientWorldRuntime.registerDisposer("committed-world-event-listener", () =>
+    window.removeEventListener("knowcraft:world-event", handleCommittedWorldEvent));
+  clientWorldRuntime.registerDisposer("server-actor-projection-event-listener", () =>
+    window.removeEventListener("knowcraft:world-event", syncServerActorCharacters));
+  clientWorldRuntime.registerDisposer("server-actor-snapshot-listener", () =>
+    window.removeEventListener("knowcraft:world-runtime-snapshot-ready", syncServerActorCharacters));
+  clientWorldRuntime.registerDisposer("building-placed-listener", () =>
+    window.removeEventListener("knowcraft:building-placed", handleBuildingPlaced));
+  clientWorldRuntime.registerDisposer("building-removed-listener", () =>
+    window.removeEventListener("knowcraft:building-removed", handleBuildingRemoved));
+  clientWorldRuntime.registerDisposer("bots-changed-listener", () =>
+    window.removeEventListener("knowcraft:bots-changed", handleBotsChanged));
+  clientWorldRuntime.registerDisposer("player-sprite-change-listener", () =>
+    window.removeEventListener("knowcraft:player-sprite-change", handlePlayerSpriteChange));
+  clientWorldRuntime.registerDisposer("robot-spawned-listener", () =>
+    window.removeEventListener("knowcraft:robot-spawned", triggerSpawnEffect));
 
   function stopMovementLoop() {
     clientWorldRuntime.setMode(window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED, "viewport-inactive");

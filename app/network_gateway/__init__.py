@@ -1,0 +1,1 @@
+"""Network Gateway identity primitives."""

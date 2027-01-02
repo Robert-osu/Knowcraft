@@ -104,3 +104,15 @@ Eleven unreachable/dormant scripts were removed from eager loading, without dele
 **Architecture status:** the cleanup removes modules with no caller in the current startup graph; it does not mean the game has completed migration to the new client Runtime. `new-world.js` still builds the active world from the legacy `KnowcraftTileWorld` module graph. `WorldBootstrap` also dynamically imports `world-entities.js` and `building-system.js` during world initialization; those are outside the ordered manifest count.
 
 This is static source analysis only. No application tests, CI, browser checks, or runtime load measurements were run.
+
+
+## Client Runtime lifecycle integration (2027-01-02)
+
+The client Runtime is now instantiated by `new-world.js` for the authenticated world session:
+
+- `game-entry.js` eagerly loads the shared Runtime contracts, `WorldActivityManager`, and `ClientWorldRuntime` before the Gateway network client.
+- `ClientWorldRuntime` owns the ordered initialization lifecycle for the published-World bootstrap. The bootstrap still performs the existing snapshot validation and legacy presentation construction; its authority and data contracts are unchanged.
+- The existing demand-driven `WorldLoop` is injected as the Runtime execution driver. Activity mode transitions control its start/stop boundary. This avoids running the Runtime's standalone `RenderScheduler` in parallel with the existing simulation loop.
+- Initialization failure rolls back successfully initialized lifecycle stages in reverse order. Explicit Runtime destruction suspends and destroys the driver and then destroys registered lifecycle stages in reverse order.
+
+**Migration status:** this is the first active lifecycle integration, not a complete client architecture migration. Rendering, input, camera, HUD, bot presentation, and most subsystem construction remain composed by `new-world.js` and legacy `KnowcraftTileWorld` modules. The Gateway client remains separately owned by the authenticated entry path. Automatic page/session teardown and full subsystem registration/disposal are not yet wired. No tests, CI, browser checks, or runtime measurements were run.

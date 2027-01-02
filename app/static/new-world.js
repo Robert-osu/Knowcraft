@@ -2,8 +2,8 @@
  * ROLE: compose browser presentation, input, local projections, and render loop over a server World.
  * FLOW: authenticated Gateway snapshot -> WorldBootstrap presentation -> frame loop; actor identity is server supplied.
  * LEVELS: L1 = client presentation boundary; L2 = game entry/bootstrap; L3 = this browser entry point.
- * STATUS: PARTIAL — immutable published World drives initial terrain/buildings; gameplay mutation remains server work.
- * NEXT: apply mutable Region-state snapshots and route authorized player intents as commands.
+ * STATUS: PARTIAL — immutable World and committed player-actor projections drive terrain/buildings/character rendering; gameplay mutation remains server work.
+ * NEXT: replace client-side player position mutation with authorized Region commands and server-committed movement events.
  * LIMITS: WORLD_SESSION_ID is a transient client session identifier. It is not world_id; localStorage
  * here stores presentation preferences, not authoritative world state. Never treat this module as
  * the authority for world identity, initial domain state, resource generation, or gameplay outcomes.
@@ -198,6 +198,76 @@
     depthOffset: TILE_SIZE / 2
   });
   window.KnowcraftGameCharacters = characterRegistry;
+
+  // Other players are read-only character projections from the Gateway's
+  // committed Region snapshots. The local player remains the sole client-
+  // controlled character until authoritative movement is enabled.
+  const serverActorCharacterIds = new Map();
+  function syncServerActorCharacters() {
+    const client = window.KnowcraftGatewayClient;
+    const runtimeSnapshot = client?.getRuntimeWorldSnapshot?.();
+    if (!runtimeSnapshot || !Array.isArray(runtimeSnapshot.regions)) return false;
+    let changed = false;
+    for (const region of runtimeSnapshot.regions) {
+      if (!Array.isArray(region?.actors)) continue;
+      for (const actor of region.actors) {
+        if (actor?.kind !== "player" || typeof actor.actor_id !== "string" ||
+            actor.actor_id === player.actorId ||
+            !Number.isSafeInteger(actor.position?.x) ||
+            !Number.isSafeInteger(actor.position?.y) ||
+            actor.region_id !== region.region_id) continue;
+        const recordId = "server-player:" + actor.actor_id;
+        const position = {
+          x: (actor.position.x + 0.5) * TILE_SIZE,
+          y: (actor.position.y + 0.5) * TILE_SIZE
+        };
+        const visual = {
+          image: explorerImage,
+          spritePath: activePlayerSpritePath,
+          spriteSize: activePlayerSpriteSize,
+          movementPhase: 0,
+          pressedKeys: EMPTY_ACTOR_KEYS,
+          settling: false,
+          active: true
+        };
+        const existingId = serverActorCharacterIds.get(actor.actor_id);
+        if (existingId && characterRegistry.get(existingId)) {
+          characterRegistry.update(existingId, {
+            ...position,
+            actorId: actor.actor_id,
+            playerId: actor.player_id,
+            regionId: actor.region_id,
+            visual
+          });
+        } else {
+          characterRegistry.register({
+            ...position,
+            facingAngle: 0,
+            actorId: actor.actor_id,
+            playerId: actor.player_id,
+            regionId: actor.region_id
+          }, {
+            id: recordId,
+            kind: "robot",
+            actorType: "player",
+            role: "player",
+            name: "Игрок",
+            ownerId: actor.player_id,
+            status: "world-projection",
+            depthOffset: TILE_SIZE / 2,
+            visual
+          });
+          serverActorCharacterIds.set(actor.actor_id, recordId);
+        }
+        changed = true;
+      }
+    }
+    if (changed && worldReady) resize();
+    return changed;
+  }
+  const EMPTY_ACTOR_KEYS = new Set();
+  window.addEventListener("knowcraft:world-event", syncServerActorCharacters);
+
 
   const baseRegistryApi = window.KnowcraftTileWorld?.BaseRegistry;
   const baseBotSystemApi = window.KnowcraftTileWorld?.BaseBotSystem;
@@ -1069,6 +1139,7 @@
 
   async function initializeTileWorld() {
     await worldBootstrap.initialize();
+    syncServerActorCharacters();
     // Re-apply the committed actor after bootstrap; local presentation setup
     // must never replace the server's selected spawn coordinate.
     applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());

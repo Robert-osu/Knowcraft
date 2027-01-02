@@ -223,6 +223,77 @@
               ...current, state_version: event.state_version,
               event_index: event.event_index, actors
             });
+          } else if (event.event_type === "player.actor.transferred_out") {
+            const actorId = event.payload.actor_id;
+            const playerId = event.payload.player_id;
+            const sourceRegionId = event.payload.source_region_id;
+            const destinationRegionId = event.payload.destination_region_id;
+            const destinationPosition = event.payload.destination_position;
+            const direction = event.payload.direction;
+            if (
+              typeof actorId !== "string" || typeof playerId !== "string" ||
+              sourceRegionId !== event.region_id ||
+              typeof destinationRegionId !== "string" ||
+              !Number.isSafeInteger(destinationPosition?.x) ||
+              !Number.isSafeInteger(destinationPosition?.y) ||
+              !["north", "south", "east", "west"].includes(direction)
+            ) {
+              throw new Error("player.actor.transferred_out payload is invalid");
+            }
+            let found = false;
+            const actors = current.actors.filter(actor => {
+              if (actor.actor_id !== actorId) return true;
+              if (
+                actor.player_id !== playerId ||
+                actor.region_id !== event.region_id
+              ) {
+                throw new Error("player.actor.transferred_out identity does not match its source projection");
+              }
+              found = true;
+              return false;
+            });
+            if (!found) throw new Error("player.actor.transferred_out references an unknown actor");
+            runtimeSnapshotRegions.set(event.region_id, {
+              ...current, state_version: event.state_version,
+              event_index: event.event_index, actors
+            });
+          } else if (event.event_type === "player.actor.transferred_in") {
+            const actorId = event.payload.actor_id;
+            const playerId = event.payload.player_id;
+            const sourceRegionId = event.payload.source_region_id;
+            const destinationRegionId = event.payload.destination_region_id;
+            const position = event.payload.position;
+            const direction = event.payload.direction;
+            if (
+              typeof actorId !== "string" || typeof playerId !== "string" ||
+              typeof sourceRegionId !== "string" ||
+              destinationRegionId !== event.region_id ||
+              !Number.isSafeInteger(position?.x) ||
+              !Number.isSafeInteger(position?.y) ||
+              !["north", "south", "east", "west"].includes(direction)
+            ) {
+              throw new Error("player.actor.transferred_in payload is invalid");
+            }
+            if (current.actors.some(actor =>
+              actor.player_id === playerId && actor.actor_id !== actorId
+            )) {
+              throw new Error("player.actor.transferred_in conflicts with an existing player identity");
+            }
+            const actors = current.actors.filter(actor => actor.actor_id !== actorId);
+            const spawn = event.payload.spawn && typeof event.payload.spawn === "object"
+              ? Object.freeze({ ...event.payload.spawn }) : undefined;
+            actors.push(Object.freeze({
+              actor_id: actorId,
+              player_id: playerId,
+              kind: "player",
+              region_id: event.region_id,
+              position: Object.freeze({ x: position.x, y: position.y }),
+              spawn
+            }));
+            runtimeSnapshotRegions.set(event.region_id, {
+              ...current, state_version: event.state_version,
+              event_index: event.event_index, actors
+            });
           } else {
             runtimeSnapshotRegions.set(event.region_id, {
               ...current, state_version: event.state_version,

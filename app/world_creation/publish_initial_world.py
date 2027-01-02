@@ -71,7 +71,7 @@ def main() -> int:
                         BEGIN
                             new_password := current_setting('app.world_publisher_password');
                             EXECUTE format(
-                                'ALTER ROLE %%I WITH PASSWORD %%L',
+                                'ALTER ROLE %%I WITH LOGIN PASSWORD %%L',
                                 'knowcraft_world_publisher',
                                 new_password
                             );

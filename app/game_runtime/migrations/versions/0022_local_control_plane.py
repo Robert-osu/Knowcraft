@@ -369,6 +369,29 @@ def upgrade() -> None:
             IF NOT FOUND THEN
                 RAISE EXCEPTION 'local Control Plane grant is stale, expired, or does not match the exact fence request';
             END IF;
+        ELSIF p_grant_id IS NOT NULL THEN
+            -- A provider switch is explicit, never a fallback. An etcd grant may
+            -- cross over only after it has advanced beyond every locally issued
+            -- epoch/revision and the prior local lease has expired.
+            PERFORM 1
+              FROM gameplay_local_owner_grants g
+              LEFT JOIN gameplay_ownership_fences current_fence
+                ON current_fence.world_id = g.world_id
+               AND current_fence.ownership_unit_id = g.ownership_unit_id
+             WHERE g.world_id = p_world_id
+               AND g.ownership_unit_id = p_unit_id
+               AND (
+                   g.lease_expires_at > clock_timestamp()
+                   OR g.last_issued_owner_epoch <> COALESCE(current_fence.ownership_epoch, 0)
+                   OR p_expected_previous_epoch <> COALESCE(current_fence.ownership_epoch, 0)
+                   OR p_owner_epoch <> COALESCE(current_fence.ownership_epoch, 0) + 1
+                   OR p_coordinator_epoch <= g.last_issued_coordinator_epoch
+                   OR p_control_plane_revision <= g.last_control_plane_revision
+               )
+             FOR UPDATE OF g;
+            IF FOUND THEN
+                RAISE EXCEPTION 'external Control Plane grant has not advanced beyond local issued authority';
+            END IF;
         END IF;
 
         old_owner_epoch := f.ownership_epoch;

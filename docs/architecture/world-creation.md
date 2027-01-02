@@ -186,7 +186,7 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 
 ## 12. Source implementation status — 2027-01-02
 
-**PARTIAL —** immutable domain contracts, an executable module registry and deterministic DAG executor, the registered Region-local terrain adapter, local World validation, the independent Region resource/object layer artifact contract, immutable PostgreSQL publication/read adapters, and a terrain-only Region Runtime handoff adapter are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
+**PARTIAL —** immutable domain contracts, an executable module registry and deterministic DAG executor, the registered Region-local terrain and crystal-resource adapters, exact layer validation, immutable PostgreSQL terrain/layer publication and read adapters, and a read-only terrain/resource Region Runtime handoff are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
 Not yet implemented: object placement generators and catalogue adapters, authoritative entity initialization, durable generation-job recovery, database provisioning, and a published World for the opt-in Runtime handoff. Migration 0016 is source-only and has not been applied. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
 
@@ -199,15 +199,9 @@ Not yet implemented: object placement generators and catalogue adapters, authori
 
 `app/world_creation/terrain_projection.py` converts a verified terrain artifact into a detached JSON-compatible view. It checks the artifact schema and digest. This is a read-only adapter, not a publication mechanism or a gameplay snapshot. No HTTP endpoint, client bootstrap integration, durable publication, or runtime state synchronization is connected yet. The client must not treat this view as authoritative gameplay state.
 
-### Terrain-only world preparation (partial)
+### Multi-layer World preparation (partial)
 
-`app/world_creation/terrain_world.py` composes per-Region terrain generation and
-whole-world validation using explicit definition, layout and profiles. It does
-not persist or publish anything. The caller must check the validation report.
-`project_terrain_world` in `terrain_projection.py` rejects invalid reports and
-projects the prepared artifacts for read-only consumption. This is a terrain-only
-view, not a live gameplay snapshot. Both interfaces are exported from
-`app.world_creation`.
+`app/world_creation/terrain_world.py` executes the profile-selected module DAG for each Region, aggregates the root terrain artifact and all selected `RegionLayerArtifact` outputs, and validates exact World coverage. It does not persist or publish anything. The caller must check the validation report. `project_terrain_world` in `terrain_projection.py` remains a terrain-only read projection, not a live gameplay snapshot.
 
 Still required: durable publication and version binding, concrete object/resource
 layers, runtime state initialization, transport and client bootstrap integration.
@@ -227,16 +221,17 @@ pending. No runtime verification has been performed.
 
 `app/world_creation/postgres_repository.py` provides `PostgresWorldRepository`.
 The publisher accepts only a `PreparedTerrainWorld` with a valid report, exact
-Region coverage, and matching artifact digests. It writes the immutable World
-version, its per-Region artifacts, and the publication marker in one PostgreSQL
-transaction. Repeating the same publication is idempotent; attempting to reuse
+Region and selected-layer coverage, and matching artifact digests. It writes the
+immutable World version, per-Region terrain artifacts, per-Region layer artifacts,
+and publication marker in one PostgreSQL transaction. Repeating the same publication is idempotent; attempting to reuse
 the same World/version identity with different content is rejected.
 
-Migration `0015_world_creation_publication` adds three append-only relations:
-`world_creation_versions`, `world_creation_region_artifacts`, and
-`world_creation_publications`. The dedicated `knowcraft_world_publisher`
-component role receives SELECT/INSERT only. The existing gameplay Runtime role
-receives SELECT only. Neither receives UPDATE/DELETE/TRUNCATE. The publisher
+Migration `0015_world_creation_publication` adds the immutable World version,
+terrain artifact, and publication relations. Migration `0016_world_creation_region_layers`
+adds the separate immutable Region-layer relation with a foreign key to its owning
+terrain artifact. The dedicated `knowcraft_world_publisher` component role receives
+SELECT/INSERT only; gameplay Runtime receives SELECT only. Neither receives
+UPDATE/DELETE/TRUNCATE. The publisher
 credential must be provisioned separately from gameplay runtime and fencer
 credentials; the migration identity remains administrative and is never used by
 the application.
@@ -275,7 +270,7 @@ on World Creation relations, including Region layers), passes
 `build_published_terrain_modules(snapshot)` to
 `ServerMultiRegionRuntime(region_modules=...)`, and calls
 `register_published_regions(runtime, snapshot)` before start. The setting is
-opt-in; it requires migration 0015, the runtime role's SELECT grants, and an
+opt-in; it requires migrations 0015–0016, the runtime role's SELECT grants, and an
 already published World. It cannot be combined with `KNOWCRAFT_REGIONS_JSON`.
 No migration has been applied and no database, tests, CI, Runtime, or client
 was executed.

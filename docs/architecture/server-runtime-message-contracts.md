@@ -343,3 +343,12 @@ The per-Region cursor is ordered by (`state_version`, `event_index`). Snapshot s
 
 
 Gateway polling uses a single bounded batch query across all Region cursors. Results are ordered by Region-local state version and event index, with Region identity as a tie-breaker; the client maintains independent cursors per Region and no global ordering is implied.
+
+### Direction-only player movement request
+
+The only currently accepted client gameplay command is:
+
+- envelope: `type=world.command`, `protocolVersion=1`, verified `worldId`, client-generated UUID `commandId`;
+- payload: `{type: "player.move", direction: "north" | "south" | "east" | "west"}`.
+
+The client does not send `actor_id`, `player_id`, `source_id`, Region identity, or destination coordinates. The Gateway derives player identity from the Oathkeeper token and the stable actor/source IDs from the trusted host mapping. The host admits the command only to the locally owned Headquarters Region under its current ownership epoch. The Region handler computes the adjacent cell and checks the published walkability mask and actor occupancy. Gateway's `world.command.queued` response means admission only; the authoritative movement fact is `player.actor.moved` inside `world.region.event`, emitted only after the fenced state/receipt/event/outbox transaction commits. A blocked move commits its command outcome without a movement event. The actor cannot cross the Region boundary until a separate transfer protocol exists.

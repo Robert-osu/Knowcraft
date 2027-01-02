@@ -119,3 +119,10 @@ The client Runtime is now instantiated by `new-world.js` for the authenticated c
 
 
 The modal-resume path also resets the injected driver's frame clock and wakes it through `ClientWorldRuntime`; `new-world.js` no longer starts or stops the `WorldLoop` directly after Runtime construction.
+
+
+## Runtime resource disposal ownership (2027-01-02)
+
+The Runtime now exposes `registerDisposer(id, dispose)` for resources whose construction remains in the legacy composition module. It accepts synchronous or asynchronous cleanup, runs callbacks once in reverse registration order, and runs them on explicit Runtime destruction or bootstrap initialization rollback. Runtime shutdown first suspends the existing frame driver, then disposes registered resources and lifecycle stages, and finally destroys the driver/activity manager.
+
+Registered resources include: base bot system (which now destroys all registered BotManagers), World Agent bridge, World Input listeners, player-action coordinator GameEvents subscription, modal-state subscription, viewport lifecycle listeners/observers and child widgets/dialogs, zoom viewport render surface, current-world-change listener, performance sampling interval, and active scan/mining work. The published-world bootstrap lifecycle itself still has no dedicated destroy operation. Anonymous DOM/window event handlers in `new-world.js`, shared render caches, and the primary viewport surface remain outside Runtime ownership. No tests, CI, or browser checks were run.

@@ -53,7 +53,7 @@ class PublishedWorldSnapshot:
     layer_artifacts: tuple[RegionLayerArtifact, ...] = ()
 
 
-def _profile_payload(profile: RegionGenerationProfile) -> dict[str, str]:
+def _profile_payload(profile: RegionGenerationProfile) -> dict[str, Any]:
     return {
         "profile_id": profile.profile_id,
         "version": profile.version,

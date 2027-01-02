@@ -15,7 +15,7 @@
     "/static/tile-world/core/world-profiler.js?v=runtime-activity-tab-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
     "/static/tile-world/core/texture-loader.js?v=runtime-world-bootstrap-cancel-2",
-    "/static/tile-world/core/tile-registry.js?v=tile-core-1",
+    "/static/tile-world/core/tile-registry.js?v=runtime-world-bootstrap-cancel-2",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/tile-variation-generator.js?v=ground-biome-profiler-1",

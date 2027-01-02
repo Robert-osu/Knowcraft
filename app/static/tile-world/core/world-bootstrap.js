@@ -122,10 +122,10 @@
       loadingTiming?.end(snapshotPhase);
       const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
       reportProgress(28, "Загрузка описаний мира");
-      const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
+      const entityModule = await import("/static/worlds/2d/world-entities.js?v=world-bootstrap-disposal-2");
       entityRegistry = entityModule.createWorldEntityRegistry();
       assertActive();
-      const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-operational-center-2");
+      const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=world-bootstrap-disposal-2");
       const buildingDefinitions = {};
       const groupDefinitions = {};
       const groupAnchors = new Map();

@@ -19,7 +19,7 @@
 - **CharacterRegistry** — хранит клиентские render-records персонажей со стабильными ID, метаданными, позициями и visual-параметрами; серверные player actors регистрируются как read-only projections, локальное управление ими не подразумевается.
 - **WorldSceneRenderer** — собирает игровой кадр в фиксированном порядке: земля и следы, задний слой препятствий, персонажи с сортировкой по глубине, передний слой препятствий, сканирование и эффекты добычи. Получает состояние и зависимости через frame-state, не владеет игровым состоянием.
 - **WorldLoop** — управляет планированием кадров через requestAnimationFrame, ограничением delta time, остановкой в паузе и в неактивном мире. Не содержит игровую механику.
-- **WorldNetworkClient** — подключает браузер к same-origin Network Gateway по WebSocket, принимает World/runtime snapshots и упорядоченные Domain Events, передаёт direction-only `player.move` commands и обновляет позиции только по подтверждённым событиям сервера.
+- **WorldNetworkClient** — подключает браузер к same-origin Network Gateway по WebSocket, принимает компактный каталог Region и начальное окно активных Region, обрабатывает потоковые загрузку/выгрузку Region и упорядоченные Domain Events, передаёт direction-only `player.move` commands.
 - **PlayerController** — обрабатывает WASD и локальную механику старого режима; для серверного актора отключает локальное изменение позиции. Подтверждённое движение сглаживает presentation layer.
 - **WorldInput** — регистрирует клавиатурные события игрового viewport и передаёт WASD как direction intents; не назначает identity и не меняет авторитетную позицию.
 - **WorldPerformanceMonitor** — с низкой частотой собирает показатели игрового и render FPS, среднее время рендера и сбрасывает выборки в паузе/неактивном мире. Не создаёт отдельный requestAnimationFrame.
@@ -89,8 +89,17 @@ renderer.render(context, map, registry, {
 
 На первом этапе используется текущий грунт `earth-gravel`. Повороты и отражения дают вариативность только при условии, что базовая текстура действительно бесшовная; визуальную проверку больших участков необходимо выполнить в браузере.
 
-- Published World Snapshot: Gateway передаёт проверенные manifest, terrain и versioned resource/object layers по Region; WorldBootstrap строит карту и здания из серверной публикации. Локальная процедурная генерация не подменяет опубликованный мир.
+- Published World Snapshot: Gateway передаёт проверенные manifest и компактный каталог всех Region (ID + grid coordinates), но terrain/resource payloads — только для активного окна. Первичное окно имеет радиус 1 Region (до 3×3). После подтверждённого перехода игрока между Region Gateway сдвигает окно, отправляет новые снимки и выгружает дальние; event cursors ведутся только для активных Region. WorldBootstrap добавляет/удаляет terrain и ресурсы в TileMap. Локальная процедурная генерация не подменяет опубликованный мир.
 
 ## Серверные акторы в отображении
 
-`new-world.js` читает `getRuntimeWorldSnapshot()` после завершения World bootstrap и регистрирует остальных `kind=player` из Region-проекций в `CharacterRegistry`. Локальный актор не дублируется; остальные игроки рисуются тем же спрайтом робота и участвуют в общем depth sorting. После `player.actor.spawned` синхронизация повторяется по `knowcraft:world-event`. Эти записи только для отображения. WASD отправляет серверу направление; Region проверяет маску terrain/resource/building collision и занятость клетки, сохраняет позицию с Domain Event, а браузер интерполирует только подтверждённые координаты. Движение ограничено Region с актором в Штабе; пересечение границы отключено до реализации actor transfer. Наличие сохранённого актора не означает online-presence.
+`new-world.js` читает `getRuntimeWorldSnapshot()` и регистрирует остальных `kind=player` из активных Region-проекций в `CharacterRegistry`. Локальный актор не дублируется; остальные игроки рисуются тем же спрайтом робота и участвуют в общем depth sorting. Синхронизация повторяется по `knowcraft:world-event` и `knowcraft:world-runtime-snapshot-ready`, поэтому состав персонажей следует за загрузкой/выгрузкой Region. Эти записи только для отображения. WASD отправляет серверу направление; Region проверяет маску terrain/resource/building collision и занятость клетки, сохраняет позицию с Domain Event, а браузер интерполирует только подтверждённые координаты. Пересечение Region поддерживает атомарный same-server transfer; cross-server owner routing остаётся отложенным. Наличие сохранённого актора не означает online-presence.
+
+
+## Streaming limits
+
+- The Region catalog is intentionally global and compact; it contains no terrain or resource payloads.
+- The client retains terrain/resource cells only for the active Region window. A 3×3 window is a prefetch buffer, not a viewport-only slice.
+- Static building definitions/placements are still initialized from the initial window. The current Headquarters + Terminal package is in the spawn window; arbitrary static-object streaming and player-built structures require a follow-up change.
+- PostgreSQL and the authoritative Region runtime continue to retain the complete world. Client unload is never a server-side world deletion.
+- The implementation is source-reviewed only; browser boundary-crossing and two-client acceptance remain pending.

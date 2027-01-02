@@ -4,7 +4,7 @@ ROLE: adapt verified immutable terrain artifacts into Region-local Runtime capab
 FLOW: verify published snapshot -> expose one immutable terrain capability per Region ->
 register each 16x16 tile Region as its singleton runtime Chunk before host start.
 LEVELS: L1 = persistent World bootstrap; L2 = World Creation/Region Runtime boundary;
-L3 = build_region_modules and register_published_regions.
+L3 = build_published_terrain_modules and register_published_regions.
 STATUS: PARTIAL — terrain capability and placement adapters are implemented in source.
 NEXT: wire the adapter into application lifespan and add versioned object/resource
 layers plus authoritative player/Headquarters state before claiming a playable World.
@@ -95,7 +95,7 @@ def _terrain_for_region(
     )
 
 
-def build_region_modules(
+def build_published_terrain_modules(
     snapshot: PublishedWorldSnapshot,
 ) -> tuple["RegionModuleDefinition", ...]:
     """Build the RegionModule provider that exposes verified terrain per Region.
@@ -107,8 +107,20 @@ def build_region_modules(
 
     if not isinstance(snapshot, PublishedWorldSnapshot):
         raise TypeError("snapshot must be a PublishedWorldSnapshot")
-    if snapshot.manifest.world_id != snapshot.definition.world_id:
-        raise ValueError("published manifest and World definition identities differ")
+    manifest = snapshot.manifest
+    definition = snapshot.definition
+    layout = snapshot.layout
+    if (
+        manifest.world_id != definition.world_id
+        or manifest.definition_version != definition.version
+        or manifest.layout_id != layout.layout_id
+        or manifest.layout_version != layout.version
+        or manifest.world_seed != definition.world_seed
+        or manifest.pipeline_version != definition.pipeline_version
+        or manifest.content_catalog_version != definition.content_catalog_version
+        or manifest.lifecycle_state.value != "published"
+    ):
+        raise ValueError("published manifest and World definition/layout identities differ")
     if snapshot.layout.region_width_tiles != 16 or snapshot.layout.region_height_tiles != 16:
         raise ValueError(
             "initial Runtime mapping requires one 16x16 tile Region per singleton Chunk"
@@ -118,6 +130,10 @@ def build_region_modules(
     artifacts = {item.region_id: item for item in snapshot.artifacts}
     if len(artifacts) != len(snapshot.artifacts) or set(artifacts) != set(expected):
         raise ValueError("published terrain artifacts do not exactly cover the layout")
+    if dict(manifest.region_artifact_digests) != {
+        region_id: artifact.content_digest for region_id, artifact in artifacts.items()
+    }:
+        raise ValueError("published manifest artifact digests do not match snapshot")
 
     terrain_by_region: dict[str, PublishedRegionTerrain] = {}
     for region_id, placement in expected.items():

@@ -30,7 +30,8 @@
     function has(id) { return definitions.has(id); }
     function remove(id) { return definitions.delete(id); }
     function list() { return Array.from(definitions.values()); }
-    return Object.freeze({ register, replace, get, has, remove, list });
+    function destroy() { definitions.clear(); }
+    return Object.freeze({ register, replace, get, has, remove, list, destroy });
   }
   return Object.freeze({ createRegistry });
 });

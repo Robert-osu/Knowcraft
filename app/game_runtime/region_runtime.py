@@ -261,6 +261,30 @@ class ServerMultiRegionRuntime:
                 _admission_token=entry.admission_token,
             )
 
+    def get_player_actor_location(self, *, player_id: str) -> dict[str, Any] | None:
+        """Resolve authenticated player identity through the DB-maintained directory."""
+        if self._postgres_committer is None:
+            raise RuntimeError("player actor directory requires PostgreSQL-authoritative hosting")
+        try:
+            canonical_player_id = str(UUID(player_id))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValueError("player_id must be a UUID string") from exc
+        if canonical_player_id != player_id:
+            raise ValueError("player_id must use canonical UUID form")
+        location = self._postgres_committer.load_player_actor_location(
+            self.world_id, canonical_player_id,
+        )
+        if location is None:
+            return None
+        return {
+            "world_id": location.world_id,
+            "player_id": location.player_id,
+            "actor_id": location.actor_id,
+            "region_id": location.ownership_unit_id,
+            "location_version": location.location_version,
+            "updated_at": location.updated_at.isoformat(),
+        }
+
     def ensure_player_actor(
         self, region_id: str, *, player_id: str,
     ) -> dict[str, Any]:
@@ -280,6 +304,32 @@ class ServerMultiRegionRuntime:
             raise ValueError("authenticated player_id must use canonical UUID form")
         if self._postgres_committer is None:
             raise RuntimeError("player actor bootstrap requires PostgreSQL-authoritative Region hosting")
+
+        # Once an actor exists, its database directory location wins over the
+        # initial Headquarters spawn Region. Never create a second actor because
+        # the authenticated player's actor has moved elsewhere.
+        location = self.get_player_actor_location(player_id=canonical_player_id)
+        if location is not None:
+            located_region_id = location["region_id"]
+            with self._lock:
+                located_entry = self._regions.get(located_region_id)
+                if (
+                    self._destroyed or not self._started or located_entry is None
+                    or not located_entry.ready or located_entry.state != "running"
+                ):
+                    raise RuntimeError(
+                        "player actor is owned by a Region not hosted and ready on this server"
+                    )
+            existing_actor = self.get_player_actor(
+                located_region_id, player_id=canonical_player_id,
+            )
+            if (
+                existing_actor is None
+                or existing_actor.get("actor_id") != location["actor_id"]
+                or existing_actor.get("region_id") != located_region_id
+            ):
+                raise RuntimeError("player actor directory does not match committed Region state")
+            return {"status": "existing", "actor": existing_actor}
 
         with self._lock:
             entry = self._regions.get(region_id)
@@ -401,8 +451,16 @@ class ServerMultiRegionRuntime:
             return False
         if direction not in ("north", "south", "east", "west"):
             return False
-        region_id = self.player_spawn_region_id
-        if not region_id or self._postgres_committer is None:
+        if self._postgres_committer is None:
+            return False
+        location = self._postgres_committer.load_player_actor_location(
+            self.world_id, canonical_player_id,
+        )
+        region_id = (
+            location.ownership_unit_id
+            if location is not None else self.player_spawn_region_id
+        )
+        if not region_id:
             return False
 
         with self._lock:
@@ -435,6 +493,7 @@ class ServerMultiRegionRuntime:
         if (
             actor is None or actor.get("actor_id") != actor_id
             or actor.get("region_id") != region_id
+            or (location is not None and location.actor_id != actor_id)
         ):
             return False
         command = CommandEnvelope(

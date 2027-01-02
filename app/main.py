@@ -89,7 +89,7 @@ def _build_gameplay_runtime():
     # Force URL/driver validation during startup, before any Region is admitted.
     gameplay_engine = get_gameplay_engine()
 
-    # Published World loading is opt-in until migration 0015 and the runtime
+    # Published World loading is opt-in until migrations 0015–0016 and the runtime
     # role's SELECT grants have been provisioned on the target PostgreSQL DB.
     published_version = os.getenv("KNOWCRAFT_PUBLISHED_WORLD_VERSION", "").strip()
     published_snapshot = None

@@ -1,7 +1,9 @@
-"""Verify short-lived identity tokens issued by the Ory Oathkeeper boundary.
+"""Verify server-issued credentials at the multiplayer Gateway boundary.
 
-The Gateway trusts only this signed token, never identity headers or fields supplied
-inside a client command. The configured JWKS file must contain public keys only.
+The current browser Gateway authenticates the same-origin HttpOnly Identity session
+cookie directly against PostgreSQL through the restricted Identity DB role. Legacy
+RS256 token verification helpers remain available for isolated future integrations;
+the browser WebSocket path does not depend on a JWT issuer or client identity headers.
 """
 from __future__ import annotations
 

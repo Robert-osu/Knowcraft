@@ -78,6 +78,7 @@ class ServerMultiRegionRuntime:
         ownership_renew_interval_seconds: float = 5.0,
         outbox_publisher: OutboxPublisher | Callable | None = None,
         region_modules: Iterable[RegionModuleDefinition] = (),
+        player_spawn_region_id: str | None = None,
         outbox_batch_size: int = 100,
         outbox_poll_interval_seconds: float = 0.5,
     ) -> None:
@@ -89,6 +90,11 @@ class ServerMultiRegionRuntime:
             from .persistence import SQLAlchemyWorldControlPlaneRepository
             repository = SQLAlchemyWorldControlPlaneRepository()
         self.world_id = world_id
+        if player_spawn_region_id is not None and (
+            not isinstance(player_spawn_region_id, str) or not player_spawn_region_id.strip()
+        ):
+            raise ValueError("player_spawn_region_id must be a non-empty Region ID when provided")
+        self.player_spawn_region_id = player_spawn_region_id
         self.local_server_id = local_server_id
         if coordinator_server_id is not None and (not isinstance(coordinator_server_id, str) or not coordinator_server_id.strip()):
             raise ValueError("coordinator_server_id must be a non-empty string when provided")
@@ -315,6 +321,17 @@ class ServerMultiRegionRuntime:
         ))
         command_id = f"player-spawn:{canonical_player_id}"
         source_id = f"player:{canonical_player_id}"
+        prior = self.get_command_status(
+            region_id, source_id=source_id, command_id=command_id,
+        )
+        if prior is not None:
+            status_value = prior.status.value
+            if status_value in ("failed", "rejected"):
+                raise RuntimeError(f"player spawn command is terminal: {status_value}")
+            if status_value == "completed":
+                raise RuntimeError("player spawn receipt completed without its actor state")
+            if status_value == "executing":
+                raise RuntimeError("player spawn command outcome is ambiguous; Region recovery is required")
         command = CommandEnvelope(
             world_id=self.world_id,
             command_id=command_id,

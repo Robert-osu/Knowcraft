@@ -271,3 +271,84 @@ class RuntimeCheckpointRecord(GameplayBase):
     state_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
     state: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     captured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class PlayerActorDirectoryRecord(GameplayBase):
+    """World-wide authenticated player-to-actor location projection."""
+
+    __tablename__ = "gameplay_player_actor_directory"
+    __table_args__ = (
+        CheckConstraint(
+            "player_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'",
+            name="ck_gameplay_actor_directory_player_uuid_length",
+        ),
+        CheckConstraint("btrim(actor_id) <> ''", name="ck_gameplay_actor_directory_actor_nonempty"),
+        CheckConstraint("btrim(ownership_unit_id) <> ''", name="ck_gameplay_actor_directory_region_nonempty"),
+        CheckConstraint("location_version >= 1", name="ck_gameplay_actor_directory_location_version_positive"),
+        UniqueConstraint("world_id", "actor_id", name="uq_gameplay_actor_directory_world_actor"),
+        Index("ix_gameplay_actor_directory_region", "world_id", "ownership_unit_id"),
+    )
+
+    world_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    player_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    ownership_unit_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    location_version: Mapped[int] = mapped_column(BigInteger, nullable=False, default=1, server_default="1")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+class ActorRegionTransferRecord(GameplayBase):
+    """Idempotency journal for the atomic two-Region actor handoff."""
+
+    __tablename__ = "gameplay_actor_region_transfers"
+    __table_args__ = (
+        CheckConstraint(
+            "player_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'",
+            name="ck_gameplay_transfer_player_uuid_length",
+        ),
+        CheckConstraint("btrim(actor_id) <> ''", name="ck_gameplay_transfer_actor_nonempty"),
+        CheckConstraint("btrim(source_region_id) <> ''", name="ck_gameplay_transfer_source_nonempty"),
+        CheckConstraint("btrim(destination_region_id) <> ''", name="ck_gameplay_transfer_destination_nonempty"),
+        CheckConstraint("source_region_id <> destination_region_id", name="ck_gameplay_transfer_regions_distinct"),
+        CheckConstraint("source_expected_state_version >= 0 AND destination_expected_state_version >= 0", name="ck_gameplay_transfer_expected_versions_nonnegative"),
+        CheckConstraint("source_committed_state_version IS NULL OR source_committed_state_version >= 1", name="ck_gameplay_transfer_source_committed_version_positive"),
+        CheckConstraint("destination_committed_state_version IS NULL OR destination_committed_state_version >= 1", name="ck_gameplay_transfer_destination_committed_version_positive"),
+        CheckConstraint("length(semantic_fingerprint) = 64", name="ck_gameplay_transfer_fingerprint_sha256"),
+        CheckConstraint("btrim(command_source_id) <> '' AND btrim(command_id) <> ''", name="ck_gameplay_transfer_command_identity_nonempty"),
+        CheckConstraint("status IN ('requested', 'prepared', 'committed', 'aborted', 'failed')", name="ck_gameplay_transfer_status"),
+        CheckConstraint(
+            "(status = 'committed' AND committed_at IS NOT NULL "
+            "AND source_committed_state_version IS NOT NULL "
+            "AND destination_committed_state_version IS NOT NULL) OR "
+            "(status <> 'committed' AND committed_at IS NULL "
+            "AND source_committed_state_version IS NULL "
+            "AND destination_committed_state_version IS NULL)",
+            name="ck_gameplay_transfer_commit_fields_consistent",
+        ),
+        UniqueConstraint("world_id", "command_source_id", "command_id", name="uq_gameplay_transfer_command_identity"),
+        Index(
+            "uq_gameplay_transfer_one_active_per_actor",
+            "world_id", "actor_id", unique=True,
+            postgresql_where=__import__("sqlalchemy").text("status IN ('requested', 'prepared')"),
+        ),
+        Index("ix_gameplay_transfer_player_created", "world_id", "player_id", "created_at"),
+    )
+
+    world_id: Mapped[str] = mapped_column(String(120), primary_key=True)
+    transfer_id: Mapped[str] = mapped_column(String(160), primary_key=True)
+    player_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    actor_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_region_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    destination_region_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    source_expected_state_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    destination_expected_state_version: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    source_committed_state_version: Mapped[int | None] = mapped_column(BigInteger)
+    destination_committed_state_version: Mapped[int | None] = mapped_column(BigInteger)
+    semantic_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    command_source_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    command_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="requested", server_default="requested")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    prepared_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    committed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    aborted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

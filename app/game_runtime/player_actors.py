@@ -56,6 +56,9 @@ class PlayerActorModule:
             raise ValueError("initial player spawn slots must belong to starting Headquarters")
 
     def register(self, context: Any) -> None:
+        # Only the Region containing the published Headquarters owns player actors.
+        if not self.spawn_slots:
+            return
         self._events = context.events
         owner = self.module_id
         context.register_resource("game.actors", [], owner_system_id=owner)

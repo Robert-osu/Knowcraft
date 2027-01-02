@@ -338,6 +338,25 @@ class ServerMultiRegionRuntime:
             "command_id": command_id,
         }
 
+    def get_player_actor(
+        self, region_id: str, *, player_id: str,
+    ) -> dict[str, Any] | None:
+        """Read the committed player actor projection from its owning Region."""
+        if self._postgres_committer is None:
+            raise RuntimeError("player actor lookup requires PostgreSQL-authoritative Region hosting")
+        current = self._postgres_committer.load_region_state(self.world_id, region_id)
+        actors = current.state.get("game.actors")
+        if not isinstance(actors, list):
+            raise RuntimeError(
+                "Region state has no game.actors resource; PlayerActorModule was not installed"
+            )
+        actor = next(
+            (item for item in actors if isinstance(item, dict)
+             and item.get("player_id") == player_id),
+            None,
+        )
+        return None if actor is None else dict(actor)
+
     def get_command_status(
         self, region_id: str, *, source_id: str, command_id: str,
     ) -> CommandStatusSnapshot | None:

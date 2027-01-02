@@ -12,6 +12,7 @@ import os
 import time
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from starlette.concurrency import run_in_threadpool
 
 from .identity import GatewayAuthenticationError, verify_gateway_token
 
@@ -64,7 +65,41 @@ async def game_websocket(websocket: WebSocket) -> None:
         await websocket.close(code=4401, reason="Authentication failed")
         return
 
+    runtime = getattr(websocket.app.state, "game_runtime", None)
+    spawn_region_id = getattr(runtime, "player_spawn_region_id", None)
+    if runtime is None or not spawn_region_id:
+        await websocket.close(code=1013, reason="Authoritative game world is not ready")
+        return
+
     await websocket.accept()
+    try:
+        spawn = await run_in_threadpool(
+            runtime.ensure_player_actor,
+            spawn_region_id,
+            player_id=identity.player_id,
+        )
+        actor = spawn.get("actor") if isinstance(spawn, dict) else None
+        deadline = time.monotonic() + 5.0
+        while actor is None and time.monotonic() < deadline:
+            actor = await run_in_threadpool(
+                runtime.get_player_actor,
+                spawn_region_id,
+                player_id=identity.player_id,
+            )
+            if actor is None:
+                await asyncio.sleep(0.1)
+        if actor is None:
+            await websocket.send_json({
+                "type": "gateway.error",
+                "code": "player_spawn_not_committed",
+                "message": "The authoritative Region has not committed the player spawn yet.",
+            })
+            await websocket.close(code=1013, reason="Player spawn is pending; reconnect")
+            return
+    except Exception:
+        await websocket.close(code=1013, reason="Player actor could not be initialized")
+        return
+
     connected_at = time.monotonic()
     await websocket.send_json({
         "type": "gateway.connected",
@@ -72,6 +107,10 @@ async def game_websocket(websocket: WebSocket) -> None:
         "userId": identity.user_id,
         "playerId": identity.player_id,
         "connectionLifetimeSeconds": lifetime,
+    })
+    await websocket.send_json({
+        "type": "player.actor.ready",
+        "actor": actor,
     })
 
     try:
@@ -100,13 +139,13 @@ async def game_websocket(websocket: WebSocket) -> None:
                 await websocket.send_json({"type": "pong", "requestId": message.get("requestId")})
                 continue
 
-            # Never accept commands until the authoritative player→actor and
-            # player→Region mapping is installed. In particular, do not use any
-            # actor_id/source_id supplied by the client as a fallback.
+            # Actor bootstrap is available, but gameplay command dispatch remains
+            # disabled until command schemas, authorization, and replication are wired.
+            # Never use actor_id/source_id supplied by the client as authority.
             await websocket.send_json({
                 "type": "gateway.error",
-                "code": "gameplay_ingress_not_ready",
-                "message": "Gameplay command ingress is not enabled yet.",
+                "code": "gameplay_commands_not_ready",
+                "message": "Gameplay commands are not enabled yet.",
             })
             await websocket.close(code=1013, reason="Gameplay ingress is not ready")
             return

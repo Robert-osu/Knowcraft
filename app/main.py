@@ -95,6 +95,7 @@ def _build_gameplay_runtime():
     # role's SELECT grants have been provisioned on the target PostgreSQL DB.
     published_version = os.getenv("KNOWCRAFT_PUBLISHED_WORLD_VERSION", "").strip()
     published_snapshot = None
+    player_spawn_region_id = None
     region_modules = build_region_modules()
     if published_version:
         from .world_creation import (
@@ -104,10 +105,17 @@ def _build_gameplay_runtime():
         published_snapshot = PostgresWorldRepository(
             gameplay_engine
         ).load_published(world_id, published_version)
-        region_modules = (
-            *region_modules,
-            *build_published_terrain_modules(published_snapshot),
-        )
+        published_modules = build_published_terrain_modules(published_snapshot)
+        region_modules = (*region_modules, *published_modules)
+        if any(
+            layer.layer_id == "knowcraft.objects.starting-base"
+            and layer.layer_kind == "object"
+            for layer in published_snapshot.layer_artifacts
+        ):
+            from .world_creation.spawn import resolve_headquarters_spawn_point_from_verified_snapshot
+            player_spawn_region_id = resolve_headquarters_spawn_point_from_verified_snapshot(
+                published_snapshot,
+            ).region_id
 
     runtime = ServerMultiRegionRuntime(
         world_id,
@@ -116,6 +124,7 @@ def _build_gameplay_runtime():
         postgres_committer=PostgresAuthoritativeCommitter(),
         consensus_control_plane=control_plane,
         region_modules=region_modules,
+        player_spawn_region_id=player_spawn_region_id,
         ownership_renew_interval_seconds=float(
             os.getenv("KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL", "5")
         ),

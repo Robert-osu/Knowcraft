@@ -124,6 +124,9 @@ from .region_modules import (
     RegionEventBus,
     build_region_modules,
 )
+from .player_actors import (
+    PlayerActorModule, PlayerSpawnSlot, player_actor_module_definition,
+)
 from .system_registry import (
     SystemDescriptor,
     SystemLifecycle,
@@ -211,6 +214,9 @@ __all__ = [
     "RegionModuleRegistrationError",
     "RegionEventBus",
     "build_region_modules",
+    "PlayerActorModule",
+    "PlayerSpawnSlot",
+    "player_actor_module_definition",
     "ResourceDescriptor",
     "ResourceRegistry",
     "ResourceRegistryError",

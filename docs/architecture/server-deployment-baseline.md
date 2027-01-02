@@ -64,3 +64,24 @@ These are scale-out tasks. They must use established components where suitable; 
 ## Relationship to other architecture documents
 
 This decision defines the initial deployment topology. The detailed ownership handoff, database fencing, trusted commit boundary, and safety gates remain specified in [distributed-world-runtime-design.md](distributed-world-runtime-design.md). The ordered implementation map is [server-runtime-implementation-roadmap.md](server-runtime-implementation-roadmap.md).
+
+## Implementation gap: single-host startup
+
+The current application composition in `app/main.py` still requires
+`KNOWCRAFT_ETCD_ENDPOINT` and constructs `EtcdV3ControlPlaneClient` whenever
+multiplayer gameplay is enabled. This is a source-level mismatch with the
+single-host baseline above, not a requirement to deploy etcd on the first host.
+The local placement directory is not itself an ownership-grant provider.
+
+Before declaring the single-host deployment ready, provide a local implementation
+of the ownership-grant contract and select it explicitly in application composition.
+It must preserve the existing PostgreSQL fencing, lease, epoch, capability and
+atomic commit contracts; do not substitute placement metadata for a grant or
+bypass the authoritative commit boundary. Keep the etcd adapter available for the
+future distributed topology. No automatic fallback from an unavailable etcd service
+to local ownership is permitted.
+
+Status: **planned, not implemented**. The current multiplayer source requires etcd;
+no single-host ownership adapter or deployment verification is claimed. Multiple
+players on one game server do not require cross-server Region routing; remote-owner
+routing remains a separate scale-out task.

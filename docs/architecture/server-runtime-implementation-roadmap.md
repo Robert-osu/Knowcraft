@@ -374,7 +374,7 @@ Implemented in source:
 
 Still required before enabling boundary movement:
 - [x] Add migration `0020_atomic_actor_region_transfer` with one SECURITY DEFINER transfer entry point: deterministic dual-fence locking, both Owner proofs, both Coordinator attestations/leases, source receipt, both Region states, directory, journal, events, and Outbox are handled in one transaction. Destination movement is derived from direction and validated against the pinned published terrain/resource/object layers.
-- [x] Add `PostgresAuthoritativeCommitter.commit_actor_region_transfer`, deterministic transfer identity, idempotent committed replay, and typed commit result.
+- [x] Add `PostgresAuthoritativeCommitter.commit_actor_region_transfer`, deterministic transfer identity, exact committed-position replay, and typed commit result.
 - [x] Add migration `0021_player_actor_resource_bootstrap` to backfill the actor resource in all player-enabled published Regions before module v3 restores them.
 - [x] Integrate co-located source/destination Scheduler admission closure, queue drain, suspension, atomic commit, and owner-thread publication of both committed snapshots. Unresolved commit outcomes fail both local Regions closed.
 - [x] Resolve current actor Region from the DB directory and reduce committed transfer-out/in events in the client; Gateway movement remains direction-only.

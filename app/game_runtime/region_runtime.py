@@ -7,15 +7,12 @@ the configured Region module graph -> initialize on first successful tick -> adm
 commands while readiness and epoch checks pass -> stop and join every owned Region thread.
 LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime hosting,
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
-STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness, player actor bootstrap, DB-directory-backed actor location lookup, and trusted direction-only movement admission,
-ownership grant renewal, PostgreSQL fence revocation, internal durable command-status
-retrieval, allowlisted committed actor snapshots, ordered Region event reads, and
-configuration-time gameplay module registration are wired. The host can
+STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness, player actor bootstrap, DB-directory-backed actor location lookup, trusted direction-only movement admission, local dual-Region freeze/commit/restore orchestration, ownership grant renewal, PostgreSQL fence revocation, internal durable command-status retrieval, allowlisted committed actor snapshots, ordered Region event reads, and configuration-time gameplay module registration are wired. The host can
 own an injected Outbox relay worker. A first Headquarters assignment-report consumer
 and publisher factory now exist, backed by a restricted append-only report projection
 and transactional Inbox deduplication.
-NEXT: add atomic actor transfer between Regions and cross-server Region
-routing, and additional bot/resource/building projections. Inject the assignment-report publisher from application
+NEXT: add authenticated cross-server Region-owner routing and recovery for suspended
+Regions after process loss, then additional bot/resource/building projections. Inject the assignment-report publisher from application
 lifespan, emit assignment terminal events from the authoritative bot workflow,
 provision migration 0014 and the consumer login, and expose consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide

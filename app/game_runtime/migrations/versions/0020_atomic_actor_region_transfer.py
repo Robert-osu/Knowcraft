@@ -26,6 +26,9 @@ def upgrade() -> None:
         IF NOT has_schema_privilege(current_user, 'public', 'CREATE') THEN
             RAISE EXCEPTION 'migration owner requires CREATE on public';
         END IF;
+        IF COALESCE((SELECT rolsuper FROM pg_roles WHERE rolname = current_user), true) THEN
+            RAISE EXCEPTION 'transfer procedure owner must not be a PostgreSQL superuser';
+        END IF;
         IF current_user IN ('knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer') THEN
             RAISE EXCEPTION 'transfer procedures must be owned by the privileged migration/table owner';
         END IF;
@@ -193,7 +196,7 @@ def upgrade() -> None:
     SET search_path = pg_catalog, public, pg_temp
     AS $fn$
     DECLARE
-        v_now timestamptz := clock_timestamp();
+        v_now timestamptz;
         v_expected_transfer_id text;
         v_transfer_fingerprint text;
         v_transfer gameplay_actor_region_transfers%ROWTYPE;
@@ -378,6 +381,17 @@ def upgrade() -> None:
                 p_world_id, p_source_region_id, p_source_capability
             );
         END IF;
+        IF EXISTS (
+            SELECT 1 FROM public.gameplay_ownership_fences
+             WHERE world_id = p_world_id
+               AND ownership_unit_id IN (p_source_region_id, p_destination_region_id)
+               AND lease_expires_at IS NOT NULL
+               AND lease_expires_at <= clock_timestamp()
+        ) THEN
+            RAISE EXCEPTION 'one of the Region transfer ownership leases expired while acquiring both fences'
+                USING ERRCODE = '28000';
+        END IF;
+        v_now := clock_timestamp();
 
         SELECT * INTO v_receipt
           FROM public.gameplay_command_receipts

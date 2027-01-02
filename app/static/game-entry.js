@@ -7,7 +7,7 @@
     "/static/tile-world/runtime/client/activity-manager.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/render-scheduler.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/client-world-runtime.js?v=world-runtime-foundation-1",
-    "/static/tile-world/runtime/client/network-client.js?v=published-world-snapshot-1",
+    "/static/tile-world/runtime/client/network-client.js?v=authoritative-player-movement-1",
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=runtime-measured-subscribers-1",
@@ -65,7 +65,7 @@
     "/static/tile-world/core/world-player-action-coordinator.js?v=player-input-event-consumer-1",
     "/static/tile-world/core/world-resource-query.js?v=world-resource-query-1",
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
-    "/static/tile-world/core/player-controller.js?v=player-controller-4-actor-state",
+    "/static/tile-world/core/player-controller.js?v=server-authoritative-movement-1",
     "/static/tile-world/core/terminal-map-composer.js?v=terminal-map-composer-2",
     "/static/tile-world/core/terminal-map-data.js?v=terminal-map-data-unknown-all-zoom-2",
     "/static/tile-world/core/terminal-map-renderer.js?v=terminal-map-renderer-density-unknown-1",
@@ -73,7 +73,7 @@
     "/static/tile-world/core/terminal-map-assets.js?v=terminal-map-assets-1",
     "/static/tile-world/core/terminal-map-controller.js?v=terminal-map-controller-cell-inspection-1",
     "/static/tile-world/core/terminal-management.js?v=terminal-management-density-inspector-1",
-    "/static/tile-world/core/world-input.js?v=world-input-stability-events-2",
+    "/static/tile-world/core/world-input.js?v=server-movement-intents-1",
     "/static/tile-world/core/world-loop.js?v=runtime-measured-callbacks-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
     "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
@@ -97,7 +97,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=server-actor-presentation-1",
+    "/static/new-world.js?v=authoritative-player-movement-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

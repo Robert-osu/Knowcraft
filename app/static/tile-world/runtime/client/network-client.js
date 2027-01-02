@@ -1,8 +1,8 @@
 /**
  * ROLE: authenticated browser transport for actor readiness, World bootstrap, and Region replication.
- * STATUS: PARTIAL — immutable World and allowlisted mutable actor snapshots plus ordered event
- * transport exist; only player.actor.spawned is reduced into client state. Gameplay commands,
- * general entity projection, and authoritative movement remain disabled.
+ * STATUS: PARTIAL — immutable World and allowlisted mutable player-actor snapshots plus ordered event
+ * transport exist; player.actor.spawned is reduced into client state and exposed to presentation.
+ * Gameplay commands and authoritative movement remain disabled.
  */
 (() => {
   "use strict";

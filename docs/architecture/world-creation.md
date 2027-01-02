@@ -184,9 +184,9 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 
 ## 12. Source implementation status — 2027-01-01
 
-**PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, local World validation, and the independent Region resource/object layer artifact contract are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
+**PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, local World validation, the independent Region resource/object layer artifact contract, immutable PostgreSQL publication/read adapters, and a terrain-only Region Runtime handoff adapter are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
-Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, PostgreSQL World persistence and publication, durable generation-job recovery, and runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
+Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, durable generation-job recovery, and application-lifespan wiring of the terrain-only Runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
 
 ### Layer identity normalization
 

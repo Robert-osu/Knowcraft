@@ -1,7 +1,8 @@
 """Authenticated WebSocket ingress for player bootstrap, replication, and movement.
 
-The Gateway derives player and actor identity from the verified session and routes
-direction-only movement intents through the trusted Region host.
+The Gateway validates the same-origin HttpOnly Identity session cookie, derives player
+and actor identity server-side, and routes direction-only movement through the trusted
+Region host. Session revocation is rechecked while the connection remains open.
 """
 from __future__ import annotations
 
@@ -44,7 +45,7 @@ def _connection_lifetime() -> int:
 
 @router.websocket("/api/game/ws")
 async def game_websocket(websocket: WebSocket) -> None:
-    """Accept only Oathkeeper-signed identities and enforce a bounded connection."""
+    """Accept only an active Identity session cookie and enforce bounded access."""
     origins = _allowed_origins()
     origin = websocket.headers.get("origin", "")
     if not origins or origin not in origins:

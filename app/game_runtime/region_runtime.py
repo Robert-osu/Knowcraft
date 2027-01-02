@@ -24,6 +24,7 @@ and release its grant only after exact DB-fence revocation.
 
 from __future__ import annotations
 from dataclasses import dataclass, field
+from uuid import NAMESPACE_URL, UUID, uuid5
 from datetime import datetime, timezone
 from threading import Event, Lock, Thread, current_thread
 from typing import Any, Callable, Iterable, Mapping
@@ -252,6 +253,90 @@ class ServerMultiRegionRuntime:
                 command, source_id=source_id,
                 _admission_token=entry.admission_token,
             )
+
+    def ensure_player_actor(
+        self, region_id: str, *, player_id: str,
+    ) -> dict[str, Any]:
+        """Return an existing player actor or durably queue its Headquarters spawn.
+
+        player_id must come from authenticated Identity context. This method
+        constructs all command identity fields itself; it accepts no actor ID,
+        source ID, or coordinates from the caller.
+        """
+        if not isinstance(player_id, str):
+            raise TypeError("authenticated player_id must be a UUID string")
+        try:
+            canonical_player_id = str(UUID(player_id))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValueError("authenticated player_id must be a UUID string") from exc
+        if canonical_player_id != player_id:
+            raise ValueError("authenticated player_id must use canonical UUID form")
+        if self._postgres_committer is None:
+            raise RuntimeError("player actor bootstrap requires PostgreSQL-authoritative Region hosting")
+
+        with self._lock:
+            entry = self._regions.get(region_id)
+            if (
+                self._destroyed or not self._started or entry is None
+                or not entry.ready or entry.state != "running"
+            ):
+                raise RuntimeError("player spawn Region is not ready on this server")
+            controller = entry.ownership_controller
+            placement = self._control_plane.placement(region_id)
+            if placement is None or placement.owner_server_id != self.local_server_id:
+                raise RuntimeError("player spawn Region is not locally owned")
+            if controller is not None:
+                grant = controller.grant
+                if grant is None:
+                    raise RuntimeError("player spawn Region has no active ownership grant")
+                ownership_epoch = grant.owner.ownership_epoch
+                controller.assert_commit_allowed()
+            else:
+                ownership_epoch = placement.ownership_epoch
+
+        current = self._postgres_committer.load_region_state(
+            self.world_id, region_id,
+        )
+        actors = current.state.get("game.actors")
+        if not isinstance(actors, list):
+            raise RuntimeError(
+                "Region state has no game.actors resource; PlayerActorModule was not installed"
+            )
+        existing = next(
+            (actor for actor in actors if isinstance(actor, dict)
+             and actor.get("player_id") == canonical_player_id),
+            None,
+        )
+        if existing is not None:
+            return {"status": "existing", "actor": dict(existing)}
+
+        actor_id = str(uuid5(
+            NAMESPACE_URL, f"knowcraft:{self.world_id}:player:{canonical_player_id}",
+        ))
+        command_id = f"player-spawn:{canonical_player_id}"
+        source_id = f"player:{canonical_player_id}"
+        command = CommandEnvelope(
+            world_id=self.world_id,
+            command_id=command_id,
+            actor_id=actor_id,
+            command_type="player.spawn",
+            payload={"player_id": canonical_player_id},
+        )
+        queued = self.submit_command(
+            region_id,
+            command,
+            source_id=source_id,
+            ownership_epoch=ownership_epoch,
+        )
+        if not queued:
+            raise RuntimeError("player spawn command was not admitted by the Region")
+        return {
+            "status": "queued",
+            "actor_id": actor_id,
+            "player_id": canonical_player_id,
+            "region_id": region_id,
+            "command_id": command_id,
+        }
 
     def get_command_status(
         self, region_id: str, *, source_id: str, command_id: str,

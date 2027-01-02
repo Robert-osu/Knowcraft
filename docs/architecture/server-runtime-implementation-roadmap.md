@@ -345,3 +345,16 @@ See [Identity and Accounts](identity-and-accounts.md) and [Identity PostgreSQL s
 - [ ] Add domain command handlers and replication before accepting gameplay messages on the authenticated WebSocket.
 
 No tests, migrations, CI, or runtime services were executed for this source slice.
+
+
+## Player actor bootstrap — first Region slice
+
+- [x] Install a Region-owned `game.actors` resource and internal `player.spawn` handler when the published World contains the starting base.
+- [x] Resolve two Headquarters spawn slots from the verified published snapshot; actor insertion rejects duplicate player identity and occupied slots.
+- [x] Commit actor resource, command receipt, and `player.actor.spawned` event through the existing Region Scheduler/PostgreSQL state+receipt+Outbox transaction.
+- [x] Add trusted host API that accepts authenticated `player_id` only and derives stable server-side actor, source, and command identities.
+- [ ] Wire Gateway's verified session player_id to the host API; never forward client actor IDs or coordinates.
+- [ ] Add authoritative world-wide actor lookup and Region-transfer/movement lifecycle before actors can leave the initial Region.
+- [ ] Add client snapshot/event replication and a policy for more than two simultaneous Headquarters spawn occupants.
+
+The actor bootstrap module is source-integrated through World Creation's Region module definitions. No runtime, tests, CI, migrations, or deployment were executed.

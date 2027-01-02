@@ -245,7 +245,41 @@ def build_published_terrain_modules(
             raise ValueError(f"published World has no layer set for Region {region_id}") from exc
         return _PublishedRegionLayersModule(layers)
 
-    return (
+    from .spawn import resolve_headquarters_spawn_point
+    from app.game_runtime.player_actors import (
+        PlayerSpawnSlot, player_actor_module_definition,
+    )
+
+    spawn_slots: list[PlayerSpawnSlot] = []
+    if any(
+        layer.layer_id == "knowcraft.objects.starting-base"
+        and layer.layer_kind == "object"
+        for layer in snapshot.layer_artifacts
+    ):
+        occupied: set[tuple[int, int]] = set()
+        for _ in range(2):
+            try:
+                point = resolve_headquarters_spawn_point(
+                    snapshot, occupied=occupied,
+                )
+            except ValueError:
+                break
+            spawn_slots.append(PlayerSpawnSlot(
+                world_id=point.world_id,
+                region_id=point.region_id,
+                region_x=point.region_x,
+                region_y=point.region_y,
+                x=point.x,
+                y=point.y,
+                building_id=point.building_id,
+                group_id=point.group_id,
+                spawn_index=point.spawn_index,
+            ))
+            occupied.add((point.x, point.y))
+        if not spawn_slots:
+            raise ValueError("published starting Headquarters has no safe spawn slots")
+
+    definitions = [
         RegionModuleDefinition(
             module_id="world_creation.terrain",
             version=ARTIFACT_SCHEMA_VERSION,
@@ -260,7 +294,10 @@ def build_published_terrain_modules(
             provides=("world.generated_layers",),
             factory=layer_factory,
         ),
-    )
+    ]
+    if spawn_slots:
+        definitions.append(player_actor_module_definition(tuple(spawn_slots)))
+    return tuple(definitions)
 
 
 def register_published_regions(

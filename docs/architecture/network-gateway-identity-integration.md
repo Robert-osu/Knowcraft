@@ -93,3 +93,8 @@ No tests, migrations, CI, or services were run as part of this source change.
 ### Headquarters spawn integration status
 
 The published World now has a pure server-side Headquarters spawn resolver (`app/world_creation/spawn.py`). It derives a candidate from the verified immutable object/terrain/resource layers and does not trust client coordinates. This is not yet player admission: no durable gameplay player→actor mapping, atomic spawn reservation, actor state initialization, or player→Region ingress lookup exists. Do not map `player_id` to `actor_id`, and do not enable gameplay WebSocket messages until those pieces share a defined authoritative lifecycle.
+
+
+### Player actor bootstrap integration
+
+A Region module now persists the initial player actor in the Region's existing durable resource snapshot. The trusted host API `ServerMultiRegionRuntime.ensure_player_actor` derives actor/source/command identities from authenticated `player_id` and queues a spawn against the current Region ownership epoch. The authenticated WebSocket has not yet been wired to this API; until that integration and a client snapshot/event replication path are implemented, authentication does not imply a playable session. Client-supplied actor IDs and coordinates remain untrusted.

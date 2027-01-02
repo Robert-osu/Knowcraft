@@ -162,3 +162,12 @@ World Creation includes the versioned `knowcraft.objects.starting-base@1` object
 `app/world_creation/spawn.py` resolves one candidate from a fully verified published snapshot. It validates the Headquarters metadata, collision grid, Region mapping, terrain walkability, resource occupancy, and a caller-provided occupied-cell projection. Selection is deterministic and prefers the configured initial tile. This helper does not reserve the cell or create an actor; concurrent join allocation still requires a transactional player→actor registry and an atomic spawn reservation integrated with Region state. The Gateway must remain closed to gameplay commands until that lifecycle exists.
 
 The client building system now treats overlap as a collision-grid question rather than a rectangular-footprint question. This permits the intended isometric Headquarters/Terminal footprint overlap where their blocked cells do not conflict. `isBlocked` checks every covering building so an overlapping non-blocking cell cannot hide another building's blocked cell.
+
+
+### Region player actors — initial Headquarters bootstrap
+
+The published World bootstrap now installs `gameplay.player_actors` in each Region when the immutable `starting_base` layer exists. The module owns the durable `game.actors` resource and the internal `player.spawn` command. It allocates only the two safe Headquarters slots resolved from the published snapshot, rejects occupied slots, and emits `player.actor.spawned` through the Region Outbox. Because the resource participates in the Scheduler's existing Region snapshot/receipt/event commit, actor creation is restored with Region state after restart.
+
+`ServerMultiRegionRuntime.ensure_player_actor(region_id, player_id=...)` is a trusted host API. It accepts only the canonical authenticated Identity `player_id`; it derives a stable server-side actor UUID, command ID, and source ID, checks the durable Region actor resource for an existing mapping, then submits the internal command under the current Region ownership epoch. It does not accept client coordinates, `actor_id`, or `source_id`.
+
+This is the initial single-Region actor lifecycle, not yet complete world-wide player indexing or movement. The starting Headquarters currently has two reserved spawn slots; once both are occupied, additional new players are rejected until a later spawn-area expansion or actor movement frees capacity. The Gateway still must call this host API after session authentication; no client message may invoke `player.spawn` directly.

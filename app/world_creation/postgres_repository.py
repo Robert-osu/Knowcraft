@@ -30,6 +30,7 @@ from .contracts import (
     WorldManifest,
     canonical_json,
 )
+from .layers import RegionLayerArtifact
 from .validator import validate_world
 from .terrain_world import PreparedTerrainWorld
 
@@ -49,6 +50,7 @@ class PublishedWorldSnapshot:
     region_profiles: Mapping[str, RegionGenerationProfile]
     validation_report: Mapping[str, Any]
     artifacts: tuple[RegionArtifact, ...]
+    layer_artifacts: tuple[RegionLayerArtifact, ...] = ()
 
 
 def _profile_payload(profile: RegionGenerationProfile) -> dict[str, str]:
@@ -58,6 +60,7 @@ def _profile_payload(profile: RegionGenerationProfile) -> dict[str, str]:
         "generator_id": profile.generator_id,
         "generator_version": profile.generator_version,
         "parameters_json": profile.parameters_json,
+        "module_versions": [list(item) for item in profile.module_versions],
     }
 
 
@@ -105,6 +108,7 @@ def _report_payload(report: Any) -> dict[str, Any]:
         "region_height_tiles": report.region_height_tiles,
         "expected_region_count": report.expected_region_count,
         "accepted_artifact_digests": [list(item) for item in report.accepted_artifact_digests],
+        "accepted_layer_artifact_digests": [list(item) for item in report.accepted_layer_artifact_digests],
         "accepted_generation_fingerprints": [
             list(item) for item in report.accepted_generation_fingerprints
         ],
@@ -157,6 +161,7 @@ class PostgresWorldRepository:
             prepared.artifacts,
             default_profile=default_profile,
             region_profiles=profiles,
+            layer_artifacts=prepared.layer_artifacts,
         )
         if (
             not verified_report.is_valid
@@ -197,6 +202,10 @@ class PostgresWorldRepository:
                 (region_id, artifact.content_digest)
                 for region_id, artifact in artifacts_by_id.items()
             ),
+            region_layer_artifact_digests=tuple(
+                (layer.region_id, layer.layer_id, layer.content_digest)
+                for layer in prepared.layer_artifacts
+            ),
             lifecycle_state=WorldLifecycleState.PUBLISHED,
         )
         definition_json = canonical_json(_definition_payload(prepared.definition))
@@ -206,6 +215,12 @@ class PostgresWorldRepository:
             "regions": {key: _profile_payload(value) for key, value in sorted(profiles.items())},
         })
         report_json = canonical_json(_report_payload(prepared.validation))
+        layers_by_identity = {(item.region_id, item.layer_id): item for item in prepared.layer_artifacts}
+        if len(layers_by_identity) != len(prepared.layer_artifacts):
+            raise WorldPublicationError("duplicate Region/layer artifact identities")
+        expected_layer_digests = {(r, layer): digest for r, layer, digest in manifest.region_layer_artifact_digests}
+        if expected_layer_digests != {key: value.content_digest for key, value in layers_by_identity.items()}:
+            raise WorldPublicationError("manifest layer digests do not match prepared layer artifacts")
 
         with self._engine.begin() as connection:
             connection.execute(
@@ -308,6 +323,56 @@ class PostgresWorldRepository:
                         f"immutable Region artifact conflict: {artifact.region_id}"
                     )
 
+            for layer in prepared.layer_artifacts:
+                connection.execute(
+                    text("""
+                        INSERT INTO public.world_creation_region_layers
+                            (world_id, definition_version, region_id, layer_id, layer_version,
+                             layer_kind, region_x, region_y, seed, generation_fingerprint,
+                             schema_version, content_digest, payload)
+                        VALUES
+                            (:world_id, :version, :region_id, :layer_id, :layer_version,
+                             :layer_kind, :region_x, :region_y, :seed, :fingerprint,
+                             :schema_version, :content_digest, CAST(:payload AS jsonb))
+                        ON CONFLICT (world_id, definition_version, region_id, layer_id) DO NOTHING
+                    """),
+                    {
+                        "world_id": manifest.world_id, "version": manifest.definition_version,
+                        "region_id": layer.region_id, "layer_id": layer.layer_id,
+                        "layer_version": layer.layer_version, "layer_kind": layer.layer_kind,
+                        "region_x": layer.region_x, "region_y": layer.region_y,
+                        "seed": layer.seed, "fingerprint": layer.generation_fingerprint,
+                        "schema_version": layer.schema_version, "content_digest": layer.content_digest,
+                        "payload": layer.payload_json,
+                    },
+                )
+                stored_layer = connection.execute(
+                    text("""
+                        SELECT layer_version, layer_kind, region_x, region_y, seed,
+                               generation_fingerprint, schema_version, content_digest,
+                               payload::text AS payload
+                          FROM public.world_creation_region_layers
+                         WHERE world_id = :world_id AND definition_version = :version
+                           AND region_id = :region_id AND layer_id = :layer_id
+                    """),
+                    {"world_id": manifest.world_id, "version": manifest.definition_version,
+                     "region_id": layer.region_id, "layer_id": layer.layer_id},
+                ).mappings().one()
+                if (
+                    stored_layer["layer_version"] != layer.layer_version
+                    or stored_layer["layer_kind"] != layer.layer_kind
+                    or stored_layer["region_x"] != layer.region_x
+                    or stored_layer["region_y"] != layer.region_y
+                    or int(stored_layer["seed"]) != layer.seed
+                    or stored_layer["generation_fingerprint"] != layer.generation_fingerprint
+                    or stored_layer["schema_version"] != layer.schema_version
+                    or stored_layer["content_digest"] != layer.content_digest
+                    or json.loads(stored_layer["payload"]) != json.loads(layer.payload_json)
+                ):
+                    raise WorldPublicationError(
+                        f"immutable Region layer conflict: {layer.region_id}/{layer.layer_id}"
+                    )
+
             connection.execute(
                 text("""
                     INSERT INTO public.world_creation_publications
@@ -372,6 +437,17 @@ class PostgresWorldRepository:
                 """),
                 {"world_id": world_id.strip(), "version": version["definition_version"]},
             ).mappings().all()
+            layer_rows = connection.execute(
+                text("""
+                    SELECT region_id, layer_id, layer_version, layer_kind, region_x, region_y,
+                           seed, generation_fingerprint, schema_version, content_digest,
+                           payload::text AS payload
+                      FROM public.world_creation_region_layers
+                     WHERE world_id = :world_id AND definition_version = :version
+                     ORDER BY region_y, region_x, layer_id
+                """),
+                {"world_id": world_id.strip(), "version": version["definition_version"]},
+            ).mappings().all()
 
         try:
             definition_data = version["definition"]
@@ -392,9 +468,14 @@ class PostgresWorldRepository:
                     for item in layout_data["regions"]
                 ),
             )
-            default_profile = RegionGenerationProfile(**profiles_data["default"])
+            def restore_profile(value: Mapping[str, Any]) -> RegionGenerationProfile:
+                data = dict(value)
+                data["module_versions"] = tuple(tuple(item) for item in data.get("module_versions", ()))
+                return RegionGenerationProfile(**data)
+
+            default_profile = restore_profile(profiles_data["default"])
             region_profiles = {
-                key: RegionGenerationProfile(**value)
+                key: restore_profile(value)
                 for key, value in profiles_data["regions"].items()
             }
             artifacts = tuple(
@@ -409,6 +490,18 @@ class PostgresWorldRepository:
                 )
                 for row in rows
             )
+            layer_artifacts = tuple(
+                RegionLayerArtifact(
+                    world_id=world_id.strip(), region_id=row["region_id"],
+                    region_x=row["region_x"], region_y=row["region_y"],
+                    layer_id=row["layer_id"], layer_version=row["layer_version"],
+                    layer_kind=row["layer_kind"], schema_version=row["schema_version"],
+                    seed=int(row["seed"]), generation_fingerprint=row["generation_fingerprint"],
+                    payload_json=canonical_json(json.loads(row["payload"])),
+                    content_digest=row["content_digest"],
+                )
+                for row in layer_rows
+            )
             manifest = WorldManifest(
                 world_id=definition.world_id,
                 definition_version=definition.version,
@@ -419,6 +512,9 @@ class PostgresWorldRepository:
                 content_catalog_version=definition.content_catalog_version,
                 region_artifact_digests=tuple(
                     (item.region_id, item.content_digest) for item in artifacts
+                ),
+                region_layer_artifact_digests=tuple(
+                    (item.region_id, item.layer_id, item.content_digest) for item in layer_artifacts
                 ),
                 lifecycle_state=WorldLifecycleState.PUBLISHED,
             )
@@ -432,6 +528,7 @@ class PostgresWorldRepository:
             artifacts,
             default_profile=default_profile,
             region_profiles=region_profiles,
+            layer_artifacts=layer_artifacts,
         )
         if (
             definition.world_id != world_id.strip()
@@ -439,6 +536,9 @@ class PostgresWorldRepository:
             or set(item.region_id for item in artifacts) != expected_ids
             or len(artifacts) != len(expected_ids)
             or not all(item.verify_digest() for item in artifacts)
+            or len(layer_artifacts) != len(manifest.region_layer_artifact_digests)
+            or {(r, layer): digest for r, layer, digest in manifest.region_layer_artifact_digests}
+               != {(item.region_id, item.layer_id): item.content_digest for item in layer_artifacts}
             or version["published_manifest_digest"] != manifest.digest
             or version["manifest_digest"] != manifest.digest
             or version["validation_digest"] != report_data.get("report_digest")
@@ -460,4 +560,5 @@ class PostgresWorldRepository:
             region_profiles=region_profiles,
             validation_report=report_data,
             artifacts=artifacts,
+            layer_artifacts=layer_artifacts,
         )

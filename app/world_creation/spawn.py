@@ -1,15 +1,15 @@
-"""Resolve a safe initial player spawn from the immutable published World.
+"""Resolve deterministic safe player spawns from the immutable published World.
 
-ROLE: turn the published Headquarters object layer into a validated spawn candidate.
-FLOW: verify the published snapshot -> read Headquarters spawn metadata -> reject
-      blocked/occupied cells -> return one deterministic World/Region tile.
-LEVELS: L1 World Creation bootstrap; L2 initial player placement; L3 pure resolver.
-STATUS: PARTIAL — resolves a safe candidate for the initial player.
-NEXT: persist player->actor identity and reserve/release spawn occupancy transactionally
-      as part of the authoritative actor lifecycle before enabling multiplayer ingress.
-LIMITS: this module does not create an actor, reserve a tile, or mutate Region state.
-      Callers must serialize reservation with the future actor repository; never treat
-      this pure selection result as proof that a tile remains free.
+ROLE: derive preferred and fallback player slots from the published Headquarters.
+FLOW: verify the published snapshot -> validate HQ/object/resource collision and terrain
+      -> filter occupied coordinates -> return the next deterministic safe tile.
+LEVELS: L1 World Creation bootstrap; L2 player placement; L3 pure resolver.
+STATUS: PARTIAL — derives all safe passable Headquarters footprint cells; authoritative
+        actor insertion serializes occupancy in the Region Scheduler transaction.
+NEXT: add player relocation and a configurable capacity policy when building placement
+      and expansion become authoritative gameplay operations.
+LIMITS: this module does not create actors or mutate Region state. Its candidate is a
+        projection only; the Region-owned actor collection reserves occupancy at commit.
 """
 from __future__ import annotations
 

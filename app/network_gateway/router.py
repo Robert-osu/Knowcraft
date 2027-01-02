@@ -240,7 +240,9 @@ async def game_websocket(websocket: WebSocket) -> None:
                 payload = message.get("payload")
                 command_id = message.get("commandId")
                 if (
-                    message.get("protocolVersion") != 1
+                    isinstance(message.get("protocolVersion"), bool)
+                    or not isinstance(message.get("protocolVersion"), int)
+                    or message.get("protocolVersion") != 1
                     or message.get("worldId") != runtime.world_id
                     or not isinstance(payload, dict)
                     or payload.get("type") != "player.move"

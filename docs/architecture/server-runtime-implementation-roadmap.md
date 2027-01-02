@@ -367,14 +367,15 @@ Architecture contract: [Region Actor Transfer Protocol](region-actor-transfer-pr
 Implemented in source:
 - [x] Migration `0018_actor_region_transfer` defines the world-wide player actor directory and durable transfer journal, including retry identity, per-Region expected/committed versions, one-active-transfer-per-actor uniqueness, and command identity.
 - [x] SQLAlchemy models mirror the directory and journal schema.
-- [x] Runtime and fencer roles receive SELECT only; direct table writes remain revoked. No transfer mutation entry point is exposed yet.
+- [x] Migration `0019_actor_directory_sync` maintains the world-wide directory from every committed `game.actors` Region-state write in the same PostgreSQL transaction; duplicate identity and ordinary cross-Region changes fail closed. Resource removal clears its directory projection.
+- [x] Runtime and fencer roles receive SELECT only; direct table writes remain revoked. The trigger is SECURITY DEFINER and owned by the authoritative table owner. No transfer mutation entry point is exposed yet.
 
 Still required before enabling boundary movement:
-- [ ] Implement the single PostgreSQL SECURITY DEFINER transfer commit with both Owner fences, both Coordinator attestations/leases, deterministic dual-fence locking, source receipt, both Region states, directory, journal, events, and Outbox in one transaction.
+- [ ] Implement the single PostgreSQL SECURITY DEFINER transfer commit with both Owner fences, both Coordinator attestations/leases, deterministic dual-fence locking, source receipt, both Region states, directory, journal, events, and Outbox in one transaction. The directory projection is now maintained by trigger; the transfer procedure must still perform the authoritative location-version handoff.
 - [ ] Add the trusted committer adapter and transfer idempotency/recovery result.
 - [ ] Integrate source/destination Scheduler prepare, actor freeze, and post-commit publication.
 - [ ] Add cross-server routing to current Region owners and authenticated internal RPC.
 - [ ] Resolve Gateway actor location from the directory and implement Region snapshot/event cursor handoff.
 - [ ] Perform a static failure-window/concurrency audit before requesting permission for migrations, tests, or runtime verification.
 
-Migration `0018` is source-only and has not been applied. Cross-Region movement remains disabled. No tests, CI, migrations, deployment, or runtime were run.
+Migrations `0018` and `0019` are source-only and have not been applied. Cross-Region movement remains disabled. No tests, CI, migrations, deployment, or runtime were run.

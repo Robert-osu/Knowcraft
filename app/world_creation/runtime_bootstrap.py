@@ -221,7 +221,7 @@ def build_published_terrain_modules(
                 "schema_version": layer.schema_version,
                 "seed": layer.seed,
                 "content_digest": layer.content_digest,
-                "payload": MappingProxyType(json.loads(layer.payload_json)),
+                "payload_json": layer.payload_json,
             }))
         layers_by_region[region_id] = tuple(region_layers)
 

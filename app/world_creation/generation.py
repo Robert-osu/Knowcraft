@@ -7,10 +7,12 @@ GenerationModuleDefinition remains the versioned, serializable metadata contract
 from __future__ import annotations
 
 from collections.abc import Mapping
+import hashlib
+import json
 from types import MappingProxyType
 from typing import Any, Protocol, runtime_checkable
 
-from .contracts import GenerationModuleDefinition, GenerationRequest
+from .contracts import GenerationModuleDefinition, GenerationRequest, canonical_json
 from .pipeline import plan_generation_pipeline
 
 
@@ -79,15 +81,10 @@ class GenerationExecutor:
             raise TypeError("registry must be a GenerationModuleRegistry")
         self._registry = registry
 
-    def execute(
-        self,
-        request: GenerationRequest,
-        *,
-        module_id: str | None = None,
-    ) -> Mapping[str, Any]:
+    def execute(self, request: GenerationRequest) -> Mapping[str, Any]:
         if not isinstance(request, GenerationRequest):
             raise TypeError("request must be a GenerationRequest")
-        root_id = module_id or request.profile.generator_id
+        root_id = request.profile.generator_id
         root = self._registry.get(root_id)
         if root.definition.version != request.profile.generator_version:
             raise GenerationExecutionError(
@@ -151,6 +148,21 @@ class GenerationExecutor:
             raise GenerationExecutionError(
                 f"module {definition.module_id!r} output must expose "
                 "canonical payload_json and content_digest"
+            )
+        try:
+            payload = json.loads(payload_json)
+        except json.JSONDecodeError as exc:
+            raise GenerationExecutionError(
+                f"module {definition.module_id!r} output payload is not valid JSON"
+            ) from exc
+        if not isinstance(payload, dict) or canonical_json(payload) != payload_json:
+            raise GenerationExecutionError(
+                f"module {definition.module_id!r} output payload is not canonical JSON"
+            )
+        actual_digest = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+        if content_digest != actual_digest:
+            raise GenerationExecutionError(
+                f"module {definition.module_id!r} output digest mismatch"
             )
         if len(payload_json.encode("utf-8")) > definition.max_output_bytes:
             raise GenerationExecutionError(

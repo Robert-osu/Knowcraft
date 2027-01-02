@@ -73,6 +73,7 @@ Target: Railway project `Knowcraft-Gate-A-Test`, environment `test`, PostgreSQL 
 ## Region failure diagnostics and secret handling
 
 - Region scheduler, ownership-renewal, ownership-release, and startup-cleanup failures now emit a server log with the Region ID, failure phase, exception class, SQLSTATE when available, and traceback frames.
+- Scheduler loop failures additionally emit a bounded phase (`claim_execution_thread`, `running_guard`, `tick`, `wait`, or `system_shutdown`), a stable allowlisted failure code where recognized, and non-secret lifecycle state (owner-thread match, running/stepping flags, and mode). Unknown failures expose only their exception class; exception text, SQL statements, bound parameters, and authority proofs remain excluded.
 - SQLAlchemy wrapper messages, SQL statements, bound parameters, exception representations, and Owner/Coordinator proofs are deliberately excluded from logs and the public Region diagnostics projection. This avoids leaking fencing credentials while retaining the failing code path and database error class.
 - The Region diagnostics `error` field contains only exception class and SQLSTATE metadata. The browser still receives a generic actor-bootstrap failure; detailed server diagnostics remain in Railway logs.
 - This is diagnostic instrumentation only. No test suite, CI, or browser acceptance run was performed.

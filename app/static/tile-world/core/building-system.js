@@ -204,6 +204,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   const instances = allPlacements.map(createBuildingInstance);
 
   const images = new Map();
+  const pendingImageRejectors = new Map();
+  let destroyed = false;
   const shadowMasks = new Map();
   const buildingShadowBitmaps = new Map();
   const imageReadyPromises = [];
@@ -452,6 +454,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     );
   }
   function ensureBuildingImage(definition) {
+    if (destroyed) return Promise.reject(new Error("Building system is destroyed"));
     if (images.has(definition.id)) {
       const existing = images.get(definition.id);
       if (existing.complete && existing.naturalWidth > 0) return Promise.resolve(existing);
@@ -463,12 +466,13 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }
     const image = new Image();
     const imageReady = new Promise((resolve, reject) => {
+      pendingImageRejectors.set(definition.id, reject);
       image.onload = () => {
+        pendingImageRejectors.delete(definition.id);
+        if (destroyed) { reject(new Error("Building system was destroyed")); return; }
         try {
-          // Prepare every animation frame before it can enter the render path.
-          // Rendering only reads these caches; it never scans pixels or builds shadows.
           prepareBuildingAssets(definition, image);
-          onReady?.();
+          if (!destroyed) onReady?.();
           resolve(image);
         } catch (error) {
           images.delete(definition.id);
@@ -476,6 +480,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
         }
       };
       image.onerror = () => {
+        pendingImageRejectors.delete(definition.id);
         images.delete(definition.id);
         reject(new Error("Не удалось загрузить текстуру здания: " + definition.src));
       };
@@ -556,6 +561,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   async function placeGroup(groupPlacement, suppliedGroupDefinition = null) {
+    if (destroyed) throw new Error("Building system is destroyed");
     if (!groupPlacement || typeof groupPlacement !== "object") {
       throw new TypeError("A building group placement is required");
     }
@@ -596,6 +602,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }
 
     await Promise.all(additions.map(item => ensureBuildingImage(item.definition)));
+    if (destroyed) throw new Error("Building system was destroyed during placement");
     // Commit only after validation and all textures are ready; a failed placement
     // never leaves a partially registered base or a half-visible building group.
     if (groupInstances.some(item => item.id === groupId) || additions.some(candidate => overlapsExisting(candidate))) {
@@ -903,6 +910,30 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }
   }
 
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true;
+    for (const image of images.values()) {
+      image.onload = null;
+      image.onerror = null;
+      image.src = "";
+    }
+    const error = new Error("Building system was destroyed");
+    for (const reject of pendingImageRejectors.values()) reject(error);
+    pendingImageRejectors.clear();
+    images.clear();
+    for (const canvas of shadowMasks.values()) { canvas.width = 0; canvas.height = 0; }
+    for (const entry of buildingShadowBitmaps.values()) {
+      entry.canvas.width = 0;
+      entry.canvas.height = 0;
+    }
+    shadowMasks.clear();
+    buildingShadowBitmaps.clear();
+    spriteFrameMetrics.clear();
+    instances.length = 0;
+    groupInstances.length = 0;
+  }
+
   return Object.freeze({
     ready: Promise.all(imageReadyPromises),
     getDiagnostics: getAssetDiagnostics,
@@ -936,6 +967,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       }))
     })),
     draw,
+    destroy,
     getRenderCommands,
     list: () => instances.map(b => ({
       id: b.definition.id,

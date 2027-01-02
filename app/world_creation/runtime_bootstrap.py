@@ -13,7 +13,6 @@ fences, start Runtime, create entities, or provide client transport.
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 from types import MappingProxyType
 from typing import Any, Mapping, TYPE_CHECKING
 

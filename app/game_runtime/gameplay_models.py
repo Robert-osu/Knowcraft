@@ -33,6 +33,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -329,7 +330,7 @@ class ActorRegionTransferRecord(GameplayBase):
         Index(
             "uq_gameplay_transfer_one_active_per_actor",
             "world_id", "actor_id", unique=True,
-            postgresql_where=__import__("sqlalchemy").text("status IN ('requested', 'prepared')"),
+            postgresql_where=text("status IN ('requested', 'prepared')"),
         ),
         Index("ix_gameplay_transfer_player_created", "world_id", "player_id", "created_at"),
     )

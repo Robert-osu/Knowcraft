@@ -110,3 +110,12 @@ The published World has a server-side Headquarters spawn resolver (`app/world_cr
 ### Player actor bootstrap integration
 
 A Region module now persists the initial player actor in the Region's existing durable resource snapshot. The trusted host API `ServerMultiRegionRuntime.ensure_player_actor` derives actor/source/command identities from authenticated `player_id` and queues a spawn against the current Region ownership epoch. The authenticated WebSocket calls this API after validating the Oathkeeper token, waits for the committed actor projection, and sends `player.actor.ready`. The browser transport now receives this projection and applies its tile position to the local player. The initial terrain and object presentation now come from the verified published World snapshot. The client uses only the committed actor spawn and does not synthesize bots. Mutable Region gameplay state and ongoing replication remain unavailable. Gameplay commands and ongoing snapshot/event replication remain disabled. The actor resource is currently limited to two Headquarters spawn slots. Client-supplied actor IDs and coordinates remain untrusted.
+
+
+## Mutable Region snapshot and event replication (source implementation)
+
+After immutable World publication, the Gateway sends a versioned runtime snapshot for every published Region. The current projection is strictly allowlisted to player actors; arbitrary internal Region resources are never serialized. Each snapshot carries the committed PostgreSQL `state_version`.
+
+The authoritative commit procedure writes Region state, receipt, Domain Events, and Outbox rows in one transaction. It assigns each event `aggregate_id = ownership_unit_id`, `aggregate_version = next_state_version`, and an ordered `event_index`. The Gateway reads the Domain Event table through SELECT-only access, not Outbox claim/ack state. Events committed after the snapshot version are replayed in order; multi-event commits are paged by event_index without skipping the remainder.
+
+The browser applies `player.actor.spawned` to its in-memory Region actor projection and dispatches accepted events as `knowcraft:world-event`. Other event types advance the cursor and are exposed to listeners but do not yet mutate a client projection. Bots, resources, building state, movement, and other gameplay state remain excluded. Source-only; not runtime-verified.

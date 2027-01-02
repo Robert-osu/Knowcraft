@@ -18,6 +18,30 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
+    DO $
+    BEGIN
+        IF NOT has_schema_privilege(current_user, 'public', 'CREATE') THEN
+            RAISE EXCEPTION 'migration owner requires CREATE on public';
+        END IF;
+        IF current_user IN ('knowcraft_gameplay_runtime', 'knowcraft_gameplay_fencer') THEN
+            RAISE EXCEPTION 'directory trigger must be owned by a privileged migration/table owner';
+        END IF;
+        IF EXISTS (
+            SELECT 1
+              FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public'
+               AND c.relname IN (
+                   'gameplay_region_states', 'gameplay_player_actor_directory'
+               )
+               AND pg_get_userbyid(c.relowner) <> current_user
+        ) THEN
+            RAISE EXCEPTION
+                'migration must run as owner of gameplay_region_states and actor directory';
+        END IF;
+    END
+    $;
+
     CREATE OR REPLACE FUNCTION public.gameplay_sync_player_actor_directory()
     RETURNS trigger
     LANGUAGE plpgsql

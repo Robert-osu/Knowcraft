@@ -95,16 +95,19 @@ def _build_gameplay_runtime():
     # role's SELECT grants have been provisioned on the target PostgreSQL DB.
     published_version = os.getenv("KNOWCRAFT_PUBLISHED_WORLD_VERSION", "").strip()
     published_snapshot = None
+    published_snapshot_projection = None
     player_spawn_region_id = None
     region_modules = build_region_modules()
     if published_version:
         from .world_creation import (
             PostgresWorldRepository,
             build_published_terrain_modules,
+            project_published_world_snapshot,
         )
         published_snapshot = PostgresWorldRepository(
             gameplay_engine
         ).load_published(world_id, published_version)
+        published_snapshot_projection = project_published_world_snapshot(published_snapshot)
         published_modules = build_published_terrain_modules(published_snapshot)
         region_modules = (*region_modules, *published_modules)
         if any(
@@ -181,7 +184,7 @@ def _build_gameplay_runtime():
             "or persist Region placement before enabling distributed gameplay"
         )
     # Preserve the verified immutable publication for the read-only Gateway projection.
-    runtime.published_world_snapshot = published_snapshot
+    runtime.published_world_snapshot = published_snapshot_projection
     return runtime
 
 

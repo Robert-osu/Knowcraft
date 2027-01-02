@@ -150,6 +150,18 @@ class PostgresWorldRepository:
         if not isinstance(default_profile, RegionGenerationProfile):
             raise TypeError("default_profile must be a RegionGenerationProfile")
         profiles = {} if region_profiles is None else dict(region_profiles)
+        verified_report = validate_world(
+            prepared.definition,
+            prepared.layout,
+            prepared.artifacts,
+            default_profile=default_profile,
+            region_profiles=profiles,
+        )
+        if (
+            not verified_report.is_valid
+            or verified_report.report_digest != prepared.validation.report_digest
+        ):
+            raise WorldPublicationError("prepared World validation report does not match its inputs")
         expected_ids = {item.region_id for item in prepared.layout.regions}
         if set(profiles) - expected_ids:
             raise WorldPublicationError("profile override references an unknown Region")

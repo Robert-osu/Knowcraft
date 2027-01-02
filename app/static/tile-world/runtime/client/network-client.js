@@ -131,7 +131,7 @@
         runtimeSnapshotRegions.set(region.region_id, {
           region_id: region.region_id,
           state_version: region.state_version,
-          event_index: 2147483647,
+          event_index: -1,
           actors: region.actors.map(actor => Object.freeze({
             ...actor, position: Object.freeze({ ...actor.position }),
             spawn: actor.spawn ? Object.freeze({ ...actor.spawn }) : undefined

@@ -380,7 +380,8 @@ def validate_world(
                 "Artifact payload is not a valid object.", region_id,
             ))
 
-        expected_module_ids = {module_id for module_id, _ in profile.module_versions}
+        expected_modules = dict(profile.module_versions)
+        expected_module_ids = set(expected_modules)
         actual_region_layers = {
             layer_id: layer for (layer_region, layer_id), layer in layers_by_identity.items()
             if layer_region == region_id
@@ -403,6 +404,7 @@ def validate_world(
                 or layer.region_x != placement.coordinate.x
                 or layer.region_y != placement.coordinate.y
                 or layer.generation_fingerprint != request.fingerprint
+                or layer.layer_version != expected_modules.get(layer_id)
                 or not layer.verify_for(request)
             ):
                 findings.append(ValidationFinding(

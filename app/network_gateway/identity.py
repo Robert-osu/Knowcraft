@@ -14,6 +14,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import text
+
+from app.identity.database import identity_session
+from app.identity.security import digest_secret
+
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -160,4 +165,53 @@ def verify_gateway_token(
         session_id=session_id,
         token_id=token_id,
         expires_at=exp,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class AuthenticatedSession:
+    """Identity resolved from the opaque, HttpOnly Knowcraft session cookie."""
+
+    user_id: str
+    player_id: str
+    session_id: str
+    expires_at: int
+
+
+def verify_gateway_session(raw_session: str) -> AuthenticatedSession:
+    """Resolve an active browser session using the restricted Identity DB role.
+
+    WebSocket browsers cannot attach arbitrary Authorization headers. The same-origin
+    HttpOnly cookie is sent automatically, hashed exactly as in the HTTP Identity API,
+    and checked against the authoritative session row. No client identity fields are
+    accepted and no gameplay database credentials are used for this lookup.
+    """
+    if not isinstance(raw_session, str) or not 32 <= len(raw_session) <= 512:
+        raise GatewayAuthenticationError("Identity session cookie is missing or malformed")
+
+    with identity_session() as db:
+        row = db.execute(text("""
+            SELECT u.user_id::text AS user_id,
+                   p.player_id::text AS player_id,
+                   s.session_id::text AS session_id,
+                   s.expires_at
+              FROM identity.sessions s
+              JOIN identity.users u ON u.user_id = s.user_id
+              JOIN identity.players p ON p.user_id = u.user_id
+             WHERE s.token_hash = :token_hash
+               AND s.revoked_at IS NULL
+               AND s.expires_at > clock_timestamp()
+               AND u.status = 'active'
+        """), {"token_hash": digest_secret(raw_session)}).mappings().first()
+
+    if not row:
+        raise GatewayAuthenticationError("Identity session is invalid, expired, or revoked")
+    expires_at = row["expires_at"]
+    if not hasattr(expires_at, "timestamp"):
+        raise GatewayAuthenticationError("Identity session expiry is invalid")
+    return AuthenticatedSession(
+        user_id=row["user_id"],
+        player_id=row["player_id"],
+        session_id=row["session_id"],
+        expires_at=int(expires_at.timestamp()),
     )

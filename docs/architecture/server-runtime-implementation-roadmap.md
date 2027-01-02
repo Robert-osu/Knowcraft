@@ -263,8 +263,10 @@ Tasks:
 **World Creation module-engine progress (Stage 5, source-only):**
 - [x] Add executable `GenerationModule` protocol, registry, deterministic dependency-closure executor, immutable dependency outputs, and bounded output contract.
 - [x] Register the existing coordinate-hash Terrain generator through an adapter and route `prepare_terrain_world()` through the executor; preserve the terrain algorithm.
-- [ ] Generalize prepared-world aggregation, local validators, manifest digests, PostgreSQL publication/loading, and Runtime bootstrap to retain every module's typed artifact, including resource/object layers.
-- [ ] Add concrete versioned resource/object generators and catalogue adapters; do not mark them integrated until the full artifact lifecycle is supported.
+- [x] Aggregate profile-selected typed Region layer outputs with terrain; validate exact per-Region layer coverage and bind layer digests into the World manifest.
+- [x] Add immutable PostgreSQL persistence/loading for Region layers and expose verified resource-layer configuration to Runtime through a read-only Region module.
+- [x] Add the first resource adapter: materialize existing terrain crystal anchors as a separately versioned resource layer without changing the terrain algorithm.
+- [ ] Add concrete object placement generators/catalogue adapters and authoritative gameplay entity initialization; current resource layer is immutable configuration, not live gameplay state.
 
 **Existing Stage 5 implementation progress:**
 - [x] Add the published-terrain Region Runtime handoff and opt-in `app/main.py` lifespan wiring: verify the published snapshot, expose immutable `world.terrain` per Region, and map the initial 16×16 Regions to singleton Chunks. [ ] Apply migration 0015/provision the runtime SELECT grants and publish the initial World before enabling `KNOWCRAFT_PUBLISHED_WORLD_VERSION`.

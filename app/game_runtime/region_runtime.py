@@ -623,20 +623,8 @@ class ServerMultiRegionRuntime:
                         stored = self._receipt_repository.get(
                             command.world_id, receipt.source_id, command.command_id,
                         )
-                if stored is not None and stored.status is CommandStatus.QUEUED:
-                    executing = replace(stored, status=CommandStatus.EXECUTING)
-                    if self._receipt_repository.transition(
-                        executing, expected_status=CommandStatus.QUEUED,
-                    ):
-                        stored = executing
-                    else:
-                        stored = self._receipt_repository.get(
-                            command.world_id, receipt.source_id, command.command_id,
-                        )
-                if stored is None or stored.status not in (
-                    CommandStatus.EXECUTING, CommandStatus.COMPLETED,
-                ):
-                    raise RuntimeError("transfer command receipt is not executable or replayable")
+                if stored is None or stored.status is not CommandStatus.QUEUED:
+                    raise RuntimeError("transfer command receipt is not durably queued")
 
                 try:
                     self._postgres_committer.commit_actor_region_transfer(
@@ -672,14 +660,16 @@ class ServerMultiRegionRuntime:
                     if latest is not None and latest.status is CommandStatus.COMPLETED:
                         committed = True
                     else:
-                        if latest is not None and latest.status is CommandStatus.EXECUTING:
+                        if latest is not None and latest.status in (
+                            CommandStatus.RECEIVED, CommandStatus.QUEUED,
+                        ):
                             failed = replace(
                                 latest,
                                 status=CommandStatus.FAILED,
                                 error_code="ACTOR_TRANSFER_NOT_COMMITTED",
                             )
                             self._receipt_repository.transition(
-                                failed, expected_status=CommandStatus.EXECUTING,
+                                failed, expected_status=latest.status,
                             )
                             latest = self._receipt_repository.get(
                                 self.world_id, receipt.source_id, command.command_id,

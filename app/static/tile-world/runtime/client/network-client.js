@@ -17,6 +17,8 @@
     let actorReady = false;
     let playerActor = null;
     let snapshotMetadata = null;
+    let snapshotExpectedRegionCount = 0;
+    let snapshotRegionCatalog = [];
     let snapshotRegions = new Map();
     let worldSnapshot = null;
     let snapshotPromise = null;
@@ -65,11 +67,29 @@
         if (!message.world || typeof message.world.world_id !== "string" ||
             typeof message.world.manifest_digest !== "string" ||
             !/^[a-f0-9]{64}$/.test(message.world.manifest_digest) ||
+            !Number.isSafeInteger(message.totalRegionCount) || message.totalRegionCount < 1 ||
+            message.world.region_count !== message.totalRegionCount ||
             !Number.isSafeInteger(message.regionCount) || message.regionCount < 1 ||
-            message.world.region_count !== message.regionCount) {
+            message.regionCount > message.totalRegionCount ||
+            !Array.isArray(message.regionCatalog) ||
+            message.regionCatalog.length !== message.totalRegionCount) {
           throw new Error("Gateway returned invalid World snapshot metadata");
         }
+        const catalogIds = new Set();
+        const catalogCoordinates = new Set();
+        for (const item of message.regionCatalog) {
+          if (!item || typeof item.region_id !== "string" ||
+              !Number.isInteger(item.region_x) || !Number.isInteger(item.region_y) ||
+              catalogIds.has(item.region_id) ||
+              catalogCoordinates.has(item.region_x + ":" + item.region_y)) {
+            throw new Error("Gateway returned an invalid or duplicate Region catalog entry");
+          }
+          catalogIds.add(item.region_id);
+          catalogCoordinates.add(item.region_x + ":" + item.region_y);
+        }
         snapshotMetadata = message.world;
+        snapshotExpectedRegionCount = message.regionCount;
+        snapshotRegionCatalog = message.regionCatalog.map(item => Object.freeze({ ...item }));
         snapshotRegions = new Map();
         worldSnapshot = null;
         ensureSnapshotPromise();
@@ -79,6 +99,7 @@
         if (!snapshotMetadata || !region || typeof region.region_id !== "string" ||
             !Number.isInteger(region.region_x) || !Number.isInteger(region.region_y) ||
             !Array.isArray(region.terrain?.tiles) || !Array.isArray(region.layers) ||
+            !snapshotRegionCatalog.some(item => item.region_id === region.region_id) ||
             snapshotRegions.has(region.region_id)) {
           throw new Error("Gateway returned an invalid or duplicate Region snapshot");
         }
@@ -86,12 +107,13 @@
       }
       if (message.type === "world.snapshot.end") {
         if (!snapshotMetadata || message.worldId !== snapshotMetadata.world_id ||
-            message.regionCount !== snapshotMetadata.region_count ||
-            snapshotRegions.size !== snapshotMetadata.region_count) {
+            message.regionCount !== snapshotExpectedRegionCount ||
+            snapshotRegions.size !== snapshotExpectedRegionCount) {
           throw new Error("Gateway World snapshot is incomplete");
         }
         worldSnapshot = Object.freeze({
           world: Object.freeze({ ...snapshotMetadata }),
+          regionCatalog: Object.freeze(snapshotRegionCatalog.slice()),
           regions: Object.freeze(Array.from(snapshotRegions.values()))
         });
         window.dispatchEvent(new CustomEvent("knowcraft:world-snapshot-ready", {
@@ -151,6 +173,74 @@
         resolveSnapshot?.(worldSnapshot);
         window.dispatchEvent(new CustomEvent("knowcraft:world-runtime-snapshot-ready", {
           detail: { worldId: message.worldId, regionCount: runtimeSnapshotRegions.size }
+        }));
+      }
+      if (message.type === "world.region.load") {
+        const region = message.region;
+        const projection = message.runtime;
+        const catalogEntry = snapshotRegionCatalog.find(item => item.region_id === region?.region_id);
+        if (!runtimeWorldSnapshot || !catalogEntry ||
+            !Number.isInteger(region.region_x) || !Number.isInteger(region.region_y) ||
+            region.region_x !== catalogEntry.region_x || region.region_y !== catalogEntry.region_y ||
+            !Array.isArray(region.terrain?.tiles) || !Array.isArray(region.layers) ||
+            snapshotRegions.has(region.region_id) ||
+            !projection || projection.region_id !== region.region_id ||
+            !Number.isSafeInteger(projection.state_version) || projection.state_version < 0 ||
+            !Number.isSafeInteger(projection.event_index) || !Array.isArray(projection.actors)) {
+          throw new Error("Gateway returned an invalid or duplicate streamed Region");
+        }
+        const actors = projection.actors.map(actor => {
+          if (!actor || typeof actor.actor_id !== "string" ||
+              typeof actor.player_id !== "string" ||
+              actor.region_id !== region.region_id ||
+              !Number.isSafeInteger(actor.position?.x) ||
+              !Number.isSafeInteger(actor.position?.y)) {
+            throw new Error("Gateway returned an invalid actor in streamed Region snapshot");
+          }
+          return Object.freeze({
+            ...actor,
+            position: Object.freeze({ ...actor.position }),
+            spawn: actor.spawn ? Object.freeze({ ...actor.spawn }) : undefined
+          });
+        });
+        snapshotRegions.set(region.region_id, region);
+        runtimeSnapshotRegions.set(region.region_id, {
+          region_id: region.region_id,
+          state_version: projection.state_version,
+          event_index: projection.event_index,
+          actors
+        });
+        worldSnapshot = Object.freeze({
+          ...worldSnapshot,
+          regions: Object.freeze(Array.from(snapshotRegions.values()))
+        });
+        runtimeWorldSnapshot = Object.freeze({
+          worldId: runtimeWorldSnapshot.worldId,
+          regions: Object.freeze(Array.from(runtimeSnapshotRegions.values()))
+        });
+        window.dispatchEvent(new CustomEvent("knowcraft:world-region-loaded", {
+          detail: { worldId: worldSnapshot.world.world_id, region }
+        }));
+      }
+      if (message.type === "world.region.unload") {
+        const regionId = message.regionId;
+        if (!runtimeWorldSnapshot || typeof regionId !== "string" ||
+            !snapshotRegions.has(regionId) ||
+            playerActor?.region_id === regionId) {
+          throw new Error("Gateway requested an invalid or unsafe Region unload");
+        }
+        snapshotRegions.delete(regionId);
+        runtimeSnapshotRegions.delete(regionId);
+        worldSnapshot = Object.freeze({
+          ...worldSnapshot,
+          regions: Object.freeze(Array.from(snapshotRegions.values()))
+        });
+        runtimeWorldSnapshot = Object.freeze({
+          worldId: runtimeWorldSnapshot.worldId,
+          regions: Object.freeze(Array.from(runtimeSnapshotRegions.values()))
+        });
+        window.dispatchEvent(new CustomEvent("knowcraft:world-region-unloaded", {
+          detail: { worldId: worldSnapshot.world.world_id, regionId }
         }));
       }
       if (message.type === "world.region.event") {
@@ -386,6 +476,8 @@
           actorReady = false;
           playerActor = null;
           snapshotMetadata = null;
+          snapshotExpectedRegionCount = 0;
+          snapshotRegionCatalog = [];
           snapshotRegions.clear();
           worldSnapshot = null;
           runtimeSnapshotMetadata = null;
@@ -443,6 +535,8 @@
         actorReady = false;
         playerActor = null;
         snapshotMetadata = null;
+        snapshotExpectedRegionCount = 0;
+        snapshotRegionCatalog = [];
         snapshotRegions.clear();
         worldSnapshot = null;
         runtimeSnapshotMetadata = null;

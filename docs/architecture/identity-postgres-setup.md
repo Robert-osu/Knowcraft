@@ -1,5 +1,7 @@
 # Identity PostgreSQL setup
 
+**Current test deployment (2027-01-02):** migration `0017_identity_accounts` is applied in `Knowcraft-Gate-A-Test / test`. The restricted `knowcraft_identity_app` role and `knowcraft_identity_gateway_login` login are provisioned. The Gateway's `KNOWCRAFT_IDENTITY_DATABASE_URL` uses that login; its connection guard was verified to switch from the login principal to `knowcraft_identity_app` and reject an invalid session cookie. Production must be provisioned independently.
+
 Identity uses the same PostgreSQL cluster/database as gameplay but a separate schema and a dedicated application role. Never reuse the gameplay runtime, fencer, event-consumer, publisher, or migration credentials.
 
 ## Before migration 0017

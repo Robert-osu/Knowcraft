@@ -10,6 +10,8 @@
     const getMoveSpeed = typeof options.getMoveSpeed === "function"
       ? options.getMoveSpeed : () => options.moveSpeed ?? 150;
     const directionStorageKey = options.directionStorageKey || "";
+    const isServerAuthoritative = typeof options.isServerAuthoritative === "function"
+      ? options.isServerAuthoritative : () => false;
     const onMovementLoop = typeof options.onMovementLoop === "function" ? options.onMovementLoop : () => {};
     const onResize = typeof options.onResize === "function" ? options.onResize : () => {};
     const emitTrail = typeof options.emitTrail === "function" ? options.emitTrail : () => {};
@@ -45,6 +47,7 @@
     }
 
     function prepareActionAlignment() {
+      if (isServerAuthoritative()) return false;
       const centerX = Math.floor(getActor().x / tileSize) * tileSize + tileSize / 2;
       const centerY = Math.floor(getActor().y / tileSize) * tileSize + tileSize / 2;
       const navigation = state.tileWorld?.navigation;
@@ -113,6 +116,7 @@
       const key = movementKey(event);
       if (!key) return false;
       state.pressedKeys.delete(key);
+      if (isServerAuthoritative()) return true;
       if (!state.pressedKeys.size) {
         state.collisionBlockedDirection = null;
         // A tap is a complete movement command: finish at the center of the
@@ -125,6 +129,9 @@
     }
 
     function advance({ dx, dy, delta, collisionReturning, hasMovementInput, settleDistance }) {
+      if (isServerAuthoritative()) {
+        return { moved: false, facingChanged: false, dx, dy, authoritative: true };
+      }
       let moved = false;
       let facingChanged = false;
       if (dx || dy) {

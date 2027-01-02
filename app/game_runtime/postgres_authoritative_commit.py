@@ -471,9 +471,9 @@ class PostgresAuthoritativeCommitter:
                     DomainEventRecordModel.world_id == world_id,
                     or_(*conditions),
                 ).order_by(
-                    DomainEventRecordModel.ownership_unit_id,
                     DomainEventRecordModel.aggregate_version,
                     DomainEventRecordModel.event_index,
+                    DomainEventRecordModel.ownership_unit_id,
                 ).limit(limit)
             ).all()
             return tuple({

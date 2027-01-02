@@ -200,3 +200,38 @@ This closes the ordinary-spawn/movement directory-maintenance gap. It does not
 implement the transfer transaction: directory synchronization alone cannot
 atomically move an actor between two Regions, verify both fences, or coordinate
 the two Schedulers. Migration 0019 is source-only and has not been applied.
+
+
+## Atomic database boundary — source implementation
+
+Migration `0020_atomic_actor_region_transfer` adds
+`gameplay_actor_region_transfer_commit_verified` and its private fence-check
+helper. The entry point accepts a durable `player.move` receipt, direction,
+expected versions, a pinned published World version, and two trusted Owner /
+Coordinator capability documents. It does not accept replacement Region JSON,
+destination coordinates, actor arrays, or a caller-supplied walkability result.
+
+The function locks both Owner fence rows in stable Region-id order, checks each
+installed Owner proof and Coordinator proof, verifies each signed attestation
+inside PostgreSQL, and checks both leases against database time. It then locks
+the source receipt and both Region states, verifies the directory's source
+location, derives the adjacent destination tile from the stored actor position
+and command direction, and checks the published terrain and exact layer digests.
+Earth terrain is required; resource footprints and blocked object collision-grid
+cells are rejected; existing destination player actors are checked for occupancy.
+
+The source actor removal is authorized by a prepared journal row. The destination
+actor insertion, directory location-version increment, both Region state-version
+increments, source receipt completion, committed transfer journal, two ordered
+Region Domain Events, and both Outbox rows are committed in the same PostgreSQL
+transaction. Retries use a deterministic transfer identity and replay the stored
+committed versions/event identities.
+
+`PostgresAuthoritativeCommitter.commit_actor_region_transfer` supplies the
+trusted adapter and serializes both Region capabilities. Runtime startup now pins
+the verified `published_world_definition_version` used by this SQL boundary.
+
+This is not yet an enabled movement path. The migration is source-only and has
+not been applied. Source/destination Scheduler prepare, actor freeze, destination
+reservation, post-commit in-memory publication, and cross-server owner RPC remain
+required before the Gateway may submit a boundary move.

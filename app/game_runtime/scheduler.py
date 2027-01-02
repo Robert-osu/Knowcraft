@@ -206,6 +206,8 @@ class ServerSimulationScheduler:
         self._owner_capability: OwnerCommitCapability | None = None
         self._coordinator_capability: ControlPlaneCommitCapability | None = None
         self._durable_state_version: int | None = None
+        self._pending_restore_lock = Lock()
+        self._pending_authoritative_restore: RegionStateSnapshot | None = None
 
     def _assert_configuration_open(self) -> None:
         if self._execution_started:
@@ -801,6 +803,50 @@ class ServerSimulationScheduler:
         """Compatibility alias; mode changes are deferred to a tick boundary."""
         self.request_mode(mode)
 
+    @property
+    def durable_state_version(self) -> int | None:
+        """Latest Region state version published into this Scheduler."""
+        return self._durable_state_version
+
+    def request_authoritative_restore(self, snapshot: RegionStateSnapshot) -> None:
+        """Queue a committed Region snapshot for publication on the owner thread.
+
+        The Scheduler must already be suspended. The snapshot is applied at the
+        next tick boundary before the suspended tick returns, so no external
+        thread mutates Scheduler-owned resources.
+        """
+        if not isinstance(snapshot, RegionStateSnapshot):
+            raise TypeError("snapshot must be a RegionStateSnapshot")
+        if self._postgres_committer is None or self._ownership_unit_id is None:
+            raise RuntimeError("authoritative restore requires PostgreSQL Region hosting")
+        if (
+            snapshot.world_id != self.world_id
+            or snapshot.ownership_unit_id != self._ownership_unit_id
+        ):
+            raise ValueError("committed snapshot belongs to another Region")
+        if self.mode != "SUSPENDED":
+            raise RuntimeError("Region Scheduler must be suspended before authoritative restore")
+        with self._pending_restore_lock:
+            if self._pending_authoritative_restore is not None:
+                raise RuntimeError("an authoritative Region restore is already pending")
+            self._pending_authoritative_restore = snapshot
+
+    def _apply_pending_authoritative_restore(self) -> None:
+        with self._pending_restore_lock:
+            snapshot = self._pending_authoritative_restore
+            self._pending_authoritative_restore = None
+        if snapshot is None:
+            return
+        if self.mode != "SUSPENDED":
+            raise RuntimeError("authoritative Region restore lost its suspended boundary")
+        if (
+            self._durable_state_version is not None
+            and snapshot.state_version < self._durable_state_version
+        ):
+            raise RuntimeError("authoritative Region restore would move state_version backwards")
+        self._resource_registry.restore_committed_values(dict(snapshot.state))
+        self._durable_state_version = snapshot.state_version
+
     def _apply_pending_mode(self) -> None:
         with self._pending_mode_lock:
             mode = self._pending_mode
@@ -1192,6 +1238,7 @@ class ServerSimulationScheduler:
             try:
                 # Apply external control-plane requests only on the owner thread.
                 self._apply_pending_mode()
+                self._apply_pending_authoritative_restore()
                 if self.mode == "SUSPENDED":
                     return None
                 now = time.monotonic() if timestamp is None else float(timestamp)

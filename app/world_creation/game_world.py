@@ -42,7 +42,7 @@ def initial_game_world(
     )
     definition = WorldDefinition(
         world_id=world_id,
-        version="1",
+        version="2",
         world_seed=world_seed,
         layout_id=layout.layout_id,
         layout_version=layout.version,

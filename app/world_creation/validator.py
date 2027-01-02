@@ -3,8 +3,8 @@ ROLE: gate local Region artifacts and exact World coverage before persistence/pu
 FLOW: definition + layout + profiles + artifacts -> identity/provenance/integrity checks
       -> canonical immutable validation report.
 LEVELS: L1 World Creation; L2 world validation; L3 coverage, local bounds, provenance, digest.
-STATUS: IMPLEMENTED IN SOURCE — validates the Region-local terrain artifact schema.
-NEXT: extend schema-specific validators as independent generation layers are introduced.
+STATUS: PARTIAL — validates terrain plus exact profile-selected RegionLayerArtifact coverage, identity, version, bounds, fingerprints, and digests.
+NEXT: add module-specific semantic validators for object/resource catalogue rules.
 LIMITS: no neighbor reads, boundary reconciliation, persistence, publication, or runtime.
 """
 from __future__ import annotations

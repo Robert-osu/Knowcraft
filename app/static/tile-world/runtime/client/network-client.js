@@ -420,11 +420,19 @@
     function notifyRegionProjectionCleared() {
       const worldId = worldSnapshot?.world?.world_id || null;
       if (!worldId) return;
-      for (const regionId of snapshotRegions.keys()) {
+      const regionIds = Array.from(snapshotRegions.keys());
+      snapshotRegions.clear();
+      runtimeSnapshotRegions.clear();
+      worldSnapshot = null;
+      runtimeWorldSnapshot = null;
+      for (const regionId of regionIds) {
         window.dispatchEvent(new CustomEvent("knowcraft:world-region-unloaded", {
           detail: { worldId, regionId, reason: "gateway-disconnected" }
         }));
       }
+      window.dispatchEvent(new CustomEvent("knowcraft:world-runtime-snapshot-ready", {
+        detail: { worldId, regionCount: 0, disconnected: true }
+      }));
     }
 
     function socketUrl() {

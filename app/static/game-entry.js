@@ -2,11 +2,10 @@
   "use strict";
 
 
+  // Authenticated startup dependency closure only. Dormant UI and the uninstantiated
+  // ClientWorldRuntime scaffold stay out of the eager path until their entry points are wired.
   const versionedScripts = [
     "/static/tile-world/runtime/shared/runtime-contracts.js?v=world-runtime-foundation-1",
-    "/static/tile-world/runtime/client/activity-manager.js?v=world-runtime-foundation-1",
-    "/static/tile-world/runtime/client/render-scheduler.js?v=world-runtime-foundation-1",
-    "/static/tile-world/runtime/client/client-world-runtime.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/network-client.js?v=active-region-streaming-5",
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
@@ -66,17 +65,9 @@
     "/static/tile-world/core/world-resource-query.js?v=world-resource-query-1",
     "/static/tile-world/core/world-tile-resolver.js?v=world-tile-resolver-1",
     "/static/tile-world/core/player-controller.js?v=server-authoritative-movement-1",
-    "/static/tile-world/core/terminal-map-composer.js?v=terminal-map-composer-2",
-    "/static/tile-world/core/terminal-map-data.js?v=terminal-map-data-unknown-all-zoom-2",
-    "/static/tile-world/core/terminal-map-renderer.js?v=terminal-map-renderer-density-unknown-1",
-    "/static/tile-world/core/terminal-map-view.js?v=terminal-map-view-cell-inspection-1",
-    "/static/tile-world/core/terminal-map-assets.js?v=terminal-map-assets-1",
-    "/static/tile-world/core/terminal-map-controller.js?v=terminal-map-controller-cell-inspection-1",
-    "/static/tile-world/core/terminal-management.js?v=terminal-management-density-inspector-1",
     "/static/tile-world/core/world-input.js?v=server-movement-intents-1",
     "/static/tile-world/core/world-loop.js?v=runtime-measured-callbacks-1",
     "/static/tile-world/core/tile-scene-preparer.js?v=obstacle-query-breakdown-1",
-    "/static/tile-world/core/achievement-client.js?v=achievement-client-mining-event-2",
     "/static/tile-world/core/world-mining-controller.js?v=effect-completion-1",
     "/static/tile-world/core/world-mining-service.js?v=world-mining-actor-skill-progress-4",
     "/static/tile-world/core/world-scan-controller.js?v=scan-domain-events-2",

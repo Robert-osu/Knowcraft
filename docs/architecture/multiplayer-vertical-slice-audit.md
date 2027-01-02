@@ -151,3 +151,16 @@ WorldBootstrap cancellation is connected to Runtime destruction: Runtime calls t
 The test deployment exposed a scheduler failure during Region ownership renewal: renew_postgres_authority() holds the scheduler execution lock while renewing the Control Plane grant and installing the PostgreSQL fence, but the host loop previously called step() in fail-fast mode. A tick arriving during that intentional critical section raised 'simulation tick is already running' and incorrectly failed the Region.
 
 ServerSimulationScheduler.run() now waits for the shared execution lock before starting its next tick. The tick timestamp is captured only after lock acquisition, so authority-renewal latency is not misreported as simulation time. Direct/manual step() calls retain their fail-fast default to preserve re-entry detection. This is a source-level correction; tests and browser verification remain unrun.
+
+
+## Starting-base clearance generation (2027-01-02)
+
+The initial Headquarters + Terminal geometry now has a shared World Creation
+contract. The five-tile clearance around their combined footprint is generated as
+walkable earth and excludes crystal anchors across the four affected Regions.
+Terrain generator v2 and initial World/profile/pipeline v4 produce the new
+immutable artifact set. This changes generation source only: already published
+World versions are append-only and are not rewritten. The active test deployment
+must be pointed at a newly generated/published version before the cleared area is
+visible in the game. No tests, CI, publication, database write, or browser check
+was run for this source change.

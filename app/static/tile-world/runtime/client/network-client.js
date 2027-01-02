@@ -1,7 +1,7 @@
 /**
  * ROLE: authenticated browser transport for actor readiness, World bootstrap, and Region replication.
- * STATUS: PARTIAL — immutable World, player-actor snapshots, ordered spawn/movement event
- * reduction, and direction-only player command transport are implemented.
+ * STATUS: PARTIAL — immutable World, player-actor snapshots, ordered spawn/movement/transfer
+ * event reduction, and direction-only player command transport are implemented.
  */
 (() => {
   "use strict";

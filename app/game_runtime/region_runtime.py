@@ -14,9 +14,8 @@ configuration-time gameplay module registration are wired. The host can
 own an injected Outbox relay worker. A first Headquarters assignment-report consumer
 and publisher factory now exist, backed by a restricted append-only report projection
 and transactional Inbox deduplication.
-NEXT: connect the replicated actor projection to entity presentation; add bot/resource/
-building projections, actor movement/Region transfer, cross-server Region routing, and
-gameplay command ingress. Inject the assignment-report publisher from application
+NEXT: add world-wide actor lookup, actor movement/Region transfer, cross-server Region
+routing, and additional bot/resource/building projections. Inject the assignment-report publisher from application
 lifespan, emit assignment terminal events from the authoritative bot workflow,
 provision migration 0014 and the consumer login, and expose consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
@@ -381,6 +380,79 @@ class ServerMultiRegionRuntime:
             None,
         )
         return None if actor is None else dict(actor)
+
+    def submit_player_move(
+        self, *, player_id: str, command_id: str, direction: str,
+    ) -> bool:
+        """Admit a one-cell move for the authenticated player's current HQ Region.
+
+        Actor/source identity and Region are derived by the host. The client supplies
+        only a unique command ID and one cardinal direction; it never supplies a
+        destination, actor ID, source ID, or ownership epoch.
+        """
+        if not isinstance(player_id, str) or not isinstance(command_id, str):
+            return False
+        try:
+            canonical_player_id = str(UUID(player_id))
+            canonical_command_id = str(UUID(command_id))
+        except (ValueError, TypeError, AttributeError):
+            return False
+        if canonical_player_id != player_id or canonical_command_id != command_id:
+            return False
+        if direction not in ("north", "south", "east", "west"):
+            return False
+        region_id = self.player_spawn_region_id
+        if not region_id or self._postgres_committer is None:
+            return False
+
+        with self._lock:
+            entry = self._regions.get(region_id)
+            if (
+                self._destroyed or not self._started or entry is None
+                or not entry.ready or entry.state != "running"
+            ):
+                return False
+            controller = entry.ownership_controller
+            placement = self._control_plane.placement(region_id)
+            if placement is None or placement.owner_server_id != self.local_server_id:
+                return False
+            if controller is not None:
+                grant = controller.grant
+                if grant is None:
+                    return False
+                ownership_epoch = grant.owner.ownership_epoch
+                try:
+                    controller.assert_commit_allowed()
+                except RuntimeError:
+                    return False
+            else:
+                ownership_epoch = placement.ownership_epoch
+
+        actor_id = str(uuid5(
+            NAMESPACE_URL, f"knowcraft:{self.world_id}:player:{canonical_player_id}",
+        ))
+        actor = self.get_player_actor(region_id, player_id=canonical_player_id)
+        if (
+            actor is None or actor.get("actor_id") != actor_id
+            or actor.get("region_id") != region_id
+        ):
+            return False
+        command = CommandEnvelope(
+            world_id=self.world_id,
+            command_id=canonical_command_id,
+            actor_id=actor_id,
+            command_type="player.move",
+            payload={
+                "player_id": canonical_player_id,
+                "direction": direction,
+            },
+        )
+        return self.submit_command(
+            region_id,
+            command,
+            source_id=f"player:{canonical_player_id}",
+            ownership_epoch=ownership_epoch,
+        )
 
     def get_region_runtime_snapshot(self, region_id: str) -> dict[str, Any]:
         """Read an allowlisted player-actor projection and its committed version."""

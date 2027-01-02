@@ -2,9 +2,9 @@
  * ROLE: build client presentation from the authenticated server's immutable published World snapshot.
  * FLOW: receive verified World/Region projection -> load versioned assets -> build map/buildings.
  * LEVELS: L1 = client projection of World; L2 = asset/world presentation bootstrap; L3 = WorldBootstrap.
- * STATUS: PARTIAL — initial terrain and object/resource layers come from publication; mutable gameplay
- * state, authoritative movement, and live replication remain server work.
- * NEXT: apply durable Region-state snapshots and live domain events without client-side authority.
+ * STATUS: PARTIAL — terrain and object/resource layers come from publication; mutable player-actor
+ * projections are consumed by the presentation layer, while authoritative movement remains server work.
+ * NEXT: consume server-committed movement projections without allowing client-side world mutation.
  * LIMITS: this module must not become the world-creation authority or write gameplay state.
  */
 (() => {

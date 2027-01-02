@@ -1,13 +1,14 @@
-"""Region-owned player actor state, spawn, and authoritative in-Region movement.
+"""Region-owned player actor state, Headquarters spawn, and in-Region movement.
 
-ROLE: persist player actors and validate one-cell movement in their owning Region.
-FLOW: trusted ingress resolves identity -> Scheduler validates walkability/occupancy ->
-      actor state and player.actor.moved commit with receipt and Domain Event.
+ROLE: persist one actor collection per Region and validate player movement locally.
+FLOW: trusted ingress resolves identity -> Region Scheduler validates occupancy and
+      walkability -> actor state and Domain Events commit through PostgreSQL.
 LEVELS: L1 player lifecycle; L2 Region actor ownership; L3 PlayerActorModule.
-STATUS: PARTIAL — module v2 implements durable spawn and cardinal movement against a published-world walkability mask.
-NEXT: add world-wide actor lookup and fenced actor transfer between Regions.
+STATUS: PARTIAL — module v3 installs game.actors in every Region, with spawn only in
+      Headquarters and cardinal movement handlers in every Region.
+NEXT: add the dual-fence transfer commit, Scheduler handoff, and remote owner routing.
 LIMITS: clients submit direction only, never actor identity or destination coordinates.
-      Movement stops at Region boundaries until transfer is implemented.
+      Boundary movement remains disabled until the complete transfer path is wired.
 """
 from __future__ import annotations
 

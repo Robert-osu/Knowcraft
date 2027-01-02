@@ -1326,7 +1326,6 @@
     startMovementLoop: () => startMovementLoop(),
     resize: () => resize()
   });
-  clientWorldRuntime.registerDisposer("player-action-coordinator", () => playerActionCoordinator.destroy());
 
   const worldLoop = window.KnowcraftTileWorld?.WorldLoop?.create({
     // A blocking modal pauses player/world interaction, but must not freeze
@@ -1470,6 +1469,7 @@
     startMovementLoop: () => startMovementLoop(),
     resize: () => resize()
   });
+  clientWorldRuntime.registerDisposer("player-action-coordinator", () => playerActionCoordinator.destroy());
 
   function updateWorldFrame(delta, effectDelta) {
     performanceMonitor.recordWorldFrame();

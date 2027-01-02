@@ -67,7 +67,19 @@ def upgrade() -> None:
             RAISE EXCEPTION 'transfer procedures must share the Coordinator verifier owner';
         END IF;
     END
-    $$;
+    $;
+
+    ALTER TABLE public.gameplay_actor_region_transfers
+        ADD COLUMN committed_position jsonb;
+    ALTER TABLE public.gameplay_actor_region_transfers
+        ADD CONSTRAINT ck_gameplay_transfer_committed_position_consistent
+        CHECK (
+            (status = 'committed'
+             AND jsonb_typeof(committed_position) = 'object'
+             AND jsonb_typeof(committed_position->'x') = 'number'
+             AND jsonb_typeof(committed_position->'y') = 'number')
+            OR (status <> 'committed' AND committed_position IS NULL)
+        );
 
     CREATE OR REPLACE FUNCTION public.gameplay_assert_transfer_fence(
         p_world_id text, p_region_id text, p_capability jsonb
@@ -346,6 +358,7 @@ def upgrade() -> None:
                     'destination_region_id', p_destination_region_id,
                     'source_state_version', v_transfer.source_committed_state_version,
                     'destination_state_version', v_transfer.destination_committed_state_version,
+                    'position', v_transfer.committed_position,
                     'event_ids', jsonb_build_array(
                         encode(digest(convert_to(p_world_id, 'UTF8') || decode('00', 'hex') || convert_to(p_transfer_id, 'UTF8') || decode('00', 'hex') || convert_to(p_source_region_id, 'UTF8'), 'sha256'), 'hex'),
                         encode(digest(convert_to(p_world_id, 'UTF8') || decode('00', 'hex') || convert_to(p_transfer_id, 'UTF8') || decode('00', 'hex') || convert_to(p_destination_region_id, 'UTF8'), 'sha256'), 'hex')
@@ -848,6 +861,7 @@ def upgrade() -> None:
            SET status = 'committed',
                source_committed_state_version = v_source_next_version,
                destination_committed_state_version = v_destination_next_version,
+               committed_position = jsonb_build_object('x', v_target_x, 'y', v_target_y),
                committed_at = v_now
          WHERE world_id = p_world_id AND transfer_id = p_transfer_id;
 
@@ -885,4 +899,7 @@ def downgrade() -> None:
         text,text,text,text,text,text,text,bigint,bigint,text,text,integer,text,text,text,jsonb,jsonb
     );
     DROP FUNCTION IF EXISTS public.gameplay_assert_transfer_fence(text,text,jsonb);
+    ALTER TABLE public.gameplay_actor_region_transfers
+        DROP CONSTRAINT IF EXISTS ck_gameplay_transfer_committed_position_consistent,
+        DROP COLUMN IF EXISTS committed_position;
     """)

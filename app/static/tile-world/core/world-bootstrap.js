@@ -1,11 +1,10 @@
 /**
- * ROLE: prepare the browser-side tile registry, textures, navigation, buildings, and initial presentation.
- * FLOW: load client definitions/assets -> build local TileMap/renderers -> place local preview actors.
- * LEVELS: L1 = client projection of World; L2 = client asset/world presentation bootstrap; L3 = WorldBootstrap.
- * STATUS: PARTIAL — initializes a local client world from hard-coded starting configuration; it does not
- * create or persist a server World, Chunk, Region, Entity, or authoritative spawn reservation.
- * NEXT: accept a validated server WorldManifest and initial snapshots; use shared versioned generation
- * inputs for deterministic client presentation and keep server-owned state read-only.
+ * ROLE: build client presentation from the authenticated server's immutable published World snapshot.
+ * FLOW: receive verified World/Region projection -> load versioned assets -> build map/buildings.
+ * LEVELS: L1 = client projection of World; L2 = asset/world presentation bootstrap; L3 = WorldBootstrap.
+ * STATUS: PARTIAL — initial terrain and object/resource layers come from publication; mutable gameplay
+ * state, authoritative movement, and live replication remain server work.
+ * NEXT: apply durable Region-state snapshots and live domain events without client-side authority.
  * LIMITS: this module must not become the world-creation authority or write gameplay state.
  */
 (() => {
@@ -34,22 +33,123 @@
     const resetPlayerFacing = typeof options.resetPlayerFacing === "function" ? options.resetPlayerFacing : () => {};
     const triggerSpawnEffect = typeof options.triggerSpawnEffect === "function" ? options.triggerSpawnEffect : () => {};
     const onBuildingsReady = typeof options.onBuildingsReady === "function" ? options.onBuildingsReady : () => {};
+    const getWorldSnapshot = typeof options.getWorldSnapshot === "function" ? options.getWorldSnapshot : async () => null;
 
     async function initialize() {
       const player = getPlayer();
       const loadingTiming = getLoadingTiming();
       const completeWorldPhase = loadingTiming?.begin("Полная инициализация мира");
+      const snapshotPhase = loadingTiming?.begin("Получение авторитетного снимка мира");
+      reportProgress(24, "Получение мира с сервера");
+      const serverSnapshot = await getWorldSnapshot();
+      const snapshotWorld = serverSnapshot?.world;
+      const snapshotRegions = serverSnapshot?.regions;
+      if (!snapshotWorld || !Array.isArray(snapshotRegions) ||
+          snapshotRegions.length !== snapshotWorld.region_count ||
+          !Number.isInteger(snapshotWorld.region_width_tiles) ||
+          !Number.isInteger(snapshotWorld.region_height_tiles) ||
+          snapshotWorld.region_width_tiles < 1 || snapshotWorld.region_height_tiles < 1 ||
+          typeof snapshotWorld.manifest_digest !== "string") {
+        throw new Error("Авторитетный снимок опубликованного мира не получен или повреждён.");
+      }
+      if (snapshotRegions.some(region => !Number.isInteger(region.region_x) ||
+          !Number.isInteger(region.region_y) || typeof region.region_id !== "string")) {
+        throw new Error("Снимок содержит некорректную идентичность Region.");
+      }
+      loadingTiming?.end(snapshotPhase);
       const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
       reportProgress(28, "Загрузка описаний мира");
       const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
       const entityRegistry = entityModule.createWorldEntityRegistry();
       const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-operational-center-2");
+      const buildingDefinitions = {};
+      const groupDefinitions = {};
+      const groupAnchors = new Map();
+      const standalonePlacements = [];
+      const objectElements = snapshotRegions.flatMap(region => region.layers
+        .filter(layer => layer.layer_kind === "object")
+        .flatMap(layer => {
+          if (!Array.isArray(layer.payload?.elements)) {
+            throw new Error("Слой объектов Region содержит некорректные элементы.");
+          }
+          return layer.payload.elements;
+        }));
+      const groupedElements = new Map();
+      for (const element of objectElements) {
+        const properties = element.properties || {};
+        const shadow = properties.shadow || null;
+        const animation = properties.animation || null;
+        const definition = {
+          id: element.type_id,
+          name: properties.name || element.type_id,
+          src: properties.asset,
+          width: element.footprint_width,
+          height: element.footprint_height,
+          visualWidth: properties.visual_width_tiles,
+          centerPoint: properties.center_point,
+          visualOffsetX: properties.visual_offset_x,
+          visualOffsetY: properties.visual_offset_y,
+          shadow: shadow ? {
+            opacity: shadow.opacity,
+            length: shadow.length,
+            flatten: shadow.flatten,
+            blur: shadow.blur,
+            cropBottom: shadow.crop_bottom
+          } : null,
+          animation: animation ? {
+            frames: animation.frames,
+            frameDurationMs: animation.frame_duration_ms
+          } : null,
+          collisionGrid: properties.collision_grid,
+          occlusionGrid: properties.occlusion_grid,
+          spawnPoints: properties.spawn_points,
+          interactionPoints: properties.interaction_points
+        };
+        if (!definition.src || !Array.isArray(definition.collisionGrid) ||
+            !Array.isArray(definition.occlusionGrid)) {
+          throw new Error("Опубликованный объект не содержит полного описания отображения и коллизий: " + element.type_id);
+        }
+        buildingDefinitions[element.type_id] = definition;
+        const groupId = properties.group_id;
+        if (groupId) {
+          const anchorType = properties.group_anchor;
+          const offset = properties.group_offset;
+          if (typeof anchorType !== "string" || !Number.isInteger(offset?.x) ||
+              !Number.isInteger(offset?.y)) {
+            throw new Error("Опубликованная группа здания содержит некорректную привязку.");
+          }
+          if (!groupedElements.has(groupId)) groupedElements.set(groupId, []);
+          groupedElements.get(groupId).push({ element, properties, offset });
+          if (element.type_id === anchorType) groupAnchors.set(groupId, element);
+        } else {
+          standalonePlacements.push({ id: element.type_id, x: element.world_x, y: element.world_y });
+        }
+      }
+      const groupPlacements = [];
+      for (const [groupId, members] of groupedElements) {
+        const anchor = groupAnchors.get(groupId);
+        if (!anchor) throw new Error("Опубликованная группа не содержит anchor: " + groupId);
+        const groupMembers = members.map(({ element, offset }) => {
+          if (element.world_x !== anchor.world_x + offset.x ||
+              element.world_y !== anchor.world_y + offset.y) {
+            throw new Error("Координаты участника группы расходятся с опубликованным offset: " + element.element_id);
+          }
+          return { buildingId: element.type_id, offset };
+        });
+        groupDefinitions[groupId] = {
+          id: groupId,
+          name: members[0].properties.name || groupId,
+          anchor: anchor.type_id,
+          members: groupMembers
+        };
+        groupPlacements.push({ id: groupId, x: anchor.world_x, y: anchor.world_y });
+      }
       const nextBuildingSystem = createBuildingSystem({
         tileSize: tileSize,
-        groupPlacements: [
-          // The headquarters is the anchor; terminal remains three tiles west and two south.
-          { id: "starting_base", x: 10, y: 10 }
-        ],
+        definitions: buildingDefinitions,
+        placements: standalonePlacements,
+        groupDefinitions,
+        groupPlacements,
         onReady: () => { if (getTileWorld()) onBuildingsReady(); }
       });
       setBuildingSystem(nextBuildingSystem);
@@ -119,11 +219,64 @@
             : null
         }));
       });
-      const nextGroundVariationProvider = api.TileVariationGenerator.create({ seed: 20261216 });
+      const nextGroundVariationProvider = api.TileVariationGenerator.create({
+        seed: snapshotRegions[0]?.terrain?.terrain_seed ?? 0
+      });
       setGroundVariationProvider(nextGroundVariationProvider);
       const map = api.TileMap.create({ tileWidth: tileSize, tileHeight: tileSize });
-      // Keep the explorer on the original earth tile, away from scattered rock.
-      map.setTile(0, 0, "earth", "ground");
+      const occupiedRegionCoordinates = new Set();
+      const minRegionX = Math.min(...snapshotRegions.map(region => region.region_x));
+      const minRegionY = Math.min(...snapshotRegions.map(region => region.region_y));
+      const maxRegionX = Math.max(...snapshotRegions.map(region => region.region_x));
+      const maxRegionY = Math.max(...snapshotRegions.map(region => region.region_y));
+      const authoritativeWorldBounds = Object.freeze({
+        minX: minRegionX * snapshotWorld.region_width_tiles,
+        minY: minRegionY * snapshotWorld.region_height_tiles,
+        maxX: (maxRegionX + 1) * snapshotWorld.region_width_tiles - 1,
+        maxY: (maxRegionY + 1) * snapshotWorld.region_height_tiles - 1
+      });
+      for (const region of snapshotRegions) {
+        if (region.terrain.tiles.length !== snapshotWorld.region_width_tiles * snapshotWorld.region_height_tiles) {
+          throw new Error("Опубликованный Region содержит некорректную геометрию.");
+        }
+        const regionKey = region.region_x + ":" + region.region_y;
+        if (occupiedRegionCoordinates.has(regionKey)) throw new Error("Снимок содержит повторяющиеся координаты Region.");
+        occupiedRegionCoordinates.add(regionKey);
+        const regionMinX = region.region_x * snapshotWorld.region_width_tiles;
+        const regionMinY = region.region_y * snapshotWorld.region_height_tiles;
+        const seenTiles = new Set();
+        for (const tile of region.terrain.tiles) {
+          if (!Number.isInteger(tile.world_x) || !Number.isInteger(tile.world_y) ||
+              tile.world_x < regionMinX || tile.world_x >= regionMinX + snapshotWorld.region_width_tiles ||
+              tile.world_y < regionMinY || tile.world_y >= regionMinY + snapshotWorld.region_height_tiles ||
+              !["earth", "stone-cliff"].includes(tile.tile_id)) {
+            throw new Error("Серверный снимок содержит неизвестный тип или координату terrain.");
+          }
+          const tileKey = tile.world_x + ":" + tile.world_y;
+          if (seenTiles.has(tileKey)) throw new Error("Region snapshot contains duplicate terrain cells.");
+          seenTiles.add(tileKey);
+          map.setTile(tile.world_x, tile.world_y, tile.tile_id, "ground");
+        }
+        for (const layer of region.layers) {
+          if (layer.layer_kind !== "resource") continue;
+          for (const element of layer.payload?.elements || []) {
+            const resourceId = element.type_id === "crystal" ? "crystal-cluster" : element.type_id;
+            if (resourceId !== "crystal-cluster" ||
+                !Number.isInteger(element.world_x) || !Number.isInteger(element.world_y)) {
+              throw new Error("Неизвестный тип или координата опубликованного ресурса: " + element.type_id);
+            }
+            map.setTile(element.world_x, element.world_y, resourceId, "resources");
+            // Crystal art occupies 2x2 tiles; preserve its two-cell lower foundation
+            // using only ground cells that belong to the published map.
+            for (const baseX of [element.world_x, element.world_x + 1]) {
+              const baseY = element.world_y + 1;
+              if (map.getTile(baseX, baseY, "ground")) {
+                map.setTile(baseX, baseY, "earth", "ground");
+              }
+            }
+          }
+        }
+      }
       const navigation = api.TileNavigation.createNavigation({
         map,
         entityRegistry,
@@ -131,6 +284,12 @@
       });
       const baseNavigation = navigation;
       const isTileWalkable = (x, y) =>
+        x >= authoritativeWorldBounds.minX && x <= authoritativeWorldBounds.maxX &&
+        y >= authoritativeWorldBounds.minY && y <= authoritativeWorldBounds.maxY &&
+        occupiedRegionCoordinates.has(
+          Math.floor(x / snapshotWorld.region_width_tiles) + ":" +
+          Math.floor(y / snapshotWorld.region_height_tiles)
+        ) &&
         !nextBuildingSystem.isBlocked(x, y) && baseNavigation.isTileWalkable(x, y);
       // Use the robot's solid body footprint rather than the full transparent
       // sprite canvas. This leaves a small, realistic side clearance in a
@@ -162,6 +321,12 @@
         }),
         entityRegistry,
         buildings: nextBuildingSystem,
+        authoritativeWorld: Object.freeze({
+          worldId: snapshotWorld.world_id,
+          definitionVersion: snapshotWorld.definition_version,
+          manifestDigest: snapshotWorld.manifest_digest
+        }),
+        authoritativeWorldBounds,
         navigation: Object.freeze({ isTileWalkable, isPositionWalkable })
       };
   

@@ -550,15 +550,17 @@ class ServerMultiRegionRuntime:
                     raise TimeoutError("Region command queues did not drain for actor transfer")
                 time.sleep(0.01)
 
-            for entry in ordered_entries:
-                entry.scheduler.request_mode("SUSPENDED")
-            self._wait_for_region_modes(
-                ordered_entries, "SUSPENDED", timeout_seconds=5.0,
-            )
-
+            suspension_requested = False
             committed = False
             restored = False
             try:
+                suspension_requested = True
+                for entry in ordered_entries:
+                    entry.scheduler.request_mode("SUSPENDED")
+                self._wait_for_region_modes(
+                    ordered_entries, "SUSPENDED", timeout_seconds=5.0,
+                )
+
                 source_snapshot = self._postgres_committer.load_region_state(
                     self.world_id, source_region_id,
                 )
@@ -632,7 +634,7 @@ class ServerMultiRegionRuntime:
                 if stored is None or stored.status not in (
                     CommandStatus.EXECUTING, CommandStatus.COMPLETED,
                 ):
-                    return False
+                    raise RuntimeError("transfer command receipt is not executable or replayable")
 
                 self._postgres_committer.commit_actor_region_transfer(
                     world_id=self.world_id,
@@ -669,13 +671,27 @@ class ServerMultiRegionRuntime:
                         raise TimeoutError("Region schedulers did not publish committed transfer snapshots")
                     time.sleep(0.01)
                 restored = True
+
+                for entry in ordered_entries:
+                    entry.scheduler.request_mode("ACTIVE")
+                self._wait_for_region_modes(
+                    ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                )
+                return True
             except Exception as exc:
-                if committed and not restored:
+                if committed:
+                    # Never resume a Region whose durable state was committed but
+                    # not published locally. Close ingress and require recovery.
+                    for entry in ordered_entries:
+                        entry.scheduler.request_mode("SUSPENDED")
                     with self._lock:
                         for entry in ordered_entries:
-                            entry.error = f"actor transfer committed but local restore failed: {type(exc).__name__}"
+                            entry.error = (
+                                f"actor transfer committed but local publication failed: "
+                                f"{type(exc).__name__}"
+                            )
                             entry.state = "failed"
-                else:
+                elif suspension_requested:
                     for entry in ordered_entries:
                         entry.scheduler.request_mode("ACTIVE")
                     try:
@@ -688,22 +704,6 @@ class ServerMultiRegionRuntime:
                                 entry.error = "Region failed to resume after an aborted actor transfer"
                                 entry.state = "failed"
                 raise
-
-            for entry in ordered_entries:
-                entry.scheduler.request_mode("ACTIVE")
-            try:
-                self._wait_for_region_modes(
-                    ordered_entries, "ACTIVE", timeout_seconds=5.0,
-                )
-            except Exception:
-                for entry in ordered_entries:
-                    entry.scheduler.request_mode("SUSPENDED")
-                with self._lock:
-                    for entry in ordered_entries:
-                        entry.error = "Region failed to resume after committed actor transfer"
-                        entry.state = "failed"
-                raise
-            return True
 
     def submit_player_move(
         self, *, player_id: str, command_id: str, direction: str,

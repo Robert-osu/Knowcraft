@@ -3,8 +3,8 @@
  * FLOW: receive Region catalog + active snapshots -> load versioned assets -> build and stream map Regions.
  * LEVELS: L1 = client projection of World; L2 = asset/world presentation bootstrap; L3 = WorldBootstrap.
  * STATUS: PARTIAL — only active Region terrain/resources are resident; committed actor projections
- * remain server-authoritative. Static building definitions are currently bootstrapped from the initial window.
- * NEXT: stream static object/building projections and add memory/replication bounds for long sessions.
+ * remain server-authoritative. Static buildings use a compact global object catalog.
+ * NEXT: stream deltas for mutable object placements and add memory/replication bounds for long sessions.
  * LIMITS: this module must not become the world-creation authority or write gameplay state.
  */
 (() => {

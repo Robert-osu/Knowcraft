@@ -80,6 +80,7 @@ class ServerMultiRegionRuntime:
         outbox_publisher: OutboxPublisher | Callable | None = None,
         region_modules: Iterable[RegionModuleDefinition] = (),
         player_spawn_region_id: str | None = None,
+        published_world_definition_version: str | None = None,
         outbox_batch_size: int = 100,
         outbox_poll_interval_seconds: float = 0.5,
     ) -> None:
@@ -96,6 +97,15 @@ class ServerMultiRegionRuntime:
         ):
             raise ValueError("player_spawn_region_id must be a non-empty Region ID when provided")
         self.player_spawn_region_id = player_spawn_region_id
+        if published_world_definition_version is not None and (
+            not isinstance(published_world_definition_version, str)
+            or not published_world_definition_version.strip()
+        ):
+            raise ValueError("published_world_definition_version must be non-empty when provided")
+        self.published_world_definition_version = (
+            None if published_world_definition_version is None
+            else published_world_definition_version.strip()
+        )
         self.local_server_id = local_server_id
         if coordinator_server_id is not None and (not isinstance(coordinator_server_id, str) or not coordinator_server_id.strip()):
             raise ValueError("coordinator_server_id must be a non-empty string when provided")

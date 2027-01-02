@@ -14,10 +14,12 @@ fences, start Runtime, create entities, or provide client transport.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from types import MappingProxyType
 from typing import Any, Mapping, TYPE_CHECKING
 
-from .contracts import RegionArtifact
+from .contracts import GenerationRequest, RegionArtifact
+from .layers import RegionLayerArtifact
 from .postgres_repository import PublishedWorldSnapshot
 from .terrain import ARTIFACT_SCHEMA_VERSION
 from .terrain_projection import project_terrain
@@ -57,6 +59,36 @@ class _PublishedTerrainModule:
         # World Creation output is immutable configuration, not a mutable
         # Scheduler resource and not part of the gameplay write transaction.
         context.publish("world.terrain", self._terrain)
+
+
+class _PublishedResourceLayersModule:
+    module_id = "world_creation.resource_layers"
+    version = "region-element-layer-v1"
+    requires: tuple[str, ...] = ()
+    provides = ("world.resource_layers",)
+
+    def __init__(self, layers: tuple[Mapping[str, Any], ...]) -> None:
+        self._layers = layers
+
+    def register(self, context: Any) -> None:
+        context.publish("world.resource_layers", self._layers)
+
+
+def _request_for_snapshot(snapshot: PublishedWorldSnapshot, region_id: str) -> GenerationRequest:
+    placement = snapshot.layout.region(region_id)
+    profile = snapshot.region_profiles.get(region_id, snapshot.default_profile)
+    return GenerationRequest(
+        world_id=snapshot.definition.world_id,
+        world_seed=snapshot.definition.world_seed,
+        definition_version=snapshot.definition.version,
+        layout_version=snapshot.layout.version,
+        region=placement,
+        region_width_tiles=snapshot.layout.region_width_tiles,
+        region_height_tiles=snapshot.layout.region_height_tiles,
+        profile=profile,
+        pipeline_version=snapshot.definition.pipeline_version,
+        content_catalog_version=snapshot.definition.content_catalog_version,
+    )
 
 
 def _terrain_for_region(
@@ -137,7 +169,20 @@ def build_published_terrain_modules(
     if dict(manifest.region_artifact_digests) != {
         region_id: artifact.content_digest for region_id, artifact in artifacts.items()
     }:
-        raise ValueError("published manifest artifact digests do not match snapshot")
+        raise ValueError("published manifest terrain digests do not match snapshot")
+    layer_by_identity = {
+        (item.region_id, item.layer_id): item for item in snapshot.layer_artifacts
+    }
+    if len(layer_by_identity) != len(snapshot.layer_artifacts):
+        raise ValueError("published World contains duplicate Region/layer artifacts")
+    expected_layer_digests = {
+        (region_id, layer_id): digest
+        for region_id, layer_id, digest in manifest.region_layer_artifact_digests
+    }
+    if expected_layer_digests != {
+        key: value.content_digest for key, value in layer_by_identity.items()
+    }:
+        raise ValueError("published manifest layer digests do not match snapshot")
 
     terrain_by_region: dict[str, PublishedRegionTerrain] = {}
     for region_id, placement in expected.items():
@@ -155,6 +200,31 @@ def build_published_terrain_modules(
             height_tiles=snapshot.layout.region_height_tiles,
         )
 
+    layers_by_region: dict[str, tuple[Mapping[str, Any], ...]] = {}
+    for region_id, placement in expected.items():
+        region_layers: list[Mapping[str, Any]] = []
+        request = _request_for_snapshot(snapshot, region_id)
+        for (layer_region, _layer_id), layer in sorted(layer_by_identity.items()):
+            if layer_region != region_id:
+                continue
+            if (
+                layer.world_id != definition.world_id
+                or layer.region_x != placement.coordinate.x
+                or layer.region_y != placement.coordinate.y
+                or not layer.verify_for(request)
+            ):
+                raise ValueError(f"published Region layer identity or integrity mismatch: {region_id}")
+            region_layers.append(MappingProxyType({
+                "layer_id": layer.layer_id,
+                "layer_version": layer.layer_version,
+                "layer_kind": layer.layer_kind,
+                "schema_version": layer.schema_version,
+                "seed": layer.seed,
+                "content_digest": layer.content_digest,
+                "payload": MappingProxyType(json.loads(layer.payload_json)),
+            }))
+        layers_by_region[region_id] = tuple(region_layers)
+
     def factory(region_id: str) -> _PublishedTerrainModule:
         try:
             terrain = terrain_by_region[region_id]
@@ -162,13 +232,29 @@ def build_published_terrain_modules(
             raise ValueError(f"published World has no terrain for Region {region_id}") from exc
         return _PublishedTerrainModule(terrain)
 
-    return (RegionModuleDefinition(
-        module_id="world_creation.terrain",
-        version=ARTIFACT_SCHEMA_VERSION,
-        requires=(),
-        provides=("world.terrain",),
-        factory=factory,
-    ),)
+    def layer_factory(region_id: str) -> _PublishedResourceLayersModule:
+        try:
+            layers = layers_by_region[region_id]
+        except KeyError as exc:
+            raise ValueError(f"published World has no layer set for Region {region_id}") from exc
+        return _PublishedResourceLayersModule(layers)
+
+    return (
+        RegionModuleDefinition(
+            module_id="world_creation.terrain",
+            version=ARTIFACT_SCHEMA_VERSION,
+            requires=(),
+            provides=("world.terrain",),
+            factory=factory,
+        ),
+        RegionModuleDefinition(
+            module_id="world_creation.resource_layers",
+            version="region-element-layer-v1",
+            requires=(),
+            provides=("world.resource_layers",),
+            factory=layer_factory,
+        ),
+    )
 
 
 def register_published_regions(
@@ -196,12 +282,17 @@ def register_published_regions(
     artifact_digests = {
         item.region_id: item.content_digest for item in snapshot.artifacts
     }
+    layer_digests = {
+        (item.region_id, item.layer_id): item.content_digest for item in snapshot.layer_artifacts
+    }
     if (
         len(artifact_digests) != len(snapshot.artifacts)
         or set(artifact_digests) != {item.region_id for item in layout.regions}
         or dict(manifest.region_artifact_digests) != artifact_digests
+        or len(layer_digests) != len(snapshot.layer_artifacts)
+        or {(r, layer): digest for r, layer, digest in manifest.region_layer_artifact_digests} != layer_digests
     ):
-        raise ValueError("published manifest does not exactly cover the Region artifacts")
+        raise ValueError("published manifest does not exactly cover the Region artifacts and layers")
     if snapshot.layout.region_width_tiles != 16 or snapshot.layout.region_height_tiles != 16:
         raise ValueError(
             "initial Runtime mapping requires one 16x16 tile Region per singleton Chunk"

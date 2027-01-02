@@ -350,6 +350,8 @@
   }
   const EMPTY_ACTOR_KEYS = new Set();
   window.addEventListener("knowcraft:world-event", syncServerActorCharacters);
+  window.addEventListener("knowcraft:world-runtime-snapshot-ready", syncServerActorCharacters);
+  syncServerActorCharacters();
 
 
   const baseRegistryApi = window.KnowcraftTileWorld?.BaseRegistry;

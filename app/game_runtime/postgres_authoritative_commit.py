@@ -33,7 +33,10 @@ from sqlalchemy import and_, or_, select, text
 from .contracts import CommandEnvelope, CommandStatus
 from .coordinator_capability import CoordinatorAttestation
 from .gameplay_database import gameplay_fencer_session, gameplay_session
-from .gameplay_models import CommandReceiptRecord, DomainEventRecordModel, RegionStateRecord
+from .gameplay_models import (
+    CommandReceiptRecord, DomainEventRecordModel, PlayerActorDirectoryRecord,
+    RegionStateRecord,
+)
 from .postgres_gameplay_persistence import _plain_json
 
 
@@ -153,6 +156,18 @@ class RegionStateSnapshot:
     ownership_unit_id: str
     state_version: int
     state: Mapping[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class PlayerActorLocationSnapshot:
+    """Read-only world directory entry for one authenticated player actor."""
+
+    world_id: str
+    player_id: str
+    actor_id: str
+    ownership_unit_id: str
+    location_version: int
+    updated_at: datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -359,6 +374,32 @@ class PostgresAuthoritativeCommitter:
                     **_attestation_db_parameters(coordinator_capability),
                 },
             ).scalar_one())
+
+    def load_player_actor_location(
+        self, world_id: str, player_id: str,
+    ) -> PlayerActorLocationSnapshot | None:
+        """Resolve a player actor's current Region from the DB-maintained directory.
+
+        The directory is a read-only projection of committed Region state. It is
+        never accepted as an authority claim from the client and does not replace
+        the Region-state read used to validate the actor projection.
+        """
+        _required_id("world_id", world_id)
+        _required_id("player_id", player_id)
+        with gameplay_session() as session:
+            row = session.get(
+                PlayerActorDirectoryRecord, (world_id, player_id),
+            )
+            if row is None:
+                return None
+            return PlayerActorLocationSnapshot(
+                world_id=row.world_id,
+                player_id=row.player_id,
+                actor_id=row.actor_id,
+                ownership_unit_id=row.ownership_unit_id,
+                location_version=row.location_version,
+                updated_at=row.updated_at,
+            )
 
     def load_region_state(
         self, world_id: str, ownership_unit_id: str

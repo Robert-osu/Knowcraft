@@ -352,10 +352,14 @@
             !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(command.commandId)) {
           throw new TypeError("Commands require a canonical UUID commandId");
         }
+        const resolvedWorldId = worldId || worldSnapshot?.world?.world_id;
+        if (typeof resolvedWorldId !== "string" || !resolvedWorldId.trim()) {
+          throw new Error("Authoritative World identity is not ready for command submission");
+        }
         const envelope = {
           type: root.Shared.MESSAGE_TYPES.COMMAND,
           protocolVersion: root.Shared.PROTOCOL_VERSION,
-          worldId,
+          worldId: resolvedWorldId,
           commandId: command.commandId,
           payload: command.payload
         };

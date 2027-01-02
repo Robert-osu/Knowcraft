@@ -333,3 +333,10 @@ The authenticated server-to-client bootstrap uses three message types:
 The Gateway emits the snapshot only after session authentication and committed player actor readiness. It obtains data from the already-loaded PublishedWorldSnapshot; it does not regenerate terrain, read client-supplied coordinates, or mutate gameplay state. Before projection, the server checks exact World/Region coverage, manifest digest sets, terrain artifact digests, and each layer against its pinned generation request.
 
 The browser rejects incomplete/duplicate Region transfers and does not start WorldBootstrap until the complete publication has arrived. WorldBootstrap builds terrain, resource anchors, and building group placements from the received artifacts. These messages contain immutable World Creation data only: mutable game.actors, depleted resources, bots, and other live Region resources are not included. A separate versioned runtime snapshot and domain-event replication contract remains required before gameplay commands are enabled.
+
+
+## Mutable Region state replication
+
+After the immutable World snapshot, the Gateway sends `world.runtime.snapshot.begin`, one `world.region.runtime.snapshot` per Region, and `world.runtime.snapshot.end`. Each Region projection contains `region_id`, committed `state_version`, and the allowlisted `actors` array. Live committed events use `world.region.event` with `event_id`, `region_id`, `state_version`, `event_index`, `event_type`, and payload.
+
+The per-Region cursor is ordered by (`state_version`, `event_index`). Snapshot state and version come from one PostgreSQL row; Domain Events are inserted in the same transaction and stamped with that version. Replay starts strictly after the snapshot version. Outbox claim/ack is not used as a client cursor. The initial reducer applies `player.actor.spawned`; other events are surfaced to listeners without changing the actor projection. Bots, resource depletion, building state, movement, and commands remain outside this protocol.

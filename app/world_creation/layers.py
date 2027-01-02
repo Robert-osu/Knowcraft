@@ -3,8 +3,8 @@
 ROLE: define the common output contract for resource and object generation stages.
 FLOW: GenerationRequest + layer identity + derived seed + placements -> immutable layer artifact.
 LEVELS: L1 World Creation; L2 independent Region layers; L3 local bounds, canonical output, digest.
-STATUS: PARTIAL — crystal-anchor resource adapter, immutable PostgreSQL layer persistence, and read-only Runtime configuration handoff are implemented.
-LIMITS: object placement, catalogue-driven resource variants, neighbor reads, cross-Region footprints, and gameplay mutation are not implemented.
+STATUS: PARTIAL — crystal-anchor resource adapter, versioned starting-base object catalogue, immutable PostgreSQL layer persistence, and read-only Runtime configuration handoff are implemented.
+LIMITS: catalogue expansion, neighbor reads, cross-Region footprints, authoritative entity creation, and gameplay mutation are not implemented.
 """
 from __future__ import annotations
 

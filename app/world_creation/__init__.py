@@ -2,8 +2,8 @@
 ROLE: define, generate, and validate independent Region artifacts before publication.
 FLOW: definition/layout/profile -> registered deterministic module DAG -> validation.
 LEVELS: L1 World; L2 modular generation; L3 contracts, registry, executor, seed, terrain, layers, validator.
-STATUS: PARTIAL — executable registry/DAG, terrain and crystal-resource modules, layer validation, immutable PostgreSQL persistence, and read-only Runtime configuration handoff are wired.
-NEXT: object placement generators, catalogue validation, and authoritative entity initialization.
+STATUS: PARTIAL — executable registry/DAG, terrain/resource/starting-base object modules, layer validation, immutable PostgreSQL persistence, and read-only Runtime configuration handoff are wired.
+NEXT: authoritative player identity/spawn lifecycle and gameplay entity initialization.
 LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (
@@ -30,6 +30,7 @@ from .terrain_world import PreparedTerrainWorld, prepare_terrain_world
 from .terrain_projection import project_terrain
 from .terrain import TerrainGenerationError, generate_terrain_region
 from .resources import CrystalAnchorResourceModule
+from .objects import StartingBaseObjectModule
 from .game_world import initial_game_world
 from .validator import ValidationFinding, WorldValidationReport, validate_world
 from .postgres_repository import (
@@ -49,7 +50,8 @@ __all__ = [
     "WorldDefinition", "WorldLifecycleState", "WorldManifest", "WorldValidationReport",
     "create_rectangular_layout", "derive_seed", "generate_terrain_region",
     "plan_generation_pipeline", "validate_world", "PreparedTerrainWorld",
-    "prepare_terrain_world", "project_terrain", "initial_game_world", "CrystalAnchorResourceModule", "PostgresWorldRepository",
+    "prepare_terrain_world", "project_terrain", "initial_game_world", "CrystalAnchorResourceModule",
+    "StartingBaseObjectModule", "PostgresWorldRepository",
     "PublishedWorldSnapshot", "WorldPublicationError", "PublishedRegionTerrain",
     "build_published_terrain_modules", "register_published_regions",
 ]

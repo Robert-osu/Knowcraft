@@ -233,5 +233,7 @@ def build_default_generation_registry() -> GenerationModuleRegistry:
     registry = GenerationModuleRegistry()
     registry.register(_TerrainGenerationModule())
     from .resources import CrystalAnchorResourceModule
+    from .objects import StartingBaseObjectModule
     registry.register(CrystalAnchorResourceModule())
+    registry.register(StartingBaseObjectModule())
     return registry

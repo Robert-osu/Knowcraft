@@ -13,6 +13,7 @@ from .contracts import (
 )
 from .terrain import GENERATOR_ID, GENERATOR_VERSION
 from .resources import GENERATOR_ID as RESOURCE_GENERATOR_ID, GENERATOR_VERSION as RESOURCE_GENERATOR_VERSION
+from .objects import GENERATOR_ID as OBJECT_GENERATOR_ID, GENERATOR_VERSION as OBJECT_GENERATOR_VERSION
 
 
 def initial_game_world(
@@ -21,10 +22,13 @@ def initial_game_world(
     """Build immutable inputs for terrain and selected-layer preparation; never publish."""
     profile = RegionGenerationProfile(
         profile_id="default-terrain",
-        version="2",
+        version="3",
         generator_id=GENERATOR_ID,
         generator_version=GENERATOR_VERSION,
-        module_versions=((RESOURCE_GENERATOR_ID, RESOURCE_GENERATOR_VERSION),),
+        module_versions=(
+            (OBJECT_GENERATOR_ID, OBJECT_GENERATOR_VERSION),
+            (RESOURCE_GENERATOR_ID, RESOURCE_GENERATOR_VERSION),
+        ),
     )
     layout = RegionLayout(
         layout_id="initial-64",
@@ -42,13 +46,13 @@ def initial_game_world(
     )
     definition = WorldDefinition(
         world_id=world_id,
-        version="2",
+        version="3",
         world_seed=world_seed,
         layout_id=layout.layout_id,
         layout_version=layout.version,
         default_profile_id=profile.profile_id,
         default_profile_version=profile.version,
-        pipeline_version="2",
-        content_catalog_version="1",
+        pipeline_version="3",
+        content_catalog_version="2",
     )
     return definition, layout, profile

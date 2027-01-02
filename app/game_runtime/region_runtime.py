@@ -1155,6 +1155,7 @@ class ServerMultiRegionRuntime:
                     self._outbox_relay_worker.start()
             except Exception as exc:
                 start_error = exc
+                _log_region_exception("runtime", "startup authority installation", exc)
                 self._started = False
                 for entry in entries:
                     entry.ready = False
@@ -1188,7 +1189,11 @@ class ServerMultiRegionRuntime:
                 for entry in entries:
                     if entry.state != "failed":
                         entry.state = "stopped"
-            raise start_error
+            error_type, sqlstate = _safe_exception_diagnostic(start_error)
+            detail = f" (SQLSTATE {sqlstate})" if sqlstate else ""
+            raise RuntimeError(
+                f"Region runtime startup failed: {error_type}{detail}; see server diagnostics"
+            ) from None
 
     def _release_entry_ownership(self, entry: _RegionEntry) -> None:
         """Revoke the exact DB fence before releasing any consensus grant."""

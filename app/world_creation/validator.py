@@ -29,12 +29,19 @@ from .starting_base_layout import is_starting_base_clearance_tile
 
 def _terrain_payload_error(
     payload: object, *, coordinate: object, width: int, height: int, world_seed: int,
+    generator_id: str, generator_version: str,
 ) -> str | None:
     """Validate that every terrain tile belongs to this Region and no tile is missing."""
     if not isinstance(payload, dict):
         return "terrain payload must be an object"
-    if payload.get("generator_id") != GENERATOR_ID or payload.get("generator_version") != GENERATOR_VERSION:
-        return "terrain generator provenance does not match the supported generator"
+    supported_versions = {"1", GENERATOR_VERSION}
+    if (
+        generator_id != GENERATOR_ID
+        or generator_version not in supported_versions
+        or payload.get("generator_id") != generator_id
+        or payload.get("generator_version") != generator_version
+    ):
+        return "terrain generator provenance does not match a supported version"
     payload_width = payload.get("region_width_tiles")
     payload_height = payload.get("region_height_tiles")
     if (
@@ -46,7 +53,7 @@ def _terrain_payload_error(
 
     expected_seed = int.from_bytes(
         hashlib.sha256(
-            f"{GENERATOR_ID}@{GENERATOR_VERSION}:{world_seed}".encode("ascii")
+            f"{generator_id}@{generator_version}:{world_seed}".encode("ascii")
         ).digest()[:4],
         "big",
         signed=False,
@@ -81,7 +88,7 @@ def _terrain_payload_error(
             return "terrain ground_variant must be an integer"
         if not isinstance(tile.get("crystal_anchor"), bool):
             return "terrain crystal_anchor must be a boolean"
-        if is_starting_base_clearance_tile(x, y) and (
+        if generator_version == GENERATOR_VERSION and is_starting_base_clearance_tile(x, y) and (
             tile.get("tile_id") != "earth" or tile.get("crystal_anchor") is not False
         ):
             return "starting-base clearance must contain only earth without crystal anchors"
@@ -375,6 +382,8 @@ def validate_world(
                 width=layout.region_width_tiles,
                 height=layout.region_height_tiles,
                 world_seed=definition.world_seed,
+                generator_id=profile.generator_id,
+                generator_version=profile.generator_version,
             )
             if payload_error is not None:
                 findings.append(ValidationFinding(

@@ -46,22 +46,47 @@ def main() -> int:
         connect_args={"connect_timeout": 10},
     )
     try:
-        with dba_engine.begin() as connection:
-            authority = connection.execute(text("""
-                SELECT r.rolsuper, r.rolcreaterole,
-                       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role_name) AS role_exists
-                  FROM pg_roles AS r
-                 WHERE r.rolname = current_user
-            """), {"role_name": "knowcraft_world_publisher"}).mappings().one()
-            if not (authority["rolsuper"] or authority["rolcreaterole"]):
-                raise RuntimeError("DBA login lacks authority to provision the dedicated publisher role")
-            if not authority["role_exists"]:
-                raise RuntimeError("dedicated knowcraft_world_publisher role is not provisioned")
-            ddl = connection.execute(
-                text("SELECT format('ALTER ROLE %I WITH PASSWORD %L', :role_name, :password)"),
-                {"role_name": "knowcraft_world_publisher", "password": password},
-            ).scalar_one()
-            connection.exec_driver_sql(ddl)
+        try:
+            with dba_engine.begin() as connection:
+                authority = connection.execute(text("""
+                    SELECT r.rolsuper, r.rolcreaterole,
+                           EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role_name) AS role_exists
+                      FROM pg_roles AS r
+                     WHERE r.rolname = current_user
+                """), {"role_name": "knowcraft_world_publisher"}).mappings().one()
+                if not (authority["rolsuper"] or authority["rolcreaterole"]):
+                    raise RuntimeError("DBA login lacks authority to provision the dedicated publisher role")
+                if not authority["role_exists"]:
+                    raise RuntimeError("dedicated knowcraft_world_publisher role is not provisioned")
+                try:
+                    # Keep the password out of SQL text and sanitize any DB error:
+                    # SQLAlchemy exceptions may otherwise include bound parameters.
+                    connection.execute(
+                        text("SELECT set_config('app.world_publisher_password', CAST(:password AS text), true)"),
+                        {"password": password},
+                    )
+                    connection.exec_driver_sql("""
+                        DO $$
+                        DECLARE new_password text;
+                        BEGIN
+                            new_password := current_setting('app.world_publisher_password');
+                            EXECUTE format(
+                                'ALTER ROLE %I WITH PASSWORD %L',
+                                'knowcraft_world_publisher',
+                                new_password
+                            );
+                        END $$
+                    """)
+                except Exception as error:
+                    raise RuntimeError(
+                        f"publisher role credential provisioning failed ({type(error).__name__})"
+                    ) from None
+        except RuntimeError:
+            raise
+        except Exception as error:
+            raise RuntimeError(
+                f"publisher DBA connection failed ({type(error).__name__})"
+            ) from None
     finally:
         dba_engine.dispose()
 

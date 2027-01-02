@@ -2,7 +2,7 @@
 
 Status: **PARTIAL — deterministic terrain generation, validation, immutable PostgreSQL publication, verified loading, and a Region Runtime handoff adapter exist in source.**
 Scope: authoritative creation and publication of persistent Knowcraft worlds.
-First target: finite 10 × 10 layout; each generated Region is 16 × 16 tiles. These are configuration values, not architectural constants.
+Initial target: finite 4 × 4 layout (64 × 64 tiles); each generated Region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
 ## 1. Purpose and authority
 

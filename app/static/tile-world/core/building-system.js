@@ -526,15 +526,32 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     });
   }
 
+  // Building artwork footprints may overlap intentionally. Only two cells
+  // that are both marked blocked in their own collision grids conflict.
+  function buildingsHaveCollisionOverlap(left, right) {
+    const leftGrid = left.definition.collisionGrid;
+    const rightGrid = right.definition.collisionGrid;
+    for (let localY = 0; localY < left.definition.height; localY += 1) {
+      for (let localX = 0; localX < left.definition.width; localX += 1) {
+        if (!leftGrid[localY][localX]) continue;
+        const worldX = left.x + localX;
+        const worldY = left.y + localY;
+        const rightX = worldX - right.x;
+        const rightY = worldY - right.y;
+        if (
+          rightX >= 0 && rightY >= 0 &&
+          rightX < right.definition.width && rightY < right.definition.height &&
+          rightGrid[rightY][rightX]
+        ) return true;
+      }
+    }
+    return false;
+  }
+
   function overlapsExisting(candidate, ignoredGroupId = null) {
     return instances.some(existing => {
       if (ignoredGroupId && existing.groupId === ignoredGroupId) return false;
-      const aRight = candidate.x + candidate.definition.width;
-      const aBottom = candidate.y + candidate.definition.height;
-      const bRight = existing.x + existing.definition.width;
-      const bBottom = existing.y + existing.definition.height;
-      return candidate.x < bRight && aRight > existing.x &&
-        candidate.y < bBottom && aBottom > existing.y;
+      return buildingsHaveCollisionOverlap(candidate, existing);
     });
   }
 
@@ -571,13 +588,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     }));
     const proposed = [];
     for (const candidate of additions) {
-      if (overlapsExisting(candidate) || proposed.some(other => {
-        const right = candidate.x + candidate.definition.width;
-        const bottom = candidate.y + candidate.definition.height;
-        return candidate.x < other.x + other.definition.width &&
-          right > other.x && candidate.y < other.y + other.definition.height &&
-          bottom > other.y;
-      })) {
+      if (overlapsExisting(candidate) ||
+          proposed.some(other => buildingsHaveCollisionOverlap(candidate, other))) {
         throw new Error("Building group overlaps an existing building: " + groupId);
       }
       proposed.push(candidate);
@@ -623,9 +635,17 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   }
 
   function isBlocked(x, y) {
-    const building = at(x, y);
-    if (!building) return false;
-    return building.definition.collisionGrid[y - building.y][x - building.x];
+    // More than one building may cover a tile geometrically. A blocked cell
+    // in any building remains blocked even if another overlapping footprint
+    // marks that same tile as walkable.
+    return instances.some(building => {
+      const localX = x - building.x;
+      const localY = y - building.y;
+      return localX >= 0 && localY >= 0 &&
+        localX < building.definition.width &&
+        localY < building.definition.height &&
+        building.definition.collisionGrid[localY][localX];
+    });
   }
 
   function getInteractionAt(x, y) {

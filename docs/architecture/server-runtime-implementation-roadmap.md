@@ -332,3 +332,16 @@ Stage 1's local admission and ownership-epoch gates are implemented. The accepte
 ## Identity MVP (source implementation)
 
 See [Identity and Accounts](identity-and-accounts.md) and [Identity PostgreSQL setup](identity-postgres-setup.md). Nickname/password accounts, one-to-one stable player identity, optional verified email recovery, hashed revocable sessions, and a dedicated PostgreSQL role are implemented in source. Migration 0017, database role provisioning, SMTP configuration, authenticated Gateway integration, and live player/world spawn remain open. Source presence does not complete the authenticated external Network Gateway boundary.
+
+
+## Headquarters spawn and player actor bootstrap — current slice
+
+- [x] Versioned `starting_base` object layer for Headquarters + Terminal is selected by the initial World profile and persisted with the published Region layers.
+- [x] Pure published-snapshot resolver validates Headquarters spawn metadata against the collision grid, Region layout, terrain walkability, resource occupancy, and a caller-supplied occupied-cell projection; it prefers the catalogue's initial spawn.
+- [x] Client building collision checks compare blocked cells rather than rejecting intentional overlap of rectangular visual footprints.
+- [ ] Create a durable gameplay player→actor mapping; keep account/player and actor identities distinct.
+- [ ] Reserve/release spawn occupancy atomically with actor bootstrap and Region-owned state. The pure resolver is not a reservation mechanism.
+- [ ] Initialize the actor in the owning Region, resolve ownership epoch server-side, and route authenticated commands through `ServerMultiRegionRuntime`.
+- [ ] Add domain command handlers and replication before accepting gameplay messages on the authenticated WebSocket.
+
+No tests, migrations, CI, or runtime services were executed for this source slice.

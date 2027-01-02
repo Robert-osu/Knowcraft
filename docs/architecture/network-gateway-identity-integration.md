@@ -88,3 +88,8 @@ call a hosted Scheduler directly.
 - [ ] Verify the full flow in a controlled environment before enabling public multiplayer.
 
 No tests, migrations, CI, or services were run as part of this source change.
+
+
+### Headquarters spawn integration status
+
+The published World now has a pure server-side Headquarters spawn resolver (`app/world_creation/spawn.py`). It derives a candidate from the verified immutable object/terrain/resource layers and does not trust client coordinates. This is not yet player admission: no durable gameplay player→actor mapping, atomic spawn reservation, actor state initialization, or player→Region ingress lookup exists. Do not map `player_id` to `actor_id`, and do not enable gameplay WebSocket messages until those pieces share a defined authoritative lifecycle.

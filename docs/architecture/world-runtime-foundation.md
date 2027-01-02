@@ -153,3 +153,12 @@ normal gameplay writes remain behind the existing fenced commit path. The adapte
 does not create a Headquarters or player entity. Object/resource generation, player spawn, client snapshot transport, migration
 application, and runtime verification remain open. Application wiring is opt-in
 and has not been exercised against PostgreSQL or etcd.
+
+
+### Headquarters and initial spawn resolution (partial)
+
+World Creation includes the versioned `knowcraft.objects.starting-base@1` object layer. For Region (0,0), it publishes the Headquarters at (10,10), the Terminal at offset (-3,+2), the Headquarters collision/occlusion grids, and two local spawn candidates. The preferred initial spawn is the right-hand candidate. These records are immutable world configuration, not live building entities or player actors.
+
+`app/world_creation/spawn.py` resolves one candidate from a fully verified published snapshot. It validates the Headquarters metadata, collision grid, Region mapping, terrain walkability, resource occupancy, and a caller-provided occupied-cell projection. Selection is deterministic and prefers the configured initial tile. This helper does not reserve the cell or create an actor; concurrent join allocation still requires a transactional player→actor registry and an atomic spawn reservation integrated with Region state. The Gateway must remain closed to gameplay commands until that lifecycle exists.
+
+The client building system now treats overlap as a collision-grid question rather than a rectangular-footprint question. This permits the intended isometric Headquarters/Terminal footprint overlap where their blocked cells do not conflict. `isBlocked` checks every covering building so an overlapping non-blocking cell cannot hide another building's blocked cell.

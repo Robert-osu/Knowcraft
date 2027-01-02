@@ -204,6 +204,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
   const instances = allPlacements.map(createBuildingInstance);
 
   const images = new Map();
+  const imagePromises = new Map();
   const pendingImageRejectors = new Map();
   let destroyed = false;
   const shadowMasks = new Map();
@@ -458,11 +459,9 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     if (images.has(definition.id)) {
       const existing = images.get(definition.id);
       if (existing.complete && existing.naturalWidth > 0) return Promise.resolve(existing);
-      return new Promise((resolve, reject) => {
-        existing.addEventListener("load", () => resolve(existing), { once: true });
-        existing.addEventListener("error", () =>
-          reject(new Error("Не удалось загрузить текстуру здания: " + definition.src)), { once: true });
-      });
+      return imagePromises.get(definition.id) || Promise.reject(
+        new Error("Building texture is already loading without an owned promise: " + definition.id)
+      );
     }
     const image = new Image();
     const imageReady = new Promise((resolve, reject) => {
@@ -486,6 +485,8 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
       };
     });
     images.set(definition.id, image);
+    imagePromises.set(definition.id, imageReady);
+    imageReady.finally(() => imagePromises.delete(definition.id)).catch(() => {});
     image.src = definition.src;
     return imageReady;
   }
@@ -922,6 +923,7 @@ export function createBuildingSystem({ tileSize, onReady, definitions: suppliedD
     for (const reject of pendingImageRejectors.values()) reject(error);
     pendingImageRejectors.clear();
     images.clear();
+    imagePromises.clear();
     for (const canvas of shadowMasks.values()) { canvas.width = 0; canvas.height = 0; }
     for (const entry of buildingShadowBitmaps.values()) {
       entry.canvas.width = 0;

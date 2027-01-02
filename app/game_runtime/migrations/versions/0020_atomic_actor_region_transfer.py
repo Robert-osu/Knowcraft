@@ -776,6 +776,7 @@ def upgrade() -> None:
             'transfer_id', p_transfer_id, 'actor_id', p_actor_id,
             'player_id', p_player_id, 'source_region_id', p_source_region_id,
             'destination_region_id', p_destination_region_id,
+            'direction', p_direction,
             'position', jsonb_build_object('x', v_source_x, 'y', v_source_y),
             'destination_position', jsonb_build_object('x', v_target_x, 'y', v_target_y)
         );
@@ -783,7 +784,9 @@ def upgrade() -> None:
             'transfer_id', p_transfer_id, 'actor_id', p_actor_id,
             'player_id', p_player_id, 'source_region_id', p_source_region_id,
             'destination_region_id', p_destination_region_id,
-            'position', jsonb_build_object('x', v_target_x, 'y', v_target_y)
+            'direction', p_direction,
+            'position', jsonb_build_object('x', v_target_x, 'y', v_target_y),
+            'spawn', v_source_actor->'spawn'
         );
 
         INSERT INTO public.gameplay_domain_events (

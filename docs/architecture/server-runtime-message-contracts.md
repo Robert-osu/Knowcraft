@@ -2,7 +2,7 @@
 
 Status: **Stage 2 — minimum interaction contract**  
 Scope: one persistent shared world, independent Region schedulers and explicit ownership-unit authority boundaries; no global simulation tick is required.  
-This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits. An Oathkeeper-authenticated WebSocket handshake and RS256 identity verifier now exist, but gameplay command transport into trusted CommandEnvelope admission, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
+This document defines the logical contracts and records their implementation boundaries. The local runtime implements PostgreSQL-backed receipts and atomic state/receipt/event/outbox commits. An Oathkeeper-authenticated WebSocket handshake, RS256 identity verifier, browser WebSocket client, and initial player actor bootstrap now exist. Gameplay command transport into trusted CommandEnvelope admission, authoritative World snapshots/live replication, application-lifespan publisher injection, and authoritative bot assignment event emission remain open. A first Headquarters assignment-report consumer factory, local PostgresInboxPublisher bridge, isolated consumer Inbox, and append-only report/conflict projections are implemented in source; migrations 0012–0014 and operator/consumer credentials are not deployed.
 
 ## 1. Design goals
 
@@ -319,5 +319,4 @@ prevalidated Headquarters slot and emits `player.actor.spawned` through the Outb
 After commit, Gateway sends `player.actor.ready` with the committed actor projection.
 
 This first slice is limited to one published Headquarters Region and its two spawn
-slots. It does not implement actor movement, Region transfer, world-wide actor lookup,
-client WebSocket transport, continuous world snapshots, or general gameplay commands.
+slots. The browser now opens the authenticated WebSocket and applies the committed actor tile position to its local player projection. It does not yet implement actor movement, Region transfer, world-wide actor lookup, authoritative World/Region snapshots, continuous replication, or general gameplay commands.

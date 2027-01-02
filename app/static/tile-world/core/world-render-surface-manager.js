@@ -17,7 +17,10 @@
       obstacleFrontContext: options.obstacleFrontContext,
       uiCanvas: options.uiCanvas || null,
       uiContext: options.uiContext || null,
-      ownsUiCanvas: false,
+      ownsUiCanvas: Boolean(options.ownsPrimaryUiCanvas),
+      parent: primaryCanvas.parentElement,
+      ownsParentPosition: false,
+      originalParentPosition: null,
       groundLayerState: { buffer: null, bounds: null, scale: 1 }
     };
     if (!primary.context || !primary.obstacleBackCanvas || !primary.obstacleFrontCanvas ||
@@ -27,7 +30,16 @@
     surfacesByCanvas.set(primaryCanvas, primary);
     surfaces.add(primary);
 
+    let destroyed = false;
+
+    function releaseCanvas(canvas) {
+      if (!canvas) return;
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+
     function createSurface(targetCanvas, surfaceOptions = {}) {
+      if (destroyed) throw new Error("World render surface manager is destroyed");
       if (!(targetCanvas instanceof HTMLCanvasElement)) {
         throw new TypeError("A target HTMLCanvasElement is required");
       }
@@ -82,15 +94,41 @@
     }
 
     function unregister(surface) {
-      if (!surface) return;
+      if (!surface || !surfaces.has(surface)) return;
       surfaces.delete(surface);
       surfacesByCanvas.delete(surface.canvas);
+      releaseCanvas(surface.obstacleBackCanvas);
+      releaseCanvas(surface.obstacleFrontCanvas);
+      releaseCanvas(surface.groundLayerState?.buffer);
+      if (surface.groundLayerState) {
+        surface.groundLayerState.buffer = null;
+        surface.groundLayerState.bounds = null;
+      }
+      if (surface.ownsUiCanvas) surface.uiCanvas?.remove();
+      if (surface.ownsParentPosition && surface.parent?.style.position === "relative") {
+        surface.parent.style.position = surface.originalParentPosition;
+      }
+      surface.context = null;
+      surface.obstacleBackContext = null;
+      surface.obstacleFrontContext = null;
+      surface.uiContext = null;
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      for (const surface of [...surfaces].reverse()) unregister(surface);
+      // The primary canvas belongs to the page shell: release its backing store,
+      // but leave the DOM element in place for page/BFCache ownership.
+      releaseCanvas(primary.canvas);
+      primary.context = null;
     }
 
     return Object.freeze({
       primary,
       createSurface,
       unregister,
+      destroy,
       getAll: () => surfaces
     });
   }

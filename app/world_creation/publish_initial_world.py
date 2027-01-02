@@ -30,7 +30,40 @@ def main() -> int:
     host = _required_env("PGHOST")
     database = _required_env("PGDATABASE")
     password = _required_env("PUBLISHER_LOGIN_PASSWORD")
+    dba_username = _required_env("DBA_PGUSER")
+    dba_password = _required_env("DBA_PGPASSWORD")
     port = int(os.getenv("PGPORT", "5432"))
+
+    # Provision only the dedicated publisher login; never use the DBA identity
+    # for World publication itself. The DBA must explicitly hold CREATEROLE or
+    # superuser authority, otherwise this step fails before any World write.
+    dba_engine = create_engine(
+        URL.create(
+            "postgresql+psycopg", username=dba_username, password=dba_password,
+            host=host, port=port, database=database,
+        ),
+        pool_pre_ping=True,
+        connect_args={"connect_timeout": 10},
+    )
+    try:
+        with dba_engine.begin() as connection:
+            authority = connection.execute(text("""
+                SELECT r.rolsuper, r.rolcreaterole,
+                       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :role_name) AS role_exists
+                  FROM pg_roles AS r
+                 WHERE r.rolname = current_user
+            """), {"role_name": "knowcraft_world_publisher"}).mappings().one()
+            if not (authority["rolsuper"] or authority["rolcreaterole"]):
+                raise RuntimeError("DBA login lacks authority to provision the dedicated publisher role")
+            if not authority["role_exists"]:
+                raise RuntimeError("dedicated knowcraft_world_publisher role is not provisioned")
+            ddl = connection.execute(
+                text("SELECT format('ALTER ROLE %I WITH PASSWORD %L', :role_name, :password)"),
+                {"role_name": "knowcraft_world_publisher", "password": password},
+            ).scalar_one()
+            connection.exec_driver_sql(ddl)
+    finally:
+        dba_engine.dispose()
 
     url = URL.create(
         "postgresql+psycopg",

@@ -31,3 +31,8 @@ a new version is generated and published. No publication, database write, test,
 CI, or browser verification is performed by this source change.
 
 The validator accepts immutable terrain generator v1 artifacts for read compatibility and applies the starting-base clearance invariant only to v2 artifacts. The v1 generator is not used for new generation.
+
+
+### Test publication procedure
+
+`python -m app.world_creation.publish_initial_world` is the one-shot test publisher. It reads the existing immutable World seed for the configured `KNOWCRAFT_WORLD_ID`, connects as `knowcraft_world_publisher` using `PGHOST`, `PGPORT`, `PGDATABASE`, and `PUBLISHER_LOGIN_PASSWORD`, generates World v4, validates all Region and layer artifacts plus the starting-base clearance invariant, publishes in one PostgreSQL transaction, and reads the published version back to verify its manifest and artifact counts. Run it only in the isolated test environment. It never runs migrations, changes or deletes prior versions, or writes gameplay state. After successful publication, set the multiplayer service's `KNOWCRAFT_PUBLISHED_WORLD_VERSION=4` and redeploy that test service. Remove the temporary publisher service after its one-shot run.

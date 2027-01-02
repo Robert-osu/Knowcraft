@@ -165,8 +165,8 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 4. Port legacy terrain/resource algorithms through versioned adapters while preserving explicitly approved semantics.
 5. Add concrete resource and object generators/catalogue adapters on top of the independent RegionLayerArtifact contract; preserve approved legacy distribution semantics during migration.
 6. Complete local artifact and World coverage validation.
-7. Add PostgreSQL persistence/publication through the reviewed trusted write boundary.
-8. Add Region bootstrap from published manifests.
+7. Persist validated World versions and Region artifacts through the dedicated PostgreSQL publication boundary.
+8. Bootstrap Region Runtime from published manifests and persisted initial Region state.
 9. Make the client consume authoritative manifests/snapshots.
 10. Migrate gameplay mechanics incrementally into Region Runtime.
 
@@ -219,3 +219,33 @@ is implied by these source changes.
 It supplies immutable inputs to terrain preparation only. It does not publish,
 register ownership, create a character, or change the client. These steps remain
 pending. No runtime verification has been performed.
+
+
+### PostgreSQL publication boundary (source implemented; migration pending)
+
+`app/world_creation/postgres_repository.py` provides `PostgresWorldRepository`.
+The publisher accepts only a `PreparedTerrainWorld` with a valid report, exact
+Region coverage, and matching artifact digests. It writes the immutable World
+version, its per-Region artifacts, and the publication marker in one PostgreSQL
+transaction. Repeating the same publication is idempotent; attempting to reuse
+the same World/version identity with different content is rejected.
+
+Migration `0015_world_creation_publication` adds three append-only relations:
+`world_creation_versions`, `world_creation_region_artifacts`, and
+`world_creation_publications`. The dedicated `knowcraft_world_publisher`
+component role receives SELECT/INSERT only. The existing gameplay Runtime role
+receives SELECT only. Neither receives UPDATE/DELETE/TRUNCATE. The publisher
+credential must be provisioned separately from gameplay runtime and fencer
+credentials; the migration identity remains administrative and is never used by
+the application.
+
+`load_published` reads a published version and reconstructs the immutable
+contracts. It checks exact Region coverage, manifest digest, artifact digests,
+and reruns deterministic World validation before returning a
+`PublishedWorldSnapshot`. This is a bootstrap data adapter only: it does not
+register Region ownership, initialize gameplay state, start schedulers, or
+replicate to the client. The client-generated world remains unchanged.
+
+The source and migration have not been applied or executed against PostgreSQL.
+No database roles have been provisioned and no migration, test, CI, or runtime
+verification is claimed.

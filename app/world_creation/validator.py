@@ -115,10 +115,10 @@ class WorldValidationReport:
     region_height_tiles: int
     expected_region_count: int
     accepted_artifact_digests: tuple[tuple[str, str], ...]
-    accepted_layer_artifact_digests: tuple[tuple[str, str, str], ...]
     accepted_generation_fingerprints: tuple[tuple[str, str], ...]
     findings: tuple[ValidationFinding, ...]
     report_digest: str
+    accepted_layer_artifact_digests: tuple[tuple[str, str, str], ...] = ()
 
     @property
     def is_valid(self) -> bool:

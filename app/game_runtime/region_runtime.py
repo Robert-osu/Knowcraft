@@ -459,6 +459,12 @@ class ServerMultiRegionRuntime:
             owner, coordinator = grant.owner, grant.coordinator
         elif entry.installed_capabilities is not None:
             owner, coordinator = entry.installed_capabilities
+            if not self._control_plane.validate_ownership(
+                region_id,
+                server_id=self.local_server_id,
+                ownership_epoch=owner.ownership_epoch,
+            ):
+                raise RuntimeError("transfer Region placement epoch no longer matches its Owner capability")
         else:
             raise RuntimeError("transfer Region has no installed PostgreSQL capabilities")
         if owner.owner_id != self.local_server_id:
@@ -706,7 +712,7 @@ class ServerMultiRegionRuntime:
     def submit_player_move(
         self, *, player_id: str, command_id: str, direction: str,
     ) -> bool:
-        """Admit a one-cell move for the authenticated player's current HQ Region.
+        """Admit a one-cell move for the authenticated player's current Region.
 
         Actor/source identity and Region are derived by the host. The client supplies
         only a unique command ID and one cardinal direction; it never supplies a

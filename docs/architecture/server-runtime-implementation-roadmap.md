@@ -349,7 +349,7 @@ No tests, migrations, CI, or runtime services were executed for this source slic
 
 ## Player actor bootstrap — first Region slice
 
-- [x] Install a Region-owned `game.actors` resource and internal `player.spawn` handler when the published World contains the starting base.
+- [x] Install a Region-owned `game.actors` resource in every published Region; register the internal `player.spawn` handler only in the Headquarters Region so destination Regions have a durable actor collection before transfer.
 - [x] Resolve two Headquarters spawn slots from the verified published snapshot; actor insertion rejects duplicate player identity and occupied slots.
 - [x] Commit actor resource, command receipt, and `player.actor.spawned` event through the existing Region Scheduler/PostgreSQL state+receipt+Outbox transaction.
 - [x] Add trusted host API that accepts authenticated `player_id` only and derives stable server-side actor, source, and command identities.

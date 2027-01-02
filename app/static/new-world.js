@@ -1222,12 +1222,16 @@
     onBuildingsReady: () => resize()
   });
 
-  async function initializeTileWorld() {
+  async function initializeTileWorldPresentation() {
     await worldBootstrap.initialize();
     syncServerActorCharacters();
     // Re-apply the committed actor after bootstrap; local presentation setup
     // must never replace the server's selected spawn coordinate.
     applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
+  }
+
+  async function initializeTileWorld() {
+    await clientWorldRuntime.initialize();
   }
 
   function drawUI(width, height) {
@@ -1350,12 +1354,24 @@
   });
   if (!worldLoop) throw new Error("World loop module must load before the game renderer");
 
+  const clientRuntimeApi = window.KnowcraftGameRuntime?.ClientWorldRuntime;
+  if (!clientRuntimeApi) throw new Error("ClientWorldRuntime must load before the game renderer");
+  const clientWorldRuntime = clientRuntimeApi.create({
+    worldId: WORLD_SESSION_ID,
+    initialMode: window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED,
+    driver: worldLoop
+  });
+  clientWorldRuntime.registerLifecycle({
+    id: "published-world-bootstrap",
+    initialize: initializeTileWorldPresentation
+  });
+
   function stopMovementLoop() {
-    worldLoop.stop();
+    clientWorldRuntime.setMode(window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED, "viewport-inactive");
   }
 
   function startMovementLoop(reason = "unspecified") {
-    worldLoop.start(reason);
+    clientWorldRuntime.start(reason);
   }
 
   const playerControllerState = {

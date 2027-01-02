@@ -22,6 +22,7 @@ and Region state version are checked inside PostgreSQL. Remote Coordinator Ed255
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+import base64
 from dataclasses import dataclass
 from datetime import datetime
 import hashlib
@@ -168,6 +169,23 @@ class PlayerActorLocationSnapshot:
     ownership_unit_id: str
     location_version: int
     updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ActorRegionTransferCommitResult:
+    """Atomic two-Region actor handoff committed by PostgreSQL."""
+
+    world_id: str
+    transfer_id: str
+    actor_id: str
+    player_id: str
+    source_region_id: str
+    destination_region_id: str
+    source_state_version: int
+    destination_state_version: int
+    position: Mapping[str, int]
+    event_ids: tuple[str, ...]
+    replayed: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -374,6 +392,174 @@ class PostgresAuthoritativeCommitter:
                     **_attestation_db_parameters(coordinator_capability),
                 },
             ).scalar_one())
+
+    @staticmethod
+    def _transfer_capability_payload(
+        owner: OwnerCommitCapability,
+        coordinator: ControlPlaneCommitCapability,
+    ) -> dict[str, Any]:
+        attestation = coordinator.attestation
+        return {
+            "owner_id": owner.owner_id,
+            "owner_epoch": owner.ownership_epoch,
+            "owner_proof": owner.proof,
+            "coordinator_id": coordinator.coordinator_id,
+            "coordinator_epoch": coordinator.coordinator_epoch,
+            "coordinator_proof": coordinator.proof,
+            "grant_id": coordinator.grant_id,
+            "control_plane_revision": coordinator.control_plane_revision,
+            "lease_expires_at": (
+                None if coordinator.lease_expires_at is None
+                else coordinator.lease_expires_at.isoformat()
+            ),
+            "attestation_key_id": None if attestation is None else attestation.key_id,
+            "attestation_payload": (
+                None if attestation is None
+                else base64.b64encode(attestation.payload.canonical_bytes()).decode("ascii")
+            ),
+            "attestation_signature": (
+                None if attestation is None
+                else base64.b64encode(attestation.signature_bytes()).decode("ascii")
+            ),
+        }
+
+    def commit_actor_region_transfer(
+        self,
+        *,
+        world_id: str,
+        definition_version: str,
+        player_id: str,
+        actor_id: str,
+        source_region_id: str,
+        destination_region_id: str,
+        source_expected_state_version: int,
+        destination_expected_state_version: int,
+        source_id: str,
+        command: CommandEnvelope,
+        source_owner: OwnerCommitCapability,
+        source_coordinator: ControlPlaneCommitCapability,
+        destination_owner: OwnerCommitCapability,
+        destination_coordinator: ControlPlaneCommitCapability,
+    ) -> ActorRegionTransferCommitResult:
+        """Atomically transfer one player actor using both current Region capabilities.
+
+        The database derives the target tile from the direction in the durable
+        executing receipt. Callers cannot provide replacement Region state,
+        destination coordinates, walkability flags, or actor projections.
+        """
+        _required_id("world_id", world_id)
+        _required_id("definition_version", definition_version)
+        _required_id("player_id", player_id)
+        _required_id("actor_id", actor_id)
+        _required_id("source_region_id", source_region_id)
+        _required_id("destination_region_id", destination_region_id)
+        _required_id("source_id", source_id)
+        if source_region_id == destination_region_id:
+            raise ValueError("actor transfer requires distinct source and destination Regions")
+        if not isinstance(command, CommandEnvelope):
+            raise TypeError("command must be a CommandEnvelope")
+        if (
+            command.world_id != world_id
+            or command.actor_id != actor_id
+            or command.command_type != "player.move"
+            or command.payload.get("player_id") != player_id
+            or command.payload.get("direction") not in ("north", "south", "east", "west")
+            or source_id != f"player:{player_id}"
+        ):
+            raise ValueError("transfer command does not match trusted player/actor identity")
+        for name, value in (
+            ("source_expected_state_version", source_expected_state_version),
+            ("destination_expected_state_version", destination_expected_state_version),
+        ):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} must be a non-negative integer")
+        if not isinstance(source_owner, OwnerCommitCapability):
+            raise TypeError("source_owner must be OwnerCommitCapability")
+        if not isinstance(destination_owner, OwnerCommitCapability):
+            raise TypeError("destination_owner must be OwnerCommitCapability")
+        if not isinstance(source_coordinator, ControlPlaneCommitCapability):
+            raise TypeError("source_coordinator must be ControlPlaneCommitCapability")
+        if not isinstance(destination_coordinator, ControlPlaneCommitCapability):
+            raise TypeError("destination_coordinator must be ControlPlaneCommitCapability")
+
+        self._validate_coordinator_attestation(
+            world_id, source_region_id, source_owner, source_coordinator,
+        )
+        self._validate_coordinator_attestation(
+            world_id, destination_region_id, destination_owner, destination_coordinator,
+        )
+        transfer_id = hashlib.sha256(
+            world_id.encode("utf-8") + b"\\0"
+            + source_id.encode("utf-8") + b"\\0"
+            + command.command_id.encode("utf-8")
+        ).hexdigest()
+        source_capability = json.dumps(
+            self._transfer_capability_payload(source_owner, source_coordinator),
+            separators=(",", ":"), ensure_ascii=False,
+        )
+        destination_capability = json.dumps(
+            self._transfer_capability_payload(destination_owner, destination_coordinator),
+            separators=(",", ":"), ensure_ascii=False,
+        )
+
+        with gameplay_session() as session:
+            row = session.execute(
+                text("""
+                    SELECT public.gameplay_actor_region_transfer_commit_verified(
+                        :world_id, :definition_version, :transfer_id, :player_id,
+                        :actor_id, :source_region_id, :destination_region_id,
+                        :source_expected_state_version, :destination_expected_state_version,
+                        :command_source_id, :command_id, :protocol_version,
+                        :payload_digest, :command_fingerprint, :direction,
+                        CAST(:source_capability AS jsonb),
+                        CAST(:destination_capability AS jsonb)
+                    )
+                """),
+                {
+                    "world_id": world_id,
+                    "definition_version": definition_version,
+                    "transfer_id": transfer_id,
+                    "player_id": player_id,
+                    "actor_id": actor_id,
+                    "source_region_id": source_region_id,
+                    "destination_region_id": destination_region_id,
+                    "source_expected_state_version": source_expected_state_version,
+                    "destination_expected_state_version": destination_expected_state_version,
+                    "command_source_id": source_id,
+                    "command_id": command.command_id,
+                    "protocol_version": command.protocol_version,
+                    "payload_digest": command.payload_digest,
+                    "command_fingerprint": command.fingerprint(),
+                    "direction": command.payload["direction"],
+                    "source_capability": source_capability,
+                    "destination_capability": destination_capability,
+                },
+            ).scalar_one()
+        result = _plain_json(row)
+        if not isinstance(result, Mapping):
+            raise RuntimeError("PostgreSQL actor transfer returned a malformed result")
+        position = result.get("position")
+        event_ids = result.get("event_ids")
+        if (
+            not isinstance(position, Mapping)
+            or any(isinstance(position.get(axis), bool) or not isinstance(position.get(axis), int)
+                   for axis in ("x", "y"))
+            or not isinstance(event_ids, list)
+        ):
+            raise RuntimeError("PostgreSQL actor transfer result is incomplete")
+        return ActorRegionTransferCommitResult(
+            world_id=str(result["world_id"]),
+            transfer_id=str(result["transfer_id"]),
+            actor_id=str(result["actor_id"]),
+            player_id=str(result["player_id"]),
+            source_region_id=str(result["source_region_id"]),
+            destination_region_id=str(result["destination_region_id"]),
+            source_state_version=int(result["source_state_version"]),
+            destination_state_version=int(result["destination_state_version"]),
+            position={"x": position["x"], "y": position["y"]},
+            event_ids=tuple(str(event_id) for event_id in event_ids),
+            replayed=bool(result.get("replayed", False)),
+        )
 
     def load_player_actor_location(
         self, world_id: str, player_id: str,

@@ -12,12 +12,14 @@ import json
 from .contracts import GenerationModuleDefinition, GenerationRequest, RegionArtifact
 from .layers import LAYER_SCHEMA_VERSION, RegionLayerArtifact
 from .terrain import GENERATOR_ID as TERRAIN_GENERATOR_ID
+from .starting_base_layout import (
+    HEADQUARTERS_ANCHOR, TERMINAL_OFFSET,
+)
 
 GENERATOR_ID = "knowcraft.objects.starting-base"
 GENERATOR_VERSION = "1"
 CATALOG_VERSION = "starting-base-v1"
 GROUP_ID = "starting_base"
-HEADQUARTERS_ANCHOR = (10, 10)
 
 # These dimensions and tile-level contracts are copied from
 # app/static/tile-world/core/building-system.js. Keep the catalogue versioned
@@ -95,7 +97,7 @@ class StartingBaseObjectModule:
             if request.region_width_tiles < 16 or request.region_height_tiles < 16:
                 raise ValueError("starting-base catalogue v1 requires a Region of at least 16x16")
             hx, hy = HEADQUARTERS_ANCHOR
-            tx, ty = hx - 3, hy + 2
+            tx, ty = hx + TERMINAL_OFFSET[0], hy + TERMINAL_OFFSET[1]
 
             elements.extend((
                 {

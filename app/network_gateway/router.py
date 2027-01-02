@@ -29,6 +29,44 @@ def _allowed_origins() -> frozenset[str]:
     return frozenset(value.strip() for value in raw.split(",") if value.strip())
 
 
+def _region_window(world_snapshot: dict, center_region_id: str, *, radius: int = 1) -> tuple[dict, ...]:
+    """Return the bounded square of published Regions around an authoritative actor Region."""
+    regions = world_snapshot.get("regions")
+    if not isinstance(regions, list):
+        raise RuntimeError("Published World Region list is invalid")
+    center = next(
+        (item for item in regions
+         if isinstance(item, dict) and item.get("region_id") == center_region_id),
+        None,
+    )
+    if center is None:
+        raise RuntimeError("Player actor Region is absent from the published World")
+    center_x, center_y = center.get("region_x"), center.get("region_y")
+    if (
+        isinstance(center_x, bool) or not isinstance(center_x, int)
+        or isinstance(center_y, bool) or not isinstance(center_y, int)
+    ):
+        raise RuntimeError("Published Region coordinates are invalid")
+    selected = tuple(
+        sorted(
+            (
+                item for item in regions
+                if isinstance(item, dict)
+                and isinstance(item.get("region_x"), int)
+                and not isinstance(item.get("region_x"), bool)
+                and isinstance(item.get("region_y"), int)
+                and not isinstance(item.get("region_y"), bool)
+                and abs(item["region_x"] - center_x) <= radius
+                and abs(item["region_y"] - center_y) <= radius
+            ),
+            key=lambda item: (item["region_y"], item["region_x"]),
+        )
+    )
+    if not any(item.get("region_id") == center_region_id for item in selected):
+        raise RuntimeError("Active Region window does not contain its center")
+    return selected
+
+
 def _connection_lifetime() -> int:
     raw = os.getenv(
         "KNOWCRAFT_WS_MAX_LIFETIME_SECONDS",
@@ -142,12 +180,24 @@ async def game_websocket(websocket: WebSocket) -> None:
     if not isinstance(world_snapshot, dict):
         await websocket.close(code=1013, reason="Published World snapshot is invalid")
         return
+    active_center_region_id = actor["region_id"]
+    active_regions = _region_window(world_snapshot, active_center_region_id)
+    region_catalog = [
+        {
+            "region_id": region["region_id"],
+            "region_x": region["region_x"],
+            "region_y": region["region_y"],
+        }
+        for region in world_snapshot["regions"]
+    ]
     await websocket.send_json({
         "type": "world.snapshot.begin",
         "world": world_snapshot["world"],
-        "regionCount": len(world_snapshot["regions"]),
+        "regionCount": len(active_regions),
+        "totalRegionCount": len(world_snapshot["regions"]),
+        "regionCatalog": region_catalog,
     })
-    for region in world_snapshot["regions"]:
+    for region in active_regions:
         await websocket.send_json({
             "type": "world.region.snapshot",
             "region": region,
@@ -155,7 +205,7 @@ async def game_websocket(websocket: WebSocket) -> None:
     await websocket.send_json({
         "type": "world.snapshot.end",
         "worldId": world_snapshot["world"]["world_id"],
-        "regionCount": len(world_snapshot["regions"]),
+        "regionCount": len(active_regions),
     })
 
     runtime_cursors: dict[str, tuple[int, int]] = {}
@@ -163,9 +213,9 @@ async def game_websocket(websocket: WebSocket) -> None:
         await websocket.send_json({
             "type": "world.runtime.snapshot.begin",
             "worldId": world_snapshot["world"]["world_id"],
-            "regionCount": len(world_snapshot["regions"]),
+            "regionCount": len(active_regions),
         })
-        for published_region in world_snapshot["regions"]:
+        for published_region in active_regions:
             region_id = published_region["region_id"]
             projection = await run_in_threadpool(
                 runtime.get_region_runtime_snapshot, region_id,
@@ -242,10 +292,50 @@ async def game_websocket(websocket: WebSocket) -> None:
                         runtime_cursors[event["region_id"]] = (
                             event["state_version"], event["event_index"],
                         )
+
+                    # The durable actor directory is the authority for the player's
+                    # current Region. Shift the 3x3 client window only after an atomic
+                    # Region transfer has updated that directory.
+                    actor_location = await run_in_threadpool(
+                        runtime.get_player_actor_location,
+                        player_id=identity.player_id,
+                    )
+                    current_region_id = (
+                        actor_location.get("region_id")
+                        if isinstance(actor_location, dict) else None
+                    )
+                    if current_region_id and current_region_id != active_center_region_id:
+                        next_regions = _region_window(world_snapshot, current_region_id)
+                        next_by_id = {item["region_id"]: item for item in next_regions}
+                        current_ids = set(runtime_cursors)
+                        next_ids = set(next_by_id)
+                        for removed_region_id in sorted(current_ids - next_ids):
+                            await websocket.send_json({
+                                "type": "world.region.unload",
+                                "regionId": removed_region_id,
+                            })
+                            runtime_cursors.pop(removed_region_id, None)
+                        for added_region_id in sorted(next_ids - current_ids):
+                            published_region = next_by_id[added_region_id]
+                            projection = await run_in_threadpool(
+                                runtime.get_region_runtime_snapshot,
+                                added_region_id,
+                            )
+                            runtime_cursors[added_region_id] = (
+                                projection["state_version"], projection["event_index"],
+                            )
+                            await websocket.send_json({
+                                "type": "world.region.load",
+                                "region": published_region,
+                                "runtime": projection,
+                            })
+                        active_regions = next_regions
+                        active_center_region_id = current_region_id
                 except Exception:
                     await websocket.close(code=1013, reason="Region event stream is unavailable")
                     return
                 next_event_poll = time.monotonic() + 0.5
+
 
             if raw is None:
                 continue

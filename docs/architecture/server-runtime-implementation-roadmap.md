@@ -375,9 +375,11 @@ Implemented in source:
 Still required before enabling boundary movement:
 - [x] Add migration `0020_atomic_actor_region_transfer` with one SECURITY DEFINER transfer entry point: deterministic dual-fence locking, both Owner proofs, both Coordinator attestations/leases, source receipt, both Region states, directory, journal, events, and Outbox are handled in one transaction. Destination movement is derived from direction and validated against the pinned published terrain/resource/object layers.
 - [x] Add `PostgresAuthoritativeCommitter.commit_actor_region_transfer`, deterministic transfer identity, idempotent committed replay, and typed commit result.
-- [ ] Integrate source/destination Scheduler prepare, actor freeze, destination reservation, and post-commit in-memory publication. The database procedure and adapter are not called by player movement yet.
+- [x] Add migration `0021_player_actor_resource_bootstrap` to backfill the actor resource in all player-enabled published Regions before module v3 restores them.
+- [x] Integrate co-located source/destination Scheduler admission closure, queue drain, suspension, atomic commit, and owner-thread publication of both committed snapshots. Unresolved commit outcomes fail both local Regions closed.
+- [x] Resolve current actor Region from the DB directory and reduce committed transfer-out/in events in the client; Gateway movement remains direction-only.
 - [ ] Add cross-server routing to current Region owners and authenticated internal RPC.
-- [ ] Resolve Gateway actor location from the directory and implement Region snapshot/event cursor handoff.
+- [ ] Add process-restart recovery for a committed transfer interrupted before local snapshot publication.
 - [ ] Perform a static failure-window/concurrency audit before requesting permission for migrations, tests, or runtime verification.
 
-Migrations `0018`, `0019`, and `0020` are source-only and have not been applied. Cross-Region movement remains disabled. No tests, CI, migrations, deployment, or runtime were run.
+Migrations `0018`–`0021` are source-only and have not been applied. Cross-Region movement is not deployment-ready. No tests, CI, migrations, deployment, or runtime were run.

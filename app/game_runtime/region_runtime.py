@@ -641,23 +641,56 @@ class ServerMultiRegionRuntime:
                 ):
                     raise RuntimeError("transfer command receipt is not executable or replayable")
 
-                self._postgres_committer.commit_actor_region_transfer(
-                    world_id=self.world_id,
-                    definition_version=self.published_world_definition_version,
-                    player_id=player_id,
-                    actor_id=actor_id,
-                    source_region_id=source_region_id,
-                    destination_region_id=destination_region_id,
-                    source_expected_state_version=source_snapshot.state_version,
-                    destination_expected_state_version=destination_snapshot.state_version,
-                    source_id=receipt.source_id,
-                    command=command,
-                    source_owner=source_owner,
-                    source_coordinator=source_coordinator,
-                    destination_owner=destination_owner,
-                    destination_coordinator=destination_coordinator,
-                )
-                committed = True
+                try:
+                    self._postgres_committer.commit_actor_region_transfer(
+                        world_id=self.world_id,
+                        definition_version=self.published_world_definition_version,
+                        player_id=player_id,
+                        actor_id=actor_id,
+                        source_region_id=source_region_id,
+                        destination_region_id=destination_region_id,
+                        source_expected_state_version=source_snapshot.state_version,
+                        destination_expected_state_version=destination_snapshot.state_version,
+                        source_id=receipt.source_id,
+                        command=command,
+                        source_owner=source_owner,
+                        source_coordinator=source_coordinator,
+                        destination_owner=destination_owner,
+                        destination_coordinator=destination_coordinator,
+                    )
+                    committed = True
+                except Exception:
+                    # The DB may have committed before the connection/result failed.
+                    # The receipt is in the same transaction as both Region states:
+                    # COMPLETED proves commit; EXECUTING proves that transaction did
+                    # not commit and can be terminalized without replaying a move.
+                    try:
+                        latest = self._receipt_repository.get(
+                            self.world_id, receipt.source_id, command.command_id,
+                        )
+                    except Exception:
+                        # An unreadable receipt leaves the commit outcome ambiguous.
+                        committed = True
+                        raise
+                    if latest is not None and latest.status is CommandStatus.COMPLETED:
+                        committed = True
+                    else:
+                        if latest is not None and latest.status is CommandStatus.EXECUTING:
+                            failed = replace(
+                                latest,
+                                status=CommandStatus.FAILED,
+                                error_code="ACTOR_TRANSFER_NOT_COMMITTED",
+                            )
+                            self._receipt_repository.transition(
+                                failed, expected_status=CommandStatus.EXECUTING,
+                            )
+                            latest = self._receipt_repository.get(
+                                self.world_id, receipt.source_id, command.command_id,
+                            )
+                        if latest is not None and latest.status is CommandStatus.COMPLETED:
+                            committed = True
+                        else:
+                            raise
 
                 source_committed = self._postgres_committer.load_region_state(
                     self.world_id, source_region_id,
@@ -729,8 +762,39 @@ class ServerMultiRegionRuntime:
             return False
         if direction not in ("north", "south", "east", "west"):
             return False
-        if self._postgres_committer is None:
+        if self._postgres_committer is None or self._receipt_repository is None:
             return False
+
+        actor_id = str(uuid5(
+            NAMESPACE_URL, f"knowcraft:{self.world_id}:player:{canonical_player_id}",
+        ))
+        command = CommandEnvelope(
+            world_id=self.world_id,
+            command_id=canonical_command_id,
+            actor_id=actor_id,
+            command_type="player.move",
+            payload={
+                "player_id": canonical_player_id,
+                "direction": direction,
+            },
+        )
+        source_id = f"player:{canonical_player_id}"
+        existing_receipt = self._receipt_repository.get(
+            self.world_id, source_id, canonical_command_id,
+        )
+        if existing_receipt is not None:
+            if existing_receipt.semantic_fingerprint != command.fingerprint():
+                return False
+            if existing_receipt.status is CommandStatus.COMPLETED:
+                # A retry of a committed transfer is acknowledged without applying
+                # the same direction again from the actor's new Region.
+                return True
+            if existing_receipt.status in (
+                CommandStatus.FAILED, CommandStatus.REJECTED,
+                CommandStatus.EXECUTING,
+            ):
+                return False
+
         location = self._postgres_committer.load_player_actor_location(
             self.world_id, canonical_player_id,
         )
@@ -764,9 +828,11 @@ class ServerMultiRegionRuntime:
             else:
                 ownership_epoch = placement.ownership_epoch
 
-        actor_id = str(uuid5(
-            NAMESPACE_URL, f"knowcraft:{self.world_id}:player:{canonical_player_id}",
-        ))
+        if (
+            existing_receipt is not None
+            and existing_receipt.ownership_unit_id != region_id
+        ):
+            return False
         actor = self.get_player_actor(region_id, player_id=canonical_player_id)
         if (
             actor is None or actor.get("actor_id") != actor_id
@@ -774,17 +840,6 @@ class ServerMultiRegionRuntime:
             or (location is not None and location.actor_id != actor_id)
         ):
             return False
-        command = CommandEnvelope(
-            world_id=self.world_id,
-            command_id=canonical_command_id,
-            actor_id=actor_id,
-            command_type="player.move",
-            payload={
-                "player_id": canonical_player_id,
-                "direction": direction,
-            },
-        )
-
         # A cardinal step outside this Region is handled by the dual-Region
         # transaction, never by mutating either Scheduler's local position.
         published = getattr(self, "published_world_snapshot", None)

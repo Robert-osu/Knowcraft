@@ -294,8 +294,9 @@ Coordinator identities must be colocated on the configured server.
 Migration `0022_local_control_plane` adds
 `gameplay_local_owner_grants`, a durable per-(world, ownership unit) issuance
 ledger, plus restricted SECURITY DEFINER acquire/renew/release procedures. The
-fencer login can execute those procedures but receives no direct DML rights on
-the ledger or authoritative gameplay tables. Proofs are returned to the trusted
+dedicated fencer login configured through
+`KNOWCRAFT_GAMEPLAY_FENCER_DATABASE_URL` can execute those procedures but receives
+no direct DML rights on the ledger or authoritative gameplay tables. Proofs are returned to the trusted
 process once; PostgreSQL stores only SHA-256 digests.
 
 Issuance serializes on a per-Region transaction lock and reads the installed fence

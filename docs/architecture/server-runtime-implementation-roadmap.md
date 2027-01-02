@@ -373,11 +373,11 @@ Implemented in source:
 - [x] Runtime and fencer roles receive SELECT only; direct table writes remain revoked. The trigger is SECURITY DEFINER and owned by the authoritative table owner. No transfer mutation entry point is exposed yet.
 
 Still required before enabling boundary movement:
-- [ ] Implement the single PostgreSQL SECURITY DEFINER transfer commit with both Owner fences, both Coordinator attestations/leases, deterministic dual-fence locking, source receipt, both Region states, directory, journal, events, and Outbox in one transaction. The directory projection is now maintained by trigger; the transfer procedure must still perform the authoritative location-version handoff.
-- [ ] Add the trusted committer adapter and transfer idempotency/recovery result.
-- [ ] Integrate source/destination Scheduler prepare, actor freeze, and post-commit publication.
+- [x] Add migration `0020_atomic_actor_region_transfer` with one SECURITY DEFINER transfer entry point: deterministic dual-fence locking, both Owner proofs, both Coordinator attestations/leases, source receipt, both Region states, directory, journal, events, and Outbox are handled in one transaction. Destination movement is derived from direction and validated against the pinned published terrain/resource/object layers.
+- [x] Add `PostgresAuthoritativeCommitter.commit_actor_region_transfer`, deterministic transfer identity, idempotent committed replay, and typed commit result.
+- [ ] Integrate source/destination Scheduler prepare, actor freeze, destination reservation, and post-commit in-memory publication. The database procedure and adapter are not called by player movement yet.
 - [ ] Add cross-server routing to current Region owners and authenticated internal RPC.
 - [ ] Resolve Gateway actor location from the directory and implement Region snapshot/event cursor handoff.
 - [ ] Perform a static failure-window/concurrency audit before requesting permission for migrations, tests, or runtime verification.
 
-Migrations `0018` and `0019` are source-only and have not been applied. Cross-Region movement remains disabled. No tests, CI, migrations, deployment, or runtime were run.
+Migrations `0018`, `0019`, and `0020` are source-only and have not been applied. Cross-Region movement remains disabled. No tests, CI, migrations, deployment, or runtime were run.

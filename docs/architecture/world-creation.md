@@ -1,6 +1,6 @@
 # World Creation Architecture
 
-Status: **PARTIAL — deterministic terrain generation, validation, immutable PostgreSQL publication, verified loading, and a Region Runtime handoff adapter exist in source.**
+Status: **PARTIAL — executable deterministic module registry/DAG runner, terrain adapter, validation, immutable PostgreSQL publication, verified loading, and a Region Runtime handoff adapter exist in source. Resource/object layer persistence remains incomplete.**
 Scope: authoritative creation and publication of persistent Knowcraft worlds.
 Initial target: finite 4 × 4 layout (64 × 64 tiles); each generated Region is 16 × 16 tiles. These are configuration values, not architectural constants.
 
@@ -56,6 +56,8 @@ An immutable, versioned profile selecting compatible generation modules and para
 ### GenerationModule
 
 A deterministic, versioned stage in a directed acyclic graph. Each module declares its inputs, outputs, dependencies, seed derivation, compatibility, and resource budgets. Modules cannot depend on generation order, wall-clock time, process-global mutable state, or ambient randomness.
+
+`GenerationModuleRegistry` stores executable implementations by stable module ID. `GenerationExecutor` resolves the selected profile module's dependency closure, plans a stable topological order, passes each module only its declared direct dependency outputs, and checks output identity, schema, canonical payload presence, and byte budget. `build_default_generation_registry()` registers the existing terrain generator through an adapter; the terrain algorithm itself is unchanged. `prepare_terrain_world(..., module_registry=...)` accepts an explicit registry so additional implementations can be injected without editing the orchestration function. A profile still selects one root generator; dependencies are declared by that module's versioned definition.
 
 ### RegionArtifact
 
@@ -182,9 +184,9 @@ Runtime does not call generators or repair missing generated state. Missing/corr
 - No tests, CI, deployment, or runtime execution without explicit user authorization.
 - Every implementation change updates affected architecture/module documentation and distinguishes implemented, partial, and planned behavior.
 
-## 12. Source implementation status — 2027-01-01
+## 12. Source implementation status — 2027-01-02
 
-**PARTIAL —** immutable domain contracts, deterministic Region-local terrain generation, local World validation, the independent Region resource/object layer artifact contract, immutable PostgreSQL publication/read adapters, and a terrain-only Region Runtime handoff adapter are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
+**PARTIAL —** immutable domain contracts, an executable module registry and deterministic DAG executor, the registered Region-local terrain adapter, local World validation, the independent Region resource/object layer artifact contract, immutable PostgreSQL publication/read adapters, and a terrain-only Region Runtime handoff adapter are present in source. Terrain artifacts contain only the Region's exact tile rectangle. Layer artifacts have independent identity/version/seed/digest and enforce full-footprint Region bounds. The previous halo, overlap reconciliation, boundary-input envelope, and shared-edge planning are not part of the active package API.
 
 Not yet implemented: concrete resource/object placement algorithms and catalogue adapters, integration of layer artifacts into the World manifest/validator, durable generation-job recovery, and database provisioning and a published World for the opt-in terrain-only Runtime handoff. No tests, CI, migrations, database integration, deployment, or runtime checks are claimed as verified.
 
@@ -282,3 +284,26 @@ This is terrain-only. The current generator does not produce a Headquarters,
 player character, bots, resource entities, or object layers. Therefore this
 handoff makes verified terrain available to Region gameplay modules but does
 not yet create a playable server world or a character near Headquarters.
+
+
+### Executable generation modules (source implemented; layer pipeline partial)
+
+`app/world_creation/generation.py` now defines the executable `GenerationModule`
+protocol, `GenerationModuleRegistry`, and `GenerationExecutor`. The executor
+resolves only the selected root module and its transitive declared dependencies,
+uses the stable topological planner, supplies immutable direct-dependency output
+maps, and rejects outputs with mismatched World/Region/fingerprint/schema,
+missing canonical payload metadata, or output sizes above the module budget.
+
+The built-in registry adapts the existing `generate_terrain_region()` function
+as `knowcraft.terrain.coordinate-hash@1`; the terrain algorithm and its
+coordinate-hash semantics are unchanged. `prepare_terrain_world()` now invokes
+the executor and accepts an injected `module_registry`, so the orchestration
+does not directly call a hard-coded generator.
+
+This is the first executable vertical slice, not the completed multi-layer
+pipeline. `PreparedTerrainWorld`, World validation, PostgreSQL publication,
+and Runtime bootstrap still carry terrain `RegionArtifact` values only.
+Resource/object `RegionLayerArtifact` outputs are not yet aggregated into the
+World manifest, validated as a set, persisted, loaded, or exposed to Runtime.
+No tests, CI, database, migration, deployment, or Runtime execution was run.

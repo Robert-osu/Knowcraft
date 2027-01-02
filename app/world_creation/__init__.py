@@ -1,9 +1,9 @@
 """Knowcraft World Creation subsystem.
 ROLE: define, generate, and validate independent Region artifacts before publication.
-FLOW: definition/layout/profile -> deterministic Region-local generation -> World validation.
-LEVELS: L1 World; L2 modular generation; L3 contracts, seed, terrain, layers, DAG, validator.
-STATUS: PARTIAL — domain foundation, Region-local terrain generation, layer artifact contracts, validation, and immutable PostgreSQL publication/read adapters exist in source.
-NEXT: concrete resource/object generators, layer manifest integration, and database role provisioning/migration; published terrain loading is wired as an opt-in application-lifespan path.
+FLOW: definition/layout/profile -> registered deterministic module DAG -> validation.
+LEVELS: L1 World; L2 modular generation; L3 contracts, registry, executor, seed, terrain, layers, validator.
+STATUS: PARTIAL — executable module registry/DAG runner and terrain adapter are wired; layer persistence remains incomplete.
+NEXT: concrete resource/object generators, layer manifest/validator integration, and publication support.
 LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (
@@ -17,6 +17,10 @@ from .contracts import (
     WorldDefinition,
     WorldLifecycleState,
     WorldManifest,
+)
+from .generation import (
+    GenerationExecutionError, GenerationExecutor, GenerationModule,
+    GenerationModuleRegistry, build_default_generation_registry,
 )
 from .layout import create_rectangular_layout
 from .layers import LAYER_SCHEMA_VERSION, RegionLayerArtifact, RegionLayerError
@@ -35,6 +39,8 @@ from .runtime_bootstrap import (
 
 __all__ = [
     "DeterministicRandom", "GenerationModuleDefinition", "GenerationPipelineError",
+    "GenerationExecutionError", "GenerationExecutor", "GenerationModule",
+    "GenerationModuleRegistry", "build_default_generation_registry",
     "GenerationRequest", "RegionArtifact", "RegionCoordinate", "RegionGenerationProfile",
     "RegionLayout", "RegionPlacementSpec", "RegionLayerArtifact", "RegionLayerError",
     "LAYER_SCHEMA_VERSION", "TerrainGenerationError", "ValidationFinding",

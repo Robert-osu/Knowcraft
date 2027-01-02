@@ -1,8 +1,8 @@
-"""Terrain-only World Creation orchestration.
+"""Terrain-only World Creation orchestration through the module executor.
 
-ROLE: generate independent Region terrain artifacts and validate World coverage.
-STATUS: partial; in-memory preparation only, not publication or gameplay.
-LIMITS: no database, runtime ownership, client transport or object generation.
+ROLE: execute registered Region generation modules and validate World coverage.
+STATUS: partial; the executable DAG runner is wired to the terrain adapter.
+LIMITS: persistence remains terrain-only; resource/object layer publication is not wired.
 """
 from __future__ import annotations
 
@@ -13,7 +13,9 @@ from .contracts import (
     GenerationRequest, RegionArtifact, RegionGenerationProfile, RegionLayout,
     WorldDefinition,
 )
-from .terrain import generate_terrain_region
+from .generation import (
+    GenerationExecutor, GenerationModuleRegistry, build_default_generation_registry,
+)
 from .validator import WorldValidationReport, validate_world
 
 
@@ -31,11 +33,14 @@ def prepare_terrain_world(
     *,
     default_profile: RegionGenerationProfile,
     region_profiles: Mapping[str, RegionGenerationProfile] | None = None,
+    module_registry: GenerationModuleRegistry | None = None,
 ) -> PreparedTerrainWorld:
-    """Generate each Region independently, then validate the complete World.
+    """Generate each Region via its registered module and validate World coverage.
 
-    The caller must check validation.is_valid before any publication. This
-    function has no persistence or runtime side effects.
+    The profile's generator ID selects the executable root module. Its declared
+    dependencies are resolved and executed by GenerationExecutor. The caller
+    must check validation.is_valid before publication; this function has no
+    persistence or runtime side effects.
     """
     if not isinstance(definition, WorldDefinition) or not isinstance(layout, RegionLayout):
         raise TypeError("definition and layout must be WorldDefinition and RegionLayout")
@@ -45,8 +50,12 @@ def prepare_terrain_world(
     unknown = set(profiles) - {region.region_id for region in layout.regions}
     if unknown:
         raise ValueError("unknown Region profile overrides: " + ", ".join(sorted(unknown)))
-    artifacts = tuple(
-        generate_terrain_region(GenerationRequest(
+
+    registry = module_registry or build_default_generation_registry()
+    executor = GenerationExecutor(registry)
+    artifacts_list: list[RegionArtifact] = []
+    for region in layout.regions:
+        request = GenerationRequest(
             world_id=definition.world_id,
             world_seed=definition.world_seed,
             definition_version=definition.version,
@@ -57,9 +66,16 @@ def prepare_terrain_world(
             profile=profiles.get(region.region_id, default_profile),
             pipeline_version=definition.pipeline_version,
             content_catalog_version=definition.content_catalog_version,
-        ))
-        for region in layout.regions
-    )
+        )
+        outputs = executor.execute(request)
+        artifact = outputs[request.profile.generator_id]
+        if not isinstance(artifact, RegionArtifact):
+            raise TypeError(
+                "terrain preparation root module must return a RegionArtifact"
+            )
+        artifacts_list.append(artifact)
+
+    artifacts = tuple(artifacts_list)
     report = validate_world(
         definition, layout, artifacts,
         default_profile=default_profile, region_profiles=profiles,

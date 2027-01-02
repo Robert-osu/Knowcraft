@@ -260,6 +260,12 @@ Tasks:
 9. Implement one domain slice end-to-end before migrating the remaining gameplay: command -> validation -> Scheduler -> fenced PostgreSQL commit -> durable event/outbox -> consumer/projection -> client update.
 10. Keep all world-creation and gameplay migration work restartable, idempotent, and synchronized with module contracts and the project-wide documentation standard.
 
+**World Creation module-engine progress (Stage 5, source-only):**
+- [x] Add executable `GenerationModule` protocol, registry, deterministic dependency-closure executor, immutable dependency outputs, and bounded output contract.
+- [x] Register the existing coordinate-hash Terrain generator through an adapter and route `prepare_terrain_world()` through the executor; preserve the terrain algorithm.
+- [ ] Generalize prepared-world aggregation, local validators, manifest digests, PostgreSQL publication/loading, and Runtime bootstrap to retain every module's typed artifact, including resource/object layers.
+- [ ] Add concrete versioned resource/object generators and catalogue adapters; do not mark them integrated until the full artifact lifecycle is supported.
+
 **Existing Stage 5 implementation progress:**
 - [x] Add the published-terrain Region Runtime handoff and opt-in `app/main.py` lifespan wiring: verify the published snapshot, expose immutable `world.terrain` per Region, and map the initial 16×16 Regions to singleton Chunks. [ ] Apply migration 0015/provision the runtime SELECT grants and publish the initial World before enabling `KNOWCRAFT_PUBLISHED_WORLD_VERSION`.
 - [ ] Add the versioned Headquarters/Terminal object layer and authoritative player identity/spawn lifecycle; the current terrain-only handoff does not create entities or a playable world.

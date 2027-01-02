@@ -18,7 +18,7 @@ from .resources import GENERATOR_ID as RESOURCE_GENERATOR_ID, GENERATOR_VERSION 
 def initial_game_world(
     world_id: str, world_seed: int,
 ) -> tuple[WorldDefinition, RegionLayout, RegionGenerationProfile]:
-    """Build immutable inputs for terrain preparation; never generate or publish."""
+    """Build immutable inputs for terrain and selected-layer preparation; never publish."""
     profile = RegionGenerationProfile(
         profile_id="default-terrain",
         version="2",

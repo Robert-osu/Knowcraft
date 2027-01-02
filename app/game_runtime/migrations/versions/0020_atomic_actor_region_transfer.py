@@ -44,19 +44,23 @@ def upgrade() -> None:
             IF required_table IN (
                 'gameplay_ownership_fences', 'gameplay_region_states',
                 'gameplay_command_receipts', 'gameplay_domain_events', 'gameplay_outbox',
-                'gameplay_player_actor_directory', 'gameplay_actor_region_transfers'
+                'gameplay_player_actor_directory', 'gameplay_actor_region_transfers',
+                'world_creation_versions', 'world_creation_publications',
+                'world_creation_region_artifacts', 'world_creation_region_layers'
             ) AND pg_get_userbyid((
                 SELECT relowner FROM pg_class WHERE oid = to_regclass('public.' || required_table)
             )) <> current_user THEN
                 RAISE EXCEPTION 'transfer procedure owner must own public.%', required_table;
             END IF;
         END LOOP;
-        IF pg_get_userbyid((
+        IF to_regprocedure(
+            'public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)'
+        ) IS NULL OR pg_get_userbyid((
             SELECT proowner FROM pg_proc
              WHERE oid = to_regprocedure(
                 'public.gameplay_verify_coordinator_attestation(text,text,text,bigint,text,bigint,text,bigint,timestamptz,text,bytea,bytea)'
              )
-        )) <> current_user THEN
+        )) IS DISTINCT FROM current_user THEN
             RAISE EXCEPTION 'transfer procedures must share the Coordinator verifier owner';
         END IF;
     END

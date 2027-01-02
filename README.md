@@ -52,6 +52,7 @@ bash dev.sh
 - [Distributed World Runtime Design](docs/architecture/distributed-world-runtime-design.md)
 - [Server Runtime Implementation Roadmap](docs/architecture/server-runtime-implementation-roadmap.md)
 - [Server Runtime Static Audit](docs/architecture/server-runtime-scaffold-audit.md)
+- [Multiplayer Vertical Slice Audit](docs/architecture/multiplayer-vertical-slice-audit.md)
 
 ## Механики
 

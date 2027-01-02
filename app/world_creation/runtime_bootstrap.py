@@ -112,6 +112,10 @@ def build_published_terrain_modules(
     layout = snapshot.layout
     if (
         manifest.world_id != definition.world_id
+        or definition.layout_id != layout.layout_id
+        or definition.layout_version != layout.version
+        or definition.default_profile_id != snapshot.default_profile.profile_id
+        or definition.default_profile_version != snapshot.default_profile.version
         or manifest.definition_version != definition.version
         or manifest.layout_id != layout.layout_id
         or manifest.layout_version != layout.version
@@ -203,12 +207,29 @@ def register_published_regions(
             "initial Runtime mapping requires one 16x16 tile Region per singleton Chunk"
         )
 
-    registered: list[str] = []
-    for placement in snapshot.layout.regions:
-        # The accepted initial mapping is Region(x,y) -> singleton Chunk(x,y).
-        runtime.register_region(
-            placement.region_id,
-            ((placement.coordinate.x, placement.coordinate.y),),
+    expected = {
+        placement.region_id: frozenset({
+            (placement.coordinate.x, placement.coordinate.y)
+        })
+        for placement in layout.regions
+    }
+    existing = {
+        placement.region_id: placement for placement in runtime.control_plane.placements()
+    }
+    if set(existing) - set(expected):
+        raise ValueError(
+            "Runtime contains persisted Regions outside the published World layout: "
+            + ", ".join(sorted(set(existing) - set(expected)))
         )
+    for region_id, placement in existing.items():
+        if placement.chunks != expected[region_id]:
+            raise ValueError(
+                f"persisted Region placement conflicts with published World: {region_id}"
+            )
+
+    registered: list[str] = []
+    for placement in layout.regions:
+        # The accepted initial mapping is Region(x,y) -> singleton Chunk(x,y).
+        runtime.register_region(placement.region_id, expected[placement.region_id])
         registered.append(placement.region_id)
     return tuple(registered)

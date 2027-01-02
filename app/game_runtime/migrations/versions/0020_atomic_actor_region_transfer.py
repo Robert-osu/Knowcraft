@@ -19,7 +19,7 @@ depends_on = None
 
 def upgrade() -> None:
     op.execute("""
-    DO $$
+    DO $check$
     DECLARE
         required_table text;
     BEGIN
@@ -67,7 +67,7 @@ def upgrade() -> None:
             RAISE EXCEPTION 'transfer procedures must share the Coordinator verifier owner';
         END IF;
     END
-    $;
+    $check$;
 
     ALTER TABLE public.gameplay_actor_region_transfers
         ADD COLUMN committed_position jsonb;

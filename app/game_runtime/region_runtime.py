@@ -22,6 +22,8 @@ and release its grant only after exact DB-fence revocation.
 
 from __future__ import annotations
 from contextlib import ExitStack
+import logging
+import traceback
 from dataclasses import dataclass, field, replace
 from uuid import NAMESPACE_URL, UUID, uuid5
 from datetime import datetime, timezone
@@ -44,6 +46,38 @@ from .ownership_protocol import (
     ConsensusControlPlaneClient, RegionOwnershipController,
 )
 from .postgres_outbox_relay import OutboxPublisher, OutboxRelayWorker, PostgresOutboxRelay
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_exception_diagnostic(exc: BaseException) -> tuple[str, str | None]:
+    """Return exception metadata without SQL parameters or authority secrets."""
+    error_type = type(exc).__name__
+    sqlstate = getattr(exc, "sqlstate", None) or getattr(exc, "pgcode", None)
+    if sqlstate is not None:
+        sqlstate = str(sqlstate)
+    # SQLAlchemy wraps DBAPI errors with statement/parameter fields. Never log
+    # the wrapper text or repr: those can contain Owner/Coordinator proofs.
+    original = getattr(exc, "orig", None)
+    if original is not None:
+        error_type = f"{error_type}/{type(original).__name__}"
+        sqlstate = (
+            getattr(original, "sqlstate", None)
+            or getattr(original, "pgcode", None)
+            or sqlstate
+        )
+        sqlstate = None if sqlstate is None else str(sqlstate)
+    return error_type, sqlstate
+
+
+def _log_region_exception(region_id: str, phase: str, exc: BaseException) -> None:
+    """Log failure location and traceback frames without exception/SQL parameters."""
+    error_type, sqlstate = _safe_exception_diagnostic(exc)
+    frames = "".join(traceback.format_tb(exc.__traceback__))
+    logger.error(
+        "Region %s failed during %s: exception=%s sqlstate=%s\\n%s",
+        region_id, phase, error_type, sqlstate or "unavailable", frames,
+    )
 
 @dataclass(slots=True)
 class _RegionEntry:
@@ -1142,9 +1176,13 @@ class ServerMultiRegionRuntime:
                     try:
                         self._release_entry_ownership(entry)
                     except Exception as release_exc:
+                        _log_region_exception(
+                            entry.definition.region_id, "startup ownership cleanup", release_exc,
+                        )
+                        error_type, sqlstate = _safe_exception_diagnostic(release_exc)
                         entry.error = (
-                            f"ownership cleanup failed: {type(release_exc).__name__}: "
-                            f"{release_exc}"
+                            f"ownership cleanup failed: {error_type} (SQLSTATE {sqlstate})"
+                            if sqlstate else f"ownership cleanup failed: {error_type}"
                         )
             with self._lock:
                 for entry in entries:
@@ -1212,8 +1250,13 @@ class ServerMultiRegionRuntime:
                 entry.state = "running"
             entry.scheduler.run(entry.stop)
         except Exception as exc:
+            _log_region_exception(entry.definition.region_id, "scheduler execution", exc)
+            error_type, sqlstate = _safe_exception_diagnostic(exc)
             with self._lock:
-                entry.error = f"{type(exc).__name__}: {exc}"
+                entry.error = (
+                    f"{error_type} (SQLSTATE {sqlstate})"
+                    if sqlstate else error_type
+                )
                 entry.ready = False
                 entry.state = "failed"
             entry.stop.set()
@@ -1231,8 +1274,15 @@ class ServerMultiRegionRuntime:
                 try:
                     self._release_entry_ownership(entry)
                 except Exception as exc:
+                    _log_region_exception(
+                        entry.definition.region_id, "ownership release", exc,
+                    )
+                    error_type, sqlstate = _safe_exception_diagnostic(exc)
                     with self._lock:
-                        entry.error = f"ownership release failed: {type(exc).__name__}: {exc}"
+                        entry.error = (
+                            f"ownership release failed: {error_type} (SQLSTATE {sqlstate})"
+                            if sqlstate else f"ownership release failed: {error_type}"
+                        )
                         entry.state = "failed"
             with self._lock:
                 entry.ready = False
@@ -1269,8 +1319,15 @@ class ServerMultiRegionRuntime:
 
                 entry.scheduler.renew_postgres_authority(renew_capabilities)
             except Exception as exc:
+                _log_region_exception(
+                    entry.definition.region_id, "ownership renewal", exc,
+                )
+                error_type, sqlstate = _safe_exception_diagnostic(exc)
                 with self._lock:
-                    entry.error = f"ownership renewal failed: {type(exc).__name__}: {exc}"
+                    entry.error = (
+                        f"ownership renewal failed: {error_type} (SQLSTATE {sqlstate})"
+                        if sqlstate else f"ownership renewal failed: {error_type}"
+                    )
                     entry.ready = False
                     entry.state = "failed"
                 entry.stop.set()

@@ -367,3 +367,31 @@ def reset_password(payload: PasswordResetInput, response: Response, db: Session 
     response.delete_cookie(SESSION_COOKIE, path="/", secure=_cookie_options()["secure"], httponly=True, samesite="strict")
     response.delete_cookie(CSRF_COOKIE, path="/", secure=_cookie_options()["secure"], httponly=False, samesite="strict")
     return {"password_reset": True, "authenticated": False}
+
+
+
+@router.api_route(
+    "/session/check",
+    methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    include_in_schema=False,
+)
+def check_session_for_gateway(
+    request: Request,
+    response: Response,
+    account: dict = Depends(_current_account),
+):
+    """Ory Oathkeeper cookie_session introspection endpoint.
+
+    Oathkeeper forwards the original request method and Cookie header here.
+    Only the opaque session cookie is accepted; client identity headers and
+    actor_id values are never consulted.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    return {
+        "subject": account["user_id"],
+        "extra": {
+            "player_id": account["player_id"],
+            "session_id": account["session_id"],
+        },
+    }

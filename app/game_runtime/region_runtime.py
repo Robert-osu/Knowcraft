@@ -473,7 +473,7 @@ class ServerMultiRegionRuntime:
         while True:
             if all(
                 entry.scheduler.mode == mode
-                and entry.scheduler.command_admission_open is (mode != "SUSPENDED")
+                and entry.scheduler.command_admission_open == (mode != "SUSPENDED")
                 for entry in entries
             ):
                 return
@@ -552,7 +552,6 @@ class ServerMultiRegionRuntime:
 
             suspension_requested = False
             committed = False
-            restored = False
             try:
                 suspension_requested = True
                 for entry in ordered_entries:
@@ -670,7 +669,6 @@ class ServerMultiRegionRuntime:
                     if time.monotonic() >= restore_deadline:
                         raise TimeoutError("Region schedulers did not publish committed transfer snapshots")
                     time.sleep(0.01)
-                restored = True
 
                 for entry in ordered_entries:
                     entry.scheduler.request_mode("ACTIVE")
@@ -780,6 +778,45 @@ class ServerMultiRegionRuntime:
                 "direction": direction,
             },
         )
+
+        # A cardinal step outside this Region is handled by the dual-Region
+        # transaction, never by mutating either Scheduler's local position.
+        published = getattr(self, "published_world_snapshot", None)
+        world_metadata = published.get("world") if isinstance(published, dict) else None
+        position = actor.get("position")
+        if (
+            self.published_world_definition_version is not None
+            and isinstance(world_metadata, dict)
+            and isinstance(position, dict)
+            and all(
+                isinstance(position.get(axis), int) and not isinstance(position.get(axis), bool)
+                for axis in ("x", "y")
+            )
+        ):
+            width = world_metadata.get("region_width_tiles")
+            height = world_metadata.get("region_height_tiles")
+            if (
+                isinstance(width, int) and not isinstance(width, bool) and width > 0
+                and isinstance(height, int) and not isinstance(height, bool) and height > 0
+            ):
+                target_x = position["x"] + (
+                    1 if direction == "east" else -1 if direction == "west" else 0
+                )
+                target_y = position["y"] + (
+                    1 if direction == "south" else -1 if direction == "north" else 0
+                )
+                target_placement = self._control_plane.resolve_chunk(
+                    ChunkCoordinate(target_x // width, target_y // height)
+                )
+                if target_placement is not None and target_placement.region_id != region_id:
+                    return self._commit_local_player_transfer(
+                        player_id=canonical_player_id,
+                        actor_id=actor_id,
+                        source_region_id=region_id,
+                        destination_region_id=target_placement.region_id,
+                        command=command,
+                    )
+
         return self.submit_command(
             region_id,
             command,

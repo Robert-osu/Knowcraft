@@ -128,6 +128,9 @@ def _build_gameplay_runtime():
         consensus_control_plane=control_plane,
         region_modules=region_modules,
         player_spawn_region_id=player_spawn_region_id,
+        published_world_definition_version=(
+            None if published_snapshot is None else published_snapshot.definition.version
+        ),
         ownership_renew_interval_seconds=float(
             os.getenv("KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL", "5")
         ),

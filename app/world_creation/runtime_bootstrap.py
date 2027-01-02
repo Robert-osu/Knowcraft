@@ -174,8 +174,30 @@ def register_published_regions(
     """Register the published layout before Runtime.start(); never starts it."""
     if not isinstance(snapshot, PublishedWorldSnapshot):
         raise TypeError("snapshot must be a PublishedWorldSnapshot")
-    if runtime.world_id != snapshot.definition.world_id:
-        raise ValueError("Runtime world_id does not match published World")
+    manifest = snapshot.manifest
+    definition = snapshot.definition
+    layout = snapshot.layout
+    if (
+        runtime.world_id != definition.world_id
+        or manifest.world_id != definition.world_id
+        or manifest.definition_version != definition.version
+        or manifest.layout_id != layout.layout_id
+        or manifest.layout_version != layout.version
+        or manifest.world_seed != definition.world_seed
+        or manifest.pipeline_version != definition.pipeline_version
+        or manifest.content_catalog_version != definition.content_catalog_version
+        or manifest.lifecycle_state.value != "published"
+    ):
+        raise ValueError("Runtime and published World identities/configuration differ")
+    artifact_digests = {
+        item.region_id: item.content_digest for item in snapshot.artifacts
+    }
+    if (
+        len(artifact_digests) != len(snapshot.artifacts)
+        or set(artifact_digests) != {item.region_id for item in layout.regions}
+        or dict(manifest.region_artifact_digests) != artifact_digests
+    ):
+        raise ValueError("published manifest does not exactly cover the Region artifacts")
     if snapshot.layout.region_width_tiles != 16 or snapshot.layout.region_height_tiles != 16:
         raise ValueError(
             "initial Runtime mapping requires one 16x16 tile Region per singleton Chunk"

@@ -489,8 +489,8 @@ class PostgresAuthoritativeCommitter:
             world_id, destination_region_id, destination_owner, destination_coordinator,
         )
         transfer_id = hashlib.sha256(
-            world_id.encode("utf-8") + b"\\0"
-            + source_id.encode("utf-8") + b"\\0"
+            world_id.encode("utf-8") + b"\0"
+            + source_id.encode("utf-8") + b"\0"
             + command.command_id.encode("utf-8")
         ).hexdigest()
         source_capability = json.dumps(

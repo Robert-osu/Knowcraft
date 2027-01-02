@@ -142,6 +142,19 @@ class GenerationExecutor:
                 raise GenerationExecutionError(
                     f"module {definition.module_id!r} output {field_name} mismatch"
                 )
+        coordinate = getattr(output, "coordinate", None)
+        if coordinate is not None and coordinate != request.region.coordinate:
+            raise GenerationExecutionError(
+                f"module {definition.module_id!r} output Region coordinate mismatch"
+            )
+        if hasattr(output, "region_x") or hasattr(output, "region_y"):
+            if (
+                getattr(output, "region_x", None) != request.region.coordinate.x
+                or getattr(output, "region_y", None) != request.region.coordinate.y
+            ):
+                raise GenerationExecutionError(
+                    f"module {definition.module_id!r} output Region coordinate mismatch"
+                )
         payload_json = getattr(output, "payload_json", None)
         content_digest = getattr(output, "content_digest", None)
         if not isinstance(payload_json, str) or not isinstance(content_digest, str):

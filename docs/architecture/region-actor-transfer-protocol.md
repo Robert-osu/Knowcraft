@@ -1,6 +1,6 @@
 # Knowcraft — Region actor transfer protocol
 
-Status: **Contract accepted; PostgreSQL transfer source, local dual-Scheduler orchestration, and client transfer reducers are implemented but migrations are unapplied. Remote-owner routing and crash recovery remain pending; cross-Region movement is not deployment-ready.**
+Status: **Contract accepted; PostgreSQL transfer source, local dual-Scheduler orchestration, receipt-based failure handling, and client transfer reducers are implemented but migrations are unapplied. Remote-owner routing remains pending; live in-process recovery after publication failure is fail-closed. Cross-Region movement is not deployment-ready.**
 
 ## 1. Purpose and non-goals
 
@@ -74,10 +74,11 @@ remain the commit authority.
 1. **Requested** — source Scheduler receives a direction/task intent and determines
    from authoritative position that the next cell belongs to another Region.
 2. **Prepared** — trusted host resolves the destination Region from the immutable
-   World layout, obtains current source and destination Owner/Coordinator
-   capabilities, and both Region schedulers prepare detached resource replacements.
-   The destination validates terrain, collision, occupancy, and a reserved arrival
-   cell. The actor remains authoritative in the source while prepared.
+   World layout, closes admission, drains queued commands, and suspends both local
+   Region Schedulers. The database transaction inserts the prepared journal row only
+   after locking both fences and validating the source receipt; it validates the
+   destination tile directly from published terrain/layers and current destination
+   actor state. There is no externally visible reservation phase.
 3. **Committed** — one PostgreSQL transaction locks both fences in deterministic
    order, revalidates both capabilities and leases, checks both expected state
    versions, validates the directory/source actor/destination absence, applies the
@@ -91,9 +92,9 @@ remain the commit authority.
    projection. The client changes its active Region cursor set only from committed
    events/snapshots.
 
-A prepared transfer may be cancelled only before the atomic commit. Cancellation is
-idempotent and releases the destination reservation. After commit, rollback is a new
-explicit reverse transfer, never an edit to the completed journal row.
+The prepared journal status exists only inside the atomic transaction; a rollback
+removes it with the rest of the transaction. After commit, rollback is a new explicit
+reverse transfer, never an edit to the completed journal row.
 
 ## 5. Atomic PostgreSQL boundary
 
@@ -118,25 +119,26 @@ The function must:
 - grant EXECUTE only to the restricted gameplay runtime role; PUBLIC and fencer
   roles receive no access. Base table DML remains denied to runtime credentials.
 
-The transfer function must verify the actor movement itself; it must not accept
-arbitrary replacement Region JSON from the caller. It should extract the canonical
-actor from the source state, validate the destination cell against server-derived
-destination walkability/occupancy inputs or a trusted destination preparation record,
-and construct both `game.actors` arrays inside PostgreSQL.
+The transfer function verifies the actor movement itself; it does not accept
+arbitrary replacement Region JSON from the caller. It extracts the canonical actor
+from the source state, validates the destination cell against the pinned published
+terrain, resource/object layers, and destination actor state, then constructs both
+`game.actors` arrays inside PostgreSQL.
 
 ## 6. Scheduler and host integration
 
 The transfer is a special cross-Region Scheduler transaction, not a normal handler
-that writes another Region's resources. The source Scheduler owns the initiating
-command and freezes further commands for that actor while the transfer is prepared.
-The destination Scheduler owns only a bounded arrival reservation until commit.
+that writes another Region's resources. For co-located Regions, the trusted host closes
+both admission gates, drains their command queues, and suspends both Schedulers before
+the database transaction. This is intentionally a short local pause rather than a
+long-lived destination reservation.
 
-The trusted host coordinates preparation and invokes the one DB transfer boundary.
-It may not call a Scheduler directly to mutate state, and a Gateway request may not
-invoke the DB procedure. After commit, the host sends the committed result to both
-Schedulers to publish the exact prepared replacements. A publication mismatch marks
-the affected Region not-ready and forces restoration from PostgreSQL before further
-admission.
+The trusted host invokes the one DB transfer boundary; a Gateway request may not
+invoke the DB procedure. After commit, the host reloads both exact committed snapshots
+and queues publication on each Scheduler's owner thread while both remain suspended.
+Only after both versions are published does the host reopen admission. A mismatch or
+unresolved commit outcome marks both local Regions failed-closed. Process restart
+reconstructs them from the authoritative PostgreSQL snapshots.
 
 The host must route preparation to the actual current Region owners. Local
 `WorldControlPlane` placement metadata is not a cross-server RPC mechanism. Remote
@@ -145,14 +147,17 @@ owner-change handling are prerequisites for multi-server transfer.
 
 ## 7. Failure and recovery
 
-- Failure before DB commit: source remains authoritative; destination reservation is
-  discarded or expires. Retry uses the same transfer ID and semantics.
+- Failure before DB commit: source remains authoritative; the SQL transaction rolls
+  back the prepared journal row and leaves the command receipt QUEUED. A known
+  rollback terminalizes the receipt as REJECTED; retry uses a new command ID.
 - Failure during DB transaction: PostgreSQL rolls back both Region writes and all
   transfer metadata.
-- DB commit succeeds but caller loses the response: retry returns the existing
-  committed transfer result; it must not move the actor again.
-- Process crash after commit but before Scheduler publication: both Regions restore
-  from committed PostgreSQL state before becoming ready.
+- DB commit succeeds but caller loses the response: the atomically completed receipt
+  proves commit; a retry with the same command ID is acknowledged without applying
+  the direction again.
+- Process crash after commit but before Scheduler publication: startup reacquires
+  ownership, loads both committed Region snapshots, and restores them before readiness.
+  If the process remains alive but cannot publish, both Regions stay failed-closed.
 - Owner changes during preparation: the commit fails its fence check; preparation is
   discarded and retried against the new grants.
 - One Region is unavailable: no transfer commits. The actor remains at source.
@@ -168,7 +173,7 @@ Do not enable cross-Region movement until all are complete:
 - [x] dual-fence, dual-attestation atomic PostgreSQL procedure and restricted grants (migration 0020; source-only);
 - [x] committer adapter and deterministic transfer identity/result;
 - [x] local source/destination Scheduler freeze and committed-snapshot publication;
-- [ ] crash recovery when the process fails after DB commit but before both local Schedulers publish;
+- [x] process-restart recovery through the normal authoritative Region snapshot restore; live in-process repair after a publication failure remains fail-closed;
 - [ ] cross-server owner routing and authenticated internal RPC;
 - [x] Gateway current-Region lookup from the actor directory for locally hosted owners;
 - [x] client snapshot/event reducers for transfer-out and transfer-in;

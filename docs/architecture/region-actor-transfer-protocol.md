@@ -58,6 +58,7 @@ An append-preserving transfer identity record stores:
 - `world_id`, `transfer_id`, `player_id`, `actor_id`;
 - source and destination Region IDs;
 - source and destination expected/committed state versions;
+- the exact committed destination position for deterministic replay;
 - semantic fingerprint and the initiating source command identity;
 - status and timestamps.
 
@@ -229,9 +230,9 @@ cells are rejected; existing destination player actors are checked for occupancy
 
 The source actor removal is authorized by a prepared journal row. The destination
 actor insertion, directory location-version increment, both Region state-version
-increments, source receipt completion, committed transfer journal, two ordered
-Region Domain Events, and both Outbox rows are committed in the same PostgreSQL
-transaction. Retries use a deterministic transfer identity and replay the stored
+increments, source receipt completion, committed transfer journal (including the
+exact committed position), two ordered Region Domain Events, and both Outbox rows
+are committed in the same PostgreSQL transaction. Retries use a deterministic transfer identity and replay the stored
 committed versions/event identities.
 
 `PostgresAuthoritativeCommitter.commit_actor_region_transfer` supplies the

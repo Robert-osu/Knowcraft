@@ -6,8 +6,8 @@ FLOW: PreparedTerrainWorld (terrain + selected layers) -> validate exact coverag
 -> digest-verified read-only published snapshot; no generation or gameplay writes occur here.
 LEVELS: L1 World Creation publication; L2 PostgreSQL repository; L3 immutable rows,
 manifest binding, idempotent publication, and read verification.
-STATUS: SOURCE IMPLEMENTED — requires migration 0015 and separately provisioned
-database roles before use. Runtime bootstrap integration remains a later step.
+STATUS: SOURCE IMPLEMENTED — requires migrations 0015–0016 and the separately provisioned
+publisher/runtime roles before use. Runtime bootstrap consumes the verified layer snapshot.
 LIMITS: this repository does not create database roles, run migrations, generate
 terrain, establish Region ownership, or mutate gameplay state.
 """

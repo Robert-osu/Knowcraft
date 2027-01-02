@@ -3,7 +3,7 @@ ROLE: define, generate, and validate independent Region artifacts before publica
 FLOW: definition/layout/profile -> registered deterministic module DAG -> validation.
 LEVELS: L1 World; L2 modular generation; L3 contracts, registry, executor, seed, terrain, layers, validator.
 STATUS: PARTIAL — executable registry/DAG, terrain/resource/starting-base object modules, layer validation, immutable PostgreSQL persistence, read-only Runtime handoff, and a verified Headquarters spawn-candidate resolver are implemented.
-NEXT: actor movement/Region transfer and live client replication; keep account/player identity outside immutable World Creation.
+NEXT: mutable durable Region-state snapshots and live replication; keep account/player identity outside immutable World Creation.
 LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (
@@ -39,6 +39,7 @@ from .postgres_repository import (
 from .runtime_bootstrap import (
     PublishedRegionTerrain, build_published_terrain_modules, register_published_regions,
 )
+from .client_snapshot import project_published_world_snapshot
 from .spawn import (
     HeadquartersSpawnError, WorldSpawnPoint, resolve_headquarters_spawn_point,
 )
@@ -57,5 +58,6 @@ __all__ = [
     "StartingBaseObjectModule", "PostgresWorldRepository",
     "PublishedWorldSnapshot", "WorldPublicationError", "PublishedRegionTerrain",
     "build_published_terrain_modules", "register_published_regions",
+    "project_published_world_snapshot",
     "HeadquartersSpawnError", "WorldSpawnPoint", "resolve_headquarters_spawn_point",
 ]

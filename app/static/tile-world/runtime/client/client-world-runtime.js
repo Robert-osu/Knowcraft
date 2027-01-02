@@ -26,6 +26,7 @@
     let destroyed = false;
     let disposersClosed = false;
     let initializedSuccessfully = false;
+    let activeLifecycle = null;
 
     const unsubscribe = activity.subscribe(change => {
       if (!driver) return;
@@ -82,14 +83,17 @@
           for (const lifecycle of lifecycles.values()) {
             // Include the active stage before awaiting it so partial initialization
             // is also rolled back if its initialize() rejects.
+            activeLifecycle = lifecycle;
             initialized.push(lifecycle);
             await lifecycle.initialize();
+            activeLifecycle = null;
           }
           if (destroyed) throw new Error("ClientWorldRuntime was destroyed during initialization");
           activity.setMode(root.Shared.MODES.ACTIVE, "world-initialized");
           initializedSuccessfully = true;
           return true;
         } catch (error) {
+          activeLifecycle = null;
           for (const lifecycle of initialized.splice(0).reverse()) {
             try { await lifecycle.destroy?.(); } catch (cleanupError) {
               console.error("[ClientWorldRuntime] Lifecycle rollback failed:", lifecycle.id, cleanupError);
@@ -105,6 +109,9 @@
     function destroy() {
       if (destroyPromise) return destroyPromise;
       destroyed = true;
+      try { activeLifecycle?.cancel?.(); } catch (error) {
+        console.error("[ClientWorldRuntime] Active lifecycle cancellation failed:", activeLifecycle?.id, error);
+      }
       destroyPromise = (async () => {
         if (initializationPromise) {
           try { await initializationPromise; } catch (_) { /* Initialization already rolled back. */ }

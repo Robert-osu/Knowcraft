@@ -184,10 +184,12 @@ Migration `0019_actor_directory_sync` adds an AFTER trigger to
 `gameplay_region_states`. For every committed Region state write containing
 `game.actors`, the trigger validates player/actor UUIDs and the actor's
 `region_id`, then synchronizes `gameplay_player_actor_directory` in the same
-PostgreSQL transaction. Removed actors and removed resources clear the Region's
-directory entries. A duplicate player/actor identity is rejected. An existing
-directory identity cannot change Region through an ordinary Region commit; that
-transition is reserved for the dual-fence transfer procedure.
+PostgreSQL transaction. New actors are registered and same-Region actor updates refresh the projection.
+Removing an actor (including removing the resource) is rejected unless an exact
+prepared transfer journal row authorizes that actor and source Region. A duplicate
+player/actor identity is rejected. An existing directory identity cannot change
+Region through an ordinary Region commit; that transition is reserved for the
+dual-fence transfer procedure.
 
 The trigger is SECURITY DEFINER, has a fixed search_path, is owned by the
 authoritative table owner, and is not executable directly by runtime/fencer

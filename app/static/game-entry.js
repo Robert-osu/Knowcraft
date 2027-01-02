@@ -7,7 +7,7 @@
     "/static/tile-world/runtime/client/activity-manager.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/render-scheduler.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/client-world-runtime.js?v=world-runtime-foundation-1",
-    "/static/tile-world/runtime/client/network-client.js?v=world-gateway-actor-bootstrap-1",
+    "/static/tile-world/runtime/client/network-client.js?v=published-world-snapshot-1",
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=runtime-measured-subscribers-1",
@@ -43,7 +43,7 @@
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-terminal-route-3",
-    "/static/tile-world/core/world-bootstrap.js?v=world-bootstrap-building-center-point-1",
+    "/static/tile-world/core/world-bootstrap.js?v=published-world-snapshot-1",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-headquarters-spawn-3",
@@ -92,12 +92,12 @@
     "/static/tile-world/core/agent-runtime.js?v=agent-runtime-actor-events-1",
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-base-authorization-1",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
-    "/static/tile-world/core/ground-terrain-manager.js?v=ground-idle-prefetch-1",
+    "/static/tile-world/core/ground-terrain-manager.js?v=authoritative-world-bounds-1",
     "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=server-player-actor-spawn-1",
+    "/static/new-world.js?v=authoritative-world-snapshot-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];
@@ -383,8 +383,12 @@
   let gatewayReconnectTimer = null;
   let gatewayReconnectDelayMs = 1000;
   function connectGatewayForAuthenticatedPlayer() {
-    if (gatewayClient || document.documentElement.dataset.gameReady !== "true" ||
-        !window.KnowcraftIdentity?.isAuthenticated?.()) return;
+    if (gatewayClient) {
+      return gatewayClient.connect().then(() => gatewayClient.waitForWorldSnapshot());
+    }
+    if (!window.KnowcraftIdentity?.isAuthenticated?.()) {
+      return Promise.reject(new Error("Для загрузки авторитетного мира требуется вход в аккаунт."));
+    }
     const api = window.KnowcraftGameRuntime?.WorldNetworkClient;
     if (!api?.create) {
       console.warn("[Knowcraft Gateway] Network client module is unavailable.");
@@ -418,12 +422,15 @@
       }
     });
     window.KnowcraftGatewayClient = gatewayClient;
-    void gatewayClient.connect().catch(error => {
-      console.warn("[Knowcraft Gateway] Player actor bootstrap is unavailable:", error.message);
+    return gatewayClient.connect().then(() => gatewayClient.waitForWorldSnapshot()).catch(error => {
+      console.warn("[Knowcraft Gateway] Authoritative World bootstrap is unavailable:", error.message);
       document.documentElement.dataset.gatewayConnected = "false";
+      throw error;
     });
   }
-  window.addEventListener("knowcraft:identity-ready", connectGatewayForAuthenticatedPlayer);
+  window.addEventListener("knowcraft:identity-ready", () => {
+    void connectGatewayForAuthenticatedPlayer()?.catch(() => {});
+  });
   window.addEventListener("knowcraft:identity-logout", () => {
     if (gatewayReconnectTimer) window.clearTimeout(gatewayReconnectTimer);
     gatewayReconnectTimer = null;
@@ -458,6 +465,24 @@
       await Promise.all([window.KnowcraftTileWorld?.RobotAttributes?.ready, worldSkills.ready]);
       loadingTiming.end(attributesPhase);
 
+      const identityPhase = loadingTiming.begin("Аутентификация и получение World Snapshot");
+      if (!window.KnowcraftIdentity?.isAuthenticated?.()) {
+        await new Promise((resolve, reject) => {
+          const timeout = window.setTimeout(() => {
+            window.removeEventListener("knowcraft:identity-ready", onReady);
+            reject(new Error("Войдите в аккаунт, чтобы загрузить опубликованный мир."));
+          }, 120000);
+          function onReady() {
+            window.clearTimeout(timeout);
+            window.removeEventListener("knowcraft:identity-ready", onReady);
+            resolve();
+          }
+          window.addEventListener("knowcraft:identity-ready", onReady, { once: true });
+        });
+      }
+      await connectGatewayForAuthenticatedPlayer();
+      loadingTiming.end(identityPhase);
+
       const trailingPhase = loadingTiming.begin("Игровой bootstrap и регистрация мира");
       for (const src of trailingScripts) {
         await loadScript(src);
@@ -476,7 +501,6 @@
       document.documentElement.dataset.gameReady = "true";
       document.documentElement.dataset.assistantReady = "false";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
-      connectGatewayForAuthenticatedPlayer();
       window.KnowcraftWorldProfiler?.reset?.();
 
       setLoadingState(100, "Мир готов");

@@ -108,7 +108,7 @@ This is static source analysis only. No application tests, CI, browser checks, o
 
 ## Client Runtime lifecycle integration (2027-01-02)
 
-The client Runtime is now instantiated by `new-world.js` for the authenticated world session:
+The client Runtime is now instantiated by `new-world.js` for the authenticated client session (the Runtime's `sessionId` is deliberately not the authoritative `world_id`):
 
 - `game-entry.js` eagerly loads the shared Runtime contracts, `WorldActivityManager`, and `ClientWorldRuntime` before the Gateway network client.
 - `ClientWorldRuntime` owns the ordered initialization lifecycle for the published-World bootstrap. The bootstrap still performs the existing snapshot validation and legacy presentation construction; its authority and data contracts are unchanged.

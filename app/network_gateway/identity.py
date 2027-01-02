@@ -6,6 +6,7 @@ inside a client command. The configured JWKS file must contain public keys only.
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import os
 import time
@@ -43,8 +44,10 @@ def _b64url_decode(value: str) -> bytes:
     if not isinstance(value, str) or not value:
         raise GatewayAuthenticationError("invalid token encoding")
     try:
-        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
-    except (ValueError, TypeError) as exc:
+        return base64.b64decode(
+            value + "=" * (-len(value) % 4), altchars=b"-_", validate=True
+        )
+    except (binascii.Error, ValueError, TypeError) as exc:
         raise GatewayAuthenticationError("invalid token encoding") from exc
 
 
@@ -82,6 +85,8 @@ def _load_rsa_key(kid: str, jwks_path: str | None = None) -> rsa.RSAPublicKey:
     try:
         modulus = int.from_bytes(_b64url_decode(jwk["n"]), "big")
         exponent = int.from_bytes(_b64url_decode(jwk["e"]), "big")
+        if modulus.bit_length() < 2048 or exponent < 3 or exponent % 2 == 0:
+            raise ValueError("RSA key parameters are too weak")
         return rsa.RSAPublicNumbers(exponent, modulus).public_key()
     except (KeyError, ValueError, TypeError) as exc:
         raise GatewayAuthenticationError("invalid RSA public key") from exc
@@ -107,7 +112,10 @@ def verify_gateway_token(
     if header.get("alg") != "RS256" or not isinstance(header.get("kid"), str):
         raise GatewayAuthenticationError("unsupported token signing algorithm")
 
-    signing_input = (parts[0] + "." + parts[1]).encode("ascii", errors="strict")
+    try:
+        signing_input = (parts[0] + "." + parts[1]).encode("ascii", errors="strict")
+    except UnicodeEncodeError as exc:
+        raise GatewayAuthenticationError("invalid token signing input") from exc
     signature = _b64url_decode(parts[2])
     public_key = _load_rsa_key(header["kid"], jwks_path)
     try:

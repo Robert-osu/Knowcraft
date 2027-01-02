@@ -94,7 +94,9 @@ requires server-assigned `source_id`. The current movement ingress resolves the 
 - [x] Replicate committed player movement events into client actor projections.
 - [x] Add source schema/models for the world actor directory and transfer journal in migration `0018_actor_region_transfer` (not applied; runtime roles are SELECT-only).
 - [x] Add migration `0019_actor_directory_sync`: authoritative Region-state writes synchronize the directory transactionally; ordinary commits cannot change an actor's Region. (Not applied.)
-- [ ] Implement the atomic dual-fence Region actor-transfer transaction and cross-server owner routing (contract: `region-actor-transfer-protocol.md`). The directory is now maintained by an authoritative-state trigger, but the transfer handoff is still absent.
+- [x] Add migration `0020_atomic_actor_region_transfer` and the trusted committer adapter for one PostgreSQL transaction across both Region states, fences, receipt, directory, journal, Domain Events, and Outbox. (Not applied; not wired to movement.)
+- [ ] Wire source/destination Scheduler preparation, actor freeze, and post-commit publication for the implemented SQL transfer transaction.
+- [ ] Add cross-server routing to current Region owners and authenticated internal RPC (contract: `region-actor-transfer-protocol.md`).
 - [ ] Add broader entity replication and durable command-status delivery.
 - [ ] Verify the full flow in a controlled environment before enabling public multiplayer.
 

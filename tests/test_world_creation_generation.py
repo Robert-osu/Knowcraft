@@ -127,3 +127,33 @@ def test_starting_base_object_layer_is_empty_outside_anchor_region():
         for region_id, layer in layers.items()
         if region_id != "region-0-0"
     )
+
+
+def test_starting_base_clearance_removes_rocks_and_crystal_anchors_across_region_edges():
+    from app.world_creation.starting_base_layout import starting_base_clearance_bounds
+    import json
+
+    definition, layout, profile = initial_game_world("world-generation-clearance-test", 42)
+    prepared = prepare_terrain_world(definition, layout, default_profile=profile)
+    min_x, min_y, max_x, max_y = starting_base_clearance_bounds()
+    cleared_tiles = []
+    for artifact in prepared.artifacts:
+        payload = json.loads(artifact.payload_json)
+        for tile in payload["tiles"]:
+            x, y = tile["world_x"], tile["world_y"]
+            if min_x <= x <= max_x and min_y <= y <= max_y:
+                cleared_tiles.append((x, y))
+                assert tile["tile_id"] == "earth"
+                assert tile["crystal_anchor"] is False
+
+    assert len(cleared_tiles) == (max_x - min_x + 1) * (max_y - min_y + 1)
+    assert {x // 16 for x, _ in cleared_tiles} == {0, 1}
+    assert {y // 16 for _, y in cleared_tiles} == {0, 1}
+
+    resource_layers = [layer for layer in prepared.layer_artifacts if layer.layer_kind == "resource"]
+    for layer in resource_layers:
+        elements = json.loads(layer.payload_json)["elements"]
+        assert all(
+            not (min_x <= item["world_x"] <= max_x and min_y <= item["world_y"] <= max_y)
+            for item in elements
+        )

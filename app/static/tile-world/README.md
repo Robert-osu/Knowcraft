@@ -139,3 +139,10 @@ The authenticated startup graph now loads `WorldActivityManager` and `ClientWorl
 The existing demand-driven `WorldLoop` is injected as the Runtime's execution driver. Runtime activity transitions start or stop that driver; viewport inactivity suspends it, and activation resumes it. This deliberately reuses the existing loop instead of introducing a second requestAnimationFrame scheduler alongside it.
 
 The Runtime initializes registered lifecycle stages in order, rolls back completed stages in reverse order if initialization fails, and destroys completed stages in reverse order when explicitly destroyed. The current integration registers the World bootstrap only; full ownership of presentation subsystems, Gateway connection disposal, and page/session teardown remains future work. The legacy `KnowcraftTileWorld` modules remain implementation dependencies, not a parallel world authority.
+
+
+## Runtime-owned client resource disposal (2027-01-02)
+
+`ClientWorldRuntime.registerDisposer(id, dispose)` owns teardown callbacks for resources created during the legacy presentation composition. Disposers may be registered after Runtime initialization, execute once in reverse registration order, and may be asynchronous. Runtime destruction suspends the frame driver first, then disposes registered resources, destroys registered lifecycle stages, and finally destroys the driver and activity manager. Initialization rollback also executes registered disposers.
+
+The active composition registers teardown for the base bot system and its dynamically created BotManagers, World Agent bridge, World Input global listeners, player-action coordinator subscription, modal-state subscription, viewport lifecycle observers/listeners and child dialogs/widgets, the zoom viewport render surface, current-world-change listener, performance sampling, and active scan/mining work. Remaining anonymous DOM/window listeners in `new-world.js`, shared rendering caches, and the primary viewport surface still need explicit ownership.

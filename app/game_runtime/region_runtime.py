@@ -458,6 +458,22 @@ class ServerMultiRegionRuntime:
             limit=limit,
         )
 
+    def get_world_events_after(
+        self,
+        cursors: Mapping[str, tuple[int, int]],
+        *,
+        limit: int = 512,
+    ) -> tuple[dict[str, Any], ...]:
+        """Read one bounded batch across the world's Region cursors."""
+        if self._postgres_committer is None:
+            raise RuntimeError("event replication requires PostgreSQL-authoritative Region hosting")
+        for region_id in cursors:
+            if self._control_plane.placement(region_id) is None:
+                raise KeyError(f"unknown Region: {region_id}")
+        return self._postgres_committer.list_world_events_after(
+            self.world_id, cursors, limit=limit,
+        )
+
     def get_command_status(
         self, region_id: str, *, source_id: str, command_id: str,
     ) -> CommandStatusSnapshot | None:

@@ -73,7 +73,8 @@ class PasswordResetInput(TokenInput):
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
-        hash_password(value)
+        if len(value) < 12 or len(value) > 128:
+            raise ValueError("Пароль должен содержать от 12 до 128 символов")
         return value
 
 
@@ -226,7 +227,7 @@ def register(payload: RegistrationInput, request: Request, response: Response,
         email_sent = False
         if email and _smtp_ready():
             token = _store_email_token(db, user_id, email, "verify_email")
-            # SMTP is sent after this transaction commits by the follow-up request if delivery is not configured.
+            # Optional mail delivery is attempted without making email a registration prerequisite.
             db.info.setdefault("identity_mail", []).append((email, "Подтверждение email в Knowcraft",
                 "Подтверди адрес, открыв ссылку: {{PUBLIC_URL}}/game#identity_action=verify-email&token=" + token))
     except IntegrityError as exc:

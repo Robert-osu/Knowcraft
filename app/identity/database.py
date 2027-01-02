@@ -53,6 +53,7 @@ def get_identity_engine() -> Engine:
                     COALESCE((SELECT rolbypassrls FROM pg_roles WHERE rolname = session_user), true),
                     pg_has_role(session_user, %s, 'MEMBER'),
                     has_schema_privilege(session_user, 'identity', 'USAGE'),
+                    has_schema_privilege(session_user, 'public', 'CREATE'),
                     bool_and(to_regclass(table_name) IS NOT NULL),
                     bool_and(has_table_privilege(session_user, table_name, 'SELECT')),
                     bool_and(has_table_privilege(session_user, table_name, 'INSERT')),
@@ -95,7 +96,7 @@ def get_identity_engine() -> Engine:
             cursor.close()
         if not row or not row[0] or row[1] or row[2] or row[3] or not row[4] or not row[5] \
                 or not row[6] or not row[7] or not row[8] or not row[9] or not row[10] \
-                or row[11] or row[12] or row[13]:
+                or row[11] or row[12] or row[13] or row[14]:
             raise RuntimeError(
                 f"{IDENTITY_DATABASE_URL_ENV} must use a non-superuser login belonging only "
                 f"to {IDENTITY_ROLE!r}, with identity schema DML and no gameplay-table access "

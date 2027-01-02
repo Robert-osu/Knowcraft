@@ -623,6 +623,16 @@ class ServerMultiRegionRuntime:
                         stored = self._receipt_repository.get(
                             command.world_id, receipt.source_id, command.command_id,
                         )
+                if stored is not None and stored.status is CommandStatus.COMPLETED:
+                    # A queued retry may have been restored and consumed by the
+                    # Scheduler while both Regions were draining. It is already
+                    # terminal; do not reinterpret its result as a Region transfer.
+                    for entry in ordered_entries:
+                        entry.scheduler.request_mode("ACTIVE")
+                    self._wait_for_region_modes(
+                        ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                    )
+                    return True
                 if stored is None or stored.status is not CommandStatus.QUEUED:
                     raise RuntimeError("transfer command receipt is not durably queued")
 

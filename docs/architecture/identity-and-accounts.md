@@ -1,6 +1,6 @@
 # Identity and Accounts
 
-Status: **MVP source implementation; deployment and independent verification pending**.
+Status: **MVP deployed to isolated Gate-A test environment; two-client acceptance pending**.
 
 ## Product decision
 
@@ -44,8 +44,8 @@ Status: **MVP source implementation; deployment and independent verification pen
 
 ## Explicit boundaries and remaining work
 
-- Migration 0017 is applied in the Railway `Knowcraft-Gate-A-Test / test` database as part of the verified migration chain through 0022. The dedicated `knowcraft_identity_app` component role exists as NOLOGIN; the separate `knowcraft_identity_login` login and application connection URL still need provisioning before the Identity API can run there.
+- Migration 0017 is applied in the Railway `Knowcraft-Gate-A-Test / test` database as part of the verified migration chain through 0022. The dedicated `knowcraft_identity_app` component role and `knowcraft_identity_gateway_login` LOGIN role are provisioned with only that component membership. `KNOWCRAFT_IDENTITY_DATABASE_URL` is configured on `Knowcraft-Multiplayer`.
 - Configure SMTP and the public application URL to enable optional email verification/recovery. Registration/login remain usable without SMTP; an email supplied without mail configuration remains unverified until delivery is configured and verification is requested again.
 - No email delivery provider is provisioned by source changes alone.
-- The stable Player ID is created at registration. Player actor bootstrap, authenticated Gateway ingress, same-Region movement, and actor snapshot/event replication are implemented in source. They still require a published World, restricted application credentials, a deployed gameplay Runtime/Gateway, and live two-client verification before the vertical slice is considered running.
-- The Gateway session-cookie integration is source-only until deployed. No tests or CI were run for this source change. The test database migration and Control Plane smoke checks are tracked separately in the deployment record.
+- The stable Player ID is created at registration. Player actor bootstrap, authenticated Gateway ingress, same-Region movement, and actor snapshot/event replication are deployed in the test environment. The published World and Runtime are live; two distinct browser accounts and live two-client verification remain before the vertical slice is accepted.
+- The Gateway session-cookie integration is deployed to `Knowcraft-Multiplayer`. The Identity DB boundary check passed using the dedicated login and rejected an invalid session cookie. No application tests or CI were run; two-browser acceptance is pending.

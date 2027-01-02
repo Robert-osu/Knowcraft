@@ -13,7 +13,7 @@ Status: **MVP source implementation; deployment and independent verification pen
 
 - `app/identity/router.py`: registration, login, session inspection/revocation, optional email verification, and password recovery HTTP API.
 - `app/identity/security.py`: Unicode nickname/email normalization, Argon2id password hashing, and opaque random token digests.
-- `app/identity/database.py`: dedicated PostgreSQL connection and startup privilege guard.
+- `app/identity/database.py`: dedicated PostgreSQL connection and startup privilege guard.\n- `app/static/identity-gate.js` and `identity-gate.css`: in-game login/registration gate, optional email field, account panel, and email-token handling.
 - `identity.users`: account credentials and optional email.
 - `identity.players`: one-to-one stable player identity. This row is not yet a live Region Runtime entity; authoritative world join/spawn remains a separate integration step.
 - `identity.sessions`: hashed opaque session token, CSRF token digest, expiry, and revocation.
@@ -39,7 +39,7 @@ Status: **MVP source implementation; deployment and independent verification pen
 - `POST /api/identity/email`: add/change optional email; confirmation is required before recovery is enabled.
 - `POST /api/identity/email/verify`: consumes verification token.
 - `POST /api/identity/password/forgot`: sends a reset link only to a verified email.
-- `POST /api/identity/password/reset`: consumes reset token, changes password, and revokes sessions.
+- `POST /api/identity/password/reset`: consumes reset token, changes password, and revokes sessions.\n\nThe in-game gate calls these endpoints and handles verification/reset tokens in the URL fragment. It does not persist credentials in browser storage.
 
 ## Explicit boundaries and remaining work
 
@@ -47,5 +47,5 @@ Status: **MVP source implementation; deployment and independent verification pen
 - Provision the dedicated PostgreSQL role/login and configure the identity connection URL before enabling the API.
 - Configure SMTP and the public application URL to enable optional email verification/recovery. Registration/login remain usable without SMTP; an email supplied without mail configuration remains unverified until delivery is configured and verification is requested again.
 - No email delivery provider is provisioned by source changes alone.
-- The stable Player ID is created at registration, but player entity materialization, authenticated Network Gateway command ingress, and world join/spawn remain separate runtime work.
+- The stable Player ID is created at registration, but player entity materialization, authenticated Network Gateway command ingress, and world join/spawn remain separate runtime work. The current client gameplay actions are not yet bound to this identity; the gate is an account UI, not proof that the multiplayer command boundary is complete.
 - Tests, migrations, runtime, and deployment have not been run as part of this source change.

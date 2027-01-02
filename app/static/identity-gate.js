@@ -139,7 +139,7 @@
     if (email) payload.email = email;
     try {
       await authenticate("/register", payload);
-      showMessage("Аккаунт создан. Добро пожаловать!");
+      panel.hidden = false;\n      showPanelMessage("Аккаунт создан. Добро пожаловать!");
     } catch (error) { showMessage(error.message, true); }
   });
   $("identity-forgot-form").addEventListener("submit", async event => {

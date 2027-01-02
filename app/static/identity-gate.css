@@ -9,7 +9,7 @@
   position: fixed; z-index: 100002; top: 14px; right: 16px;
   border: 1px solid var(--identity-line); border-radius: 9px;
   padding: 9px 14px; color: #e8fbff; background: rgba(0, 8, 20, .88);
-  font: 600 12px/1.2 inherit; cursor: pointer; backdrop-filter: blur(12px);
+  font-family: inherit; font-size: 12px; font-weight: 600; line-height: 1.2; cursor: pointer; backdrop-filter: blur(12px);
 }
 .identity-account-button.authenticated { border-color: rgba(89,229,255,.65); color: var(--identity-cyan); }
 .identity-gate {

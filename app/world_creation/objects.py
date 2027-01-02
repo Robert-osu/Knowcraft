@@ -113,10 +113,16 @@ class StartingBaseObjectModule:
                         "group_anchor": "headquarters",
                         "group_offset": {"x": 0, "y": 0},
                         "visual_width_tiles": 8,
-                        "center_point": {"x": hx + 3, "y": hy + 2},
+                        "center_point": {"x": 3, "y": 2},
+                        "center_point_world": {"x": hx + 3, "y": hy + 2},
+                        "shadow": {
+                            "opacity": 0.24, "length": 0.28, "flatten": 0.72,
+                            "blur": 1.5, "crop_bottom": 0.37,
+                        },
                         "collision_grid": _grid(_HEADQUARTERS_COLLISION),
                         "occlusion_grid": _grid(_HEADQUARTERS_OCCLUSION),
-                        "spawn_points": [
+                        "spawn_points": [{"x": 2, "y": 3}, {"x": 3, "y": 3}],
+                        "spawn_points_world": [
                             {"x": hx + 2, "y": hy + 3},
                             {"x": hx + 3, "y": hy + 3},
                         ],
@@ -143,9 +149,16 @@ class StartingBaseObjectModule:
                         "visual_offset_x": 19 / 60,
                         "visual_offset_y": -0.5,
                         "animation": {"frames": 3, "frame_duration_ms": 1050},
+                        "shadow": {
+                            "opacity": 0.34, "length": 0.42, "flatten": 0.58,
+                            "blur": 2.0, "crop_bottom": 0.5,
+                        },
                         "collision_grid": _grid(_TERMINAL_COLLISION),
                         "occlusion_grid": _grid(_TERMINAL_OCCLUSION),
                         "interaction_points": [
+                            {"x": 2, "y": 2, "prompt": "Нажмите [Y], чтобы войти"}
+                        ],
+                        "interaction_points_world": [
                             {
                                 "x": tx + 2,
                                 "y": ty + 2,

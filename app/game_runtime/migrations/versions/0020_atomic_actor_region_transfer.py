@@ -113,10 +113,10 @@ def upgrade() -> None:
                             THEN NULL ELSE decode(p_capability->>'attestation_signature', 'base64') END;
 
         IF v_owner_id IS NULL OR btrim(v_owner_id) = ''
-           OR v_owner_epoch < 1
+           OR v_owner_epoch IS NULL OR v_owner_epoch < 1
            OR v_owner_proof IS NULL OR octet_length(v_owner_proof) < 32
            OR v_coordinator_id IS NULL OR btrim(v_coordinator_id) = ''
-           OR v_coordinator_epoch < 1
+           OR v_coordinator_epoch IS NULL OR v_coordinator_epoch < 1
            OR v_coordinator_proof IS NULL OR octet_length(v_coordinator_proof) < 32
            OR ((v_grant_id IS NULL) <> (v_revision IS NULL))
            OR ((v_grant_id IS NULL) <> (v_lease_expires_at IS NULL)) THEN
@@ -200,6 +200,7 @@ def upgrade() -> None:
         v_directory gameplay_player_actor_directory%ROWTYPE;
         v_layout jsonb;
         v_validation_report jsonb;
+        v_validation_digest text;
         v_source_layout_region jsonb;
         v_destination_layout_region jsonb;
         v_region_width integer;
@@ -476,8 +477,8 @@ def upgrade() -> None:
         v_target_x := v_source_x + CASE p_direction WHEN 'east' THEN 1 WHEN 'west' THEN -1 ELSE 0 END;
         v_target_y := v_source_y + CASE p_direction WHEN 'south' THEN 1 WHEN 'north' THEN -1 ELSE 0 END;
 
-        SELECT v.layout, v.validation_report
-          INTO v_layout, v_validation_report
+        SELECT v.layout, v.validation_report, v.validation_digest
+          INTO v_layout, v_validation_report, v_validation_digest
           FROM public.world_creation_versions v
           JOIN public.world_creation_publications p
             ON p.world_id = v.world_id
@@ -490,7 +491,8 @@ def upgrade() -> None:
            OR jsonb_typeof(v_layout->'regions') IS DISTINCT FROM 'array'
            OR jsonb_typeof(v_layout->'region_width_tiles') IS DISTINCT FROM 'number'
            OR jsonb_typeof(v_layout->'region_height_tiles') IS DISTINCT FROM 'number'
-           OR v_validation_report->>'status' IS DISTINCT FROM 'valid' THEN
+           OR v_validation_report->>'status' IS DISTINCT FROM 'valid'
+           OR v_validation_report->>'report_digest' IS DISTINCT FROM v_validation_digest THEN
             RAISE EXCEPTION 'transfer World definition is not a valid published layout'
                 USING ERRCODE = '55000';
         END IF;
@@ -575,14 +577,23 @@ def upgrade() -> None:
 
         v_blocked := false;
         FOR v_layer IN
-            SELECT layer_kind, payload
+            SELECT layer_id, layer_version, layer_kind, schema_version,
+                   region_x, region_y, content_digest, payload
               FROM public.world_creation_region_layers
              WHERE world_id = p_world_id
                AND definition_version = p_definition_version
                AND region_id = p_destination_region_id
         LOOP
-            IF jsonb_typeof(v_layer.payload->'elements') IS DISTINCT FROM 'array' THEN
-                RAISE EXCEPTION 'published destination layer is malformed'
+            IF v_layer.layer_kind NOT IN ('resource', 'object')
+               OR v_layer.schema_version IS DISTINCT FROM 'region-element-layer-v1'
+               OR v_layer.region_x IS DISTINCT FROM (v_destination_layout_region->>'x')::integer
+               OR v_layer.region_y IS DISTINCT FROM (v_destination_layout_region->>'y')::integer
+               OR v_layer.payload->>'layer_id' IS DISTINCT FROM v_layer.layer_id
+               OR v_layer.payload->>'layer_version' IS DISTINCT FROM v_layer.layer_version
+               OR v_layer.payload->>'layer_kind' IS DISTINCT FROM v_layer.layer_kind
+               OR v_layer.payload->>'layer_schema_version' IS DISTINCT FROM v_layer.schema_version
+               OR jsonb_typeof(v_layer.payload->'elements') IS DISTINCT FROM 'array' THEN
+                RAISE EXCEPTION 'published destination layer metadata/payload is malformed'
                     USING ERRCODE = '55000';
             END IF;
             FOR v_element IN

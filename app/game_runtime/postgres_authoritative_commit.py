@@ -406,12 +406,16 @@ class PostgresAuthoritativeCommitter:
                     DomainEventRecordModel.world_id == world_id,
                     DomainEventRecordModel.ownership_unit_id == ownership_unit_id,
                     DomainEventRecordModel.aggregate_id == ownership_unit_id,
-                    or_(
-                        DomainEventRecordModel.aggregate_version > after_state_version,
-                        and_(
-                            DomainEventRecordModel.aggregate_version == after_state_version,
-                            DomainEventRecordModel.event_index > after_event_index,
-                        ),
+                    (
+                        DomainEventRecordModel.aggregate_version > after_state_version
+                        if after_event_index == -1
+                        else or_(
+                            DomainEventRecordModel.aggregate_version > after_state_version,
+                            and_(
+                                DomainEventRecordModel.aggregate_version == after_state_version,
+                                DomainEventRecordModel.event_index > after_event_index,
+                            ),
+                        )
                     ),
                 ).order_by(
                     DomainEventRecordModel.aggregate_version,
@@ -455,12 +459,16 @@ class PostgresAuthoritativeCommitter:
             conditions.append(and_(
                 DomainEventRecordModel.ownership_unit_id == region_id,
                 DomainEventRecordModel.aggregate_id == region_id,
-                or_(
-                    DomainEventRecordModel.aggregate_version > cursor[0],
-                    and_(
-                        DomainEventRecordModel.aggregate_version == cursor[0],
-                        DomainEventRecordModel.event_index > cursor[1],
-                    ),
+                (
+                    DomainEventRecordModel.aggregate_version > cursor[0]
+                    if cursor[1] == -1
+                    else or_(
+                        DomainEventRecordModel.aggregate_version > cursor[0],
+                        and_(
+                            DomainEventRecordModel.aggregate_version == cursor[0],
+                            DomainEventRecordModel.event_index > cursor[1],
+                        ),
+                    )
                 ),
             ))
         if not conditions:

@@ -125,9 +125,10 @@ def _report_payload(report: Any) -> dict[str, Any]:
 class PostgresWorldRepository:
     """Trusted publisher plus read-only bootstrap access over the World Creation schema.
 
-    Supply an Engine configured with the dedicated world-publisher identity for
-    publish(). Runtime should receive a separate read-only Engine and call only
-    load_published(). The class never accepts a gameplay runtime/fencer session.
+    Supply an Engine whose principal has SELECT/INSERT on World Creation relations
+    for publish(). Runtime may call load_published() through its restricted gameplay
+    Engine, which has SELECT-only grants on these relations. This adapter never
+    performs gameplay-state writes or accepts a fencer session.
     """
 
     def __init__(self, engine: Engine) -> None:

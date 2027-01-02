@@ -51,6 +51,30 @@ from .postgres_gameplay_persistence import PostgresCommandReceiptRepository
 from .system_registry import SystemRegistry
 from .resources import ResourceRegistry, CommandResourceTransaction
 
+def _safe_scheduler_failure_code(exc: BaseException) -> str:
+    """Map known Scheduler failures to stable codes; never emit exception text."""
+    if type(exc) is RuntimeError:
+        message = str(exc)
+        known = {
+            "scheduler is already running": "scheduler_already_running",
+            "scheduler execution is owned by another thread": "scheduler_owner_thread_mismatch",
+            "simulation tick is already running": "scheduler_tick_reentry",
+            "operation is only allowed inside the scheduler execution context": "scheduler_context_violation",
+            "PostgreSQL authority is already configured": "postgres_authority_already_configured",
+            "PostgreSQL-authoritative execution requires effect_policy=": "postgres_effect_policy_rejected",
+            "autonomous execution replay requires Region snapshot reload": "autonomous_execution_replay_requires_snapshot",
+            "systems must be shut down by the scheduler owner thread": "system_shutdown_thread_mismatch",
+        }
+        if message in known:
+            return known[message]
+        if message.startswith("PostgreSQL-authoritative execution requires effect_policy="):
+            return known["PostgreSQL-authoritative execution requires effect_policy="]
+        if message.startswith("durable receipt is terminal or unrecoverable:"):
+            return "durable_receipt_unrecoverable"
+    return f"{type(exc).__name__.lower()}_unclassified"
+
+
+
 
 EFFECT_POLICY_LOCAL_ONLY = "local_only"
 EFFECT_POLICY_OUTBOX_ONLY = "outbox_only"
@@ -1417,19 +1441,43 @@ class ServerSimulationScheduler:
 
     def run(self, stop: Event) -> None:
         """Blocking host loop. Never started by client activity or construction."""
-        self._claim_execution_thread()
-        if self._running:
-            raise RuntimeError("scheduler is already running")
-        self._running = True
+        phase = "claim_execution_thread"
         try:
+            self._claim_execution_thread()
+            phase = "running_guard"
+            if self._running:
+                raise RuntimeError("scheduler is already running")
+            self._running = True
+            phase = "tick"
             while not stop.is_set():
                 started = time.monotonic()
                 self.step(started)
                 hz = self.active_hz if self.mode == "ACTIVE" else self.background_hz
+                phase = "wait"
                 stop.wait(max(0.0, 1.0 / hz - (time.monotonic() - started)))
+                phase = "tick"
+        except Exception as exc:
+            logger.error(
+                "Scheduler loop failed: phase=%s exception=%s failure_code=%s "
+                "owner_thread_matches=%s running=%s stepping=%s mode=%s",
+                phase, type(exc).__name__, _safe_scheduler_failure_code(exc),
+                self._owner_thread_id == get_ident(), self._running,
+                self._stepping, self.mode,
+            )
+            raise
         finally:
             try:
+                phase = "system_shutdown"
                 self._system_registry.shutdown()
+            except Exception as exc:
+                logger.error(
+                    "Scheduler lifecycle failed: phase=%s exception=%s failure_code=%s "
+                    "owner_thread_matches=%s running=%s stepping=%s mode=%s",
+                    phase, type(exc).__name__, _safe_scheduler_failure_code(exc),
+                    self._owner_thread_id == get_ident(), self._running,
+                    self._stepping, self.mode,
+                )
+                raise
             finally:
                 self._running = False
 

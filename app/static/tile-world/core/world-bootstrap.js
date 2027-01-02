@@ -43,17 +43,32 @@
       const serverSnapshot = await getWorldSnapshot();
       const snapshotWorld = serverSnapshot?.world;
       const snapshotRegions = serverSnapshot?.regions;
+      const regionCatalog = serverSnapshot?.regionCatalog;
       if (!snapshotWorld || !Array.isArray(snapshotRegions) ||
-          snapshotRegions.length !== snapshotWorld.region_count ||
+          snapshotRegions.length < 1 || snapshotRegions.length > snapshotWorld.region_count ||
+          !Array.isArray(regionCatalog) || regionCatalog.length !== snapshotWorld.region_count ||
           !Number.isInteger(snapshotWorld.region_width_tiles) ||
           !Number.isInteger(snapshotWorld.region_height_tiles) ||
           snapshotWorld.region_width_tiles < 1 || snapshotWorld.region_height_tiles < 1 ||
           typeof snapshotWorld.manifest_digest !== "string") {
-        throw new Error("Авторитетный снимок опубликованного мира не получен или повреждён.");
+        throw new Error("Авторитетный снимок активной области опубликованного мира не получен или повреждён.");
       }
-      if (snapshotRegions.some(region => !Number.isInteger(region.region_x) ||
-          !Number.isInteger(region.region_y) || typeof region.region_id !== "string")) {
-        throw new Error("Снимок содержит некорректную идентичность Region.");
+      const regionCatalogById = new Map();
+      for (const item of regionCatalog) {
+        if (!item || typeof item.region_id !== "string" ||
+            !Number.isInteger(item.region_x) || !Number.isInteger(item.region_y) ||
+            regionCatalogById.has(item.region_id)) {
+          throw new Error("Каталог мира содержит некорректную идентичность Region.");
+        }
+        regionCatalogById.set(item.region_id, item);
+      }
+      if (snapshotRegions.some(region => {
+        const catalogEntry = regionCatalogById.get(region?.region_id);
+        return !catalogEntry ||
+          region.region_x !== catalogEntry.region_x ||
+          region.region_y !== catalogEntry.region_y;
+      })) {
+        throw new Error("Снимок содержит Region, отсутствующий в каталоге мира.");
       }
       loadingTiming?.end(snapshotPhase);
       const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
@@ -224,23 +239,30 @@
       setGroundVariationProvider(nextGroundVariationProvider);
       const map = api.TileMap.create({ tileWidth: tileSize, tileHeight: tileSize });
       const occupiedRegionCoordinates = new Set();
-      const minRegionX = Math.min(...snapshotRegions.map(region => region.region_x));
-      const minRegionY = Math.min(...snapshotRegions.map(region => region.region_y));
-      const maxRegionX = Math.max(...snapshotRegions.map(region => region.region_x));
-      const maxRegionY = Math.max(...snapshotRegions.map(region => region.region_y));
+      const loadedRegionIds = new Set();
+      const minRegionX = Math.min(...regionCatalog.map(region => region.region_x));
+      const minRegionY = Math.min(...regionCatalog.map(region => region.region_y));
+      const maxRegionX = Math.max(...regionCatalog.map(region => region.region_x));
+      const maxRegionY = Math.max(...regionCatalog.map(region => region.region_y));
       const authoritativeWorldBounds = Object.freeze({
         minX: minRegionX * snapshotWorld.region_width_tiles,
         minY: minRegionY * snapshotWorld.region_height_tiles,
         maxX: (maxRegionX + 1) * snapshotWorld.region_width_tiles - 1,
         maxY: (maxRegionY + 1) * snapshotWorld.region_height_tiles - 1
       });
-      for (const region of snapshotRegions) {
-        if (region.terrain.tiles.length !== snapshotWorld.region_width_tiles * snapshotWorld.region_height_tiles) {
-          throw new Error("Опубликованный Region содержит некорректную геометрию.");
+      const applyRegionSnapshot = region => {
+        const catalogEntry = regionCatalogById.get(region?.region_id);
+        if (!catalogEntry || region.region_x !== catalogEntry.region_x ||
+            region.region_y !== catalogEntry.region_y ||
+            !Array.isArray(region.terrain?.tiles) ||
+            region.terrain.tiles.length !== snapshotWorld.region_width_tiles * snapshotWorld.region_height_tiles ||
+            !Array.isArray(region.layers) || loadedRegionIds.has(region.region_id)) {
+          throw new Error("Потоковый снимок Region имеет неверную геометрию или идентичность.");
         }
         const regionKey = region.region_x + ":" + region.region_y;
-        if (occupiedRegionCoordinates.has(regionKey)) throw new Error("Снимок содержит повторяющиеся координаты Region.");
-        occupiedRegionCoordinates.add(regionKey);
+        if (occupiedRegionCoordinates.has(regionKey)) {
+          throw new Error("Снимок содержит повторяющиеся координаты Region.");
+        }
         const regionMinX = region.region_x * snapshotWorld.region_width_tiles;
         const regionMinY = region.region_y * snapshotWorld.region_height_tiles;
         const seenTiles = new Set();
@@ -267,7 +289,25 @@
             map.setTile(element.world_x, element.world_y, resourceId, "resources");
           }
         }
-      }
+        occupiedRegionCoordinates.add(regionKey);
+        loadedRegionIds.add(region.region_id);
+      };
+      const removeRegionSnapshot = regionId => {
+        const catalogEntry = regionCatalogById.get(regionId);
+        if (!catalogEntry || !loadedRegionIds.has(regionId)) return false;
+        const startX = catalogEntry.region_x * snapshotWorld.region_width_tiles;
+        const startY = catalogEntry.region_y * snapshotWorld.region_height_tiles;
+        for (let y = startY; y < startY + snapshotWorld.region_height_tiles; y += 1) {
+          for (let x = startX; x < startX + snapshotWorld.region_width_tiles; x += 1) {
+            map.removeTile(x, y, "ground");
+            map.removeTile(x, y, "resources");
+          }
+        }
+        occupiedRegionCoordinates.delete(catalogEntry.region_x + ":" + catalogEntry.region_y);
+        loadedRegionIds.delete(regionId);
+        return true;
+      };
+      for (const region of snapshotRegions) applyRegionSnapshot(region);
       const navigation = api.TileNavigation.createNavigation({
         map,
         entityRegistry,
@@ -322,6 +362,16 @@
       };
   
       setTileWorld(nextTileWorld);
+      window.addEventListener("knowcraft:world-region-loaded", event => {
+        const detail = event.detail || {};
+        if (detail.worldId !== snapshotWorld.world_id || !detail.region) return;
+        applyRegionSnapshot(detail.region);
+      });
+      window.addEventListener("knowcraft:world-region-unloaded", event => {
+        const detail = event.detail || {};
+        if (detail.worldId !== snapshotWorld.world_id) return;
+        removeRegionSnapshot(detail.regionId);
+      });
   
       const headquartersGroups = nextBuildingSystem.listGroups().filter(group =>
         group.members.some(member => member.buildingId === "headquarters")

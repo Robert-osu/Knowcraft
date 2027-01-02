@@ -7,14 +7,14 @@
     "/static/tile-world/runtime/shared/runtime-contracts.js?v=world-runtime-foundation-1",
     "/static/tile-world/runtime/client/activity-manager.js?v=client-runtime-lifecycle-1",
     "/static/tile-world/runtime/client/client-world-runtime.js?v=client-runtime-lifecycle-1",
-    "/static/tile-world/runtime/client/network-client.js?v=active-region-streaming-5",
+    "/static/tile-world/runtime/client/network-client.js?v=runtime-world-bootstrap-cancel-2",
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",
     "/static/tile-world/core/game-events.js?v=runtime-measured-subscribers-1",
     "/static/tile-world/core/world-skills.js?v=world-skills-catalog-1",
     "/static/tile-world/core/world-profiler.js?v=runtime-activity-tab-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
-    "/static/tile-world/core/texture-loader.js?v=runtime-world-bootstrap-disposal-1",
+    "/static/tile-world/core/texture-loader.js?v=runtime-world-bootstrap-cancel-2",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-profiler-1",
@@ -43,7 +43,7 @@
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-terminal-route-3",
-    "/static/tile-world/core/world-bootstrap.js?v=runtime-world-bootstrap-disposal-1",
+    "/static/tile-world/core/world-bootstrap.js?v=runtime-world-bootstrap-cancel-2",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-headquarters-spawn-3",
@@ -89,7 +89,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=runtime-world-bootstrap-disposal-1",
+    "/static/new-world.js?v=runtime-world-bootstrap-cancel-2",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

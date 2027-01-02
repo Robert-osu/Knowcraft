@@ -379,6 +379,34 @@
     if (loadingBar) loadingBar.style.width = value + "%";
   }
 
+  let gatewayClient = null;
+  function connectGatewayForAuthenticatedPlayer() {
+    if (gatewayClient || document.documentElement.dataset.gameReady !== "true" ||
+        !window.KnowcraftIdentity?.isAuthenticated?.()) return;
+    const api = window.KnowcraftGameRuntime?.WorldNetworkClient;
+    if (!api?.create) {
+      console.warn("[Knowcraft Gateway] Network client module is unavailable.");
+      return;
+    }
+    gatewayClient = api.create({
+      onStateChange: state => {
+        document.documentElement.dataset.gatewayConnected = state.connected ? "true" : "false";
+      }
+    });
+    window.KnowcraftGatewayClient = gatewayClient;
+    void gatewayClient.connect().catch(error => {
+      console.warn("[Knowcraft Gateway] Player actor bootstrap is unavailable:", error.message);
+      document.documentElement.dataset.gatewayConnected = "false";
+    });
+  }
+  window.addEventListener("knowcraft:identity-ready", connectGatewayForAuthenticatedPlayer);
+  window.addEventListener("knowcraft:identity-logout", () => {
+    gatewayClient?.destroy();
+    gatewayClient = null;
+    window.KnowcraftGatewayClient = null;
+    document.documentElement.dataset.gatewayConnected = "false";
+  });
+
   window.addEventListener("knowcraft:world-loading-progress", event => {
     const detail = event.detail || {};
     const worldProgress = Math.max(0, Math.min(100, Number(detail.progress) || 0));
@@ -422,6 +450,7 @@
       document.documentElement.dataset.gameReady = "true";
       document.documentElement.dataset.assistantReady = "false";
       window.dispatchEvent(new Event("knowcraft:game-ready"));
+      connectGatewayForAuthenticatedPlayer();
       window.KnowcraftWorldProfiler?.reset?.();
 
       setLoadingState(100, "Мир готов");

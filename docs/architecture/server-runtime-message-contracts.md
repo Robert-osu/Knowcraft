@@ -340,3 +340,6 @@ The browser rejects incomplete/duplicate Region transfers and does not start Wor
 After the immutable World snapshot, the Gateway sends `world.runtime.snapshot.begin`, one `world.region.runtime.snapshot` per Region, and `world.runtime.snapshot.end`. Each Region projection contains `region_id`, committed `state_version`, and the allowlisted `actors` array. Live committed events use `world.region.event` with `event_id`, `region_id`, `state_version`, `event_index`, `event_type`, and payload.
 
 The per-Region cursor is ordered by (`state_version`, `event_index`). Snapshot state and version come from one PostgreSQL row; Domain Events are inserted in the same transaction and stamped with that version. Replay starts strictly after the snapshot version. Outbox claim/ack is not used as a client cursor. The initial reducer applies `player.actor.spawned`; other events are surfaced to listeners without changing the actor projection. Bots, resource depletion, building state, movement, and commands remain outside this protocol.
+
+
+Gateway polling uses a single bounded batch query across all Region cursors. Results are ordered by Region-local state version and event index, with Region identity as a tie-breaker; the client maintains independent cursors per Region and no global ordering is implied.

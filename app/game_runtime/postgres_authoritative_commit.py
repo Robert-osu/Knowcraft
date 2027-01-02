@@ -8,11 +8,13 @@ receipt, domain events, and outbox rows in one transaction -> publish only after
 readers resume events by the committed Region version and event_index.
 LEVELS: L1 = authoritative single-writer commit architecture; L2 = transactional
 gameplay persistence and fencing; L3 = PostgresAuthoritativeCommitter.
-STATUS: IMPLEMENTED — command and autonomous Region commits share the PostgreSQL
-fence, state-version, receipt, event, and outbox transaction boundary.
-NEXT: preserve this as the only authoritative write path and evolve it with explicit
-schema migrations and the remaining authenticated Coordinator workflow.
+STATUS: SOURCE IMPLEMENTED — ordinary Region commits and the dual-fence
+actor-transfer committer adapter use PostgreSQL SECURITY DEFINER boundaries.
+NEXT: connect the transfer adapter to a two-Scheduler prepare/freeze/publish protocol
+and complete cross-server Region-owner routing before enabling boundary movement.
 LIMITS: this is a gameplay-specific adapter, not a generic transaction manager.
+The transfer SQL migration is source-only and has not been applied; this adapter
+does not itself freeze Schedulers or publish in-memory Region state.
 PostgreSQL SECURITY DEFINER procedures own every authoritative write. Runtime and
 fencer connections are forced into separate NOLOGIN roles with SELECT-only table
 grants; Owner/Coordinator proofs, installed grant metadata, lease, receipt identity,

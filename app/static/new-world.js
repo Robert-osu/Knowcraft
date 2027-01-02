@@ -1172,12 +1172,12 @@
     groundTextureSources: GROUND_TEXTURE_SOURCES,
     defaultPlayerSprite: DEFAULT_PLAYER_SPRITE,
     getLoadingTiming: () => window.KnowcraftWorldLoadingTiming,
-    getWorldSnapshot: () => {
+    getWorldSnapshot: ({ signal } = {}) => {
       const client = window.KnowcraftGatewayClient;
       if (!client?.waitForWorldSnapshot) {
         throw new Error("Аутентифицированное соединение с Gateway не готово; снимок мира недоступен.");
       }
-      return client.waitForWorldSnapshot();
+      return client.waitForWorldSnapshot({ signal });
     },
     reportProgress: reportWorldLoading,
     setBuildingSystem: value => {
@@ -1377,6 +1377,7 @@
   clientWorldRuntime.registerLifecycle({
     id: "published-world-bootstrap",
     initialize: initializeTileWorldPresentation,
+    cancel: () => worldBootstrap.destroy(),
     destroy: () => worldBootstrap.destroy()
   });
   window.KnowcraftClientWorldRuntime = clientWorldRuntime;

@@ -9,14 +9,16 @@ LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime host
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
 STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness, player actor bootstrap,
 ownership grant renewal, PostgreSQL fence revocation, internal durable command-status
-retrieval, and configuration-time gameplay module registration are wired. The host can
+retrieval, allowlisted committed actor snapshots, ordered Region event reads, and
+configuration-time gameplay module registration are wired. The host can
 own an injected Outbox relay worker. A first Headquarters assignment-report consumer
 and publisher factory now exist, backed by a restricted append-only report projection
 and transactional Inbox deduplication.
-NEXT: add actor movement/Region transfer and live replication; inject the assignment-
-report publisher from application lifespan, emit assignment terminal events from the
-authoritative bot workflow, provision migration 0014 and the consumer login, and expose
-consumer/relay health.
+NEXT: connect the replicated actor projection to entity presentation; add bot/resource/
+building projections, actor movement/Region transfer, cross-server Region routing, and
+gameplay command ingress. Inject the assignment-report publisher from application
+lifespan, emit assignment terminal events from the authoritative bot workflow,
+provision migration 0014 and the consumer login, and expose consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide
 consensus ownership; PostgreSQL fences commits. A Region must stop on renewal failure
 and release its grant only after exact DB-fence revocation.
@@ -386,7 +388,17 @@ class ServerMultiRegionRuntime:
             raise RuntimeError("runtime snapshots require PostgreSQL-authoritative Region hosting")
         if self._control_plane.placement(region_id) is None:
             raise KeyError(f"unknown Region: {region_id}")
-        current = self._postgres_committer.load_region_state(self.world_id, region_id)
+        try:
+            current = self._postgres_committer.load_region_state(self.world_id, region_id)
+        except KeyError:
+            # A published Region may not yet have acquired its first Owner fence.
+            # Its initial committed projection is empty at version zero.
+            return {
+                "region_id": region_id,
+                "state_version": 0,
+                "event_index": 2147483647,
+                "actors": [],
+            }
         actors = current.state.get("game.actors", [])
         if actors is None:
             actors = []

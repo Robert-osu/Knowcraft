@@ -158,6 +158,24 @@
   } catch (_) { /* Storage may be unavailable. */ }
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
 
+  // The server's committed actor projection is the only source of player identity
+  // and spawn position once the authenticated Gateway connection is established.
+  window.addEventListener("knowcraft:server-actor-ready", event => {
+    const actor = event.detail?.actor;
+    const position = actor?.position;
+    if (actor?.kind !== "player" || !Number.isSafeInteger(position?.x) ||
+        !Number.isSafeInteger(position?.y) || typeof actor.actor_id !== "string" ||
+        typeof actor.player_id !== "string" || typeof actor.region_id !== "string") return;
+    player.x = (position.x + 0.5) * TILE_SIZE;
+    player.y = (position.y + 0.5) * TILE_SIZE;
+    player.actorId = actor.actor_id;
+    player.playerId = actor.player_id;
+    player.regionId = actor.region_id;
+    window.dispatchEvent(new CustomEvent("knowcraft:server-actor-applied", {
+      detail: { actorId: actor.actor_id, regionId: actor.region_id }
+    }));
+  });
+
   const depthResolverApi = window.KnowcraftTileWorld?.DepthResolver;
   const characterRegistryApi = window.KnowcraftTileWorld?.CharacterRegistry;
   if (!depthResolverApi || !characterRegistryApi) {

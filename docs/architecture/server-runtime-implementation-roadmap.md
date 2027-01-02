@@ -379,7 +379,7 @@ Still required before enabling boundary movement:
 - [x] Integrate co-located source/destination Scheduler admission closure, queue drain, suspension, atomic commit, and owner-thread publication of both committed snapshots. Unresolved commit outcomes fail both local Regions closed.
 - [x] Resolve current actor Region from the DB directory and reduce committed transfer-out/in events in the client; Gateway movement remains direction-only.
 - [ ] Add cross-server routing to current Region owners and authenticated internal RPC.
-- [ ] Add process-restart recovery for a committed transfer interrupted before local snapshot publication.
+- [x] Recover a process interrupted after transfer commit through normal ownership reacquisition and authoritative Region snapshot restore; live in-process repair after publication failure remains fail-closed.
 - [ ] Perform a static failure-window/concurrency audit before requesting permission for migrations, tests, or runtime verification.
 
 Migrations `0018`–`0021` are source-only and have not been applied. Cross-Region movement is not deployment-ready. No tests, CI, migrations, deployment, or runtime were run.

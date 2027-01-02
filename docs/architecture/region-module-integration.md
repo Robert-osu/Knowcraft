@@ -1,6 +1,6 @@
 # Knowcraft Region Module Integration
 
-Status: **IMPLEMENTED IN SOURCE — configuration-time integration; no real gameplay domain module migrated yet**  
+Status: **IMPLEMENTED IN SOURCE — configuration-time integration plus initial command-owned player actor module**  
 Scope: connecting Knowcraft gameplay responsibilities to each hosted Region Scheduler.
 
 ## 1. Purpose
@@ -109,7 +109,7 @@ A module can call `context.require(capability)` only for a capability in its own
 
 ## 4. Per-Region behavior
 
-The application composition root calls `build_region_modules()` to create immutable module definitions and passes them as `ServerMultiRegionRuntime(region_modules=...)`. The factory currently returns an empty tuple because no real gameplay domain has been migrated. Definitions and their factories are shared configuration; each Region receives a newly constructed runtime module instance. The host rejects factories that return a previously used instance or an instance whose identity/capability declarations differ from its definition. Factories must themselves remain configuration-only and must not retain Region runtime state. Authoritative mutable state belongs behind Scheduler-registered resources.
+The application composition root calls `build_region_modules()` to create immutable module definitions and passes them as `ServerMultiRegionRuntime(region_modules=...)`. The generic `build_region_modules()` factory still returns an empty tuple. The published World bootstrap separately composes the initial `PlayerActorModule` when the verified starting-base object layer exists. Definitions and their factories are shared configuration; each Region receives a newly constructed runtime module instance. The host rejects factories that return a previously used instance or an instance whose identity/capability declarations differ from its definition. Factories must themselves remain configuration-only and must not retain Region runtime state. Authoritative mutable state belongs behind Scheduler-registered resources.
 
 All registrations occur before the first Scheduler step. The existing Scheduler configuration-seal rule therefore applies unchanged. A registration failure prevents that Region entry from being created; the host does not admit a partially configured Region.
 
@@ -125,7 +125,7 @@ Migrate one responsibility at a time:
 5. Keep durable cross-module effects on the PostgreSQL transaction + Outbox/Inbox path; local subscriptions are observers only.
 6. Remove the old update/write path only after the new path is authoritative; never run two writers for the same responsibility.
 
-Initial candidates include resources/mining, bot task execution, buildings, and Headquarters coordination. Their implementation is not part of this integration slice.
+The initial `PlayerActorModule` is implemented separately by `app/world_creation/runtime_bootstrap.py`; it owns the durable `game.actors` resource through a command-only principal and does not register a fake periodic system. Resources/mining, bot task execution, and broader Headquarters coordination remain future migrations.
 
 ## 6. Guarantees explicitly preserved
 

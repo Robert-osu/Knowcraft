@@ -224,9 +224,10 @@
       }
       if (message.type === "world.region.unload") {
         const regionId = message.regionId;
+        const localPlayerStillInRegion = runtimeSnapshotRegions.get(regionId)?.actors
+          .some(actor => actor.player_id === playerActor?.player_id) || false;
         if (!runtimeWorldSnapshot || typeof regionId !== "string" ||
-            !snapshotRegions.has(regionId) ||
-            playerActor?.region_id === regionId) {
+            !snapshotRegions.has(regionId) || localPlayerStillInRegion) {
           throw new Error("Gateway requested an invalid or unsafe Region unload");
         }
         snapshotRegions.delete(regionId);

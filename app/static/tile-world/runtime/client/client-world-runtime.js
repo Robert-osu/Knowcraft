@@ -20,8 +20,11 @@
     });
     const lifecycles = new Map();
     const initialized = [];
+    const disposers = new Map();
     let initializationPromise = null;
+    let destroyPromise = null;
     let destroyed = false;
+    let disposersClosed = false;
     let initializedSuccessfully = false;
 
     const unsubscribe = activity.subscribe(change => {
@@ -45,6 +48,32 @@
       };
     }
 
+    function registerDisposer(id, dispose) {
+      const key = String(id || "").trim();
+      if (destroyed || disposersClosed) throw new Error("ClientWorldRuntime is disposing or destroyed");
+      if (!key || typeof dispose !== "function") {
+        throw new TypeError("Runtime disposer requires an id and dispose function");
+      }
+      if (disposers.has(key)) throw new Error("Duplicate runtime disposer: " + key);
+      disposers.set(key, dispose);
+      return () => {
+        if (disposersClosed || destroyed) return false;
+        return disposers.delete(key);
+      };
+    }
+
+    async function runDisposers() {
+      if (disposersClosed) return;
+      disposersClosed = true;
+      const entries = [...disposers.entries()].reverse();
+      disposers.clear();
+      for (const [id, dispose] of entries) {
+        try { await dispose(); } catch (error) {
+          console.error("[ClientWorldRuntime] Resource disposal failed:", id, error);
+        }
+      }
+    }
+
     async function initialize() {
       if (destroyed) throw new Error("ClientWorldRuntime is destroyed");
       if (initializationPromise) return initializationPromise;
@@ -64,39 +93,45 @@
               console.error("[ClientWorldRuntime] Lifecycle rollback failed:", lifecycle.id, cleanupError);
             }
           }
+          await runDisposers();
           throw error;
         }
       })();
       return initializationPromise;
     }
 
-    async function destroy() {
-      if (destroyed) return;
+    function destroy() {
+      if (destroyPromise) return destroyPromise;
       destroyed = true;
-      if (initializationPromise) {
-        try { await initializationPromise; } catch (_) { /* Initialization already rolled back. */ }
-      }
-      if (activity.getMode() !== root.Shared.MODES.SUSPENDED) {
-        activity.setMode(root.Shared.MODES.SUSPENDED, "runtime-destroy");
-      } else {
-        driver?.stop();
-      }
-      for (const lifecycle of initialized.splice(0).reverse()) {
-        try { await lifecycle.destroy?.(); } catch (error) {
-          console.error("[ClientWorldRuntime] Lifecycle destroy failed:", lifecycle.id, error);
+      destroyPromise = (async () => {
+        if (initializationPromise) {
+          try { await initializationPromise; } catch (_) { /* Initialization already rolled back. */ }
         }
-      }
-      initializedSuccessfully = false;
-      unsubscribe();
-      driver?.destroy();
-      activity.destroy();
-      lifecycles.clear();
+        if (activity.getMode() !== root.Shared.MODES.SUSPENDED) {
+          activity.setMode(root.Shared.MODES.SUSPENDED, "runtime-destroy");
+        } else {
+          driver?.stop();
+        }
+        await runDisposers();
+        for (const lifecycle of initialized.splice(0).reverse()) {
+          try { await lifecycle.destroy?.(); } catch (error) {
+            console.error("[ClientWorldRuntime] Lifecycle destroy failed:", lifecycle.id, error);
+          }
+        }
+        initializedSuccessfully = false;
+        unsubscribe();
+        driver?.destroy();
+        activity.destroy();
+        lifecycles.clear();
+      })();
+      return destroyPromise;
     }
 
     return Object.freeze({
       sessionId: options.sessionId,
       activity,
       registerLifecycle,
+      registerDisposer,
       initialize,
       start(reason = "runtime-start") {
         if (destroyed) throw new Error("ClientWorldRuntime is destroyed");
@@ -113,6 +148,7 @@
         mode: activity.getMode(),
         initialized: initializedSuccessfully,
         lifecycleIds: [...lifecycles.keys()],
+        disposerIds: [...disposers.keys()],
         driverAttached: Boolean(driver)
       }),
       destroy

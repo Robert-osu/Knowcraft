@@ -98,7 +98,8 @@ def project_published_world_snapshot(snapshot: PublishedWorldSnapshot) -> dict[s
             "definition_version": definition.version,
             "layout_id": layout.layout_id,
             "layout_version": layout.version,
-            "world_seed": definition.world_seed,
+            # Preserve the full unsigned 64-bit seed; JavaScript numbers cannot represent it exactly.
+            "world_seed": str(definition.world_seed),
             "pipeline_version": definition.pipeline_version,
             "content_catalog_version": definition.content_catalog_version,
             "manifest_digest": manifest.digest,

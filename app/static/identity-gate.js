@@ -186,8 +186,14 @@
         await request("/email/verify", { token });
         history.replaceState(null, "", location.pathname + location.search);
         await refreshAccount().catch(() => null);
-        if (account) renderAccount();
-        showPanelMessage("Email подтверждён. Теперь его можно использовать для восстановления доступа.");
+        if (account) {
+          renderAccount();
+          panel.hidden = false;
+          showPanelMessage("Email подтверждён. Теперь его можно использовать для восстановления доступа.");
+        } else {
+          openGate("login");
+          showMessage("Email подтверждён. Теперь его можно использовать для восстановления доступа.");
+        }
       } catch (error) {
         history.replaceState(null, "", location.pathname + location.search);
         openGate("login"); showMessage(error.message, true);

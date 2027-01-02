@@ -255,7 +255,7 @@ verified `PublishedWorldSnapshot` to the existing Region host:
 - `build_published_terrain_modules(snapshot)` validates exact terrain and layer digest coverage,
   profile-selected layer versions, Region identity/bounds, and the initial 16×16 geometry,
   then returns RegionModule providers for immutable `world.terrain` and
-  `world.resource_layers` capabilities.
+  `world.generated_layers` capabilities.
 - Each Region receives a fresh module instance and its own immutable terrain
   view. The terrain is configuration loaded from the World Creation store; it
   is not copied into mutable gameplay resources or written through the gameplay

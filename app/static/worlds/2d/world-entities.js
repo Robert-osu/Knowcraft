@@ -106,15 +106,22 @@ export function createWorldEntityRegistry() {
     }));
   }
 
+  let destroyed = false;
   return Object.freeze({
     get(id) {
+      if (destroyed) return null;
       return entities.get(id) || null;
     },
     has(id) {
-      return entities.has(id);
+      return !destroyed && entities.has(id);
     },
     list() {
-      return [...entities.values()];
+      return destroyed ? [] : [...entities.values()];
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      entities.clear();
     }
   });
 }

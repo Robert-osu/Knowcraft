@@ -13,12 +13,14 @@ import time
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
-from .identity import GatewayAuthenticationError, verify_gateway_token
+from .identity import GatewayAuthenticationError, verify_gateway_session
 
 
 router = APIRouter(tags=["network-gateway"])
 MAX_MESSAGE_CHARS = 64 * 1024
 DEFAULT_CONNECTION_LIFETIME_SECONDS = 300
+SESSION_COOKIE_NAME = "knowcraft_session"
+SESSION_RECHECK_INTERVAL_SECONDS = 15.0
 
 
 def _allowed_origins() -> frozenset[str]:
@@ -40,14 +42,6 @@ def _connection_lifetime() -> int:
     return value
 
 
-def _bearer_token(websocket: WebSocket) -> str:
-    authorization = websocket.headers.get("authorization", "")
-    scheme, separator, token = authorization.partition(" ")
-    if not separator or scheme.lower() != "bearer" or not token.strip():
-        raise GatewayAuthenticationError("Oathkeeper identity token is missing")
-    return token.strip()
-
-
 @router.websocket("/api/game/ws")
 async def game_websocket(websocket: WebSocket) -> None:
     """Accept only Oathkeeper-signed identities and enforce a bounded connection."""
@@ -57,11 +51,17 @@ async def game_websocket(websocket: WebSocket) -> None:
         await websocket.close(code=4403, reason="Origin is not allowed")
         return
 
+    session_cookie = websocket.cookies.get(SESSION_COOKIE_NAME, "")
     try:
-        identity = verify_gateway_token(_bearer_token(websocket))
+        identity = await run_in_threadpool(verify_gateway_session, session_cookie)
         lifetime = _connection_lifetime()
-    except (GatewayAuthenticationError, RuntimeError):
+    except GatewayAuthenticationError:
         await websocket.close(code=4401, reason="Authentication failed")
+        return
+    except Exception:
+        # Identity DB/configuration failures must fail closed without disguising
+        # an infrastructure outage as an invalid player credential.
+        await websocket.close(code=1013, reason="Identity service is unavailable")
         return
 
     runtime = getattr(websocket.app.state, "game_runtime", None)
@@ -186,6 +186,7 @@ async def game_websocket(websocket: WebSocket) -> None:
         return
 
     next_event_poll = time.monotonic()
+    next_session_check = time.monotonic() + SESSION_RECHECK_INTERVAL_SECONDS
     last_movement_admitted = 0.0
     try:
         while True:
@@ -200,7 +201,33 @@ async def game_websocket(websocket: WebSocket) -> None:
             except asyncio.TimeoutError:
                 raw = None
 
-            if time.monotonic() >= next_event_poll:
+            now = time.monotonic()
+            if now >= next_session_check:
+                try:
+                    active_identity = await run_in_threadpool(
+                        verify_gateway_session, session_cookie,
+                    )
+                except GatewayAuthenticationError:
+                    await websocket.send_json({
+                        "type": "gateway.error",
+                        "code": "identity_session_revoked",
+                        "message": "The account session is no longer active.",
+                    })
+                    await websocket.close(code=4401, reason="Identity session is no longer active")
+                    return
+                except Exception:
+                    await websocket.close(code=1013, reason="Identity service is unavailable")
+                    return
+                if (
+                    active_identity.session_id != identity.session_id
+                    or active_identity.player_id != identity.player_id
+                    or active_identity.user_id != identity.user_id
+                ):
+                    await websocket.close(code=4401, reason="Identity session changed")
+                    return
+                next_session_check = now + SESSION_RECHECK_INTERVAL_SECONDS
+
+            if now >= next_event_poll:
                 try:
                     events = await run_in_threadpool(
                         runtime.get_world_events_after,

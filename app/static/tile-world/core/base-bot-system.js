@@ -108,6 +108,17 @@
       return false;
     }
 
+    function destroy() {
+      const managers = [...systems.values()].reverse();
+      systems.clear();
+      movementFactory = null;
+      for (const manager of managers) {
+        try { manager.destroy(); } catch (error) {
+          console.error("[BaseBotSystem] Bot manager disposal failed:", manager.baseId, error);
+        }
+      }
+    }
+
     function getBots(options = {}) {
       const controlledOnly = options.controlledOnly === true;
       const result = [];
@@ -118,7 +129,7 @@
       return result;
     }
 
-    return Object.freeze({ createForBase, register, unregister, getManager, getSystem, listSystems, findBot, getBotBaseId, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement });
+    return Object.freeze({ createForBase, register, unregister, getManager, getSystem, listSystems, findBot, getBotBaseId, moveTo, getBots, setMovementFactory, updateMovement, hasMovingMovement, destroy });
   }
 
   namespace.BaseBotSystem = Object.freeze({ create });

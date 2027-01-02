@@ -259,10 +259,12 @@ def upgrade() -> None:
                 USING ERRCODE = '22023';
         END IF;
 
-        v_expected_transfer_id := encode(digest(convert_to(
-            p_world_id || chr(0) || p_command_source_id || chr(0) || p_command_id,
-            'UTF8'
-        ), 'sha256'), 'hex');
+        v_expected_transfer_id := encode(digest(
+            convert_to(p_world_id, 'UTF8') || decode('00', 'hex')
+            || convert_to(p_command_source_id, 'UTF8') || decode('00', 'hex')
+            || convert_to(p_command_id, 'UTF8'),
+            'sha256'
+        ), 'hex');
         IF p_transfer_id IS DISTINCT FROM v_expected_transfer_id THEN
             RAISE EXCEPTION 'transfer_id is not the deterministic command transfer identity'
                 USING ERRCODE = '22023';
@@ -307,8 +309,8 @@ def upgrade() -> None:
                     'source_state_version', v_transfer.source_committed_state_version,
                     'destination_state_version', v_transfer.destination_committed_state_version,
                     'event_ids', jsonb_build_array(
-                        encode(digest(convert_to(p_world_id || chr(0) || p_transfer_id || chr(0) || p_source_region_id, 'UTF8'), 'sha256'), 'hex'),
-                        encode(digest(convert_to(p_world_id || chr(0) || p_transfer_id || chr(0) || p_destination_region_id, 'UTF8'), 'sha256'), 'hex')
+                        encode(digest(convert_to(p_world_id, 'UTF8') || decode('00', 'hex') || convert_to(p_transfer_id, 'UTF8') || decode('00', 'hex') || convert_to(p_source_region_id, 'UTF8'), 'sha256'), 'hex'),
+                        encode(digest(convert_to(p_world_id, 'UTF8') || decode('00', 'hex') || convert_to(p_transfer_id, 'UTF8') || decode('00', 'hex') || convert_to(p_destination_region_id, 'UTF8'), 'sha256'), 'hex')
                     ),
                     'replayed', true
                 );
@@ -637,12 +639,18 @@ def upgrade() -> None:
                 USING ERRCODE = '23514';
         END IF;
 
-        v_source_event_id := encode(digest(convert_to(
-            p_world_id || chr(0) || p_transfer_id || chr(0) || p_source_region_id, 'UTF8'
-        ), 'sha256'), 'hex');
-        v_destination_event_id := encode(digest(convert_to(
-            p_world_id || chr(0) || p_transfer_id || chr(0) || p_destination_region_id, 'UTF8'
-        ), 'sha256'), 'hex');
+        v_source_event_id := encode(digest(
+            convert_to(p_world_id, 'UTF8') || decode('00', 'hex')
+            || convert_to(p_transfer_id, 'UTF8') || decode('00', 'hex')
+            || convert_to(p_source_region_id, 'UTF8'),
+            'sha256'
+        ), 'hex');
+        v_destination_event_id := encode(digest(
+            convert_to(p_world_id, 'UTF8') || decode('00', 'hex')
+            || convert_to(p_transfer_id, 'UTF8') || decode('00', 'hex')
+            || convert_to(p_destination_region_id, 'UTF8'),
+            'sha256'
+        ), 'hex');
         v_source_event_payload := jsonb_build_object(
             'transfer_id', p_transfer_id, 'actor_id', p_actor_id,
             'player_id', p_player_id, 'source_region_id', p_source_region_id,

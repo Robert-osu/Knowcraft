@@ -223,6 +223,18 @@ class PostgresWorldRepository:
             raise WorldPublicationError("manifest layer digests do not match prepared layer artifacts")
 
         with self._engine.begin() as connection:
+            # Serialize publishers for this immutable World version without
+            # requiring UPDATE privilege on append-only publication tables.
+            # SELECT FOR UPDATE would violate the publisher's least-privilege
+            # contract because PostgreSQL requires UPDATE for row locking.
+            connection.execute(
+                text("""
+                    SELECT pg_advisory_xact_lock(
+                        hashtextextended(:lock_key, 0)
+                    )
+                """),
+                {"lock_key": f"{manifest.world_id}:{manifest.definition_version}"},
+            )
             connection.execute(
                 text("""
                     INSERT INTO public.world_creation_versions
@@ -259,7 +271,6 @@ class PostgresWorldRepository:
                     SELECT manifest_digest, validation_digest
                       FROM public.world_creation_versions
                      WHERE world_id = :world_id AND definition_version = :version
-                     FOR UPDATE
                 """),
                 {"world_id": manifest.world_id, "version": manifest.definition_version},
             ).mappings().one()

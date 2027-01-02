@@ -7,7 +7,7 @@ LEVELS: L1 player lifecycle; L2 Region actor ownership; L3 PlayerActorModule.
 STATUS: PARTIAL — module v3 installs game.actors in every Region; Headquarters spawn
       uses all verified passable footprint cells; local Region-boundary movement has
       source implementation through the atomic DB transfer.
-NEXT: authenticated remote Region-owner routing and crash recovery after committed handoff.
+NEXT: authenticated remote Region-owner routing and live repair after a failed local publication; process restart reloads committed Region snapshots.
 LIMITS: remote-owner transfers remain unavailable; the SQL migrations are source-only.
       Clients submit direction only, never actor identity or destination coordinates.
 """

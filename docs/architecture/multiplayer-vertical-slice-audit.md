@@ -12,10 +12,21 @@
 - Identity registration creates one stable `player_id` per account; the account session is stored as a hash in `identity.sessions`.
 - The WebSocket Gateway at `/api/game/ws` verifies the same-origin HttpOnly `knowcraft_session` cookie using the restricted Identity DB role. It derives `user_id` and `player_id` from the database, enforces an explicit Origin allowlist, and rechecks session revocation/expiry every 15 seconds.
 - Gateway bootstrap creates or resolves the authenticated player's Region-owned actor and waits for its durable spawn commit.
-- The published World snapshot and committed Region actor snapshots are streamed to the client. The browser projects other players from those snapshots and reduces ordered movement/spawn/transfer events.
+- The Gateway sends a compact catalog of all Region IDs/coordinates, but only the initial 3×3 Region window receives terrain, resource, object, and actor snapshots. The client keeps terrain/resources only for loaded Regions. After this player's committed Region-transfer event, the Gateway recenters the window, sends newly active Region snapshots, unloads distant Regions, and polls ordered events only for the active cursor set.
 - WASD submits only a command UUID and one cardinal direction. The server derives actor/source/Region/ownership metadata, validates walkability and occupancy, and commits movement through the Region Scheduler and PostgreSQL authority boundary.
 - Same-server Region boundary movement has an atomic dual-Region transfer path. Remote Region-owner routing is not implemented.
 - The initial Headquarters configuration exposes two deterministic spawn slots, sufficient for the requested two-player MVP.
+
+## Bounded Region replication — implemented, not yet runtime-verified
+
+- The initial client window is a square with a one-Region radius (up to 9 of 16 Regions in the current 4×4 world).
+- The catalog contains only stable Region identity and grid coordinates; it does not contain terrain or resource payloads.
+- The Gateway derives the center from the authenticated player's committed actor Region. It does not accept client-supplied Region IDs or coordinates as subscription authority.
+- A committed `player.actor.transferred_out` event for this player triggers a directory lookup and window recenter. Newly entering Regions are sent with their current actor projection; Regions leaving the window are unloaded.
+- Event cursors exist only for active Regions. PostgreSQL remains authoritative for every Region; the client window is only a bounded projection.
+- The client inserts streamed terrain/resources into its TileMap and removes those cells on unload. The global Region catalog is retained for world bounds and identity checks.
+- Current limitation: static building definitions/placements are initialized from the initial window. The current Headquarters/Terminal start package is in that window, but general object/building streaming for future placements is not implemented yet.
+- No application tests, CI, or browser acceptance checks were run for this change. Static source review only.
 
 ## Test environment state
 
@@ -47,4 +58,8 @@ Target: Railway project `Knowcraft-Gate-A-Test`, environment `test`, PostgreSQL 
 
 ## Next implementation gate
 
-Provision the restricted Identity and World Publisher logins, publish the initial World, deploy the application to the isolated test environment, then perform the two-client acceptance check. Keep production unchanged until that check passes.
+1. Verify the initial login/game bootstrap transfers only the active Region window, not all terrain/resource layers.
+2. Walk across multiple Region boundaries and verify new Region load, distant Region unload, actor continuity, and ordered event delivery.
+3. Verify two simultaneous clients see each other only while their Regions are in the active replication window, and that PostgreSQL remains authoritative after reconnect.
+4. Implement streamed static object/building projections before introducing player-placeable buildings or world edits.
+5. Keep production unchanged until the browser acceptance checks pass.

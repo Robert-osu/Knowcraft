@@ -1,6 +1,6 @@
 # Knowcraft Network Gateway — Identity integration
 
-Status: **Stage 2 partial — authenticated WebSocket, durable player actor bootstrap, and browser actor projection implemented; world snapshot/replication and gameplay ingress pending**
+Status: **Stage 2 partial — authenticated WebSocket, durable player actor bootstrap, immutable published-World snapshot transport/client bootstrap implemented; mutable replication and gameplay ingress pending**
 
 ## Purpose
 
@@ -49,10 +49,11 @@ close codes) stop automatic retries and require the user to authenticate again. 
 create or recover the player's actor and sends `player.actor.ready` only after the
 actor state is committed. The browser connects to the same-origin WebSocket after Identity reports an authenticated
 session. The client waits for `player.actor.ready`, validates the committed actor projection,
-and applies the server tile coordinate to the local player sprite. The local terrain/building
-presentation is still bootstrapped by the existing browser path; it is not yet a server world
-snapshot. The Gateway currently accepts ping/pong only after bootstrap and rejects gameplay
-commands until command authorization and live replication exist.
+and applies the server tile coordinate to the local player sprite. The Gateway streams the
+verified immutable publication as world.snapshot.begin, one world.region.snapshot per Region,
+and world.snapshot.end. The browser waits for the complete transfer and builds terrain,
+resource anchors, and building groups from those published artifacts. The Gateway still accepts
+ping/pong only and rejects gameplay commands until command authorization and live replication exist.
 
 ## Important unresolved gameplay identity contract
 
@@ -93,7 +94,8 @@ call a hosted Scheduler directly.
       server-assigned source identity and existing bounded fair admission.
 - [x] Add bounded WebSocket lifetime, Origin validation, and revocation/expiry reconnect behavior.
 - [x] Connect the browser NetworkClient to the same-origin authenticated Gateway and apply `player.actor.ready` to the local player position.
-- [ ] Deliver an authoritative initial World/Region snapshot (terrain, object/resource layers, and current durable state) instead of relying on local presentation bootstrap.
+- [x] Deliver an integrity-checked initial published World snapshot (manifest, terrain, and object/resource layers) through the authenticated Gateway; the browser builds its initial map/buildings from that snapshot.
+- [ ] Add mutable durable Region-state snapshot/replication (the current bootstrap snapshot contains immutable published configuration, not live gameplay state).
 - [ ] Add live actor/world replication and command-status delivery.
 - [ ] Verify the full flow in a controlled environment before enabling public multiplayer.
 
@@ -107,4 +109,4 @@ The published World has a server-side Headquarters spawn resolver (`app/world_cr
 
 ### Player actor bootstrap integration
 
-A Region module now persists the initial player actor in the Region's existing durable resource snapshot. The trusted host API `ServerMultiRegionRuntime.ensure_player_actor` derives actor/source/command identities from authenticated `player_id` and queues a spawn against the current Region ownership epoch. The authenticated WebSocket calls this API after validating the Oathkeeper token, waits for the committed actor projection, and sends `player.actor.ready`. The browser transport now receives this projection and applies its tile position to the local player. This is not yet an authoritative world snapshot: terrain and object presentation still come from the existing client bootstrap. Gameplay commands and ongoing snapshot/event replication remain disabled. The actor resource is currently limited to two Headquarters spawn slots. Client-supplied actor IDs and coordinates remain untrusted.
+A Region module now persists the initial player actor in the Region's existing durable resource snapshot. The trusted host API `ServerMultiRegionRuntime.ensure_player_actor` derives actor/source/command identities from authenticated `player_id` and queues a spawn against the current Region ownership epoch. The authenticated WebSocket calls this API after validating the Oathkeeper token, waits for the committed actor projection, and sends `player.actor.ready`. The browser transport now receives this projection and applies its tile position to the local player. The initial terrain and object presentation now come from the verified published World snapshot. Mutable Region gameplay state and ongoing replication remain unavailable. Gameplay commands and ongoing snapshot/event replication remain disabled. The actor resource is currently limited to two Headquarters spawn slots. Client-supplied actor IDs and coordinates remain untrusted.

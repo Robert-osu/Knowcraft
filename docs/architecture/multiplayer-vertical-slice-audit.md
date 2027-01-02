@@ -2,7 +2,7 @@
 
 **Branch:** `feature/railway-postgres-pgsodium`  
 **Source review:** 2027-01-02  
-**Status:** **PARTIAL — source path exists; test deployment and two-client verification remain open.**  
+**Status:** **PARTIAL — one-server test deployment is online; two-client acceptance remains open.**  
 **Scope:** one Linux application server, one PostgreSQL database, one published 64×64 World, and two simultaneous player accounts.
 
 ## Implemented in source
@@ -23,17 +23,18 @@ Target: Railway project `Knowcraft-Gate-A-Test`, environment `test`, PostgreSQL 
 - Migrations `0015–0022` were applied in sequence from revision `0014`.
 - The `knowcraft_world_publisher` and `knowcraft_identity_app` component roles exist as restricted `NOLOGIN` roles.
 - Local Control Plane acquire/renew/release, stale-grant rejection, DB fence installation, and monotonic epoch behavior passed a bounded runtime smoke check. The smoke transaction was rolled back.
-- The 20 public application tables were empty at the post-migration verification point. No published World or player accounts existed then.
-- Railway has PostgreSQL and a Migration Runner in this environment, but no application/Gateway service yet.
+- The initial `knowcraft-world` v3 World is published: 16 Regions (16×16 tiles), 16 terrain artifacts, and 32 resource/object layer artifacts. Runtime read-back and published module construction passed.
+- The `Knowcraft-Multiplayer` application service is online on one IAD replica at `https://knowcraft-multiplayer-test.up.railway.app`.
+- Runtime startup created 16 Region states, 16 installed ownership fences, 16 local Control Plane grants, and 16 ownership transitions. No accounts or player actors exist yet.
+- The Identity DB login guard passed: `knowcraft_identity_gateway_login` is switched to `knowcraft_identity_app`; an invalid session cookie is rejected.
 - The separate `gallant-alignment / production` app service still tracks `main`; it was not modified.
 
 ## Remaining blockers before two-player verification
 
-1. Provision a dedicated login for `knowcraft_identity_app` and configure `KNOWCRAFT_IDENTITY_DATABASE_URL`. The component role alone cannot authenticate a database connection.
-2. Provision a dedicated publisher login for `knowcraft_world_publisher`, generate the initial 64×64 World with the existing World Creation pipeline, validate it, and publish it once. Do not use the migration-owner or superuser credential as the application publisher.
-3. Configure the gameplay runtime and fencer URLs using their separate restricted logins, select `KNOWCRAFT_CONTROL_PLANE=local`, set the stable World ID/version, and configure `KNOWCRAFT_WS_ALLOWED_ORIGINS`.
-4. Add and deploy a Knowcraft application service in the isolated `test` environment. Do not deploy this slice to production yet.
-5. Connect two distinct accounts from two browser sessions. Verify both actors are committed, both appear in each other's Region projection, and movement by either player appears for the other through committed events.
+1. Register two distinct nickname/password accounts at the test application, using separate browser profiles or one normal and one private window.
+2. Connect both sessions to the same `knowcraft-world` Region. Verify both actors are committed and appear in each other's projection.
+3. Move each player and verify the other client receives the committed movement/event. This is the outstanding acceptance gate; no browser automation or test suite has been run.
+4. Keep production unchanged until the two-client acceptance check and the Gateway/Runtime process-isolation decision are complete.
 
 ## Deliberate MVP limits
 

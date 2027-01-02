@@ -24,12 +24,15 @@ and release its grant only after exact DB-fence revocation.
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, field
+from contextlib import ExitStack
+from dataclasses import dataclass, field, replace
 from uuid import NAMESPACE_URL, UUID, uuid5
 from datetime import datetime, timezone
 from threading import Event, Lock, Thread, current_thread
+import time
 from typing import Any, Callable, Iterable, Mapping
-from .contracts import CommandEnvelope
+from .contracts import CommandEnvelope, CommandStatus
+from .gameplay_persistence import CommandReceipt
 from .gameplay_persistence import CommandStatusSnapshot
 from .control_plane import (
     ChunkCoordinate, ControlPlaneRepository, RegionDefinition, WorldControlPlane,
@@ -440,6 +443,267 @@ class ServerMultiRegionRuntime:
             None,
         )
         return None if actor is None else dict(actor)
+
+    def _region_commit_capabilities(
+        self, entry: _RegionEntry, region_id: str,
+    ) -> tuple[OwnerCommitCapability, ControlPlaneCommitCapability]:
+        placement = self._control_plane.placement(region_id)
+        if placement is None or placement.owner_server_id != self.local_server_id:
+            raise RuntimeError("both transfer Regions must be locally owned")
+        controller = entry.ownership_controller
+        if controller is not None:
+            grant = controller.grant
+            if grant is None:
+                raise RuntimeError("transfer Region has no active ownership grant")
+            controller.assert_commit_allowed()
+            owner, coordinator = grant.owner, grant.coordinator
+        elif entry.installed_capabilities is not None:
+            owner, coordinator = entry.installed_capabilities
+        else:
+            raise RuntimeError("transfer Region has no installed PostgreSQL capabilities")
+        if owner.owner_id != self.local_server_id:
+            raise RuntimeError("transfer Owner capability does not belong to this server")
+        return owner, coordinator
+
+    @staticmethod
+    def _wait_for_region_modes(
+        entries: tuple[_RegionEntry, ...], mode: str, *, timeout_seconds: float,
+    ) -> None:
+        deadline = time.monotonic() + timeout_seconds
+        while True:
+            if all(
+                entry.scheduler.mode == mode
+                and entry.scheduler.command_admission_open is (mode != "SUSPENDED")
+                for entry in entries
+            ):
+                return
+            if any(entry.error is not None or entry.stop.is_set() for entry in entries):
+                raise RuntimeError("Region failed while changing transfer suspension state")
+            if time.monotonic() >= deadline:
+                raise TimeoutError(f"Regions did not reach {mode} mode before timeout")
+            time.sleep(0.01)
+
+    def _commit_local_player_transfer(
+        self,
+        *,
+        player_id: str,
+        actor_id: str,
+        source_region_id: str,
+        destination_region_id: str,
+        command: CommandEnvelope,
+    ) -> bool:
+        """Freeze two local Region schedulers around one atomic PostgreSQL handoff.
+
+        This deliberately pauses both Regions briefly. Remote destination owners
+        are rejected until authenticated internal Region RPC is implemented.
+        """
+        if (
+            self._postgres_committer is None
+            or self._receipt_repository is None
+            or self.published_world_definition_version is None
+        ):
+            return False
+        with self._lock:
+            source_entry = self._regions.get(source_region_id)
+            destination_entry = self._regions.get(destination_region_id)
+            if (
+                self._destroyed or not self._started
+                or source_entry is None or destination_entry is None
+                or source_entry is destination_entry
+                or not source_entry.ready or source_entry.state != "running"
+                or not destination_entry.ready or destination_entry.state != "running"
+            ):
+                return False
+
+        ordered_entries = tuple(sorted(
+            (source_entry, destination_entry),
+            key=lambda entry: entry.definition.region_id,
+        ))
+        with ExitStack() as stack:
+            for entry in ordered_entries:
+                stack.enter_context(entry.admission_lock)
+
+            with self._lock:
+                if (
+                    self._destroyed
+                    or self._regions.get(source_region_id) is not source_entry
+                    or self._regions.get(destination_region_id) is not destination_entry
+                    or any(entry.state != "running" or not entry.ready for entry in ordered_entries)
+                ):
+                    return False
+
+            source_owner, source_coordinator = self._region_commit_capabilities(
+                source_entry, source_region_id,
+            )
+            destination_owner, destination_coordinator = self._region_commit_capabilities(
+                destination_entry, destination_region_id,
+            )
+
+            deadline = time.monotonic() + 10.0
+            while any(
+                entry.scheduler.diagnostics()["pending_commands"] > 0
+                for entry in ordered_entries
+            ):
+                if any(entry.error is not None or entry.stop.is_set() for entry in ordered_entries):
+                    raise RuntimeError("Region failed while draining commands for actor transfer")
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Region command queues did not drain for actor transfer")
+                time.sleep(0.01)
+
+            for entry in ordered_entries:
+                entry.scheduler.request_mode("SUSPENDED")
+            self._wait_for_region_modes(
+                ordered_entries, "SUSPENDED", timeout_seconds=5.0,
+            )
+
+            committed = False
+            restored = False
+            try:
+                source_snapshot = self._postgres_committer.load_region_state(
+                    self.world_id, source_region_id,
+                )
+                destination_snapshot = self._postgres_committer.load_region_state(
+                    self.world_id, destination_region_id,
+                )
+                for entry, snapshot in (
+                    (source_entry, source_snapshot),
+                    (destination_entry, destination_snapshot),
+                ):
+                    if entry.scheduler.durable_state_version != snapshot.state_version:
+                        raise RuntimeError(
+                            "suspended Scheduler version differs from authoritative Region state"
+                        )
+
+                source_actors = source_snapshot.state.get("game.actors")
+                destination_actors = destination_snapshot.state.get("game.actors")
+                if not isinstance(source_actors, list) or not isinstance(destination_actors, list):
+                    raise RuntimeError("both transfer Regions require a game.actors resource")
+                source_actor = next((
+                    actor for actor in source_actors
+                    if isinstance(actor, dict)
+                    and actor.get("actor_id") == actor_id
+                    and actor.get("player_id") == player_id
+                    and actor.get("region_id") == source_region_id
+                ), None)
+                if source_actor is None:
+                    raise RuntimeError("source Region no longer contains the authenticated player actor")
+
+                receipt = CommandReceipt(
+                    world_id=command.world_id,
+                    source_id=f"player:{player_id}",
+                    command_id=command.command_id,
+                    actor_id=actor_id,
+                    command_type=command.command_type,
+                    payload_version=command.protocol_version,
+                    payload_digest=command.payload_digest,
+                    semantic_fingerprint=command.fingerprint(),
+                    status=CommandStatus.RECEIVED,
+                    created_at=datetime.now(timezone.utc),
+                    ownership_unit_id=source_region_id,
+                    payload=command.payload,
+                )
+                _, stored = self._receipt_repository.claim(receipt)
+                if (
+                    stored.semantic_fingerprint != command.fingerprint()
+                    or stored.ownership_unit_id != source_region_id
+                ):
+                    raise RuntimeError("transfer command receipt conflicts with its source Region")
+
+                if stored.status is CommandStatus.RECEIVED:
+                    queued = replace(stored, status=CommandStatus.QUEUED)
+                    if self._receipt_repository.transition(
+                        queued, expected_status=CommandStatus.RECEIVED,
+                    ):
+                        stored = queued
+                    else:
+                        stored = self._receipt_repository.get(
+                            command.world_id, receipt.source_id, command.command_id,
+                        )
+                if stored is not None and stored.status is CommandStatus.QUEUED:
+                    executing = replace(stored, status=CommandStatus.EXECUTING)
+                    if self._receipt_repository.transition(
+                        executing, expected_status=CommandStatus.QUEUED,
+                    ):
+                        stored = executing
+                    else:
+                        stored = self._receipt_repository.get(
+                            command.world_id, receipt.source_id, command.command_id,
+                        )
+                if stored is None or stored.status not in (
+                    CommandStatus.EXECUTING, CommandStatus.COMPLETED,
+                ):
+                    return False
+
+                self._postgres_committer.commit_actor_region_transfer(
+                    world_id=self.world_id,
+                    definition_version=self.published_world_definition_version,
+                    player_id=player_id,
+                    actor_id=actor_id,
+                    source_region_id=source_region_id,
+                    destination_region_id=destination_region_id,
+                    source_expected_state_version=source_snapshot.state_version,
+                    destination_expected_state_version=destination_snapshot.state_version,
+                    source_id=receipt.source_id,
+                    command=command,
+                    source_owner=source_owner,
+                    source_coordinator=source_coordinator,
+                    destination_owner=destination_owner,
+                    destination_coordinator=destination_coordinator,
+                )
+                committed = True
+
+                source_committed = self._postgres_committer.load_region_state(
+                    self.world_id, source_region_id,
+                )
+                destination_committed = self._postgres_committer.load_region_state(
+                    self.world_id, destination_region_id,
+                )
+                source_entry.scheduler.request_authoritative_restore(source_committed)
+                destination_entry.scheduler.request_authoritative_restore(destination_committed)
+                restore_deadline = time.monotonic() + 5.0
+                while (
+                    source_entry.scheduler.durable_state_version != source_committed.state_version
+                    or destination_entry.scheduler.durable_state_version != destination_committed.state_version
+                ):
+                    if time.monotonic() >= restore_deadline:
+                        raise TimeoutError("Region schedulers did not publish committed transfer snapshots")
+                    time.sleep(0.01)
+                restored = True
+            except Exception as exc:
+                if committed and not restored:
+                    with self._lock:
+                        for entry in ordered_entries:
+                            entry.error = f"actor transfer committed but local restore failed: {type(exc).__name__}"
+                            entry.state = "failed"
+                else:
+                    for entry in ordered_entries:
+                        entry.scheduler.request_mode("ACTIVE")
+                    try:
+                        self._wait_for_region_modes(
+                            ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                        )
+                    except Exception:
+                        with self._lock:
+                            for entry in ordered_entries:
+                                entry.error = "Region failed to resume after an aborted actor transfer"
+                                entry.state = "failed"
+                raise
+
+            for entry in ordered_entries:
+                entry.scheduler.request_mode("ACTIVE")
+            try:
+                self._wait_for_region_modes(
+                    ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                )
+            except Exception:
+                for entry in ordered_entries:
+                    entry.scheduler.request_mode("SUSPENDED")
+                with self._lock:
+                    for entry in ordered_entries:
+                        entry.error = "Region failed to resume after committed actor transfer"
+                        entry.state = "failed"
+                raise
+            return True
 
     def submit_player_move(
         self, *, player_id: str, command_id: str, direction: str,

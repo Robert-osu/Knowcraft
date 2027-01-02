@@ -36,7 +36,9 @@ by both Regions' current ownership capabilities.
 9. Delivery is at-least-once. `transfer_id` and event IDs make recovery and replay
    idempotent; they do not imply exactly-once network delivery.
 10. No global simulation tick or global event sequence is introduced. Each Region
-    retains its own monotonically increasing state version and event index.
+    retains its own monotonically increasing state version and event index. Client
+    transfer-in handling therefore buffers a destination event until its source
+    Region transition is current; it must not infer a total order across Regions.
 
 ## 3. Persistent records
 

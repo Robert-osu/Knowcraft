@@ -54,10 +54,12 @@ and applies the server tile coordinate to the local player sprite. The Gateway s
 ## Important unresolved gameplay identity contract
 
 The account's `player_id` remains distinct from gameplay `actor_id`. The initial
-mapping is stored in the Headquarters Region's durable `game.actors` resource:
+mapping is created in the Headquarters Region's durable `game.actors` resource:
 the host derives a stable actor UUID from the authenticated player identity and
-persists both identities together with the actor's spawn position. This is a
-single-Region bootstrap mapping, not yet a world-wide actor index for Region transfer.
+persists both identities together with the actor's spawn position. The
+`game.actors` resource is now installed in every published Region, while spawn
+remains Headquarters-only. The world-wide directory is transactionally projected
+from committed Region state; actor transfer and remote owner routing are still pending.
 
 The Region runtime already exposes trusted command admission through its host and
 requires server-assigned `source_id`. The current movement ingress resolves the stable actor in the Headquarters Region and submits through `ServerMultiRegionRuntime`, never directly to a hosted Scheduler. A world-wide actor index and current-Region lookup are still required before movement can cross Region boundaries.
@@ -106,7 +108,7 @@ The published World has a server-side Headquarters spawn resolver (`app/world_cr
 
 ### Player actor bootstrap integration
 
-A Region module now persists the initial player actor in the Region's existing durable resource snapshot. The trusted host API `ServerMultiRegionRuntime.ensure_player_actor` derives actor/source/command identities from authenticated `player_id` and queues a spawn against the current Region ownership epoch. The authenticated WebSocket calls this API after validating the Oathkeeper token, waits for the committed actor projection, and sends `player.actor.ready`. The browser transport now receives this projection and applies its tile position to the local player. The initial terrain and object presentation now come from the verified published World snapshot. The client uses only the committed actor spawn and does not synthesize bots. Mutable actor snapshots and ordered event replay are available. Direction-only player movement is enabled only inside the Headquarters Region; other gameplay commands and actor transfer remain disabled. The actor resource is currently limited to two Headquarters spawn slots. Client-supplied actor IDs and coordinates remain untrusted.
+A Region module now persists the initial player actor in the Headquarters Region's existing durable resource snapshot and installs an empty actor collection in every other published Region. The trusted host API `ServerMultiRegionRuntime.ensure_player_actor` derives actor/source/command identities from authenticated `player_id` and queues a spawn against the current Region ownership epoch. The authenticated WebSocket calls this API after validating the Oathkeeper token, waits for the committed actor projection, and sends `player.actor.ready`. The browser transport now receives this projection and applies its tile position to the local player. The initial terrain and object presentation now come from the verified published World snapshot. The client uses only the committed actor spawn and does not synthesize bots. Mutable actor snapshots and ordered event replay are available. Direction-only player movement is enabled only inside the Headquarters Region; other gameplay commands and actor transfer remain disabled. The actor resource is currently limited to two Headquarters spawn slots. Client-supplied actor IDs and coordinates remain untrusted.
 
 
 ## Mutable Region snapshot and event replication (source implementation)

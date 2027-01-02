@@ -87,7 +87,25 @@ def _build_gameplay_runtime():
         lease_safety_margin_seconds=float(os.getenv("KNOWCRAFT_OWNERSHIP_SAFETY_MARGIN", "3")),
     )
     # Force URL/driver validation during startup, before any Region is admitted.
-    get_gameplay_engine()
+    gameplay_engine = get_gameplay_engine()
+
+    # Published World loading is opt-in until migration 0015 and the runtime
+    # role's SELECT grants have been provisioned on the target PostgreSQL DB.
+    published_version = os.getenv("KNOWCRAFT_PUBLISHED_WORLD_VERSION", "").strip()
+    published_snapshot = None
+    region_modules = build_region_modules()
+    if published_version:
+        from .world_creation import (
+            PostgresWorldRepository,
+            build_published_terrain_modules,
+        )
+        published_snapshot = PostgresWorldRepository(
+            gameplay_engine
+        ).load_published(world_id, published_version)
+        region_modules = (
+            *region_modules,
+            *build_published_terrain_modules(published_snapshot),
+        )
 
     runtime = ServerMultiRegionRuntime(
         world_id,
@@ -95,7 +113,7 @@ def _build_gameplay_runtime():
         coordinator_server_id=coordinator_id,
         postgres_committer=PostgresAuthoritativeCommitter(),
         consensus_control_plane=control_plane,
-        region_modules=build_region_modules(),
+        region_modules=region_modules,
         ownership_renew_interval_seconds=float(
             os.getenv("KNOWCRAFT_OWNERSHIP_RENEW_INTERVAL", "5")
         ),
@@ -111,7 +129,15 @@ def _build_gameplay_runtime():
             )
 
     regions_json = os.getenv("KNOWCRAFT_REGIONS_JSON", "").strip()
-    if regions_json:
+    if published_snapshot is not None:
+        if regions_json:
+            raise RuntimeError(
+                "KNOWCRAFT_PUBLISHED_WORLD_VERSION and KNOWCRAFT_REGIONS_JSON "
+                "are mutually exclusive; the published World owns the Region layout"
+            )
+        from .world_creation import register_published_regions
+        register_published_regions(runtime, published_snapshot)
+    elif regions_json:
         try:
             definitions = json.loads(regions_json)
         except json.JSONDecodeError as exc:

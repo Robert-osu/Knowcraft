@@ -60,10 +60,11 @@ def _coordinates(values: Iterable[tuple[int, int]]) -> frozenset[tuple[int, int]
     return frozenset(result)
 
 
-def resolve_headquarters_spawn_point(
+def _resolve_headquarters_spawn_point(
     snapshot: "PublishedWorldSnapshot",
     *,
     occupied: Iterable[tuple[int, int]] = (),
+    verify_snapshot: bool = True,
 ) -> WorldSpawnPoint:
     """Return the preferred safe Headquarters spawn, falling back deterministically.
 
@@ -78,9 +79,10 @@ def resolve_headquarters_spawn_point(
     if not isinstance(snapshot, PublishedWorldSnapshot):
         raise TypeError("snapshot must be a PublishedWorldSnapshot")
 
-    # Reuse the same manifest, digest, profile, Region, and layer verification used
-    # before a published World is handed to Region Runtime.
-    build_published_terrain_modules(snapshot)
+    # The public entry verifies the complete snapshot. Runtime bootstrap calls the
+    # internal resolver only after it has already completed that same verification.
+    if verify_snapshot:
+        build_published_terrain_modules(snapshot)
 
     layout = snapshot.layout
     width = layout.region_width_tiles
@@ -244,4 +246,25 @@ def resolve_headquarters_spawn_point(
         building_id="headquarters",
         group_id=str(properties.get("group_id", "starting_base")),
         spawn_index=index,
+    )
+
+def resolve_headquarters_spawn_point(
+    snapshot: "PublishedWorldSnapshot",
+    *,
+    occupied: Iterable[tuple[int, int]] = (),
+) -> WorldSpawnPoint:
+    """Resolve one spawn candidate after verifying the published World snapshot."""
+    return _resolve_headquarters_spawn_point(
+        snapshot, occupied=occupied, verify_snapshot=True,
+    )
+
+
+def resolve_headquarters_spawn_point_from_verified_snapshot(
+    snapshot: "PublishedWorldSnapshot",
+    *,
+    occupied: Iterable[tuple[int, int]] = (),
+) -> WorldSpawnPoint:
+    """Internal adapter for callers that already verified the full snapshot."""
+    return _resolve_headquarters_spawn_point(
+        snapshot, occupied=occupied, verify_snapshot=False,
     )

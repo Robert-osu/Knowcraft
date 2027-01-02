@@ -46,11 +46,9 @@ class PlayerActorModule:
 
     def __init__(self, region_id: str, spawn_slots: tuple[PlayerSpawnSlot, ...]) -> None:
         self.region_id = region_id
-        self.spawn_slots = tuple(
-            sorted(spawn_slots, key=lambda item: (
-                item.spawn_index != 0, item.y, item.x, item.spawn_index
-            ))
-        )
+        # Preserve the published resolver's order: preferred slot first, then
+        # deterministic fallback slots.
+        self.spawn_slots = tuple(spawn_slots)
         if any(slot.region_id != region_id for slot in self.spawn_slots):
             raise ValueError("player actor module received a spawn slot for another Region")
         if any(slot.building_id != "headquarters" or slot.group_id != "starting_base"

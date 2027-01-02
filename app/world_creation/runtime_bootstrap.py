@@ -245,7 +245,7 @@ def build_published_terrain_modules(
             raise ValueError(f"published World has no layer set for Region {region_id}") from exc
         return _PublishedRegionLayersModule(layers)
 
-    from .spawn import resolve_headquarters_spawn_point
+    from .spawn import resolve_headquarters_spawn_point_from_verified_snapshot
     from app.game_runtime.player_actors import (
         PlayerSpawnSlot, player_actor_module_definition,
     )
@@ -259,7 +259,7 @@ def build_published_terrain_modules(
         occupied: set[tuple[int, int]] = set()
         for _ in range(2):
             try:
-                point = resolve_headquarters_spawn_point(
+                point = resolve_headquarters_spawn_point_from_verified_snapshot(
                     snapshot, occupied=occupied,
                 )
             except ValueError:

@@ -43,8 +43,9 @@ Configuration templates live in `deploy/oathkeeper/`.
 The WebSocket handshake is authenticated once by Oathkeeper. The mounted endpoint
 validates the short-lived RS256 token, enforces an exact Origin allowlist, caps message
 size, and closes connections after a configurable bounded lifetime (default five
-minutes). Clients must reconnect through Oathkeeper so revoked or expired sessions
-are checked again. On connection, the Gateway asks the authoritative Region host to
+minutes). The browser client reconnects through Oathkeeper after a bounded connection closes,
+so revoked or expired sessions are checked again. Authentication failures (401/403
+close codes) stop automatic retries and require the user to authenticate again. On connection, the Gateway asks the authoritative Region host to
 create or recover the player's actor and sends `player.actor.ready` only after the
 actor state is committed. The browser connects to the same-origin WebSocket after Identity reports an authenticated
 session. The client waits for `player.actor.ready`, validates the committed actor projection,

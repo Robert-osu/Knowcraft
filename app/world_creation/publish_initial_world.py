@@ -66,7 +66,7 @@ def main() -> int:
                         {"password": password},
                     )
                     connection.exec_driver_sql("""
-                        DO $$
+                        DO $publisher$
                         DECLARE new_password text;
                         BEGIN
                             new_password := current_setting('app.world_publisher_password');
@@ -75,11 +75,18 @@ def main() -> int:
                                 'knowcraft_world_publisher',
                                 new_password
                             );
-                        END $$
+                        END;
+                        $publisher$ LANGUAGE plpgsql
                     """)
                 except Exception as error:
+                    original = getattr(error, "orig", None)
+                    diagnostic = getattr(original, "diag", None)
+                    sqlstate = getattr(original, "sqlstate", None)
+                    message = getattr(diagnostic, "message_primary", None)
+                    safe_message = message if isinstance(message, str) else "database rejected the credential update"
                     raise RuntimeError(
-                        f"publisher role credential provisioning failed ({type(error).__name__})"
+                        f"publisher role credential provisioning failed ({type(error).__name__}, "
+                        f"SQLSTATE={sqlstate or 'unknown'}): {safe_message}"
                     ) from None
         except RuntimeError:
             raise

@@ -35,7 +35,7 @@ Rules:
 - A client snapshot or animation is a read-only projection, never a source of truth.
 - A legacy writer must be disabled before the corresponding responsibility is enabled in the new server path. Two authoritative writers must never run for the same state.
 
-This is the target boundary. The current repository contains substantial parts of the command, scheduling, commit, and delivery infrastructure, but it does not yet contain production domain command handlers or a complete client/server gameplay integration.
+This is the target boundary. The current repository contains substantial parts of the command, scheduling, commit, and delivery infrastructure, plus the initial internal player-spawn handler. It does not yet contain general gameplay command handlers or a complete client/server gameplay integration.
 
 ## 3. World model
 
@@ -69,7 +69,7 @@ A Region is a connected set of Chunks with an independent Scheduler and one acti
 
 Entities are the domain objects that exist in the world: players, bots, resources, buildings, and other interactive objects. Each entity needs a stable identity, type/schema version, owning Region or other explicit ownership scope, authoritative state, and domain-specific behavior.
 
-**Current implementation:** gameplay record contracts include task assignments and Region state; existing client gameplay contains legacy representations of game objects. There is not yet one unified authoritative Entity model/repository connected to the Region Scheduler.
+**Current implementation:** gameplay record contracts include task assignments and Region state, and the initial player actor is stored in a Region-owned resource. Existing client gameplay contains legacy representations of game objects. There is not yet one unified authoritative Entity model/repository covering all gameplay entities and connected to the Region Scheduler.
 
 **Still required:** define the Entity identity and lifecycle contract, spatial ownership/indexing, domain-specific state schemas, and migration adapters from existing gameplay objects. Do not create a generic entity abstraction that erases meaningful differences between resources, bots, players, and buildings.
 
@@ -159,18 +159,18 @@ and has not been exercised against PostgreSQL or etcd.
 
 World Creation includes the versioned `knowcraft.objects.starting-base@1` object layer. For Region (0,0), it publishes the Headquarters at (10,10), the Terminal at offset (-3,+2), the Headquarters collision/occlusion grids, and two local spawn candidates. The preferred initial spawn is the right-hand candidate. These records are immutable world configuration, not live building entities or player actors.
 
-`app/world_creation/spawn.py` resolves one candidate from a fully verified published snapshot. It validates the Headquarters metadata, collision grid, Region mapping, terrain walkability, resource occupancy, and a caller-provided occupied-cell projection. Selection is deterministic and prefers the configured initial tile. This helper does not reserve the cell or create an actor; concurrent join allocation still requires a transactional player→actor registry and an atomic spawn reservation integrated with Region state. The Gateway must remain closed to gameplay commands until that lifecycle exists.
+`app/world_creation/spawn.py` resolves one candidate from a fully verified published snapshot. It validates the Headquarters metadata, collision grid, Region mapping, terrain walkability, resource occupancy, and a caller-provided occupied-cell projection. Selection is deterministic and prefers the configured initial tile. This pure helper does not reserve the cell or create an actor; the Region-owned `game.actors` resource and Scheduler command now perform the serialized reservation and actor insertion under the existing PostgreSQL fence. General gameplay commands remain disabled until their own authorization and replication contracts exist.
 
 The client building system now treats overlap as a collision-grid question rather than a rectangular-footprint question. This permits the intended isometric Headquarters/Terminal footprint overlap where their blocked cells do not conflict. `isBlocked` checks every covering building so an overlapping non-blocking cell cannot hide another building's blocked cell.
 
 
 ### Region player actors — initial Headquarters bootstrap
 
-The published World bootstrap now installs `gameplay.player_actors` in each Region when the immutable `starting_base` layer exists. The module owns the durable `game.actors` resource and the internal `player.spawn` command. It allocates only the two safe Headquarters slots resolved from the published snapshot, rejects occupied slots, and emits `player.actor.spawned` through the Region Outbox. Because the resource participates in the Scheduler's existing Region snapshot/receipt/event commit, actor creation is restored with Region state after restart.
+The published World bootstrap composes `gameplay.player_actors` for the Regions when the immutable `starting_base` layer exists. Only the Headquarters Region installs the durable `game.actors` resource and internal `player.spawn` command. It allocates only the two safe Headquarters slots resolved from the published snapshot, rejects occupied slots, and emits `player.actor.spawned` through the Region Outbox. Because the resource participates in the Scheduler's existing Region snapshot/receipt/event commit, actor creation is restored with Region state after restart.
 
 `ServerMultiRegionRuntime.ensure_player_actor(region_id, player_id=...)` is a trusted host API. It accepts only the canonical authenticated Identity `player_id`; it derives a stable server-side actor UUID, command ID, and source ID, checks the durable Region actor resource for an existing mapping, then submits the internal command under the current Region ownership epoch. It does not accept client coordinates, `actor_id`, or `source_id`.
 
-This is the initial single-Region actor lifecycle, not yet complete world-wide player indexing or movement. The starting Headquarters currently has two reserved spawn slots; once both are occupied, additional new players are rejected until a later spawn-area expansion or actor movement frees capacity. The Gateway still must call this host API after session authentication; no client message may invoke `player.spawn` directly.
+This is the initial single-Region actor lifecycle, not yet complete world-wide player indexing or movement. The starting Headquarters currently has two reserved spawn slots; once both are occupied, additional new players are rejected until a later spawn-area expansion or actor movement frees capacity. The Gateway calls this host API after session authentication; no client message may invoke `player.spawn` directly.
 
 
 ### Player actor state handoff

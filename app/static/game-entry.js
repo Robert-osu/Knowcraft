@@ -2,10 +2,11 @@
   "use strict";
 
 
-  // Authenticated startup dependency closure only. Dormant UI and the uninstantiated
-  // ClientWorldRuntime scaffold stay out of the eager path until their entry points are wired.
+  // Load the client Runtime owner before the Gateway client and legacy presentation adapters.
   const versionedScripts = [
     "/static/tile-world/runtime/shared/runtime-contracts.js?v=world-runtime-foundation-1",
+    "/static/tile-world/runtime/client/activity-manager.js?v=client-runtime-lifecycle-1",
+    "/static/tile-world/runtime/client/client-world-runtime.js?v=client-runtime-lifecycle-1",
     "/static/tile-world/runtime/client/network-client.js?v=active-region-streaming-5",
     "/static/tile-world/core/runtime-activity-monitor.js?v=runtime-activity-monitor-4-microtasks-workers",
     "/static/tile-world/core/game-event-contracts.js?v=agent-task-actor-contract-1",

@@ -34,13 +34,59 @@
     const onBuildingsReady = typeof options.onBuildingsReady === "function" ? options.onBuildingsReady : () => {};
     const getWorldSnapshot = typeof options.getWorldSnapshot === "function" ? options.getWorldSnapshot : async () => null;
 
+    let destroyed = false;
+    let initializationPromise = null;
+    let textureLoader = null;
+    let entityRegistry = null;
+    let buildingSystem = null;
+    let tileMap = null;
+    let tileRenderer = null;
+    let tileWorld = null;
+    let regionLoadedHandler = null;
+    let regionUnloadedHandler = null;
+
+    function assertActive() {
+      if (destroyed) throw new Error("WorldBootstrap was destroyed during initialization");
+    }
+
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      if (regionLoadedHandler) window.removeEventListener("knowcraft:world-region-loaded", regionLoadedHandler);
+      if (regionUnloadedHandler) window.removeEventListener("knowcraft:world-region-unloaded", regionUnloadedHandler);
+      regionLoadedHandler = null;
+      regionUnloadedHandler = null;
+      tileRenderer?.destroy?.();
+      tileRenderer = null;
+      buildingSystem?.destroy?.();
+      buildingSystem = null;
+      textureLoader?.destroy?.();
+      textureLoader = null;
+      tileMap?.clear?.();
+      tileMap = null;
+      entityRegistry?.destroy?.();
+      entityRegistry = null;
+      if (getTileWorld() === tileWorld) setTileWorld(null);
+      tileWorld = null;
+      setBuildingSystem(null);
+      setGroundVariationProvider(null);
+    }
+
     async function initialize() {
+      if (destroyed) throw new Error("WorldBootstrap is destroyed");
+      if (initializationPromise) return initializationPromise;
+      initializationPromise = initializeWorld();
+      return initializationPromise;
+    }
+
+    async function initializeWorld() {
       const player = getPlayer();
       const loadingTiming = getLoadingTiming();
       const completeWorldPhase = loadingTiming?.begin("Полная инициализация мира");
       const snapshotPhase = loadingTiming?.begin("Получение авторитетного снимка мира");
       reportProgress(24, "Получение мира с сервера");
       const serverSnapshot = await getWorldSnapshot();
+      assertActive();
       const snapshotWorld = serverSnapshot?.world;
       const snapshotRegions = serverSnapshot?.regions;
       const regionCatalog = serverSnapshot?.regionCatalog;
@@ -74,7 +120,8 @@
       const importsPhase = loadingTiming?.begin("Описания сущностей и система зданий");
       reportProgress(28, "Загрузка описаний мира");
       const entityModule = await import("/static/worlds/2d/world-entities.js?v=crystal-collision-grid-1");
-      const entityRegistry = entityModule.createWorldEntityRegistry();
+      entityRegistry = entityModule.createWorldEntityRegistry();
+      assertActive();
       const { createBuildingSystem } = await import("/static/tile-world/core/building-system.js?v=building-operational-center-2");
       const buildingDefinitions = {};
       const groupDefinitions = {};
@@ -162,14 +209,17 @@
         groupPlacements,
         onReady: () => { if (getTileWorld()) onBuildingsReady(); }
       });
+      buildingSystem = nextBuildingSystem;
       setBuildingSystem(nextBuildingSystem);
+      assertActive();
       loadingTiming?.end(importsPhase);
       reportProgress(34, "Загрузка текстур и спрайтов");
       const api = window.KnowcraftTileWorld;
       if (!api?.TextureLoader || !api?.TileDefinition || !api?.TileRegistry || !api?.TileMap || !api?.TileRenderer || !api?.TileVariationGenerator || !api?.TileNavigation) {
         throw new Error("Tile World Core modules are not available");
       }
-      const loader = api.TextureLoader.createTextureLoader();
+      textureLoader = api.TextureLoader.createTextureLoader();
+      const loader = textureLoader;
       const entityDefinitions = entityRegistry.list();
       const textureSources = [...new Set([
         ...entityDefinitions.flatMap(entity => [
@@ -187,6 +237,7 @@
         ])),
         nextBuildingSystem.ready
       ]);
+      assertActive();
       const loadedTextures = new Map(textureEntries);
       loadingTiming?.end(texturesPhase);
   
@@ -204,6 +255,7 @@
           new Error("Не удалось загрузить спрайт робота: " + defaultPlayerSprite)
         ), { once: true });
       });
+      assertActive();
       loadingTiming?.end(playerSpritePhase);
       reportProgress(58, "Создание игрового мира");
       const worldBuildPhase = loadingTiming?.begin("Карта, навигация, здания и стартовая позиция");
@@ -234,6 +286,7 @@
       });
       setGroundVariationProvider(nextGroundVariationProvider);
       const map = api.TileMap.create({ tileWidth: tileSize, tileHeight: tileSize });
+      tileMap = map;
       const occupiedRegionCoordinates = new Set();
       const loadedRegionIds = new Set();
       const minRegionX = Math.min(...regionCatalog.map(region => region.region_x));
@@ -338,14 +391,15 @@
         }
         return true;
       };
+      tileRenderer = api.TileRenderer.createRenderer({
+        background: groundColor,
+        groundTextures: groundTextureSources.map(src => loadedTextures.get(src)).filter(Boolean)
+      });
       const nextTileWorld = {
         map,
         registry,
         variationProvider: nextGroundVariationProvider,
-        renderer: api.TileRenderer.createRenderer({
-          background: groundColor,
-          groundTextures: groundTextureSources.map(src => loadedTextures.get(src)).filter(Boolean)
-        }),
+        renderer: tileRenderer,
         entityRegistry,
         buildings: nextBuildingSystem,
         authoritativeWorld: Object.freeze({
@@ -357,17 +411,20 @@
         navigation: Object.freeze({ isTileWalkable, isPositionWalkable })
       };
   
+      tileWorld = nextTileWorld;
       setTileWorld(nextTileWorld);
-      window.addEventListener("knowcraft:world-region-loaded", event => {
+      regionLoadedHandler = event => {
         const detail = event.detail || {};
         if (detail.worldId !== snapshotWorld.world_id || !detail.region) return;
         applyRegionSnapshot(detail.region);
-      });
-      window.addEventListener("knowcraft:world-region-unloaded", event => {
+      };
+      window.addEventListener("knowcraft:world-region-loaded", regionLoadedHandler);
+      regionUnloadedHandler = event => {
         const detail = event.detail || {};
         if (detail.worldId !== snapshotWorld.world_id) return;
         removeRegionSnapshot(detail.regionId);
-      });
+      };
+      window.addEventListener("knowcraft:world-region-unloaded", regionUnloadedHandler);
   
       const headquartersGroups = nextBuildingSystem.listGroups().filter(group =>
         group.members.some(member => member.buildingId === "headquarters")
@@ -392,6 +449,7 @@
         throw new Error("Committed server player actor does not occupy a walkable tile in the published World.");
       }
       // Face the camera (the atlas' front/down view) whenever the robot spawns.
+      assertActive();
       resetPlayerFacing();
   
       triggerSpawnEffect();
@@ -399,7 +457,7 @@
       reportProgress(72, "Подготовка стартовой области");
       loadingTiming?.end(completeWorldPhase);
     }
-    return Object.freeze({ initialize });
+    return Object.freeze({ initialize, destroy, get destroyed() { return destroyed; } });
   }
   window.KnowcraftTileWorld = window.KnowcraftTileWorld || {};
   window.KnowcraftTileWorld.WorldBootstrap = Object.freeze({ create });

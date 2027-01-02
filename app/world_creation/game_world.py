@@ -12,6 +12,7 @@ from .contracts import (
     WorldDefinition,
 )
 from .terrain import GENERATOR_ID, GENERATOR_VERSION
+from .resources import GENERATOR_ID as RESOURCE_GENERATOR_ID, GENERATOR_VERSION as RESOURCE_GENERATOR_VERSION
 
 
 def initial_game_world(
@@ -23,6 +24,7 @@ def initial_game_world(
         version="1",
         generator_id=GENERATOR_ID,
         generator_version=GENERATOR_VERSION,
+        module_versions=((RESOURCE_GENERATOR_ID, RESOURCE_GENERATOR_VERSION),),
     )
     layout = RegionLayout(
         layout_id="initial-64",

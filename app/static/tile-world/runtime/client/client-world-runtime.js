@@ -100,6 +100,10 @@
         if (activity.getMode() === root.Shared.MODES.ACTIVE) driver?.start(reason);
         else activity.setMode(root.Shared.MODES.ACTIVE, reason);
       },
+      resetClock() {
+        if (destroyed) throw new Error("ClientWorldRuntime is destroyed");
+        driver?.resetClock?.();
+      },
       setMode: (mode, reason) => activity.setMode(mode, reason),
       getDiagnostics: () => ({
         worldId: options.worldId,

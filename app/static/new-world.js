@@ -1375,24 +1375,7 @@
   });
   window.KnowcraftClientWorldRuntime = clientWorldRuntime;
   clientWorldRuntime.registerDisposer("base-bot-system", () => baseBotSystem.destroy());
-  clientWorldRuntime.registerDisposer("server-actor-ready-listener", () =>
-    window.removeEventListener("knowcraft:server-actor-ready", handleServerActorReady));
-  clientWorldRuntime.registerDisposer("committed-world-event-listener", () =>
-    window.removeEventListener("knowcraft:world-event", handleCommittedWorldEvent));
-  clientWorldRuntime.registerDisposer("server-actor-projection-event-listener", () =>
-    window.removeEventListener("knowcraft:world-event", syncServerActorCharacters));
-  clientWorldRuntime.registerDisposer("server-actor-snapshot-listener", () =>
-    window.removeEventListener("knowcraft:world-runtime-snapshot-ready", syncServerActorCharacters));
-  clientWorldRuntime.registerDisposer("building-placed-listener", () =>
-    window.removeEventListener("knowcraft:building-placed", handleBuildingPlaced));
-  clientWorldRuntime.registerDisposer("building-removed-listener", () =>
-    window.removeEventListener("knowcraft:building-removed", handleBuildingRemoved));
-  clientWorldRuntime.registerDisposer("bots-changed-listener", () =>
-    window.removeEventListener("knowcraft:bots-changed", handleBotsChanged));
-  clientWorldRuntime.registerDisposer("player-sprite-change-listener", () =>
-    window.removeEventListener("knowcraft:player-sprite-change", handlePlayerSpriteChange));
-  clientWorldRuntime.registerDisposer("robot-spawned-listener", () =>
-    window.removeEventListener("knowcraft:robot-spawned", triggerSpawnEffect));
+
 
   function stopMovementLoop() {
     clientWorldRuntime.setMode(window.KnowcraftGameRuntime.Shared.MODES.SUSPENDED, "viewport-inactive");
@@ -1971,6 +1954,24 @@
   window.addEventListener("pagehide", handlePageHide);
   clientWorldRuntime.registerDisposer("pagehide-runtime-destroy", () =>
     window.removeEventListener("pagehide", handlePageHide));
+  clientWorldRuntime.registerDisposer("server-actor-ready-listener", () =>
+    window.removeEventListener("knowcraft:server-actor-ready", handleServerActorReady));
+  clientWorldRuntime.registerDisposer("committed-world-event-listener", () =>
+    window.removeEventListener("knowcraft:world-event", handleCommittedWorldEvent));
+  clientWorldRuntime.registerDisposer("server-actor-projection-event-listener", () =>
+    window.removeEventListener("knowcraft:world-event", syncServerActorCharacters));
+  clientWorldRuntime.registerDisposer("server-actor-snapshot-listener", () =>
+    window.removeEventListener("knowcraft:world-runtime-snapshot-ready", syncServerActorCharacters));
+  clientWorldRuntime.registerDisposer("building-placed-listener", () =>
+    window.removeEventListener("knowcraft:building-placed", handleBuildingPlaced));
+  clientWorldRuntime.registerDisposer("building-removed-listener", () =>
+    window.removeEventListener("knowcraft:building-removed", handleBuildingRemoved));
+  clientWorldRuntime.registerDisposer("bots-changed-listener", () =>
+    window.removeEventListener("knowcraft:bots-changed", handleBotsChanged));
+  clientWorldRuntime.registerDisposer("player-sprite-change-listener", () =>
+    window.removeEventListener("knowcraft:player-sprite-change", handlePlayerSpriteChange));
+  clientWorldRuntime.registerDisposer("robot-spawned-listener", () =>
+    window.removeEventListener("knowcraft:robot-spawned", triggerSpawnEffect));
   canvas.hidden = !isActive();
   uiCanvas.hidden = !isActive();
   holder.classList.toggle("is-2d-world", isActive());

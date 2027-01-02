@@ -1,13 +1,12 @@
 """Read-only handoff from a published World to Region Runtime.
 
-ROLE: adapt verified immutable terrain artifacts into Region-local Runtime capabilities.
-FLOW: verify published snapshot -> expose one immutable terrain capability per Region ->
+ROLE: adapt verified immutable terrain and Region-layer artifacts into Runtime configuration capabilities.
+FLOW: verify published snapshot -> expose immutable terrain/resource-layer capabilities per Region ->
 register each 16x16 tile Region as its singleton runtime Chunk before host start.
 LEVELS: L1 = persistent World bootstrap; L2 = World Creation/Region Runtime boundary;
 L3 = build_published_terrain_modules and register_published_regions.
-STATUS: PARTIAL — terrain capability and placement adapters are implemented in source.
-NEXT: add versioned object/resource layers plus authoritative player/Headquarters
-state before claiming a playable World; database provisioning gates opt-in startup.
+STATUS: PARTIAL — terrain/resource configuration providers and placement adapters are implemented in source.
+NEXT: object placement, authoritative entity initialization, and player/Headquarters state before claiming a playable World; database provisioning gates opt-in startup.
 LIMITS: does not generate, publish, mutate gameplay state, acquire ownership, install
 fences, start Runtime, create entities, or provide client transport.
 """

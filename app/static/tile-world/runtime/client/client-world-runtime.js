@@ -4,8 +4,8 @@
   const root = window.KnowcraftGameRuntime || (window.KnowcraftGameRuntime = {});
 
   function create(options = {}) {
-    if (typeof options.worldId !== "string" || !options.worldId.trim()) {
-      throw new TypeError("ClientWorldRuntime requires worldId");
+    if (typeof options.sessionId !== "string" || !options.sessionId.trim()) {
+      throw new TypeError("ClientWorldRuntime requires sessionId");
     }
     if (!root.WorldActivityManager) throw new Error("WorldActivityManager must load before ClientWorldRuntime");
 
@@ -22,6 +22,7 @@
     const initialized = [];
     let initializationPromise = null;
     let destroyed = false;
+    let initializedSuccessfully = false;
 
     const unsubscribe = activity.subscribe(change => {
       if (!driver) return;
@@ -55,6 +56,7 @@
           }
           if (destroyed) throw new Error("ClientWorldRuntime was destroyed during initialization");
           activity.setMode(root.Shared.MODES.ACTIVE, "world-initialized");
+          initializedSuccessfully = true;
           return true;
         } catch (error) {
           for (const lifecycle of initialized.splice(0).reverse()) {
@@ -84,6 +86,7 @@
           console.error("[ClientWorldRuntime] Lifecycle destroy failed:", lifecycle.id, error);
         }
       }
+      initializedSuccessfully = false;
       unsubscribe();
       driver?.destroy();
       activity.destroy();
@@ -91,7 +94,7 @@
     }
 
     return Object.freeze({
-      worldId: options.worldId,
+      sessionId: options.sessionId,
       activity,
       registerLifecycle,
       initialize,
@@ -106,9 +109,9 @@
       },
       setMode: (mode, reason) => activity.setMode(mode, reason),
       getDiagnostics: () => ({
-        worldId: options.worldId,
+        sessionId: options.sessionId,
         mode: activity.getMode(),
-        initialized: Boolean(initializationPromise && initialized.length === lifecycles.size),
+        initialized: initializedSuccessfully,
         lifecycleIds: [...lifecycles.keys()],
         driverAttached: Boolean(driver)
       }),

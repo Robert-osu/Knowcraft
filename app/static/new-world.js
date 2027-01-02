@@ -158,6 +158,7 @@
   } catch (_) { /* Storage may be unavailable. */ }
   const player = { x: TILE_SIZE / 2, y: TILE_SIZE / 2, facingAngle: savedFacingAngle };
   const serverMovementTargets = [];
+  const pendingLocalTransferEvents = [];
   let lastMovementCommandAt = 0;
 
   // The server's committed actor projection is the only source of player identity
@@ -170,6 +171,7 @@
     player.x = (position.x + 0.5) * TILE_SIZE;
     player.y = (position.y + 0.5) * TILE_SIZE;
     serverMovementTargets.length = 0;
+    pendingLocalTransferEvents.length = 0;
     player.actorId = actor.actor_id;
     player.playerId = actor.player_id;
     player.regionId = actor.region_id;
@@ -178,6 +180,39 @@
     }));
   }
   window.addEventListener("knowcraft:server-actor-ready", event => applyServerActor(event.detail?.actor));
+  const movementAngles = {
+    north: Math.PI, south: 0, east: -Math.PI / 2, west: Math.PI / 2
+  };
+  function applyLocalCommittedPosition(payload, reason) {
+    const position = payload?.position;
+    if (!Number.isSafeInteger(position?.x) || !Number.isSafeInteger(position?.y)) return false;
+    if (Number.isFinite(movementAngles[payload.direction])) {
+      player.facingAngle = movementAngles[payload.direction];
+    }
+    serverMovementTargets.push({
+      x: (position.x + 0.5) * TILE_SIZE,
+      y: (position.y + 0.5) * TILE_SIZE
+    });
+    startMovementLoop(reason);
+    return true;
+  }
+  function flushPendingLocalTransferEvents() {
+    let progressed = true;
+    while (progressed) {
+      progressed = false;
+      const index = pendingLocalTransferEvents.findIndex(item =>
+        item.payload.source_region_id === player.regionId
+      );
+      if (index < 0) continue;
+      const [item] = pendingLocalTransferEvents.splice(index, 1);
+      if (item.payload.destination_region_id === player.regionId) continue;
+      if (item.payload.destination_region_id !== item.event.region_id) continue;
+      player.regionId = item.payload.destination_region_id;
+      if (applyLocalCommittedPosition(item.payload, "server-committed-player-region-transfer")) {
+        progressed = true;
+      }
+    }
+  }
   window.addEventListener("knowcraft:world-event", event => {
     const committed = event.detail;
     const payload = committed?.payload;
@@ -188,25 +223,32 @@
       payload?.actor_id !== player.actorId ||
       payload?.player_id !== player.playerId
     ) return;
-    if (isMove && payload.region_id !== player.regionId) return;
-    if (isTransferIn && (
-      payload.source_region_id !== player.regionId ||
-      payload.destination_region_id !== committed.region_id
-    )) return;
-    const position = payload.position;
-    if (!Number.isSafeInteger(position?.x) || !Number.isSafeInteger(position?.y)) return;
-    const angles = { north: Math.PI, south: 0, east: -Math.PI / 2, west: Math.PI / 2 };
-    if (Number.isFinite(angles[payload.direction])) {
-      player.facingAngle = angles[payload.direction];
+    if (isMove) {
+      if (payload.region_id !== player.regionId) return;
+      applyLocalCommittedPosition(payload, "server-committed-player-movement");
+      return;
     }
-    if (isTransferIn) player.regionId = payload.destination_region_id;
-    serverMovementTargets.push({
-      x: (position.x + 0.5) * TILE_SIZE,
-      y: (position.y + 0.5) * TILE_SIZE
-    });
-    startMovementLoop(
-      isTransferIn ? "server-committed-player-region-transfer" : "server-committed-player-movement"
-    );
+    if (
+      typeof payload.source_region_id !== "string" ||
+      typeof payload.destination_region_id !== "string" ||
+      payload.destination_region_id !== committed.region_id ||
+      !Object.prototype.hasOwnProperty.call(movementAngles, payload.direction) ||
+      !Number.isSafeInteger(payload.position?.x) ||
+      !Number.isSafeInteger(payload.position?.y) ||
+      payload.source_region_id === payload.destination_region_id
+    ) return;
+    if (payload.destination_region_id === player.regionId) return;
+    if (payload.source_region_id === player.regionId) {
+      player.regionId = payload.destination_region_id;
+      applyLocalCommittedPosition(payload, "server-committed-player-region-transfer");
+      flushPendingLocalTransferEvents();
+      return;
+    }
+    if (!pendingLocalTransferEvents.some(item => item.event.event_id === committed.event_id)) {
+      pendingLocalTransferEvents.push({ event: committed, payload });
+      if (pendingLocalTransferEvents.length > 32) pendingLocalTransferEvents.shift();
+    }
+    flushPendingLocalTransferEvents();
   });
   applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
 

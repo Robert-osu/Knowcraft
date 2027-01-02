@@ -37,6 +37,7 @@
 
     let destroyed = false;
     let initializationPromise = null;
+    const abortController = new AbortController();
     let textureLoader = null;
     let entityRegistry = null;
     let buildingSystem = null;
@@ -53,6 +54,7 @@
     function destroy() {
       if (destroyed) return;
       destroyed = true;
+      abortController.abort();
       if (regionLoadedHandler) window.removeEventListener("knowcraft:world-region-loaded", regionLoadedHandler);
       if (regionUnloadedHandler) window.removeEventListener("knowcraft:world-region-unloaded", regionUnloadedHandler);
       regionLoadedHandler = null;
@@ -86,7 +88,7 @@
       const completeWorldPhase = loadingTiming?.begin("Полная инициализация мира");
       const snapshotPhase = loadingTiming?.begin("Получение авторитетного снимка мира");
       reportProgress(24, "Получение мира с сервера");
-      const serverSnapshot = await getWorldSnapshot();
+      const serverSnapshot = await getWorldSnapshot({ signal: abortController.signal });
       assertActive();
       const snapshotWorld = serverSnapshot?.world;
       const snapshotRegions = serverSnapshot?.regions;

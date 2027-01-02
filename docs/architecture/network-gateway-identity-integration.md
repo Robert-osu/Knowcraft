@@ -1,6 +1,6 @@
 # Knowcraft Network Gateway — Identity integration
 
-Status: **Stage 2 partial — authenticated WebSocket, durable player actor bootstrap, immutable published-World snapshot transport/client bootstrap implemented; mutable replication and gameplay ingress pending**
+Status: **Stage 2 partial — authenticated WebSocket, durable player actor bootstrap, immutable World bootstrap, mutable player-actor snapshot/event transport, and client character projection rendering implemented; authoritative movement and gameplay ingress pending**
 
 ## Purpose
 
@@ -93,9 +93,9 @@ call a hosted Scheduler directly.
 - [ ] Route gameplay commands to the correct Region through the Region host, with
       server-assigned source identity and existing bounded fair admission.
 - [x] Add bounded WebSocket lifetime, Origin validation, and revocation/expiry reconnect behavior.
-- [x] Connect the browser NetworkClient to the same-origin authenticated Gateway and apply `player.actor.ready` to the local player position.
+- [x] Connect the browser NetworkClient to the same-origin authenticated Gateway, apply `player.actor.ready`, and render other committed player-actor projections through CharacterRegistry.
 - [x] Deliver an integrity-checked initial published World snapshot (manifest, terrain, and object/resource layers) through the authenticated Gateway; the browser builds its initial map/buildings from that snapshot.
-- [ ] Add mutable durable Region-state snapshot/replication (the current bootstrap snapshot contains immutable published configuration, not live gameplay state).
+- [x] Add allowlisted mutable player-actor Region snapshots with committed state versions and ordered Domain Event replay; other gameplay resources remain excluded.
 - [ ] Add live actor/world replication and command-status delivery.
 - [ ] Verify the full flow in a controlled environment before enabling public multiplayer.
 
@@ -122,3 +122,8 @@ The browser applies `player.actor.spawned` to its in-memory Region actor project
 
 
 Event polling batches the per-Region cursors into one bounded SELECT per poll rather than issuing one query per Region. Each Region retains its own ordered cursor; there is intentionally no synthetic global World sequence.
+
+
+### Player actor presentation
+
+The browser reads the completed mutable Region snapshot from `WorldNetworkClient` after World bootstrap. `new-world.js` registers every other `kind=player` actor as a stable `CharacterRegistry` render record, skips the authenticated local actor to avoid drawing it twice, and re-syncs after accepted Region events. All player records use the existing robot atlas and depth resolver. This is display-only: the current PlayerController still mutates the local player coordinates, no movement command is accepted by Gateway, and the server does not yet publish movement events. Snapshot actors also do not imply that a player is currently connected.

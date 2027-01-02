@@ -32,6 +32,11 @@ def upgrade() -> None:
         CONSTRAINT fk_world_creation_layer_version
             FOREIGN KEY (world_id, definition_version)
             REFERENCES public.world_creation_versions (world_id, definition_version)
+            ON DELETE RESTRICT,
+        CONSTRAINT fk_world_creation_layer_region_artifact
+            FOREIGN KEY (world_id, definition_version, region_id)
+            REFERENCES public.world_creation_region_artifacts
+                (world_id, definition_version, region_id)
             ON DELETE RESTRICT
     );
 

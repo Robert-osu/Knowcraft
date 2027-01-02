@@ -1,9 +1,7 @@
-"""Authenticated WebSocket ingress for the multiplayer Gateway foundation.
+"""Authenticated WebSocket ingress for player bootstrap, replication, and movement.
 
-This stage establishes the Oathkeeper-to-Gateway identity boundary, bounded
-connection lifecycle, initial player actor materialization, immutable World bootstrap,
-and allowlisted mutable Region snapshots with ordered Domain Event replay. Gameplay
-command routing remains disabled until command authorization and domain handlers exist.
+The Gateway derives player and actor identity from the verified session and routes
+direction-only movement intents through the trusted Region host.
 """
 from __future__ import annotations
 
@@ -188,6 +186,7 @@ async def game_websocket(websocket: WebSocket) -> None:
         return
 
     next_event_poll = time.monotonic()
+    last_movement_admitted = 0.0
     try:
         while True:
             remaining = lifetime - (time.monotonic() - connected_at)
@@ -237,15 +236,63 @@ async def game_websocket(websocket: WebSocket) -> None:
                 await websocket.send_json({"type": "pong", "requestId": message.get("requestId")})
                 continue
 
-            # Actor bootstrap is available, but gameplay command dispatch remains
-            # disabled until command schemas, authorization, and replication are wired.
-            # Never use actor_id/source_id supplied by the client as authority.
+            if message.get("type") == "world.command":
+                payload = message.get("payload")
+                command_id = message.get("commandId")
+                if (
+                    message.get("protocolVersion") != 1
+                    or message.get("worldId") != runtime.world_id
+                    or not isinstance(payload, dict)
+                    or payload.get("type") != "player.move"
+                    or set(payload) != {"type", "direction"}
+                    or payload.get("direction") not in ("north", "south", "east", "west")
+                    or not isinstance(command_id, str)
+                ):
+                    await websocket.send_json({
+                        "type": "world.command.rejected",
+                        "commandId": command_id if isinstance(command_id, str) else None,
+                        "code": "invalid_player_move",
+                    })
+                    continue
+
+                now = time.monotonic()
+                if now - last_movement_admitted < 0.075:
+                    await websocket.send_json({
+                        "type": "world.command.rejected",
+                        "commandId": command_id,
+                        "code": "movement_rate_limited",
+                    })
+                    continue
+                try:
+                    admitted = await run_in_threadpool(
+                        runtime.submit_player_move,
+                        player_id=identity.player_id,
+                        command_id=command_id,
+                        direction=payload["direction"],
+                    )
+                except Exception:
+                    admitted = False
+                if admitted:
+                    last_movement_admitted = now
+                    await websocket.send_json({
+                        "type": "world.command.queued",
+                        "commandId": command_id,
+                    })
+                else:
+                    await websocket.send_json({
+                        "type": "world.command.rejected",
+                        "commandId": command_id,
+                        "code": "player_move_not_admitted",
+                    })
+                continue
+
+            # No other gameplay command is enabled. Client actor/source IDs are
+            # never accepted as authority.
             await websocket.send_json({
                 "type": "gateway.error",
                 "code": "gameplay_commands_not_ready",
-                "message": "Gameplay commands are not enabled yet.",
+                "message": "This gameplay command is not enabled.",
             })
-            await websocket.close(code=1013, reason="Gameplay ingress is not ready")
-            return
+            continue
     except WebSocketDisconnect:
         return

@@ -486,7 +486,14 @@
       });
       return { startX, startY, endX, endY, stats: renderStats };
     }
-    return Object.freeze({ render });
+    let destroyed = false;
+    function destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      bitmapCache.destroy?.();
+    }
+
+    return Object.freeze({ render, destroy });
   }
   return Object.freeze({ createRenderer });
 });

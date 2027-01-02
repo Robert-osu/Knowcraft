@@ -25,7 +25,7 @@
 - A committed `player.actor.transferred_out` event for this player triggers a directory lookup and window recenter. Newly entering Regions are sent with their current actor projection; Regions leaving the window are unloaded.
 - Event cursors exist only for active Regions. PostgreSQL remains authoritative for every Region; the client window is only a bounded projection.
 - The client inserts streamed terrain/resources into its TileMap and removes those cells on unload. The global Region catalog is retained for world bounds and identity checks.
-- Current limitation: static building definitions/placements are initialized from the initial window. The current Headquarters/Terminal start package is in that window, but general object/building streaming for future placements is not implemented yet.
+- Static building definitions/placements are sent separately as a compact global object catalog, so a returning player can spawn far from Headquarters without losing its definition. Mutable object-placement deltas and player-built structures are not implemented yet.
 - No application tests, CI, or browser acceptance checks were run for this change. Static source review only.
 
 ## Test environment state

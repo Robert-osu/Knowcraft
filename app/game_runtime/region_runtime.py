@@ -535,13 +535,6 @@ class ServerMultiRegionRuntime:
                 ):
                     return False
 
-            source_owner, source_coordinator = self._region_commit_capabilities(
-                source_entry, source_region_id,
-            )
-            destination_owner, destination_coordinator = self._region_commit_capabilities(
-                destination_entry, destination_region_id,
-            )
-
             deadline = time.monotonic() + 10.0
             while any(
                 entry.scheduler.diagnostics()["pending_commands"] > 0
@@ -636,6 +629,14 @@ class ServerMultiRegionRuntime:
                 if stored is None or stored.status is not CommandStatus.QUEUED:
                     raise RuntimeError("transfer command receipt is not durably queued")
 
+                # Capture both current grants only after the local Schedulers are
+                # frozen and the command queues are drained, minimizing lease age.
+                source_owner, source_coordinator = self._region_commit_capabilities(
+                    source_entry, source_region_id,
+                )
+                destination_owner, destination_coordinator = self._region_commit_capabilities(
+                    destination_entry, destination_region_id,
+                )
                 try:
                     self._postgres_committer.commit_actor_region_transfer(
                         world_id=self.world_id,

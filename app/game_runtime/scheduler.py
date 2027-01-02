@@ -39,6 +39,7 @@ from types import MappingProxyType
 import math
 from threading import Event, Lock, get_ident
 import time
+import traceback
 from typing import Any, Callable, Mapping
 
 from .contracts import CommandEnvelope, CommandStatus
@@ -1466,6 +1467,7 @@ class ServerSimulationScheduler:
                 self._owner_thread_id == get_ident(), self._running,
                 self._stepping, self.mode,
             )
+            logger.error("Scheduler failure stack (frames only):\\n%s", "".join(traceback.format_tb(exc.__traceback__)))
             raise
         finally:
             try:

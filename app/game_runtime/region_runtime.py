@@ -7,7 +7,7 @@ the configured Region module graph -> initialize on first successful tick -> adm
 commands while readiness and epoch checks pass -> stop and join every owned Region thread.
 LEVELS: L1 = server/Region hosting and authority architecture; L2 = runtime hosting,
 readiness, and ingress; L3 = ServerMultiRegionRuntime and Region host entries.
-STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness,
+STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness, player actor bootstrap,
 ownership grant renewal, PostgreSQL fence revocation, internal durable command-status
 retrieval, and configuration-time gameplay module registration are wired. The host can
 own an injected Outbox relay worker. A first Headquarters assignment-report consumer
@@ -331,7 +331,13 @@ class ServerMultiRegionRuntime:
             if status_value == "completed":
                 raise RuntimeError("player spawn receipt completed without its actor state")
             if status_value == "executing":
-                raise RuntimeError("player spawn command outcome is ambiguous; Region recovery is required")
+                return {
+                    "status": "pending",
+                    "actor_id": actor_id,
+                    "player_id": canonical_player_id,
+                    "region_id": region_id,
+                    "command_id": command_id,
+                }
         command = CommandEnvelope(
             world_id=self.world_id,
             command_id=command_id,

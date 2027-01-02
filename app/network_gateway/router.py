@@ -1,8 +1,8 @@
 """Authenticated WebSocket ingress for the multiplayer Gateway foundation.
 
 This stage establishes the Oathkeeper-to-Gateway identity boundary and bounded
-connection lifecycle. Gameplay command routing remains disabled until player-to-actor
-materialization and Region selection are implemented.
+connection lifecycle and initial player actor materialization. Gameplay command routing
+remains disabled until command authorization and live replication are implemented.
 """
 from __future__ import annotations
 
@@ -87,6 +87,22 @@ async def game_websocket(websocket: WebSocket) -> None:
                 player_id=identity.player_id,
             )
             if actor is None:
+                command_id = spawn.get("command_id") if isinstance(spawn, dict) else None
+                if command_id:
+                    status = await run_in_threadpool(
+                        runtime.get_command_status,
+                        spawn_region_id,
+                        source_id=f"player:{identity.player_id}",
+                        command_id=command_id,
+                    )
+                    if status is not None and status.status.value in ("failed", "rejected"):
+                        await websocket.send_json({
+                            "type": "gateway.error",
+                            "code": "player_spawn_failed",
+                            "message": "The authoritative Region rejected the player spawn.",
+                        })
+                        await websocket.close(code=1008, reason="Player spawn failed")
+                        return
                 await asyncio.sleep(0.1)
         if actor is None:
             await websocket.send_json({

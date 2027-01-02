@@ -111,10 +111,10 @@ The authenticated browser entry point is `app/static/game-entry.js`. Its ordered
 
 Current static source audit:
 
-- 80 ordered scripts: 78 active `tile-world/core` modules plus the shared runtime contract and Gateway network client.
+- 82 ordered scripts: 78 active `tile-world/core` modules plus four Runtime/Gateway modules (`runtime-contracts`, `activity-manager`, `client-world-runtime`, and `network-client`).
 - Three trailing scripts are loaded after the authenticated Gateway snapshot: `new-world.js`, `evolution-choice.js`, and `evolution-stage-choice.js`.
 - Assistant presentation/bootstrap modules are loaded by a separate assistant initialization path.
-- `ClientWorldRuntime`, `WorldActivityManager`, and `RenderScheduler` are not yet instantiated by the current world bootstrap. They are not eagerly loaded until the new runtime owns the world lifecycle.
+- `ClientWorldRuntime` and `WorldActivityManager` are active: Runtime owns published-World bootstrap initialization and the existing `WorldLoop` driver boundary. `RenderScheduler` remains excluded to avoid a second frame scheduler.
 - `WorldNetworkClient` remains active and depends on `runtime/shared/runtime-contracts.js`.
 
 The current world still depends on the existing `KnowcraftTileWorld` modules. The dependency paths include:
@@ -127,9 +127,9 @@ The current world still depends on the existing `KnowcraftTileWorld` modules. Th
 - `BotManager` → bot processor and bot brain; `BaseCoordinationCenter` → terminal endpoint and path codec.
 - Headquarters dispatch/worker services depend on the pathfinder, behavior library, knowledge map, skills, mining controller, and territory scan.
 
-The following scripts had no reachable caller in the current authenticated startup dependency graph and were removed from the eager list (the source files remain in the repository): `achievement-client.js`, the six `terminal-map-*.js` modules, `terminal-management.js`, and the uninstantiated `activity-manager.js`, `render-scheduler.js`, and `client-world-runtime.js`.
+The following nine scripts remain outside the eager list because they have no active caller or would create a competing scheduler (the source files remain in the repository): `achievement-client.js`, the six `terminal-map-*.js` modules, `terminal-management.js`, and `render-scheduler.js`.
 
-This is a bounded loading cleanup, not completion of the Runtime migration: `new-world.js` still assembles the active game through the legacy global `KnowcraftTileWorld` API. No tests, CI, or browser runtime checks were run; this boundary is based on static source reachability only.
+This is a bounded loading cleanup and first lifecycle integration, not completion of the Runtime migration: `new-world.js` still assembles most active game subsystems through the legacy global `KnowcraftTileWorld` API. No tests, CI, or browser runtime checks were run; this boundary is based on static source reachability only.
 
 
 ## Client Runtime lifecycle ownership (2027-01-02)

@@ -470,20 +470,32 @@ class ServerMultiRegionRuntime:
 
     @staticmethod
     def _wait_for_region_modes(
-        entries: tuple[_RegionEntry, ...], mode: str, *, timeout_seconds: float,
+        entries: tuple[_RegionEntry, ...],
+        modes: str | Mapping[str, str],
+        *,
+        timeout_seconds: float,
     ) -> None:
+        def expected_mode(entry: _RegionEntry) -> str:
+            if isinstance(modes, Mapping):
+                value = modes.get(entry.definition.region_id)
+                if value not in ("ACTIVE", "LOW_ACTIVITY", "SUSPENDED"):
+                    raise RuntimeError("transfer resume mode is missing or invalid")
+                return value
+            return modes
+
         deadline = time.monotonic() + timeout_seconds
         while True:
             if all(
-                entry.scheduler.mode == mode
-                and entry.scheduler.command_admission_open == (mode != "SUSPENDED")
+                entry.scheduler.mode == expected_mode(entry)
+                and entry.scheduler.command_admission_open
+                    == (expected_mode(entry) != "SUSPENDED")
                 for entry in entries
             ):
                 return
             if any(entry.error is not None or entry.stop.is_set() for entry in entries):
                 raise RuntimeError("Region failed while changing transfer suspension state")
             if time.monotonic() >= deadline:
-                raise TimeoutError(f"Regions did not reach {mode} mode before timeout")
+                raise TimeoutError(f"Regions did not reach requested transfer modes before timeout")
             time.sleep(0.01)
 
     def _commit_local_player_transfer(
@@ -534,6 +546,17 @@ class ServerMultiRegionRuntime:
                     or any(entry.state != "running" or not entry.ready for entry in ordered_entries)
                 ):
                     return False
+            prior_modes = {
+                entry.definition.region_id: entry.scheduler.mode
+                for entry in ordered_entries
+            }
+            if any(
+                mode not in ("ACTIVE", "LOW_ACTIVITY")
+                or not entry.scheduler.command_admission_open
+                for entry in ordered_entries
+                for mode in (prior_modes[entry.definition.region_id],)
+            ):
+                return False
 
             deadline = time.monotonic() + 10.0
             while any(
@@ -621,9 +644,11 @@ class ServerMultiRegionRuntime:
                     # Scheduler while both Regions were draining. It is already
                     # terminal; do not reinterpret its result as a Region transfer.
                     for entry in ordered_entries:
-                        entry.scheduler.request_mode("ACTIVE")
+                        entry.scheduler.request_mode(
+                            prior_modes[entry.definition.region_id],
+                        )
                     self._wait_for_region_modes(
-                        ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                        ordered_entries, prior_modes, timeout_seconds=5.0,
                     )
                     return True
                 if stored is None or stored.status is not CommandStatus.QUEUED:
@@ -724,9 +749,11 @@ class ServerMultiRegionRuntime:
                     time.sleep(0.01)
 
                 for entry in ordered_entries:
-                    entry.scheduler.request_mode("ACTIVE")
+                    entry.scheduler.request_mode(
+                        prior_modes[entry.definition.region_id],
+                    )
                 self._wait_for_region_modes(
-                    ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                    ordered_entries, prior_modes, timeout_seconds=5.0,
                 )
                 return True
             except Exception as exc:
@@ -744,10 +771,12 @@ class ServerMultiRegionRuntime:
                             entry.state = "failed"
                 elif suspension_requested:
                     for entry in ordered_entries:
-                        entry.scheduler.request_mode("ACTIVE")
+                        entry.scheduler.request_mode(
+                            prior_modes[entry.definition.region_id],
+                        )
                     try:
                         self._wait_for_region_modes(
-                            ordered_entries, "ACTIVE", timeout_seconds=5.0,
+                            ordered_entries, prior_modes, timeout_seconds=5.0,
                         )
                     except Exception:
                         with self._lock:

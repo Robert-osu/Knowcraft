@@ -1,6 +1,6 @@
 # Knowcraft Network Gateway — Identity integration
 
-Status: **Stage 2 partial — authenticated WebSocket, durable actor bootstrap, World/runtime snapshots, actor rendering, and direction-only authoritative movement in the Headquarters Region implemented; actor transfer protocol specified; its database/runtime implementation and broader gameplay ingress remain pending**
+Status: **Stage 2 partial — authenticated WebSocket, durable actor bootstrap, World/runtime snapshots, actor rendering, directory-backed actor location lookup, and direction-only movement implemented; atomic dual-fence transfer SQL/committer source added but not applied or wired to Scheduler; remote owner routing and broader gameplay ingress remain pending**
 
 ## Purpose
 
@@ -61,8 +61,13 @@ persists both identities together with the actor's spawn position. The
 remains Headquarters-only. The world-wide directory is transactionally projected
 from committed Region state; actor transfer and remote owner routing are still pending.
 
-The Region runtime already exposes trusted command admission through its host and
-requires server-assigned `source_id`. The current movement ingress resolves the stable actor in the Headquarters Region and submits through `ServerMultiRegionRuntime`, never directly to a hosted Scheduler. A world-wide actor index and current-Region lookup are still required before movement can cross Region boundaries.
+The Region runtime exposes trusted command admission through its host and
+requires server-assigned `source_id`. Movement ingress resolves the actor's current
+Region through the DB-maintained directory and submits through
+`ServerMultiRegionRuntime`, never directly to a hosted Scheduler. The directory and
+current-Region lookup are implemented in source. Boundary movement remains disabled
+until both Schedulers can prepare/freeze and publish the transfer, and remote owner
+routing can reach the current Region host.
 
 ## Deployment notes
 

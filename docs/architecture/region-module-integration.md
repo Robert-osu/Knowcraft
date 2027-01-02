@@ -141,3 +141,13 @@ The module host does not weaken or replace any of these guarantees.
 ## 7. Verification status
 
 Static source integration only. The source and documentation were inspected and updated together. Tests, CI, application startup, Region runtime, PostgreSQL, etcd, migrations, and deployment were not executed.
+
+
+### Command-owned Region resources
+
+A Region resource has exactly one owning principal. The owner may be a scheduled
+system, a command-only module, or both. Command-only owners are validated against
+registered command handlers at Scheduler seal time and do not require an artificial
+periodic no-op system. Every system/command writer must match the resource's declared
+owner; command write access remains transaction-scoped and is published only after
+the authoritative commit.

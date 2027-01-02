@@ -1205,7 +1205,13 @@ class ServerSimulationScheduler:
                 event_count = len(self._events)
                 # The stepping guard is active before lifecycle callbacks run.
                 ordered_systems = self._system_registry.ordered_systems()
-                self._resource_registry.seal(ordered_systems)
+                self._resource_registry.seal(
+                    ordered_systems,
+                    (
+                        (registration.owner_system_id, registration.write_resources)
+                        for registration in self._command_handlers.values()
+                    ),
+                )
                 if not self._command_handlers_validated:
                     if self._postgres_committer is not None:
                         unsafe_systems = sorted(

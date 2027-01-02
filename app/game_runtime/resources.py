@@ -5,7 +5,8 @@ FLOW: register each resource with one owning system -> issue scoped capabilities
 stage command replacements -> publish declared writes only after authoritative commit.
 LEVELS: L1 = single-writer Region state architecture; L2 = system/resource access and
 in-process mutation boundary; L3 = ResourceRegistry and scoped access capabilities.
-STATUS: PARTIAL — scoped access and post-commit publication are implemented; Scheduler
+STATUS: PARTIAL — scoped access and post-commit publication are implemented; one
+resource owner may be a scheduled system, a command-only module, or both. Scheduler
 requires explicit Outbox-only policy declarations for durable callbacks.
 NEXT: classify domain state as exact-durable, checkpointed, or ephemeral and define
 serializable resource schemas for durable state.
@@ -272,12 +273,18 @@ class ResourceRegistry:
         self._values[resource_id] = stored_value
         self._descriptors[resource_id] = ResourceDescriptor(resource_id, owner_system_id)
 
-    # Validate that every resource has exactly one declared writer: its owner system.
-    def seal(self, systems: Iterable[Any]) -> None:
+    # Every resource has one owning principal. It may be a scheduled system,
+    # command-only module, or both; command-only resources do not need fake tick systems.
+    def seal(
+        self,
+        systems: Iterable[Any],
+        command_writers: Iterable[tuple[str, Iterable[str]]] = (),
+    ) -> None:
         if self._sealed:
             return
         descriptors = {system.system_id: system for system in systems}
-        declared_writers: dict[str, list[str]] = {}
+        system_writers: dict[str, list[str]] = {}
+        command_writer_ids: dict[str, list[str]] = {}
         for system in descriptors.values():
             for resource_id in (*system.read_resources, *system.write_resources):
                 if resource_id not in self._descriptors:
@@ -285,18 +292,43 @@ class ResourceRegistry:
                         f"system {system.system_id} references missing resource {resource_id}"
                     )
             for resource_id in system.write_resources:
-                declared_writers.setdefault(resource_id, []).append(system.system_id)
+                system_writers.setdefault(resource_id, []).append(system.system_id)
+
+        for owner_id, resource_ids in command_writers:
+            if not isinstance(owner_id, str) or not owner_id.strip():
+                raise ResourceRegistryError("command resource owner must be non-empty")
+            for resource_id in resource_ids:
+                if resource_id not in self._descriptors:
+                    raise ResourceRegistryError(
+                        f"command owner {owner_id} references missing resource {resource_id}"
+                    )
+                command_writer_ids.setdefault(resource_id, []).append(owner_id)
 
         for resource_id, resource in self._descriptors.items():
-            if resource.owner_system_id not in descriptors:
+            owners = (
+                system_writers.get(resource_id, [])
+                + command_writer_ids.get(resource_id, [])
+            )
+            if not owners or any(owner != resource.owner_system_id for owner in owners):
                 raise ResourceRegistryError(
-                    f"resource {resource_id} has missing owner system {resource.owner_system_id}"
+                    f"resource {resource_id} must be written only by its owner "
+                    f"{resource.owner_system_id}; declared writers: "
+                    f"{', '.join(owners) or 'none'}"
                 )
-            writers = declared_writers.get(resource_id, [])
-            if writers != [resource.owner_system_id]:
+            if (
+                resource.owner_system_id in descriptors
+                and system_writers.get(resource_id, []) != [resource.owner_system_id]
+            ):
                 raise ResourceRegistryError(
-                    f"resource {resource_id} must have exactly one writer, its owner "
-                    f"{resource.owner_system_id}; declared writers: {', '.join(writers) or 'none'}"
+                    f"resource {resource_id} must have exactly one scheduled writer, "
+                    f"its owner {resource.owner_system_id}"
+                )
+            if (
+                resource.owner_system_id not in descriptors
+                and system_writers.get(resource_id)
+            ):
+                raise ResourceRegistryError(
+                    f"resource {resource_id} has scheduled writers but no owner system"
                 )
         self._sealed = True
 

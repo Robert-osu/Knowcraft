@@ -7,6 +7,8 @@
 
 ## Implemented in source
 
+- The anonymous `/game` shell loads only the identity gate and its CSS. Game stylesheets and the world runtime script graph are deferred until `knowcraft:identity-ready`; the loader and world host remain hidden before authentication. This prevents world renderers, texture loading, bots, profiler, and map assets from initializing on the login screen.
+
 - Identity registration creates one stable `player_id` per account; the account session is stored as a hash in `identity.sessions`.
 - The WebSocket Gateway at `/api/game/ws` verifies the same-origin HttpOnly `knowcraft_session` cookie using the restricted Identity DB role. It derives `user_id` and `player_id` from the database, enforces an explicit Origin allowlist, and rechecks session revocation/expiry every 15 seconds.
 - Gateway bootstrap creates or resolves the authenticated player's Region-owned actor and waits for its durable spawn commit.

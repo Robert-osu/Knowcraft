@@ -180,21 +180,33 @@
   window.addEventListener("knowcraft:server-actor-ready", event => applyServerActor(event.detail?.actor));
   window.addEventListener("knowcraft:world-event", event => {
     const committed = event.detail;
-    if (committed?.event_type !== "player.actor.moved" ||
-        committed.payload?.actor_id !== player.actorId ||
-        committed.payload?.player_id !== player.playerId ||
-        committed.payload?.region_id !== player.regionId) return;
-    const position = committed.payload.position;
+    const payload = committed?.payload;
+    const isMove = committed?.event_type === "player.actor.moved";
+    const isTransferIn = committed?.event_type === "player.actor.transferred_in";
+    if (
+      (!isMove && !isTransferIn) ||
+      payload?.actor_id !== player.actorId ||
+      payload?.player_id !== player.playerId
+    ) return;
+    if (isMove && payload.region_id !== player.regionId) return;
+    if (isTransferIn && (
+      payload.source_region_id !== player.regionId ||
+      payload.destination_region_id !== committed.region_id
+    )) return;
+    const position = payload.position;
     if (!Number.isSafeInteger(position?.x) || !Number.isSafeInteger(position?.y)) return;
     const angles = { north: Math.PI, south: 0, east: -Math.PI / 2, west: Math.PI / 2 };
-    if (Number.isFinite(angles[committed.payload.direction])) {
-      player.facingAngle = angles[committed.payload.direction];
+    if (Number.isFinite(angles[payload.direction])) {
+      player.facingAngle = angles[payload.direction];
     }
+    if (isTransferIn) player.regionId = payload.destination_region_id;
     serverMovementTargets.push({
       x: (position.x + 0.5) * TILE_SIZE,
       y: (position.y + 0.5) * TILE_SIZE
     });
-    startMovementLoop("server-committed-player-movement");
+    startMovementLoop(
+      isTransferIn ? "server-committed-player-region-transfer" : "server-committed-player-movement"
+    );
   });
   applyServerActor(window.KnowcraftGatewayClient?.getPlayerActor?.());
 
@@ -229,6 +241,7 @@
     const runtimeSnapshot = client?.getRuntimeWorldSnapshot?.();
     if (!runtimeSnapshot || !Array.isArray(runtimeSnapshot.regions)) return false;
     let changed = false;
+    const seenActorIds = new Set();
     for (const region of runtimeSnapshot.regions) {
       if (!Array.isArray(region?.actors)) continue;
       for (const actor of region.actors) {
@@ -237,6 +250,7 @@
             !Number.isSafeInteger(actor.position?.x) ||
             !Number.isSafeInteger(actor.position?.y) ||
             actor.region_id !== region.region_id) continue;
+        seenActorIds.add(actor.actor_id);
         const recordId = "server-player:" + actor.actor_id;
         const position = {
           x: (actor.position.x + 0.5) * TILE_SIZE,
@@ -282,6 +296,12 @@
         }
         changed = true;
       }
+    }
+    for (const [actorId, recordId] of serverActorCharacterIds) {
+      if (seenActorIds.has(actorId)) continue;
+      characterRegistry.remove(recordId);
+      serverActorCharacterIds.delete(actorId);
+      changed = true;
     }
     if (changed && worldReady) resize();
     return changed;

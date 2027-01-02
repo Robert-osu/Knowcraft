@@ -24,15 +24,15 @@
     "/static/tile-world/core/world-durability.js?v=world-durability-2",
     "/static/tile-world/core/mining-effects-renderer.js?v=expanded-obstacle-profiler-1",
     "/static/tile-world/core/mining-action.js?v=mining-strike-break-event-2",
-    "/static/tile-world/core/bitmap-cache.js?v=bitmap-cache-1",
-    "/static/tile-world/core/ground-chunk-cache.js?v=ground-idle-prefetch-1",
+    "/static/tile-world/core/bitmap-cache.js?v=runtime-render-resource-ownership-1",
+    "/static/tile-world/core/ground-chunk-cache.js?v=runtime-render-resource-ownership-1",
     "/static/tile-world/core/ground-layer-renderer.js?v=ground-layer-draw-profiler-2",
     "/static/tile-world/core/obstacle-layer-renderer.js?v=obstacle-layer-renderer-1",
     "/static/tile-world/core/rock-surface-renderer.js?v=rock-surface-state-clip-3",
     "/static/tile-world/core/lighting-config.js?v=lighting-config-1",
     "/static/tile-world/core/shadow-renderer.js?v=shadow-direct-chunk-draw-1",
     "/static/tile-world/core/drawable-renderer.js?v=drawable-renderer-1",
-    "/static/tile-world/core/world-viewport-renderer.js?v=world-viewport-render-frame-profiler-1",
+    "/static/tile-world/core/world-viewport-renderer.js?v=runtime-render-resource-ownership-1",
     "/static/tile-world/core/world-skills-dialog.js?v=world-skills-dialog-catalog-3",
     "/static/tile-world/core/world-achievements-dialog.js?v=world-achievements-dialog-1",
     "/static/tile-world/core/world-assistant-widget.js?v=world-assistant-widget-1",
@@ -59,7 +59,7 @@
     "/static/tile-world/core/world-scene-renderer.js?v=player-camera-follow-restored-1",
     "/static/tile-world/core/world-hud.js?v=world-hud-territory-progress-1",
     "/static/tile-world/core/world-profiler-ui.js?v=world-profiler-ui-1",
-    "/static/tile-world/core/world-render-surface-manager.js?v=world-render-surface-manager-1",
+    "/static/tile-world/core/world-render-surface-manager.js?v=runtime-render-resource-ownership-1",
     "/static/tile-world/core/world-effects-runtime.js?v=world-effects-runtime-1",
     "/static/tile-world/core/world-movement-intent.js?v=world-movement-intent-1",
     "/static/tile-world/core/world-player-action-coordinator.js?v=player-input-event-consumer-1",
@@ -85,11 +85,11 @@
     "/static/tile-world/core/world-agent-bridge.js?v=world-agent-bridge-base-authorization-1",
     "/static/tile-world/core/world-performance-monitor.js?v=world-performance-monitor-1",
     "/static/tile-world/core/ground-terrain-manager.js?v=authoritative-world-bounds-1",
-    "/static/tile-world/core/tile-renderer.js?v=rock-surface-operation-metrics-2"
+    "/static/tile-world/core/tile-renderer.js?v=runtime-render-resource-ownership-1"
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=active-region-streaming-4",
+    "/static/new-world.js?v=runtime-render-resource-ownership-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

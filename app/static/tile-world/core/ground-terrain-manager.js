@@ -37,6 +37,7 @@
       let addedObstacle = false;
       for (let y = startY; y < endY; y += 1) {
         for (let x = startX; x < endX; x += 1) {
+          if (tileWorld.authoritativeWorldBounds) continue;
           const existingGround = tileWorld.map.getTile(x, y, "ground");
           if (!existingGround) {
             const tileId = tileIdFor(x, y);

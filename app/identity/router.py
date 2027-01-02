@@ -39,7 +39,8 @@ class RegistrationInput(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password(cls, value: str) -> str:
-        hash_password(value)
+        if len(value) < 12 or len(value) > 128:
+            raise ValueError("Пароль должен содержать от 12 до 128 символов")
         return value
 
     @field_validator("email")
@@ -297,7 +298,7 @@ def set_email(payload: EmailInput, request: Request, account: dict = Depends(_cu
         raise HTTPException(status_code=409, detail="Этот email уже используется") from exc
     if _smtp_ready():
         _send_email(email, "Подтверждение email в Knowcraft",
-                    "Подтверди адрес: {{PUBLIC_URL}}/game?identity_action=verify-email&token=" + token)
+                    "Подтверди адрес: {{PUBLIC_URL}}/game#identity_action=verify-email&token=" + token)
         sent = True
     else:
         sent = False

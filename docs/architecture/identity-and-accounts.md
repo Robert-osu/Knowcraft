@@ -28,7 +28,7 @@ Status: **MVP source implementation; deployment and independent verification pen
 - Password reset consumes a one-time token and revokes all active sessions for the account.
 - Email recovery is permitted only for a verified email address. Unknown and unverified addresses receive the same response.
 - Identity uses a dedicated PostgreSQL component role and login. That login must not own identity tables, inherit other component roles, or access authoritative gameplay tables.
-- The application does not trust forwarded client IP headers for rate limiting. A trusted-proxy policy is a separate deployment concern.
+- The application does not trust forwarded client IP headers for rate limiting. A trusted-proxy policy is a separate deployment concern. Rate-limit counters commit independently of the request transaction so failed login attempts cannot roll them back.
 
 ## HTTP contract
 

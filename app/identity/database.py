@@ -63,7 +63,8 @@ def get_identity_engine() -> Engine:
                         SELECT 1 FROM pg_auth_members m
                         JOIN pg_roles member_role ON member_role.oid = m.member
                         JOIN pg_roles granted_role ON granted_role.oid = m.roleid
-                        WHERE member_role.rolname = session_user AND granted_role.rolname <> %s
+                        WHERE (member_role.rolname = session_user AND granted_role.rolname <> %s)
+                           OR member_role.rolname = %s
                     ),
                     EXISTS (
                         SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -87,7 +88,7 @@ def get_identity_engine() -> Engine:
                 LEFT JOIN LATERAL (SELECT c.relowner AS owner_oid
                     FROM pg_class c WHERE c.oid = to_regclass(required.table_name)) owners ON true
                 """,
-                (IDENTITY_ROLE, IDENTITY_ROLE, IDENTITY_ROLE),
+                (IDENTITY_ROLE, IDENTITY_ROLE, IDENTITY_ROLE, IDENTITY_ROLE),
             )
             row = cursor.fetchone()
         finally:

@@ -29,6 +29,9 @@ from .validator import ValidationFinding, WorldValidationReport, validate_world
 from .postgres_repository import (
     PostgresWorldRepository, PublishedWorldSnapshot, WorldPublicationError,
 )
+from .runtime_bootstrap import (
+    PublishedRegionTerrain, build_published_terrain_modules, register_published_regions,
+)
 
 __all__ = [
     "DeterministicRandom", "GenerationModuleDefinition", "GenerationPipelineError",
@@ -39,5 +42,6 @@ __all__ = [
     "create_rectangular_layout", "derive_seed", "generate_terrain_region",
     "plan_generation_pipeline", "validate_world", "PreparedTerrainWorld",
     "prepare_terrain_world", "project_terrain", "PostgresWorldRepository",
-    "PublishedWorldSnapshot", "WorldPublicationError",
+    "PublishedWorldSnapshot", "WorldPublicationError", "PublishedRegionTerrain",
+    "build_published_terrain_modules", "register_published_regions",
 ]

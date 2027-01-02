@@ -1,17 +1,13 @@
-"""Region-owned player actor state and Headquarters spawn command.
+"""Region-owned player actor state, spawn, and authoritative in-Region movement.
 
-ROLE: create the first durable player actor inside its authoritative Region.
-FLOW: authenticated server ingress assigns player_id/actor_id -> player.spawn enters
-      the Region Scheduler -> choose a free verified Headquarters slot -> stage actor
-      state and player.actor.spawned event -> PostgreSQL commits state/receipt/outbox.
+ROLE: persist player actors and validate one-cell movement in their owning Region.
+FLOW: trusted ingress resolves identity -> Scheduler validates walkability/occupancy ->
+      actor state and player.actor.moved commit with receipt and Domain Event.
 LEVELS: L1 player lifecycle; L2 Region actor ownership; L3 PlayerActorModule.
-STATUS: PARTIAL — durable Region resource, idempotent actor insertion, and bounded
-        Headquarters spawn slots are implemented as a Region module.
-NEXT: add world-wide actor lookup/index and movement/Region-transfer lifecycle before
-      allowing actors to leave their initial Region.
-LIMITS: clients must never submit player.spawn directly or choose actor_id/coordinates.
-      The trusted host must construct this command from the authenticated player_id.
-      The two configured Headquarters slots are a finite initial spawn capacity.
+STATUS: PARTIAL — durable spawn and cardinal in-Region movement are implemented.
+NEXT: add world-wide actor lookup and fenced actor transfer between Regions.
+LIMITS: clients submit direction only, never actor identity or destination coordinates.
+      Movement stops at Region boundaries until transfer is implemented.
 """
 from __future__ import annotations
 
@@ -44,11 +40,21 @@ class PlayerActorModule:
     requires: tuple[str, ...] = ()
     provides: tuple[str, ...] = ()
 
-    def __init__(self, region_id: str, spawn_slots: tuple[PlayerSpawnSlot, ...]) -> None:
+    def __init__(
+        self, region_id: str, spawn_slots: tuple[PlayerSpawnSlot, ...],
+        walkable_cells: frozenset[tuple[int, int]],
+    ) -> None:
         self.region_id = region_id
         # Preserve the published resolver's order: preferred slot first, then
         # deterministic fallback slots.
         self.spawn_slots = tuple(spawn_slots)
+        self.walkable_cells = frozenset(walkable_cells)
+        if any(
+            not isinstance(cell, tuple) or len(cell) != 2
+            or any(isinstance(value, bool) or not isinstance(value, int) for value in cell)
+            for cell in self.walkable_cells
+        ):
+            raise ValueError("walkable_cells must contain integer world-tile coordinates")
         if any(slot.region_id != region_id for slot in self.spawn_slots):
             raise ValueError("player actor module received a spawn slot for another Region")
         if any(slot.building_id != "headquarters" or slot.group_id != "starting_base"
@@ -70,6 +76,81 @@ class PlayerActorModule:
             cost=lambda _command: 1,
             effect_policy=EFFECT_POLICY_OUTBOX_ONLY,
         )
+        context.register_command_handler(
+            "player.move",
+            self._move,
+            owner_system_id=owner,
+            write_resources=("game.actors",),
+            cost=lambda _command: 1,
+            effect_policy=EFFECT_POLICY_OUTBOX_ONLY,
+        )
+
+    def _move(self, command: Any, command_context: Any) -> Mapping[str, Any]:
+        """Move an authenticated actor by exactly one cardinal tile."""
+        player_id = command.payload.get("player_id")
+        direction = command.payload.get("direction")
+        try:
+            canonical_player_id = str(UUID(str(player_id)))
+            canonical_actor_id = str(UUID(command.actor_id))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise ValueError("player.move requires server-issued UUID identities") from exc
+        if canonical_player_id != player_id or canonical_actor_id != command.actor_id:
+            raise ValueError("player.move identities must use canonical UUID strings")
+        offsets = {
+            "north": (0, -1), "south": (0, 1),
+            "west": (-1, 0), "east": (1, 0),
+        }
+        if direction not in offsets:
+            raise ValueError("player.move direction must be cardinal")
+        access = command_context.resources["game.actors"]
+        actors = access.read()
+        if not isinstance(actors, list):
+            raise RuntimeError("persisted game.actors resource is malformed")
+        actor_index = next((
+            index for index, item in enumerate(actors)
+            if isinstance(item, dict) and item.get("actor_id") == canonical_actor_id
+        ), None)
+        if actor_index is None:
+            raise RuntimeError("PLAYER_ACTOR_NOT_FOUND")
+        current = actors[actor_index]
+        if current.get("player_id") != canonical_player_id or current.get("region_id") != self.region_id:
+            raise RuntimeError("PLAYER_ACTOR_OWNERSHIP_MISMATCH")
+        position = current.get("position")
+        if not isinstance(position, dict):
+            raise RuntimeError("persisted player actor position is malformed")
+        x, y = position.get("x"), position.get("y")
+        if any(isinstance(value, bool) or not isinstance(value, int) for value in (x, y)):
+            raise RuntimeError("persisted player actor position is malformed")
+        dx, dy = offsets[direction]
+        destination = (x + dx, y + dy)
+        if destination not in self.walkable_cells:
+            return {"moved": False, "reason": "blocked"}
+        if any(
+            index != actor_index and isinstance(item, dict)
+            and item.get("region_id") == self.region_id
+            and item.get("position") == {"x": destination[0], "y": destination[1]}
+            for index, item in enumerate(actors)
+        ):
+            return {"moved": False, "reason": "occupied"}
+        moved_actor = {
+            **current,
+            "position": {"x": destination[0], "y": destination[1]},
+        }
+        replacement = list(actors)
+        replacement[actor_index] = moved_actor
+        access.update(lambda _current: replacement)
+        self._events.publish(DomainEvent(
+            event_type="player.actor.moved",
+            aggregate_id=canonical_actor_id,
+            payload={
+                "actor_id": canonical_actor_id,
+                "player_id": canonical_player_id,
+                "region_id": self.region_id,
+                "position": moved_actor["position"],
+                "direction": direction,
+            },
+        ))
+        return {"moved": True, "actor": moved_actor}
 
     def _spawn(self, command: Any, command_context: Any) -> Mapping[str, Any]:
         player_id = command.payload.get("player_id")
@@ -165,17 +246,21 @@ class PlayerActorModule:
 
 def player_actor_module_definition(
     spawn_slots: tuple[PlayerSpawnSlot, ...],
+    walkable_cells_by_region: Mapping[str, frozenset[tuple[int, int]]],
 ) -> RegionModuleDefinition:
     """Build a fresh actor module for every Region in the published World."""
     if not isinstance(spawn_slots, tuple) or any(
         not isinstance(slot, PlayerSpawnSlot) for slot in spawn_slots
     ):
         raise TypeError("spawn_slots must be a tuple of PlayerSpawnSlot values")
+    if not isinstance(walkable_cells_by_region, Mapping):
+        raise TypeError("walkable_cells_by_region must be a Region mapping")
 
     def factory(region_id: str) -> PlayerActorModule:
         return PlayerActorModule(
             region_id,
             tuple(slot for slot in spawn_slots if slot.region_id == region_id),
+            walkable_cells_by_region.get(region_id, frozenset()),
         )
 
     return RegionModuleDefinition(

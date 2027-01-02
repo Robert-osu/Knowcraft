@@ -11,8 +11,8 @@ STATUS: PARTIAL — local multi-Region hosting, per-Region scheduling, readiness
 own an injected Outbox relay worker. A first Headquarters assignment-report consumer
 and publisher factory now exist, backed by a restricted append-only report projection
 and transactional Inbox deduplication.
-NEXT: add authenticated cross-server Region-owner routing and recovery for suspended
-Regions after process loss, then additional bot/resource/building projections. Inject the assignment-report publisher from application
+NEXT: add authenticated cross-server Region-owner routing and live repair for failed
+local transfer publication; process restart rehydrates committed Region snapshots. Inject the assignment-report publisher from application
 lifespan, emit assignment terminal events from the authoritative bot workflow,
 provision migration 0014 and the consumer login, and expose consumer/relay health.
 LIMITS: local WorldControlPlane is placement metadata only. etcd grants provide

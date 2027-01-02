@@ -257,6 +257,10 @@ async def request_diagnostics(request, call_next):
             media_type="application/json",
         )
     response.headers["X-Request-ID"] = request_id
+    if request.url.path.startswith("/api/identity/"):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 

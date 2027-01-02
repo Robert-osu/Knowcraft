@@ -16,7 +16,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .database import get_identity_db
+from .database import get_identity_db, get_identity_engine
 from .security import digest_secret, hash_password, new_secret, normalize_email, normalize_nickname, verify_password
 
 router = APIRouter(prefix="/api/identity", tags=["identity"])
@@ -86,9 +86,10 @@ def _client_key(request: Request) -> str:
     return hashlib.sha256(address.encode("utf-8")).hexdigest()
 
 
-def _rate_limit(db: Session, scope: str, key: str, limit: int, window_seconds: int) -> None:
+def _rate_limit(scope: str, key: str, limit: int, window_seconds: int) -> None:
     key_hash = hashlib.sha256(key.encode("utf-8")).hexdigest()
-    count = db.execute(text("""
+    with get_identity_engine().begin() as connection:
+        count = connection.execute(text("""
         INSERT INTO identity.rate_limits (scope, key_hash, window_started_at, attempt_count)
         VALUES (:scope, :key_hash, clock_timestamp(), 1)
         ON CONFLICT (scope, key_hash) DO UPDATE SET
@@ -207,7 +208,7 @@ def _store_email_token(db: Session, user_id: str, email: str | None, purpose: st
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 def register(payload: RegistrationInput, request: Request, response: Response,
              db: Session = Depends(get_identity_db)):
-    _rate_limit(db, "register-ip", _client_key(request), 5, 3600)
+    _rate_limit("register-ip", _client_key(request), 5, 3600)
     nickname, nickname_key = normalize_nickname(payload.nickname)
     email = normalize_email(payload.email) if payload.email else None
     user_id = str(uuid.uuid4())
@@ -226,7 +227,7 @@ def register(payload: RegistrationInput, request: Request, response: Response,
             token = _store_email_token(db, user_id, email, "verify_email")
             # SMTP is sent after this transaction commits by the follow-up request if delivery is not configured.
             db.info.setdefault("identity_mail", []).append((email, "Подтверждение email в Knowcraft",
-                "Подтверди адрес, открыв ссылку: {{PUBLIC_URL}}/game?identity_action=verify-email&token=" + token))
+                "Подтверди адрес, открыв ссылку: {{PUBLIC_URL}}/game#identity_action=verify-email&token=" + token))
     except IntegrityError as exc:
         raise HTTPException(status_code=409, detail="Этот никнейм или email уже занят") from exc
     mails = db.info.pop("identity_mail", [])
@@ -248,8 +249,8 @@ def login(payload: LoginInput, request: Request, response: Response,
         nickname_key = normalize_nickname(payload.nickname)[1]
     except ValueError:
         nickname_key = payload.nickname.strip().casefold()
-    _rate_limit(db, "login-ip", _client_key(request), 20, 900)
-    _rate_limit(db, "login-name", nickname_key, 10, 900)
+    _rate_limit("login-ip", _client_key(request), 20, 900)
+    _rate_limit("login-name-ip", _client_key(request) + ":" + nickname_key, 10, 900)
     row = db.execute(text("""
         SELECT user_id::text AS user_id, password_hash, status FROM identity.users
          WHERE nickname_key=:nickname_key
@@ -257,6 +258,8 @@ def login(payload: LoginInput, request: Request, response: Response,
     valid = verify_password(row["password_hash"] if row else None, payload.password)
     if not row or not valid or row["status"] != "active":
         raise HTTPException(status_code=401, detail="Неверный никнейм или пароль")
+    db.execute(text("UPDATE identity.users SET last_login_at=:now WHERE user_id=:id"),
+               {"now": _now(), "id": row["user_id"]})
     _issue_session(db, response, row["user_id"])
     return {"authenticated": True}
 
@@ -285,6 +288,8 @@ def set_email(payload: EmailInput, request: Request, account: dict = Depends(_cu
     _require_csrf(request, db, account["session_id"])
     email = normalize_email(payload.email)
     try:
+        db.execute(text("UPDATE identity.email_tokens SET consumed_at=:now WHERE user_id=:id AND consumed_at IS NULL"),
+                   {"now": _now(), "id": account["user_id"]})
         db.execute(text("UPDATE identity.users SET email=:email, email_verified_at=NULL WHERE user_id=:id"),
                    {"email": email, "id": account["user_id"]})
         token = _store_email_token(db, account["user_id"], email, "verify_email")
@@ -310,8 +315,10 @@ def verify_email(payload: TokenInput, db: Session = Depends(get_identity_db)):
     """), {"token_hash": digest_secret(payload.token)}).mappings().first()
     if not row:
         raise HTTPException(status_code=400, detail="Ссылка недействительна или устарела")
-    db.execute(text("UPDATE identity.users SET email_verified_at=:now WHERE user_id=:id AND email=:email"),
-               {"now": _now(), "id": row["user_id"], "email": row["email"]})
+    changed = db.execute(text("UPDATE identity.users SET email_verified_at=:now WHERE user_id=:id AND email=:email"),
+                         {"now": _now(), "id": row["user_id"], "email": row["email"]})
+    if changed.rowcount != 1:
+        raise HTTPException(status_code=400, detail="Ссылка недействительна или устарела")
     db.execute(text("UPDATE identity.email_tokens SET consumed_at=:now WHERE token_id=:id"),
                {"now": _now(), "id": row["token_id"]})
     return {"email_verified": True}
@@ -319,9 +326,9 @@ def verify_email(payload: TokenInput, db: Session = Depends(get_identity_db)):
 
 @router.post("/password/forgot", status_code=202)
 def forgot_password(payload: EmailInput, request: Request, db: Session = Depends(get_identity_db)):
-    _rate_limit(db, "password-reset-ip", _client_key(request), 5, 3600)
+    _rate_limit("password-reset-ip", _client_key(request), 5, 3600)
     email = normalize_email(payload.email)
-    _rate_limit(db, "password-reset-email", email, 3, 3600)
+    _rate_limit("password-reset-email-ip", _client_key(request) + ":" + email, 3, 3600)
     if not _smtp_ready():
         raise HTTPException(status_code=503, detail="Восстановление по email пока не настроено на сервере")
     row = db.execute(text("""
@@ -331,7 +338,7 @@ def forgot_password(payload: EmailInput, request: Request, db: Session = Depends
     if row:
         token = _store_email_token(db, row["user_id"], email, "password_reset")
         db.info.setdefault("identity_mail", []).append((email, "Восстановление доступа к Knowcraft",
-            "Для смены пароля открой: {{PUBLIC_URL}}/game?identity_action=reset-password&token=" + token))
+            "Для смены пароля открой: {{PUBLIC_URL}}/game#identity_action=reset-password&token=" + token))
     mails = db.info.pop("identity_mail", [])
     for mail in mails:
         _send_email(*mail)
@@ -353,8 +360,8 @@ def reset_password(payload: PasswordResetInput, response: Response, db: Session 
                {"password_hash": hash_password(payload.password), "id": row["user_id"]})
     db.execute(text("UPDATE identity.sessions SET revoked_at=:now WHERE user_id=:id AND revoked_at IS NULL"),
                {"now": _now(), "id": row["user_id"]})
-    db.execute(text("UPDATE identity.email_tokens SET consumed_at=:now WHERE token_id=:id"),
-               {"now": _now(), "id": row["token_id"]})
+    db.execute(text("UPDATE identity.email_tokens SET consumed_at=:now WHERE user_id=:id AND consumed_at IS NULL"),
+               {"now": _now(), "id": row["user_id"]})
     response.delete_cookie(SESSION_COOKIE, path="/", secure=_cookie_options()["secure"], httponly=True, samesite="strict")
     response.delete_cookie(CSRF_COOKIE, path="/", secure=_cookie_options()["secure"], httponly=False, samesite="strict")
     return {"password_reset": True, "authenticated": False}

@@ -58,7 +58,7 @@ def get_identity_engine() -> Engine:
                     bool_and(has_table_privilege(session_user, table_name, 'INSERT')),
                     bool_and(has_table_privilege(session_user, table_name, 'UPDATE')),
                     bool_and(has_table_privilege(session_user, table_name, 'DELETE')),
-                    bool_or(pg_has_role(session_user, owner_oid, 'MEMBER')),
+                    bool_or(COALESCE(pg_has_role(session_user, owner_oid, 'MEMBER'), false)),
                     EXISTS (
                         SELECT 1 FROM pg_auth_members m
                         JOIN pg_roles member_role ON member_role.oid = m.member
@@ -69,7 +69,11 @@ def get_identity_engine() -> Engine:
                         SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
                         WHERE n.nspname = 'public'
                           AND c.relname IN ('gameplay_ownership_fences','gameplay_region_states',
-                              'gameplay_command_receipts','gameplay_domain_events','gameplay_outbox')
+                              'gameplay_command_receipts','gameplay_domain_events','gameplay_outbox',
+                              'gameplay_ownership_transitions','gameplay_command_reconciliations',
+                              'gameplay_coordinator_signing_keys','gameplay_event_inbox',
+                              'world_creation_versions','world_creation_region_artifacts',
+                              'world_creation_region_layers')
                           AND (has_table_privilege(session_user,c.oid,'SELECT')
                             OR has_table_privilege(session_user,c.oid,'INSERT')
                             OR has_table_privilege(session_user,c.oid,'UPDATE')
@@ -80,8 +84,8 @@ def get_identity_engine() -> Engine:
                     ('identity.users'), ('identity.players'), ('identity.sessions'),
                     ('identity.email_tokens'), ('identity.rate_limits')
                 ) AS required(table_name)
-                CROSS JOIN LATERAL (SELECT c.relowner AS owner_oid
-                    FROM pg_class c WHERE c.oid = to_regclass(required.table_name)) owners
+                LEFT JOIN LATERAL (SELECT c.relowner AS owner_oid
+                    FROM pg_class c WHERE c.oid = to_regclass(required.table_name)) owners ON true
                 """,
                 (IDENTITY_ROLE, IDENTITY_ROLE, IDENTITY_ROLE),
             )

@@ -22,7 +22,7 @@ def initial_game_world(
     """Build immutable inputs for terrain/resource/object preparation; never publish."""
     profile = RegionGenerationProfile(
         profile_id="default-terrain",
-        version="3",
+        version="4",
         generator_id=GENERATOR_ID,
         generator_version=GENERATOR_VERSION,
         module_versions=(
@@ -46,13 +46,13 @@ def initial_game_world(
     )
     definition = WorldDefinition(
         world_id=world_id,
-        version="3",
+        version="4",
         world_seed=world_seed,
         layout_id=layout.layout_id,
         layout_version=layout.version,
         default_profile_id=profile.profile_id,
         default_profile_version=profile.version,
-        pipeline_version="3",
+        pipeline_version="4",
         content_catalog_version="2",
     )
     return definition, layout, profile

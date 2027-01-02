@@ -84,8 +84,7 @@ def resolve_headquarters_spawn_point(
 
     layout = snapshot.layout
     width = layout.region_width_tiles
-    height = layout.region_height_tiles
-    if width < 1 or height < 1:
+    if width < 1 or layout.region_height_tiles < 1:
         raise HeadquartersSpawnError("published World has invalid Region dimensions")
 
     object_layers = [

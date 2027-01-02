@@ -134,7 +134,7 @@ This is a bounded loading cleanup and first lifecycle integration, not completio
 
 ## Client Runtime lifecycle ownership (2027-01-02)
 
-The authenticated startup graph now loads `WorldActivityManager` and `ClientWorldRuntime` before the Gateway client. `new-world.js` creates one Runtime instance for the authenticated client world session and registers the published-World bootstrap as its initialization lifecycle.
+The authenticated startup graph now loads `WorldActivityManager` and `ClientWorldRuntime` before the Gateway client. `new-world.js` creates one Runtime instance keyed by the transient authenticated client session identifier and registers the published-World bootstrap as its initialization lifecycle.
 
 The existing demand-driven `WorldLoop` is injected as the Runtime's execution driver. Runtime activity transitions start or stop that driver; viewport inactivity suspends it, and activation resumes it. This deliberately reuses the existing loop instead of introducing a second requestAnimationFrame scheduler alongside it.
 

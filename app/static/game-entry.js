@@ -14,7 +14,7 @@
     "/static/tile-world/core/world-skills.js?v=world-skills-catalog-1",
     "/static/tile-world/core/world-profiler.js?v=runtime-activity-tab-1",
     "/static/tile-world/core/tile-definition.js?v=tile-core-1",
-    "/static/tile-world/core/texture-loader.js?v=tile-core-1",
+    "/static/tile-world/core/texture-loader.js?v=runtime-world-bootstrap-disposal-1",
     "/static/tile-world/core/tile-registry.js?v=tile-core-1",
     "/static/tile-world/core/tile-map.js?v=tile-map-revision-2",
     "/static/tile-world/core/tile-navigation.js?v=expanded-obstacle-profiler-1",
@@ -43,7 +43,7 @@
     "/static/tile-world/core/base-registry.js?v=base-registry-1",
     "/static/tile-world/core/base-bot-system.js?v=base-bot-system-no-complex-controller-1",
     "/static/tile-world/core/world-spawn-service.js?v=world-spawn-service-terminal-route-3",
-    "/static/tile-world/core/world-bootstrap.js?v=active-region-streaming-2",
+    "/static/tile-world/core/world-bootstrap.js?v=runtime-world-bootstrap-disposal-1",
     "/static/tile-world/core/bot-processor.js?v=runtime-measured-updates-1",
     "/static/tile-world/core/bot-brain.js?v=bot-brain-scan-only-reports-2",
     "/static/tile-world/core/bot-manager.js?v=bot-manager-headquarters-spawn-3",
@@ -89,7 +89,7 @@
   ];
 
   const trailingScripts = [
-    "/static/new-world.js?v=runtime-render-resource-ownership-1",
+    "/static/new-world.js?v=runtime-world-bootstrap-disposal-1",
     "/static/evolution-choice.js?v=initial-choice-disabled-2",
     "/static/evolution-stage-choice.js?v=playable-titan-1"
   ];

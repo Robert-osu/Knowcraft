@@ -285,6 +285,7 @@ async def game_websocket(websocket: WebSocket) -> None:
                         dict(runtime_cursors),
                         limit=512,
                     )
+                    player_transfer_committed = False
                     for event in events:
                         await websocket.send_json({
                             "type": "world.region.event", "event": event,
@@ -292,18 +293,28 @@ async def game_websocket(websocket: WebSocket) -> None:
                         runtime_cursors[event["region_id"]] = (
                             event["state_version"], event["event_index"],
                         )
+                        payload = event.get("payload")
+                        if (
+                            event.get("event_type") == "player.actor.transferred_out"
+                            and isinstance(payload, dict)
+                            and payload.get("player_id") == identity.player_id
+                        ):
+                            player_transfer_committed = True
 
-                    # The durable actor directory is the authority for the player's
-                    # current Region. Shift the 3x3 client window only after an atomic
-                    # Region transfer has updated that directory.
-                    actor_location = await run_in_threadpool(
-                        runtime.get_player_actor_location,
-                        player_id=identity.player_id,
-                    )
-                    current_region_id = (
-                        actor_location.get("region_id")
-                        if isinstance(actor_location, dict) else None
-                    )
+                    # Resolve the durable actor directory only after this player's
+                    # committed transfer event; ordinary polling does not query Identity
+                    # or the actor directory on every half-second tick.
+                    if player_transfer_committed:
+                        actor_location = await run_in_threadpool(
+                            runtime.get_player_actor_location,
+                            player_id=identity.player_id,
+                        )
+                        current_region_id = (
+                            actor_location.get("region_id")
+                            if isinstance(actor_location, dict) else None
+                        )
+                    else:
+                        current_region_id = active_center_region_id
                     if current_region_id and current_region_id != active_center_region_id:
                         next_regions = _region_window(world_snapshot, current_region_id)
                         next_by_id = {item["region_id"]: item for item in next_regions}

@@ -158,6 +158,35 @@ async def game_websocket(websocket: WebSocket) -> None:
         "regionCount": len(world_snapshot["regions"]),
     })
 
+    runtime_cursors: dict[str, tuple[int, int]] = {}
+    try:
+        await websocket.send_json({
+            "type": "world.runtime.snapshot.begin",
+            "worldId": world_snapshot["world"]["world_id"],
+            "regionCount": len(world_snapshot["regions"]),
+        })
+        for published_region in world_snapshot["regions"]:
+            region_id = published_region["region_id"]
+            projection = await run_in_threadpool(
+                runtime.get_region_runtime_snapshot, region_id,
+            )
+            runtime_cursors[region_id] = (
+                projection["state_version"], projection["event_index"],
+            )
+            await websocket.send_json({
+                "type": "world.region.runtime.snapshot",
+                "region": projection,
+            })
+        await websocket.send_json({
+            "type": "world.runtime.snapshot.end",
+            "worldId": world_snapshot["world"]["world_id"],
+            "regionCount": len(runtime_cursors),
+        })
+    except Exception:
+        await websocket.close(code=1013, reason="Mutable Region snapshot is unavailable")
+        return
+
+    next_event_poll = time.monotonic()
     try:
         while True:
             remaining = lifetime - (time.monotonic() - connected_at)
@@ -165,10 +194,36 @@ async def game_websocket(websocket: WebSocket) -> None:
                 await websocket.close(code=1001, reason="Reconnect to refresh session")
                 return
             try:
-                raw = await asyncio.wait_for(websocket.receive_text(), timeout=remaining)
+                raw = await asyncio.wait_for(
+                    websocket.receive_text(), timeout=min(remaining, 0.5),
+                )
             except asyncio.TimeoutError:
-                await websocket.close(code=1001, reason="Reconnect to refresh session")
-                return
+                raw = None
+
+            if time.monotonic() >= next_event_poll:
+                try:
+                    for region_id, cursor in tuple(runtime_cursors.items()):
+                        events = await run_in_threadpool(
+                            runtime.get_region_events_after,
+                            region_id,
+                            after_state_version=cursor[0],
+                            after_event_index=cursor[1],
+                            limit=128,
+                        )
+                        for event in events:
+                            await websocket.send_json({
+                                "type": "world.region.event", "event": event,
+                            })
+                            runtime_cursors[region_id] = (
+                                event["state_version"], event["event_index"],
+                            )
+                except Exception:
+                    await websocket.close(code=1013, reason="Region event stream is unavailable")
+                    return
+                next_event_poll = time.monotonic() + 0.5
+
+            if raw is None:
+                continue
             if len(raw) > MAX_MESSAGE_CHARS:
                 await websocket.close(code=1009, reason="Message is too large")
                 return

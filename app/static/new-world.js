@@ -186,7 +186,7 @@
         committed.payload?.region_id !== player.regionId) return;
     const position = committed.payload.position;
     if (!Number.isSafeInteger(position?.x) || !Number.isSafeInteger(position?.y)) return;
-    const angles = { north: Math.PI, south: 0, east: Math.PI / 2, west: -Math.PI / 2 };
+    const angles = { north: Math.PI, south: 0, east: -Math.PI / 2, west: Math.PI / 2 };
     if (Number.isFinite(angles[committed.payload.direction])) {
       player.facingAngle = angles[committed.payload.direction];
     }

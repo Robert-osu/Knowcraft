@@ -317,7 +317,8 @@ x=2..20, y=5..20 for the current base placement). The terrain generator emits
 based on world coordinates, it applies consistently in all four Regions crossed
 by the zone; no neighboring Region reads or client-side terrain mutation are used.
 The crystal resource layer naturally inherits the cleared area from the terrain
-artifact. The terrain generator is versioned from 1 to 2; the initial profile,
+artifact. The World validator also rejects any artifact that places a rock or crystal anchor
+inside the protected clearance bounds. The terrain generator is versioned from 1 to 2; the initial profile,
 World definition, and generation pipeline advance to version 4. Existing published
 World versions remain immutable and continue to show their previous terrain until
 a new version is generated and published. No publication, database write, test,

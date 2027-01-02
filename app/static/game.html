@@ -22,7 +22,7 @@
   <script src="/static/game-entry.js?v=authoritative-world-snapshot-1" defer></script>
 </head>
 <body>
-  <section id="game-loading-screen" class="game-loading-screen" role="status" aria-live="polite" aria-label="Загрузка Knowcraft">
+  <section id="game-loading-screen" class="game-loading-screen" hidden role="status" aria-live="polite" aria-label="Загрузка Knowcraft">
     <div class="game-loading-grid" aria-hidden="true"></div>
     <div class="game-loading-topline" aria-hidden="true">
       <span>KNOWCRAFT</span>
@@ -55,7 +55,7 @@
   </section>
   <!-- The shared world engine bootstraps from this host, then creates its
        independent full-viewport canvas using the same world state. -->
-  <main class="game-bootstrap-host" aria-hidden="true">
+  <main class="game-bootstrap-host" aria-hidden="true" hidden>
     <section class="sidebar-island is-2d-world" aria-label="Игровой мир">
       <canvas id="sidebar-world-canvas" aria-label="Игровой мир, вид сверху"></canvas>
     </section>

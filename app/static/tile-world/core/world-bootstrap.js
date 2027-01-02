@@ -80,14 +80,10 @@
       const groupDefinitions = {};
       const groupAnchors = new Map();
       const standalonePlacements = [];
-      const objectElements = snapshotRegions.flatMap(region => region.layers
-        .filter(layer => layer.layer_kind === "object")
-        .flatMap(layer => {
-          if (!Array.isArray(layer.payload?.elements)) {
-            throw new Error("Слой объектов Region содержит некорректные элементы.");
-          }
-          return layer.payload.elements;
-        }));
+      const objectElements = serverSnapshot.objects;
+      if (!Array.isArray(objectElements)) {
+        throw new Error("Каталог статических объектов опубликованного мира отсутствует или повреждён.");
+      }
       const groupedElements = new Map();
       for (const element of objectElements) {
         const properties = element.properties || {};

@@ -3,7 +3,7 @@ ROLE: define, generate, and validate independent Region artifacts before publica
 FLOW: definition/layout/profile -> deterministic Region-local generation -> World validation.
 LEVELS: L1 World; L2 modular generation; L3 contracts, seed, terrain, layers, DAG, validator.
 STATUS: PARTIAL — domain foundation, Region-local terrain generation, layer artifact contracts, validation, and immutable PostgreSQL publication/read adapters exist in source.
-NEXT: concrete resource/object generators, layer manifest integration, database role provisioning/migration, and application-lifespan wiring for the Region Runtime bootstrap adapter.
+NEXT: concrete resource/object generators, layer manifest integration, and database role provisioning/migration; published terrain loading is wired as an opt-in application-lifespan path.
 LIMITS: no cross-Region generation dependency, automatic DB setup, network, Scheduler, ownership, or gameplay.
 """
 from .contracts import (
